@@ -3,6 +3,7 @@ package com.github.tartaricacid.touhoulittlemaid.entity.ai;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.ai.EntityAIBase;
 
+import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 
 /**
@@ -24,6 +25,7 @@ public class EntityAIMaidFollowOwner extends EntityAIBase {
     private final EntityMaid maid;
     private EntityLivingBase owner;
     private int repathCooldown;
+    private int debugCooldown;
 
     public EntityAIMaidFollowOwner(EntityMaid maid) {
         this.maid = maid;
@@ -42,6 +44,8 @@ public class EntityAIMaidFollowOwner extends EntityAIBase {
             return false;
         }
         this.owner = candidate;
+        TouhouLittleMaid.LOGGER
+            .info("follow start: dist={}", String.format("%.2f", Math.sqrt(maid.getDistanceSqToEntity(candidate))));
         return true;
     }
 
@@ -65,8 +69,20 @@ public class EntityAIMaidFollowOwner extends EntityAIBase {
         double distanceSq = maid.getDistanceSqToEntity(this.owner);
         if (distanceSq > TELEPORT_DISTANCE * TELEPORT_DISTANCE) {
             if (maid.teleportToOwner(this.owner)) {
+                if (--this.debugCooldown <= 0) {
+                    this.debugCooldown = 20;
+                    TouhouLittleMaid.LOGGER.info("follow: teleported to owner");
+                }
                 return;
             }
+        }
+        if (--this.debugCooldown <= 0) {
+            this.debugCooldown = 20;
+            TouhouLittleMaid.LOGGER.info(
+                "follow tick: dist={} noPath={}",
+                String.format("%.2f", Math.sqrt(distanceSq)),
+                maid.getNavigator()
+                    .noPath());
         }
         if (--this.repathCooldown <= 0) {
             this.repathCooldown = 10;

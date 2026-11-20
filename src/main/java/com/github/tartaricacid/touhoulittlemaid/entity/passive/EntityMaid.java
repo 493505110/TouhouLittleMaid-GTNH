@@ -71,14 +71,17 @@ public class EntityMaid extends EntityTameable {
         EntityLivingBase owner = getOwner();
         if (owner == null) {
             setMaidOwner(player);
-            setSitting(true);
+            // EntityWolf taming behaviour: let EntityAISit own the sitting flag.
+            this.aiSit.setSitting(true);
             player.addChatMessage(new net.minecraft.util.ChatComponentText("Maid tamed"));
             return true;
         }
         if (owner == player) {
-            setSitting(!isSitting());
+            // PORT: upstream/vanilla wolves toggle aiSit, not the DataWatcher.
+            boolean nowSitting = !isSitting();
+            this.aiSit.setSitting(nowSitting);
             player.addChatMessage(
-                new net.minecraft.util.ChatComponentText("Maid " + (isSitting() ? "sitting" : "standing")));
+                new net.minecraft.util.ChatComponentText("Maid " + (nowSitting ? "sitting" : "standing")));
             return true;
         }
         player.addChatMessage(
