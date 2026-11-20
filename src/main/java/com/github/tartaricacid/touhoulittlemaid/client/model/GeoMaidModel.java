@@ -78,12 +78,26 @@ public class GeoMaidModel extends ModelBase {
         this.textureWidth = texWidth;
         this.textureHeight = texHeight;
 
+        // Bedrock pivots are absolute model coordinates, while 1.7.10
+        // ModelRenderer.rotationPoint is relative to the parent renderer's
+        // pivot. Convert every level to a parent-relative offset.
+        Map<String, double[]> absolutePivots = new HashMap<>();
+        for (RawGeoModel.Bone bone : geometry.bones) {
+            absolutePivots.put(bone.name, bone.pivot != null ? bone.pivot : new double[] { 0, 0, 0 });
+        }
+
         Map<String, ModelRenderer> boneRenderers = new HashMap<>();
         for (RawGeoModel.Bone bone : geometry.bones) {
             ModelRenderer renderer = new ModelRenderer(this);
             renderer.setTextureSize(texWidth, texHeight);
-            double[] pivot = bone.pivot != null ? bone.pivot : new double[] { 0, 0, 0 };
-            renderer.setRotationPoint((float) pivot[0], (float) pivot[1], (float) pivot[2]);
+            double[] pivot = absolutePivots.get(bone.name);
+            double[] parentPivot = bone.parent != null && absolutePivots.containsKey(bone.parent)
+                ? absolutePivots.get(bone.parent)
+                : new double[] { 0, 0, 0 };
+            renderer.setRotationPoint(
+                (float) (pivot[0] - parentPivot[0]),
+                (float) (pivot[1] - parentPivot[1]),
+                (float) (pivot[2] - parentPivot[2]));
             applyRotation(renderer, bone.rotation);
             boneRenderers.put(bone.name, renderer);
         }
@@ -99,12 +113,16 @@ public class GeoMaidModel extends ModelBase {
             if (bone.cubes == null) {
                 continue;
             }
-            double[] bonePivot = bone.pivot != null ? bone.pivot : new double[] { 0, 0, 0 };
+            double[] bonePivot = absolutePivots.get(bone.name);
             for (RawGeoModel.Cube cube : bone.cubes) {
                 ModelRenderer cubeRenderer = new ModelRenderer(this);
                 cubeRenderer.setTextureSize(texWidth, texHeight);
                 double[] cubePivot = cube.pivot != null ? cube.pivot : bonePivot;
-                cubeRenderer.setRotationPoint((float) cubePivot[0], (float) cubePivot[1], (float) cubePivot[2]);
+                // Relative to the bone renderer's pivot (its parent).
+                cubeRenderer.setRotationPoint(
+                    (float) (cubePivot[0] - bonePivot[0]),
+                    (float) (cubePivot[1] - bonePivot[1]),
+                    (float) (cubePivot[2] - bonePivot[2]));
                 applyRotation(cubeRenderer, cube.rotation);
                 if (cube.uv != null && cube.uv.length >= 2) {
                     cubeRenderer.setTextureOffset(cube.uv[0], cube.uv[1]);
