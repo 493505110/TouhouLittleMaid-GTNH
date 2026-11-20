@@ -37,10 +37,11 @@ public class EntityMaid extends EntityTameable {
         getNavigator().setAvoidsWater(true);
 
         tasks.addTask(1, new EntityAISwimming(this));
-        // minDist = 4: start following beyond four blocks; maxDist = 2: stop
-        // inside two blocks. Vanilla's 10/2 values mean "do not follow within
-        // ten blocks", which felt unresponsive for a maid.
-        tasks.addTask(2, new EntityAIFollowOwner(this, FOLLOW_SPEED, 4.0F, 2.0F));
+        // EntityAISit stops the navigator while sitting. Without it the wander
+        // task kept moving the maid after sitting down.
+        tasks.addTask(2, this.aiSit);
+        // Follow beyond two blocks, stop inside one.
+        tasks.addTask(3, new EntityAIFollowOwner(this, FOLLOW_SPEED, 2.0F, 1.0F));
         tasks.addTask(6, new EntityAIWander(this, 1.0D));
         tasks.addTask(7, new EntityAIWatchClosest(this, EntityPlayer.class, 8.0F));
         tasks.addTask(8, new EntityAILookIdle(this));

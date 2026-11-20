@@ -20,7 +20,7 @@ public class CommandTLM extends CommandBase {
 
     @Override
     public String getCommandUsage(ICommandSender sender) {
-        return "/tlm spawn";
+        return "/tlm spawn | /tlm status";
     }
 
     @Override
@@ -30,6 +30,29 @@ public class CommandTLM extends CommandBase {
 
     @Override
     public void processCommand(ICommandSender sender, String[] args) {
+        if (args.length > 0 && "status".equals(args[0])) {
+            EntityPlayerMP player = getCommandSenderAsPlayer(sender);
+            java.util.List<EntityMaid> maids = player.worldObj
+                .getEntitiesWithinAABB(EntityMaid.class, player.boundingBox.expand(16.0D, 16.0D, 16.0D));
+            if (maids.isEmpty()) {
+                sender.addChatMessage(new ChatComponentText("No maid within 16 blocks"));
+                return;
+            }
+            for (EntityMaid maid : maids) {
+                net.minecraft.entity.EntityLivingBase owner = maid.getOwner();
+                sender.addChatMessage(
+                    new ChatComponentText(
+                        String.format(
+                            "maid tamed=%s sitting=%s ownerId=%s owner=%s dist=%.1f",
+                            maid.isTamed(),
+                            maid.isSitting(),
+                            maid.func_152113_b(),
+                            owner == null ? "null" : owner.getCommandSenderName(),
+                            Math.sqrt(maid.getDistanceSqToEntity(player)))));
+            }
+            return;
+        }
+
         if (args.length == 0 || !"spawn".equals(args[0])) {
             sender.addChatMessage(new ChatComponentText(getCommandUsage(sender)));
             return;
