@@ -32,6 +32,13 @@ public class TouhouLittleMaid {
     public static final String MOD_NAME = "Touhou Little Maid";
     public static final Logger LOGGER = LogManager.getLogger(MOD_ID);
 
+    /** FML instantiates the mod class once; entity registration needs the instance. */
+    public static TouhouLittleMaid INSTANCE;
+
+    public TouhouLittleMaid() {
+        INSTANCE = this;
+    }
+
     @SidedProxy(
         clientSide = "com.github.tartaricacid.touhoulittlemaid.client.ClientProxy",
         serverSide = "com.github.tartaricacid.touhoulittlemaid.proxy.CommonProxy")

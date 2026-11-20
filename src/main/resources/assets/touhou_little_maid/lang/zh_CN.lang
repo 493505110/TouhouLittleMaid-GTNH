@@ -1,2 +1,4 @@
 # 东方小女仆 - GTNH 1.7.10 移植
 touhou_little_maid.config.debug_log=启用调试日志
+entity.touhou_little_maid.maid.name=东方女仆
+entity.maid.name=东方女仆
