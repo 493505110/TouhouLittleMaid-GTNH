@@ -78,12 +78,13 @@ public class GeoMaidModel extends ModelBase {
         this.textureWidth = texWidth;
         this.textureHeight = texHeight;
 
-        // Bedrock pivots are absolute model coordinates, while 1.7.10
-        // ModelRenderer.rotationPoint is relative to the parent renderer's
-        // pivot. Convert every level to a parent-relative offset.
+        // Bedrock is y-up; 1.7.10 ModelRenderer space is y-down. Negating y
+        // also flips the sign of X/Z rotations (see applyRotation).
+        // Pivots are absolute in Bedrock, but rotationPoint is relative to the
+        // parent renderer's pivot, so every level is converted to an offset.
         Map<String, double[]> absolutePivots = new HashMap<>();
         for (RawGeoModel.Bone bone : geometry.bones) {
-            absolutePivots.put(bone.name, bone.pivot != null ? bone.pivot : new double[] { 0, 0, 0 });
+            absolutePivots.put(bone.name, bedrockPoint(bone.pivot));
         }
 
         Map<String, ModelRenderer> boneRenderers = new HashMap<>();
@@ -117,7 +118,7 @@ public class GeoMaidModel extends ModelBase {
             for (RawGeoModel.Cube cube : bone.cubes) {
                 ModelRenderer cubeRenderer = new ModelRenderer(this);
                 cubeRenderer.setTextureSize(texWidth, texHeight);
-                double[] cubePivot = cube.pivot != null ? cube.pivot : bonePivot;
+                double[] cubePivot = cube.pivot != null ? bedrockPoint(cube.pivot) : bonePivot;
                 // Relative to the bone renderer's pivot (its parent).
                 cubeRenderer.setRotationPoint(
                     (float) (cubePivot[0] - bonePivot[0]),
@@ -128,14 +129,15 @@ public class GeoMaidModel extends ModelBase {
                     cubeRenderer.setTextureOffset(cube.uv[0], cube.uv[1]);
                 }
 
+                double[] origin = bedrockPoint(cube.origin);
                 float inflate = (float) cube.inflate;
                 int sizeX = Math.max(1, Math.round((float) cube.size[0] + inflate * 2.0F));
                 int sizeY = Math.max(1, Math.round((float) cube.size[1] + inflate * 2.0F));
                 int sizeZ = Math.max(1, Math.round((float) cube.size[2] + inflate * 2.0F));
                 cubeRenderer.addBox(
-                    (float) cube.origin[0] - (float) cubePivot[0] - inflate,
-                    (float) cube.origin[1] - (float) cubePivot[1] - inflate,
-                    (float) cube.origin[2] - (float) cubePivot[2] - inflate,
+                    (float) origin[0] - (float) cubePivot[0] - inflate,
+                    (float) origin[1] - (float) cubePivot[1] - inflate,
+                    (float) origin[2] - (float) cubePivot[2] - inflate,
                     sizeX,
                     sizeY,
                     sizeZ);
@@ -144,12 +146,24 @@ public class GeoMaidModel extends ModelBase {
         }
     }
 
+    /** Bedrock point (y-up) -> 1.7.10 model space (y-down). */
+    private static double[] bedrockPoint(double[] point) {
+        if (point == null) {
+            return new double[] { 0, 0, 0 };
+        }
+        return new double[] { point[0], -point[1], point[2] };
+    }
+
+    /**
+     * Conjugating a rotation by the y-flip negates X and Z angles while Y is
+     * unchanged.
+     */
     private static void applyRotation(ModelRenderer renderer, double[] rotation) {
         if (rotation == null || rotation.length < 3) {
             return;
         }
-        renderer.rotateAngleX = (float) Math.toRadians(rotation[0]);
+        renderer.rotateAngleX = (float) -Math.toRadians(rotation[0]);
         renderer.rotateAngleY = (float) Math.toRadians(rotation[1]);
-        renderer.rotateAngleZ = (float) Math.toRadians(rotation[2]);
+        renderer.rotateAngleZ = (float) -Math.toRadians(rotation[2]);
     }
 }
