@@ -1,6 +1,7 @@
 package com.github.tartaricacid.touhoulittlemaid.entity.passive;
 
 import net.minecraft.entity.EntityAgeable;
+import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.ai.EntityAIFollowOwner;
 import net.minecraft.entity.ai.EntityAILookIdle;
@@ -58,29 +59,34 @@ public class EntityMaid extends EntityTameable {
         if (worldObj.isRemote) {
             return super.interact(player);
         }
-        if (!isTamed()) {
-            setTamed(true);
-            setMaidOwner(player.getCommandSenderName());
+        EntityLivingBase owner = getOwner();
+        if (owner == null) {
+            setMaidOwner(player);
             setSitting(true);
+            player.addChatMessage(new net.minecraft.util.ChatComponentText("Maid tamed"));
             return true;
         }
-        if (player.getCommandSenderName()
-            .equals(getOwner())) {
+        if (owner == player) {
             setSitting(!isSitting());
             player.addChatMessage(
                 new net.minecraft.util.ChatComponentText("Maid " + (isSitting() ? "sitting" : "standing")));
             return true;
         }
-        player.addChatMessage(new net.minecraft.util.ChatComponentText("Maid is owned by " + getOwner() + ", not you"));
+        player.addChatMessage(
+            new net.minecraft.util.ChatComponentText("Maid is owned by " + owner.getCommandSenderName() + ", not you"));
         return super.interact(player);
     }
 
     /**
-     * 1.7.10's {@code EntityTameable} exposes the owner setter under its SRG
-     * name only; wrap it so call sites stay readable.
+     * 1.7.10's {@code EntityTameable} stores the owner as a UUID string in
+     * DataWatcher 17 and resolves it back to an entity in {@code getOwner()}.
+     * Passing a player name here silently yields a null owner.
      */
-    public void setMaidOwner(String name) {
-        func_152115_b(name);
+    public void setMaidOwner(EntityPlayer player) {
+        func_152115_b(
+            player.getUniqueID()
+                .toString());
+        setTamed(true);
     }
 
     @Override

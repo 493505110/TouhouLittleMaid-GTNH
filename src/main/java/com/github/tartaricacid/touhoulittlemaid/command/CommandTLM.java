@@ -56,8 +56,7 @@ public class CommandTLM extends CommandBase {
 
         EntityMaid maid = new EntityMaid(player.worldObj);
         maid.setPosition(x, y, z);
-        maid.setTamed(true);
-        maid.setMaidOwner(player.getCommandSenderName());
+        maid.setMaidOwner(player);
         player.worldObj.spawnEntityInWorld(maid);
         sender.addChatMessage(new ChatComponentText(String.format("Spawned maid at %.1f %.1f %.1f", x, y, z)));
     }
