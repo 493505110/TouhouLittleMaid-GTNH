@@ -1,27 +1,29 @@
 package com.github.tartaricacid.touhoulittlemaid.entity.passive;
 
+import net.minecraft.block.Block;
 import net.minecraft.entity.EntityAgeable;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.SharedMonsterAttributes;
-import net.minecraft.entity.ai.EntityAIFollowOwner;
 import net.minecraft.entity.ai.EntityAILookIdle;
 import net.minecraft.entity.ai.EntityAISwimming;
 import net.minecraft.entity.ai.EntityAIWander;
 import net.minecraft.entity.ai.EntityAIWatchClosest;
 import net.minecraft.entity.passive.EntityTameable;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.init.Blocks;
+import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
 
-import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidFollowOwner;
 
 /**
  * Minimal maid entity for milestone P1.
  *
  * <p>
- * Deliberately uses the vanilla biped model as a placeholder: the Gecko
- * model runtime arrives in P1.2. Upstream {@code EntityMaid} extends
- * {@code TamableAnimal} and carries ~123 KB of behaviour; this class grows
- * incrementally per {@code docs/PLAN.md}.
+ * Upstream {@code EntityMaid} extends {@code TamableAnimal} and drives
+ * following through {@code MaidFollowOwnerTask} on a Brain. The 1.7.10 port
+ * mirrors that task's thresholds (restrict radius 8, start 6, teleport 10,
+ * stop 2) in {@link EntityAIMaidFollowOwner}.
  * </p>
  *
  * <p>
@@ -30,10 +32,10 @@ import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
  */
 public class EntityMaid extends EntityTameable {
 
-    /** 1.7.10 {@code EntityTameable} stores the owner as a player name. */
-    private static final double FOLLOW_SPEED = 1.0D;
-
-    private int followCooldown;
+    /** Upstream {@code MaidFollowOwnerTask(0.5f, 2)} on a 0.7 base speed. */
+    public static final double FOLLOW_SPEED = 1.0D;
+    /** Upstream restrict radius default (MaidNonHomeRange = 8). */
+    public static final int RESTRICT_RADIUS = 8;
 
     public EntityMaid(World world) {
         super(world);
@@ -41,11 +43,9 @@ public class EntityMaid extends EntityTameable {
         getNavigator().setAvoidsWater(true);
 
         tasks.addTask(1, new EntityAISwimming(this));
-        // EntityAISit stops the navigator while sitting. Without it the wander
-        // task kept moving the maid after sitting down.
+        // EntityAISit stops the navigator while sitting.
         tasks.addTask(2, this.aiSit);
-        // Follow beyond two blocks, stop inside one.
-        tasks.addTask(3, new EntityAIFollowOwner(this, FOLLOW_SPEED, 2.0F, 1.0F));
+        tasks.addTask(3, new EntityAIMaidFollowOwner(this));
         tasks.addTask(6, new EntityAIWander(this, 1.0D));
         tasks.addTask(7, new EntityAIWatchClosest(this, EntityPlayer.class, 8.0F));
         tasks.addTask(8, new EntityAILookIdle(this));
@@ -55,6 +55,7 @@ public class EntityMaid extends EntityTameable {
     protected void applyEntityAttributes() {
         super.applyEntityAttributes();
         getEntityAttribute(SharedMonsterAttributes.maxHealth).setBaseValue(20.0D);
+        // 1.20 base 0.7 * follow speedModifier 0.5.
         getEntityAttribute(SharedMonsterAttributes.movementSpeed).setBaseValue(0.35D);
     }
 
@@ -102,33 +103,51 @@ public class EntityMaid extends EntityTameable {
         return new EntityMaid(worldObj);
     }
 
-    @Override
-    public void onLivingUpdate() {
-        super.onLivingUpdate();
-        if (worldObj.isRemote) {
-            return;
-        }
-        EntityLivingBase owner = getOwner();
-        if (!isSitting() && owner != null && getDistanceSqToEntity(owner) > 4.0D) {
-            // EntityAIFollowOwner did not produce paths in this setup, so keep
-            // a direct fallback. Repath every ten ticks like vanilla wolves so
-            // a moving player's new position is picked up promptly.
-            if (--this.followCooldown <= 0) {
-                this.followCooldown = 10;
-                getNavigator().tryMoveToEntityLiving(owner, FOLLOW_SPEED);
-                // Diagnostic: drive the move helper directly as well, to see
-                // whether navigation or the move executor is the blocker.
-                getMoveHelper().setMoveTo(owner.posX, owner.posY, owner.posZ, FOLLOW_SPEED);
+    /**
+     * PORT: upstream {@code EntityMaid#teleportToOwner} — ten random attempts
+     * in a 7x3x7 box around the owner, rejecting positions closer than two
+     * blocks horizontally and positions that cannot be stood on.
+     */
+    public boolean teleportToOwner(EntityLivingBase owner) {
+        int ownerX = MathHelper.floor_double(owner.posX);
+        int ownerY = MathHelper.floor_double(owner.posY);
+        int ownerZ = MathHelper.floor_double(owner.posZ);
+        for (int i = 0; i < 10; i++) {
+            int x = ownerX + this.rand.nextInt(7) - 3;
+            int y = ownerY + this.rand.nextInt(3) - 1;
+            int z = ownerZ + this.rand.nextInt(7) - 3;
+            if (maybeTeleportTo(owner, x, y, z)) {
+                return true;
             }
         }
-        if (ticksExisted % 20 == 0) {
-            TouhouLittleMaid.LOGGER.info(
-                "maid debug: pos={} {} {} dist={} noPath={}",
-                String.format("%.2f", posX),
-                String.format("%.2f", posY),
-                String.format("%.2f", posZ),
-                owner == null ? "null" : String.format("%.2f", Math.sqrt(getDistanceSqToEntity(owner))),
-                getNavigator().noPath());
+        return false;
+    }
+
+    private boolean maybeTeleportTo(EntityLivingBase owner, int x, int y, int z) {
+        if (Math.abs(x - owner.posX) < 2.0D && Math.abs(z - owner.posZ) < 2.0D) {
+            return false;
         }
+        if (!canTeleportTo(x, y, z)) {
+            return false;
+        }
+        setLocationAndAngles(x + 0.5D, (double) y, z + 0.5D, this.rotationYaw, this.rotationPitch);
+        getNavigator().clearPathEntity();
+        return true;
+    }
+
+    private boolean canTeleportTo(int x, int y, int z) {
+        Block below = worldObj.getBlock(x, y - 1, z);
+        if (below == Blocks.lava || below == Blocks.flowing_lava || below == Blocks.fire || below == Blocks.cactus) {
+            return false;
+        }
+        if (!World.doesBlockHaveSolidTopSurface(worldObj, x, y - 1, z)) {
+            return false;
+        }
+        return isFree(worldObj, x, y, z) && isFree(worldObj, x, y + 1, z);
+    }
+
+    private static boolean isFree(World world, int x, int y, int z) {
+        return world.isAirBlock(x, y, z) || world.getBlock(x, y, z)
+            .isReplaceable(world, x, y, z);
     }
 }
