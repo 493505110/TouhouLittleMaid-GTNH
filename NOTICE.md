@@ -27,6 +27,15 @@ If the automated upstream fetch script (`scripts/fetch-upstream.ps1`) is used,
 the fetched sources land in `ref/`, which is gitignored and is only used as a
 read-only development reference.
 
+## Bundled assets
+
+- `assets/touhou_little_maid/models/entity/winefox.json`
+- `assets/touhou_little_maid/textures/entity/winefox.png`
+
+Source: TartaricAcid/TouhouLittleMaid branch `1.20` @ `8a3ac5e`,
+`tlm_custom_pack/touhou_little_maid-1.0.0/assets/geckolib/`. Licensed under
+CC BY-NC-SA 4.0; any redistribution must keep attribution and share-alike.
+
 ## Third-party notices
 
 Third-party code adapted by later milestones (for example GTNH's example
