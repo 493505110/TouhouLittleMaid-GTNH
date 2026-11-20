@@ -21,8 +21,7 @@ public final class GeneralConfig {
         Configuration configuration = new Configuration(file);
         configuration.load();
 
-        debugLog = configuration
-            .getBoolean("debugLog", CATEGORY_GENERAL, false, "Enable verbose porting diagnostics");
+        debugLog = configuration.getBoolean("debugLog", CATEGORY_GENERAL, false, "Enable verbose porting diagnostics");
 
         if (configuration.hasChanged()) {
             configuration.save();

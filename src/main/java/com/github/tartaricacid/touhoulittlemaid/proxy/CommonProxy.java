@@ -1,7 +1,7 @@
 package com.github.tartaricacid.touhoulittlemaid.proxy;
 
-import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.Tags;
+import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 
 import cpw.mods.fml.common.event.FMLInitializationEvent;

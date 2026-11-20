@@ -15,8 +15,10 @@ import cpw.mods.fml.common.event.FMLServerStartingEvent;
 /**
  * Main entry point of the unofficial 1.7.10 / GTNH port of Touhou Little Maid.
  *
- * <p>Upstream reference: TartaricAcid/TouhouLittleMaid, branch {@code 1.20},
- * version {@code 1.5.3-forge+mc1.20.1}.</p>
+ * <p>
+ * Upstream reference: TartaricAcid/TouhouLittleMaid, branch {@code 1.20},
+ * version {@code 1.5.3-forge+mc1.20.1}.
+ * </p>
  */
 @Mod(
     modid = TouhouLittleMaid.MOD_ID,
