@@ -53,7 +53,7 @@ public class EntityMaid extends EntityTameable {
     protected void applyEntityAttributes() {
         super.applyEntityAttributes();
         getEntityAttribute(SharedMonsterAttributes.maxHealth).setBaseValue(20.0D);
-        getEntityAttribute(SharedMonsterAttributes.movementSpeed).setBaseValue(0.3D);
+        getEntityAttribute(SharedMonsterAttributes.movementSpeed).setBaseValue(0.35D);
     }
 
     /**
@@ -109,9 +109,9 @@ public class EntityMaid extends EntityTameable {
         EntityLivingBase owner = getOwner();
         if (!isSitting() && owner != null && getDistanceSqToEntity(owner) > 4.0D) {
             // EntityAIFollowOwner did not produce paths in this setup, so keep
-            // a direct fallback. Only recompute after the current path ends to
-            // avoid resetting navigation every few ticks.
-            if (getNavigator().noPath() && --this.followCooldown <= 0) {
+            // a direct fallback. Repath every ten ticks like vanilla wolves so
+            // a moving player's new position is picked up promptly.
+            if (--this.followCooldown <= 0) {
                 this.followCooldown = 10;
                 getNavigator().tryMoveToEntityLiving(owner, FOLLOW_SPEED);
             }
