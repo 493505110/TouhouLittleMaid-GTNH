@@ -136,7 +136,9 @@ public class GeoMaidModel extends ModelBase {
                 int sizeZ = Math.max(1, Math.round((float) cube.size[2] + inflate * 2.0F));
                 cubeRenderer.addBox(
                     (float) origin[0] - (float) cubePivot[0] - inflate,
-                    (float) origin[1] - (float) cubePivot[1] - inflate,
+                    // addBox extends towards +y only, but the y-mirror means the
+                    // box starts at the far edge and grows back up.
+                    (float) origin[1] - (float) cubePivot[1] - sizeY + inflate,
                     (float) origin[2] - (float) cubePivot[2] - inflate,
                     sizeX,
                     sizeY,
