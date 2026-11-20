@@ -67,8 +67,11 @@ public class EntityMaid extends EntityTameable {
         if (player.getCommandSenderName()
             .equals(getOwner())) {
             setSitting(!isSitting());
+            player.addChatMessage(
+                new net.minecraft.util.ChatComponentText("Maid " + (isSitting() ? "sitting" : "standing")));
             return true;
         }
+        player.addChatMessage(new net.minecraft.util.ChatComponentText("Maid is owned by " + getOwner() + ", not you"));
         return super.interact(player);
     }
 

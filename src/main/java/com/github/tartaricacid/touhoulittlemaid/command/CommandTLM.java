@@ -4,6 +4,7 @@ import net.minecraft.command.CommandBase;
 import net.minecraft.command.ICommandSender;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.util.ChatComponentText;
+import net.minecraft.util.Vec3;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 
@@ -35,11 +36,29 @@ public class CommandTLM extends CommandBase {
         }
 
         EntityPlayerMP player = getCommandSenderAsPlayer(sender);
+
+        // Spawn two blocks ahead instead of inside the player: an overlapping
+        // entity is nearly impossible to right-click.
+        Vec3 look = player.getLookVec();
+        double dx = look.xCoord;
+        double dz = look.zCoord;
+        double length = Math.sqrt(dx * dx + dz * dz);
+        if (length < 0.1D) {
+            dx = 0.0D;
+            dz = 1.0D;
+        } else {
+            dx /= length;
+            dz /= length;
+        }
+        double x = player.posX + dx * 2.0D;
+        double y = player.posY;
+        double z = player.posZ + dz * 2.0D;
+
         EntityMaid maid = new EntityMaid(player.worldObj);
-        maid.setPosition(player.posX, player.posY, player.posZ);
+        maid.setPosition(x, y, z);
         maid.setTamed(true);
         maid.setMaidOwner(player.getCommandSenderName());
         player.worldObj.spawnEntityInWorld(maid);
-        sender.addChatMessage(new ChatComponentText("Spawned maid"));
+        sender.addChatMessage(new ChatComponentText(String.format("Spawned maid at %.1f %.1f %.1f", x, y, z)));
     }
 }
