@@ -30,9 +30,9 @@
 - [x] RFG（gtnhgradle 2.0.x）+ JvmDowngrader 工程可编译
 - [x] `@Mod` 主类、代理、配置骨架
 - [x] 文档、许可证、上游锁定
-- [ ] `gradlew.bat build` 通过
+- [x] `gradlew.bat build` 通过
 - [ ] 在 GTNH 2.9.0 实例中加载并输出 preInit 日志
-- [ ] git 仓库初始化并完成首次提交
+- [x] git 仓库初始化并完成首次提交
 
 **验收：** 构建产物 `build/libs/*.jar` 可在 GTNH 2.9.0 中加载，日志出现
 `Touhou Little Maid ... preInit`，无 ClassNotFound / NoSuchMethod。
