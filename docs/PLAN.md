@@ -39,9 +39,12 @@
 
 ### P1 — 垂直切片（最重要）
 
-- [ ] `EntityMaid` 实体注册、生成、NBT 存档
-- [ ] 调试命令：`/tlm spawn`、`/tlm status`
-- [ ] Gecko 兼容层（1.7.10）加载一个内置模型并渲染
+- [x] `EntityMaid` 实体注册、生成
+- [ ] NBT 存档往返（重进世界后 owner/sitting/位置保留）
+- [x] 调试命令：`/tlm spawn`
+- [ ] 调试命令：`/tlm status`
+- [x] Gecko 兼容层（1.7.10）加载 winefox 静态模型并渲染
+- [ ] winefox 待机动画（P1.3）
 - [ ] 右键打开一个最小 GUI（ModularUI2）
 - [ ] 一个任务（跟随）可切换、可执行
 - [ ] 客户端/服务端同步
