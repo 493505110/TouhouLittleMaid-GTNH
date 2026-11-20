@@ -49,5 +49,6 @@ public final class RawGeoModel {
         public double[] rotation;
         public int[] uv;
         public double inflate;
+        public Boolean mirror;
     }
 }
