@@ -12,8 +12,6 @@ import net.minecraft.entity.passive.EntityTameable;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.world.World;
 
-import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
-
 /**
  * Minimal maid entity for milestone P1.
  *
@@ -110,27 +108,13 @@ public class EntityMaid extends EntityTameable {
         }
         EntityLivingBase owner = getOwner();
         if (!isSitting() && owner != null && getDistanceSqToEntity(owner) > 4.0D) {
-            if (--this.followCooldown <= 0) {
+            // EntityAIFollowOwner did not produce paths in this setup, so keep
+            // a direct fallback. Only recompute after the current path ends to
+            // avoid resetting navigation every few ticks.
+            if (getNavigator().noPath() && --this.followCooldown <= 0) {
                 this.followCooldown = 10;
-                boolean path = getNavigator().tryMoveToEntityLiving(owner, FOLLOW_SPEED);
-                TouhouLittleMaid.LOGGER.info(
-                    "manual follow: dist={} path={} noPath={}",
-                    String.format("%.2f", Math.sqrt(getDistanceSqToEntity(owner))),
-                    path,
-                    getNavigator().noPath());
+                getNavigator().tryMoveToEntityLiving(owner, FOLLOW_SPEED);
             }
-        }
-        if (ticksExisted % 100 == 0) {
-            double distance = owner == null ? -1.0D : Math.sqrt(getDistanceSqToEntity(owner));
-            TouhouLittleMaid.LOGGER.info(
-                "maid state: sitting={} tamed={} dist={} noPath={} pos={} {} {}",
-                isSitting(),
-                isTamed(),
-                String.format("%.2f", distance),
-                getNavigator().noPath(),
-                String.format("%.2f", posX),
-                String.format("%.2f", posY),
-                String.format("%.2f", posZ));
         }
     }
 }
