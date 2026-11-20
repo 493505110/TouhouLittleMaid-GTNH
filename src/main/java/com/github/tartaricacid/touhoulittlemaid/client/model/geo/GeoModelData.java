@@ -41,6 +41,13 @@ public final class GeoModelData {
         public float rotationX;
         public float rotationY;
         public float rotationZ;
+        /**
+         * Winefox contains a second, complete fox-form skeleton under
+         * {@code FOX}; animations hide it for the humanoid form. Until the
+         * animation runtime lands (P1.3), skip it so the bind pose shows only
+         * the maid.
+         */
+        public boolean hidden;
         public final List<Bone> children = new ArrayList<>();
         public final List<Cube> cubes = new ArrayList<>();
     }
@@ -95,6 +102,7 @@ public final class GeoModelData {
             Bone bone = new Bone();
             bone.name = rawBone.name;
             bone.pivot = toWorldPoint(rawBone.pivot);
+            bone.hidden = "FOX".equals(rawBone.name);
             float[] rotation = toWorldRotation(rawBone.rotation);
             bone.rotationX = rotation[0];
             bone.rotationY = rotation[1];
