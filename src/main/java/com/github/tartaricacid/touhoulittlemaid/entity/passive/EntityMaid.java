@@ -12,6 +12,8 @@ import net.minecraft.entity.passive.EntityTameable;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.world.World;
 
+import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
+
 /**
  * Minimal maid entity for milestone P1.
  *
@@ -114,7 +116,19 @@ public class EntityMaid extends EntityTameable {
             if (--this.followCooldown <= 0) {
                 this.followCooldown = 10;
                 getNavigator().tryMoveToEntityLiving(owner, FOLLOW_SPEED);
+                // Diagnostic: drive the move helper directly as well, to see
+                // whether navigation or the move executor is the blocker.
+                getMoveHelper().setMoveTo(owner.posX, owner.posY, owner.posZ, FOLLOW_SPEED);
             }
+        }
+        if (ticksExisted % 20 == 0) {
+            TouhouLittleMaid.LOGGER.info(
+                "maid debug: pos={} {} {} dist={} noPath={}",
+                String.format("%.2f", posX),
+                String.format("%.2f", posY),
+                String.format("%.2f", posZ),
+                owner == null ? "null" : String.format("%.2f", Math.sqrt(getDistanceSqToEntity(owner))),
+                getNavigator().noPath());
         }
     }
 }
