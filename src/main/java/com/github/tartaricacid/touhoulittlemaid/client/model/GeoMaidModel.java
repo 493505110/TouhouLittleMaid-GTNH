@@ -155,15 +155,17 @@ public class GeoMaidModel extends ModelBase {
     }
 
     /**
-     * Conjugating a rotation by the y-flip negates X and Z angles while Y is
-     * unchanged.
+     * Rotation angles are used unchanged. RenderLiving renders the model with
+     * {@code glScalef(-1,-1,1)}; under that conjugation the world-space sign
+     * flips of the reference Gecko renderer cancel out, so the ModelRenderer
+     * angles equal the Bedrock angles.
      */
     private static void applyRotation(ModelRenderer renderer, double[] rotation) {
         if (rotation == null || rotation.length < 3) {
             return;
         }
-        renderer.rotateAngleX = (float) -Math.toRadians(rotation[0]);
+        renderer.rotateAngleX = (float) Math.toRadians(rotation[0]);
         renderer.rotateAngleY = (float) Math.toRadians(rotation[1]);
-        renderer.rotateAngleZ = (float) -Math.toRadians(rotation[2]);
+        renderer.rotateAngleZ = (float) Math.toRadians(rotation[2]);
     }
 }
