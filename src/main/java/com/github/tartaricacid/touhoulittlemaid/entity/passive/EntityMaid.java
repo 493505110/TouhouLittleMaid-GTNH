@@ -33,6 +33,8 @@ public class EntityMaid extends EntityTameable {
     /** 1.7.10 {@code EntityTameable} stores the owner as a player name. */
     private static final double FOLLOW_SPEED = 1.0D;
 
+    private int followCooldown;
+
     public EntityMaid(World world) {
         super(world);
         setSize(0.6F, 1.8F);
@@ -103,8 +105,22 @@ public class EntityMaid extends EntityTameable {
     @Override
     public void onLivingUpdate() {
         super.onLivingUpdate();
-        if (!worldObj.isRemote && ticksExisted % 100 == 0) {
-            EntityLivingBase owner = getOwner();
+        if (worldObj.isRemote) {
+            return;
+        }
+        EntityLivingBase owner = getOwner();
+        if (!isSitting() && owner != null && getDistanceSqToEntity(owner) > 4.0D) {
+            if (--this.followCooldown <= 0) {
+                this.followCooldown = 10;
+                boolean path = getNavigator().tryMoveToEntityLiving(owner, FOLLOW_SPEED);
+                TouhouLittleMaid.LOGGER.info(
+                    "manual follow: dist={} path={} noPath={}",
+                    String.format("%.2f", Math.sqrt(getDistanceSqToEntity(owner))),
+                    path,
+                    getNavigator().noPath());
+            }
+        }
+        if (ticksExisted % 100 == 0) {
             double distance = owner == null ? -1.0D : Math.sqrt(getDistanceSqToEntity(owner));
             TouhouLittleMaid.LOGGER.info(
                 "maid state: sitting={} tamed={} dist={} noPath={} pos={} {} {}",
