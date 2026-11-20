@@ -43,12 +43,13 @@ public class CommandTLM extends CommandBase {
                 sender.addChatMessage(
                     new ChatComponentText(
                         String.format(
-                            "maid tamed=%s sitting=%s ownerId=%s owner=%s dist=%.1f",
+                            "maid tamed=%s sitting=%s owner=%s dist=%.1f noPath=%s",
                             maid.isTamed(),
                             maid.isSitting(),
-                            maid.func_152113_b(),
                             owner == null ? "null" : owner.getCommandSenderName(),
-                            Math.sqrt(maid.getDistanceSqToEntity(player)))));
+                            Math.sqrt(maid.getDistanceSqToEntity(player)),
+                            maid.getNavigator()
+                                .noPath())));
             }
             return;
         }
