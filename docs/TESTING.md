@@ -1,0 +1,59 @@
+# 测试与验收
+
+## 1. 构建
+
+```bash
+gradlew.bat build
+```
+
+要求：`build/libs/touhou_little_maid-*.jar` 生成；Spotless 通过；
+JvmDowngrader 产物无报错。
+
+## 2. 精简开发实例（推荐日常使用）
+
+完整 GTNH 2.9.0 有 242 个 mod，启动 5–10 分钟，不适合迭代。建一个约 40 个
+mod 的精简实例：
+
+- Forge 10.13.4.1614 + lwjgl3ify 3.0.42 + UniMixins
+- GTNHLib 0.11.54
+- ModularUI2 2.3.94-1.7.10
+- NotEnoughItems 2.8.171-GTNH（可选）
+- Waila 1.19.34（可选）
+- BaublesExpanded 2.2.27-GTNH（P6 前不需要）
+- 本 mod
+
+目标：冷启动 ≤ 2 分钟。
+
+## 3. 完整 GTNH 2.9.0 验收
+
+只在里程碑节点执行：
+
+1. 解压 `GT_New_Horizons_2.9.0_Java_17-26.zip` 到独立实例目录。
+2. 使用 Java 17–25（本机 Corretto 25）。
+3. 将本 mod 放入 `.minecraft/mods/`。
+4. 启动客户端 → 主菜单 → 创建世界 → 验证。
+5. 启动服务端 → 客户端连接 → 验证同步。
+
+## 4. P0 验收清单
+
+- [ ] 客户端日志包含 `Touhou Little Maid 0.x.x (GTNH 1.7.10 port) preInit`
+- [ ] 无 `NoClassDefFoundError` / `NoSuchMethodError` / `ClassCastException`
+- [ ] `required-after:gtnhlib` 依赖被正确解析
+- [ ] 服务端同样可启动
+- [ ] `/tlm` 命令（P1 引入）在无权限时给出正确提示
+
+## 5. P1 验收清单
+
+- [ ] 召唤女仆 → 生物可见、模型正确、无紫黑方块
+- [ ] 跟随 → 坐下 → 站起
+- [ ] 右键打开 GUI → 关闭无残留
+- [ ] 存档退出重进 → 位置/状态/模型保留
+- [ ] 双客户端 → 另一方看到同步动画
+- [ ] F3 帧率无明显下降（单女仆 < 1 ms/tick 客户端）
+
+## 6. 日志与定位
+
+- 客户端：`run/client/logs/latest.log`
+- 服务端：`run/server/logs/latest.log`
+- 崩溃：`crash-reports/`
+- 提交 issue/记录时附：完整异常栈、mod 版本、Java 版本、最小复现步骤。

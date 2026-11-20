@@ -1,0 +1,23 @@
+[
+  {
+    "modListVersion": 2,
+    "modList": [{
+      "modid": "${modId}",
+      "name": "${modName}",
+      "description": "Unofficial 1.7.10 / GTNH port of Touhou Little Maid. Upstream reference: 1.5.3-forge+mc1.20.1.",
+      "version": "${modVersion}",
+      "mcversion": "${minecraftVersion}",
+      "url": "https://github.com/TartaricAcid/TouhouLittleMaid",
+      "updateUrl": "",
+      "authorList": ["TartaricAcid and upstream contributors", "GTNH port contributors"],
+      "credits": "Verclene, ZUN; assets by Succinum, Pajinyi, ZeniCrow, Tian_mi, Paulzzh, YurisCat",
+      "logoFile": "",
+      "screenshots": [],
+      "parent": "",
+      "requiredMods": ["gtnhlib"],
+      "dependencies": [],
+      "dependants": [],
+      "useDependencyInformation": true
+    }]
+  }
+]

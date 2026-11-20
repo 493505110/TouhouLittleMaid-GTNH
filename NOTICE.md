@@ -1,0 +1,36 @@
+# NOTICE
+
+## Upstream project
+
+Touhou Little Maid
+- Repository: https://github.com/TartaricAcid/TouhouLittleMaid
+- Reference branch: `1.20`
+- Reference commit: `8a3ac5e9eacf0c6d63adf8832949f3ce81484fe6`
+- Reference version: `1.5.3-forge+mc1.20.1`
+- Code license: MIT
+- Asset license: CC BY-NC-SA 4.0
+- Asset authors: Succinum, Pajinyi, ZeniCrow, Tian_mi, Paulzzh, YurisCat
+- Original inspiration: LittleMaidMob (Verclene), Touhou Project (ZUN / Team Shanghai Alice)
+
+## This port
+
+This repository is an independent, unofficial 1.7.10 / GTNH port. It is not
+endorsed by, affiliated with, or maintained by the upstream authors or the
+GTNH team. Bugs introduced by the port are the port's own.
+
+Files copied or adapted from upstream remain under their original licenses.
+Upstream assets are **not** bundled in this repository at this stage; when
+they are introduced they must keep the CC BY-NC-SA 4.0 terms, attribution and
+share-alike requirements.
+
+If the automated upstream fetch script (`scripts/fetch-upstream.ps1`) is used,
+the fetched sources land in `ref/`, which is gitignored and is only used as a
+read-only development reference.
+
+## Third-party notices
+
+Third-party code adapted by later milestones (for example GTNH's example
+project scaffolding, GeckoLib compatibility references, or Baubles/Waila
+adapters) is listed here and in `THIRD_PARTY_NOTICES.md` once introduced.
+
+- GTNH ExampleMod1.7.10 (LGPL-3.0), used as build scaffolding.
