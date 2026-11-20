@@ -28,6 +28,8 @@ public class RenderMaid extends RendererLivingEntity {
     private static final ResourceLocation MODEL = new ResourceLocation(
         TouhouLittleMaid.MOD_ID,
         "models/entity/winefox.json");
+    /** Upstream maid_model.json: geckolib:winefox has render_entity_scale 0.65. */
+    private static final float RENDER_SCALE = 0.65F;
 
     private GeoModelData model;
 
@@ -53,6 +55,7 @@ public class RenderMaid extends RendererLivingEntity {
             GL11.glTranslated(x, y, z);
             GL11.glRotatef(180.0F - bodyYaw, 0.0F, 1.0F, 0.0F);
             GL11.glTranslatef(0.0F, 0.01F, 0.0F);
+            GL11.glScalef(RENDER_SCALE, RENDER_SCALE, RENDER_SCALE);
             GL11.glDisable(GL11.GL_CULL_FACE);
             GL11.glEnable(GL11.GL_ALPHA_TEST);
             GL11.glAlphaFunc(GL11.GL_GREATER, 0.1F);
