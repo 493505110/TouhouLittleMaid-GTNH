@@ -69,7 +69,8 @@ public class TileEntityGarageKitRenderer extends TileEntitySpecialRenderer {
         try {
             GL11.glScalef(SCALE, SCALE, SCALE);
             GL11.glTranslatef(1.0F, 0.21328125F, 1.0F);
-            GL11.glRotatef(180.0F + garageKit.getFacing() * 90.0F, 0.0F, 1.0F, 0.0F);
+            // Match upstream's north/east/south/west rotations: 180/90/0/-90 degrees.
+            GL11.glRotatef(180.0F - garageKit.getFacing() * 90.0F, 0.0F, 1.0F, 0.0F);
             com.github.tartaricacid.touhoulittlemaid.client.renderer.GarageKitPreviewRenderer.render(data);
         } finally {
             GL11.glPopMatrix();
