@@ -307,6 +307,24 @@
       条件动画（如 `head:default`）表达；移植遵循这一点。
       - 冒烟：骷髅头与铁剑均正确显示在头/右手；骷髅头按 Gecko 头部 pivot
         上移 0.3 格校准。
+      - P5 手持方块尺寸修复（2026-11-22）：上游 `GeckoLayerMaidHeld` 依赖
+        `THIRD_PERSON_*_HAND` 的物品显示变换；1.7.10 `ItemRenderer` 不会自动缩小方块，
+        需由调用方提供 `RenderBiped` 的 `0.5 × 0.75 = 0.375` 缩放。
+        主/副手共用修复，识别原版 3D 方块及 Forge `BLOCK_3D` helper，
+        平面方块图标和其他物品保持原渲染路径。
+        验证：`gradlew.bat spotlessApply build --offline --no-problems-report` 通过；
+        Java 25 / Angelica 开发客户端渲染草方块、石头、玻璃双持及坐姿草方块，
+        对照花和铁剑，连续 30 帧无 OpenGL 错误。截图与日志位于
+        `_work/held-block-smoke/client/screenshots/held-blocks.png` 和
+        `_work/held-block-smoke/client.log`；临时测试独立 source set，不进入发布 jar。
+      - P5 普通手持物品尺寸修复（2026-11-22）：上一轮只覆盖立体方块，
+        花、食物、工具和武器仍缺少调用方的第三人称缩放。补齐 `RenderBiped` 的
+        普通图标 `0.375`、`isFull3D()` 工具/武器及原版弓 `0.625` 缩放，
+        主/副手共用；立体方块仍为 `0.375`。
+        验证：`spotlessApply build --offline --no-problems-report` 通过；开发客户端
+        对照草方块、花、铁剑、铁镐、弓、苹果、木棍及坐姿持剑，31 帧无 OpenGL 错误。
+        截图 `_work/held-block-smoke/client/screenshots/held-items.png`，
+        日志 `_work/held-block-smoke/items-client.log`。
       - **降级**：未移植背包 / 背物品 / 横幅 layer，也未做 locator 的额外
         手部偏移；不同模型的头部高度仍需逐包微调。
 - [x] 硬编码动画：`SwimAnimation` 的游泳倾斜在 `RenderMaid` 中实现；

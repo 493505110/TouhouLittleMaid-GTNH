@@ -2,18 +2,23 @@ package com.github.tartaricacid.touhoulittlemaid.client.renderer.entity;
 
 import java.util.Collections;
 
+import net.minecraft.block.Block;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.ModelBase;
 import net.minecraft.client.renderer.ItemRenderer;
+import net.minecraft.client.renderer.RenderBlocks;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.entity.RendererLivingEntity;
 import net.minecraft.client.renderer.texture.TextureMap;
 import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.init.Items;
 import net.minecraft.item.Item;
+import net.minecraft.item.ItemBlock;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.IIcon;
 import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.client.IItemRenderer;
+import net.minecraftforge.client.MinecraftForgeClient;
 
 import org.joml.Vector3f;
 import org.lwjgl.opengl.GL11;
@@ -273,6 +278,25 @@ public class RenderMaid extends RendererLivingEntity {
         try {
             GL11.glTranslatef(0.0F, -0.0625F, -0.1F);
             GL11.glRotatef(-90.0F, 1.0F, 0.0F, 0.0F);
+            // PORT: upstream GeckoLayerMaidHeld uses third-person item display transforms.
+            // In 1.7.10 RenderBiped supplies the scale for every held item:
+            // 0.625 for bows/tools, 0.375 for blocks/icons. ItemRenderer does not.
+            Item item = stack.getItem();
+            float scale = item == Items.bow || item.isFull3D() ? 0.625F : 0.375F;
+            if (item instanceof ItemBlock) {
+                IItemRenderer customRenderer = MinecraftForgeClient
+                    .getItemRenderer(stack, IItemRenderer.ItemRenderType.EQUIPPED);
+                boolean is3D = customRenderer != null && customRenderer.shouldUseRenderHelper(
+                    IItemRenderer.ItemRenderType.EQUIPPED,
+                    stack,
+                    IItemRenderer.ItemRendererHelper.BLOCK_3D);
+                if (is3D || RenderBlocks.renderItemIn3d(
+                    Block.getBlockFromItem(item)
+                        .getRenderType())) {
+                    scale = 0.375F;
+                }
+            }
+            GL11.glScalef(scale, scale, scale);
             Minecraft.getMinecraft().entityRenderer.itemRenderer
                 .renderItem(maid, stack, 0, IItemRenderer.ItemRenderType.EQUIPPED);
         } finally {
