@@ -10,6 +10,7 @@ import net.minecraft.util.Vec3;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidActivity;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.init.InitSounds;
 import com.github.tartaricacid.touhoulittlemaid.task.TaskBoardGames;
 
 public abstract class TileEntityBoard extends TileEntity {
@@ -17,6 +18,20 @@ public abstract class TileEntityBoard extends TileEntity {
     private int facing;
 
     public abstract void syncToClients();
+
+    public void playMoveSound() {
+        playBoardSound(InitSounds.GOMOKU, 0.8F + worldObj.rand.nextFloat() * 0.4F);
+    }
+
+    public void playResetSound() {
+        playBoardSound(InitSounds.GOMOKU_RESET, 1.0F);
+    }
+
+    private void playBoardSound(String name, float pitch) {
+        if (!worldObj.isRemote) {
+            worldObj.playSoundEffect(xCoord + 0.5D, yCoord + 0.5D, zCoord + 0.5D, name, 1.0F, pitch);
+        }
+    }
 
     public void setFacingFromYaw(float yaw) {
         facing = -MathHelper.floor_double(yaw / 90.0F + 0.5D) & 3;

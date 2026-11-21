@@ -8,6 +8,7 @@ import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.init.InitSounds;
 
 // PORT: upstream entity/item/EntityBox.java — the unopened box stores the summon in its stage.
 public class EntityBox extends Entity {
@@ -65,12 +66,12 @@ public class EntityBox extends Entity {
             case CLOSED:
                 if (releaseMaid()) {
                     setStage(OPEN);
-                    playSound("random.chestopen", 1.0F, 1.0F);
+                    playSound(InitSounds.BOX_OPEN, 3.0F, 1.0F);
                 }
                 break;
             case OPEN:
                 setStage(COLLAPSED);
-                playSound("random.chestopen", 1.0F, 1.2F);
+                playSound(InitSounds.BOX_OPEN, 3.0F, 1.0F);
                 break;
             case COLLAPSED:
                 disappear();

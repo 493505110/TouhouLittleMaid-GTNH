@@ -44,6 +44,9 @@ read-only development reference.
   every model pack, taken from upstream `assets/touhou_little_maid/animation/`)
 - `assets/touhou_little_maid/textures/items/maid_spawn_egg.png`
 - `assets/touhou_little_maid/textures/items/hakurei_gohei.png`
+- `assets/touhou_little_maid/sounds/{block,entity,item,ui}/**` and
+  `assets/touhou_little_maid/sounds/maid/empty.ogg` (the 10 shared
+  sound effects copied from upstream `assets/touhou_little_maid/sounds/`)
 - `assets/touhou_little_maid/sounds/maid/littlemaid_peco/**` and
   `assets/touhou_little_maid/sounds/maid/touhou_little_maid/**` (the full
   `littlemaid_peco` and `touhou_little_maid` voice packs, 435 ogg files, taken

@@ -165,11 +165,18 @@
       Farmer's Delight、Inventory Profiles Next、Ponder）
 - [ ] 25 个上游 Mixin：确认目标类，在 1.7.10 是否仍需 mixin；不需要则删除
 - [ ] 上游两个 `.js`（datagen/资源）处理
-- [x] 445 个 ogg 转换为 1.7.10 `sounds.json` + 字符串音效注册
-      （两个内置语音包共 435 个 ogg 已入包，生成 57 个
-      `maid.<pack>.<category>.<event>` 事件、2111 个变体；上游
-      `reuseSounds` 回退已实现；生成脚本 `scripts/gen-sounds-json.py`。
-      剩余 10 个 block/entity/item/ui ogg 随对应功能接入）
+- [x] P5 共享音效接入（2026-11-22）：445 个 ogg 全部入包并由
+      `scripts/gen-sounds-json.py` 生成 1.7.10 `sounds.json`。
+      两个语音包保留原 57 个事件、2111 个变体及 `reuseSounds` 回退；
+      另外 5 个缺失语音事件注册到上游 `maid/empty.ogg`，避免播放未注册名。
+      新增 8 个共享事件（祭坛音效有两个变体），共 70 个事件。
+      `init/InitSounds` 降为字符串常量；相机、祭坛合成、召唤箱、河童罗盘、
+      三种棋盘落子/选子/重置及残局导入已使用上游音效。
+      **1.7.10 差异**：没有 `voice` 声音分类及字幕，将相机/罗盘映射到 `player`、
+      祭坛/棋盘映射到 `block`、召唤箱映射到 `neutral`、录音提示映射到 `master`；
+      保留相机的流式播放。棋盘 AI 仍同步执行，每回合共用一次落子音，避免同 tick 叠音。
+      `ui.recording_start/end` 仅注册资源；对应 STT 录音功能不在移植范围内。
+      验证：`gradlew.bat spotlessApply build` 通过；客户端实际播放未验证。
 - [x] 语音包运行时切换：`DATA_SOUND_PACK` DataWatcher 同步 + NBT、`MaidSoundPackMessage`
       服务端校验、`GuiMaidSound` 选择与试听
 - [x] 声音频率生效：服务端 `EntityMaid.playSound` 按单女仆 `soundFrequency`
@@ -452,7 +459,7 @@
       - `entity_id_copy`：物品交互只在服务端执行，改为聊天栏输出注册名，无剪贴板
       - `owner_conversion_tool`：上游 `tameMaid` 的 NTR 分支移到
         `EntityMaid#interact`（非主人右键转让）
-      - 音效：上游 `InitSounds.COMPASS_POINT` 未注册，暂用原版 `random.orb`
+      - 音效：P5 已接入上游 `InitSounds.COMPASS_POINT`（`item.compass`）。
 - [x] 背包 C 组：`maid_backpack_small/middle/big`、`crafting_table_backpack`、
       `ender_chest_backpack`、`furnace_backpack`、`tank_backpack`
       - `api/backpack/IMaidBackpack` + `entity/backpack/BackpackManager` +
@@ -762,7 +769,7 @@
         产物在结构中央生成，空间不足时保留原料与 P 点。腾出空间后手持物品
         右击放有原料的柱顶即可重试。
       - **P2 降级**：1.7.10 的 `EntityBox` 将开箱阶段存入 DataWatcher 和 NBT，
-        右击打开时直接放出未驯服女仆。原版陶瓦纹理绘制箱体，使用原版箱盖音效，
+        右击打开时直接放出未驯服女仆。原版陶瓦纹理绘制箱体，P5 已接入上游开箱音效，
         保留开盖与拆箱两步交互。旧工作台刷怪蛋临时配方已由祭坛配方取代。
       - **P2 降级**：未按原方块返回脚步音效，挖掘粒子暂未移植。合成和
         召唤箱消失的粒子由服务端发送给附近玩家。

@@ -19,6 +19,7 @@ import net.minecraft.world.WorldServer;
 import com.github.tartaricacid.touhoulittlemaid.capability.PowerCapability;
 import com.github.tartaricacid.touhoulittlemaid.crafting.AltarRecipe;
 import com.github.tartaricacid.touhoulittlemaid.crafting.AltarRecipes;
+import com.github.tartaricacid.touhoulittlemaid.init.InitSounds;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityAltar;
 
 /**
@@ -155,7 +156,7 @@ public class BlockAltar extends Block {
         PowerCapability.min(player, recipe.getPowerCost());
         clearInputs(world, altar);
         spawnCraftParticles(world, MathHelper.floor_double(centre[0]), y - 2, MathHelper.floor_double(centre[2]));
-        world.playSoundEffect(centre[0], centre[1] + 0.5D, centre[2], "random.levelup", 1.0F, 1.0F);
+        world.playSoundEffect(centre[0], centre[1] + 0.5D, centre[2], InitSounds.ALTAR_CRAFT, 1.0F, 1.0F);
     }
 
     private List<ItemStack> collectInputs(World world, TileEntityAltar altar) {

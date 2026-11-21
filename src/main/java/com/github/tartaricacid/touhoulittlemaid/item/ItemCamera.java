@@ -15,6 +15,7 @@ import net.minecraft.world.World;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.init.InitSounds;
 
 /**
  * PORT: upstream {@code item/ItemCamera.java}. Right-clicking photographs a
@@ -78,13 +79,7 @@ public class ItemCamera extends AbstractStoreMaidItem {
             if (!player.capabilities.isCreativeMode) {
                 camera.damageItem(1, player);
             }
-            world.playSoundEffect(
-                player.posX,
-                player.posY,
-                player.posZ,
-                "random.click",
-                1.0F,
-                world.rand.nextFloat() * 0.1F + 0.9F);
+            world.playSoundEffect(player.posX, player.posY, player.posZ, InitSounds.CAMERA_USE, 1.0F, 1.0F);
         }
     }
 

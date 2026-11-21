@@ -117,8 +117,7 @@ public class ItemBoardState extends Item {
             return invalid(player);
         }
         board.syncToClients();
-        board.getWorldObj()
-            .playSoundEffect(board.xCoord + 0.5D, board.yCoord + 0.5D, board.zCoord + 0.5D, "random.click", 0.8F, 0.8F);
+        board.playResetSound();
         return true;
     }
 

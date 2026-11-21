@@ -13,6 +13,7 @@ import net.minecraft.world.World;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.init.InitSounds;
 
 /**
  * PORT: upstream {@code ItemKappaCompass}. Upstream keys the points by
@@ -21,11 +22,6 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
  * {@code Activity} and dimensions are numeric, so the same data is stored under
  * the plain strings {@code work} / {@code idle} / {@code rest} plus an integer
  * dimension id.
- *
- * <p>
- * Upstream plays {@code InitSounds.COMPASS_POINT}; this port has no custom
- * sounds registered yet and uses vanilla {@code random.orb}.
- * </p>
  */
 public class ItemKappaCompass extends Item {
 
@@ -155,7 +151,7 @@ public class ItemKappaCompass extends Item {
             }
             addDimension(dimension, stack);
         }
-        world.playSoundAtEntity(player, "random.orb", 0.8F, 1.5F);
+        world.playSoundAtEntity(player, InitSounds.COMPASS_POINT, 0.8F, 1.5F);
         return true;
     }
 
@@ -171,7 +167,7 @@ public class ItemKappaCompass extends Item {
         if (player.isSneaking()) {
             maid.clearSchedulePoints();
             player.addChatMessage(new ChatComponentTranslation("message.touhou_little_maid.kappa_compass.maid_clear"));
-            player.worldObj.playSoundAtEntity(player, "random.orb", 0.8F, 1.5F);
+            player.worldObj.playSoundAtEntity(player, InitSounds.COMPASS_POINT, 0.8F, 1.5F);
             return true;
         }
         if (!hasKappaCompassData(stack)) {
@@ -194,7 +190,7 @@ public class ItemKappaCompass extends Item {
         }
         maid.setScheduleConfigured(true);
         player.addChatMessage(new ChatComponentTranslation("message.touhou_little_maid.kappa_compass.maid_write"));
-        player.worldObj.playSoundAtEntity(player, "random.orb", 0.8F, 1.5F);
+        player.worldObj.playSoundAtEntity(player, InitSounds.COMPASS_POINT, 0.8F, 1.5F);
         return true;
     }
 

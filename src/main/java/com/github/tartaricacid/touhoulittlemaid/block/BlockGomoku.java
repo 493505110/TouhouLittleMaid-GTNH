@@ -166,6 +166,7 @@ public class BlockGomoku extends Block {
         // Creative debug: fill the board with the gohei.
         if (held != null && held.getItem() == ModItems.HAKUREI_GOHEI && player.capabilities.isCreativeMode) {
             gomoku.clickWithDebug();
+            gomoku.playResetSound();
             gomoku.syncToClients();
             return true;
         }
@@ -177,6 +178,7 @@ public class BlockGomoku extends Block {
                 int type = gomoku.isPlayerTurn() ? Point.BLACK : Point.WHITE;
                 gomoku.setChessData(click[0], click[1], type);
                 gomoku.setPlayerTurn(!gomoku.isPlayerTurn());
+                gomoku.playMoveSound();
                 gomoku.syncToClients();
             }
             return true;
@@ -189,6 +191,7 @@ public class BlockGomoku extends Block {
         // Shift right click: reset.
         if (player.isSneaking()) {
             gomoku.reset();
+            gomoku.playResetSound();
             gomoku.syncToClients();
             return true;
         }
@@ -209,7 +212,7 @@ public class BlockGomoku extends Block {
         gomoku.setChessData(playerPoint.x, playerPoint.y, Point.BLACK);
         gomoku.inviteMaid(player);
         gomoku.setStatue(MaidGomokuAI.getStatue(chessData, playerPoint));
-        world.playSoundEffect(centerX + 0.5D, y + 0.5D, centerZ + 0.5D, "random.click", 0.6F, 1.0F);
+        gomoku.playMoveSound();
 
         if (gomoku.getStatue() == Statue.IN_PROGRESS) {
             // The AI mutates the board while searching; give it a copy.

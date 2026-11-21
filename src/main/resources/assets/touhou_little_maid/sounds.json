@@ -1399,6 +1399,18 @@
       "touhou_little_maid:maid/littlemaid_peco/ai/death9"
     ]
   },
+  "maid.littlemaid_peco.ai.game_win": {
+    "category": "neutral",
+    "sounds": [
+      "touhou_little_maid:maid/empty"
+    ]
+  },
+  "maid.littlemaid_peco.ai.game_lost": {
+    "category": "neutral",
+    "sounds": [
+      "touhou_little_maid:maid/empty"
+    ]
+  },
   "maid.littlemaid_peco.environment.cold": {
     "category": "neutral",
     "sounds": [
@@ -1807,6 +1819,12 @@
       "touhou_little_maid:maid/littlemaid_peco/environment/night7",
       "touhou_little_maid:maid/littlemaid_peco/environment/night8",
       "touhou_little_maid:maid/littlemaid_peco/environment/night9"
+    ]
+  },
+  "maid.littlemaid_peco.other.credit": {
+    "category": "neutral",
+    "sounds": [
+      "touhou_little_maid:maid/empty"
     ]
   },
   "maid.touhou_little_maid.mode.idle": {
@@ -2451,6 +2469,18 @@
       "touhou_little_maid:maid/touhou_little_maid/ai/death2"
     ]
   },
+  "maid.touhou_little_maid.ai.game_win": {
+    "category": "neutral",
+    "sounds": [
+      "touhou_little_maid:maid/empty"
+    ]
+  },
+  "maid.touhou_little_maid.ai.game_lost": {
+    "category": "neutral",
+    "sounds": [
+      "touhou_little_maid:maid/empty"
+    ]
+  },
   "maid.touhou_little_maid.environment.cold": {
     "category": "neutral",
     "sounds": [
@@ -2510,6 +2540,58 @@
     "category": "neutral",
     "sounds": [
       "touhou_little_maid:maid/touhou_little_maid/other/credit"
+    ]
+  },
+  "item.camera_use": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "touhou_little_maid:item/camera_use",
+        "stream": true
+      }
+    ]
+  },
+  "block.altar_craft": {
+    "category": "block",
+    "sounds": [
+      "touhou_little_maid:block/altar_craft_1",
+      "touhou_little_maid:block/altar_craft_2"
+    ]
+  },
+  "block.gomoku": {
+    "category": "block",
+    "sounds": [
+      "touhou_little_maid:block/piece"
+    ]
+  },
+  "block.gomoku_reset": {
+    "category": "block",
+    "sounds": [
+      "touhou_little_maid:block/gomoku_reset"
+    ]
+  },
+  "entity.box": {
+    "category": "neutral",
+    "sounds": [
+      "touhou_little_maid:entity/box"
+    ]
+  },
+  "item.compass": {
+    "category": "player",
+    "sounds": [
+      "touhou_little_maid:item/point"
+    ]
+  },
+  "ui.recording_start": {
+    "category": "master",
+    "sounds": [
+      "touhou_little_maid:ui/recording_start"
+    ]
+  },
+  "ui.recording_end": {
+    "category": "master",
+    "sounds": [
+      "touhou_little_maid:ui/recording_end"
     ]
   }
 }

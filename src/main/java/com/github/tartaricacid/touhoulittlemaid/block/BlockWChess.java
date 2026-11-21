@@ -153,6 +153,7 @@ public class BlockWChess extends Block {
 
         if (player.isSneaking()) {
             chess.reset();
+            chess.playResetSound();
             chess.syncToClients();
             return true;
         }
@@ -165,6 +166,7 @@ public class BlockWChess extends Block {
 
         if (WChessUtil.isClickResetArea(localX, localZ)) {
             chess.reset();
+            chess.playResetSound();
             chess.syncToClients();
             return true;
         }
@@ -193,14 +195,14 @@ public class BlockWChess extends Block {
             if (WChessUtil.isWhite(nowPiece)) {
                 chess.setSelectChessPoint(nowClick);
                 chess.syncToClients();
-                world.playSoundEffect(centerX + 0.5D, y + 0.5D, centerZ + 0.5D, "random.click", 0.6F, 1.0F);
+                chess.playMoveSound();
             }
             return true;
         }
         if (WChessUtil.isWhite(prePiece) && WChessUtil.isWhite(nowPiece)) {
             chess.setSelectChessPoint(nowClick);
             chess.syncToClients();
-            world.playSoundEffect(centerX + 0.5D, y + 0.5D, centerZ + 0.5D, "random.click", 0.6F, 1.0F);
+            chess.playMoveSound();
             return true;
         }
 
@@ -219,7 +221,7 @@ public class BlockWChess extends Block {
         chess.addChessCounter();
         chess.inviteMaid(player);
         chess.setSelectChessPoint(nowClick);
-        world.playSoundEffect(centerX + 0.5D, y + 0.5D, centerZ + 0.5D, "random.click", 0.6F, 1.0F);
+        chess.playMoveSound();
 
         Position searchPosition = new Position();
         searchPosition.fromFen(chessData.toFen());

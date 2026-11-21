@@ -154,6 +154,7 @@ public class BlockCChess extends Block {
 
         if (player.isSneaking()) {
             chess.reset();
+            chess.playResetSound();
             chess.syncToClients();
             return true;
         }
@@ -166,6 +167,7 @@ public class BlockCChess extends Block {
 
         if (CChessUtil.isClickResetArea(localX, localZ)) {
             chess.reset();
+            chess.playResetSound();
             chess.syncToClients();
             return true;
         }
@@ -194,14 +196,14 @@ public class BlockCChess extends Block {
             if (CChessUtil.isRed(nowPiece)) {
                 chess.setSelectChessPoint(nowClick);
                 chess.syncToClients();
-                world.playSoundEffect(centerX + 0.5D, y + 0.5D, centerZ + 0.5D, "random.click", 0.6F, 1.0F);
+                chess.playMoveSound();
             }
             return true;
         }
         if (CChessUtil.isRed(prePiece) && CChessUtil.isRed(nowPiece)) {
             chess.setSelectChessPoint(nowClick);
             chess.syncToClients();
-            world.playSoundEffect(centerX + 0.5D, y + 0.5D, centerZ + 0.5D, "random.click", 0.6F, 1.0F);
+            chess.playMoveSound();
             return true;
         }
 
@@ -219,7 +221,7 @@ public class BlockCChess extends Block {
         chess.addChessCounter();
         chess.inviteMaid(player);
         chess.setSelectChessPoint(nowClick);
-        world.playSoundEffect(centerX + 0.5D, y + 0.5D, centerZ + 0.5D, "random.click", 0.6F, 1.0F);
+        chess.playMoveSound();
 
         // Server-side AI: search on a copy so the real position stays intact.
         Position searchPosition = new Position();

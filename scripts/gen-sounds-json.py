@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the 1.7.10 sounds.json from the bundled maid voice packs.
+"""Generate the 1.7.10 sounds.json for shared effects and maid voice packs.
 
 1.7.10 resolves every played sound through sounds.json, so each voice pack
 gets its own name prefix -- maid.<pack>.<category>.<event> -- and every entry
@@ -8,6 +8,7 @@ a matter of choosing a different sound name; no resource reload is required.
 
 Run from anywhere after adding or removing files under
 src/main/resources/assets/touhou_little_maid/sounds/maid/<pack>/<category>/.
+Shared effects mirror upstream sounds.json, with 1.7.10 sound categories.
 The generated file is committed; `gradlew build` does not regenerate it.
 """
 
@@ -22,6 +23,46 @@ SOUND_ROOT = ASSETS / "sounds" / "maid"
 OUTPUT = ASSETS / "sounds.json"
 
 PACKS = ("littlemaid_peco", "touhou_little_maid")
+
+# 1.7.10 has no "voice" category or subtitles. Recording cues stay registered
+# for resource-pack compatibility; the upstream STT feature is not ported.
+SHARED_SOUNDS = {
+    "item.camera_use": {
+        "category": "player",
+        "sounds": [{"name": "touhou_little_maid:item/camera_use", "stream": True}],
+    },
+    "block.altar_craft": {
+        "category": "block",
+        "sounds": [
+            "touhou_little_maid:block/altar_craft_1",
+            "touhou_little_maid:block/altar_craft_2",
+        ],
+    },
+    "block.gomoku": {
+        "category": "block",
+        "sounds": ["touhou_little_maid:block/piece"],
+    },
+    "block.gomoku_reset": {
+        "category": "block",
+        "sounds": ["touhou_little_maid:block/gomoku_reset"],
+    },
+    "entity.box": {
+        "category": "neutral",
+        "sounds": ["touhou_little_maid:entity/box"],
+    },
+    "item.compass": {
+        "category": "player",
+        "sounds": ["touhou_little_maid:item/point"],
+    },
+    "ui.recording_start": {
+        "category": "master",
+        "sounds": ["touhou_little_maid:ui/recording_start"],
+    },
+    "ui.recording_end": {
+        "category": "master",
+        "sounds": ["touhou_little_maid:ui/recording_end"],
+    },
+}
 
 # Mirrors upstream InitSounds: CustomSoundLoader maps directories to events.
 CATEGORIES = {
@@ -135,13 +176,12 @@ def apply_fallbacks(result: dict[tuple[str, str], list[Path]]) -> None:
             result[(category, event)] = list(source)
 
 
-def sound_entry(pack: str, files: list[Path]) -> dict:
+def sound_entry(files: list[Path]) -> dict:
     sounds = []
-    pack_root = SOUND_ROOT / pack
     for ogg in files:
         # Fallback voices come from another category; use the real file path.
-        relative = ogg.relative_to(pack_root).with_suffix("")
-        name = f"touhou_little_maid:maid/{pack}/{relative.as_posix()}"
+        relative = ogg.relative_to(SOUND_ROOT).with_suffix("")
+        name = f"touhou_little_maid:maid/{relative.as_posix()}"
         if ogg.stat().st_size > STREAM_THRESHOLD:
             sounds.append({"name": name, "stream": True})
         else:
@@ -156,11 +196,12 @@ def main() -> None:
         apply_fallbacks(result)
         for category, events in CATEGORIES.items():
             for event in events:
-                files = result.get((category, event))
-                if not files:
-                    continue
+                # Keep unsupported voices silent without unregistered-event warnings.
+                files = result.get((category, event)) or [SOUND_ROOT / "empty.ogg"]
                 key = f"maid.{pack}.{category}.{event}"
-                loudness[key] = sound_entry(pack, files)
+                loudness[key] = sound_entry(files)
+
+    loudness.update(SHARED_SOUNDS)
 
     OUTPUT.write_text(
         json.dumps(loudness, indent=2, ensure_ascii=False) + "\n",
