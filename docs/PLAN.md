@@ -47,6 +47,10 @@
 - [x] winefox 待机动画（P1.3）：Bedrock keyframe 采样 + 线性插值
 - [x] 女仆动画状态机（P1.3）：walk/run/sit/attacked/jump 等 12 个状态，
       clip 切换 0.2s 过渡；常量通道修复后坐姿与椅子姿态生效
+- [x] Molang 子集（P1.3）：`query.*` / `ysm.*` 变量 + `math.*` 函数，
+      winefox 71 个表达式全部解析通过
+- [x] Catmull-Rom 插值与并行动画层（P1.3）：swing / 头盔 overlay，
+      winefox 311 个 catmullrom 关键帧按上游公式插值
 - [x] 右键打开一个最小 GUI（ModularUI2）：主人 + 坐下/站起切换
       （待运行时冒烟）
 - [x] 一个任务（跟随）可执行：自动冒烟通过（10 格外 → 1.57 格并稳定）

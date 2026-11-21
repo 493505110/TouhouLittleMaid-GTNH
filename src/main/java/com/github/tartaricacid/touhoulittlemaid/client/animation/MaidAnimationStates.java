@@ -1,6 +1,7 @@
 package com.github.tartaricacid.touhoulittlemaid.client.animation;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 
 /**
  * Animation states ported from upstream {@code AnimationRegister}.
@@ -47,6 +48,15 @@ public final class MaidAnimationStates {
         controller.register("walk", LOW, true, maid -> maid.onGround && maid.limbSwingAmount > MIN_SPEED);
 
         controller.register("idle", LOWEST, true, maid -> true);
+
+        // Overlay tracks: applied on top of the main state, in registration
+        // order. PORT: upstream predicateSwing / predicateArmor.
+        controller.registerOverlay("swing_hand", false, maid -> maid.isSwingInProgress);
+        controller.registerOverlay(
+            "head:default",
+            true,
+            maid -> maid.getMaidInventory()
+                .getStackInSlot(MaidInventory.HEAD) != null);
     }
 
     /** Upstream uses {@code 20 * (y - yo)}; 1.7.10 exposes the same as prevPosY. */

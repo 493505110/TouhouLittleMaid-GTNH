@@ -12,9 +12,12 @@ import net.minecraft.client.resources.IResourceManager;
 import net.minecraft.util.ResourceLocation;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
+import com.github.tartaricacid.touhoulittlemaid.client.animation.molang.MolangContext;
+import com.github.tartaricacid.touhoulittlemaid.client.animation.molang.MolangExpression;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.google.gson.JsonPrimitive;
 
 /**
  * Bedrock animation data for the 1.7.10 Gecko adapter.
@@ -92,17 +95,18 @@ public final class GeoAnimationData {
         for (Map.Entry<String, JsonElement> entry : bones.entrySet()) {
             JsonObject channels = entry.getValue()
                 .getAsJsonObject();
-            readChannel(channels, "rotation", animation.rotation);
-            readChannel(channels, "position", animation.position);
-            readChannel(channels, "scale", animation.scale);
-            animation.bones.add(entry.getKey());
+            String boneName = entry.getKey();
+            readChannel(channels, boneName, "rotation", animation.rotation);
+            readChannel(channels, boneName, "position", animation.position);
+            readChannel(channels, boneName, "scale", animation.scale);
+            animation.bones.add(boneName);
         }
         animation.sortChannels();
         return animation;
     }
 
-    private static void readChannel(JsonObject channels, String key, Map<String, Channel> out) {
-        JsonElement channelJson = channels.get(key);
+    private static void readChannel(JsonObject bone, String boneName, String channelKey, Map<String, Channel> out) {
+        JsonElement channelJson = bone.get(channelKey);
         if (channelJson == null) {
             return;
         }
@@ -110,9 +114,9 @@ public final class GeoAnimationData {
         // e.g. "rotation": [0, 0, 0]. Winefox has 535 of these; ignoring them
         // leaves bones at their bind pose.
         if (channelJson.isJsonArray() || channelJson.isJsonPrimitive()) {
-            float[] value = readValue(channelJson);
+            KeyValue value = readValue(channelJson);
             if (value != null) {
-                out.put(key, Channel.constant(value));
+                out.put(boneName, Channel.constant(value));
             }
             return;
         }
@@ -128,60 +132,103 @@ public final class GeoAnimationData {
             } catch (NumberFormatException e) {
                 continue;
             }
-            float[] value = readValue(entry.getValue());
-            if (value != null) {
-                channel.keys.add(new Keyframe(time, value));
+            Keyframe keyframe = readKeyframe(time, entry.getValue());
+            if (keyframe != null) {
+                channel.keys.add(keyframe);
             }
         }
         if (!channel.keys.isEmpty()) {
             channel.keys.sort(Comparator.comparingDouble(k -> k.time));
-            out.put(key, channel);
+            out.put(boneName, channel);
         }
     }
 
     /**
-     * A keyframe value is either a plain vector/number or a Bezier-like object
-     * with {@code pre}/{@code post} values. The post value is used; the
-     * spline handles are not evaluated yet.
+     * Parses one keyframe. Bedrock stores separate {@code pre}/{@code post}
+     * values plus an optional {@code lerp_mode}; upstream
+     * {@code JsonKeyFrameUtils} copies post into pre when only post exists.
      */
-    private static float[] readValue(JsonElement element) {
+    private static Keyframe readKeyframe(float time, JsonElement element) {
+        if (element.isJsonObject()) {
+            JsonObject object = element.getAsJsonObject();
+            JsonElement preJson = object.get("pre");
+            JsonElement postJson = object.get("post");
+            JsonElement easing = object.get("lerp_mode");
+            if (easing == null) {
+                easing = object.get("easing");
+            }
+            boolean catmullRom = easing != null && easing.isJsonPrimitive()
+                && easing.getAsJsonPrimitive()
+                    .isString()
+                && "catmullrom".equalsIgnoreCase(easing.getAsString());
+            if (preJson != null && postJson != null) {
+                KeyValue pre = readValue(preJson);
+                KeyValue post = readValue(postJson);
+                return pre == null || post == null ? null : new Keyframe(time, pre, post, catmullRom);
+            }
+            if (preJson != null) {
+                KeyValue pre = readValue(preJson);
+                return pre == null ? null : new Keyframe(time, pre, pre, catmullRom);
+            }
+            if (postJson != null) {
+                KeyValue post = readValue(postJson);
+                return post == null ? null : new Keyframe(time, post, post, catmullRom);
+            }
+            // {"vector": ...} geckolib extension is not used by bundled models.
+            return null;
+        }
+        KeyValue value = readValue(element);
+        return value == null ? null : new Keyframe(time, value, value, false);
+    }
+
+    /**
+     * A keyframe component is a plain vector/number or a Molang string that
+     * applies to all three components.
+     */
+    private static KeyValue readValue(JsonElement element) {
         if (element.isJsonArray()) {
             return readVector(element);
         }
-        if (element.isJsonPrimitive() && element.getAsJsonPrimitive()
-            .isNumber()) {
-            float v = element.getAsFloat();
-            return new float[] { v, v, v };
-        }
-        if (element.isJsonObject()) {
-            JsonObject object = element.getAsJsonObject();
-            JsonElement post = object.get("post");
-            if (post != null) {
-                return readValue(post);
+        if (element.isJsonPrimitive()) {
+            JsonPrimitive primitive = element.getAsJsonPrimitive();
+            if (primitive.isNumber()) {
+                float v = primitive.getAsFloat();
+                return KeyValue.numeric(v, v, v);
             }
-            JsonElement pre = object.get("pre");
-            if (pre != null) {
-                return readValue(pre);
+            if (primitive.isString()) {
+                MolangExpression expression = MolangExpression.parse(primitive.getAsString());
+                if (expression != null) {
+                    return KeyValue.expression(expression, expression, expression);
+                }
             }
         }
         return null;
     }
 
-    private static float[] readVector(JsonElement element) {
+    private static KeyValue readVector(JsonElement element) {
         if (!element.isJsonArray() || element.getAsJsonArray()
             .size() < 3) {
             return null;
         }
-        float[] value = new float[3];
+        KeyValue value = new KeyValue();
         for (int i = 0; i < 3; i++) {
             JsonElement component = element.getAsJsonArray()
                 .get(i);
-            if (!component.isJsonPrimitive() || !component.getAsJsonPrimitive()
-                .isNumber()) {
-                // Molang expression: skip this keyframe for now.
+            if (!component.isJsonPrimitive()) {
                 return null;
             }
-            value[i] = component.getAsFloat();
+            JsonPrimitive primitive = component.getAsJsonPrimitive();
+            if (primitive.isNumber()) {
+                value.values[i] = primitive.getAsFloat();
+            } else if (primitive.isString()) {
+                MolangExpression expression = MolangExpression.parse(primitive.getAsString());
+                if (expression == null) {
+                    return null;
+                }
+                value.expressions[i] = expression;
+            } else {
+                return null;
+            }
         }
         return value;
     }
@@ -269,9 +316,9 @@ public final class GeoAnimationData {
     public static final class Channel {
 
         public final List<Keyframe> keys = new ArrayList<>();
-        private float[] constantValue;
+        private KeyValue constantValue;
 
-        private static Channel constant(float[] value) {
+        private static Channel constant(KeyValue value) {
             Channel channel = new Channel();
             channel.constantValue = value;
             return channel;
@@ -289,17 +336,17 @@ public final class GeoAnimationData {
             return keys.get(keys.size() - 1).time;
         }
 
-        public float[] sample(float time) {
+        public float[] sample(float time, MolangContext context) {
             if (constantValue != null) {
-                return constantValue;
+                return constantValue.evaluate(context);
             }
             Keyframe first = keys.get(0);
             if (time <= first.time) {
-                return first.value;
+                return first.evaluatePost(context);
             }
             Keyframe last = keys.get(keys.size() - 1);
             if (time >= last.time) {
-                return last.value;
+                return last.evaluatePost(context);
             }
             for (int i = 0; i < keys.size() - 1; i++) {
                 Keyframe a = keys.get(i);
@@ -307,11 +354,48 @@ public final class GeoAnimationData {
                 if (time <= b.time) {
                     float span = b.time - a.time;
                     float t = span <= 0.0F ? 1.0F : (time - a.time) / span;
-                    return new float[] { lerp(a.value[0], b.value[0], t), lerp(a.value[1], b.value[1], t),
-                        lerp(a.value[2], b.value[2], t) };
+                    if (b.catmullRom) {
+                        // Upstream EasingType.buildCatmullRomKeyFrame: left is
+                        // two frames back, right is one frame ahead.
+                        Keyframe left = keys.get(Math.max(0, i - 1));
+                        Keyframe right = keys.get(Math.min(keys.size() - 1, i + 2));
+                        return catmullRom(t, left, a, b, right, context);
+                    }
+                    return lerp(t, a, b, context);
                 }
             }
-            return last.value;
+            return last.evaluatePost(context);
+        }
+
+        private static float[] lerp(float t, Keyframe begin, Keyframe end, MolangContext context) {
+            return new float[] { lerp(begin.component(0, context, true), end.component(0, context, false), t),
+                lerp(begin.component(1, context, true), end.component(1, context, false), t),
+                lerp(begin.component(2, context, true), end.component(2, context, false), t) };
+        }
+
+        private static float[] catmullRom(float t, Keyframe left, Keyframe begin, Keyframe end, Keyframe right,
+            MolangContext context) {
+            float[] out = new float[3];
+            for (int i = 0; i < 3; i++) {
+                out[i] = catmullRom(
+                    t,
+                    left.component(i, context, true),
+                    begin.component(i, context, true),
+                    end.component(i, context, false),
+                    right.component(i, context, false));
+            }
+            return out;
+        }
+
+        /** PORT: upstream {@code MathUtil.catmullRom}. */
+        private static float catmullRom(float t, float left, float begin, float end, float right) {
+            double v0 = (end - left) * 0.5;
+            double v1 = (right - begin) * 0.5;
+            double t2 = (double) t * t;
+            double t3 = t * t2;
+            return (float) ((2.0 * begin - 2.0 * end + v0 + v1) * t3 + (-3.0 * begin + 3.0 * end - 2.0 * v0 - v1) * t2
+                + v0 * t
+                + begin);
         }
 
         private static float lerp(float a, float b, float t) {
@@ -322,11 +406,59 @@ public final class GeoAnimationData {
     public static final class Keyframe {
 
         public final float time;
-        public final float[] value;
+        private final KeyValue pre;
+        private final KeyValue post;
+        private final boolean catmullRom;
 
-        Keyframe(float time, float[] value) {
+        Keyframe(float time, KeyValue pre, KeyValue post, boolean catmullRom) {
             this.time = time;
-            this.value = value;
+            this.pre = pre;
+            this.post = post;
+            this.catmullRom = catmullRom;
+        }
+
+        float component(int index, MolangContext context, boolean usePost) {
+            return (usePost ? post : pre).component(index, context);
+        }
+
+        float[] evaluatePost(MolangContext context) {
+            return post.evaluate(context);
+        }
+    }
+
+    /**
+     * Three components, each either a constant or a Molang expression. A
+     * component is evaluated lazily so {@code query.anim_time} sees the clip
+     * time for this frame.
+     */
+    private static final class KeyValue {
+
+        private final float[] values = new float[3];
+        private final MolangExpression[] expressions = new MolangExpression[3];
+
+        static KeyValue numeric(float x, float y, float z) {
+            KeyValue value = new KeyValue();
+            value.values[0] = x;
+            value.values[1] = y;
+            value.values[2] = z;
+            return value;
+        }
+
+        static KeyValue expression(MolangExpression x, MolangExpression y, MolangExpression z) {
+            KeyValue value = new KeyValue();
+            value.expressions[0] = x;
+            value.expressions[1] = y;
+            value.expressions[2] = z;
+            return value;
+        }
+
+        float component(int index, MolangContext context) {
+            MolangExpression expression = expressions[index];
+            return expression == null ? values[index] : expression.eval(context);
+        }
+
+        float[] evaluate(MolangContext context) {
+            return new float[] { component(0, context), component(1, context), component(2, context) };
         }
     }
 }

@@ -3,8 +3,10 @@ package com.github.tartaricacid.touhoulittlemaid.client.animation;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Predicate;
 
+import com.github.tartaricacid.touhoulittlemaid.client.animation.molang.MolangContext;
 import com.github.tartaricacid.touhoulittlemaid.client.model.geo.GeoAnimationData;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 
@@ -19,9 +21,11 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
  * </p>
  *
  * <p>
- * Each frame the highest-priority state whose predicate passes and whose clip
- * exists in the model's animation file becomes the current clip. Switching
- * clips cross-fades from the previous clip over {@link #TRANSITION_SECONDS}.
+ * The main track picks the highest-priority state whose predicate passes and
+ * whose clip exists. Overlay tracks (swing, armor, ...) are evaluated
+ * independently and their keyed channels replace the main track's value for
+ * the same bone, matching GeckoLib's non-parallel controller order. Every
+ * track cross-fades over {@link #TRANSITION_SECONDS} when its clip changes.
  * </p>
  */
 public final class MaidAnimationController {
@@ -37,16 +41,9 @@ public final class MaidAnimationController {
     private static final int SCALE = 2;
 
     private final List<State> states = new ArrayList<>();
+    private final List<Overlay> overlays = new ArrayList<>();
+    private final Track main = new Track();
     private GeoAnimationData animations;
-
-    private State current;
-    private GeoAnimationData.Animation currentClip;
-    private float currentStart;
-    private State previous;
-    private GeoAnimationData.Animation previousClip;
-    private float previousStart;
-    private float transitionStart;
-    private float now;
 
     public void setAnimations(GeoAnimationData animations) {
         this.animations = animations;
@@ -64,42 +61,50 @@ public final class MaidAnimationController {
     }
 
     /**
-     * Selects the active state and advances the cross-fade. Must be called
+     * Registers an overlay track. Overlays are applied in registration order,
+     * later ones winning, after the main state has been sampled.
+     */
+    public void registerOverlay(String animationName, boolean loop, Predicate<EntityMaid> predicate) {
+        overlays.add(new Overlay(animationName, loop, predicate));
+    }
+
+    /**
+     * Selects the active states and advances the cross-fades. Must be called
      * once per frame before any sampling.
      */
     public void update(EntityMaid maid, float partialTicks) {
-        this.now = (maid.ticksExisted + partialTicks) / 20.0F;
+        float now = (maid.ticksExisted + partialTicks) / 20.0F;
         if (animations == null) {
             return;
         }
         State selected = select(maid);
-        if (selected != current) {
-            previous = current;
-            previousClip = currentClip;
-            previousStart = currentStart;
-            current = selected;
-            currentClip = selected == null ? null : animations.get(selected.name);
-            currentStart = now;
-            transitionStart = now;
-        } else if (previous != null && now - transitionStart >= TRANSITION_SECONDS) {
-            previous = null;
-            previousClip = null;
+        main.select(
+            animations,
+            selected == null ? null : selected.name,
+            selected != null && selected.loop,
+            now,
+            maid,
+            partialTicks);
+        for (Overlay overlay : overlays) {
+            boolean active = animations.get(overlay.animationName) != null && overlay.predicate.test(maid);
+            overlay.track
+                .select(animations, active ? overlay.animationName : null, overlay.loop, now, maid, partialTicks);
         }
     }
 
     /** Bedrock rotation in degrees (relative to the bind pose), or null. */
     public float[] rotation(String bone) {
-        return sample(bone, ROTATION);
+        return sample(ROTATION, bone);
     }
 
     /** Bedrock position in 1/16 block units (offset from the pivot), or null. */
     public float[] position(String bone) {
-        return sample(bone, POSITION);
+        return sample(POSITION, bone);
     }
 
     /** Bedrock scale, or null. */
     public float[] scale(String bone) {
-        return sample(bone, SCALE);
+        return sample(SCALE, bone);
     }
 
     private State select(EntityMaid maid) {
@@ -111,28 +116,19 @@ public final class MaidAnimationController {
         return null;
     }
 
-    private float[] sample(String bone, int channel) {
-        if (currentClip == null) {
-            return null;
+    private float[] sample(int channel, String bone) {
+        float[] result = main.sample(channel, bone);
+        for (Overlay overlay : overlays) {
+            float[] value = overlay.track.sample(channel, bone);
+            if (value != null) {
+                result = value;
+            }
         }
-        float currentTime = currentClip.sampleTime(now - currentStart, current.loop);
-        float[] a = sampleClip(currentClip, currentTime, bone, channel);
-        if (previousClip == null) {
-            return a;
-        }
-        float previousTime = previousClip.sampleTime(now - previousStart, previous.loop);
-        float[] b = sampleClip(previousClip, previousTime, bone, channel);
-        float alpha = transitionAlpha();
-        if (alpha >= 1.0F || b == null) {
-            return a;
-        }
-        if (a == null) {
-            return b;
-        }
-        return new float[] { b[0] + (a[0] - b[0]) * alpha, b[1] + (a[1] - b[1]) * alpha, b[2] + (a[2] - b[2]) * alpha };
+        return result;
     }
 
-    private static float[] sampleClip(GeoAnimationData.Animation clip, float time, String bone, int channel) {
+    private static float[] sampleClip(GeoAnimationData.Animation clip, float time, MolangContext context, String bone,
+        int channel) {
         Map<String, GeoAnimationData.Channel> channels;
         switch (channel) {
             case POSITION:
@@ -145,15 +141,79 @@ public final class MaidAnimationController {
                 channels = clip.rotation;
         }
         GeoAnimationData.Channel channelData = channels.get(bone);
-        return channelData == null ? null : channelData.sample(time);
+        return channelData == null ? null : channelData.sample(time, context);
     }
 
-    private float transitionAlpha() {
-        if (previousClip == null) {
-            return 1.0F;
+    /**
+     * One independently playing clip with its own cross-fade. The main track
+     * and every overlay share this logic.
+     */
+    private static final class Track {
+
+        private GeoAnimationData.Animation clip;
+        private String name;
+        private boolean loop;
+        private float start;
+        private GeoAnimationData.Animation previousClip;
+        private boolean previousLoop;
+        private float previousStart;
+        private float transitionStart;
+        private float now;
+        private float sampleTime;
+        private float previousSampleTime;
+        private final MolangContext context = new MolangContext();
+        private final MolangContext previousContext = new MolangContext();
+
+        void select(GeoAnimationData animations, String name, boolean loop, float now, EntityMaid maid,
+            float partialTicks) {
+            this.now = now;
+            if (!Objects.equals(name, this.name)) {
+                this.previousClip = this.clip;
+                this.previousLoop = this.loop;
+                this.previousStart = this.start;
+                this.clip = name == null ? null : animations.get(name);
+                this.name = name;
+                this.loop = loop;
+                this.start = now;
+                this.transitionStart = now;
+            }
+            if (this.previousClip != null && now - this.transitionStart >= TRANSITION_SECONDS) {
+                this.previousClip = null;
+            }
+            if (this.clip != null) {
+                this.sampleTime = this.clip.sampleTime(now - this.start, this.loop);
+                this.context.set(maid, partialTicks, this.sampleTime);
+            }
+            if (this.previousClip != null) {
+                this.previousSampleTime = this.previousClip.sampleTime(now - this.previousStart, this.previousLoop);
+                this.previousContext.set(maid, partialTicks, this.previousSampleTime);
+            }
         }
-        float alpha = (now - transitionStart) / TRANSITION_SECONDS;
-        return alpha >= 1.0F ? 1.0F : Math.max(0.0F, alpha);
+
+        float[] sample(int channel, String bone) {
+            if (this.clip == null) {
+                return null;
+            }
+            float[] a = sampleClip(this.clip, this.sampleTime, this.context, bone, channel);
+            if (this.previousClip == null) {
+                return a;
+            }
+            float[] b = sampleClip(this.previousClip, this.previousSampleTime, this.previousContext, bone, channel);
+            float alpha = transitionAlpha();
+            if (alpha >= 1.0F || b == null) {
+                return a;
+            }
+            if (a == null) {
+                return b;
+            }
+            return new float[] { b[0] + (a[0] - b[0]) * alpha, b[1] + (a[1] - b[1]) * alpha,
+                b[2] + (a[2] - b[2]) * alpha };
+        }
+
+        private float transitionAlpha() {
+            float alpha = (this.now - this.transitionStart) / TRANSITION_SECONDS;
+            return alpha >= 1.0F ? 1.0F : Math.max(0.0F, alpha);
+        }
     }
 
     private static final class State {
@@ -166,6 +226,20 @@ public final class MaidAnimationController {
         State(String name, int priority, boolean loop, Predicate<EntityMaid> predicate) {
             this.name = name;
             this.priority = priority;
+            this.loop = loop;
+            this.predicate = predicate;
+        }
+    }
+
+    private static final class Overlay {
+
+        final String animationName;
+        final boolean loop;
+        final Predicate<EntityMaid> predicate;
+        final Track track = new Track();
+
+        Overlay(String animationName, boolean loop, Predicate<EntityMaid> predicate) {
+            this.animationName = animationName;
             this.loop = loop;
             this.predicate = predicate;
         }
