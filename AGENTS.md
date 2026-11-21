@@ -88,6 +88,8 @@ iteration; the full 242-mod GTNH pack is only for milestone acceptance.
 
 ## Commit style
 
-- English commit messages, imperative mood.
+- Write commit messages in Chinese, using imperative wording.
 - Prefix: `P0:`, `P1:`, `P2:` … matching the milestone in `docs/PLAN.md`.
 - Reference the upstream path when a file is a downgrade of a specific class.
+- For commits created by Codex, append the following trailer after a blank line:
+  `Co-Authored-By: Codex <noreply@openai.com>`.
