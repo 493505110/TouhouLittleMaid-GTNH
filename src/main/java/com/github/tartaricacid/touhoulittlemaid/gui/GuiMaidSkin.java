@@ -12,9 +12,9 @@ import net.minecraft.util.StatCollector;
 import org.lwjgl.opengl.GL11;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
+import com.github.tartaricacid.touhoulittlemaid.client.resource.MaidModels;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.gui.widget.TextureButton;
-import com.github.tartaricacid.touhoulittlemaid.model.MaidSkins;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidSkinMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidToggleTabMessage;
 import com.github.tartaricacid.touhoulittlemaid.proxy.CommonProxy;
@@ -39,7 +39,7 @@ public class GuiMaidSkin extends GuiScreen {
         "textures/gui/skin_select_side.png");
 
     private final EntityMaid maid;
-    private final List<String> skins = MaidSkins.getAll();
+    private final List<String> skins = MaidModels.ids();
     private int startX;
     private int startY;
     private final EntityMaid preview;

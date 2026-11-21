@@ -43,6 +43,13 @@ dependencies {
     implementation("com.github.GTNewHorizons:ModularUI2:2.4.1-1.7.10:dev")
     runtimeOnlyNonPublishable("com.github.GTNewHorizons:ModularUI2:2.4.1-1.7.10:dev")
 
+    // Geckolib-Unofficial is the animation runtime for the port. The
+    // Modrinth release jar is reobfuscated, so deobf it for the dev
+    // environment. GTNH 2.9.0 does not ship it; it becomes a declared
+    // dependency of this mod (see mcmod.info / @Mod dependencies).
+    compileOnly rfg.deobf("maven.modrinth:geckolib-unofficial:1.0.3")
+    runtimeOnlyNonPublishable rfg.deobf("maven.modrinth:geckolib-unofficial:1.0.3")
+
     // Milestone P6 (compat / dev runtime):
     // runtimeOnlyNonPublishable("com.github.GTNewHorizons:NotEnoughItems:2.8.171-GTNH:dev")
     // runtimeOnlyNonPublishable("com.github.GTNewHorizons:Baubles-Expanded:2.2.27-GTNH:dev")

@@ -99,80 +99,58 @@
 
 ## 渲染 / 模型
 
-- [ ] Gecko 兼容运行时（1.7.10）与许可证核对
-- [ ] `RenderLiving` 基类、层渲染
-- [ ] `GlStateManager` → `GL11` 封装
-- [ ] 模型包加载（内置 + 外部）
-- [x] 内置皮肤切换：winefox 五套皮肤，皮肤 id 走 DataWatcher 20 + NBT，
-      主界面皮肤按钮打开选择面板（冒烟：切换后渲染 60 tick 无异常）
-- [ ] 皮肤选择面板目前只列名字，上游有预览图标
-- [x] Bedrock keyframe 动画（winefox idle）：数值通道 + 线性插值
-- [x] 动画循环区间取"首个关键帧到最后一个关键帧"（winefox idle 有 16.7s
-      的 lead-in，直接取 `animation_length` 会静止 16 秒）
-- [x] **动画状态机（P1.3）**：`MaidAnimationController` 移植上游
-      `AnimationRegister` 的优先级 + 谓词模型，12 个状态映射到 1.7.10
-      （death / ladder_up·stillness·down / chair / sit / swim_stand /
-      attacked / jump / run / walk / idle），clip 切换 0.2s 交叉淡化。
-      模型里缺 clip 的状态自动跳过。未注册：sleep（1.7.10 无
-      `Pose.SLEEPING`）、swim（无 `isVisuallySwimming`）、
-      gomoku/bookshelf/computer/keyboard/picnic（无 EntitySit/Joy）、
-      boat（未实现 Boat 载具）
-- [x] **Bedrock 常量通道**：`"rotation": [0, 0, 0]` 这类裸数组
-      （winefox 共 535 个）现在按整段常量应用。此前被忽略；sit / chair /
-      sleep 三个 clip 完全由常量通道组成（sit 的 Root position 是
-      `[0, -14.25, 2]`，即下移 0.89 格），修复前坐姿不会真正生效
-- [x] **修复 `readChannel` 的 map key**：原实现用通道名（`"rotation"`）
-      而不是骨骼名作 key，同一 clip 内所有骨骼互相覆盖，每个通道表最多
-      只剩 1 个条目，`get(bone.name)` 永远返回 null。这就是 idle 看起来
-      一直是 bind pose、常量通道修好后 sit 仍不动的根因。修复后自动冒烟
-      确认 idle → sit（明显下蹲）→ stand 全链路生效
-- [x] keyframe rotation 叠加在 bind rotation 上（对齐 GeckoLib
-      `AnimationProcessor`：`keyframe + initialSnapshot`）；position 是
-      pivot 偏移，scale 替换。winefox 有 28 根 bone 带非零 bind rotation
-- [x] 循环模式由状态注册表给出，不再依赖 Bedrock 的 `loop` 字段：
-      winefox idle 没有 `loop`，death 写的是 `hold_on_last_frame`
-- [x] **Molang 子集**：`MolangExpression`（递归下降解析 + 表达式缓存）与
-      `MolangContext`（变量/函数绑定），关键帧的字符串分量在采样时惰性求值，
-      `query.anim_time` 使用当前 clip 时间。winefox 的 71 个唯一表达式
-      全部解析通过（冒烟日志无 `Unsupported Molang expression`）。
-      已支持：
-      - 变量 `query.anim_time / life_time / vertical_speed / ground_speed /
-        health / max_health / hurt_time / is_on_ground / is_in_water /
-        is_sprinting / is_riding / body_x_rotation / body_y_rotation`
-      - `ysm.head_yaw / head_pitch / has_mainhand / has_offhand /
-        is_close_eyes`
-      - 函数 `math.sin / cos / tan / asin / acos / atan / atan2 / abs /
-        exp / ln / sqrt / pow / mod / clamp / min / max / floor / ceil /
-        round / trunc / lerp`（三角函数按角度，与上游 `MathBinding` 一致）
-      - 运算 `+ - * / %`、比较、`&& || !`、三元、括号
-- [x] Molang 语义差异（记录备查）：`ysm.has_offhand` 恒为 0（本移植还没有
-      offhand 槽）；`ysm.head_yaw` 用 `rotationYawHead - renderYawOffset`
-      插值近似上游的 `netHeadYaw`；`ysm.is_close_eyes` 按上游
-      `85 < (ticks + uuid%10) % 90 < 90` 的眨眼窗口实现
-- [ ] Molang 字符串字面量与参数化函数（`is_item_name_any('slot', 'id')`
-      等）暂不支持；winefox 未使用，解析失败时整个关键帧被丢弃并打一条
-      warn
-- [x] **Catmull-Rom 插值**：关键帧保留 `pre`/`post`，`lerp_mode:
-      catmullrom` 按上游 `MathUtil.catmullRom` 计算（left 取前两帧的
-      post、begin 取当前 post、end 取下帧 pre、right 取后一帧 pre）。
-      winefox 有 311 个 catmullrom 关键帧（idle / run / death / swing /
-      use）。线性段也改为 `begin.post → end.pre`，而此前只保留单值
-- [x] **并行动画层**：`Track` 统一主状态与 overlay 的采样/过渡；overlay
-      按注册顺序覆盖主状态的同名骨骼通道（对齐 GeckoLib 的非 parallel
-      controller）。已接入 `swing_hand`（`isSwingInProgress`，PLAY_ONCE）
-      与 `head:default`（装备头盔，LOOP）。冒烟：挥动时右臂抬起，戴头盔后
-      面具移到头顶
-- [ ] **overlay 的客户端同步缺口**：1.7.10 的 `isSwingInProgress` 和
-      `MaidInventory` 装备槽不会自动同步到客户端实体（装备槽只在打开 GUI
-      时通过 Container 的槽位包更新）。正式游戏中要让这些 overlay 生效，
-      需要新增装备/动作同步包（P3 网络层）
-- [ ] 其余并行控制器：`hold_mainhand` / `hold_offhand`（依赖条件动画与
-      Crossbow 判断）、`use`（1.7.10 `EntityLivingBase` 没有
-      `isUsingItem`）、其余护甲槽（winefox 只有 `head:default`）、
-      passenger
-- [ ] 条件动画（`*.condition.animation.json`）与外部模型包加载
-- [ ] 硬编码 `inner/` 动画（11 个类）与 JS 动画（1.7.10 无内置
-      Nashorn，需要 GraalJS 或移除）
+- [x] **动画运行时改用 Geckolib-Unofficial 1.7.10 1.0.3**（MIT，显式
+      依赖）。`@Mod` 声明 `required-after:geckolib3`；GTNH 2.9.0 不含该
+      mod，需单独安装。P1.3 的自研 `GeoModelData` / `GeoAnimationData` /
+      `MaidAnimationController` / `MolangExpression` 已删除。此前记录的
+      常量通道、`readChannel` key、Catmull-Rom、循环区间等坑由 Geckolib
+      运行时处理，不再由本仓库维护。
+- [x] 资源迁到 Geckolib 约定：`assets/<ns>/geo/**` 与
+      `assets/<ns>/animations/**`。冒烟确认 `GeckoLibCache` 索引到
+      `touhou_little_maid:geo/entity/winefox.json` 与
+      `touhou_little_maid:animations/entity/winefox.animation.json`。
+- [x] 状态机：`MaidGeckoAnimations` 移植上游 `AnimationRegister` 的 12 个
+      状态（death / ladder_* / boat / chair / sit / swim_stand / attacked /
+      jump / run / walk / idle），缺失 clip 自动跳过。冒烟确认
+      idle / walk / sit 切换。
+- [x] 常量 clip 修复：winefox 的 sit / chair 等不含 `animation_length`，
+      Geckolib 3 会当成已结束；`MaidGeoModel.getAnimation` 补 1 秒。
+- [x] overlay：`swing_hand`（攻击时 `swingItem()` 触发，1.7.10 原生
+      `S0BPacketAnimation` 自动同步）、四件护甲 `<slot>:default`、
+      `passenger`（`riddenByEntity`）。
+- [x] `render_entity_scale` 走 `renderEarly`：Geckolib 的
+      `GeoEntityRenderer.doRender` 不调用 `preRenderCallback`，写在
+      `preRenderCallback` 里的 0.65 从未生效，女仆接近 3 格高。现在在
+      `renderEarly` 中按模型 id 应用缩放，winefox 约 1.6–1.7 格。
+- [x] 并行层显隐：`parallel1`（满血时把 `FOX` 四足形态 scale 设为 0，
+      低于 20% 血量才显示）、`parallel3`（默认把 `Mask` 面具 scale 设为 0，
+      戴头盔时由 `head:default` 设回 1）、`parallel2`（耳朵摆动）、
+      `pre_parallel0`（眨眼 + 尾巴摆动）、`pre_parallel1`（长发跟随）。
+      缺这些控制器时 winefox 会一直显示面具和整只狐狸形态。
+- [x] Molang：`query.vertical_speed` 与 `ysm.head_yaw / head_pitch /
+      has_mainhand / has_offhand / is_close_eyes` 由
+      `MaidMolangBindings` 注册并每帧写入；`ysm.has_offhand` 仍恒为 0。
+- [x] 装备同步：新增 `MaidEquipmentMessage`（包 id 5，CLIENT）。服务端在
+      6 个装备槽变化时推给 80 格内追踪玩家；否则 1.7.10 只在 GUI 打开时
+      通过 Container 同步。
+- [x] 模型包基础加载：扫描 `<gameDir>/tlm_custom_pack/*/assets/<ns>/
+      maid_model.json`（仅文件夹包），`model_list` 注册到 `MaidModels`；
+      模型/动画走 Geckolib 文件加载器，纹理走 `FilePackTexture`。
+      `.js` 动画脚本跳过（1.7.10 无 JS 引擎）。`GuiMaidSkin` 列出全部
+      模型 id。
+- [ ] zip 形式的模型包（当前只支持解压后的文件夹包）
+- [ ] 模型包 GUI：图标、搜索、分页（上游 `AbstractModelGui`）
+- [ ] 条件动画（`*.condition.animation.json`）：hold / swing / armor /
+      vehicle 的自定义 clip 选择
+- [ ] `hold_mainhand` / `hold_offhand` 控制器（依赖条件动画；winefox
+      本身没有这些 clip）
+- [ ] `use` overlay：1.7.10 只有 `EntityPlayer.isUsingItem()`，非玩家
+      女仆没有该状态
+- [ ] 护甲/手持物品的实体 layer 渲染（上游 `GeckoLayerMaidBipedHead` /
+      `GeckoLayerMaidHeld`）
+- [ ] 硬编码 `inner/` 动画（11 个类）
+- [ ] JS 动画（`CustomJsAnimationManger`）：1.7.10 无 Nashorn / GraalJS
+- [ ] 皮肤选择面板预览图标
 
 ## GUI / 网络
 

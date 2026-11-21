@@ -4,7 +4,6 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayerMP;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
-import com.github.tartaricacid.touhoulittlemaid.model.MaidSkins;
 
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
@@ -26,7 +25,12 @@ public class MaidSkinMessageHandler implements IMessageHandler<MaidSkinMessage, 
         if (!maid.isEntityAlive() || !maid.isOwnedBy(player) || player.getDistanceSqToEntity(maid) > 64.0D) {
             return null;
         }
-        if (!MaidSkins.exists(message.skinId)) {
+        // The model list is client-side (custom packs live in the client's
+        // game directory), so only reject malformed ids here. Upstream uses a
+        // server-side model table for the same check.
+        if (message.skinId == null || message.skinId.isEmpty()
+            || message.skinId.length() > 128
+            || !message.skinId.matches("[a-z0-9_.-]+(:[a-z0-9_./-]+)?")) {
             return null;
         }
         maid.setSkinId(message.skinId);

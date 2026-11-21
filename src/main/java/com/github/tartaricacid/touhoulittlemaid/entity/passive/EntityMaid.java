@@ -11,6 +11,7 @@ import net.minecraft.entity.ai.EntityAIWander;
 import net.minecraft.entity.ai.EntityAIWatchClosest;
 import net.minecraft.entity.passive.EntityTameable;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.init.Blocks;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
@@ -21,14 +22,22 @@ import net.minecraft.world.World;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.api.task.IMaidTask;
+import com.github.tartaricacid.touhoulittlemaid.client.animation.MaidGeckoAnimations;
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidFollowOwner;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidSit;
 import com.github.tartaricacid.touhoulittlemaid.gui.MaidGuiHandler;
 import com.github.tartaricacid.touhoulittlemaid.model.MaidSkins;
 import com.github.tartaricacid.touhoulittlemaid.model.MaidSoundPacks;
+import com.github.tartaricacid.touhoulittlemaid.network.MaidEquipmentMessage;
+import com.github.tartaricacid.touhoulittlemaid.proxy.CommonProxy;
 import com.github.tartaricacid.touhoulittlemaid.task.MaidTaskManager;
 import com.github.tartaricacid.touhoulittlemaid.task.TaskFollowOwner;
+
+import software.bernie.geckolib3.core.IAnimatable;
+import software.bernie.geckolib3.core.controller.AnimationController;
+import software.bernie.geckolib3.core.manager.AnimationData;
+import software.bernie.geckolib3.core.manager.AnimationFactory;
 
 /**
  * Minimal maid entity for milestone P1.
@@ -44,7 +53,7 @@ import com.github.tartaricacid.touhoulittlemaid.task.TaskFollowOwner;
  * PORT: upstream {@code entity/passive/EntityMaid.java}.
  * </p>
  */
-public class EntityMaid extends EntityTameable {
+public class EntityMaid extends EntityTameable implements IAnimatable {
 
     /** Upstream {@code MaidFollowOwnerTask(0.5f, 2)} on a 0.7 base speed. */
     public static final double FOLLOW_SPEED = 1.0D;
@@ -89,10 +98,13 @@ public class EntityMaid extends EntityTameable {
     private static final int FAVORABILITY_LEVEL_3 = 384;
 
     private final MaidInventory maidInventory = new MaidInventory(this);
+    private final AnimationFactory animationFactory = new AnimationFactory(this);
     private EntityAIBase taskAI;
     /** Set only while {@link #attackEntityFrom} runs, so {@code getHurtSound} can see it. */
     private DamageSource lastDamageSource;
     private int playerHurtSoundCooldown;
+    /** Client-side mirror of the equipment slots, pushed by MaidEquipmentMessage. */
+    private ItemStack[] lastSyncedEquipment;
 
     /**
      * PORT: {@code EntityLiving.isAIEnabled()} returns false by default and
@@ -103,6 +115,55 @@ public class EntityMaid extends EntityTameable {
     @Override
     protected boolean isAIEnabled() {
         return true;
+    }
+
+    /**
+     * PORT: upstream {@code GeckoMaidEntity.registerControllers}. The 1.20
+     * wrapper owns a separate animatable object; on 1.7.10 the entity itself
+     * is animatable. The main controller walks the AnimationRegister buckets,
+     * the others are parallel overlays (swing / use / armor head).
+     */
+    @Override
+    public void registerControllers(AnimationData data) {
+        data.addAnimationController(new AnimationController<>(this, "main", 4, MaidGeckoAnimations::main));
+        data.addAnimationController(new AnimationController<>(this, "swing", 0, MaidGeckoAnimations::swing));
+        data.addAnimationController(
+            new AnimationController<>(
+                this,
+                "armor_head",
+                0,
+                event -> MaidGeckoAnimations.armor(event, MaidInventory.HEAD, "head")));
+        data.addAnimationController(
+            new AnimationController<>(
+                this,
+                "armor_chest",
+                0,
+                event -> MaidGeckoAnimations.armor(event, MaidInventory.CHEST, "chest")));
+        data.addAnimationController(
+            new AnimationController<>(
+                this,
+                "armor_legs",
+                0,
+                event -> MaidGeckoAnimations.armor(event, MaidInventory.LEGS, "legs")));
+        data.addAnimationController(
+            new AnimationController<>(
+                this,
+                "armor_feet",
+                0,
+                event -> MaidGeckoAnimations.armor(event, MaidInventory.FEET, "feet")));
+        data.addAnimationController(new AnimationController<>(this, "parallel1", 0, MaidGeckoAnimations::parallel1));
+        data.addAnimationController(new AnimationController<>(this, "parallel2", 0, MaidGeckoAnimations::parallel2));
+        data.addAnimationController(new AnimationController<>(this, "parallel3", 0, MaidGeckoAnimations::parallel3));
+        data.addAnimationController(
+            new AnimationController<>(this, "pre_parallel0", 0, MaidGeckoAnimations::preParallel0));
+        data.addAnimationController(
+            new AnimationController<>(this, "pre_parallel1", 0, MaidGeckoAnimations::preParallel1));
+        data.addAnimationController(new AnimationController<>(this, "passenger", 0, MaidGeckoAnimations::passenger));
+    }
+
+    @Override
+    public AnimationFactory getFactory() {
+        return this.animationFactory;
     }
 
     @Override
@@ -546,6 +607,45 @@ public class EntityMaid extends EntityTameable {
         super.onLivingUpdate();
         if (this.playerHurtSoundCooldown > 0) {
             --this.playerHurtSoundCooldown;
+        }
+        if (!this.worldObj.isRemote) {
+            syncEquipment();
+        }
+    }
+
+    /**
+     * 1.7.10 does not sync non-player inventories on its own: the container
+     * only pushes slots while the GUI is open. Push the six equipment slots
+     * whenever they change so the client-side animation overlays see them.
+     */
+    private void syncEquipment() {
+        boolean changed = this.lastSyncedEquipment == null;
+        if (!changed) {
+            for (int slot = 0; slot < MaidInventory.EQUIPMENT_SLOTS; slot++) {
+                if (!ItemStack
+                    .areItemStacksEqual(this.lastSyncedEquipment[slot], this.maidInventory.getStackInSlot(slot))) {
+                    changed = true;
+                    break;
+                }
+            }
+        }
+        if (!changed) {
+            return;
+        }
+        this.lastSyncedEquipment = new ItemStack[MaidInventory.EQUIPMENT_SLOTS];
+        for (int slot = 0; slot < MaidInventory.EQUIPMENT_SLOTS; slot++) {
+            ItemStack stack = this.maidInventory.getStackInSlot(slot);
+            this.lastSyncedEquipment[slot] = stack == null ? null : stack.copy();
+        }
+        MaidEquipmentMessage message = MaidEquipmentMessage.of(this);
+        for (Object object : this.worldObj.playerEntities) {
+            if (!(object instanceof EntityPlayerMP)) {
+                continue;
+            }
+            EntityPlayerMP player = (EntityPlayerMP) object;
+            if (player.getDistanceSqToEntity(this) <= 80.0D * 80.0D) {
+                CommonProxy.NETWORK.sendTo(message, player);
+            }
         }
     }
 

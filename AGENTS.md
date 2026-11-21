@@ -28,9 +28,14 @@ Unofficial port of **Touhou Little Maid 1.5.3 (upstream branch `1.20`)** to
 - GTNH has: GTNHLib, ModularUI2, Waila, NEI, BaublesExpanded, Backhand,
   CraftTweaker 3.4.8, ForgeMultipart.
 - GTNH does **not** have: JEI, Patchouli, The One Probe, MCMultiPart,
-  CustomNPCs, Neat, Curios, Jade, Cloth Config, KubeJS, GeckoLib, Create.
+  CustomNPCs, Neat, Curios, Jade, Cloth Config, KubeJS, Create.
   Code depending on them must be rewritten or removed — never add those
   dependencies "to make it compile".
+- **Geckolib-Unofficial 1.7.10 1.0.3** (`software.bernie.geckolib3`, MIT) is
+  the animation runtime and the one deliberate exception: it is declared in
+  `dependencies.gradle`, in `@Mod(dependencies = "...required-after:geckolib3")`,
+  and must be installed separately on GTNH 2.9.0. Models live under
+  `assets/<ns>/geo/`, animations under `assets/<ns>/animations/`.
 
 ## Non-negotiable process
 

@@ -28,9 +28,9 @@ read-only development reference.
 
 ## Bundled assets
 
-- `assets/touhou_little_maid/models/entity/winefox.json`
+- `assets/touhou_little_maid/geo/entity/winefox.json`
 - `assets/touhou_little_maid/textures/entity/winefox.png`
-- `assets/touhou_little_maid/animation/winefox.animation.json`
+- `assets/touhou_little_maid/animations/entity/winefox.animation.json`
 - `assets/touhou_little_maid/textures/items/maid_spawn_egg.png`
 - `assets/touhou_little_maid/textures/items/hakurei_gohei.png`
 - `assets/touhou_little_maid/sounds/maid/littlemaid_peco/**` and
@@ -57,3 +57,9 @@ project scaffolding, GeckoLib compatibility references, or Baubles/Waila
 adapters) is listed here and in `THIRD_PARTY_NOTICES.md` once introduced.
 
 - GTNH ExampleMod1.7.10 (LGPL-3.0), used as build scaffolding.
+- Geckolib-Unofficial 1.7.10 1.0.3 (MIT), runtime dependency, not bundled:
+  https://github.com/Goodbird-git/Geckolib-Unofficial-1.7.10
+  It embeds GeckoLib 3 (MIT), Molang and mclib (MIT), Jackson (Apache-2.0)
+  and Apache Commons Lang (Apache-2.0); see the dependency jar's LICENSE.
+- The animation code in `client/animation`, `client/model/geo` and
+  `client/resource` is a downgrade of upstream Touhou Little Maid (MIT).

@@ -60,6 +60,7 @@ public class EntityAIMaidAttack extends EntityAIBase {
             this.maid.getNavigator()
                 .tryMoveToEntityLiving(this.target, EntityMaid.FOLLOW_SPEED);
         } else {
+            this.maid.swingItem();
             this.maid.attackEntityAsMob(this.target);
             this.attackCooldown = 20;
         }
