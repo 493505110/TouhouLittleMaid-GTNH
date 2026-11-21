@@ -1,13 +1,20 @@
 package com.github.tartaricacid.touhoulittlemaid.block;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.world.Explosion;
 import net.minecraft.world.World;
 
+import com.github.tartaricacid.touhoulittlemaid.capability.PowerCapability;
+import com.github.tartaricacid.touhoulittlemaid.crafting.AltarRecipe;
+import com.github.tartaricacid.touhoulittlemaid.crafting.AltarRecipes;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityAltar;
 
 /**
@@ -16,8 +23,9 @@ import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityAltar;
  * be restored. Only the cell the player clicked renders the altar model.
  *
  * <p>
- * The altar recipe system ({@code AltarRecipe} + {@code InitRecipes}) lands in
- * a follow-up slice; for now items can be placed on and taken from the pillars.
+ * Upstream loads altar recipes from a JSON datapack; the 1.7.10 port defines
+ * them in {@link AltarRecipes} and matches the raw materials placeholders by
+ * hand-translated ore dictionary names.
  * </p>
  */
 public class BlockAltar extends Block {
@@ -96,12 +104,15 @@ public class BlockAltar extends Block {
             return false;
         }
         if (!world.isRemote) {
-            ItemStack stored = player.getCurrentEquippedItem()
-                .copy();
+            ItemStack held = player.getCurrentEquippedItem();
+            ItemStack stored = held.copy();
             stored.stackSize = 1;
             altar.setInventorySlotContents(0, stored);
             if (!player.capabilities.isCreativeMode) {
-                --player.getCurrentEquippedItem().stackSize;
+                --held.stackSize;
+                if (held.stackSize <= 0) {
+                    player.inventory.setInventorySlotContents(player.inventory.currentItem, null);
+                }
             }
             world.playSoundEffect(x + 0.5D, y + 0.5D, z + 0.5D, "random.click", 1.0F, 1.0F);
             altarCraft(world, altar, player, x, y, z);
@@ -110,11 +121,87 @@ public class BlockAltar extends Block {
     }
 
     /**
-     * PORT: upstream {@code altarCraft} consults the {@code AltarRecipe}
-     * registry. The recipe registry is ported in a follow-up slice.
+     * PORT: upstream {@code altarCraft}. Collects the six pillar items,
+     * matches {@link AltarRecipes}, spends power and spawns the result.
      */
     private void altarCraft(World world, TileEntityAltar altar, EntityPlayer player, int x, int y, int z) {
-        // TODO(altar recipes): match AltarRecipeInventory against the recipe list.
+        if (world.isRemote) {
+            return;
+        }
+        List<ItemStack> inputs = collectInputs(world, altar);
+        if (inputs.isEmpty()) {
+            return;
+        }
+        AltarRecipe recipe = AltarRecipes.findMatch(inputs);
+        if (recipe == null) {
+            return;
+        }
+        if (PowerCapability.get(player) < recipe.getPowerCost()) {
+            player.addChatMessage(new ChatComponentTranslation("message.touhou_little_maid.altar.not_enough_power"));
+            return;
+        }
+        PowerCapability.min(player, recipe.getPowerCost());
+        int[] centre = getCentrePos(altar, y);
+        recipe.spawnOutput(world, centre[0] + 0.5D, centre[1] + 2.0D, centre[2] + 0.5D, inputs);
+        clearInputs(world, altar);
+        spawnCraftParticles(world, centre[0], centre[1], centre[2]);
+        world.playSoundEffect(centre[0] + 0.5D, centre[1] + 0.5D, centre[2] + 0.5D, "random.levelup", 1.0F, 1.0F);
+    }
+
+    private List<ItemStack> collectInputs(World world, TileEntityAltar altar) {
+        List<ItemStack> inputs = new ArrayList<>();
+        int[] placePos = altar.getCanPlaceItemPosList();
+        for (int i = 0; i + 2 < placePos.length; i += 3) {
+            TileEntity tile = world.getTileEntity(placePos[i], placePos[i + 1], placePos[i + 2]);
+            if (tile instanceof TileEntityAltar) {
+                ItemStack stack = ((TileEntityAltar) tile).getStorageItem();
+                if (stack != null) {
+                    inputs.add(stack);
+                }
+            }
+        }
+        return inputs;
+    }
+
+    private void clearInputs(World world, TileEntityAltar altar) {
+        int[] placePos = altar.getCanPlaceItemPosList();
+        for (int i = 0; i + 2 < placePos.length; i += 3) {
+            TileEntity tile = world.getTileEntity(placePos[i], placePos[i + 1], placePos[i + 2]);
+            if (tile instanceof TileEntityAltar) {
+                TileEntityAltar other = (TileEntityAltar) tile;
+                other.setInventorySlotContents(0, null);
+                other.refresh();
+                spawnCraftParticles(world, placePos[i], placePos[i + 1], placePos[i + 2]);
+            }
+        }
+    }
+
+    /** Centre of the torii layer two blocks below the clicked core. */
+    private int[] getCentrePos(TileEntityAltar altar, int clickedY) {
+        int[] list = altar.getBlockPosList();
+        int y = clickedY - 2;
+        int x = 0;
+        int z = 0;
+        for (int i = 0; i + 2 < list.length; i += 3) {
+            if (list[i + 1] == y) {
+                x += list[i];
+                z += list[i + 2];
+            }
+        }
+        return new int[] { x / 8, y, z / 8 };
+    }
+
+    private void spawnCraftParticles(World world, int x, int y, int z) {
+        for (int i = 0; i < 5; ++i) {
+            double xSpeed = world.rand.nextGaussian() * 0.02D;
+            double ySpeed = world.rand.nextGaussian() * 0.02D;
+            double zSpeed = world.rand.nextGaussian() * 0.02D;
+            double px = x + world.rand.nextFloat() * 2.0F - 1.0D - xSpeed * 10.0D;
+            double py = y + world.rand.nextFloat() - ySpeed * 10.0D;
+            double pz = z + world.rand.nextFloat() * 2.0F - 1.0D - zSpeed * 10.0D;
+            world.spawnParticle("cloud", px, py, pz, xSpeed, ySpeed, zSpeed);
+            world.spawnParticle("largesmoke", px, py, pz, xSpeed, ySpeed, zSpeed);
+        }
     }
 
     @Override

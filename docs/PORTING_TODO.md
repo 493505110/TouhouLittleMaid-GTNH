@@ -434,14 +434,15 @@
 - [x] `entity_placeholder` / `gomoku|cchess|wchess_board_state`
       - 占位物品与三种残局道具已注册；残局道具支持 `BoardStateData`/
         `Desc`/`Author` NBT 与 tooltip 文本
-      - **降级**：祭坛配方系统未移植，占位物品点击只提示；
+      - **降级**：占位物品点击只提示（1.7.10 无 JEI 配方页）；
         残局道具的棋盘图形 tooltip 与战利品箱获取未移植
 - [x] `shrine`（神龛）
       - 单方块 + `TileEntityShrine`：放入胶片（潜行右击取回），空手右击
         消耗玩家生命到 0.25（需 ≥ 半血）并复活胶片中的女仆
       - TESR 渲染 `shrine` bedrock 模型
       - **降级**：上游神龛是单方块（已对齐），但战利品箱生成与物品
-        tooltip 未移植；祭坛多方块（`MultiBlockAltar`）仍未移植
+        tooltip 未移植；复活所需的胶片可由祭坛多方块的 `reborn_maid`
+        配方产出（见下方多方块祭坛条目）
 - [x] 物品清单已对齐上游 `InitItems`（73 项）：除以下两项外全部注册
       - `tacz_gun_icon` 未注册：它服务于 TACZ 枪械模组的进度图标，
         GTNH 没有 TACZ
@@ -450,7 +451,18 @@
       - 进度图标物品 ×8 已注册但仅作占位（1.7.10 无 Advancement 系统），
         不进入创造模式物品栏
 - [ ] `IBlockState` → metadata（已用于 `BlockJoy` 的朝向；其余方块待迁移）
-- [ ] 多方块祭坛（上游 `Template` 在 1.7.10 不存在）
+- [x] 多方块祭坛（`BlockAltar` + `TileEntityAltar` + `MultiBlockAltar`）
+      - 御币右键红羊毛鸟居触发；上游 `structures/altar_*.nbt` 解析为
+        8×6×8 格子网格（`MultiBlockStructure`），四个朝向由旋转生成
+      - 每格 TE 保存原方块 + meta，破坏/爆炸时恢复整组；只有点击的核心格
+        TESR 渲染 `altar` bedrock 模型，柱顶物品悬浮旋转展示
+      - 祭坛配方 42 条（`AltarRecipes`）：上游 JSON 数据包改写为 Java 常量，
+        forge tag 手工映射为 1.7.10 ore dict（`plankWood`、`ingotGold` 等）；
+        缺少 1.20 物品的配方用替代——`shield`→铁块、`bamboo`→甘蔗、
+        `barrel`→箱子、`wool_carpets`→地毯、`fishes`→`listAllfishraw`
+      - **降级**：`spawn_box` 配方未移植（1.7.10 无 `EntityBox`）；
+        按原方块返回 `getSoundType`、方块破坏/挖掘粒子未移植；
+        祭坛物品不出现在创造栏（与上游一致，破坏时掉落原方块）
 - [x] 折中：女仆刷怪蛋用工作台无序配方（钻石/青金石/金锭/红石/铁锭/煤，
       对应上游祭坛 `spawn_box` 的材料），祭坛落地后替换
 - [x] 折中：A/C/B 组祭坛配方的材料暂时镜像为工作台配方（见 `ModItems`）
