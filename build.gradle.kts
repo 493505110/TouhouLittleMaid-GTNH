@@ -9,7 +9,7 @@ plugins {
 configure<com.diffplug.gradle.spotless.SpotlessExtension> {
     java {
         targetExclude(
-            "src/main/java/com/github/tartaricacid/touhoulittlemaid/geckolib3/**",
+            "src/main/java/com/github/tartaricacid/touhoulittlemaid/geckolib4/**",
             "src/main/java/com/eliotlash/**",
             "src/main/java/net/geckominecraft/**",
         )
@@ -17,5 +17,5 @@ configure<com.diffplug.gradle.spotless.SpotlessExtension> {
 }
 
 tasks.withType<Checkstyle>().configureEach {
-    exclude("**/geckolib3/**", "**/eliotlash/**", "**/geckominecraft/**")
+    exclude("**/geckolib4/**", "**/eliotlash/**", "**/geckominecraft/**")
 }

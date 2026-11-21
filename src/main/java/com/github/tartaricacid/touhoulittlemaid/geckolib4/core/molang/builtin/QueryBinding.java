@@ -1,0 +1,61 @@
+package com.github.tartaricacid.touhoulittlemaid.geckolib4.core.molang.builtin;
+
+import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.util.MathHelper;
+
+import com.github.tartaricacid.touhoulittlemaid.geckolib4.core.molang.binding.ContextBinding;
+import com.github.tartaricacid.touhoulittlemaid.geckolib4.core.molang.builtin.query.EmptyFunction;
+
+/** Minimal Bedrock query set used by the bundled winefox model. */
+public class QueryBinding extends ContextBinding {
+    public static final QueryBinding INSTANCE = new QueryBinding();
+
+    private QueryBinding() {
+        function("debug_output", new EmptyFunction());
+
+        var("anim_time", ctx -> ctx.animationControllerContext().animTime());
+        var("life_time", ctx -> ctx.geoInstance().getSeekTime() / 20.0D);
+        var("time_stamp", ctx -> ctx.level() == null ? 0.0D : ctx.level().getWorldTime());
+        var("time_of_day", ctx -> ctx.level() == null ? 0.0D : (ctx.level().getWorldTime() % 24000L) / 24000.0D);
+
+        entityVar("ground_speed", ctx -> getGroundSpeed(ctx.entity()));
+        entityVar("vertical_speed", ctx -> 20.0D * (ctx.entity().posY - ctx.entity().prevPosY));
+        entityVar("yaw_speed", ctx -> 20.0D * (ctx.entity().rotationYaw - ctx.entity().prevRotationYaw));
+        entityVar("modified_distance_moved", ctx -> ctx.entity().distanceWalkedModified);
+        entityVar("is_in_water", ctx -> ctx.entity().isInWater() ? 1.0D : 0.0D);
+        entityVar("is_on_ground", ctx -> ctx.entity().onGround ? 1.0D : 0.0D);
+        entityVar("is_riding", ctx -> ctx.entity().ridingEntity != null ? 1.0D : 0.0D);
+        entityVar("has_rider", ctx -> ctx.entity().riddenByEntity != null ? 1.0D : 0.0D);
+        entityVar("is_sprinting", ctx -> ctx.entity().isSprinting() ? 1.0D : 0.0D);
+        entityVar("is_on_fire", ctx -> ctx.entity().isBurning() ? 1.0D : 0.0D);
+
+        livingEntityVar("body_x_rotation", QueryBinding::bodyXRotation);
+        livingEntityVar("body_y_rotation", QueryBinding::bodyYRotation);
+        livingEntityVar("health", ctx -> ctx.entity().getHealth());
+        livingEntityVar("max_health", ctx -> ctx.entity().getMaxHealth());
+        livingEntityVar("hurt_time", ctx -> ctx.entity().hurtTime);
+        livingEntityVar("is_using_item", ctx -> 0.0D);
+
+        var("has_cape", ctx -> 0.0D);
+        var("cape_flap_amount", ctx -> 0.0D);
+        mobEntityVar("is_jumping", ctx -> !ctx.entity().onGround && !ctx.entity().isInWater() ? 1.0D : 0.0D);
+        maidEntityVar("player_level", ctx -> ctx.entity().getExperience());
+    }
+
+    private static double bodyXRotation(com.github.tartaricacid.touhoulittlemaid.geckolib4.core.molang.context.IContext<EntityLivingBase> ctx) {
+        float partial = ctx.animationEvent().getPartialTick();
+        return ctx.entity().prevRotationPitch + partial * (ctx.entity().rotationPitch - ctx.entity().prevRotationPitch);
+    }
+
+    private static double bodyYRotation(com.github.tartaricacid.touhoulittlemaid.geckolib4.core.molang.context.IContext<EntityLivingBase> ctx) {
+        float partial = ctx.animationEvent().getPartialTick();
+        return MathHelper.wrapAngleTo180_float(
+            ctx.entity().prevRenderYawOffset + partial * (ctx.entity().renderYawOffset - ctx.entity().prevRenderYawOffset));
+    }
+
+    private static double getGroundSpeed(net.minecraft.entity.Entity entity) {
+        double dx = (entity.posX - entity.prevPosX) * 20.0D;
+        double dz = (entity.posZ - entity.prevPosZ) * 20.0D;
+        return Math.sqrt(dx * dx + dz * dz);
+    }
+}

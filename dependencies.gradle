@@ -47,9 +47,8 @@ dependencies {
     // com.github.tartaricacid.touhoulittlemaid.geckolib3 (MIT). Molang/mclib
     // and Jackson are shaded into the jar; the vendored source does not
     // include the full Molang library.
-    // Molang is vendored as a fork (its MolangParser makes getVariable
-    // public); only mclib's math builder is an external jar.
-    shadowImplementation("com.eliotlash.mclib:mclib:19")
+    // GeckoLib 4 sources use JetBrains nullability annotations.
+    compileOnly("org.jetbrains:annotations:24.0.1")
     shadowImplementation("com.fasterxml.jackson.core:jackson-databind:2.9.0")
     shadowImplementation("com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.9.0")
 

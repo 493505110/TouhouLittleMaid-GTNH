@@ -57,10 +57,9 @@ project scaffolding, GeckoLib compatibility references, or Baubles/Waila
 adapters) is listed here and in `THIRD_PARTY_NOTICES.md` once introduced.
 
 - GTNH ExampleMod1.7.10 (LGPL-3.0), used as build scaffolding.
-- Geckolib-Unofficial 1.7.10 1.0.3 (MIT), vendored under
-  `com.github.tartaricacid.touhoulittlemaid.geckolib3`:
-  https://github.com/Goodbird-git/Geckolib-Unofficial-1.7.10
-  Its Molang fork is vendored under `com.eliotlash`; mclib (MIT) and
-  Jackson (Apache-2.0) are shaded into the jar.
+- GeckoLib 4 (MIT), vendored from upstream Touhou Little Maid 1.20 under
+  `com.github.tartaricacid.touhoulittlemaid.geckolib4`; upstream's Molang
+  runtime is vendored as well. mclib (MIT) and Jackson (Apache-2.0) are
+  shaded into the jar.
 - The animation code in `client/animation`, `client/model/geo` and
   `client/resource` is a downgrade of upstream Touhou Little Maid (MIT).

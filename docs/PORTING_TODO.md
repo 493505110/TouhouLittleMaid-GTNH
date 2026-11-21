@@ -99,61 +99,34 @@
 
 ## 渲染 / 模型
 
-- [x] **动画运行时 vendored**：Geckolib-Unofficial 1.7.10 1.0.3（MIT）
-      源码迁到 `com.github.tartaricacid.touhoulittlemaid.geckolib3`，
-      Molang fork 在 `com.eliotlash`，1.7.10 兼容层在 `net.geckominecraft`。
-      mclib 18/19 与 Jackson shade 进 jar，不再需要外部 `geckolib3` mod，
-      `@Mod` 也不再声明该依赖。包名替换、示例配置解耦
-      （`GeckoLibConfig`）、AT（`geckolib_at.cfg`）、资源监听与网络初始化、
-      Spotless/Checkstyle 排除均已处理。P1.3 的自研
-      `GeoModelData` / `GeoAnimationData` / `MaidAnimationController` /
-      `MolangExpression` 已删除。
-- [x] 资源迁到 Geckolib 约定：`assets/<ns>/geo/**` 与
-      `assets/<ns>/animations/**`。冒烟确认 `GeckoLibCache` 索引到
-      `touhou_little_maid:geo/entity/winefox.json` 与
-      `touhou_little_maid:animations/entity/winefox.animation.json`。
-- [x] 状态机：`MaidGeckoAnimations` 移植上游 `AnimationRegister` 的 12 个
-      状态（death / ladder_* / boat / chair / sit / swim_stand / attacked /
-      jump / run / walk / idle），缺失 clip 自动跳过。冒烟确认
-      idle / walk / sit 切换。
-- [x] 常量 clip 修复：winefox 的 sit / chair 等不含 `animation_length`，
-      Geckolib 3 会当成已结束；`MaidGeoModel.getAnimation` 补 1 秒。
-- [x] overlay：`swing_hand`（攻击时 `swingItem()` 触发，1.7.10 原生
-      `S0BPacketAnimation` 自动同步）、四件护甲 `<slot>:default`、
-      `passenger`（`riddenByEntity`）。
-- [x] `render_entity_scale` 走 `renderEarly`：Geckolib 的
-      `GeoEntityRenderer.doRender` 不调用 `preRenderCallback`，写在
-      `preRenderCallback` 里的 0.65 从未生效，女仆接近 3 格高。现在在
-      `renderEarly` 中按模型 id 应用缩放，winefox 约 1.6–1.7 格。
-- [x] 并行层显隐：`parallel1`（满血时把 `FOX` 四足形态 scale 设为 0，
-      低于 20% 血量才显示）、`parallel3`（默认把 `Mask` 面具 scale 设为 0，
-      戴头盔时由 `head:default` 设回 1）、`parallel2`（耳朵摆动）、
-      `pre_parallel0`（眨眼 + 尾巴摆动）、`pre_parallel1`（长发跟随）。
-      缺这些控制器时 winefox 会一直显示面具和整只狐狸形态。
-- [x] Molang：`query.vertical_speed` 与 `ysm.head_yaw / head_pitch /
-      has_mainhand / has_offhand / is_close_eyes` 由
-      `MaidMolangBindings` 注册并每帧写入；`ysm.has_offhand` 仍恒为 0。
-- [x] 装备同步：新增 `MaidEquipmentMessage`（包 id 5，CLIENT）。服务端在
-      6 个装备槽变化时推给 80 格内追踪玩家；否则 1.7.10 只在 GUI 打开时
-      通过 Container 同步。
-- [x] 模型包基础加载：扫描 `<gameDir>/tlm_custom_pack/*/assets/<ns>/
-      maid_model.json`（仅文件夹包），`model_list` 注册到 `MaidModels`；
-      模型/动画走 Geckolib 文件加载器，纹理走 `FilePackTexture`。
-      `.js` 动画脚本跳过（1.7.10 无 JS 引擎）。`GuiMaidSkin` 列出全部
-      模型 id。
-- [ ] zip 形式的模型包（当前只支持解压后的文件夹包）
-- [ ] 模型包 GUI：图标、搜索、分页（上游 `AbstractModelGui`）
-- [ ] 条件动画（`*.condition.animation.json`）：hold / swing / armor /
-      vehicle 的自定义 clip 选择
-- [ ] `hold_mainhand` / `hold_offhand` 控制器（依赖条件动画；winefox
-      本身没有这些 clip）
-- [ ] `use` overlay：1.7.10 只有 `EntityPlayer.isUsingItem()`，非玩家
-      女仆没有该状态
-- [ ] 护甲/手持物品的实体 layer 渲染（上游 `GeckoLayerMaidBipedHead` /
-      `GeckoLayerMaidHeld`）
-- [ ] 硬编码 `inner/` 动画（11 个类）
-- [ ] JS 动画（`CustomJsAnimationManger`）：1.7.10 无 Nashorn / GraalJS
+- [x] **动画运行时改为上游 GeckoLib 4（vendored）**：从
+      `ref/upstream-1.20` 复制 `geckolib3`（178 文件）、`molang/runtime`
+      （36 文件）与 `client/animation/gecko/molang`；包名改为
+      `com.github.tartaricacid.touhoulittlemaid.geckolib4`。3.x 的
+      `com.eliotlash` / `net.geckominecraft` / `GeckoLibConfig` 已删除。
+- [x] 1.7.10 兼容层：`Mth`、`Direction`、`Vec3`、`PoseStack`（JOML 矩阵
+      栈）；实体渲染用 GL11 + Tessellator。mclib 19 与 Jackson shade。
+- [x] 资源加载：`MaidAssetLoader` 用上游 `Converter` / `GeoBuilder` /
+      `JsonAnimationUtils` 把 winefox 模型与动画放进 `GeckoLibCache`；
+      冒烟确认加载成功。资源路径仍是 `geo/**` 与 `animations/**`。
+- [x] 动画包装：`MaidAnimatable extends AnimatableEntity<EntityMaid>`，
+      注册 `main`（idle/walk/run/sit/chair/boat/swim_stand/attacked/jump/
+      death）与 parallel1/2/3、pre_parallel0/1、swing 控制器。
+      winefox 的面具（`Mask`）与四足形态（`FOX`）通过 scale 0 隐藏。
+- [x] 1.7.10 渲染：`RenderMaid` 遍历 `AnimatedGeoBone` / `GeoMesh`；
+      `render_entity_scale` 0.65 直接应用；骨骼 pivot/position 仍是
+      Bedrock 像素，渲染时乘 0.0625。冒烟确认约 1.6–1.7 格。
+- [x] 装备同步（`MaidEquipmentMessage`，包 id 5，CLIENT）保留。
+- [ ] 模型包加载（`tlm_custom_pack`）在 4.x 下重做（3.x 的
+      `MaidModels` / `CustomPackLoader` 已删除）
+- [ ] 护甲 / 手持物品 layer、条件动画（`*.condition.animation.json`）、
+      粒子与网络热切换（上游 `GeckoModelLoader` / `ConditionManager` 等
+      尚未移植）
+- [ ] 常量 clip（winefox sit/chair 无 `animation_length`）在 4.x 下的
+      循环行为需复核
+- [ ] `use` overlay：1.7.10 只有 `EntityPlayer.isUsingItem()`
 - [ ] 皮肤选择面板预览图标
+
 
 ## GUI / 网络
 

@@ -21,7 +21,7 @@ src/main/java/            1.7.10 移植实现（唯一编译源）
 | 网络 | 自建 `SimpleNetworkWrapper`（基于 `FMLEventChannel`） |
 | 物品栏 | 1.7.10 `IInventory` + 自定义 `IItemHandler` 适配（如需） |
 | 渲染 | `RenderLiving` / `ModelBase` / `GL11`；Gecko 兼容层 |
-| 动画 | Geckolib-Unofficial 1.7.10 1.0.3（vendored 到 `...geckolib3`，MIT） |
+| 动画 | GeckoLib 4（上游 1.20 vendored 到 `...geckolib4`，MIT） |
 | AI | 优先 `EntityAIBase`；需要现代语义时用自建 Brain 运行时 |
 | 饰品 | BaublesExpanded |
 | 信息显示 | Waila |

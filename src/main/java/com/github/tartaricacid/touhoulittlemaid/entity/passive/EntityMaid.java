@@ -22,14 +22,10 @@ import net.minecraft.world.World;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.api.task.IMaidTask;
-import com.github.tartaricacid.touhoulittlemaid.client.animation.MaidGeckoAnimations;
+import com.github.tartaricacid.touhoulittlemaid.client.animation.MaidAnimatable;
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidFollowOwner;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidSit;
-import com.github.tartaricacid.touhoulittlemaid.geckolib3.core.IAnimatable;
-import com.github.tartaricacid.touhoulittlemaid.geckolib3.core.controller.AnimationController;
-import com.github.tartaricacid.touhoulittlemaid.geckolib3.core.manager.AnimationData;
-import com.github.tartaricacid.touhoulittlemaid.geckolib3.core.manager.AnimationFactory;
 import com.github.tartaricacid.touhoulittlemaid.gui.MaidGuiHandler;
 import com.github.tartaricacid.touhoulittlemaid.model.MaidSkins;
 import com.github.tartaricacid.touhoulittlemaid.model.MaidSoundPacks;
@@ -53,7 +49,7 @@ import com.github.tartaricacid.touhoulittlemaid.task.TaskFollowOwner;
  * PORT: upstream {@code entity/passive/EntityMaid.java}.
  * </p>
  */
-public class EntityMaid extends EntityTameable implements IAnimatable {
+public class EntityMaid extends EntityTameable {
 
     /** Upstream {@code MaidFollowOwnerTask(0.5f, 2)} on a 0.7 base speed. */
     public static final double FOLLOW_SPEED = 1.0D;
@@ -98,7 +94,7 @@ public class EntityMaid extends EntityTameable implements IAnimatable {
     private static final int FAVORABILITY_LEVEL_3 = 384;
 
     private final MaidInventory maidInventory = new MaidInventory(this);
-    private final AnimationFactory animationFactory = new AnimationFactory(this);
+    private MaidAnimatable animatable;
     private EntityAIBase taskAI;
     /** Set only while {@link #attackEntityFrom} runs, so {@code getHurtSound} can see it. */
     private DamageSource lastDamageSource;
@@ -115,55 +111,6 @@ public class EntityMaid extends EntityTameable implements IAnimatable {
     @Override
     protected boolean isAIEnabled() {
         return true;
-    }
-
-    /**
-     * PORT: upstream {@code GeckoMaidEntity.registerControllers}. The 1.20
-     * wrapper owns a separate animatable object; on 1.7.10 the entity itself
-     * is animatable. The main controller walks the AnimationRegister buckets,
-     * the others are parallel overlays (swing / use / armor head).
-     */
-    @Override
-    public void registerControllers(AnimationData data) {
-        data.addAnimationController(new AnimationController<>(this, "main", 4, MaidGeckoAnimations::main));
-        data.addAnimationController(new AnimationController<>(this, "swing", 0, MaidGeckoAnimations::swing));
-        data.addAnimationController(
-            new AnimationController<>(
-                this,
-                "armor_head",
-                0,
-                event -> MaidGeckoAnimations.armor(event, MaidInventory.HEAD, "head")));
-        data.addAnimationController(
-            new AnimationController<>(
-                this,
-                "armor_chest",
-                0,
-                event -> MaidGeckoAnimations.armor(event, MaidInventory.CHEST, "chest")));
-        data.addAnimationController(
-            new AnimationController<>(
-                this,
-                "armor_legs",
-                0,
-                event -> MaidGeckoAnimations.armor(event, MaidInventory.LEGS, "legs")));
-        data.addAnimationController(
-            new AnimationController<>(
-                this,
-                "armor_feet",
-                0,
-                event -> MaidGeckoAnimations.armor(event, MaidInventory.FEET, "feet")));
-        data.addAnimationController(new AnimationController<>(this, "parallel1", 0, MaidGeckoAnimations::parallel1));
-        data.addAnimationController(new AnimationController<>(this, "parallel2", 0, MaidGeckoAnimations::parallel2));
-        data.addAnimationController(new AnimationController<>(this, "parallel3", 0, MaidGeckoAnimations::parallel3));
-        data.addAnimationController(
-            new AnimationController<>(this, "pre_parallel0", 0, MaidGeckoAnimations::preParallel0));
-        data.addAnimationController(
-            new AnimationController<>(this, "pre_parallel1", 0, MaidGeckoAnimations::preParallel1));
-        data.addAnimationController(new AnimationController<>(this, "passenger", 0, MaidGeckoAnimations::passenger));
-    }
-
-    @Override
-    public AnimationFactory getFactory() {
-        return this.animationFactory;
     }
 
     @Override
@@ -388,6 +335,14 @@ public class EntityMaid extends EntityTameable implements IAnimatable {
 
     public MaidInventory getMaidInventory() {
         return this.maidInventory;
+    }
+
+    /** Client-side animation wrapper; only touched by the renderer. */
+    public MaidAnimatable getAnimatable() {
+        if (this.animatable == null) {
+            this.animatable = new MaidAnimatable(this);
+        }
+        return this.animatable;
     }
 
     @Override

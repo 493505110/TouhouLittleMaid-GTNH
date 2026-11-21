@@ -31,12 +31,13 @@ Unofficial port of **Touhou Little Maid 1.5.3 (upstream branch `1.20`)** to
   CustomNPCs, Neat, Curios, Jade, Cloth Config, KubeJS, Create.
   Code depending on them must be rewritten or removed — never add those
   dependencies "to make it compile".
-- **Geckolib-Unofficial 1.7.10 1.0.3** is vendored (MIT) under
-  `com.github.tartaricacid.touhoulittlemaid.geckolib3`, together with its
-  Molang fork (`com.eliotlash`) and 1.7.10 compatibility layer
-  (`net.geckominecraft`). mclib and Jackson are shaded into the jar; no
-  external Geckolib mod is required. Models live under `assets/<ns>/geo/`,
-  animations under `assets/<ns>/animations/`. Vendored files are excluded from
+- **GeckoLib 4** is vendored from upstream 1.20 (MIT) under
+  `com.github.tartaricacid.touhoulittlemaid.geckolib4`, together with
+  upstream's `molang/runtime`. The 1.7.10 compatibility shims (`PoseStack`,
+  `Vec3`, `Mth`, `Direction`) and the GL11/Tessellator entity renderer are
+  project code. mclib and Jackson are shaded; no external Geckolib mod is
+  required. Models live under `assets/<ns>/geo/`, animations under
+  `assets/<ns>/animations/`. Vendored files are excluded from
   Spotless/Checkstyle.
 
 ## Non-negotiable process
