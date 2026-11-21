@@ -1,0 +1,29 @@
+{
+  "maid.ai.hurt": {
+    "category": "neutral",
+    "sounds": [
+      "maid/ai/hurt1",
+      "maid/ai/hurt2"
+    ]
+  },
+  "maid.ai.death": {
+    "category": "neutral",
+    "sounds": [
+      "maid/ai/death1",
+      "maid/ai/death2"
+    ]
+  },
+  "maid.ai.tamed": {
+    "category": "neutral",
+    "sounds": [
+      "maid/ai/tamed1"
+    ]
+  },
+  "maid.mode.idle": {
+    "category": "neutral",
+    "sounds": [
+      "maid/mode/idle1",
+      "maid/mode/idle2"
+    ]
+  }
+}

@@ -1,0 +1,40 @@
+package com.github.tartaricacid.touhoulittlemaid.network;
+
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.player.EntityPlayerMP;
+
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidSchedule;
+
+import cpw.mods.fml.common.network.simpleimpl.IMessage;
+import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
+import cpw.mods.fml.common.network.simpleimpl.MessageContext;
+
+public class MaidConfigMessageHandler implements IMessageHandler<MaidConfigMessage, IMessage> {
+
+    @Override
+    public IMessage onMessage(MaidConfigMessage message, MessageContext context) {
+        EntityPlayerMP player = context.getServerHandler().playerEntity;
+        if (player == null) {
+            return null;
+        }
+        Entity entity = player.worldObj.getEntityByID(message.entityId);
+        if (!(entity instanceof EntityMaid)) {
+            return null;
+        }
+        EntityMaid maid = (EntityMaid) entity;
+        if (!maid.isEntityAlive() || !maid.isOwnedBy(player) || player.getDistanceSqToEntity(maid) > 64.0D) {
+            return null;
+        }
+        if (message.setFlags) {
+            maid.setFlags(message.flags);
+        }
+        if (message.setSchedule) {
+            maid.setSchedule(MaidSchedule.byOrdinal(message.schedule));
+        }
+        if (message.setSubConfig) {
+            maid.setSubConfig(message.subConfig);
+        }
+        return null;
+    }
+}

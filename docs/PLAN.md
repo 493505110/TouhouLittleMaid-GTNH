@@ -44,10 +44,17 @@
 - [x] 调试命令：`/tlm spawn`
 - [ ] 调试命令：`/tlm status`
 - [x] Gecko 兼容层（1.7.10）加载 winefox 静态模型并渲染
-- [ ] winefox 待机动画（P1.3）
-- [ ] 右键打开一个最小 GUI（ModularUI2）
-- [ ] 一个任务（跟随）可切换、可执行
-- [ ] 客户端/服务端同步
+- [x] winefox 待机动画（P1.3）：Bedrock keyframe 采样 + 线性插值
+- [x] 女仆动画状态机（P1.3）：walk/run/sit/attacked/jump 等 12 个状态，
+      clip 切换 0.2s 过渡；常量通道修复后坐姿与椅子姿态生效
+- [x] 右键打开一个最小 GUI（ModularUI2）：主人 + 坐下/站起切换
+      （待运行时冒烟）
+- [x] 一个任务（跟随）可执行：自动冒烟通过（10 格外 → 1.57 格并稳定）
+- [x] 任务切换骨架：`IMaidTask` + `MaidTaskManager`，内置
+      `touhou_little_maid:follow_owner` / `touhou_little_maid:idle`，
+      `/tlm task <id>` 切换，NBT 保存
+- [x] 坐下/站起通过潜行右键或 GUI 切换
+- [ ] 客户端/服务端同步（DataWatcher 已同步 sitting/owner，待多人验证）
 
 **验收：** 全新存档召唤女仆 → 可跟随 → 可坐下 → 退出重进状态保留；
 服务端无异常；F3 下模型动画无闪烁。
@@ -55,6 +62,7 @@
 ### P2 — 注册与内容
 
 - [ ] 物品：御币、刷怪蛋、背包、相机、模型兑换券、P 点
+      （已注册：`hakurei_gohei`、`maid_spawn_egg` + 创造栏）
 - [ ] 方块：祭坛、女仆床、雕像、墓碑、网格、扭蛋机、Joy 方块
 - [ ] 祭坛多方块与结构（1.7.10 无 Template，需重写）
 - [ ] 配方：CraftingManager + CraftTweaker 兼容
@@ -65,6 +73,7 @@
 
 - [ ] 1.7.10 Brain 运行时（Memory/Sensor/Behavior/Task）或 EntityAIBase 适配
 - [ ] 任务：跟随、待机、耕作、剪毛、火把、挤奶、喂食、拾取、战斗
+      （已完成：跟随、待机、拾取、火把）
 - [ ] 寻路与开门
 - [ ] 偏好度/等级
 

@@ -38,8 +38,10 @@ dependencies {
     implementation("com.github.GTNewHorizons:GTNHLib:0.11.54:dev")
     runtimeOnlyNonPublishable("com.github.GTNewHorizons:GTNHLib:0.11.54:dev")
 
-    // Milestone P4 (GUI) will add:
-    // implementation("com.github.GTNewHorizons:ModularUI2:2.3.94-1.7.10:dev")
+    // ModularUI2 drives the maid GUI. GTNH ships it at runtime; the dev
+    // runtime needs the jar as well.
+    implementation("com.github.GTNewHorizons:ModularUI2:2.4.1-1.7.10:dev")
+    runtimeOnlyNonPublishable("com.github.GTNewHorizons:ModularUI2:2.4.1-1.7.10:dev")
 
     // Milestone P6 (compat / dev runtime):
     // runtimeOnlyNonPublishable("com.github.GTNewHorizons:NotEnoughItems:2.8.171-GTNH:dev")

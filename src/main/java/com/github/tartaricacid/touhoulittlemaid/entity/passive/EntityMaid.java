@@ -4,6 +4,7 @@ import net.minecraft.block.Block;
 import net.minecraft.entity.EntityAgeable;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.SharedMonsterAttributes;
+import net.minecraft.entity.ai.EntityAIBase;
 import net.minecraft.entity.ai.EntityAILookIdle;
 import net.minecraft.entity.ai.EntityAISwimming;
 import net.minecraft.entity.ai.EntityAIWander;
@@ -11,10 +12,21 @@ import net.minecraft.entity.ai.EntityAIWatchClosest;
 import net.minecraft.entity.passive.EntityTameable;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Blocks;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
+import net.minecraft.util.DamageSource;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
 
+import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
+import com.github.tartaricacid.touhoulittlemaid.api.task.IMaidTask;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidFollowOwner;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidSit;
+import com.github.tartaricacid.touhoulittlemaid.gui.MaidGuiHandler;
+import com.github.tartaricacid.touhoulittlemaid.model.MaidSkins;
+import com.github.tartaricacid.touhoulittlemaid.task.MaidTaskManager;
+import com.github.tartaricacid.touhoulittlemaid.task.TaskFollowOwner;
 
 /**
  * Minimal maid entity for milestone P1.
@@ -36,6 +48,416 @@ public class EntityMaid extends EntityTameable {
     public static final double FOLLOW_SPEED = 1.0D;
     /** Upstream restrict radius default (MaidNonHomeRange = 8). */
     public static final int RESTRICT_RADIUS = 8;
+    /** EntityTameable uses 16 (flags) and 17 (owner uuid). */
+    private static final int DATA_TASK_ID = 18;
+    private static final int DATA_FLAGS = 19;
+    private static final int DATA_SKIN = 20;
+    private static final int DATA_EXPERIENCE = 21;
+    private static final int DATA_FAVORABILITY = 22;
+    private static final int DATA_SCHEDULE = 23;
+    private static final int DATA_CONFIG = 24;
+    private static final byte FLAG_HOME = 1;
+    private static final byte FLAG_PICKUP = 2;
+    private static final byte FLAG_RIDEABLE = 4;
+    private static final String TASK_NBT = "MaidTask";
+    private static final String FLAGS_NBT = "MaidFlags";
+    private static final String SKIN_NBT = "MaidSkin";
+    private static final String INVENTORY_NBT = "MaidInventory";
+    private static final String EXPERIENCE_NBT = "MaidExperience";
+    private static final String FAVORABILITY_NBT = "MaidFavorability";
+    private static final String SCHEDULE_NBT = "MaidScheduleMode";
+    private static final String CONFIG_NBT = "MaidSubConfig";
+
+    /** Upstream {@code MaidConfigManager} defaults: all toggles on, sound 100%, pickup ALL. */
+    public static final int DEFAULT_CONFIG = 0xABF;
+    private static final int CONFIG_SHOW_BACKPACK = 1;
+    private static final int CONFIG_SHOW_BACK_ITEM = 1 << 1;
+    private static final int CONFIG_CHAT_BUBBLE = 1 << 2;
+    private static final int CONFIG_OPEN_DOOR = 1 << 3;
+    private static final int CONFIG_OPEN_FENCE_GATE = 1 << 4;
+    private static final int CONFIG_ACTIVE_CLIMBING = 1 << 5;
+    private static final int CONFIG_PICK_TYPE_SHIFT = 6;
+    private static final int CONFIG_SOUND_FREQ_SHIFT = 8;
+
+    /** Upstream {@code FavorabilityManager} level thresholds. */
+    private static final int FAVORABILITY_LEVEL_1 = 64;
+    private static final int FAVORABILITY_LEVEL_2 = 192;
+    private static final int FAVORABILITY_LEVEL_3 = 384;
+
+    private final MaidInventory maidInventory = new MaidInventory(this);
+    private EntityAIBase taskAI;
+
+    /**
+     * PORT: {@code EntityLiving.isAIEnabled()} returns false by default and
+     * {@code EntityCreature} does not override it, so a custom creature gets
+     * no {@code EntityAIBase} ticking at all. Vanilla mobs (wolf, zombie,
+     * ...) override this; the maid must too.
+     */
+    @Override
+    protected boolean isAIEnabled() {
+        return true;
+    }
+
+    @Override
+    protected void entityInit() {
+        super.entityInit();
+        this.dataWatcher.addObject(DATA_TASK_ID, TaskFollowOwner.ID);
+        // Upstream defaults: pickup and riding enabled, home mode off.
+        this.dataWatcher.addObject(DATA_FLAGS, (byte) (FLAG_PICKUP | FLAG_RIDEABLE));
+        this.dataWatcher.addObject(DATA_SKIN, MaidSkins.DEFAULT);
+        this.dataWatcher.addObject(DATA_EXPERIENCE, 0);
+        this.dataWatcher.addObject(DATA_FAVORABILITY, 0);
+        this.dataWatcher.addObject(DATA_SCHEDULE, (byte) MaidSchedule.DAY.ordinal());
+        this.dataWatcher.addObject(DATA_CONFIG, DEFAULT_CONFIG);
+    }
+
+    public String getSkinId() {
+        return this.dataWatcher.getWatchableObjectString(DATA_SKIN);
+    }
+
+    public void setSkinId(String id) {
+        if (id != null && !id.isEmpty()) {
+            this.dataWatcher.updateObject(DATA_SKIN, id);
+        }
+    }
+
+    public int getExperience() {
+        return this.dataWatcher.getWatchableObjectInt(DATA_EXPERIENCE);
+    }
+
+    public void setExperience(int experience) {
+        this.dataWatcher.updateObject(DATA_EXPERIENCE, Math.max(0, experience));
+    }
+
+    public int getFavorability() {
+        return this.dataWatcher.getWatchableObjectInt(DATA_FAVORABILITY);
+    }
+
+    public void setFavorability(int favorability) {
+        this.dataWatcher.updateObject(DATA_FAVORABILITY, Math.max(0, favorability));
+    }
+
+    /** PORT: upstream {@code FavorabilityManager#getLevel}. */
+    public int getFavorabilityLevel() {
+        int favorability = getFavorability();
+        if (favorability < FAVORABILITY_LEVEL_1) {
+            return 0;
+        }
+        if (favorability < FAVORABILITY_LEVEL_2) {
+            return 1;
+        }
+        return favorability < FAVORABILITY_LEVEL_3 ? 2 : 3;
+    }
+
+    /** PORT: upstream {@code FavorabilityManager#getLevelPercent}. */
+    public double getFavorabilityLevelPercent() {
+        int favorability = getFavorability();
+        if (favorability < FAVORABILITY_LEVEL_1) {
+            return favorability / (double) FAVORABILITY_LEVEL_1;
+        }
+        if (favorability < FAVORABILITY_LEVEL_2) {
+            return (favorability - FAVORABILITY_LEVEL_1) / (double) (FAVORABILITY_LEVEL_2 - FAVORABILITY_LEVEL_1);
+        }
+        if (favorability < FAVORABILITY_LEVEL_3) {
+            return (favorability - FAVORABILITY_LEVEL_2) / (double) (FAVORABILITY_LEVEL_3 - FAVORABILITY_LEVEL_2);
+        }
+        return 0.0D;
+    }
+
+    public MaidSchedule getSchedule() {
+        return MaidSchedule.byOrdinal(this.dataWatcher.getWatchableObjectByte(DATA_SCHEDULE));
+    }
+
+    public void setSchedule(MaidSchedule schedule) {
+        this.dataWatcher.updateObject(DATA_SCHEDULE, (byte) schedule.ordinal());
+    }
+
+    public int getSubConfig() {
+        return this.dataWatcher.getWatchableObjectInt(DATA_CONFIG);
+    }
+
+    public void setSubConfig(int config) {
+        this.dataWatcher.updateObject(DATA_CONFIG, config);
+    }
+
+    private boolean getConfigBit(int bit) {
+        return (getSubConfig() & bit) != 0;
+    }
+
+    private void setConfigBit(int bit, boolean value) {
+        int config = getSubConfig();
+        setSubConfig(value ? config | bit : config & ~bit);
+    }
+
+    public boolean isShowBackpack() {
+        return getConfigBit(CONFIG_SHOW_BACKPACK);
+    }
+
+    public void setShowBackpack(boolean value) {
+        setConfigBit(CONFIG_SHOW_BACKPACK, value);
+    }
+
+    public boolean isShowBackItem() {
+        return getConfigBit(CONFIG_SHOW_BACK_ITEM);
+    }
+
+    public void setShowBackItem(boolean value) {
+        setConfigBit(CONFIG_SHOW_BACK_ITEM, value);
+    }
+
+    public boolean isChatBubbleShow() {
+        return getConfigBit(CONFIG_CHAT_BUBBLE);
+    }
+
+    public void setChatBubbleShow(boolean value) {
+        setConfigBit(CONFIG_CHAT_BUBBLE, value);
+    }
+
+    public boolean isOpenDoor() {
+        return getConfigBit(CONFIG_OPEN_DOOR);
+    }
+
+    public void setOpenDoor(boolean value) {
+        setConfigBit(CONFIG_OPEN_DOOR, value);
+    }
+
+    public boolean isOpenFenceGate() {
+        return getConfigBit(CONFIG_OPEN_FENCE_GATE);
+    }
+
+    public void setOpenFenceGate(boolean value) {
+        setConfigBit(CONFIG_OPEN_FENCE_GATE, value);
+    }
+
+    public boolean isActiveClimbing() {
+        return getConfigBit(CONFIG_ACTIVE_CLIMBING);
+    }
+
+    public void setActiveClimbing(boolean value) {
+        setConfigBit(CONFIG_ACTIVE_CLIMBING, value);
+    }
+
+    public float getSoundFreq() {
+        return ((getSubConfig() >> CONFIG_SOUND_FREQ_SHIFT) & 0xF) / 10.0F;
+    }
+
+    /** Stores the value in tenths so the config int stays the single sync source. */
+    public void setSoundFreq(float value) {
+        float clamped = Math.max(0.0F, Math.min(1.0F, value));
+        int tenths = Math.round(clamped * 10.0F);
+        int config = getSubConfig() & ~(0xF << CONFIG_SOUND_FREQ_SHIFT);
+        setSubConfig(config | (tenths << CONFIG_SOUND_FREQ_SHIFT));
+    }
+
+    public PickType getPickupType() {
+        return PickType.byOrdinal((getSubConfig() >> CONFIG_PICK_TYPE_SHIFT) & 0x3);
+    }
+
+    public void setPickupType(PickType type) {
+        int config = getSubConfig() & ~(0x3 << CONFIG_PICK_TYPE_SHIFT);
+        setSubConfig(config | (type.ordinal() << CONFIG_PICK_TYPE_SHIFT));
+    }
+
+    private boolean hasFlag(byte flag) {
+        return (this.dataWatcher.getWatchableObjectByte(DATA_FLAGS) & flag) != 0;
+    }
+
+    private void setFlag(byte flag, boolean value) {
+        byte flags = this.dataWatcher.getWatchableObjectByte(DATA_FLAGS);
+        flags = (byte) (value ? flags | flag : flags & ~flag);
+        this.dataWatcher.updateObject(DATA_FLAGS, flags);
+    }
+
+    public byte getFlags() {
+        return this.dataWatcher.getWatchableObjectByte(DATA_FLAGS);
+    }
+
+    public void setFlags(byte flags) {
+        this.dataWatcher.updateObject(DATA_FLAGS, flags);
+    }
+
+    /** Upstream home mode: the maid stops following and stays around home. */
+    public boolean isHomeMode() {
+        return hasFlag(FLAG_HOME);
+    }
+
+    public void setHomeMode(boolean value) {
+        setFlag(FLAG_HOME, value);
+    }
+
+    public boolean isPickupEnabled() {
+        return hasFlag(FLAG_PICKUP);
+    }
+
+    public void setPickupEnabled(boolean value) {
+        setFlag(FLAG_PICKUP, value);
+    }
+
+    public boolean isRideable() {
+        return hasFlag(FLAG_RIDEABLE);
+    }
+
+    public void setRideable(boolean value) {
+        setFlag(FLAG_RIDEABLE, value);
+    }
+
+    /** PORT: upstream {@code isOwnedBy}; 1.7.10 exposes the mapped owner check. */
+    public boolean isOwnedBy(net.minecraft.entity.EntityLivingBase player) {
+        return func_152114_e(player);
+    }
+
+    public MaidInventory getMaidInventory() {
+        return this.maidInventory;
+    }
+
+    @Override
+    public ItemStack getHeldItem() {
+        return this.maidInventory.getStackInSlot(MaidInventory.MAIN_HAND);
+    }
+
+    /**
+     * PORT: {@code EntityLivingBase.attackEntityAsMob} is an empty stub on
+     * 1.7.10 (it only records the last attacker and returns false); the real
+     * implementation lives in {@code EntityMob}. The maid is not a mob, so the
+     * damage application has to be reimplemented here.
+     */
+    @Override
+    public boolean attackEntityAsMob(net.minecraft.entity.Entity target) {
+        setLastAttacker(target);
+        float damage = (float) getEntityAttribute(SharedMonsterAttributes.attackDamage).getAttributeValue();
+        return target.attackEntityFrom(DamageSource.causeMobDamage(this), damage);
+    }
+
+    public String getTaskId() {
+        return this.dataWatcher.getWatchableObjectString(DATA_TASK_ID);
+    }
+
+    /**
+     * Switches the active maid task. Returns false for unknown ids so the
+     * command layer can report it without changing state. The id lives in the
+     * DataWatcher so clients see the change without a custom packet.
+     */
+    public boolean setTask(String id) {
+        if (MaidTaskManager.get(id) == null) {
+            return false;
+        }
+        this.dataWatcher.updateObject(DATA_TASK_ID, id);
+        setupTaskAI();
+        return true;
+    }
+
+    private void setupTaskAI() {
+        if (this.taskAI != null) {
+            this.tasks.removeTask(this.taskAI);
+            this.taskAI = null;
+        }
+        IMaidTask task = MaidTaskManager.get(getTaskId());
+        if (task == null) {
+            task = MaidTaskManager.get(TaskFollowOwner.ID);
+        }
+        if (task != null) {
+            this.taskAI = task.createTask(this);
+        }
+        if (this.taskAI != null) {
+            this.tasks.addTask(3, this.taskAI);
+        }
+    }
+
+    @Override
+    public void writeEntityToNBT(NBTTagCompound tag) {
+        super.writeEntityToNBT(tag);
+        tag.setString(TASK_NBT, getTaskId());
+        tag.setByte(FLAGS_NBT, this.dataWatcher.getWatchableObjectByte(DATA_FLAGS));
+        tag.setString(SKIN_NBT, getSkinId());
+        tag.setInteger(EXPERIENCE_NBT, getExperience());
+        tag.setInteger(FAVORABILITY_NBT, getFavorability());
+        tag.setString(SCHEDULE_NBT, getSchedule().name());
+        tag.setInteger(CONFIG_NBT, getSubConfig());
+        NBTTagList items = new NBTTagList();
+        for (int slot = 0; slot < MaidInventory.SIZE; slot++) {
+            ItemStack stack = this.maidInventory.getStackInSlot(slot);
+            if (stack != null) {
+                NBTTagCompound item = new NBTTagCompound();
+                item.setByte("Slot", (byte) slot);
+                stack.writeToNBT(item);
+                items.appendTag(item);
+            }
+        }
+        tag.setTag(INVENTORY_NBT, items);
+    }
+
+    @Override
+    public void readEntityFromNBT(NBTTagCompound tag) {
+        super.readEntityFromNBT(tag);
+        String saved = tag.getString(TASK_NBT);
+        if (!saved.isEmpty() && MaidTaskManager.get(saved) != null) {
+            this.dataWatcher.updateObject(DATA_TASK_ID, saved);
+        }
+        this.dataWatcher.updateObject(DATA_FLAGS, tag.getByte(FLAGS_NBT));
+        String skin = tag.getString(SKIN_NBT);
+        if (!skin.isEmpty()) {
+            this.dataWatcher.updateObject(DATA_SKIN, skin);
+        }
+        this.dataWatcher.updateObject(DATA_EXPERIENCE, Math.max(0, tag.getInteger(EXPERIENCE_NBT)));
+        this.dataWatcher.updateObject(DATA_FAVORABILITY, Math.max(0, tag.getInteger(FAVORABILITY_NBT)));
+        String schedule = tag.getString(SCHEDULE_NBT);
+        if (!schedule.isEmpty()) {
+            try {
+                this.dataWatcher.updateObject(
+                    DATA_SCHEDULE,
+                    (byte) MaidSchedule.valueOf(schedule)
+                        .ordinal());
+            } catch (IllegalArgumentException ignored) {
+                // Unknown schedule name in an edited save: keep DAY.
+            }
+        }
+        if (tag.hasKey(CONFIG_NBT)) {
+            this.dataWatcher.updateObject(DATA_CONFIG, tag.getInteger(CONFIG_NBT));
+        }
+        NBTTagList items = tag.getTagList(INVENTORY_NBT, 10);
+        for (int i = 0; i < items.tagCount(); i++) {
+            NBTTagCompound item = items.getCompoundTagAt(i);
+            int slot = item.getByte("Slot") & 255;
+            if (slot < MaidInventory.SIZE) {
+                this.maidInventory.setInventorySlotContents(slot, ItemStack.loadItemStackFromNBT(item));
+            }
+        }
+        // The constructor installed the default task; rebuild for the saved id.
+        setupTaskAI();
+    }
+
+    @Override
+    public void onDeath(DamageSource source) {
+        if (!this.worldObj.isRemote) {
+            for (int slot = 0; slot < MaidInventory.SIZE; slot++) {
+                ItemStack stack = this.maidInventory.getStackInSlot(slot);
+                if (stack != null) {
+                    entityDropItem(stack, 0.0F);
+                }
+            }
+        }
+        super.onDeath(source);
+    }
+
+    @Override
+    protected String getLivingSound() {
+        return TouhouLittleMaid.MOD_ID + ":maid.mode.idle";
+    }
+
+    @Override
+    protected String getHurtSound() {
+        return TouhouLittleMaid.MOD_ID + ":maid.ai.hurt";
+    }
+
+    @Override
+    protected String getDeathSound() {
+        return TouhouLittleMaid.MOD_ID + ":maid.ai.death";
+    }
+
+    @Override
+    protected float getSoundVolume() {
+        return 0.6F;
+    }
 
     public EntityMaid(World world) {
         super(world);
@@ -43,9 +465,11 @@ public class EntityMaid extends EntityTameable {
         getNavigator().setAvoidsWater(true);
 
         tasks.addTask(1, new EntityAISwimming(this));
-        // EntityAISit stops the navigator while sitting.
-        tasks.addTask(2, this.aiSit);
-        tasks.addTask(3, new EntityAIMaidFollowOwner(this));
+        // PORT: vanilla EntityAISit cannot be used here. Its private commanded
+        // flag is write-only, it blocks follow through EntityAITasks.canUse,
+        // and it cannot be toggled back off deterministically.
+        tasks.addTask(2, new EntityAIMaidSit(this));
+        setupTaskAI();
         tasks.addTask(6, new EntityAIWander(this, 1.0D));
         tasks.addTask(7, new EntityAIWatchClosest(this, EntityPlayer.class, 8.0F));
         tasks.addTask(8, new EntityAILookIdle(this));
@@ -57,6 +481,10 @@ public class EntityMaid extends EntityTameable {
         getEntityAttribute(SharedMonsterAttributes.maxHealth).setBaseValue(20.0D);
         // 1.20 base 0.7 * follow speedModifier 0.5.
         getEntityAttribute(SharedMonsterAttributes.movementSpeed).setBaseValue(0.35D);
+        // PORT: EntityCreature does not register attack damage; register it
+        // before touching it or getEntityAttribute returns null.
+        getAttributeMap().registerAttribute(SharedMonsterAttributes.attackDamage);
+        getEntityAttribute(SharedMonsterAttributes.attackDamage).setBaseValue(2.0D);
     }
 
     /**
@@ -71,17 +499,14 @@ public class EntityMaid extends EntityTameable {
         EntityLivingBase owner = getOwner();
         if (owner == null) {
             setMaidOwner(player);
-            // EntityWolf taming behaviour: let EntityAISit own the sitting flag.
-            this.aiSit.setSitting(true);
+            worldObj.playSoundAtEntity(player, TouhouLittleMaid.MOD_ID + ":maid.ai.tamed", 1.0F, 1.0F);
             player.addChatMessage(new net.minecraft.util.ChatComponentText("Maid tamed"));
             return true;
         }
         if (owner == player) {
-            // PORT: upstream/vanilla wolves toggle aiSit, not the DataWatcher.
-            boolean nowSitting = !isSitting();
-            this.aiSit.setSitting(nowSitting);
-            player.addChatMessage(
-                new net.minecraft.util.ChatComponentText("Maid " + (nowSitting ? "sitting" : "standing")));
+            // Upstream opens the maid GUI on interaction; there is no
+            // sneak-click sit toggle.
+            player.openGui(TouhouLittleMaid.INSTANCE, MaidGuiHandler.MAIN, worldObj, getEntityId(), 0, 0);
             return true;
         }
         player.addChatMessage(

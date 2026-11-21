@@ -16,7 +16,7 @@ mod 的精简实例：
 
 - Forge 10.13.4.1614 + lwjgl3ify 3.0.42 + UniMixins
 - GTNHLib 0.11.54
-- ModularUI2 2.3.94-1.7.10
+- ModularUI2 2.4.1-1.7.10
 - NotEnoughItems 2.8.171-GTNH（可选）
 - Waila 1.19.34（可选）
 - BaublesExpanded 2.2.27-GTNH（P6 前不需要）
@@ -45,11 +45,37 @@ mod 的精简实例：
 ## 5. P1 验收清单
 
 - [ ] 召唤女仆 → 生物可见、模型正确、无紫黑方块
-- [ ] 跟随 → 坐下 → 站起
-- [ ] 右键打开 GUI → 关闭无残留
-- [ ] 存档退出重进 → 位置/状态/模型保留
+- [x] 跟随 → 坐下 → 站起（自动冒烟：10 格外追到 1.56；坐下后保持
+      11.24 不动；站起后恢复 1.66）
+- [x] 右键打开 GUI → 关闭无残留（客户端打开 `GuiMaid`，原版 `GuiContainer`）
+- [x] GUI 三页签与子页面（自动冒烟：`GuiMaid` → `GuiMaidTaskConfig` →
+      `GuiMaidConfig` → `GuiMaid` → 点击任务列表 → `GuiMaidSkin` →
+      `GuiMaidSound`，逐个 `instanceof` 断言，无崩溃后正常退出）
+- [x] 任务切换：follow → idle → follow（自动冒烟 1.56 / 14.34 / 1.72，
+      客户端 DataWatcher 同步正确）
+- [ ] 存档退出重进 → 位置/状态/模型保留（NBT 往返已验证 owner/sitting，
+      真实重载待测）
 - [ ] 双客户端 → 另一方看到同步动画
 - [ ] F3 帧率无明显下降（单女仆 < 1 ms/tick 客户端）
+
+### 5.1 自动冒烟（无可视交互）
+
+无头验证 AI/交互时，可临时加一个 `ClientTickEvent` +
+`ServerTickEvent` 的测试类（**不提交**，验证后删除）：
+
+1. 主菜单 tick 中调用
+   `Minecraft.launchIntegratedServer("TlmSmoke", "TlmSmoke", settings)`，
+   `settings.enableCommands()`。
+2. 服务端 tick 中直接构造 `EntityMaid`、`setMaidOwner(player)`、
+   `world.spawnEntityInWorld`。
+3. 用 `player.setPositionAndUpdate` 拉开距离，按 tick 记录
+   `getDistanceToEntity` / `navigator.noPath()`。
+4. 需要 GUI 时在服务端调用
+   `EntityGuiFactory.INSTANCE.open(player, maid)`，客户端 tick 检查
+   `Minecraft.currentScreen` 类名。
+5. 结束时 `Minecraft.getMinecraft().shutdown()`。
+
+已用它确认：`isAIEnabled()` 缺失会让所有 `EntityAIBase` 静默失效。
 
 ## 6. 日志与定位
 

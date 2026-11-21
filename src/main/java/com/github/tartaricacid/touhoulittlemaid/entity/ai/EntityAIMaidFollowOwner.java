@@ -15,17 +15,30 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
  * stop distance 2, and a 0.5 speed modifier (equivalent to a 0.35 attribute
  * with a 1.0 navigation multiplier).
  * </p>
+ *
+ * <p>
+ * PORT: 1.7.10 has no Brain runtime, so this is an {@code EntityAIBase}. The
+ * path is recomputed every {@link #REPATH_INTERVAL} ticks and immediately
+ * whenever the navigator reports no path — a single failed path used to leave
+ * the maid idle until the next interval.
+ * </p>
  */
 public class EntityAIMaidFollowOwner extends EntityAIBase {
 
     private static final double START_DISTANCE = EntityMaid.RESTRICT_RADIUS - 2.0D;
     private static final double TELEPORT_DISTANCE = START_DISTANCE + 4.0D;
     private static final double STOP_DISTANCE = 2.0D;
+    private static final int REPATH_INTERVAL = 5;
+    /** Recompute when the owner wandered this far from the current path end. */
+    private static final double TARGET_MOVE_SQ = 4.0D;
 
     private final EntityMaid maid;
     private EntityLivingBase owner;
     private int repathCooldown;
-    private int debugCooldown;
+    private double pathTargetX;
+    private double pathTargetY;
+    private double pathTargetZ;
+    private boolean hasPathTarget;
 
     public EntityAIMaidFollowOwner(EntityMaid maid) {
         this.maid = maid;
@@ -36,6 +49,7 @@ public class EntityAIMaidFollowOwner extends EntityAIBase {
     public boolean shouldExecute() {
         EntityLivingBase candidate = maid.getOwner();
         if (candidate == null || maid.isSitting()
+            || maid.isHomeMode()
             || !candidate.isEntityAlive()
             || candidate.dimension != maid.dimension) {
             return false;
@@ -44,8 +58,11 @@ public class EntityAIMaidFollowOwner extends EntityAIBase {
             return false;
         }
         this.owner = candidate;
-        TouhouLittleMaid.LOGGER
-            .info("follow start: dist={}", String.format("%.2f", Math.sqrt(maid.getDistanceSqToEntity(candidate))));
+        this.hasPathTarget = false;
+        TouhouLittleMaid.LOGGER.info(
+            "maid {} starts following owner at {} blocks",
+            maid.getEntityId(),
+            String.format("%.2f", Math.sqrt(maid.getDistanceSqToEntity(candidate))));
         return true;
     }
 
@@ -56,8 +73,9 @@ public class EntityAIMaidFollowOwner extends EntityAIBase {
 
     @Override
     public boolean continueExecuting() {
-        return !maid.isSitting() && this.owner != null
+        return this.owner != null && !maid.isSitting()
             && this.owner.isEntityAlive()
+            && this.owner.dimension == maid.dimension
             && maid.getDistanceSqToEntity(this.owner) > STOP_DISTANCE * STOP_DISTANCE;
     }
 
@@ -67,27 +85,24 @@ public class EntityAIMaidFollowOwner extends EntityAIBase {
             return;
         }
         double distanceSq = maid.getDistanceSqToEntity(this.owner);
-        if (distanceSq > TELEPORT_DISTANCE * TELEPORT_DISTANCE) {
-            if (maid.teleportToOwner(this.owner)) {
-                if (--this.debugCooldown <= 0) {
-                    this.debugCooldown = 20;
-                    TouhouLittleMaid.LOGGER.info("follow: teleported to owner");
-                }
-                return;
-            }
-        }
-        if (--this.debugCooldown <= 0) {
-            this.debugCooldown = 20;
-            TouhouLittleMaid.LOGGER.info(
-                "follow tick: dist={} noPath={}",
-                String.format("%.2f", Math.sqrt(distanceSq)),
-                maid.getNavigator()
-                    .noPath());
+        if (distanceSq > TELEPORT_DISTANCE * TELEPORT_DISTANCE && maid.teleportToOwner(this.owner)) {
+            this.hasPathTarget = false;
+            this.repathCooldown = REPATH_INTERVAL;
+            return;
         }
         if (--this.repathCooldown <= 0) {
-            this.repathCooldown = 10;
-            maid.getNavigator()
-                .tryMoveToEntityLiving(this.owner, EntityMaid.FOLLOW_SPEED);
+            this.repathCooldown = REPATH_INTERVAL;
+            boolean targetMoved = !this.hasPathTarget
+                || this.owner.getDistanceSq(this.pathTargetX, this.pathTargetY, this.pathTargetZ) > TARGET_MOVE_SQ;
+            if (maid.getNavigator()
+                .noPath() || targetMoved) {
+                maid.getNavigator()
+                    .tryMoveToEntityLiving(this.owner, EntityMaid.FOLLOW_SPEED);
+                this.pathTargetX = this.owner.posX;
+                this.pathTargetY = this.owner.posY;
+                this.pathTargetZ = this.owner.posZ;
+                this.hasPathTarget = true;
+            }
         }
         maid.getLookHelper()
             .setLookPositionWithEntity(this.owner, 10.0F, maid.getVerticalFaceSpeed());
@@ -96,6 +111,7 @@ public class EntityAIMaidFollowOwner extends EntityAIBase {
     @Override
     public void resetTask() {
         this.owner = null;
+        this.hasPathTarget = false;
         maid.getNavigator()
             .clearPathEntity();
     }

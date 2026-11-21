@@ -1,0 +1,191 @@
+package com.github.tartaricacid.touhoulittlemaid.entity.passive;
+
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.inventory.IInventory;
+import net.minecraft.item.ItemArmor;
+import net.minecraft.item.ItemStack;
+
+/**
+ * 1.7.10 maid inventory: six equipment slots plus a 27-slot backpack.
+ *
+ * <p>
+ * PORT: upstream uses an {@code ItemStackHandler} per maid with separate
+ * equipment/backpack handlers. {@code IInventory} is the 1.7.10 equivalent and
+ * lets vanilla containers and ModularUI2 wrap it.
+ * </p>
+ */
+public class MaidInventory implements IInventory {
+
+    public static final int MAIN_HAND = 0;
+    public static final int OFF_HAND = 1;
+    public static final int HEAD = 2;
+    public static final int CHEST = 3;
+    public static final int LEGS = 4;
+    public static final int FEET = 5;
+    public static final int EQUIPMENT_SLOTS = 6;
+    public static final int BACKPACK_SLOTS = 27;
+    public static final int SIZE = EQUIPMENT_SLOTS + BACKPACK_SLOTS;
+
+    private final EntityMaid maid;
+    private final ItemStack[] stacks = new ItemStack[SIZE];
+
+    public MaidInventory(EntityMaid maid) {
+        this.maid = maid;
+    }
+
+    @Override
+    public int getSizeInventory() {
+        return SIZE;
+    }
+
+    @Override
+    public ItemStack getStackInSlot(int slot) {
+        return slot >= 0 && slot < SIZE ? this.stacks[slot] : null;
+    }
+
+    @Override
+    public ItemStack decrStackSize(int slot, int count) {
+        ItemStack stack = getStackInSlot(slot);
+        if (stack == null) {
+            return null;
+        }
+        ItemStack taken;
+        if (stack.stackSize <= count) {
+            taken = stack;
+            this.stacks[slot] = null;
+        } else {
+            taken = stack.splitStack(count);
+            if (stack.stackSize == 0) {
+                this.stacks[slot] = null;
+            }
+        }
+        markDirty();
+        return taken;
+    }
+
+    @Override
+    public ItemStack getStackInSlotOnClosing(int slot) {
+        ItemStack stack = getStackInSlot(slot);
+        this.stacks[slot] = null;
+        return stack;
+    }
+
+    @Override
+    public void setInventorySlotContents(int slot, ItemStack stack) {
+        if (slot >= 0 && slot < SIZE) {
+            this.stacks[slot] = stack;
+            if (stack != null && stack.stackSize > getInventoryStackLimit()) {
+                stack.stackSize = getInventoryStackLimit();
+            }
+            markDirty();
+        }
+    }
+
+    @Override
+    public String getInventoryName() {
+        return "touhou_little_maid.maid_inventory";
+    }
+
+    @Override
+    public boolean hasCustomInventoryName() {
+        return false;
+    }
+
+    @Override
+    public int getInventoryStackLimit() {
+        return 64;
+    }
+
+    @Override
+    public void markDirty() {
+        // Entity NBT is written by the world save; there is no dirty flag to set.
+    }
+
+    @Override
+    public boolean isUseableByPlayer(EntityPlayer player) {
+        return this.maid.isEntityAlive() && player.getDistanceSqToEntity(this.maid) <= 64.0D;
+    }
+
+    @Override
+    public void openInventory() {}
+
+    @Override
+    public void closeInventory() {}
+
+    /**
+     * Merges into the backpack area only (equipment slots stay manual) and
+     * returns the remainder, or null when everything fit.
+     */
+    public ItemStack addItemStackToInventory(ItemStack stack) {
+        if (stack == null || stack.stackSize <= 0) {
+            return null;
+        }
+        ItemStack remaining = stack.copy();
+        for (int slot = EQUIPMENT_SLOTS; slot < SIZE && remaining.stackSize > 0; slot++) {
+            ItemStack existing = this.stacks[slot];
+            if (existing != null && canMerge(existing, remaining)) {
+                int space = stackLimit(existing) - existing.stackSize;
+                int moved = Math.min(space, remaining.stackSize);
+                existing.stackSize += moved;
+                remaining.stackSize -= moved;
+                markDirty();
+            }
+        }
+        for (int slot = EQUIPMENT_SLOTS; slot < SIZE && remaining.stackSize > 0; slot++) {
+            if (this.stacks[slot] == null) {
+                int moved = Math.min(remaining.stackSize, stackLimit(remaining));
+                ItemStack copy = remaining.copy();
+                copy.stackSize = moved;
+                this.stacks[slot] = copy;
+                remaining.stackSize -= moved;
+                markDirty();
+            }
+        }
+        return remaining.stackSize <= 0 ? null : remaining;
+    }
+
+    public boolean canInsert(ItemStack stack) {
+        if (stack == null) {
+            return false;
+        }
+        for (int slot = EQUIPMENT_SLOTS; slot < SIZE; slot++) {
+            ItemStack existing = this.stacks[slot];
+            if (existing == null) {
+                return true;
+            }
+            if (canMerge(existing, stack) && stackLimit(existing) - existing.stackSize > 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean canMerge(ItemStack a, ItemStack b) {
+        return a.getItem() == b.getItem() && a.getItemDamage() == b.getItemDamage()
+            && ItemStack.areItemStackTagsEqual(a, b);
+    }
+
+    private int stackLimit(ItemStack stack) {
+        return Math.min(getInventoryStackLimit(), stack.getMaxStackSize());
+    }
+
+    @Override
+    public boolean isItemValidForSlot(int slot, ItemStack stack) {
+        switch (slot) {
+            case HEAD:
+                return stack != null && stack.getItem() instanceof ItemArmor
+                    && ((ItemArmor) stack.getItem()).armorType == 0;
+            case CHEST:
+                return stack != null && stack.getItem() instanceof ItemArmor
+                    && ((ItemArmor) stack.getItem()).armorType == 1;
+            case LEGS:
+                return stack != null && stack.getItem() instanceof ItemArmor
+                    && ((ItemArmor) stack.getItem()).armorType == 2;
+            case FEET:
+                return stack != null && stack.getItem() instanceof ItemArmor
+                    && ((ItemArmor) stack.getItem()).armorType == 3;
+            default:
+                return true;
+        }
+    }
+}

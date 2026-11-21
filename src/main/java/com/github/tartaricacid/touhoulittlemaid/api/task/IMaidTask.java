@@ -1,0 +1,47 @@
+package com.github.tartaricacid.touhoulittlemaid.api.task;
+
+import net.minecraft.entity.ai.EntityAIBase;
+import net.minecraft.item.ItemStack;
+import net.minecraft.util.StatCollector;
+
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+
+/**
+ * Public maid task contract.
+ *
+ * <p>
+ * PORT: upstream {@code IMaidTask#createBrainTasks} returns Brain behaviours.
+ * 1.7.10 has no Brain runtime, so a task contributes one {@code EntityAIBase}
+ * instead (or {@code null} for tasks that only rely on the default wander).
+ * </p>
+ */
+public interface IMaidTask {
+
+    /** Stable id, e.g. {@code touhou_little_maid:follow_owner}. */
+    String getId();
+
+    /**
+     * PORT: upstream {@code IMaidTask#getIcon()}. The task switcher draws this
+     * item next to the task name, so each task mirrors the upstream icon.
+     */
+    default ItemStack getIcon() {
+        return null;
+    }
+
+    /**
+     * PORT: upstream {@code IMaidTask#getName()} — translation key
+     * {@code task.<namespace>.<path>}.
+     */
+    default String getName() {
+        String id = getId();
+        int index = id.indexOf(':');
+        String key = index < 0 ? "task." + id : "task." + id.substring(0, index) + "." + id.substring(index + 1);
+        return StatCollector.translateToLocal(key);
+    }
+
+    /**
+     * Task instance for this maid. Called again whenever the task changes or
+     * the entity is loaded from NBT, so implementations must create a fresh AI.
+     */
+    EntityAIBase createTask(EntityMaid maid);
+}

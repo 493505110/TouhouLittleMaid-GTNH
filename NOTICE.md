@@ -31,6 +31,14 @@ read-only development reference.
 
 - `assets/touhou_little_maid/models/entity/winefox.json`
 - `assets/touhou_little_maid/textures/entity/winefox.png`
+- `assets/touhou_little_maid/animation/winefox.animation.json`
+- `assets/touhou_little_maid/textures/items/maid_spawn_egg.png`
+- `assets/touhou_little_maid/textures/items/hakurei_gohei.png`
+- `assets/touhou_little_maid/sounds/maid/**` (hurt/death/tamed/idle samples, taken
+  from the upstream `littlemaid_peco` voice pack)
+- `assets/touhou_little_maid/textures/gui/maid_gui_{main,side,button,task,backpack,config}.png`
+- `assets/touhou_little_maid/textures/slot/empty_back_show_slot.png`
+- `assets/touhou_little_maid/textures/entity/winefox{,_blue,_matured,_jk,_hanfu}.png`
 
 Source: TartaricAcid/TouhouLittleMaid branch `1.20` @ `8a3ac5e`,
 `tlm_custom_pack/touhou_little_maid-1.0.0/assets/geckolib/`. Licensed under

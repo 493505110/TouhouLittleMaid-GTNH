@@ -7,6 +7,7 @@ import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.Vec3;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.task.MaidTaskManager;
 
 /**
  * Development command surface. Spawn is the only supported subcommand in P1.
@@ -20,7 +21,7 @@ public class CommandTLM extends CommandBase {
 
     @Override
     public String getCommandUsage(ICommandSender sender) {
-        return "/tlm spawn | /tlm status";
+        return "/tlm spawn | /tlm status | /tlm task <id>";
     }
 
     @Override
@@ -43,14 +44,47 @@ public class CommandTLM extends CommandBase {
                 sender.addChatMessage(
                     new ChatComponentText(
                         String.format(
-                            "maid tamed=%s sitting=%s owner=%s dist=%.1f noPath=%s",
+                            "maid tamed=%s sitting=%s owner=%s dist=%.1f onGround=%s noPath=%s pos=(%.1f, %.1f, %.1f)",
                             maid.isTamed(),
                             maid.isSitting(),
                             owner == null ? "null" : owner.getCommandSenderName(),
                             Math.sqrt(maid.getDistanceSqToEntity(player)),
+                            maid.onGround,
                             maid.getNavigator()
-                                .noPath())));
+                                .noPath(),
+                            maid.posX,
+                            maid.posY,
+                            maid.posZ)));
             }
+            return;
+        }
+
+        if (args.length > 0 && "task".equals(args[0])) {
+            if (args.length < 2) {
+                sender.addChatMessage(new ChatComponentText("Available tasks: " + join(MaidTaskManager.ids())));
+                return;
+            }
+            EntityPlayerMP player = getCommandSenderAsPlayer(sender);
+            EntityMaid nearest = null;
+            double nearestSq = Double.MAX_VALUE;
+            for (EntityMaid maid : player.worldObj
+                .getEntitiesWithinAABB(EntityMaid.class, player.boundingBox.expand(32.0D, 32.0D, 32.0D))) {
+                double distSq = maid.getDistanceSqToEntity(player);
+                if (distSq < nearestSq) {
+                    nearestSq = distSq;
+                    nearest = maid;
+                }
+            }
+            if (nearest == null) {
+                sender.addChatMessage(new ChatComponentText("No maid within 32 blocks"));
+                return;
+            }
+            if (!nearest.setTask(args[1])) {
+                sender.addChatMessage(new ChatComponentText("Unknown task: " + args[1]));
+                sender.addChatMessage(new ChatComponentText("Available tasks: " + join(MaidTaskManager.ids())));
+                return;
+            }
+            sender.addChatMessage(new ChatComponentText("Maid task set to " + args[1]));
             return;
         }
 
@@ -83,5 +117,16 @@ public class CommandTLM extends CommandBase {
         maid.setMaidOwner(player);
         player.worldObj.spawnEntityInWorld(maid);
         sender.addChatMessage(new ChatComponentText(String.format("Spawned maid at %.1f %.1f %.1f", x, y, z)));
+    }
+
+    private static String join(Iterable<String> values) {
+        StringBuilder builder = new StringBuilder();
+        for (String value : values) {
+            if (builder.length() > 0) {
+                builder.append(", ");
+            }
+            builder.append(value);
+        }
+        return builder.toString();
     }
 }

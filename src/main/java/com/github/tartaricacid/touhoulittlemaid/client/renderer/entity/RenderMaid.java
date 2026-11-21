@@ -1,6 +1,8 @@
 package com.github.tartaricacid.touhoulittlemaid.client.renderer.entity;
 
 import java.util.List;
+import java.util.Map;
+import java.util.WeakHashMap;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.ModelBase;
@@ -13,25 +15,44 @@ import net.minecraft.util.ResourceLocation;
 import org.lwjgl.opengl.GL11;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
+import com.github.tartaricacid.touhoulittlemaid.client.animation.MaidAnimationController;
+import com.github.tartaricacid.touhoulittlemaid.client.animation.MaidAnimationStates;
+import com.github.tartaricacid.touhoulittlemaid.client.model.geo.GeoAnimationData;
 import com.github.tartaricacid.touhoulittlemaid.client.model.geo.GeoModelData;
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.model.MaidSkins;
 
 /**
  * P1.2 renderer. Uses the Gecko mesh directly via Tessellator instead of
  * ModelRenderer, matching the coordinate conventions of the validated GTNH
- * 1.7.10 Gecko port. Animation is P1.3 work.
+ * 1.7.10 Gecko port.
+ *
+ * <p>
+ * P1.3 adds the animation state machine: {@link MaidAnimationController}
+ * picks a clip per maid and {@link MaidAnimationStates} ports the upstream
+ * {@code AnimationRegister} predicates. Rotation is applied relative to the
+ * bind pose, position as a pivot offset, and scale as a replacement, matching
+ * GeckoLib's snapshots.
+ * </p>
  */
 public class RenderMaid extends RendererLivingEntity {
 
-    private static final ResourceLocation TEXTURE = new ResourceLocation(
-        TouhouLittleMaid.MOD_ID,
-        "textures/entity/winefox.png");
     private static final ResourceLocation MODEL = new ResourceLocation(
         TouhouLittleMaid.MOD_ID,
         "models/entity/winefox.json");
+    private static final ResourceLocation ANIMATION = new ResourceLocation(
+        TouhouLittleMaid.MOD_ID,
+        "animation/winefox.animation.json");
     /** Upstream maid_model.json: geckolib:winefox has render_entity_scale 0.65. */
     private static final float RENDER_SCALE = 0.65F;
+    private static final float[] ZERO = { 0.0F, 0.0F, 0.0F };
+    private static final float[] ONE = { 1.0F, 1.0F, 1.0F };
 
     private GeoModelData model;
+    private GeoAnimationData animations;
+    private boolean loaded;
+    /** Per-entity state machines; weak keys so unloaded maids can be collected. */
+    private final Map<EntityMaid, MaidAnimationController> controllers = new WeakHashMap<>();
 
     public RenderMaid() {
         super(new ModelBase() {}, 0.35F);
@@ -39,14 +60,31 @@ public class RenderMaid extends RendererLivingEntity {
 
     @Override
     public void doRender(EntityLivingBase entity, double x, double y, double z, float entityYaw, float partialTicks) {
-        if (model == null) {
+        if (!loaded) {
+            loaded = true;
             model = GeoModelData.load(
                 Minecraft.getMinecraft()
                     .getResourceManager(),
                 MODEL);
+            animations = GeoAnimationData.load(
+                Minecraft.getMinecraft()
+                    .getResourceManager(),
+                ANIMATION);
         }
         if (model == null) {
             return;
+        }
+        MaidAnimationController controller = null;
+        if (entity instanceof EntityMaid) {
+            EntityMaid maid = (EntityMaid) entity;
+            controller = controllers.get(maid);
+            if (controller == null) {
+                controller = new MaidAnimationController();
+                controller.setAnimations(animations);
+                MaidAnimationStates.register(controller);
+                controllers.put(maid, controller);
+            }
+            controller.update(maid, partialTicks);
         }
         float bodyYaw = interpolateRotation(entity.prevRenderYawOffset, entity.renderYawOffset, partialTicks);
 
@@ -55,18 +93,13 @@ public class RenderMaid extends RendererLivingEntity {
             GL11.glTranslated(x, y, z);
             GL11.glRotatef(180.0F - bodyYaw, 0.0F, 1.0F, 0.0F);
             GL11.glTranslatef(0.0F, 0.01F, 0.0F);
-            if (entity instanceof com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid
-                && ((com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid) entity).isSitting()) {
-                // Placeholder sit pose until the animation runtime lands.
-                GL11.glTranslatef(0.0F, -0.35F, 0.0F);
-            }
             GL11.glScalef(RENDER_SCALE, RENDER_SCALE, RENDER_SCALE);
             GL11.glDisable(GL11.GL_CULL_FACE);
             GL11.glEnable(GL11.GL_ALPHA_TEST);
             GL11.glAlphaFunc(GL11.GL_GREATER, 0.1F);
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
             Minecraft.getMinecraft().renderEngine.bindTexture(getEntityTexture(entity));
-            renderBones(model.roots);
+            renderBones(model.roots, controller);
         } finally {
             GL11.glPopMatrix();
         }
@@ -74,25 +107,50 @@ public class RenderMaid extends RendererLivingEntity {
 
     @Override
     protected ResourceLocation getEntityTexture(Entity entity) {
-        return TEXTURE;
+        if (entity instanceof EntityMaid) {
+            return MaidSkins.get(((EntityMaid) entity).getSkinId());
+        }
+        return MaidSkins.get(MaidSkins.DEFAULT);
     }
 
-    private void renderBones(List<GeoModelData.Bone> bones) {
+    private void renderBones(List<GeoModelData.Bone> bones, MaidAnimationController controller) {
         for (GeoModelData.Bone bone : bones) {
-            renderBone(bone);
+            renderBone(bone, controller);
         }
     }
 
-    private void renderBone(GeoModelData.Bone bone) {
+    private void renderBone(GeoModelData.Bone bone, MaidAnimationController controller) {
         if (bone.hidden) {
             return;
         }
+        float[] position = ZERO;
+        float[] rotation = { bone.rotationX, bone.rotationY, bone.rotationZ };
+        float[] scale = ONE;
+        if (controller != null) {
+            // GeckoLib applies keyframe rotations on top of the bind rotation
+            // (AnimationProcessor: scale + initialSnapshot), position as an
+            // offset, and scale as a replacement.
+            float[] animationRotation = controller.rotation(bone.name);
+            if (animationRotation != null) {
+                rotation = add(rotation, toWorldRotation(animationRotation));
+            }
+            float[] animationPosition = controller.position(bone.name);
+            if (animationPosition != null) {
+                position = toWorldPosition(animationPosition);
+            }
+            float[] animationScale = controller.scale(bone.name);
+            if (animationScale != null) {
+                scale = toWorldScale(animationScale);
+            }
+        }
+
         GL11.glPushMatrix();
         try {
-            GL11.glTranslatef(bone.pivot[0], bone.pivot[1], bone.pivot[2]);
-            GL11.glRotatef((float) Math.toDegrees(bone.rotationZ), 0.0F, 0.0F, 1.0F);
-            GL11.glRotatef((float) Math.toDegrees(bone.rotationY), 0.0F, 1.0F, 0.0F);
-            GL11.glRotatef((float) Math.toDegrees(bone.rotationX), 1.0F, 0.0F, 0.0F);
+            GL11.glTranslatef(bone.pivot[0] + position[0], bone.pivot[1] + position[1], bone.pivot[2] + position[2]);
+            GL11.glScalef(scale[0], scale[1], scale[2]);
+            GL11.glRotatef((float) Math.toDegrees(rotation[2]), 0.0F, 0.0F, 1.0F);
+            GL11.glRotatef((float) Math.toDegrees(rotation[1]), 0.0F, 1.0F, 0.0F);
+            GL11.glRotatef((float) Math.toDegrees(rotation[0]), 1.0F, 0.0F, 0.0F);
             GL11.glTranslatef(-bone.pivot[0], -bone.pivot[1], -bone.pivot[2]);
 
             if (!bone.cubes.isEmpty()) {
@@ -103,7 +161,7 @@ public class RenderMaid extends RendererLivingEntity {
                 }
                 tessellator.draw();
             }
-            renderBones(bone.children);
+            renderBones(bone.children, controller);
         } finally {
             GL11.glPopMatrix();
         }
@@ -137,6 +195,21 @@ public class RenderMaid extends RendererLivingEntity {
         tessellator.addVertexWithUV(v1[0], v1[1], v1[2], cube.u1[face], cube.v1[face]);
         tessellator.addVertexWithUV(v2[0], v2[1], v2[2], cube.u1[face], cube.v0[face]);
         tessellator.addVertexWithUV(v3[0], v3[1], v3[2], cube.u0[face], cube.v0[face]);
+    }
+
+    /** Same convention as {@link GeoModelData}: mirror X/Y, keep Z. */
+    private static float[] toWorldRotation(float[] degrees) {
+        return new float[] { (float) Math.toRadians(-degrees[0]), (float) Math.toRadians(-degrees[1]),
+            (float) Math.toRadians(degrees[2]) };
+    }
+
+    /** Bedrock animation positions are in 1/16 block units. */
+    private static float[] toWorldPosition(float[] pixels) {
+        return new float[] { -pixels[0] * 0.0625F, pixels[1] * 0.0625F, pixels[2] * 0.0625F };
+    }
+
+    private static float[] toWorldScale(float[] value) {
+        return value;
     }
 
     private static float[] add(float[] a, float[] b) {
