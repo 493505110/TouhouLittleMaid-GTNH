@@ -4,6 +4,7 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import net.minecraft.client.Minecraft;
@@ -26,7 +27,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
 /**
- * Loads the bundled winefox model/animation into the 4.x cache.
+ * Loads the bundled maid models/animations into the 4.x cache.
  *
  * <p>
  * PORT: upstream {@code GeckoModelLoader} merges the built-in
@@ -49,6 +50,11 @@ public final class MaidAssetLoader {
     private MaidAssetLoader() {}
 
     public static void load(ResourceLocation modelId, ResourceLocation animationId) {
+        load(modelId, animationId, List.of(animationId));
+    }
+
+    public static void load(ResourceLocation modelId, ResourceLocation animationId,
+        List<ResourceLocation> animationFiles) {
         GeckoLibCache cache = GeckoLibCache.getInstance();
         if (cache.getGeoModels()
             .containsKey(modelId)
@@ -57,9 +63,16 @@ public final class MaidAssetLoader {
             return;
         }
         try {
-            loadModel(cache, modelId);
+            if (!cache.getGeoModels()
+                .containsKey(modelId)) {
+                loadModel(cache, modelId);
+            }
             loadDefaultAnimations();
-            AnimationFile animationFile = parseAnimationFile(animationId);
+            AnimationFile animationFile = new AnimationFile();
+            for (ResourceLocation file : animationFiles) {
+                parseAnimationFile(file).animations()
+                    .forEach(animationFile::putAnimation);
+            }
             mergeDefaultAnimations(animationFile);
             for (String name : animationFile.animations()
                 .keySet()) {

@@ -7,8 +7,6 @@ import net.minecraftforge.client.MinecraftForgeClient;
 
 import com.github.tartaricacid.touhoulittlemaid.block.BlockScarecrow;
 import com.github.tartaricacid.touhoulittlemaid.block.ModBlocks;
-import com.github.tartaricacid.touhoulittlemaid.client.model.geo.MaidAssetLoader;
-import com.github.tartaricacid.touhoulittlemaid.client.model.geo.MaidGeoModel;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.block.ScarecrowRenderer;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.RenderDanmaku;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.RenderEntityBox;
@@ -103,7 +101,6 @@ public class ClientProxy extends CommonProxy {
         super.init(event);
         BlockScarecrow.renderId = RenderingRegistry.getNextAvailableRenderId();
         RenderingRegistry.registerBlockHandler(new ScarecrowRenderer());
-        MaidAssetLoader.load(MaidGeoModel.MODEL, MaidGeoModel.ANIMATION);
         // PORT: upstream CustomPackLoader#reloadPacks; scans tlm_custom_pack
         // for Gecko model packs. Built-in skins stay available either way.
         MaidModelPacks.load();

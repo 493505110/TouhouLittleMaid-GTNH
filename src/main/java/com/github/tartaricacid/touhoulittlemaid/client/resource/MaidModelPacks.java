@@ -60,6 +60,10 @@ public final class MaidModelPacks {
         }
         loaded = true;
         registerBuiltins();
+        for (String id : MaidSkins.builtinIds()) {
+            MaidGeoModel.Builtin builtin = MaidGeoModel.builtin(id);
+            MaidAssetLoader.load(builtin.model(), builtin.animation(), builtin.animationFiles());
+        }
         File folder = new File(Minecraft.getMinecraft().mcDataDir, PACK_FOLDER);
         if (!folder.isDirectory()) {
             TouhouLittleMaid.LOGGER.info("No {} folder, using built-in maid models", PACK_FOLDER);
@@ -106,9 +110,17 @@ public final class MaidModelPacks {
 
     private static void registerBuiltins() {
         for (String id : MaidSkins.builtinIds()) {
+            MaidGeoModel.Builtin builtin = MaidGeoModel.builtin(id);
             ENTRIES.put(
                 id,
-                new MaidModelEntry(id, MaidGeoModel.MODEL, MaidGeoModel.ANIMATION, id, MaidSkins.get(id), -1, 0.65F));
+                new MaidModelEntry(
+                    id,
+                    builtin.model(),
+                    builtin.animation(),
+                    id,
+                    MaidSkins.get(id),
+                    -1,
+                    builtin.entityScale()));
         }
     }
 

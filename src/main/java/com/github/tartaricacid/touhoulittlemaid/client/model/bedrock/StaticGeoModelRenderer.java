@@ -99,9 +99,10 @@ public final class StaticGeoModelRenderer {
         GL11.glPushMatrix();
         try {
             GL11.glTranslatef(px, py, pz);
-            GL11.glRotatef(rotation.z, 0.0F, 0.0F, 1.0F);
-            GL11.glRotatef(rotation.y, 0.0F, 1.0F, 0.0F);
-            GL11.glRotatef(rotation.x, 1.0F, 0.0F, 0.0F);
+            // GeoBuilder stores bone rotations in radians; GL11 takes degrees.
+            GL11.glRotatef((float) Math.toDegrees(rotation.z), 0.0F, 0.0F, 1.0F);
+            GL11.glRotatef((float) Math.toDegrees(rotation.y), 0.0F, 1.0F, 0.0F);
+            GL11.glRotatef((float) Math.toDegrees(rotation.x), 1.0F, 0.0F, 0.0F);
             transform.accept(bone);
             GL11.glTranslatef(-px, -py, -pz);
             renderMesh(bone.cubes());

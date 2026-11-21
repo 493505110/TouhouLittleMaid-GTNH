@@ -26,7 +26,25 @@ public final class MaidPreviewRenderer {
     private static final Set<String> HIDDEN_BONES = Collections
         .unmodifiableSet(new HashSet<>(Arrays.asList("Mask", "FOX")));
 
+    // PORT: the built-in outfits hide these helper meshes in pre_parallel0/1;
+    // the matured outfit also hides UmbrellaArm in parallel4 outside rain.
+    // Static statues/garage kits do not run those animation controllers.
+    private static final Set<String> MATURED_HIDDEN_BONES = hiddenBones(
+        "ysmGlowRightSwordLight2",
+        "Expression_7",
+        "heart",
+        "ysmGlowZZZ",
+        "UmbrellaArm",
+        "chair2");
+    private static final Set<String> JK_HIDDEN_BONES = hiddenBones("background");
+
     private MaidPreviewRenderer() {}
+
+    private static Set<String> hiddenBones(String... extra) {
+        Set<String> bones = new HashSet<>(HIDDEN_BONES);
+        Collections.addAll(bones, extra);
+        return Collections.unmodifiableSet(bones);
+    }
 
     public static void render(String id) {
         MaidModelEntry entry = MaidModelPacks.get(id);
@@ -47,7 +65,12 @@ public final class MaidPreviewRenderer {
                     .getTextureManager()
                     .bindTexture(entry.texture());
             }
-            StaticGeoModelRenderer.renderBound(model, HIDDEN_BONES);
+            Set<String> hiddenBones = switch (entry.id()) {
+                case "winefox_matured" -> MATURED_HIDDEN_BONES;
+                case "winefox_jk" -> JK_HIDDEN_BONES;
+                default -> HIDDEN_BONES;
+            };
+            StaticGeoModelRenderer.renderBound(model, hiddenBones);
         } finally {
             GL11.glPopMatrix();
         }

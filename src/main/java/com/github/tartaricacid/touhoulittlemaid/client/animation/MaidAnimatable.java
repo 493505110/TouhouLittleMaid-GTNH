@@ -34,6 +34,7 @@ public class MaidAnimatable extends AnimatableEntity<EntityMaid> {
     private final ItemStack[] handItems = new ItemStack[2];
     /** Animation rotation of the head bone, before the look rotation. */
     private final Vector2f headRot = new Vector2f();
+    private ResourceLocation lastAnimation;
 
     public MaidAnimatable(EntityMaid maid) {
         super(maid, 20);
@@ -110,6 +111,26 @@ public class MaidAnimatable extends AnimatableEntity<EntityMaid> {
         }
         return AnimationManager.getInstance()
             .predicateParallel(event, animationName);
+    }
+
+    @Override
+    public boolean updateModel() {
+        AnimatedGeoModel previous = getCurrentModel();
+        if (!super.updateModel()) {
+            return false;
+        }
+        ResourceLocation animation = getAnimationFileLocation();
+        if (!animation.equals(this.lastAnimation)) {
+            // Blue shares the base geometry, so Gecko does not rebuild its
+            // bone queues automatically when only the animation file changes.
+            if (previous == getCurrentModel()) {
+                getAnimationProcessor().registerModelRenderer(getCurrentModel().bones());
+                getPhysicsManager().reset();
+            }
+            this.headRot.zero();
+            this.lastAnimation = animation;
+        }
+        return true;
     }
 
     @Override

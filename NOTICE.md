@@ -29,8 +29,16 @@ read-only development reference.
 ## Bundled assets
 
 - `assets/touhou_little_maid/geo/entity/winefox.json`
+- `assets/touhou_little_maid/geo/entity/winefox_{matured,jk,hanfu}.json`
 - `assets/touhou_little_maid/textures/entity/winefox.png`
 - `assets/touhou_little_maid/animations/entity/winefox.animation.json`
+- `assets/touhou_little_maid/animations/entity/{foxmaid.tac,winefox_blue,winefox_hanfu}.animation.json`
+- `assets/touhou_little_maid/animations/entity/winefox_matured.{main,condition}.animation.json`
+- `assets/touhou_little_maid/animations/entity/winefox_jk.{main,condition,tac}.animation.json`
+  (geometry and animation files copied unchanged from the upstream `geckolib`
+  model pack; its `lang/zh_cn.json` credits blue to 蓝玫瑰 and 白帆小喵,
+  matured to 受不了老师, JK to 伊蕾娜家的咸鱼 and 浅陌菌, and hanfu to
+  纸板 and 海螺)
 - `assets/touhou_little_maid/animation/{maid,chair,tac,iss,im}.animation.json`
   (the built-in maid / chair / TAC / ISS / Immersive Melodies clips merged into
   every model pack, taken from upstream `assets/touhou_little_maid/animation/`)
