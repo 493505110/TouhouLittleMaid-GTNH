@@ -534,11 +534,15 @@
       - TESR 用 statue_base 底座 + MaidInfo.MaidSkin 指定的模型包静态几何体，
         共享模型包的纹理（含外部 GL 纹理）与缩放；缺失模型 ID 回退默认。
       - 小手办（TINY）下方是火时随机 tick 烘焙为 `garage_kit`；手办渲染
-        沿用 `statue_base` + 女仆模型（0.5 缩放）
+        沿用 `statue_base` + 女仆模型（0.5 缩放；Gecko 的 y-up 几何经
+        `StaticGeoModelRenderer.renderBedrock` 适配上游 legacy 坐标）
       - P3 手办通过 IItemRenderer 在物品栏、手持和掉落时显示带底座的 3D 模型。
       - P3：原版注册刷怪蛋、女仆和妖精刷怪蛋可右击替换手办实体，不消耗刷怪蛋；
         方块同步、NBT、中键复制与拆除掉落保留实体数据，修复默认掉落导致的重复产物。
         客户端缓存最多 64 个预览，不生成/更新真实实体，异常模型回退默认女仆。
+      - 静态预览隐藏 `Mask`、`FOX` 骨骼（对应上游 `MaidRenderState.GARAGE_KIT`）。
+      - `skin.touhou_little_maid.*` 中英文名称已补全；`textures/blocks/statue.png`
+        改为 16×16 图标，不再误拷 256×256 的 bedrock 贴图。
       - **兼容差异**：展示静态姿态（无动画、无 YSM）；不调用可能生成骑乘生物的
         `onSpawnWithEgg`，普通实体采用构造器默认外观；过大生物缩小以容纳在底座上。
 - [x] `wireless_io`（隙间）

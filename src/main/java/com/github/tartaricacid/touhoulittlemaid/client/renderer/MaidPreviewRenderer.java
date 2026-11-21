@@ -1,5 +1,10 @@
 package com.github.tartaricacid.touhoulittlemaid.client.renderer;
 
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.Set;
+
 import net.minecraft.client.Minecraft;
 
 import org.lwjgl.opengl.GL11;
@@ -12,6 +17,14 @@ import com.github.tartaricacid.touhoulittlemaid.geckolib4.resource.GeckoLibCache
 
 // PORT: upstream statue/garage-kit renderers -- use the selected model pack's static geometry and texture.
 public final class MaidPreviewRenderer {
+
+    /**
+     * PORT: upstream hides the mask and the four-legged fox form through
+     * {@code MaidRenderState.GARAGE_KIT}; the static preview renderer needs an
+     * explicit skip set.
+     */
+    private static final Set<String> HIDDEN_BONES = Collections
+        .unmodifiableSet(new HashSet<>(Arrays.asList("Mask", "FOX")));
 
     private MaidPreviewRenderer() {}
 
@@ -34,7 +47,7 @@ public final class MaidPreviewRenderer {
                     .getTextureManager()
                     .bindTexture(entry.texture());
             }
-            StaticGeoModelRenderer.renderBound(model, java.util.Collections.emptySet());
+            StaticGeoModelRenderer.renderBound(model, HIDDEN_BONES);
         } finally {
             GL11.glPopMatrix();
         }

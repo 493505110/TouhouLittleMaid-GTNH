@@ -20,6 +20,7 @@ import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.RenderEnt
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.RenderEntityThrowPowerPoint;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.RenderEntityTombstone;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.RenderMaid;
+import com.github.tartaricacid.touhoulittlemaid.client.renderer.item.GarageKitItemRenderer;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.item.GeoBlockItemRenderer;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.tileentity.BlockJoyRenderer;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.tileentity.TileEntityAltarRenderer;
@@ -132,9 +133,8 @@ public class ClientProxy extends CommonProxy {
         ClientRegistry.bindTileEntitySpecialRenderer(TileEntityShrine.class, new TileEntityShrineRenderer());
         ClientRegistry.bindTileEntitySpecialRenderer(TileEntityAltar.class, new TileEntityAltarRenderer());
 
-        MinecraftForgeClient.registerItemRenderer(
-            Item.getItemFromBlock(ModBlocks.GARAGE_KIT),
-            new com.github.tartaricacid.touhoulittlemaid.client.renderer.item.GarageKitItemRenderer());
+        MinecraftForgeClient
+            .registerItemRenderer(Item.getItemFromBlock(ModBlocks.GARAGE_KIT), new GarageKitItemRenderer());
         registerBlockItemIcon(ModBlocks.SHRINE, "items/shrine");
         registerBlockItemIcon(ModBlocks.KEYBOARD, "blocks/keyboard");
         registerBlockItemIcon(ModBlocks.BOOKSHELF, "blocks/bookshelf");
