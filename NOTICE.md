@@ -19,9 +19,8 @@ endorsed by, affiliated with, or maintained by the upstream authors or the
 GTNH team. Bugs introduced by the port are the port's own.
 
 Files copied or adapted from upstream remain under their original licenses.
-Upstream assets are **not** bundled in this repository at this stage; when
-they are introduced they must keep the CC BY-NC-SA 4.0 terms, attribution and
-share-alike requirements.
+Upstream assets bundled here are listed under "Bundled assets" below and keep
+the CC BY-NC-SA 4.0 terms, attribution and share-alike requirements.
 
 If the automated upstream fetch script (`scripts/fetch-upstream.ps1`) is used,
 the fetched sources land in `ref/`, which is gitignored and is only used as a
@@ -34,14 +33,21 @@ read-only development reference.
 - `assets/touhou_little_maid/animation/winefox.animation.json`
 - `assets/touhou_little_maid/textures/items/maid_spawn_egg.png`
 - `assets/touhou_little_maid/textures/items/hakurei_gohei.png`
-- `assets/touhou_little_maid/sounds/maid/**` (hurt/death/tamed/idle samples, taken
-  from the upstream `littlemaid_peco` voice pack)
+- `assets/touhou_little_maid/sounds/maid/littlemaid_peco/**` and
+  `assets/touhou_little_maid/sounds/maid/touhou_little_maid/**` (the full
+  `littlemaid_peco` and `touhou_little_maid` voice packs, 435 ogg files, taken
+  from upstream `tlm_custom_pack/touhou_little_maid-1.0.0/assets/`)
+- `assets/touhou_little_maid/sounds.json` (generated from the voice packs by
+  `scripts/gen-sounds-json.py`; 1.7.10 string sound events)
+- `assets/touhou_little_maid/sound_packs/**/maid_sound.json` (voice pack
+  metadata for the pack-selection GUI)
 - `assets/touhou_little_maid/textures/gui/maid_gui_{main,side,button,task,backpack,config}.png`
 - `assets/touhou_little_maid/textures/slot/empty_back_show_slot.png`
 - `assets/touhou_little_maid/textures/entity/winefox{,_blue,_matured,_jk,_hanfu}.png`
 
 Source: TartaricAcid/TouhouLittleMaid branch `1.20` @ `8a3ac5e`,
-`tlm_custom_pack/touhou_little_maid-1.0.0/assets/geckolib/`. Licensed under
+`tlm_custom_pack/touhou_little_maid-1.0.0/assets/`. Voice pack authors are
+recorded in each `maid_sound.json` (default pack: Amitaro). Licensed under
 CC BY-NC-SA 4.0; any redistribution must keep attribution and share-alike.
 
 ## Third-party notices
