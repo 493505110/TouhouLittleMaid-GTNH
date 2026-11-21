@@ -45,6 +45,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackTank;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityTombstone;
 import com.github.tartaricacid.touhoulittlemaid.gui.MaidGuiHandler;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemFilm;
+import com.github.tartaricacid.touhoulittlemaid.item.ItemKappaCompass;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemOwnerConversionTool;
 import com.github.tartaricacid.touhoulittlemaid.model.MaidSkins;
 import com.github.tartaricacid.touhoulittlemaid.model.MaidSoundPacks;
@@ -1178,18 +1179,37 @@ public class EntityMaid extends EntityTameable {
         if (player instanceof net.minecraftforge.common.util.FakePlayer) {
             return false;
         }
-        if (worldObj.isRemote) {
-            return super.interact(player);
-        }
         // getOwner() only resolves players in this world; an offline owner still owns the maid.
         if (isTamed() && player.getUniqueID()
             .toString()
             .equals(func_152113_b())) {
-            if (handleBackpackInteraction(player)) {
+            if (!worldObj.isRemote && handleBackpackInteraction(player)) {
                 return true;
             }
-            player.openGui(TouhouLittleMaid.INSTANCE, MaidGuiHandler.MAIN, worldObj, getEntityId(), 0, 0);
-            return true;
+            // PORT: upstream event/maid/SwitchSittingEvent runs after item-specific events.
+            if (player.isSneaking()) {
+                ItemStack held = player.getHeldItem();
+                if (held != null && held.getItem() instanceof ItemKappaCompass) {
+                    // Let EntityPlayer.interactWith fall through to the compass's schedule action.
+                    return false;
+                }
+                if (!worldObj.isRemote) {
+                    setSitting(!isSitting());
+                    if (isSitting()) {
+                        getNavigator().clearPathEntity();
+                        setAttackTarget(null);
+                    }
+                    playSound("random.pop", 0.2F, ((rand.nextFloat() - rand.nextFloat()) * 0.7F + 1.0F) * 2.0F);
+                }
+                return true;
+            }
+            if (!worldObj.isRemote) {
+                player.openGui(TouhouLittleMaid.INSTANCE, MaidGuiHandler.MAIN, worldObj, getEntityId(), 0, 0);
+                return true;
+            }
+        }
+        if (worldObj.isRemote) {
+            return super.interact(player);
         }
         ItemStack held = player.getHeldItem();
         boolean conversion = held != null && held.stackSize > 0 && held.getItem() instanceof ItemOwnerConversionTool;

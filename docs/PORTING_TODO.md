@@ -178,6 +178,9 @@
       `isSitting` 字段（无 getter），`EntityAITasks.canUse` 一旦让该任务
       持续执行，就会永久阻塞优先级更低的移动任务。坐下状态改为直接读写
       `EntityTameable` 的 DataWatcher 标志，并用自己的 `EntityAIMaidSit`。
+- [x] P1：上游 `event/maid/SwitchSittingEvent` 在 1.7.10 由 `EntityMaid.interact`
+      处理。主人潜行右击切换坐下/站起，服务端写入 DataWatcher；手持河童罗盘时
+      交给物品处理清除日程。坐下时清除当前路径和攻击目标。
 - [x] 1.7.10 `EntityAITasks` 每 3 tick 才检查新任务（`tickRate = 3`），
       任务切换最多有 2 tick 延迟，属正常行为。
 - [x] 1.7.10 `PathNavigate` 在无路径时不会自动重算；follow 任务必须在
