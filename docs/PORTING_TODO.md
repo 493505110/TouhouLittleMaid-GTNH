@@ -25,13 +25,25 @@
       牛奶桶（自动冒烟：2 桶牛奶）
 - [x] 喂食任务 `touhou_little_maid:feed_owner`：主人饥饿时走到身边，
       消耗背包食物（自动冒烟：饥饿 6→16，面包 2→0）
-- [x] P3 任务：普通耕作 `touhou_little_maid:farm`（`TaskNormalFarm` +
-      `EntityAIMaidFarm`）：8 格内找成熟 `BlockCrops`（meta 7）收获，掉落
-      直接进女仆背包并把 age 归零；背包/主手有种子时在可支撑的土壤上补种。
-      自动冒烟通过（小背包）：成熟小麦 → age 0，小麦 x2 进槽 7、种子 5→6，
-      空耕地种上小麦
-- [ ] 上游 `TaskNormalFarm` 的毁灭模式（主手持锄头连根拔起）未移植
-- [ ] 上游 `TaskSugarCane` / `TaskMelon` / `TaskCocoa` / `TaskGrass` 未移植
+- [x] P3 农场任务族：`api/task/IFarmTask`（1.7.10 用原始坐标替代上游
+      `BlockPos`/`BlockState`，位置始终指作物方块本身）+ 通用
+      `EntityAIMaidFarm`（8 格水平 / ±2 垂直扫描、寻路、产物入背包）：
+      - [x] 普通耕作 `farm`（`TaskNormalFarm`）：成熟 `BlockCrops`（meta 7）
+            收获后 age 归零；主手持锄头时切换为毁灭模式（连根拔起，作物
+            本体手动补齐）。自动冒烟：再生模式小麦 → age 0 且入包；毁灭
+            模式方块移除且小麦 +1
+      - [x] 甘蔗 `sugar_cane`（`TaskSugarCane`）：要求两格甘蔗 + 草/泥土/沙
+            底座；种植要求底座同层相邻有水（上游 tag/fluid 检查改用显式
+            `Material.water`）。自动冒烟：收获 1 个、补种成功
+      - [x] 西瓜/南瓜 `melon`（`TaskMelon`）：相邻 `BlockStem` metadata 7
+            视为成熟；主手带丝触时掉瓜方块本身。自动冒烟：西瓜 → 西瓜片
+      - [x] 可可 `cocoa`（`TaskCocoa`）：metadata 为 `age << 2 | facing`，
+            age >= 2 成熟；种植要求相邻丛林木（`Blocks.log` variant 3），
+            朝向 metadata 指向木头。自动冒烟：收获可可豆、种下新可可
+      - [x] 花草 `grass`（`TaskGrass`）：`tallgrass`（排除 meta 0 枯灌木）、
+            `BlockFlower`、`double_plant` 下半；双格同时移除上下两格。
+            自动冒烟：三类植物全部清空
+      上述 8 个阶段在同一次自动冒烟中全部通过（小背包 + 高空平台场景）。
 - [x] home/pick/ride 状态按钮渲染：上游
       `StateSwitchingButton.initTextureValues(u, v, pressedUOffset,
       hoverVOffset, tex)` 是按下态偏移 U（+21）、悬停态偏移 V（+21）。
@@ -65,6 +77,17 @@
 - [x] 1.7.10 没有 `BlockState` / `CropBlock#isMaxAge`：成熟度用
       `BlockCrops` 的 metadata（7 = 成熟）；种子判定用 `IPlantable`，
       土壤用 `Block#canSustainPlant(..., ForgeDirection.UP, plantable)`。
+- [x] 1.7.10 作物方块的支撑要求：`BlockStem` 只能种在 farmland，放在其他
+      方块上会被随机刻移除；`BlockTallGrass` / `BlockFlower` /
+      `BlockDoublePlant` 需要 grass/dirt/farmland。测试场景若放在石头上，
+      植物会自己消失。
+- [x] 1.7.10 的 `BlockCocoa` metadata 是 `age << 2 | facing`（`age` 为
+      `(meta & 12) >> 2`，`facing` 为 `meta & 3` 且指向附着的原木），
+      `BlockStem` 的 metadata 只有 age，没有 1.8+ 的 attached 朝向。
+- [x] 集成服务器冒烟的三个前置条件：`WorldServer#updateEntities` 在没有
+      玩家时前 1200 tick 跳过实体 tick；`World#updateEntity` 要求实体周围
+      32 格 chunk 已加载；`Minecraft#launchIntegratedServer` 传入
+      `null` `WorldSettings` 会 NPE。测试场景必须建在玩家附近并等待玩家加入。
 
 ## P0 — 脚手架
 
@@ -562,17 +585,21 @@
 - [x] 多方块祭坛（`BlockAltar` + `TileEntityAltar` + `MultiBlockAltar`）
       - 御币右键红羊毛鸟居触发；上游 `structures/altar_*.nbt` 解析为
         8×6×8 格子网格（`MultiBlockStructure`），四个朝向由旋转生成
-      - 每格 TE 保存原方块 + meta，破坏/爆炸时恢复整组；只有点击的核心格
-        TESR 渲染 `altar` bedrock 模型，柱顶物品悬浮旋转展示
-      - 祭坛配方 42 条（`AltarRecipes`）：上游 JSON 数据包改写为 Java 常量，
+      - 每格 TE 保存原方块 + meta。拆除任意一格会恢复其他祭坛格，柱顶原料各掉落一次；
+        生存模式手动拆除还会掉落被拆格的原材料。鼠标中键选取返回原材料。
+        只有点击的核心格由 TESR 渲染 `altar` 模型，柱顶物品悬浮旋转展示
+      - 祭坛配方 43 条（`AltarRecipes`）：上游 JSON 数据包改写为 Java 常量，
         forge tag 手工映射为 1.7.10 ore dict（`plankWood`、`ingotGold` 等）；
         缺少 1.20 物品的配方用替代——`shield`→铁块、`bamboo`→甘蔗、
         `barrel`→箱子、`wool_carpets`→地毯、`fishes`→`listAllfishraw`
-      - **降级**：`spawn_box` 配方未移植（1.7.10 无 `EntityBox`）；
-        按原方块返回 `getSoundType`、方块破坏/挖掘粒子未移植；
-        祭坛物品不出现在创造栏（与上游一致，破坏时掉落原方块）
-- [x] 折中：女仆刷怪蛋用工作台无序配方（钻石/青金石/金锭/红石/铁锭/煤，
-      对应上游祭坛 `spawn_box` 的材料），祭坛落地后替换
+      - `spawn_box` 在祭坛消耗钻石、青金石、金锭、红石、铁锭、煤与 0.5 P 点。
+        产物在结构中央生成，空间不足时保留原料与 P 点。腾出空间后手持物品
+        右击放有原料的柱顶即可重试。
+      - **P2 降级**：1.7.10 的 `EntityBox` 将开箱阶段存入 DataWatcher 和 NBT，
+        右击打开时直接放出未驯服女仆。原版陶瓦纹理绘制箱体，使用原版箱盖音效，
+        保留开盖与拆箱两步交互。旧工作台刷怪蛋临时配方已由祭坛配方取代。
+      - **P2 降级**：未按原方块返回脚步音效，挖掘粒子暂未移植。合成和
+        召唤箱消失的粒子由服务端发送给附近玩家。
 - [x] 折中：A/C/B 组祭坛配方的材料暂时镜像为工作台配方（见 `ModItems`）
 - [ ] 物品模型 / 图标（其余物品）
 - [ ] 配方（CraftingManager + CraftTweaker）——当前配方直接写在 `ModItems`
