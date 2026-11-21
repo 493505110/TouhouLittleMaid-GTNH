@@ -36,6 +36,9 @@ public class ItemFilm extends AbstractStoreMaidItem {
         data.removeTag("Fire");
         data.removeTag("Air");
         data.removeTag("Equipment");
+        // The inventory is stored separately (tombstone or death drops); keeping
+        // it in the film would duplicate the maid's items on rebirth.
+        data.removeTag("MaidInventory");
         data.removeTag("Leash");
         data.removeTag("Health");
         data.removeTag("HurtTime");

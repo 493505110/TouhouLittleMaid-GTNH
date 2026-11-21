@@ -12,6 +12,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityBroom;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityChair;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityPowerPoint;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
+import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityTombstone;
 import com.github.tartaricacid.touhoulittlemaid.entity.monster.EntityFairy;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.projectile.EntityThrowPowerPoint;
@@ -92,6 +93,8 @@ public class CommonProxy {
             true);
         EntityRegistry.registerModEntity(EntityBroom.class, "broom", 5, TouhouLittleMaid.INSTANCE, 80, 3, true);
         EntityRegistry.registerModEntity(EntityFairy.class, "fairy", 6, TouhouLittleMaid.INSTANCE, 64, 3, true);
+        EntityRegistry
+            .registerModEntity(EntityTombstone.class, "tombstone", 7, TouhouLittleMaid.INSTANCE, 80, 20, false);
     }
 
     public void init(FMLInitializationEvent event) {}

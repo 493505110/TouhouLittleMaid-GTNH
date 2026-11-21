@@ -30,6 +30,7 @@ import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidFollowOwner;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidSit;
 import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackManager;
+import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityTombstone;
 import com.github.tartaricacid.touhoulittlemaid.gui.MaidGuiHandler;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemFilm;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemOwnerConversionTool;
@@ -639,16 +640,37 @@ public class EntityMaid extends EntityTameable {
     @Override
     public void onDeath(DamageSource source) {
         if (!this.worldObj.isRemote) {
-            for (int slot = 0; slot < MaidInventory.SIZE; slot++) {
-                ItemStack stack = this.maidInventory.getStackInSlot(slot);
-                if (stack != null) {
-                    entityDropItem(stack, 0.0F);
+            EntityLivingBase owner = getOwner();
+            if (owner instanceof EntityPlayer) {
+                // PORT: upstream collects the maid inventory, backpack and film
+                // in an EntityTombstone. Pet-bed and MaidWorldData bookkeeping
+                // are not ported.
+                EntityTombstone tombstone = new EntityTombstone(
+                    this.worldObj,
+                    ((EntityPlayer) owner).getUniqueID()
+                        .toString(),
+                    this.posX,
+                    this.posY,
+                    this.posZ);
+                tombstone.setMaidName(getCommandSenderName());
+                for (int slot = 0; slot < MaidInventory.SIZE; slot++) {
+                    ItemStack stack = this.maidInventory.getStackInSlot(slot);
+                    if (stack != null) {
+                        tombstone.insertItem(stack);
+                        this.maidInventory.setInventorySlotContents(slot, null);
+                    }
                 }
+                tombstone.insertItem(ItemFilm.maidToFilm(this));
+                this.worldObj.spawnEntityInWorld(tombstone);
+            } else {
+                for (int slot = 0; slot < MaidInventory.SIZE; slot++) {
+                    ItemStack stack = this.maidInventory.getStackInSlot(slot);
+                    if (stack != null) {
+                        entityDropItem(stack, 0.0F);
+                    }
+                }
+                entityDropItem(ItemFilm.maidToFilm(this), 0.0F);
             }
-            // PORT: upstream puts a film inside the tombstone so the maid can be
-            // reborn on the altar. The 1.7.10 port has no tombstone yet and
-            // drops the film directly.
-            entityDropItem(ItemFilm.maidToFilm(this), 0.0F);
         }
         super.onDeath(source);
     }

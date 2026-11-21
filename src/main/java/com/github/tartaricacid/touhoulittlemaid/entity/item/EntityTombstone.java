@@ -1,0 +1,201 @@
+package com.github.tartaricacid.touhoulittlemaid.entity.item;
+
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
+import net.minecraft.util.ChatComponentTranslation;
+import net.minecraft.util.DamageSource;
+import net.minecraft.world.World;
+
+import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
+
+/**
+ * PORT: upstream {@code entity/item/EntityTombstone}. 1.7.10 has no
+ * {@code ItemStackHandler}; the 256 slots are a plain {@link ItemStack} array
+ * serialized as {@code Slot}/item compounds. The maid name lives in
+ * DataWatcher 20 so the renderer can label the tombstone on the client.
+ *
+ * <p>
+ * Upstream tracks tombstones in {@code MaidWorldData} for the fox scroll and
+ * the death UI; 1.7.10 has no world data index, so the entity is only found by
+ * walking loaded entities.
+ * </p>
+ */
+public class EntityTombstone extends Entity {
+
+    private static final int DATA_MAID_NAME = 20;
+    private static final String OWNER_ID_TAG = "OwnerId";
+    private static final String TOMBSTONE_ITEMS_TAG = "TombstoneItems";
+    private static final String MAID_NAME_TAG = "MaidName";
+    private static final int SLOT_COUNT = 256;
+
+    private final ItemStack[] items = new ItemStack[SLOT_COUNT];
+    private String ownerId = "";
+
+    public EntityTombstone(World world) {
+        super(world);
+        setSize(0.8F, 1.2F);
+    }
+
+    public EntityTombstone(World world, String ownerId, double x, double y, double z) {
+        this(world);
+        this.ownerId = ownerId == null ? "" : ownerId;
+        setPosition(x, y, z);
+    }
+
+    @Override
+    protected void entityInit() {
+        this.dataWatcher.addObject(DATA_MAID_NAME, "");
+    }
+
+    /** Inserts a stack, merging into existing stacks before using empty slots. */
+    public void insertItem(ItemStack stack) {
+        if (stack == null || stack.stackSize <= 0) {
+            return;
+        }
+        for (int i = 0; i < SLOT_COUNT && stack.stackSize > 0; i++) {
+            ItemStack existing = this.items[i];
+            if (existing == null) {
+                continue;
+            }
+            int max = Math.min(64, existing.getMaxStackSize());
+            if (max <= 1 || existing.stackSize >= max) {
+                continue;
+            }
+            if (existing.getItem() != stack.getItem() || existing.getItemDamage() != stack.getItemDamage()) {
+                continue;
+            }
+            if (!ItemStack.areItemStackTagsEqual(existing, stack)) {
+                continue;
+            }
+            int move = Math.min(stack.stackSize, max - existing.stackSize);
+            existing.stackSize += move;
+            stack.stackSize -= move;
+        }
+        for (int i = 0; i < SLOT_COUNT && stack.stackSize > 0; i++) {
+            if (this.items[i] == null) {
+                this.items[i] = stack.copy();
+                this.items[i].stackSize = 1;
+                --stack.stackSize;
+            }
+        }
+    }
+
+    @Override
+    public boolean interactFirst(EntityPlayer player) {
+        if (this.worldObj.isRemote) {
+            return true;
+        }
+        ItemStack held = player.getCurrentEquippedItem();
+        boolean ntrTool = held != null && held.getItem() == ModItems.OWNER_CONVERSION_TOOL;
+        if (isOwner(player) || ntrTool) {
+            for (int i = 0; i < SLOT_COUNT; i++) {
+                ItemStack stack = this.items[i];
+                if (stack == null) {
+                    continue;
+                }
+                if (!player.inventory.addItemStackToInventory(stack)) {
+                    player.dropPlayerItemWithRandomChoice(stack, false);
+                }
+                this.items[i] = null;
+            }
+            setDead();
+        } else {
+            player.addChatMessage(new ChatComponentTranslation("message.touhou_little_maid.tombstone.not_yours.1"));
+            player.addChatMessage(new ChatComponentTranslation("message.touhou_little_maid.tombstone.not_yours.2"));
+        }
+        return true;
+    }
+
+    @Override
+    public void onUpdate() {
+        super.onUpdate();
+        this.motionX = 0;
+        this.motionY = 0;
+        this.motionZ = 0;
+        if (!this.worldObj.isRemote && this.posY < -64.0D) {
+            setDead();
+        }
+    }
+
+    @Override
+    public boolean attackEntityFrom(DamageSource source, float amount) {
+        return false;
+    }
+
+    @Override
+    public boolean canBeCollidedWith() {
+        return false;
+    }
+
+    @Override
+    public boolean canBePushed() {
+        return false;
+    }
+
+    @Override
+    public void moveEntity(double x, double y, double z) {}
+
+    @Override
+    public void addVelocity(double x, double y, double z) {}
+
+    @Override
+    protected void writeEntityToNBT(NBTTagCompound tag) {
+        tag.setString(OWNER_ID_TAG, this.ownerId);
+        tag.setString(MAID_NAME_TAG, getMaidName());
+        NBTTagList list = new NBTTagList();
+        for (int i = 0; i < SLOT_COUNT; i++) {
+            if (this.items[i] != null) {
+                NBTTagCompound item = new NBTTagCompound();
+                item.setByte("Slot", (byte) i);
+                this.items[i].writeToNBT(item);
+                list.appendTag(item);
+            }
+        }
+        tag.setTag(TOMBSTONE_ITEMS_TAG, list);
+    }
+
+    @Override
+    protected void readEntityFromNBT(NBTTagCompound tag) {
+        this.ownerId = tag.getString(OWNER_ID_TAG);
+        setMaidName(tag.getString(MAID_NAME_TAG));
+        for (int i = 0; i < SLOT_COUNT; i++) {
+            this.items[i] = null;
+        }
+        NBTTagList list = tag.getTagList(TOMBSTONE_ITEMS_TAG, 10);
+        for (int i = 0; i < list.tagCount(); i++) {
+            NBTTagCompound item = list.getCompoundTagAt(i);
+            int slot = item.getByte("Slot") & 255;
+            if (slot < SLOT_COUNT) {
+                this.items[slot] = ItemStack.loadItemStackFromNBT(item);
+            }
+        }
+    }
+
+    public boolean isOwner(EntityPlayer player) {
+        return !this.ownerId.isEmpty() && this.ownerId.equals(
+            player.getUniqueID()
+                .toString());
+    }
+
+    public String getOwnerId() {
+        return this.ownerId;
+    }
+
+    public void setMaidName(String name) {
+        if (name == null) {
+            name = "";
+        }
+        this.dataWatcher.updateObject(DATA_MAID_NAME, name);
+    }
+
+    public String getMaidName() {
+        return this.dataWatcher.getWatchableObjectString(DATA_MAID_NAME);
+    }
+
+    public ItemStack[] getItems() {
+        return this.items;
+    }
+}

@@ -12,6 +12,7 @@ import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.RenderEnt
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.RenderEntityPowerPoint;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.RenderEntitySit;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.RenderEntityThrowPowerPoint;
+import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.RenderEntityTombstone;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.RenderMaid;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.item.GeoBlockItemRenderer;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.tileentity.BlockJoyRenderer;
@@ -29,6 +30,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityBroom;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityChair;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityPowerPoint;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
+import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityTombstone;
 import com.github.tartaricacid.touhoulittlemaid.entity.monster.EntityFairy;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.projectile.EntityThrowPowerPoint;
@@ -66,6 +68,7 @@ public class ClientProxy extends CommonProxy {
         RenderingRegistry.registerEntityRenderingHandler(EntityChair.class, new RenderEntityChair());
         RenderingRegistry.registerEntityRenderingHandler(EntityBroom.class, new RenderEntityBroom());
         RenderingRegistry.registerEntityRenderingHandler(EntityFairy.class, new RenderEntityFairy());
+        RenderingRegistry.registerEntityRenderingHandler(EntityTombstone.class, new RenderEntityTombstone());
         RenderingRegistry.registerEntityRenderingHandler(EntityPowerPoint.class, new RenderEntityPowerPoint());
         RenderingRegistry
             .registerEntityRenderingHandler(EntityThrowPowerPoint.class, new RenderEntityThrowPowerPoint());

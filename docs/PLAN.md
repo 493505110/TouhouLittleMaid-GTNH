@@ -85,7 +85,8 @@
         模型切换器
       - 已完成实体物品：`chair`（放置/骑乘/回收，占位渲染）、
         `power_point`（投掷物 + P 点实体 + 玩家 P 点存储）、
-        `broom`（放置/骑乘飞行/回收，bedrock 模型）
+        `broom`（放置/骑乘飞行/回收，bedrock 模型）、
+        `tombstone`（女仆死亡墓碑，bedrock 模型 + 维度纹理）
       - 进度图标 ×8 已注册为占位（1.7.10 无 Advancement 系统）；
         `tacz_gun_icon` 不移植（GTNH 无 TACZ）
       - 物品清单已与上游 `InitItems` 对齐（73 项）
@@ -96,10 +97,11 @@
         `snack_cabinet`（27 槽容器 GUI）、`maid_beacon`（双格 + P 点效果）、
         `picnic_mat`（5×5 野餐垫 + 食物摆盘渲染）、`statue`（四尺寸雕像）、
         `garage_kit`（手办展示）、`model_switcher`（红石/右击切换皮肤）、
-        `shrine`（胶片复活女仆）
-      - 待做：祭坛多方块、墓碑、网格、其余 Joy 方块；
-        女仆睡觉/野餐任务待 Brain 系统
-- [ ] 祭坛多方块与结构（1.7.10 无 Template，需重写）
+        `shrine`（胶片复活女仆）、`altar`（御币搭建的多方块祭坛）
+      - 祭坛配方 42 条（`AltarRecipes`）已移植；`spawn_box` 未移植
+      - 待做：网格、其余 Joy 方块；女仆睡觉/野餐任务待 Brain 系统
+- [x] 祭坛多方块与结构（`MultiBlockStructure` 取代 1.7.10 不存在的 Template）
+- [x] 墓碑：女仆死亡生成 `EntityTombstone`，主人/转换工具可打开取回物品
 - [ ] 配方：CraftingManager + CraftTweaker 兼容
 
 **验收：** 生存模式可从祭坛仪式获得女仆；所有方块可放置/破坏/存档。

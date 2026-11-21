@@ -291,5 +291,10 @@ tile.touhou_little_maid.altar.tip=Right-click a red wool torii with a gohei to t
 container.touhou_little_maid.altar=Altar
 message.touhou_little_maid.altar.not_enough_power=Not enough power points!
 
+entity.touhou_little_maid.tombstone.name=Tombstone
+entity.touhou_little_maid.tombstone.display=Maid's Grave
+message.touhou_little_maid.tombstone.not_yours.1=This tombstone is not yours
+message.touhou_little_maid.tombstone.not_yours.2=Use the owner conversion tool to force-open it
+
 item.touhou_little_maid.advancement_icon.name=Advancement Icon
 tooltips.touhou_little_maid.advancement_icon.desc=For advancement icon display only (no advancement system in 1.7.10)
