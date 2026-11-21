@@ -1,6 +1,6 @@
 package com.github.tartaricacid.touhoulittlemaid.geckolib4.util;
 
-import net.minecraft.world.phys.Vec3;
+import com.github.tartaricacid.touhoulittlemaid.geckolib4.compat.Vec3;
 import org.apache.commons.lang3.ArrayUtils;
 import org.apache.commons.lang3.Validate;
 import org.joml.Vector3f;

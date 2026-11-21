@@ -68,6 +68,11 @@ public final class AltarRecipe {
         return this.inputs.length;
     }
 
+    /** PORT: upstream {@code AltarRecipe.isItemCraft()}. */
+    public boolean isItemCraft() {
+        return this.output == Output.ITEM;
+    }
+
     /**
      * Every non-empty inventory stack has to match a distinct ingredient.
      */

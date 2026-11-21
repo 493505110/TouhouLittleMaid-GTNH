@@ -12,6 +12,7 @@ import net.minecraft.world.World;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemFilm;
+import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityShrine;
 
 /**
@@ -28,6 +29,8 @@ public class BlockShrine extends Block {
         setHardness(2.0F);
         setResistance(3.0F);
         setStepSound(Block.soundTypeWood);
+        // ItemBlock#getCreativeTab delegates to the block on 1.7.10.
+        setCreativeTab(ModItems.TAB);
     }
 
     @Override

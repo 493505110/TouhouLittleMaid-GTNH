@@ -14,6 +14,7 @@ import net.minecraft.world.World;
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemModelSwitcher;
+import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 import com.github.tartaricacid.touhoulittlemaid.model.MaidSkins;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityModelSwitcher;
 
@@ -35,6 +36,8 @@ public class BlockModelSwitcher extends Block {
         setHardness(50.0F);
         setResistance(1200.0F);
         setStepSound(Block.soundTypeStone);
+        // ItemBlock#getCreativeTab delegates to the block on 1.7.10.
+        setCreativeTab(ModItems.TAB);
     }
 
     @Override

@@ -9,6 +9,7 @@ import net.minecraft.world.World;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemGarageKit;
+import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityGarageKit;
 
 /**
@@ -28,6 +29,9 @@ public class BlockGarageKit extends Block {
         setResistance(2.0F);
         setStepSound(Block.soundTypeGravel);
         setBlockBounds(0.25F, 0.0F, 0.25F, 0.75F, 1.0F, 0.75F);
+        // 1.7.10 ItemBlock#getCreativeTab delegates to the block, so the block
+        // has to point at the garage kit tab for the item to show up there.
+        setCreativeTab(ModItems.GARAGE_KIT_TAB);
     }
 
     @Override

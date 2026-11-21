@@ -2,7 +2,7 @@ package com.github.tartaricacid.touhoulittlemaid.geckolib4.geo.render.built;
 
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.geo.raw.pojo.*;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.util.VectorUtils;
-import net.minecraft.world.phys.Vec3;
+import com.github.tartaricacid.touhoulittlemaid.geckolib4.compat.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;

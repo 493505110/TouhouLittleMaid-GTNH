@@ -3,7 +3,9 @@ package com.github.tartaricacid.touhoulittlemaid.item;
 import java.util.List;
 
 import net.minecraft.block.Block;
+import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemBlock;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
@@ -27,8 +29,39 @@ public class ItemGarageKit extends ItemBlock {
     public ItemGarageKit(Block block) {
         super(block);
         setMaxStackSize(1);
-        setCreativeTab(ModItems.TAB);
+        setCreativeTab(ModItems.GARAGE_KIT_TAB);
         setUnlocalizedName("touhou_little_maid.garage_kit");
+    }
+
+    /**
+     * PORT: upstream {@code BlockGarageKit.fillItemCategory} lists one garage
+     * kit per loaded maid model. The port has a fixed skin list instead of a
+     * model pack, so it lists every known skin.
+     */
+    @Override
+    @SuppressWarnings("unchecked")
+    public void getSubItems(Item item, CreativeTabs tab, List list) {
+        for (String skin : MaidSkins.getAll()) {
+            ItemStack stack = createStack(skin);
+            if (stack != null) {
+                list.add(stack);
+            }
+        }
+    }
+
+    /** One creative-tab garage kit for the given maid skin. */
+    public static ItemStack createStack(String skin) {
+        Block block = com.github.tartaricacid.touhoulittlemaid.block.ModBlocks.GARAGE_KIT;
+        if (block == null) {
+            return null;
+        }
+        ItemStack stack = new ItemStack(block);
+        NBTTagCompound entityInfo = new NBTTagCompound();
+        entityInfo.setString(MODEL_ID_TAG, skin);
+        NBTTagCompound tag = new NBTTagCompound();
+        tag.setTag(ENTITY_INFO, entityInfo);
+        stack.setTagCompound(tag);
+        return stack;
     }
 
     public static NBTTagCompound getMaidData(ItemStack stack) {

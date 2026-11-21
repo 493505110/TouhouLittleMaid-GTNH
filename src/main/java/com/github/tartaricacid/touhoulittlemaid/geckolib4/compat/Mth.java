@@ -1,6 +1,11 @@
-package net.minecraft.util;
+package com.github.tartaricacid.touhoulittlemaid.geckolib4.compat;
 
-/** 1.7.10 stand-in for the 1.20 Mth math helper. */
+import net.minecraft.util.MathHelper;
+
+/**
+ * PORT: 1.7.10 stand-in for the 1.20 {@code Mth} math helper. Kept out of
+ * {@code net.minecraft.*}; see {@link Direction}.
+ */
 public final class Mth {
 
     public static final float PI = (float) Math.PI;

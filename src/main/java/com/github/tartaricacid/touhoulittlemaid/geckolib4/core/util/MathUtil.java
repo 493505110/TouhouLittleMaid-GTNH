@@ -1,6 +1,6 @@
 package com.github.tartaricacid.touhoulittlemaid.geckolib4.core.util;
 
-import net.minecraft.util.Mth;
+import com.github.tartaricacid.touhoulittlemaid.geckolib4.compat.Mth;
 import org.joml.Vector3f;
 
 @SuppressWarnings("all")

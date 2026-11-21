@@ -1,6 +1,6 @@
 package com.github.tartaricacid.touhoulittlemaid.client.animation.gecko.molang.functions.physics;
 
-import net.minecraft.util.Mth;
+import com.github.tartaricacid.touhoulittlemaid.geckolib4.compat.Mth;
 
 /**
  * @author MicroCraft

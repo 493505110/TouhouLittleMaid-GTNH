@@ -1,6 +1,9 @@
-package net.minecraft.world.phys;
+package com.github.tartaricacid.touhoulittlemaid.geckolib4.compat;
 
-/** 1.7.10 stand-in for the 1.20 Vec3 used by the geometry parser. */
+/**
+ * PORT: 1.7.10 stand-in for the 1.20 {@code Vec3} used by the geometry parser.
+ * Kept out of {@code net.minecraft.*}; see {@link Direction}.
+ */
 public class Vec3 {
 
     public final double x;

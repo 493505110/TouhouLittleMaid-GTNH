@@ -1,5 +1,8 @@
 package com.github.tartaricacid.touhoulittlemaid.item;
 
+import java.util.List;
+
+import net.minecraft.block.Block;
 import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
@@ -9,6 +12,9 @@ import net.minecraftforge.oredict.ShapedOreRecipe;
 import net.minecraftforge.oredict.ShapelessOreRecipe;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
+import com.github.tartaricacid.touhoulittlemaid.block.ModBlocks;
+import com.github.tartaricacid.touhoulittlemaid.crafting.AltarRecipe;
+import com.github.tartaricacid.touhoulittlemaid.crafting.AltarRecipes;
 
 import cpw.mods.fml.common.registry.GameRegistry;
 
@@ -18,11 +24,72 @@ import cpw.mods.fml.common.registry.GameRegistry;
  */
 public final class ModItems {
 
+    /**
+     * PORT: upstream {@code InitCreativeTabs} registers three tabs — main,
+     * chair and garage kit. 1.7.10 shows them on the second creative tab page
+     * (indices 12-14), which is the same grouping upstream uses.
+     */
     public static final CreativeTabs TAB = new CreativeTabs(TouhouLittleMaid.MOD_ID) {
 
         @Override
         public Item getTabIconItem() {
             return HAKUREI_GOHEI;
+        }
+
+        @Override
+        public String getTranslatedTabLabel() {
+            return "item_group.touhou_little_maid.main";
+        }
+
+        @Override
+        @SuppressWarnings("unchecked")
+        public void displayAllReleventItems(List list) {
+            fillMainTab(list);
+        }
+    };
+
+    public static final CreativeTabs CHAIR_TAB = new CreativeTabs(TouhouLittleMaid.MOD_ID + ".chair") {
+
+        @Override
+        public Item getTabIconItem() {
+            return CHAIR;
+        }
+
+        @Override
+        public String getTranslatedTabLabel() {
+            return "item_group.touhou_little_maid.chair";
+        }
+
+        @Override
+        @SuppressWarnings("unchecked")
+        public void displayAllReleventItems(List list) {
+            if (CHAIR != null) {
+                CHAIR.getSubItems(CHAIR, this, list);
+            }
+        }
+    };
+
+    public static final CreativeTabs GARAGE_KIT_TAB = new CreativeTabs(TouhouLittleMaid.MOD_ID + ".garage_kit") {
+
+        @Override
+        public Item getTabIconItem() {
+            return Item.getItemFromBlock(ModBlocks.GARAGE_KIT);
+        }
+
+        @Override
+        public String getTranslatedTabLabel() {
+            return "item_group.touhou_little_maid.garage_kit";
+        }
+
+        @Override
+        @SuppressWarnings("unchecked")
+        public void displayAllReleventItems(List list) {
+            if (ModBlocks.GARAGE_KIT != null) {
+                Item garageKit = Item.getItemFromBlock(ModBlocks.GARAGE_KIT);
+                if (garageKit != null) {
+                    garageKit.getSubItems(garageKit, this, list);
+                }
+            }
         }
     };
 
@@ -448,6 +515,101 @@ public final class ModItems {
                 Items.clay_ball,
                 Items.clay_ball,
                 Items.clay_ball));
+    }
+
+    /**
+     * PORT: upstream {@code InitCreativeTabs.MAIN_TAB} fills the main tab
+     * explicitly, so the order is part of the UI. Entries with no 1.7.10
+     * counterpart (Patchouli guide book, enchanted books) are skipped; the
+     * entity placeholders are generated from the altar recipe list the same
+     * way upstream generates them from the recipe manager.
+     */
+    @SuppressWarnings("unchecked")
+    private static void fillMainTab(List list) {
+        addItem(list, MAID_SPAWN_EGG);
+        addItem(list, FAIRY_SPAWN_EGG);
+        addItem(list, HAKUREI_GOHEI);
+        addItem(list, SANAE_GOHEI);
+        addItem(list, POWER_POINT);
+        addItem(list, SMART_SLAB_EMPTY);
+        addItem(list, SMART_SLAB_INIT);
+        addItem(list, MAID_BACKPACK_SMALL);
+        addItem(list, MAID_BACKPACK_MIDDLE);
+        addItem(list, MAID_BACKPACK_BIG);
+        addItem(list, CRAFTING_TABLE_BACKPACK);
+        addItem(list, ENDER_CHEST_BACKPACK);
+        addItem(list, FURNACE_BACKPACK);
+        addItem(list, TANK_BACKPACK);
+        addItem(list, SUBSTITUTE_JIZO);
+        addItem(list, ULTRAMARINE_ORB_ELIXIR);
+        addItem(list, EXPLOSION_PROTECT_BAUBLE);
+        addItem(list, FIRE_PROTECT_BAUBLE);
+        addItem(list, PROJECTILE_PROTECT_BAUBLE);
+        addItem(list, MAGIC_PROTECT_BAUBLE);
+        addItem(list, FALL_PROTECT_BAUBLE);
+        addItem(list, DROWN_PROTECT_BAUBLE);
+        addItem(list, NIMBLE_FABRIC);
+        addItem(list, ITEM_MAGNET_BAUBLE);
+        addItem(list, MUTE_BAUBLE);
+        addItem(list, WIRELESS_IO);
+        addItem(list, TRUMPET);
+        addItem(list, RED_FOX_SCROLL);
+        addItem(list, WHITE_FOX_SCROLL);
+        addItem(list, SERVANT_BELL);
+        addItem(list, KAPPA_COMPASS);
+        addItem(list, EXTINGUISHER);
+        addBlock(list, ModBlocks.GOMOKU);
+        addBlock(list, ModBlocks.CCHESS);
+        addBlock(list, ModBlocks.WCHESS);
+        addItem(list, GOMOKU_BOARD_STATE);
+        addItem(list, CCHESS_BOARD_STATE);
+        addItem(list, WCHESS_BOARD_STATE);
+        addBlock(list, ModBlocks.KEYBOARD);
+        addBlock(list, ModBlocks.BOOKSHELF);
+        addBlock(list, ModBlocks.COMPUTER);
+        addItem(list, FAVORABILITY_TOOL_ADD);
+        addItem(list, FAVORABILITY_TOOL_REDUCE);
+        addItem(list, FAVORABILITY_TOOL_FULL);
+        addItem(list, CAMERA);
+        addItem(list, PHOTO);
+        addItem(list, FILM);
+        addItem(list, CHISEL);
+        addBlock(list, ModBlocks.MAID_BED);
+        addItem(list, PICNIC_BASKET);
+        addBlock(list, ModBlocks.MAID_BEACON);
+        addBlock(list, ModBlocks.SNACK_CABINET);
+        addBlock(list, ModBlocks.SHRINE);
+        addBlock(list, ModBlocks.MODEL_SWITCHER);
+        addItem(list, CHAIR_SHOW);
+        addItem(list, BROOM);
+        addBlock(list, ModBlocks.SCARECROW);
+        addItem(list, ENTITY_ID_COPY);
+        addItem(list, OWNER_CONVERSION_TOOL);
+        for (AltarRecipe recipe : AltarRecipes.getRecipes()) {
+            if (!recipe.isItemCraft() && ENTITY_PLACEHOLDER != null) {
+                ItemStack stack = new ItemStack(ENTITY_PLACEHOLDER);
+                ItemEntityPlaceholder.setRecipeId(stack, recipe.getId());
+                list.add(stack);
+            }
+        }
+    }
+
+    /**
+     * GTNH's creative tab code can call this before ModBlocks has registered
+     * (the item registry is filled first), so every lookup has to tolerate
+     * not-yet-assigned fields.
+     */
+    @SuppressWarnings("unchecked")
+    private static void addItem(List list, Item item) {
+        if (item != null) {
+            item.getSubItems(item, TAB, list);
+        }
+    }
+
+    private static void addBlock(List list, Block block) {
+        if (block != null) {
+            addItem(list, Item.getItemFromBlock(block));
+        }
     }
 
     /** Five wool blocks of the given metadata plus one upgrade item. */

@@ -2,7 +2,7 @@ package com.github.tartaricacid.touhoulittlemaid.geckolib4.core.molang.builtin.m
 
 import com.github.tartaricacid.touhoulittlemaid.molang.runtime.ExecutionContext;
 import com.github.tartaricacid.touhoulittlemaid.molang.runtime.Function;
-import net.minecraft.util.Mth;
+import com.github.tartaricacid.touhoulittlemaid.geckolib4.compat.Mth;
 
 public class Clamp implements Function {
     @Override

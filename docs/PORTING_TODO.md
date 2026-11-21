@@ -478,6 +478,25 @@
         方块名），物品本体与功能一致
       - 进度图标物品 ×8 已注册但仅作占位（1.7.10 无 Advancement 系统），
         不进入创造模式物品栏
+- [x] 创造模式物品栏页签（上游 `InitCreativeTabs`）：主体 / 坐垫 / 手办
+      - 三个页签依次注册（index 12–14，落在 1.7.10 创造栏第二页），
+        标题使用上游 `item_group.touhou_little_maid.*` 翻译键
+      - 主体页签由 `ModItems.fillMainTab` 按上游 `MAIN_TAB` 顺序手动填充；
+        无 1.7.10 对应的 Patchouli 手册与附魔书跳过；非物品祭坛配方
+        （`reborn_maid`、`spawn_lightning_bolt`）生成占位物品
+      - 坐垫页签列出 `maid_chair.json` 的全部椅子模型；手办页签列出
+        `MaidSkins` 的全部皮肤
+      - **降级**：1.7.10 界面仍是原版竖排页签，无法呈现上游 1.20 的顶部
+        横排分页；本次只对齐页签划分、标题、图标与物品顺序
+      - **1.7.10 注意**：`ItemBlock#getCreativeTab()` 返回的是方块页签，
+        `Item#setCreativeTab` 对 ItemBlock 无效——方块必须自己
+        `setCreativeTab`。手办页曾因 `BlockGarageKit` 未设置而整页为空
+- [x] 兼容 shim 包名修正：GeckoLib 4 的 `Direction`/`Mth`/`Vec3` 曾放在
+      `net.minecraft.*` 下。jar 打包后 FML/RFB 会把含 `net/minecraft/**`
+      类的 mod jar 当作 Minecraft 类提供者，加载真实 minecraft 类
+      （如 `BlockContainer`）时从 mod jar 查找失败（`Class bytes are
+      null`），preInit 直接标记 `UCE` 崩溃。现已移到
+      `geckolib4.compat`。**新代码禁止在 `net.minecraft.*` 下放置任何类**
 - [ ] `IBlockState` → metadata（已用于 `BlockJoy` 的朝向；其余方块待迁移）
 - [x] 多方块祭坛（`BlockAltar` + `TileEntityAltar` + `MultiBlockAltar`）
       - 御币右键红羊毛鸟居触发；上游 `structures/altar_*.nbt` 解析为

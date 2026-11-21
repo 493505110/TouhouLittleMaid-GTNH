@@ -1,7 +1,7 @@
 package com.github.tartaricacid.touhoulittlemaid.geckolib4.geo.render.built;
 
 
-import net.minecraft.core.Direction;
+import com.github.tartaricacid.touhoulittlemaid.geckolib4.compat.Direction;
 import org.joml.Vector3f;
 
 public class GeoQuad {

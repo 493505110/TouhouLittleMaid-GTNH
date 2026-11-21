@@ -41,7 +41,7 @@ public class ItemChair extends Item {
 
     public ItemChair() {
         setMaxStackSize(1);
-        setCreativeTab(ModItems.TAB);
+        setCreativeTab(ModItems.CHAIR_TAB);
         setUnlocalizedName("touhou_little_maid.chair");
         setTextureName(TouhouLittleMaid.MOD_ID + ":chair");
     }
