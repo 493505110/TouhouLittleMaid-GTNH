@@ -139,6 +139,9 @@ public class EntityMaid extends EntityTameable {
     private static final int CONFIG_PICK_TYPE_SHIFT = 6;
     private static final int CONFIG_SOUND_FREQ_SHIFT = 8;
 
+    /** 1.7.10 {@code EntityLookHelper} / 1.20 {@code LookControl} per-tick head turn. */
+    private static final float HEAD_LOOK_SPEED = 10.0F;
+
     /** Upstream {@code FavorabilityManager} level thresholds. */
     private static final int FAVORABILITY_LEVEL_1 = 64;
     private static final int FAVORABILITY_LEVEL_2 = 192;
@@ -156,6 +159,19 @@ public class EntityMaid extends EntityTameable {
     private int playerHurtSoundCooldown;
     /** Client-side mirror of the equipment slots, pushed by MaidEquipmentMessage. */
     private ItemStack[] lastSyncedEquipment;
+
+    /**
+     * PORT: upstream renders {@code yHeadRot}, which the 1.20 client keeps
+     * updating through its own look control. 1.7.10 ships the head yaw with
+     * {@code S19PacketEntityHeadLook}, but the tracker only sends a packet
+     * once the server value moved by 4/256 of a turn (~5.6 degrees), and the
+     * packet is applied as an immediate step. Easing toward that value at the
+     * 10-degrees-per-tick look speed keeps the head turning smoothly, the way
+     * the upstream client does.
+     */
+    private float clientHeadYawTarget;
+    /** Whether a head-look value has been recorded for the client. */
+    private boolean clientHeadYawTargetSet;
 
     /**
      * PORT: {@code EntityLiving.isAIEnabled()} returns false by default and
@@ -1041,7 +1057,35 @@ public class EntityMaid extends EntityTameable {
                 backpackTank.tick();
                 syncBackpackFluid();
             }
+        } else if (this.clientHeadYawTargetSet) {
+            this.rotationYawHead = approachRotation(this.rotationYawHead, this.clientHeadYawTarget, HEAD_LOOK_SPEED);
         }
+    }
+
+    /**
+     * PORT: the 1.20 client runs the look control itself and turns the head by
+     * 10 degrees per tick. 1.7.10 sends the head yaw only every ~5.6 degrees
+     * and applies it as a step, so remember the synced value as a target and
+     * let the local tick ease toward it instead of snapping.
+     */
+    @Override
+    public void setRotationYawHead(float rotation) {
+        if (this.worldObj != null && this.worldObj.isRemote) {
+            this.clientHeadYawTarget = rotation;
+            this.clientHeadYawTargetSet = true;
+            return;
+        }
+        super.setRotationYawHead(rotation);
+    }
+
+    private static float approachRotation(float current, float target, float maxStep) {
+        float delta = MathHelper.wrapAngleTo180_float(target - current);
+        if (delta > maxStep) {
+            delta = maxStep;
+        } else if (delta < -maxStep) {
+            delta = -maxStep;
+        }
+        return current + delta;
     }
 
     /**
