@@ -10,12 +10,16 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.util.SoundUtil;
 
 /**
- * PORT: upstream {@code TaskPickup}. Collects nearby dropped items into the
- * maid backpack.
+ * Legacy port-only task ID. Upstream pickup is a CORE behaviour, not a work mode.
  */
 public class TaskPickupItem implements IMaidTask {
 
     public static final String ID = "touhou_little_maid:pickup";
+
+    @Override
+    public boolean isHidden(EntityMaid maid) {
+        return true;
+    }
 
     @Override
     public ItemStack getIcon() {

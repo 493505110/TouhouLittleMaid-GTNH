@@ -123,6 +123,14 @@ public class CommonProxy {
             .registerModEntity(EntityTombstone.class, "tombstone", 7, TouhouLittleMaid.INSTANCE, 80, 20, false);
         EntityRegistry.registerModEntity(EntityBox.class, "box", 8, TouhouLittleMaid.INSTANCE, 64, 3, true);
         EntityRegistry.registerModEntity(EntityDanmaku.class, "danmaku", 9, TouhouLittleMaid.INSTANCE, 64, 1, true);
+        EntityRegistry.registerModEntity(
+            com.github.tartaricacid.touhoulittlemaid.entity.projectile.MaidFishingHook.class,
+            "fishing_hook",
+            10,
+            TouhouLittleMaid.INSTANCE,
+            64,
+            5,
+            false);
     }
 
     public void init(FMLInitializationEvent event) {}

@@ -755,8 +755,12 @@ public class EntityMaid extends EntityTameable {
      * DataWatcher so clients see the change without a custom packet.
      */
     public boolean setTask(String id) {
-        if (MaidTaskManager.get(id) == null) {
+        IMaidTask next = MaidTaskManager.get(id);
+        if (next == null || !next.isAvailable()) {
             return false;
+        }
+        if (id.equals(getTaskId())) {
+            return true;
         }
         this.dataWatcher.updateObject(DATA_TASK_ID, id);
         setupTaskAI();
@@ -787,7 +791,7 @@ public class EntityMaid extends EntityTameable {
     /** PORT: upstream {@code EntityMaid#getTask()}, falling back to idle. */
     public IMaidTask getTask() {
         IMaidTask task = MaidTaskManager.get(getTaskId());
-        return task == null ? MaidTaskManager.get(TaskIdle.ID) : task;
+        return task == null || !task.isAvailable() ? MaidTaskManager.get(TaskIdle.ID) : task;
     }
 
     /**
@@ -891,9 +895,8 @@ public class EntityMaid extends EntityTameable {
     public void readEntityFromNBT(NBTTagCompound tag) {
         super.readEntityFromNBT(tag);
         String saved = tag.getString(TASK_NBT);
-        if (!saved.isEmpty() && MaidTaskManager.get(saved) != null) {
-            this.dataWatcher.updateObject(DATA_TASK_ID, saved);
-        }
+        IMaidTask savedTask = MaidTaskManager.get(saved);
+        this.dataWatcher.updateObject(DATA_TASK_ID, savedTask != null && savedTask.isAvailable() ? saved : TaskIdle.ID);
         this.dataWatcher.updateObject(DATA_FLAGS, tag.getByte(FLAGS_NBT));
         String skin = tag.getString(SKIN_NBT);
         if (!skin.isEmpty()) {

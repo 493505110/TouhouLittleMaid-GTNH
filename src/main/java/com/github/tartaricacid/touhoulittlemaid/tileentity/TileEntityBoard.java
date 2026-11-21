@@ -7,8 +7,10 @@ import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.MathHelper;
 import net.minecraft.util.Vec3;
 
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidActivity;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.task.TaskBoardGames;
 
 public abstract class TileEntityBoard extends TileEntity {
 
@@ -75,6 +77,36 @@ public abstract class TileEntityBoard extends TileEntity {
         if (nearest == null) {
             return;
         }
+        trySeatMaid(nearest);
+    }
+
+    public Vec3 getMaidSeatPosition() {
+        int dx = facing == 1 ? -2 : facing == 3 ? 2 : 0;
+        int dz = facing == 0 ? -2 : facing == 2 ? 2 : 0;
+        return Vec3.createVectorHelper(xCoord + dx + 0.5D, yCoord, zCoord + dz + 0.5D);
+    }
+
+    public boolean trySeatMaid(EntityMaid maid) {
+        Vec3 position = getMaidSeatPosition();
+        int seatX = MathHelper.floor_double(position.xCoord);
+        int seatZ = MathHelper.floor_double(position.zCoord);
+        AxisAlignedBB room = AxisAlignedBB.getBoundingBox(seatX, yCoord, seatZ, seatX + 1, yCoord + 2, seatZ + 1);
+        if (worldObj.isRemote || !maid.isEntityAlive()
+            || !maid.isTamed()
+            || maid.isSitting()
+            || maid.ridingEntity != null
+            || !TaskBoardGames.ID.equals(maid.getTaskId())
+            || maid.getBrain()
+                .getActivity() != MaidActivity.WORK
+            || !maid.isWithinHomeDistance(seatX, yCoord, seatZ)
+            || maid.getDistanceSq(position.xCoord, position.yCoord, position.zCoord) > 9.0D
+            || EntitySit.hasSeat(worldObj, xCoord, yCoord, zCoord, EntitySit.BOARD_GAME)
+            || !worldObj.blockExists(seatX, yCoord, seatZ)
+            || !worldObj.isAirBlock(seatX, yCoord, seatZ)
+            || !worldObj.isAirBlock(seatX, yCoord + 1, seatZ)
+            || !worldObj.checkNoEntityCollision(room, maid)) {
+            return false;
+        }
         EntitySit seat = new EntitySit(
             worldObj,
             seatX + 0.5D,
@@ -86,9 +118,11 @@ public abstract class TileEntityBoard extends TileEntity {
             zCoord);
         seat.rotationYaw = -facing * 90.0F;
         if (worldObj.spawnEntityInWorld(seat)) {
-            nearest.getNavigator()
+            maid.getNavigator()
                 .clearPathEntity();
-            nearest.mountEntity(seat);
+            maid.mountEntity(seat);
+            return true;
         }
+        return false;
     }
 }

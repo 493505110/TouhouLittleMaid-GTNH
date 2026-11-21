@@ -100,6 +100,9 @@ public class EntitySit extends Entity {
             return;
         }
         if (BOARD_GAME.equals(getJoyType()) && (maidSeatTicks++ > 6000 || maid.hurtTime > 0
+            || !com.github.tartaricacid.touhoulittlemaid.task.TaskBoardGames.ID.equals(maid.getTaskId())
+            || maid.getBrain()
+                .getActivity() != MaidActivity.WORK
             || !(worldObj.getTileEntity(
                 associatedX,
                 associatedY,

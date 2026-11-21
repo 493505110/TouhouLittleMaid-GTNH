@@ -20,6 +20,16 @@ public interface IMaidTask {
     /** Stable id, e.g. {@code touhou_little_maid:idle}. */
     String getId();
 
+    /** Whether this runtime has an implementation of the task, including its required content. */
+    default boolean isAvailable() {
+        return true;
+    }
+
+    /** PORT: upstream isHidden only controls the switcher; it does not invalidate a saved task. */
+    default boolean isHidden(EntityMaid maid) {
+        return !isAvailable();
+    }
+
     /**
      * PORT: upstream {@code IMaidTask#getIcon()}. The task switcher draws this
      * item next to the task name, so each task mirrors the upstream icon.

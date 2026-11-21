@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 
 import com.github.tartaricacid.touhoulittlemaid.api.task.IMaidTask;
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 
 /**
  * 1.7.10 task registry. Upstream uses a Forge registry; a simple ordered map
@@ -26,7 +27,13 @@ public final class MaidTaskManager {
     }
 
     public static Iterable<String> ids() {
-        return TASKS.keySet();
+        List<String> ids = new ArrayList<>();
+        for (IMaidTask task : TASKS.values()) {
+            if (task.isAvailable()) {
+                ids.add(task.getId());
+            }
+        }
+        return ids;
     }
 
     /** Registration-ordered task list, used by the task switcher. */
@@ -34,9 +41,23 @@ public final class MaidTaskManager {
         return new ArrayList<>(TASKS.values());
     }
 
+    /** PORT: upstream TaskManager#getNotHiddenTaskList. */
+    public static List<IMaidTask> getNotHiddenTaskList(EntityMaid maid) {
+        List<IMaidTask> tasks = new ArrayList<>();
+        for (IMaidTask task : TASKS.values()) {
+            if (task.isAvailable() && !task.isHidden(maid)) {
+                tasks.add(task);
+            }
+        }
+        return tasks;
+    }
+
     /** Next task id in registration order, wrapping around. */
     public static String next(String current) {
-        List<String> ids = new ArrayList<>(TASKS.keySet());
+        List<String> ids = new ArrayList<>();
+        for (String id : ids()) {
+            ids.add(id);
+        }
         if (ids.isEmpty()) {
             return current;
         }

@@ -19,8 +19,9 @@
 - LLM 聊天 / TTS / STT / 语音服务
 - 棋类小游戏（将棋、五子棋、象棋）
 - 弹幕 / 符卡自定义脚本
-- 与 JEI/REI/EMI、Create、TConstruct、Sophisticated Backpacks、KubeJS、
+- 与 JEI/REI/EMI、Create、Sophisticated Backpacks、KubeJS、
   Curios、Jade、TOP、Patchouli 的兼容层（GTNH 无对应模组）
+- 上游新版 TConstruct 兼容层（GTNH 有 1.7.10 匠魂，但 API 不兼容，需单独适配）
 - 上游的 25 个 Mixin（目标类在 1.7.10 不存在，按需重写而非照搬）
 
 ## 里程碑与验收标准

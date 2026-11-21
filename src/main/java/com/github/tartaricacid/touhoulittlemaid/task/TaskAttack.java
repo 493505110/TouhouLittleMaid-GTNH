@@ -35,4 +35,9 @@ public class TaskAttack implements IMaidTask {
     public EntityAIBase createTask(EntityMaid maid) {
         return new EntityAIMaidAttack(maid);
     }
+
+    @Override
+    public boolean enablePanic(EntityMaid maid) {
+        return false;
+    }
 }

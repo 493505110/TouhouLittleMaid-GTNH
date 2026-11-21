@@ -110,6 +110,9 @@ public class ClientProxy extends CommonProxy {
         RenderingRegistry.registerEntityRenderingHandler(EntityBroom.class, new RenderEntityBroom());
         RenderingRegistry.registerEntityRenderingHandler(EntityBox.class, new RenderEntityBox());
         RenderingRegistry.registerEntityRenderingHandler(EntityDanmaku.class, new RenderDanmaku());
+        RenderingRegistry.registerEntityRenderingHandler(
+            com.github.tartaricacid.touhoulittlemaid.entity.projectile.MaidFishingHook.class,
+            new com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.MaidFishingHookRenderer());
         RenderingRegistry.registerEntityRenderingHandler(EntityFairy.class, new RenderEntityFairy());
         RenderingRegistry.registerEntityRenderingHandler(EntityTombstone.class, new RenderEntityTombstone());
         RenderingRegistry.registerEntityRenderingHandler(EntityPowerPoint.class, new RenderEntityPowerPoint());

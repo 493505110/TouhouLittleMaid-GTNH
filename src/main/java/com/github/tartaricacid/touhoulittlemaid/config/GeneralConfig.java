@@ -28,6 +28,8 @@ public final class GeneralConfig {
     public static int maidWorkRange = 12;
     public static int maidIdleRange = 6;
     public static int maidSleepRange = 6;
+    public static int bowRange = 48;
+    public static int feedAnimalMaxNumber = 50;
     public static final Set<String> snackCabinetFullBlocks = new HashSet<>();
     public static final Set<String> snackCabinetHalfBlocks = new HashSet<>();
     public static int fairySpawnWeight = 70;
@@ -68,6 +70,14 @@ public final class GeneralConfig {
         maidWorkRange = configuration.getInt("maidWorkRange", CATEGORY_GENERAL, 12, 3, 64, "Home work radius");
         maidIdleRange = configuration.getInt("maidIdleRange", CATEGORY_GENERAL, 6, 3, 32, "Home leisure radius");
         maidSleepRange = configuration.getInt("maidSleepRange", CATEGORY_GENERAL, 6, 3, 32, "Home rest radius");
+        bowRange = configuration.getInt("bowRange", CATEGORY_GENERAL, 48, 8, 192, "Maid bow attack range");
+        feedAnimalMaxNumber = configuration.getInt(
+            "feedAnimalMaxNumber",
+            CATEGORY_GENERAL,
+            50,
+            6,
+            65536,
+            "Animal population limit for feeding; armed maids cull adults near this limit");
         java.util.Collections.addAll(
             snackCabinetFullBlocks,
             configuration.getStringList(

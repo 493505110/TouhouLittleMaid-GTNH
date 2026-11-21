@@ -19,6 +19,32 @@
 
 ## 任务系统
 
+- [x] P3 / P4 工作模式对齐（2026-11-22）：按上游 `entity/task/TaskManager` 的顺序注册，
+      补齐弓兵、清雪、繁殖动物、钓鱼和游戏；拾取仍为 CORE 行为，旧 `pickup` ID 保留兼容，
+      从切换列表隐藏。`IMaidTask#isHidden` 只控制显示，新增 `isAvailable` 控制运行时是否有实现，
+      客户端列表过滤不可用模式，服务端切换拒绝不可用模式，相关旧 NBT 回退到 idle。
+      弓箭使用 1.7.10 `EntityArrow`，消耗箭和耐久，保留力量 / 冲击 / 火矢 / 无限；
+      `bowRange` 默认 48。清雪主手持 `ItemSpade` 才产出雪球并消耗耐久，空手仅清除。
+      繁殖使用 `EntityAnimal#isBreedingItem` / `func_146082_f`，数量上限默认 50；
+      接近上限时持攻击属性物品会清理可繁殖的成年动物，移植额外排除驯服类宠物以免误杀。
+      游戏模式通过已加载 `TileEntityBoard` 替代 POI，寻路到棋盘空位后落座，切换模式或离开
+      WORK 日程后离座。原有右键棋盘邀请同样要求游戏模式和 WORK 日程。
+      钓鱼寻找椅子 / 船上的工作点，主手鱼竿在附近水面生成钓钩，收杆消耗耐久并产生物品和经验；
+      1.20 LootTable 改用 Forge `FishingHooks`，保留其他 1.7.10 模组加入的鱼获；
+      等待 / 接近 / 咬钩为简化状态机，支持饵钓、海之眷顾、雨天和遮天影响，不含 1.20 开阔水域判定。
+      钓钩不存档，模式 / 日程 / 主手鱼竿变化、离座或失去水面后清理；渲染复用原版粒子图集和 GL11 鱼线。
+      验证：完整构建通过；Java 25 精简开发客户端真实 world tick 覆盖 18 个可见模式顺序、
+      不可用任务拒绝 / NBT 回退、旧 pickup 存档兼容，以及新增五种模式的实际行为和离座清理。
+      本地日志 `_work/task-smoke/run4.log` 输出 `TASK_SMOKE_PASS ALL CHECKS`；
+      复跑方式及整包验收边界见 `docs/TESTING.md` 的工作模式回归章节。
+- [ ] P3 条件隐藏的模式：弩、三叉戟、采蜜目前 `isAvailable=false`，需实际 AI / 内容适配后再开放，
+      不因探测到同名物品而直接启用。核对本机 `GT_New_Horizons_2.9.0_Java_17-26.zip`（242 个 jar）：
+      匠魂 `TConstruct-1.14.123-GTNH` 和 `adventurebackpack-1.4.28-GTNH` 都有弩，
+      但射击接口依赖 `EntityPlayer`，不能直接给女仆套用原版弩 AI；242 个 jar 的类名和中英文语言资源
+      未发现三叉戟。`etfuturum-2.6.65-GTNH` 有原版式蜂箱 / 蜂巢，但整包 `enableBees=false`，
+      `enableHoney=true` 仅启用蜂蜜物品 / 方块；Forestry 4.11.40 养蜂是另一套系统，
+      不能把“有 Forestry”视为上游采蜜机制可用。
+
 - [x] P1 骨架：`api/task/IMaidTask`（1.7.10 返回 `EntityAIBase` 而非
       Brain behavior）、`task/MaidTaskManager`、idle / follow 两个任务、
       任务 id 存 NBT（`MaidTask`）

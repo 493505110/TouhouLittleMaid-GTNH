@@ -86,7 +86,7 @@ public abstract class AbstractMaidContainerGui extends GuiContainer {
     protected AbstractMaidContainerGui(Container container, EntityMaid maid) {
         super(container);
         this.maid = maid;
-        this.notHiddenTasks = MaidTaskManager.getTaskList();
+        this.notHiddenTasks = MaidTaskManager.getNotHiddenTaskList(maid);
         this.xSize = 256;
         this.ySize = 256;
     }

@@ -218,3 +218,32 @@ $env:GRADLE_USER_HOME = Join-Path (Get-Location) '_work/altar-gradle-home'
 陷入地板并触发原版脱困位移；磁铁每 60 tick 执行一次，断言前需等待完整周期。
 复跑普通 `build` 前清除 `build/classes/java/test` 和 `build/tmp/downgradeTestClasses/test`
 中的 `PickupSmoke*.class`，避免临时模组被当作没有测试方法的测试集。
+
+## 10. 2026-11-22 工作模式回归（P3 / P4）
+
+精简开发客户端使用 Java 25、lwjgl3ify 3.0.42、Angelica 2.2.43。
+本地冒烟类与 init 脚本位于 `_work/task-smoke/`，不提交、不打入发布 jar。
+
+- 检查 18 个可见模式按上游顺序排列；弩、三叉戟、采蜜不可选，服务端拒绝切换，
+  对应存档任务回退待机；旧 `pickup` ID 仍能从 NBT 恢复。
+- 真实 world tick：持铲清除雪层产出对应雪球并消耗耐久，空手仅清除；
+  弓箭命中僵尸并消耗弹药和耐久，无限附魔保留箭。
+- 繁殖动物消耗小麦并进入求偶状态；持武器且数量达到阈值时攻击成年牲畜。
+- 游戏模式自行寻路到棋盘并落座，切换模式后离座。
+- 钓鱼模式找到水边椅子并抛钩，等待真实收获周期，检查收杆耐久消耗；
+  切换待机后钓钩和工作座位均释放。
+
+完整构建及客户端冒烟均通过。客户端日志 `_work/task-smoke/run4.log` 包含
+`TASK_SMOKE_PASS ALL CHECKS` 与 `TASK_SMOKE_COMPLETE`，正常保存并退出。
+这次验证不代替完整 GTNH 242 模组整包或双客户端联机验收。
+
+复跑（init 脚本会复制运行时类目录，避免并行构建改写正在加载的类）：
+
+```powershell
+.\gradlew.bat spotlessApply build --offline --no-problems-report
+.\gradlew.bat -I _work/task-smoke/init.gradle runClient --offline --no-problems-report --no-configuration-cache
+```
+
+临时冒烟借用 test 输出；普通构建前仅清除 `build/classes/java/test` 和
+`build/tmp/downgradeTestClasses/test` 下本轮生成的 `TaskSmoke*.class`，
+避免 Gradle 将其误判为没有测试方法的测试集。
