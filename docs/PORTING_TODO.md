@@ -26,6 +26,24 @@
 - [x] 喂食任务 `touhou_little_maid:feed_owner`：主人饥饿时走到身边，
       消耗背包食物（自动冒烟：饥饿 6→16，面包 2→0）
 - [ ] P3 任务：耕作
+- [x] home/pick/ride 状态按钮渲染：上游
+      `StateSwitchingButton.initTextureValues(u, v, pressedUOffset,
+      hoverVOffset, tex)` 是按下态偏移 U（+21）、悬停态偏移 V（+21）。
+      移植曾把按下态写成 V 偏移，导致 home/pick/ride 启用后仍显示灰色
+      未启用帧；已按上游改回（home 启用显示彩色房子）。
+- [x] 跟随对齐上游：上游没有 `follow_owner` 任务，
+      `MaidFollowOwnerTask` 常驻在 `Activity.CORE`（优先级 3），任务只属于
+      IDLE/WORK/REST activity。移植已删除 `TaskFollowOwner`，默认任务改为
+      `TaskIdle`，跟随 AI 常驻优先级 3、任务 AI 优先级 4；旧存档里的
+      `follow_owner` 回退为 idle。
+- [x] home 模式与跟随：常驻 `EntityAIMaidFollowOwner` 的
+      `shouldExecute`/`continueExecuting` 都检查 `isHomeMode()`，
+      跟随途中打开 home 会立即停止。
+- [ ] home 模式的“家”语义未移植：上游 `handleHome` 开启时校验日程点
+      （维度 / 32 格距离）并 `SchedulePos.setHomeModeEnable` 记录家位置、
+      按 `restrictTo` 限制活动范围，关闭时恢复 `MAID_NON_HOME_RANGE`。
+      移植目前只有 `FLAG_HOME` 布尔（仅抑制跟随），女仆仍可能被
+      `EntityAIWander` 带到离家较远处。
 
 发现（P3）：
 

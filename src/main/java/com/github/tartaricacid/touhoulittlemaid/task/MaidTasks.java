@@ -7,7 +7,6 @@ public final class MaidTasks {
 
     public static void register() {
         MaidTaskManager.register(new TaskIdle());
-        MaidTaskManager.register(new TaskFollowOwner());
         MaidTaskManager.register(new TaskPickupItem());
         MaidTaskManager.register(new TaskTorch());
         MaidTaskManager.register(new TaskAttack());

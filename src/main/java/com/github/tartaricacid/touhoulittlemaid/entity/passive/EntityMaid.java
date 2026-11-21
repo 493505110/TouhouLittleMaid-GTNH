@@ -32,8 +32,7 @@ import com.github.tartaricacid.touhoulittlemaid.model.MaidSoundPacks;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidEquipmentMessage;
 import com.github.tartaricacid.touhoulittlemaid.proxy.CommonProxy;
 import com.github.tartaricacid.touhoulittlemaid.task.MaidTaskManager;
-import com.github.tartaricacid.touhoulittlemaid.task.TaskFollowOwner;
-
+import com.github.tartaricacid.touhoulittlemaid.task.TaskIdle;
 
 /**
  * Minimal maid entity for milestone P1.
@@ -116,7 +115,7 @@ public class EntityMaid extends EntityTameable {
     @Override
     protected void entityInit() {
         super.entityInit();
-        this.dataWatcher.addObject(DATA_TASK_ID, TaskFollowOwner.ID);
+        this.dataWatcher.addObject(DATA_TASK_ID, TaskIdle.ID);
         // Upstream defaults: pickup and riding enabled, home mode off.
         this.dataWatcher.addObject(DATA_FLAGS, (byte) (FLAG_PICKUP | FLAG_RIDEABLE));
         this.dataWatcher.addObject(DATA_SKIN, MaidSkins.DEFAULT);
@@ -388,13 +387,15 @@ public class EntityMaid extends EntityTameable {
         }
         IMaidTask task = MaidTaskManager.get(getTaskId());
         if (task == null) {
-            task = MaidTaskManager.get(TaskFollowOwner.ID);
+            task = MaidTaskManager.get(TaskIdle.ID);
         }
         if (task != null) {
             this.taskAI = task.createTask(this);
         }
         if (this.taskAI != null) {
-            this.tasks.addTask(3, this.taskAI);
+            // Priority 4: the always-on follow AI (priority 3, upstream
+            // Activity.CORE) takes precedence while it has a target.
+            this.tasks.addTask(4, this.taskAI);
         }
     }
 
@@ -624,6 +625,11 @@ public class EntityMaid extends EntityTameable {
         // flag is write-only, it blocks follow through EntityAITasks.canUse,
         // and it cannot be toggled back off deterministically.
         tasks.addTask(2, new EntityAIMaidSit(this));
+        // PORT: upstream registers MaidFollowOwnerTask in Activity.CORE, where
+        // it runs alongside the task activity and is only suppressed by home
+        // mode / sitting. Keep it always on instead of modelling follow as a
+        // selectable task.
+        tasks.addTask(3, new EntityAIMaidFollowOwner(this));
         setupTaskAI();
         tasks.addTask(6, new EntityAIWander(this, 1.0D));
         tasks.addTask(7, new EntityAIWatchClosest(this, EntityPlayer.class, 8.0F));

@@ -59,7 +59,7 @@ public class EntityAIMaidFollowOwner extends EntityAIBase {
         }
         this.owner = candidate;
         this.hasPathTarget = false;
-        TouhouLittleMaid.LOGGER.info(
+        TouhouLittleMaid.LOGGER.debug(
             "maid {} starts following owner at {} blocks",
             maid.getEntityId(),
             String.format("%.2f", Math.sqrt(maid.getDistanceSqToEntity(candidate))));
@@ -73,7 +73,11 @@ public class EntityAIMaidFollowOwner extends EntityAIBase {
 
     @Override
     public boolean continueExecuting() {
+        // Home mode can be toggled from the GUI while following is already
+        // running; continueExecuting has to see it too, otherwise the maid
+        // keeps chasing the owner until it reaches STOP_DISTANCE.
         return this.owner != null && !maid.isSitting()
+            && !maid.isHomeMode()
             && this.owner.isEntityAlive()
             && this.owner.dimension == maid.dimension
             && maid.getDistanceSqToEntity(this.owner) > STOP_DISTANCE * STOP_DISTANCE;

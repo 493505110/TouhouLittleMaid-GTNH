@@ -17,7 +17,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
  */
 public interface IMaidTask {
 
-    /** Stable id, e.g. {@code touhou_little_maid:follow_owner}. */
+    /** Stable id, e.g. {@code touhou_little_maid:idle}. */
     String getId();
 
     /**

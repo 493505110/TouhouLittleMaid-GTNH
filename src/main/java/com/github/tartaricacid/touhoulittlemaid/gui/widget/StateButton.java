@@ -14,7 +14,9 @@ import cpw.mods.fml.relauncher.SideOnly;
 
 /**
  * PORT: upstream {@code StateSwitchingButton}. The widget is 20x20 but the
- * texture cell is 21x21; the triggered state is the row below.
+ * texture cell is 21x21. Upstream {@code initTextureValues(u, v,
+ * pressedUOffset, hoverVOffset, tex)} shifts U when triggered and V when
+ * hovered — never the other way round.
  */
 @SideOnly(Side.CLIENT)
 public class StateButton extends GuiButton implements ITooltipButton {
@@ -58,7 +60,16 @@ public class StateButton extends GuiButton implements ITooltipButton {
         mc.getTextureManager()
             .bindTexture(this.texture);
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-        drawTexturedModalRect(this.xPosition, this.yPosition, this.u, this.v + (this.stateTriggered ? 21 : 0), 21, 21);
+        // Triggered -> pressedUOffset (+21), hovered -> hoverVOffset (+21).
+        int textureU = this.u + (this.stateTriggered ? 21 : 0);
+        int textureV = this.v + (isMouseOver(mouseX, mouseY) ? 21 : 0);
+        drawTexturedModalRect(this.xPosition, this.yPosition, textureU, textureV, 21, 21);
+    }
+
+    private boolean isMouseOver(int mouseX, int mouseY) {
+        return mouseX >= this.xPosition && mouseY >= this.yPosition
+            && mouseX < this.xPosition + 21
+            && mouseY < this.yPosition + 21;
     }
 
     @Override
