@@ -241,6 +241,14 @@
         与 `rotationYawHead`（头）代替上游的 `yBodyRot`/`yHeadRot`。
       - **降级**：未移植上游 `shouldRiderSit` 的载具分支（1.7.10 的
         `EntitySit` 每 tick 把女仆 `rotationYawHead` 固定为座位朝向）。
+      - **降级**：1.7.10 客户端不跑 AI（`EntityLivingBase.isClientWorld()`
+        在服务端才为 true），头部朝向只靠 `S19PacketEntityHeadLook` 同步；
+        `EntityTrackerEntry` 仅在服务端值变化 ≥ 4/256 圈（约 5.6°）时发包，
+        且客户端直接赋值，转头呈阶梯状。`EntityMaid#setRotationYawHead`
+        在客户端改为记录目标，`onLivingUpdate` 按 `EntityLookHelper` /
+        `LookControl` 的 10°/tick 逐 tick 逼近，渲染端再用
+        `prevRotationYawHead` 插值，与上游客户端自跑 look control 的
+        平滑度一致。
       - 冒烟（客户端强制渲染一帧后读骨骼）：相对 yaw 180° → 头部
         85°（clamp 生效）；pitch -40°（抬头）→ 头部 X +40°，pitch +40°
         （低头）→ 头部 X -40°，与上游公式一致。手动冒烟：女仆面朝南、
