@@ -52,8 +52,19 @@
       Farmer's Delight、Inventory Profiles Next、Ponder）
 - [ ] 25 个上游 Mixin：确认目标类，在 1.7.10 是否仍需 mixin；不需要则删除
 - [ ] 上游两个 `.js`（datagen/资源）处理
-- [ ] 445 个 ogg 转换为 1.7.10 `sounds.json` + 字符串音效注册
-      （已接入 hurt/death/tamed/idle 各 1–2 个样本；完整语音包/随机语音待做）
+- [x] 445 个 ogg 转换为 1.7.10 `sounds.json` + 字符串音效注册
+      （两个内置语音包共 435 个 ogg 已入包，生成 57 个
+      `maid.<pack>.<category>.<event>` 事件、2111 个变体；上游
+      `reuseSounds` 回退已实现；生成脚本 `scripts/gen-sounds-json.py`。
+      剩余 10 个 block/entity/item/ui ogg 随对应功能接入）
+- [x] 语音包运行时切换：`DATA_SOUND_PACK` DataWatcher 同步 + NBT、`MaidSoundPackMessage`
+      服务端校验、`GuiMaidSound` 选择与试听
+- [x] 声音频率生效：服务端 `EntityMaid.playSound` 按单女仆 `soundFrequency`
+      × 全局 `globalMaidSoundFrequency` 概率丢弃
+- [x] `SoundUtil` 环境/战斗音效：morning/night/rain/snow/cold/hot/find_target
+      （空语音包事件按 `EMPTY_FALLBACKS` 回退，避免 1.7.10 未注册名刷日志）
+- [ ] 尚未接线的声音：`ai.item_get`（拾取）、`ai.game_win` / `ai.game_lost`
+      （小游戏）、`other.credit`（语音包说明）、`MaidPlaySoundEvent` 扩展 API
 - [ ] 848 个 json：blockstates / item models / loot / recipes / tags 分类转换
 
 ## 实体 / AI

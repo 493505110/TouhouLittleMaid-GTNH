@@ -7,6 +7,7 @@ import net.minecraft.item.ItemStack;
 import com.github.tartaricacid.touhoulittlemaid.api.task.IMaidTask;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidAttack;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.util.SoundUtil;
 
 /**
  * PORT: upstream {@code TaskAttack}.
@@ -23,6 +24,11 @@ public class TaskAttack implements IMaidTask {
     @Override
     public String getId() {
         return ID;
+    }
+
+    @Override
+    public String getAmbientSound(EntityMaid maid) {
+        return SoundUtil.attackSound(maid, "mode.attack", 0.5F);
     }
 
     @Override

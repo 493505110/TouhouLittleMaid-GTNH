@@ -7,6 +7,7 @@ import net.minecraft.item.ItemStack;
 import com.github.tartaricacid.touhoulittlemaid.api.task.IMaidTask;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidFollowOwner;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.util.SoundUtil;
 
 /**
  * PORT: upstream {@code MaidFollowOwnerTask} lives on the Brain; the 1.7.10
@@ -24,6 +25,11 @@ public class TaskFollowOwner implements IMaidTask {
     @Override
     public String getId() {
         return ID;
+    }
+
+    @Override
+    public String getAmbientSound(EntityMaid maid) {
+        return SoundUtil.environmentSound(maid, "mode.idle", 0.5F);
     }
 
     @Override

@@ -6,6 +6,7 @@ import net.minecraft.item.ItemStack;
 
 import com.github.tartaricacid.touhoulittlemaid.api.task.IMaidTask;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.util.SoundUtil;
 
 /**
  * PORT: upstream {@code TaskIdle}. The 1.7.10 version contributes no AI; the
@@ -23,6 +24,11 @@ public class TaskIdle implements IMaidTask {
     @Override
     public String getId() {
         return ID;
+    }
+
+    @Override
+    public String getAmbientSound(EntityMaid maid) {
+        return SoundUtil.environmentSound(maid, "mode.idle", 0.5F);
     }
 
     @Override

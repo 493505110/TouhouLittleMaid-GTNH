@@ -11,6 +11,8 @@ import com.github.tartaricacid.touhoulittlemaid.network.MaidConfigMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidConfigMessageHandler;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidSkinMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidSkinMessageHandler;
+import com.github.tartaricacid.touhoulittlemaid.network.MaidSoundPackMessage;
+import com.github.tartaricacid.touhoulittlemaid.network.MaidSoundPackMessageHandler;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidTaskMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidTaskMessageHandler;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidToggleTabMessage;
@@ -44,6 +46,7 @@ public class CommonProxy {
         NETWORK.registerMessage(MaidConfigMessageHandler.class, MaidConfigMessage.class, 1, Side.SERVER);
         NETWORK.registerMessage(MaidToggleTabMessageHandler.class, MaidToggleTabMessage.class, 2, Side.SERVER);
         NETWORK.registerMessage(MaidSkinMessageHandler.class, MaidSkinMessage.class, 3, Side.SERVER);
+        NETWORK.registerMessage(MaidSoundPackMessageHandler.class, MaidSoundPackMessage.class, 4, Side.SERVER);
         NetworkRegistry.INSTANCE.registerGuiHandler(TouhouLittleMaid.INSTANCE, new MaidGuiHandler());
         TouhouLittleMaid.LOGGER.info("Touhou Little Maid {} (GTNH 1.7.10 port) preInit", Tags.VERSION);
     }

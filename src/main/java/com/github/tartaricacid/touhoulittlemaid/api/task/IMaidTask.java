@@ -40,6 +40,16 @@ public interface IMaidTask {
     }
 
     /**
+     * PORT: upstream {@code IMaidTask#getAmbientSound}. 1.7.10 mod sounds are
+     * string names, so the task returns a voice event path
+     * ({@code "<category>.<event>"}) that {@code EntityMaid} resolves against
+     * the maid's selected voice pack. {@code null} keeps the default idle voice.
+     */
+    default String getAmbientSound(EntityMaid maid) {
+        return null;
+    }
+
+    /**
      * Task instance for this maid. Called again whenever the task changes or
      * the entity is loaded from NBT, so implementations must create a fresh AI.
      */
