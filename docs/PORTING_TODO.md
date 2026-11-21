@@ -503,9 +503,17 @@
       - TESR 用 `statue_base` bedrock 模型 + 静态 winefox 模型
         （皮肤取自 `MaidInfo.MaidSkin`）
       - 小手办（TINY）下方是火时随机 tick 烘焙为 `garage_kit`；手办渲染
-        沿用 `statue_base` + 女仆模型（0.5 缩放）
+        沿用 `statue_base` + 女仆模型（底座贴地、女仆站在底座上，整体
+        缩放 0.5，总高约 1 格）
+      - 手办物品没有 2D 图标（上游用 `BlockEntityWithoutLevelRenderer`），
+        1.7.10 用 `IItemRenderer`（`GarageKitItemRenderer`）复用 TESR 的
+        底座 + 女仆模型，覆盖物品栏、手持与掉落物
+      - `textures/blocks/statue.png` 原先是从 `statue_base.png` 复制来的
+        256×256 bedrock 贴图，导致方块图标显示整张大理石纹；已裁成
+        16×16 的方块/粒子图标
       - **降级**：雕像/手办的实体渲染改为静态模型（无动画、无 YSM）；
-        手办物品栏 3D 预览未做（用方块图标）；刷怪蛋改手办实体未移植
+        手办物品用 Forge 标准方块视角，未复制上游的 GUI display 角度；
+        刷怪蛋改手办实体未移植
 - [x] `wireless_io`（隙间）
       - 物品保存 IO 模式、黑白名单、9 槽过滤列表与绑定坐标；右击任意
         `IInventory` 方块绑定（1.7.10 无 `IChestType`/`ChestManager`），

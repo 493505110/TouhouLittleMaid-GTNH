@@ -14,6 +14,7 @@ import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.RenderEnt
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.RenderEntityThrowPowerPoint;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.RenderEntityTombstone;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.RenderMaid;
+import com.github.tartaricacid.touhoulittlemaid.client.renderer.item.GarageKitItemRenderer;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.item.GeoBlockItemRenderer;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.tileentity.BlockJoyRenderer;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.tileentity.TileEntityAltarRenderer;
@@ -102,6 +103,11 @@ public class ClientProxy extends CommonProxy {
         registerBlockItemIcon(ModBlocks.MAID_BEACON, "maid_beacon");
         registerBlockItemIcon(ModBlocks.SCARECROW, "scarecrow");
         registerBlockItemIcon(ModBlocks.PICNIC_MAT, "picnic_basket");
+        // PORT: upstream TileEntityItemStackGarageKitRenderer; the garage kit
+        // has no 2D icon, so the item is drawn from the same bedrock models
+        // as the block TESR.
+        MinecraftForgeClient
+            .registerItemRenderer(Item.getItemFromBlock(ModBlocks.GARAGE_KIT), new GarageKitItemRenderer());
     }
 
     private static void registerBlockItemIcon(net.minecraft.block.Block block, String name) {
