@@ -65,6 +65,7 @@ public class CommonProxy {
             .register(new com.github.tartaricacid.touhoulittlemaid.network.ServerTasks());
         net.minecraftforge.common.MinecraftForge.EVENT_BUS
             .register(new com.github.tartaricacid.touhoulittlemaid.world.data.MaidWorldData.Tracker());
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(new MaidEquipmentMessage.Tracker());
         registerEntities();
         com.github.tartaricacid.touhoulittlemaid.item.enchantment.ModEnchantments.register();
         ModItems.register();

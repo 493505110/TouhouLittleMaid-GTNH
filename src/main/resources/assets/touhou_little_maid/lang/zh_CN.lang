@@ -271,7 +271,8 @@ message.touhou_little_maid.fox_scroll.more=还有 %d 个女仆未显示
 item.touhou_little_maid.chisel.name=凿子
 tile.touhou_little_maid.statue.name=雕像
 message.touhou_little_maid.chisel.hit_block_error=请右击黏土块
-message.touhou_little_maid.chisel.offhand_not_photo=请将女仆照片带在身上
+message.touhou_little_maid.chisel.offhand_not_photo=请将女仆照片放在副手
+message.touhou_little_maid.chisel.photo_not_in_inventory=请将女仆照片带在身上
 
 tile.touhou_little_maid.garage_kit.name=手办
 block.touhou_little_maid.garage_kit.prefix=手办：

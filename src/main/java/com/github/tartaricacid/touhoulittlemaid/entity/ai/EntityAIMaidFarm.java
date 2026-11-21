@@ -196,27 +196,16 @@ public class EntityAIMaidFarm extends EntityAIBase {
             return;
         }
         this.task.plant(this.maid, this.targetX, this.targetY, this.targetZ, seed);
+        this.maid.swingHand(this.seedSlot == MaidInventory.OFF_HAND ? MaidInventory.OFF_HAND : MaidInventory.MAIN_HAND);
         this.maid.getMaidInventory()
             .decrStackSize(this.seedSlot, 1);
     }
 
     private ItemStack findSeed() {
-        this.seedSlot = NO_SLOT;
-        ItemStack main = this.maid.getMaidInventory()
-            .getStackInSlot(MaidInventory.MAIN_HAND);
-        if (this.task.isSeed(this.maid, main)) {
-            this.seedSlot = MaidInventory.MAIN_HAND;
-            return main;
-        }
-        for (int slot = MaidInventory.EQUIPMENT_SLOTS; slot < MaidInventory.SIZE; slot++) {
-            ItemStack stack = this.maid.getMaidInventory()
-                .getStackInSlot(slot);
-            if (this.task.isSeed(this.maid, stack)) {
-                this.seedSlot = slot;
-                return stack;
-            }
-        }
-        return null;
+        this.seedSlot = this.maid.getMaidInventory()
+            .findItem(stack -> this.task.isSeed(this.maid, stack));
+        return this.maid.getMaidInventory()
+            .getStackInSlot(this.seedSlot);
     }
 
     /**

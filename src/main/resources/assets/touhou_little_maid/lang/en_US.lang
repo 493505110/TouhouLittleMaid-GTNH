@@ -271,7 +271,8 @@ message.touhou_little_maid.fox_scroll.more=%d more maids not listed
 item.touhou_little_maid.chisel.name=Chisel
 tile.touhou_little_maid.statue.name=Statue
 message.touhou_little_maid.chisel.hit_block_error=Right click a clay block
-message.touhou_little_maid.chisel.offhand_not_photo=Please have a maid photo in your inventory
+message.touhou_little_maid.chisel.offhand_not_photo=Please hold a maid photo in your offhand
+message.touhou_little_maid.chisel.photo_not_in_inventory=Please have a maid photo in your inventory
 
 tile.touhou_little_maid.garage_kit.name=Garage Kit
 block.touhou_little_maid.garage_kit.prefix=Garage Kit: 

@@ -7,7 +7,6 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.util.MathHelper;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
-import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 import com.github.tartaricacid.touhoulittlemaid.entity.projectile.EntityDanmaku;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemGohei;
 
@@ -28,7 +27,7 @@ public class EntityAIMaidDanmaku extends EntityAIBase {
 
     @Override
     public boolean shouldExecute() {
-        if (--scanCooldown > 0 || !ItemGohei.isGohei(maid.getHeldItem())) {
+        if (--scanCooldown > 0 || findGoheiHand() < 0) {
             return false;
         }
         scanCooldown = 10;
@@ -49,7 +48,7 @@ public class EntityAIMaidDanmaku extends EntityAIBase {
     }
 
     private boolean validTarget(EntityLivingBase entity) {
-        return (entity instanceof IMob || entity instanceof net.minecraft.entity.boss.EntityDragon)
+        return entity != null && (entity instanceof IMob || entity instanceof net.minecraft.entity.boss.EntityDragon)
             && entity.isEntityAlive()
             && maid.isWithinHomeDistance(
                 MathHelper.floor_double(entity.posX),
@@ -64,8 +63,7 @@ public class EntityAIMaidDanmaku extends EntityAIBase {
 
     @Override
     public boolean continueExecuting() {
-        return validTarget(target) && ItemGohei.isGohei(maid.getHeldItem())
-            && maid.getDistanceSqToEntity(target) <= RANGE * RANGE;
+        return validTarget(target) && findGoheiHand() >= 0 && maid.getDistanceSqToEntity(target) <= RANGE * RANGE;
     }
 
     @Override
@@ -103,19 +101,25 @@ public class EntityAIMaidDanmaku extends EntityAIBase {
         }
         int count = enemies > 5 ? 32 : enemies > 1 ? 8 : 1;
         double spread = enemies > 5 ? 2.0D * Math.PI / 3.0D : Math.PI / 3.0D;
-        ItemStack gohei = maid.getHeldItem();
+        int hand = findGoheiHand();
+        ItemStack gohei = maid.getItemInHand(hand);
         int speedy = com.github.tartaricacid.touhoulittlemaid.item.enchantment.ModEnchantments
             .level(gohei, com.github.tartaricacid.touhoulittlemaid.item.enchantment.ModEnchantments.SPEEDY);
-        if (EntityDanmaku.fire(maid, target, count, spread, 0.85F * (speedy + 1), 3.0F)) {
+        if (EntityDanmaku.fire(maid, target, count, spread, 0.85F * (speedy + 1), 3.0F, gohei)) {
             gohei.damageItem(1, maid);
             if (gohei.stackSize <= 0) {
                 maid.getMaidInventory()
-                    .setInventorySlotContents(MaidInventory.MAIN_HAND, null);
+                    .setInventorySlotContents(hand, null);
             }
-            maid.swingItem();
+            maid.swingHand(hand);
             maid.worldObj.playSoundAtEntity(maid, "random.bow", 0.6F, 1.25F);
         }
         shotCooldown = 20;
+    }
+
+    private int findGoheiHand() {
+        return maid.getMaidInventory()
+            .findHand(ItemGohei::isGohei);
     }
 
     @Override

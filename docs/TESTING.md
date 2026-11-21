@@ -247,3 +247,40 @@ $env:GRADLE_USER_HOME = Join-Path (Get-Location) '_work/altar-gradle-home'
 临时冒烟借用 test 输出；普通构建前仅清除 `build/classes/java/test` 和
 `build/tmp/downgradeTestClasses/test` 下本轮生成的 `TaskSmoke*.class`，
 避免 Gradle 将其误判为没有测试方法的测试集。
+
+## 11. 2026-11-22 副手与使用物品回归（P6）
+
+精简开发集成客户端使用 Java 25、lwjgl3ify 3.0.42、Angelica 2.2.43 与
+Backhand 1.8.18；独立服务端使用现有 Java 8 开发启动配置且不安装 Backhand。
+临时冒烟源码、独立 class 输出与 init 脚本均放在 `_work/offhand-smoke/`，
+不提交、不进入产品 jar，也不借用其他测试的 class 输出。
+
+- 两种环境均检查主手→副手→可用背包的查找顺序，排除盔甲及锁定格；
+  装备包序列化和库存 NBT 往返保留副手，使用物品的临时状态不持久化。
+- 无 Backhand 时验证可选类正常加载及凿子背包照片回退；有 Backhand 时验证
+  背包照片不能代替副手照片、主手凿子消耗一张副手照片、拒绝副手凿子触发。
+- 副手剪毛验证剪刀损坏后清槽；挤奶、灭火器、播种、御币弹幕、放火把检查
+  正确来源槽、消耗/耐久和主手保留，弹幕附魔取自实际发射的副手御币。
+- 真实 world tick 验证食物完整计时结束后才消耗一份并治疗，换物取消不消耗；
+  自动治疗从背包借用面包，结束后恢复原先占用的双手，蘑菇煲保留一个碗。
+- 集成客户端验证副手装备、使用手、挥手状态和动画条件；将玩家传送出追踪范围
+  后返回，确认装备未变化时仍补发带 NBT 的副手快照。测试将女仆所在位置设为
+  世界出生点以保留区块，独立验证同一实体的追踪重启，不混入区块重新载入。
+
+两组日志分别为 `_work/offhand-smoke/server-no-backhand.log` 与
+`_work/offhand-smoke/client-backhand.log`，均包含 `OFFHAND_SMOKE_PASS ALL CHECKS`
+及对应的 `Backhand=false` / `Backhand=true`。动画验证为客户端状态与谓词断言，
+未做逐帧截图验收；喂主人本轮只完成编译检查，未单列运行时断言。
+本轮也不替代完整 GTNH 242 模组、双客户端多人或跨维度/断线重连验收。
+
+复跑（顺序执行）：
+
+```powershell
+.\gradlew.bat --init-script _work/offhand-smoke/init.gradle runServer --offline --no-problems-report
+.\gradlew.bat --init-script _work/offhand-smoke/init.gradle -PoffhandBackhand=true runClient --offline --no-problems-report
+.\gradlew.bat spotlessApply build --offline --no-problems-report
+```
+
+在服务端 tick 末尾准备测试场景时，用 `world.theChunkProviderServer.loadChunk`
+显式加载周边区块；普通 `getChunkFromBlockCoords` 在禁用按需加载时会返回空区块，
+不能据此判定实体生成失败是产品逻辑问题。

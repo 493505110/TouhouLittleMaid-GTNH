@@ -4,7 +4,6 @@ import net.minecraft.block.Block;
 import net.minecraft.entity.ai.EntityAIBase;
 import net.minecraft.init.Blocks;
 import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
 
@@ -13,7 +12,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 
 /**
  * PORT: upstream {@code TaskTorch}. Places torches in dark spots around the
- * maid, consuming them from the main hand or backpack.
+ * maid, consuming them from either hand or the backpack.
  */
 public class EntityAIMaidPlaceTorch extends EntityAIBase {
 
@@ -64,8 +63,8 @@ public class EntityAIMaidPlaceTorch extends EntityAIBase {
                 .tryMoveToXYZ(this.targetX + 0.5D, this.targetY, this.targetZ + 0.5D, EntityMaid.FOLLOW_SPEED);
             return;
         }
-        if (consumeTorch()) {
-            this.maid.worldObj.setBlock(this.targetX, this.targetY, this.targetZ, Blocks.torch, 0, 3);
+        if (hasTorch() && this.maid.worldObj.setBlock(this.targetX, this.targetY, this.targetZ, Blocks.torch, 0, 3)) {
+            consumeTorch();
         }
         this.hasTarget = false;
     }
@@ -118,40 +117,19 @@ public class EntityAIMaidPlaceTorch extends EntityAIBase {
     }
 
     private boolean hasTorch() {
-        Item torch = Item.getItemFromBlock(Blocks.torch);
-        ItemStack main = this.maid.getMaidInventory()
-            .getStackInSlot(MaidInventory.MAIN_HAND);
-        if (main != null && main.getItem() == torch) {
-            return true;
-        }
-        for (int slot = MaidInventory.EQUIPMENT_SLOTS; slot < MaidInventory.SIZE; slot++) {
-            ItemStack stack = this.maid.getMaidInventory()
-                .getStackInSlot(slot);
-            if (stack != null && stack.getItem() == torch) {
-                return true;
-            }
-        }
-        return false;
+        return findTorchSlot() >= 0;
     }
 
-    private boolean consumeTorch() {
+    private int findTorchSlot() {
         Item torch = Item.getItemFromBlock(Blocks.torch);
-        ItemStack main = this.maid.getMaidInventory()
-            .getStackInSlot(MaidInventory.MAIN_HAND);
-        if (main != null && main.getItem() == torch) {
-            this.maid.getMaidInventory()
-                .decrStackSize(MaidInventory.MAIN_HAND, 1);
-            return true;
-        }
-        for (int slot = MaidInventory.EQUIPMENT_SLOTS; slot < MaidInventory.SIZE; slot++) {
-            ItemStack stack = this.maid.getMaidInventory()
-                .getStackInSlot(slot);
-            if (stack != null && stack.getItem() == torch) {
-                this.maid.getMaidInventory()
-                    .decrStackSize(slot, 1);
-                return true;
-            }
-        }
-        return false;
+        return this.maid.getMaidInventory()
+            .findItem(stack -> stack.getItem() == torch);
+    }
+
+    private void consumeTorch() {
+        int slot = findTorchSlot();
+        this.maid.swingHand(slot == MaidInventory.OFF_HAND ? MaidInventory.OFF_HAND : MaidInventory.MAIN_HAND);
+        this.maid.getMaidInventory()
+            .decrStackSize(slot, 1);
     }
 }

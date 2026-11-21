@@ -11,7 +11,6 @@ import net.minecraft.util.MathHelper;
 import net.minecraft.world.WorldServer;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
-import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 
 // PORT: upstream MaidExtinguishingTask — vanilla navigation and a server particle burst.
@@ -61,8 +60,12 @@ public class EntityAIMaidExtinguish extends EntityAIBase {
     }
 
     private boolean hasTool() {
-        ItemStack tool = maid.getHeldItem();
-        return tool != null && tool.getItem() == ModItems.EXTINGUISHER;
+        return findToolHand() >= 0;
+    }
+
+    private int findToolHand() {
+        return maid.getMaidInventory()
+            .findHand(stack -> stack.getItem() == ModItems.EXTINGUISHER);
     }
 
     private boolean needsHelp(EntityLivingBase entity) {
@@ -114,13 +117,14 @@ public class EntityAIMaidExtinguish extends EntityAIBase {
         target.extinguish();
         world.func_147487_a("cloud", target.posX, target.posY + 0.5D, target.posZ, 24, 0.8D, 0.35D, 0.8D, 0.03D);
         world.playSoundAtEntity(target, "random.fizz", 0.7F, 0.8F);
-        ItemStack tool = maid.getHeldItem();
+        int hand = findToolHand();
+        ItemStack tool = maid.getItemInHand(hand);
         tool.damageItem(1, maid);
         if (tool.stackSize <= 0) {
             maid.getMaidInventory()
-                .setInventorySlotContents(MaidInventory.MAIN_HAND, null);
+                .setInventorySlotContents(hand, null);
         }
-        maid.swingItem();
+        maid.swingHand(hand);
         target = null;
     }
 

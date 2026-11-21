@@ -1,5 +1,7 @@
 package com.github.tartaricacid.touhoulittlemaid.entity.passive;
 
+import java.util.function.Predicate;
+
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemArmor;
@@ -50,6 +52,32 @@ public class MaidInventory implements IInventory {
     @Override
     public ItemStack getStackInSlot(int slot) {
         return slot >= 0 && slot < SIZE ? this.stacks[slot] : null;
+    }
+
+    /** Prefer the main hand, then the offhand; never search armor slots. */
+    public int findHand(Predicate<ItemStack> predicate) {
+        for (int hand = MAIN_HAND; hand <= OFF_HAND; hand++) {
+            ItemStack stack = this.stacks[hand];
+            if (stack != null && stack.stackSize > 0 && predicate.test(stack)) {
+                return hand;
+            }
+        }
+        return -1;
+    }
+
+    /** Search both hands before the currently accessible backpack slots. */
+    public int findItem(Predicate<ItemStack> predicate) {
+        int hand = findHand(predicate);
+        if (hand >= 0) {
+            return hand;
+        }
+        for (int slot = EQUIPMENT_SLOTS; slot < getAvailableMaxIndex(); slot++) {
+            ItemStack stack = this.stacks[slot];
+            if (stack != null && stack.stackSize > 0 && predicate.test(stack)) {
+                return slot;
+            }
+        }
+        return -1;
     }
 
     @Override

@@ -150,7 +150,7 @@
 ### P6 — 兼容、性能与发布
 
 - [ ] Waila（替代 Jade）、NEI（替代 JEI）、BaublesExpanded（替代 Curios）
-- [ ] Backhand 副手（可选）
+- [x] Backhand 副手（可选；玩家交互与女仆独立双手状态，精简实例回归通过）
 - [ ] GTNH 242 mod 完整包回归
 - [ ] 性能：50 个女仆场景 TPS/帧率
 - [ ] 发布说明、许可审计

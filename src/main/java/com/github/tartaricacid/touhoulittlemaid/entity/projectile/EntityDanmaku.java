@@ -4,6 +4,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.monster.IMob;
 import net.minecraft.entity.projectile.EntityThrowable;
+import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.DamageSource;
 import net.minecraft.util.MovingObjectPosition;
@@ -25,13 +26,18 @@ public class EntityDanmaku extends EntityThrowable {
 
     public static boolean fire(EntityLivingBase shooter, EntityLivingBase target, int count, double spread, float speed,
         float damage) {
+        return fire(shooter, target, count, spread, speed, damage, shooter.getHeldItem());
+    }
+
+    public static boolean fire(EntityLivingBase shooter, EntityLivingBase target, int count, double spread, float speed,
+        float damage, ItemStack weapon) {
         double dx = target.posX - shooter.posX;
         double dz = target.posZ - shooter.posZ;
         double dy = target.posY + target.height * 0.55D - (shooter.posY + shooter.getEyeHeight() - 0.1D);
         boolean fired = false;
         for (int i = 0; i < count; i++) {
             double angle = count > 1 ? spread * (i / (count - 1.0D) - 0.5D) : 0.0D;
-            EntityDanmaku shot = new EntityDanmaku(shooter.worldObj, shooter, damage);
+            EntityDanmaku shot = new EntityDanmaku(shooter.worldObj, shooter, damage, weapon);
             shot.setThrowableHeading(
                 dx * Math.cos(angle) - dz * Math.sin(angle),
                 dy,
@@ -43,15 +49,13 @@ public class EntityDanmaku extends EntityThrowable {
         return fired;
     }
 
-    private EntityDanmaku(World world, EntityLivingBase shooter, float damage) {
+    private EntityDanmaku(World world, EntityLivingBase shooter, float damage, ItemStack weapon) {
         super(world, shooter);
         this.damage = damage;
-        impeding = com.github.tartaricacid.touhoulittlemaid.item.enchantment.ModEnchantments.level(
-            shooter.getHeldItem(),
-            com.github.tartaricacid.touhoulittlemaid.item.enchantment.ModEnchantments.IMPEDING);
-        hurtEnder = com.github.tartaricacid.touhoulittlemaid.item.enchantment.ModEnchantments.level(
-            shooter.getHeldItem(),
-            com.github.tartaricacid.touhoulittlemaid.item.enchantment.ModEnchantments.ENDERS_ENDER) > 0;
+        impeding = com.github.tartaricacid.touhoulittlemaid.item.enchantment.ModEnchantments
+            .level(weapon, com.github.tartaricacid.touhoulittlemaid.item.enchantment.ModEnchantments.IMPEDING);
+        hurtEnder = com.github.tartaricacid.touhoulittlemaid.item.enchantment.ModEnchantments
+            .level(weapon, com.github.tartaricacid.touhoulittlemaid.item.enchantment.ModEnchantments.ENDERS_ENDER) > 0;
     }
 
     @Override

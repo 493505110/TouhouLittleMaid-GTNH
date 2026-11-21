@@ -97,38 +97,23 @@ public class EntityAIMaidMilk extends EntityAIBase {
     }
 
     private ItemStack findBucket() {
-        ItemStack main = this.maid.getMaidInventory()
-            .getStackInSlot(MaidInventory.MAIN_HAND);
-        if (main != null && main.getItem() == Items.bucket) {
-            return main;
-        }
-        for (int slot = MaidInventory.EQUIPMENT_SLOTS; slot < MaidInventory.SIZE; slot++) {
-            ItemStack stack = this.maid.getMaidInventory()
-                .getStackInSlot(slot);
-            if (stack != null && stack.getItem() == Items.bucket) {
-                return stack;
-            }
-        }
-        return null;
+        return this.maid.getMaidInventory()
+            .getStackInSlot(findBucketSlot());
+    }
+
+    private int findBucketSlot() {
+        return this.maid.getMaidInventory()
+            .findItem(stack -> stack.getItem() == Items.bucket);
     }
 
     private boolean consumeBucket() {
-        ItemStack main = this.maid.getMaidInventory()
-            .getStackInSlot(MaidInventory.MAIN_HAND);
-        if (main != null && main.getItem() == Items.bucket) {
-            this.maid.getMaidInventory()
-                .decrStackSize(MaidInventory.MAIN_HAND, 1);
-            return true;
+        int slot = findBucketSlot();
+        if (slot < 0) {
+            return false;
         }
-        for (int slot = MaidInventory.EQUIPMENT_SLOTS; slot < MaidInventory.SIZE; slot++) {
-            ItemStack stack = this.maid.getMaidInventory()
-                .getStackInSlot(slot);
-            if (stack != null && stack.getItem() == Items.bucket) {
-                this.maid.getMaidInventory()
-                    .decrStackSize(slot, 1);
-                return true;
-            }
-        }
-        return false;
+        this.maid.swingHand(slot == MaidInventory.OFF_HAND ? MaidInventory.OFF_HAND : MaidInventory.MAIN_HAND);
+        this.maid.getMaidInventory()
+            .decrStackSize(slot, 1);
+        return true;
     }
 }

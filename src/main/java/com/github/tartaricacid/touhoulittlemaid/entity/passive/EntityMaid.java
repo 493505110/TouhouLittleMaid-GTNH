@@ -19,10 +19,13 @@ import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.item.Item;
+import net.minecraft.item.ItemFood;
 import net.minecraft.item.ItemShears;
+import net.minecraft.item.ItemSoup;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
+import net.minecraft.potion.Potion;
 import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.DamageSource;
 import net.minecraft.util.MathHelper;
@@ -36,6 +39,7 @@ import com.github.tartaricacid.touhoulittlemaid.capability.MaidNumCapability;
 import com.github.tartaricacid.touhoulittlemaid.client.animation.MaidAnimatable;
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidFollowOwner;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidHealSelf;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidHome;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidPanic;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidPickupItems;
@@ -46,6 +50,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidBrain;
 import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackFurnace;
 import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackManager;
 import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackTank;
+import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityTombstone;
 import com.github.tartaricacid.touhoulittlemaid.gui.MaidGuiHandler;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemFilm;
@@ -59,6 +64,9 @@ import com.github.tartaricacid.touhoulittlemaid.task.MaidTaskManager;
 import com.github.tartaricacid.touhoulittlemaid.task.TaskIdle;
 import com.github.tartaricacid.touhoulittlemaid.util.MaidBaubleHelper;
 import com.github.tartaricacid.touhoulittlemaid.util.WirelessIOHelper;
+
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
 
 /**
  * Minimal maid entity for milestone P1.
@@ -92,6 +100,14 @@ public class EntityMaid extends EntityTameable {
     private static final int DATA_BACKPACK = 26;
     private static final int DATA_BACKPACK_FLUID = 27;
     private static final int DATA_BACKPACK_FLUID_AMOUNT = 28;
+    /** Remaining use ticks in the high bits; low two bits are hand + 1 (zero means idle). */
+    private static final int DATA_ITEM_USE = 29;
+    private static final byte STATUS_SWING_MAIN = 60;
+    private static final byte STATUS_SWING_OFF = 61;
+    private int swingingHand = MaidInventory.MAIN_HAND;
+    private ItemStack itemInUse;
+    private int ticksUsingItem;
+    private int previousItemUseState;
     public static final String FURNACE_BACKPACK_NBT = "MaidBackpackFurnace";
     public static final String TANK_BACKPACK_NBT = "MaidBackpackTank";
     private final BackpackFurnace backpackFurnace = new BackpackFurnace();
@@ -204,6 +220,7 @@ public class EntityMaid extends EntityTameable {
         this.dataWatcher.addObject(DATA_BACKPACK, "");
         this.dataWatcher.addObject(DATA_BACKPACK_FLUID, "");
         this.dataWatcher.addObject(DATA_BACKPACK_FLUID_AMOUNT, 0);
+        this.dataWatcher.addObject(DATA_ITEM_USE, 0);
     }
 
     /** Upstream {@code DATA_SOUND_PACK_ID}. */
@@ -729,6 +746,151 @@ public class EntityMaid extends EntityTameable {
         return this.maidInventory.getStackInSlot(MaidInventory.MAIN_HAND);
     }
 
+    /** PORT: upstream EntityMaid#getItemInHand; hands are the port's equipment indices. */
+    public ItemStack getItemInHand(int hand) {
+        checkHand(hand);
+        return this.maidInventory.getStackInSlot(hand);
+    }
+
+    public int getSwingingHand() {
+        return this.swingingHand;
+    }
+
+    @Override
+    public void swingItem() {
+        swingHand(MaidInventory.MAIN_HAND);
+    }
+
+    /** PORT: EntityLivingBase#swingItem, with an explicit hand and a hand-aware entity status. */
+    public void swingHand(int hand) {
+        checkHand(hand);
+        ItemStack stack = getItemInHand(hand);
+        if (stack != null && stack.getItem()
+            .onEntitySwing(this, stack)) {
+            return;
+        }
+        int duration = isPotionActive(Potion.digSpeed) ? 6 - (1 + getActivePotionEffect(Potion.digSpeed).getAmplifier())
+            : isPotionActive(Potion.digSlowdown)
+                ? 6 + (1 + getActivePotionEffect(Potion.digSlowdown).getAmplifier()) * 2
+                : 6;
+        if (!this.isSwingInProgress || this.swingProgressInt >= duration / 2 || this.swingProgressInt < 0) {
+            beginHandSwing(hand);
+            if (!this.worldObj.isRemote) {
+                this.worldObj
+                    .setEntityState(this, hand == MaidInventory.MAIN_HAND ? STATUS_SWING_MAIN : STATUS_SWING_OFF);
+            }
+        }
+    }
+
+    private void beginHandSwing(int hand) {
+        this.swingingHand = hand;
+        this.swingProgressInt = -1;
+        this.isSwingInProgress = true;
+    }
+
+    @Override
+    @SideOnly(Side.CLIENT)
+    public void handleHealthUpdate(byte status) {
+        if (status == STATUS_SWING_MAIN || status == STATUS_SWING_OFF) {
+            beginHandSwing(status == STATUS_SWING_MAIN ? MaidInventory.MAIN_HAND : MaidInventory.OFF_HAND);
+        } else {
+            super.handleHealthUpdate(status);
+        }
+    }
+
+    public boolean isUsingItem() {
+        return (this.dataWatcher.getWatchableObjectInt(DATA_ITEM_USE) & 3) != 0;
+    }
+
+    /** PORT: the port represents sleeping with an EntitySit attached to a maid bed. */
+    public boolean isSleeping() {
+        return this.ridingEntity instanceof EntitySit seat && EntitySit.MAID_BED.equals(seat.getJoyType());
+    }
+
+    public int getUsedItemHand() {
+        return (this.dataWatcher.getWatchableObjectInt(DATA_ITEM_USE) & 3) - 1;
+    }
+
+    public int getTicksUsingItem() {
+        return this.ticksUsingItem;
+    }
+
+    /** PORT: upstream startUsingItem. Player-only onEaten hooks cannot be called on a maid. */
+    public void startUsingItem(int hand) {
+        ItemStack stack = getItemInHand(hand);
+        if (this.worldObj.isRemote || isUsingItem() || stack == null || stack.stackSize <= 0) {
+            return;
+        }
+        int duration = stack.getMaxItemUseDuration();
+        if (duration > 0) {
+            this.itemInUse = stack;
+            this.ticksUsingItem = 0;
+            this.dataWatcher
+                .updateObject(DATA_ITEM_USE, (Math.min(duration, Integer.MAX_VALUE >>> 2) << 2) | (hand + 1));
+        }
+    }
+
+    public void stopUsingItem() {
+        if (!this.worldObj.isRemote) {
+            this.dataWatcher.updateObject(DATA_ITEM_USE, 0);
+        }
+        this.itemInUse = null;
+        this.ticksUsingItem = 0;
+        this.previousItemUseState = 0;
+    }
+
+    private void tickUsingItem() {
+        if (!isUsingItem()) {
+            this.ticksUsingItem = 0;
+            this.previousItemUseState = 0;
+            return;
+        }
+        int state = this.dataWatcher.getWatchableObjectInt(DATA_ITEM_USE);
+        if ((state & 3) != (this.previousItemUseState & 3) || (state >>> 2) > (this.previousItemUseState >>> 2)) {
+            this.ticksUsingItem = 0;
+        }
+        this.previousItemUseState = state;
+        this.ticksUsingItem++;
+        if (this.worldObj.isRemote) {
+            return;
+        }
+        int hand = getUsedItemHand();
+        ItemStack stack = getItemInHand(hand);
+        if (!isEntityAlive() || isSleeping() || stack == null || stack != this.itemInUse || stack.stackSize <= 0) {
+            stopUsingItem();
+            return;
+        }
+        int remaining = (this.dataWatcher.getWatchableObjectInt(DATA_ITEM_USE) >>> 2) - 1;
+        if (remaining > 0) {
+            this.dataWatcher.updateObject(DATA_ITEM_USE, (remaining << 2) | (hand + 1));
+        } else {
+            stopUsingItem();
+            if (stack.getItem() instanceof ItemFood food) {
+                // PORT: keep the port's nutrition-based healing; 1.7.10 food hooks require EntityPlayer.
+                ItemStack consumed = this.maidInventory.decrStackSize(hand, 1);
+                heal(food.func_150905_g(consumed));
+                this.worldObj.playSoundAtEntity(this, "random.burp", 0.5F, 1.0F);
+                ItemStack remainder = consumed.getItem()
+                    .getContainerItem(consumed);
+                if (remainder == null && consumed.getItem() instanceof ItemSoup) {
+                    remainder = new ItemStack(Items.bowl);
+                }
+                if (remainder != null) {
+                    ItemStack excess = this.maidInventory.addItemStackToInventory(remainder);
+                    if (excess != null) {
+                        entityDropItem(excess, 0.0F);
+                    }
+                }
+            }
+        }
+    }
+
+    private static void checkHand(int hand) {
+        if (hand != MaidInventory.MAIN_HAND && hand != MaidInventory.OFF_HAND) {
+            throw new IllegalArgumentException("Not a maid hand: " + hand);
+        }
+    }
+
     /**
      * PORT: {@code EntityLivingBase.attackEntityAsMob} is an empty stub on
      * 1.7.10 (it only records the last attacker and returns false); the real
@@ -1086,6 +1248,7 @@ public class EntityMaid extends EntityTameable {
     public void onLivingUpdate() {
         updateHomeRestriction();
         super.onLivingUpdate();
+        tickUsingItem();
         if (this.playerHurtSoundCooldown > 0) {
             --this.playerHurtSoundCooldown;
         }
@@ -1197,6 +1360,7 @@ public class EntityMaid extends EntityTameable {
         // PORT: upstream PANIC activity (MaidRunAwayTask); the brain raises the
         // panic window, this AI only does the actual fleeing.
         tasks.addTask(2, new EntityAIMaidPanic(this));
+        tasks.addTask(2, new EntityAIMaidHealSelf(this));
         tasks.addTask(3, new EntityAIMaidReturnHome(this));
         // PORT: upstream registers MaidFollowOwnerTask in Activity.CORE, where
         // it runs alongside the task activity and is only suppressed by home

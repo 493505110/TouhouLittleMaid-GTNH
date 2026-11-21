@@ -86,24 +86,14 @@ public class EntityAIMaidFeedOwner extends EntityAIBase {
         if (food == null || !(food.getItem() instanceof ItemFood)) {
             return;
         }
+        this.maid.swingHand(slot == MaidInventory.OFF_HAND ? MaidInventory.OFF_HAND : MaidInventory.MAIN_HAND);
         ItemStack result = ((ItemFood) food.getItem()).onEaten(food, this.maid.worldObj, this.owner);
         this.maid.getMaidInventory()
             .setInventorySlotContents(slot, result == null || result.stackSize <= 0 ? null : result);
     }
 
     private int findFoodSlot() {
-        ItemStack main = this.maid.getMaidInventory()
-            .getStackInSlot(MaidInventory.MAIN_HAND);
-        if (main != null && main.getItem() instanceof ItemFood) {
-            return MaidInventory.MAIN_HAND;
-        }
-        for (int slot = MaidInventory.EQUIPMENT_SLOTS; slot < MaidInventory.SIZE; slot++) {
-            ItemStack stack = this.maid.getMaidInventory()
-                .getStackInSlot(slot);
-            if (stack != null && stack.getItem() instanceof ItemFood) {
-                return slot;
-            }
-        }
-        return -1;
+        return this.maid.getMaidInventory()
+            .findItem(stack -> stack.getItem() instanceof ItemFood);
     }
 }

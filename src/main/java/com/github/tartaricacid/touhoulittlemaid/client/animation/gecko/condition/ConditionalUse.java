@@ -6,9 +6,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 
 /**
- * PORT: upstream {@code ConditionalUse}. 1.7.10 mobs have no item-in-use
- * state, so nothing currently drives these clips; the table is still built so
- * the moment a use state exists it works.
+ * PORT: upstream {@code ConditionalUse}, driven by the maid's synchronized item-use state.
  */
 public class ConditionalUse extends ConditionalItem {
 

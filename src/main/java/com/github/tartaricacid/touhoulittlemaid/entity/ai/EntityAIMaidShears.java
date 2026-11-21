@@ -60,7 +60,9 @@ public class EntityAIMaidShears extends EntityAIBase {
                 .tryMoveToEntityLiving(this.target, EntityMaid.FOLLOW_SPEED);
             return;
         }
-        ItemStack shears = findShears();
+        int slot = findShearsSlot();
+        ItemStack shears = this.maid.getMaidInventory()
+            .getStackInSlot(slot);
         if (shears == null) {
             return;
         }
@@ -75,9 +77,11 @@ public class EntityAIMaidShears extends EntityAIBase {
                 this.target.entityDropItem(remaining, 0.5F);
             }
         }
+        this.maid.swingHand(slot == MaidInventory.OFF_HAND ? MaidInventory.OFF_HAND : MaidInventory.MAIN_HAND);
         shears.damageItem(1, this.maid);
         if (shears.stackSize <= 0) {
-            clearShears();
+            this.maid.getMaidInventory()
+                .setInventorySlotContents(slot, null);
         }
         this.target = null;
     }
@@ -108,27 +112,12 @@ public class EntityAIMaidShears extends EntityAIBase {
     }
 
     private ItemStack findShears() {
-        ItemStack main = this.maid.getMaidInventory()
-            .getStackInSlot(MaidInventory.MAIN_HAND);
-        if (main != null && main.getItem() instanceof ItemShears) {
-            return main;
-        }
-        for (int slot = MaidInventory.EQUIPMENT_SLOTS; slot < MaidInventory.SIZE; slot++) {
-            ItemStack stack = this.maid.getMaidInventory()
-                .getStackInSlot(slot);
-            if (stack != null && stack.getItem() instanceof ItemShears) {
-                return stack;
-            }
-        }
-        return null;
+        return this.maid.getMaidInventory()
+            .getStackInSlot(findShearsSlot());
     }
 
-    private void clearShears() {
-        ItemStack main = this.maid.getMaidInventory()
-            .getStackInSlot(MaidInventory.MAIN_HAND);
-        if (main != null && main.getItem() instanceof ItemShears && main.stackSize <= 0) {
-            this.maid.getMaidInventory()
-                .setInventorySlotContents(MaidInventory.MAIN_HAND, null);
-        }
+    private int findShearsSlot() {
+        return this.maid.getMaidInventory()
+            .findItem(stack -> stack.getItem() instanceof ItemShears);
     }
 }

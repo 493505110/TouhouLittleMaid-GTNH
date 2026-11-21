@@ -86,6 +86,11 @@ public class ClientProxy extends CommonProxy {
 
     @Override
     public void applyMaidEquipment(MaidEquipmentMessage message) {
+        Minecraft.getMinecraft()
+            .func_152344_a(() -> applyMaidEquipmentOnClient(message));
+    }
+
+    private void applyMaidEquipmentOnClient(MaidEquipmentMessage message) {
         EntityPlayer player = Minecraft.getMinecraft().thePlayer;
         if (player != null && player.worldObj != null
             && player.worldObj.getEntityByID(message.entityId) instanceof EntityMaid maid) {

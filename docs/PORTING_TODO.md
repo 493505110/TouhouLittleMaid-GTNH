@@ -267,8 +267,10 @@
       命中的状态。
       - **降级**：1.7.10 无 `Pose.SLEEPING` / `isVisuallySwimming`；
         `sleep` 按女仆床座位类型触发，`swim` 用 `isInWater() && isSprinting()` 近似。
-      - **降级**：1.7.10 只有 `EntityPlayer` 有 item-in-use 状态，
-        `use` 控制器保留但无触发；`beg` / `game_win` / `game_lost` /
+      - **降级**：1.7.10 只有 `EntityPlayer` 有原生 item-in-use 状态；
+        P6 已为女仆补充 DataWatcher 使用手/剩余时间及手别挥动实体状态，
+        驱动 `use_mainhand` / `use_offhand` 和对应条件动画。
+        `beg` / `game_win` / `game_lost` /
         `pick_up_snowball` 缺少 begging 标志、棋局记录与动画消息，未注册。
 - [x] 条件动画：`client/animation/gecko/condition/*` 复刻
       `ConditionManager` 与 swing/use/hold/armor/vehicle/passenger/chair。
@@ -619,8 +621,9 @@
       - 雕像四种尺寸（TINY 1×1×1 / SMALL 1×2×1 / MIDDLE 2×4×2 /
         BIG 3×6×3），普通方块只存 metadata 的 tiny 位，尺寸/朝向/占用格
         列表/女仆数据放在 `TileEntityStatue`，用 S35 同步
-      - 凿子：从最大尺寸开始扫描黏土、从最大到最小尝试放置；1.7.10 无副手，
-        改为在玩家背包任意位置找照片
+      - 凿子：从最大尺寸开始扫描黏土、从最大到最小尝试放置；
+        P6 接入可选 Backhand：主手凿子消耗副手照片，拒绝副手凿子触发。
+        未安装 Backhand 时保留背包照片回退及相应提示。
       - TESR 用 statue_base 底座 + MaidInfo.MaidSkin 指定的模型包静态几何体，
         共享模型包的纹理（含外部 GL 纹理）与缩放；缺失模型 ID 回退默认。
       - 小手办（TINY）下方是火时随机 tick 烘焙为 `garage_kit`；手办渲染
@@ -779,6 +782,33 @@
       不隔墙拍摄、不收起正在睡觉的女仆，照片中关闭 home，恢复后不会立即返回旧家园。
       普通落座女仆成功收起时先解除骑乘。
 
+
+## P6 — 副手兼容与双手状态（2026-11-22）
+
+- [x] 玩家副手：`compat/backhand/BackhandCompat` 使用 GTNH 2.9.0 的
+      Backhand 1.8.18 API，`compileOnly` + FML 可选方法隔离；未安装时不会加载其 API。
+      凿子有 Backhand 时仅接受副手照片，无 Backhand 时保留背包搜索回退。
+- [x] 女仆继续使用自己的 `MaidInventory` 主/副手槽，不套用玩家的
+      `InventoryPlayer` 或 Backhand 切槽。`findHand` / `findItem` 按主手→副手→
+      可用背包格搜索，不访问盔甲和锁定的背包格。
+- [x] `EntityMaid` 补充显式手别挥动、使用手和剩余时间；挥动通过实体状态同步，
+      使用状态通过 DataWatcher 同步。动画只停止正在操作的那只手的 hold，
+      分别选择主/副手 swing、use 条件；`ysm.has_offhand` 读取真实副手槽。
+      新开始追踪的玩家立即收到六个装备槽快照，客户端在主线程应用。
+- [x] 御币、灭火器、剪毛、挤奶、播种、火把和喂主人任务补充副手来源与匹配的挥手。
+      御币弹幕显式接收发射武器，附魔、耐久和损坏清槽均对应实际操作的手。
+      主手近战规则保持不变，不增加双持连击。
+- [x] `EntityAIMaidHealSelf` 对应上游 `MaidHealSelfTask`：受伤时检查双手食物，
+      再从可用背包换入食物；完整使用时间结束后才消耗一份并治疗，换物/睡眠/死亡
+      会取消使用。临时换入的食物结束后尝试恢复原手持物，食物容器入背包或掉落，
+      原版蘑菇煲单独保留碗。
+      **行为差异**：1.7.10 `ItemFood#onEaten` / `Item#onUsingTick` 参数要求
+      `EntityPlayer`，不能传入女仆。治疗沿用本移植现有的营养值治疗规则，
+      不调用任意模组的玩家食用钩子，也未补齐通用药水、盾牌或蓄力武器 AI。
+- [x] 回归：无 Backhand 独立服务端、带 Backhand 1.8.18 的精简集成客户端
+      均通过本地冒烟；覆盖凿子照片来源、物品/耐久守恒、食用计时和取消、
+      原手持物恢复、客户端动画条件与重新追踪的装备补发。范围与复跑见
+      `TESTING.md` 第 11 节；尚未代替完整 GTNH 整包和双客户端联机验收。
 
 ## 引擎迁移状态
 

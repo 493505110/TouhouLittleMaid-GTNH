@@ -13,12 +13,13 @@ import net.minecraft.world.World;
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.block.BlockStatue;
 import com.github.tartaricacid.touhoulittlemaid.block.ModBlocks;
+import com.github.tartaricacid.touhoulittlemaid.compat.backhand.BackhandCompat;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityStatue;
 
 /**
  * PORT: upstream {@code item/ItemChisel.java}. Upstream needs a photo in the
- * off hand; 1.7.10 has no off hand until Backhand, so the chisel looks for a
- * photo anywhere in the player inventory instead.
+ * off hand. Backhand supplies the player offhand on GTNH; without it, fall
+ * back to a photo anywhere in the player inventory.
  */
 public class ItemChisel extends Item {
 
@@ -33,6 +34,9 @@ public class ItemChisel extends Item {
     @Override
     public boolean onItemUse(ItemStack stack, EntityPlayer player, World world, int x, int y, int z, int side,
         float hitX, float hitY, float hitZ) {
+        if (BackhandCompat.isLoaded() && BackhandCompat.isUsingOffhand(player)) {
+            return false;
+        }
         if (world.getBlock(x, y, z) != Blocks.clay) {
             if (!world.isRemote) {
                 player
@@ -44,7 +48,9 @@ public class ItemChisel extends Item {
         if (photoSlot < 0) {
             if (!world.isRemote) {
                 player.addChatMessage(
-                    new ChatComponentTranslation("message.touhou_little_maid.chisel.offhand_not_photo"));
+                    new ChatComponentTranslation(
+                        BackhandCompat.isLoaded() ? "message.touhou_little_maid.chisel.offhand_not_photo"
+                            : "message.touhou_little_maid.chisel.photo_not_in_inventory"));
             }
             return false;
         }
@@ -80,6 +86,11 @@ public class ItemChisel extends Item {
     }
 
     private static int findPhoto(EntityPlayer player) {
+        if (BackhandCompat.isLoaded()) {
+            int slot = BackhandCompat.getOffhandSlot(player);
+            ItemStack stack = player.inventory.getStackInSlot(slot);
+            return stack != null && stack.stackSize > 0 && stack.getItem() instanceof ItemPhoto ? slot : -1;
+        }
         for (int slot = 0; slot < player.inventory.getSizeInventory(); slot++) {
             ItemStack stack = player.inventory.getStackInSlot(slot);
             if (stack != null && stack.getItem() instanceof ItemPhoto && AbstractStoreMaidItem.hasMaidData(stack)) {

@@ -13,6 +13,7 @@ import com.github.tartaricacid.touhoulittlemaid.client.animation.gecko.condition
 import com.github.tartaricacid.touhoulittlemaid.client.animation.gecko.condition.ConditionalHold;
 import com.github.tartaricacid.touhoulittlemaid.client.animation.gecko.condition.ConditionalPassenger;
 import com.github.tartaricacid.touhoulittlemaid.client.animation.gecko.condition.ConditionalSwing;
+import com.github.tartaricacid.touhoulittlemaid.client.animation.gecko.condition.ConditionalUse;
 import com.github.tartaricacid.touhoulittlemaid.client.animation.gecko.condition.ConditionalVehicle;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityChair;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
@@ -92,18 +93,18 @@ public final class AnimationManager {
             return PlayState.STOP;
         }
         if (maid.isSwingInProgress) {
-            // PORT: 1.7.10 has no swingingArm; the maid only swings the main
-            // hand, so conditional swing animations are keyed on it.
+            boolean offhand = maid.getSwingingHand() == MaidInventory.OFF_HAND;
             ResourceLocation id = event.getAnimatableEntity()
                 .getAnimationFileLocation();
-            ConditionalSwing conditionalSwing = ConditionManager.getSwingMainhand(id);
+            ConditionalSwing conditionalSwing = offhand ? ConditionManager.getSwingOffhand(id)
+                : ConditionManager.getSwingMainhand(id);
             if (conditionalSwing != null) {
                 String name = conditionalSwing.doTest(maid);
                 if (!name.isEmpty()) {
                     return playOrStop(event, name, ILoopType.EDefaultLoopTypes.PLAY_ONCE);
                 }
             }
-            return playOrStop(event, "swing_hand", ILoopType.EDefaultLoopTypes.PLAY_ONCE);
+            return playOrStop(event, offhand ? "swing_offhand" : "swing_hand", ILoopType.EDefaultLoopTypes.PLAY_ONCE);
         }
         return PlayState.CONTINUE;
     }
@@ -114,10 +115,24 @@ public final class AnimationManager {
         if (maid == null) {
             return PlayState.STOP;
         }
-        // PORT: upstream keys this on EntityLivingBase#isUsingItem. On 1.7.10
-        // only EntityPlayer has the item-in-use state; mobs (and the maid) do
-        // not, so there is no use state to animate.
-        return PlayState.STOP;
+        if (!maid.isUsingItem() || maid.isSleeping()) {
+            return PlayState.STOP;
+        }
+        if (maid.getTicksUsingItem() == 1) {
+            playIfPresent(event, EMPTY, ILoopType.EDefaultLoopTypes.PLAY_ONCE);
+        }
+        boolean offhand = maid.getUsedItemHand() == MaidInventory.OFF_HAND;
+        ResourceLocation id = event.getAnimatableEntity()
+            .getAnimationFileLocation();
+        ConditionalUse conditionalUse = offhand ? ConditionManager.getUseOffhand(id)
+            : ConditionManager.getUseMainhand(id);
+        if (conditionalUse != null) {
+            String name = conditionalUse.doTest(maid);
+            if (!name.isEmpty()) {
+                return playOrStop(event, name, ILoopType.EDefaultLoopTypes.LOOP);
+            }
+        }
+        return playOrStop(event, offhand ? "use_offhand" : "use_mainhand", ILoopType.EDefaultLoopTypes.LOOP);
     }
 
     public PlayState predicateMainhandHold(AnimationEvent<MaidAnimatable> event) {
@@ -126,7 +141,7 @@ public final class AnimationManager {
         if (maid == null) {
             return PlayState.STOP;
         }
-        if (maid.isSwingInProgress) {
+        if (isHandBusy(maid, MaidInventory.MAIN_HAND)) {
             return PlayState.STOP;
         }
         ItemStack mainHandItem = maid.getHeldItem();
@@ -153,7 +168,7 @@ public final class AnimationManager {
         if (maid == null) {
             return PlayState.STOP;
         }
-        if (maid.isSwingInProgress) {
+        if (isHandBusy(maid, MaidInventory.OFF_HAND)) {
             return PlayState.STOP;
         }
         ItemStack offHandItem = maid.getMaidInventory()
@@ -267,6 +282,11 @@ public final class AnimationManager {
             }
         }
         return null;
+    }
+
+    private static boolean isHandBusy(EntityMaid maid, int hand) {
+        return (maid.isSwingInProgress && maid.getSwingingHand() == hand)
+            || (maid.isUsingItem() && maid.getUsedItemHand() == hand);
     }
 
     private boolean isSameItem(AnimationEvent<MaidAnimatable> event, ItemStack current, int slot) {
