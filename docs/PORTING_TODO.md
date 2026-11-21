@@ -488,6 +488,11 @@
         `BroomControlManager` 扩展 API 与"无女仆不能飞"的限制均未移植；
         自定义名称不复制到实体；原生下马键改为 Shift+空格
 - [x] `smart_slab_init/empty/has_maid`（魂符）
+      - P2 材质修复：上游初始魂符模型复用 `smart_slab_has_maid` 的 7 帧动画；
+        1.7.10 按物品名注册图标，独立的 `smart_slab_init.png` 同样需要
+        `.mcmeta`，否则因非正方形且无动画配置而回退到紫黑缺失材质。
+        已补齐每帧 2 tick 的动画配置，与已存储女仆魂符保持一致。
+        验证：完整构建通过；开发客户端三种魂符图集加载、7 帧动画数据与资源重载检查通过。
       - `AbstractStoreMaidItem` 统一 `MaidInfo` NBT 读写；恢复女仆时走
         `writeToNBT`/`readFromNBT` 往返（1.7.10 无 `EntityType` 反查）
       - `INIT` 生成新女仆并驯服给玩家，`HAS_MAID` 校验 `OwnerUUID` 后释放，
