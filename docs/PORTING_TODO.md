@@ -3,6 +3,20 @@
 规则：任何发现的 API 降级、依赖缺失、行为差异都记录在这里，并标注阶段。
 完成的条目不删除，改为 `[x]` 并备注验证方式。
 
+## 开发运行环境
+
+- [x] P0 / P6：`runClient` 从 Java 8 / LWJGL2 切换到 Java 25 / RFB /
+      lwjgl3ify 3.0.42 / LWJGL 3.4.3，并加载 Angelica 2.2.43（版本对齐 GTNH 2.9.0）。
+      复用 GTNHGradle 的现代 Java classpath 与 JVM 开放参数，forgePatches 与
+      lwjgl3ify 主 jar 使用同一版本；Angelica 仅用于客户端开发，不增加发布依赖。
+      `runServer` 保留原配置；显式现代 Java 客户端任务也加载 Angelica。
+      独立 Angelica 配置必须排除其传递 GTNHLib，复用主 runtime 的 0.11.54，
+      否则两个配置分别解析出不同版本并触发 FML duplicate-mod 页面。
+      验证：`gradlew.bat spotlessApply build` 通过；普通 `runClient` 完成模组加载，
+      Angelica 报告启动耗时 55.466 秒；日志确认 Java 25.0.4、LWJGL 3.4.3
+      和 Angelica 的 LWJGL3 后端，不再出现 duplicate-mod 错误。
+      本地日志：`_work/renderer-build-final.log`、`_work/renderer-run-client.log`。
+
 ## 任务系统
 
 - [x] P1 骨架：`api/task/IMaidTask`（1.7.10 返回 `EntityAIBase` 而非

@@ -24,6 +24,15 @@ mod 的精简实例：
 
 目标：冷启动 ≤ 2 分钟。
 
+### Gradle 开发客户端
+
+直接运行 `gradlew.bat runClient`，默认使用 Java 25、RFB 和 LWJGL3，
+加载与 GTNH 2.9.0 一致的 lwjgl3ify 3.0.42、LWJGL 3.4.3、Angelica 2.2.43。
+首次运行需要联网下载依赖，并安装可被 Gradle 发现的 JDK 25。
+Angelica 仅加入客户端启动任务，不进入发布依赖或 `runServer`。
+`runClient17` / `runClient21` / `runClient25` 也加载同一版本的 Angelica；
+这些任务继续使用 GTNHGradle 默认的 JetBrains JDK / HotSwap 准备流程。
+
 ## 3. 完整 GTNH 2.9.0 验收
 
 只在里程碑节点执行：
@@ -148,8 +157,9 @@ $env:GRADLE_USER_HOME = Join-Path (Get-Location) '_work/altar-gradle-home'
 .\gradlew.bat --init-script _work/altar-smoke/server.gradle runServer --offline --no-problems-report
 ```
 
-客户端与服务端测试脚本会使用相同的 test 输出，按顺序运行。开发启动使用降级后的
-字节码和 Java 8；Gradle 与发布运行目标仍为 Java 17–25。最新本地日志分别为
+客户端与服务端测试脚本会使用相同的 test 输出，按顺序运行。上述历史冒烟使用降级后的
+字节码和 Java 8；当前 `runClient` 已切换到 Java 25 + lwjgl3ify + Angelica，
+`runServer` 仍保留原有启动配置。最新本地日志分别为
 `_work/altar-smoke/content-final-client.log`、
 `_work/altar-smoke/dedicated-content-final.log`，构建日志为
 `_work/altar-smoke/build-content-final.log`。

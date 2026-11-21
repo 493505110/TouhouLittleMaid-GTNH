@@ -1,4 +1,5 @@
 import org.gradle.api.plugins.quality.Checkstyle
+import com.gtnewhorizons.retrofuturagradle.minecraft.RunMinecraftTask
 
 plugins {
     id("com.gtnewhorizons.gtnhconvention")
@@ -18,4 +19,49 @@ configure<com.diffplug.gradle.spotless.SpotlessExtension> {
 
 tasks.withType<Checkstyle>().configureEach {
     exclude("**/geckolib4/**", "**/eliotlash/**", "**/geckominecraft/**")
+}
+
+// Match the renderer stack shipped in GTNH 2.9.0. Keep Angelica confined to
+// client runs and reuse GTNHGradle's RFB/modern-Java classpath and JVM options.
+val clientRendererRuntime = configurations.create("clientRendererRuntime") {
+    isCanBeConsumed = false
+}
+
+dependencies {
+    add(clientRendererRuntime.name, "com.github.GTNewHorizons:Angelica:2.2.43:dev") {
+        // The main runtime already supplies GTNHLib. Resolving a second copy
+        // in this isolated configuration would cause FML's duplicate-mod screen.
+        exclude(group = "com.github.GTNewHorizons", module = "GTNHLib")
+    }
+    add("java17Dependencies", "com.github.GTNewHorizons:lwjgl3ify:3.0.42")
+    add("java17PatchDependencies", "com.github.GTNewHorizons:lwjgl3ify:3.0.42:forgePatches") {
+        isTransitive = false
+    }
+}
+
+configurations.configureEach {
+    resolutionStrategy.eachDependency {
+        if (requested.group == "org.lwjgl") {
+            useVersion("3.4.3")
+            because("Match lwjgl3ify 3.0.42 in GTNH 2.9.0")
+        }
+    }
+}
+
+tasks.named<RunMinecraftTask>("runClient") {
+    lwjglVersion.set(3)
+    javaLauncher.set(javaToolchains.launcherFor {
+        languageVersion.set(JavaLanguageVersion.of(25))
+    })
+    val modernClient = tasks.named<RunMinecraftTask>("runClient25").get()
+    classpath = modernClient.classpath.plus(clientRendererRuntime)
+    extraJvmArgs.addAll(modernClient.extraJvmArgs)
+    systemProperty("gradlestart.bouncerClient", "com.gtnewhorizons.retrofuturabootstrap.MainStartOnFirstThread")
+}
+
+// Keep the explicit modern-Java client tasks consistent with runClient.
+listOf("runClient17", "runClient21", "runClient25").forEach { taskName ->
+    tasks.named<RunMinecraftTask>(taskName) {
+        classpath(clientRendererRuntime)
+    }
 }
