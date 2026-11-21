@@ -6,6 +6,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.gui.inventory.GuiContainer;
@@ -63,9 +64,6 @@ public abstract class AbstractMaidContainerGui extends GuiContainer {
         TouhouLittleMaid.MOD_ID,
         "textures/gui/maid_gui_task.png");
     private static final ResourceLocation SLOT_BG = new ResourceLocation("textures/gui/container/generic_54.png");
-    private static final ResourceLocation EMPTY_BACK_SLOT = new ResourceLocation(
-        TouhouLittleMaid.MOD_ID,
-        "textures/slot/empty_back_show_slot.png");
 
     private static final int TASK_COUNT_PER_PAGE = 12;
     private static int TASK_PAGE = 0;
@@ -85,6 +83,7 @@ public abstract class AbstractMaidContainerGui extends GuiContainer {
     private TextureButton pageClose;
     private ScheduleButton scheduleButton;
     private int nextButtonId;
+    private Integer previousGuiScale;
 
     protected AbstractMaidContainerGui(Container container, EntityMaid maid) {
         super(container);
@@ -96,6 +95,35 @@ public abstract class AbstractMaidContainerGui extends GuiContainer {
 
     /** 0 = main inventory, 1 = task config, 2 = maid config. */
     protected abstract int getTabIndex();
+
+    @Override
+    public void setWorldAndResolution(Minecraft minecraft, int width, int height) {
+        ScaledResolution resolution = new ScaledResolution(minecraft, minecraft.displayWidth, minecraft.displayHeight);
+        int scale = resolution.getScaleFactor();
+        // The 256px sheet, version label and task drawer exceed vanilla's 320x240 minimum.
+        while (scale > 1 && (minecraft.displayWidth / scale < 442 || minecraft.displayHeight / scale < 276)) {
+            scale--;
+        }
+        if (scale < resolution.getScaleFactor()) {
+            if (previousGuiScale == null) {
+                previousGuiScale = minecraft.gameSettings.guiScale;
+            }
+            minecraft.gameSettings.guiScale = scale;
+            resolution = new ScaledResolution(minecraft, minecraft.displayWidth, minecraft.displayHeight);
+            width = resolution.getScaledWidth();
+            height = resolution.getScaledHeight();
+        }
+        super.setWorldAndResolution(minecraft, width, height);
+    }
+
+    @Override
+    public void onGuiClosed() {
+        super.onGuiClosed();
+        if (previousGuiScale != null) {
+            this.mc.gameSettings.guiScale = previousGuiScale;
+            previousGuiScale = null;
+        }
+    }
 
     @Override
     public void initGui() {
@@ -143,23 +171,6 @@ public abstract class AbstractMaidContainerGui extends GuiContainer {
         addTaskListButtons();
         addScheduleButton();
         addTabs();
-        if (getTabIndex() == MaidGuiHandler.MAIN && this.maid.getMaidBackpackType()
-            .getItem() != null) {
-            TextureButton backpack = new TextureButton(
-                id(),
-                this.guiLeft + 232,
-                this.guiTop + 8,
-                16,
-                16,
-                0,
-                0,
-                0,
-                EMPTY_BACK_SLOT,
-                () -> sendTab(MaidGuiHandler.BACKPACK));
-            backpack.tooltip(
-                Collections.singletonList(StatCollector.translateToLocal("gui.touhou_little_maid.backpack.title")));
-            addWidget(backpack);
-        }
     }
 
     private void addHomeButton() {
@@ -318,6 +329,8 @@ public abstract class AbstractMaidContainerGui extends GuiContainer {
             Collections.singletonList(StatCollector.translateToLocal("gui.touhou_little_maid.task.next_page")));
         this.pageClose
             .tooltip(Collections.singletonList(StatCollector.translateToLocal("gui.touhou_little_maid.task.close")));
+        this.pageUp.enabled = TASK_PAGE > 0;
+        this.pageDown.enabled = (TASK_PAGE + 1) * TASK_COUNT_PER_PAGE < this.notHiddenTasks.size();
         this.pageUp.visible = TASK_LIST_OPEN;
         this.pageDown.visible = TASK_LIST_OPEN;
         this.pageClose.visible = TASK_LIST_OPEN;
@@ -362,7 +375,7 @@ public abstract class AbstractMaidContainerGui extends GuiContainer {
     }
 
     private void addTabs() {
-        int tab = getTabIndex();
+        int tab = getTabIndex() == MaidGuiHandler.BACKPACK ? MaidGuiHandler.MAIN : getTabIndex();
         MaidTabButton main = new MaidTabButton(
             id(),
             this.guiLeft + 94,
@@ -395,7 +408,7 @@ public abstract class AbstractMaidContainerGui extends GuiContainer {
         addWidget(maidConfig);
     }
 
-    private void sendTab(int tab) {
+    protected final void sendTab(int tab) {
         CommonProxy.NETWORK.sendToServer(new MaidToggleTabMessage(this.maid.getEntityId(), tab));
     }
 
@@ -456,15 +469,19 @@ public abstract class AbstractMaidContainerGui extends GuiContainer {
             .bindTexture(BG);
         drawTexturedModalRect(this.guiLeft, this.guiTop, 0, 0, 256, 256);
 
+        renderAdditionBackground(partialTicks, mouseX, mouseY);
         drawMaidSlots();
         drawMaidCharacter(mouseX, mouseY);
         drawBaseInfo();
         drawTaskListBackground();
-        renderAdditionBackground(partialTicks, mouseX, mouseY);
     }
 
     @Override
     protected void drawGuiContainerForegroundLayer(int mouseX, int mouseY) {
+        drawNumberScale(this.maid.getHealth(), 63, 114);
+        drawNumberScale(this.maid.getTotalArmorValue(), 63, 125);
+        drawNumberScale(this.maid.getExperience() / 120, 63, 136);
+        drawNumberScale(this.maid.getFavorabilityLevel(), 63, 147);
         drawTaskPageCount();
         drawCurrentTaskText();
         renderAddition(0.0F, mouseX, mouseY);
@@ -554,10 +571,7 @@ public abstract class AbstractMaidContainerGui extends GuiContainer {
         }
     }
 
-    /**
-     * Upstream draws its slot icons through {@code getNoItemIcon}; 1.7.10 has
-     * no such slot hooks, so the maid slots get the vanilla 18x18 cell.
-     */
+    /** Slot frames use the vanilla sheet; empty equipment icons are drawn by the main page. */
     private void drawMaidSlots() {
         if (!(this.inventorySlots instanceof MaidContainer)) {
             return;
@@ -603,29 +617,24 @@ public abstract class AbstractMaidContainerGui extends GuiContainer {
         drawBarFrame(5, 113);
         double health = this.maid.getHealth() / (double) this.maid.getMaxHealth();
         drawBarFill(7, 115, 18, health);
-        drawNumberScale(this.maid.getHealth(), 63, 114);
 
         // Armour.
         drawBarIcon(53, 124, 9, 0);
         drawBarFrame(5, 124);
         double armor = Math.min(this.maid.getTotalArmorValue() / 20.0D, 1.0D);
         drawBarFill(7, 126, 23, armor);
-        drawNumberScale(this.maid.getTotalArmorValue(), 63, 125);
 
         // Experience: upstream shows the level count and the remainder percent.
         drawBarIcon(53, 135, 18, 0);
         drawBarFrame(5, 135);
         int experience = this.maid.getExperience();
-        int level = experience / 120;
         double percent = (experience % 120) / 120.0D;
         drawBarFill(7, 137, 28, percent);
-        drawNumberScale(level, 63, 136);
 
         // Favorability.
         drawBarIcon(53, 146, 27, 0);
         drawBarFrame(5, 146);
         drawBarFill(7, 148, 33, this.maid.getFavorabilityLevelPercent());
-        drawNumberScale(this.maid.getFavorabilityLevel(), 63, 147);
 
         // Tab strip and the decorative bottom-left plate.
         this.mc.getTextureManager()

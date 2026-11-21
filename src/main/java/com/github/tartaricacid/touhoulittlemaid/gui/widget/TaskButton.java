@@ -90,7 +90,11 @@ public class TaskButton extends GuiButton implements ITooltipButton {
                 this.yPosition + 2);
             RenderHelper.disableStandardItemLighting();
         }
-        mc.fontRenderer.drawString(this.task.getName(), this.xPosition + 23, this.yPosition + 6, 0x333333);
+        mc.fontRenderer.drawString(
+            mc.fontRenderer.trimStringToWidth(this.task.getName(), this.width - 25),
+            this.xPosition + 23,
+            this.yPosition + 6,
+            0x333333);
     }
 
     @Override

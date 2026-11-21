@@ -170,3 +170,20 @@ $env:GRADLE_USER_HOME = Join-Path (Get-Location) '_work/altar-gradle-home'
 联机跨维度/断线重连、真实长期存档与 50 女仆性能仍需按里程碑验收。
 开发日志还包含 Forge 在线更新检查、ASM5 扫描现代依赖等环境警告；
 冒烟成功不表示所有日志警告均已解决。功能降级和未移植项目继续见 `PORTING_TODO.md`。
+
+## 8. 2026-11-22 女仆主界面回归（P4）
+
+精简开发实例使用 Java 25、lwjgl3ify 3.0.42、Angelica 2.2.43，窗口 1360×728，中文。
+本地测试脚本与截图位于 `_work/ui-smoke/`，不提交、不打入产品 jar。
+
+- 检查主页面、任务列表两页、小背包、工作台背包、任务配置、女仆配置的实际截图；
+  装备空槽轮廓、锁定格、状态数值和背包物品图标正常显示。
+- 用原版鼠标点击流程展开任务列表、切换下一页、关闭列表；断言第一页禁用上一页，
+  第二页启用上一页。
+- GUI 比例设为 3 时，断言打开面板自动使用比例 2，截图确认底部完整；
+  关闭界面后断言恢复比例 3。结束时检查无 OpenGL 错误，日志输出 `MAID_UI_SMOKE_PASS`。
+- 日志：`_work/ui-smoke/client.log`；完整构建：`_work/ui-build-final.log`。
+  测试使用本地实体预览，未覆盖背包跳转的联机往返、真实物品转移和完整 GTNH 整包。
+- 临时冒烟类借用 test 输出，复跑正常 `build` 前需清除本次生成的 `UiSmoke*.class`
+  （`build/classes/java/test` 与 `build/tmp/downgradeTestClasses/test`），否则 Gradle 可能将
+  它们误认为未发现测试的测试集。本次验证后已清理这些生成文件。

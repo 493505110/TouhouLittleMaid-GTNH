@@ -54,12 +54,14 @@ public class TextureButton extends GuiButton implements ITooltipButton {
         }
         mc.getTextureManager()
             .bindTexture(this.texture);
-        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+        float brightness = this.enabled ? 1.0F : 0.55F;
+        GL11.glColor4f(brightness, brightness, brightness, 1.0F);
         int textureV = this.v;
-        if (isMouseOver(mouseX, mouseY) && this.vOffset != 0) {
+        if (this.enabled && isMouseOver(mouseX, mouseY) && this.vOffset != 0) {
             textureV += this.vOffset;
         }
         drawTexturedModalRect(this.xPosition, this.yPosition, this.u, textureV, this.width, this.height);
+        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
     }
 
     @Override
