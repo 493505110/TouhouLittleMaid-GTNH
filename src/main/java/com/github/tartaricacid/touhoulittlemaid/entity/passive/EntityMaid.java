@@ -496,6 +496,9 @@ public class EntityMaid extends EntityTameable {
     @Override
     public boolean attackEntityAsMob(net.minecraft.entity.Entity target) {
         setLastAttacker(target);
+        // PORT: EntityMob does this for mobs; the maid is not a mob, so the
+        // arm swing (and therefore the swing animation state) needs it here.
+        swingItem();
         float damage = (float) getEntityAttribute(SharedMonsterAttributes.attackDamage).getAttributeValue();
         return target.attackEntityFrom(DamageSource.causeMobDamage(this), damage);
     }

@@ -155,22 +155,77 @@
       `JsonAnimationUtils` 把 winefox 模型与动画放进 `GeckoLibCache`；
       冒烟确认加载成功。资源路径仍是 `geo/**` 与 `animations/**`。
 - [x] 动画包装：`MaidAnimatable extends AnimatableEntity<EntityMaid>`，
-      注册 `main`（idle/walk/run/sit/chair/boat/swim_stand/attacked/jump/
-      death）与 parallel1/2/3、pre_parallel0/1、swing 控制器。
-      winefox 的面具（`Mask`）与四足形态（`FOX`）通过 scale 0 隐藏。
+      控制器命名对齐上游（`main`、`hold_mainhand/offhand`、`swing`、`use`、
+      `misc`、`passenger`、`pre_parallel0-7`、`parallel0-7`、
+      `head/chest/legs/feet`）。winefox 的面具（`Mask`）与四足形态（`FOX`）
+      通过 scale 0 隐藏；`parallel3` 在头部槽有物品时停止。
+- [x] 优先级状态机：新增 `client/animation/gecko/{Priority,AnimationState,
+      AnimationRegister,AnimationManager}`，复刻上游 5 级优先级表
+      （death/swim/ladder_up/stillness/down/joy/boat/chair/sit/swim_stand/
+      attacked/jump/run/walk/idle），按优先级取第一个动画存在且 predicate
+      命中的状态。
+      - **降级**：1.7.10 无 `Pose.SLEEPING` / `isVisuallySwimming`；
+        `sleep` 不注册，`swim` 用 `isInWater() && isSprinting()` 近似。
+      - **降级**：1.7.10 只有 `EntityPlayer` 有 item-in-use 状态，
+        `use` 控制器保留但无触发；`beg` / `game_win` / `game_lost` /
+        `pick_up_snowball` 缺少 begging 标志、棋局记录与动画消息，未注册。
+- [x] 条件动画：`client/animation/gecko/condition/*` 复刻
+      `ConditionManager` 与 swing/use/hold/armor/vehicle/passenger/chair。
+      - **降级**：1.20 item tag → OreDictionary 名（`#` 后缀）；
+      - **降级**：`EquipmentSlot` → `MaidInventory` 槽位 +
+        head/chest/legs/feet 名称；
+      - **降级**：`InteractionHand` → 主手/副手常量（副手读 inventory
+        `OFF_HAND` 槽）；
+      - **降级**：TAC 条件未移植（GTNH 无 TAC）；
+      - **降级**：实体 id 用 `EntityList` 名字归一化（Boat →
+        minecraft:boat，Minecart* → minecraft:minecart，EntityHorse →
+        minecraft:horse）。
+- [x] 默认动画合并：复制上游
+      `animation/{maid,chair,tac,iss,im}.animation.json`；
+      `MaidAssetLoader` 在模型包动画缺 clip 时用默认文件补齐，再把合并后的
+      全部 clip 名注册进 `ConditionManager`（等价上游
+      `GeckoModelLoader#registerMaidAnimations`）。
+- [x] 模型包加载（4.x）：`client/resource/MaidModelPacks` 扫描
+      `<gameDir>/tlm_custom_pack` 的文件夹与 zip，读取
+      `assets/<domain>/maid_model.json`，加载 Gecko geo、合并动画、上传
+      贴图（`FilePackTexture` / `ByteArrayTexture`），条目并入皮肤选择列表。
+      - 冒烟：上游 `tlm_custom_pack` 的 geckolib 包（27 个模型）加载为
+        32 个条目；`geckolib:winefox_blue` 的 geo / 动画 / 自定义纹理
+        切换后渲染正确。
+      - **降级**：只处理 `is_gecko` 条目，legacy JS 模型跳过；
+      - **降级**：无模型包分页、搜索、图标动画、详情页；条目名显示
+        `model_id`（包内 lang 未加载）；
+      - **降级**：手办 / 雕像 / 模型切换器仍只列内置皮肤。
+- [x] 手持物品 / 头部 layer：`RenderMaid` 在骨骼矩阵内绘制主/副手物品
+      （`RightHandLocator` / `LeftHandLocator`，`ItemRenderer`）与 head 槽
+      方块（`ItemSkull` 走 `TileEntitySkullRenderer`，`ItemBlock` 走
+      `ItemRenderer`，等价上游 `GeckoLayerMaidBipedHead`）。
+      **上游 Gecko layer 本身不渲染普通头盔/胸甲/腿甲**，可见护甲由模型包的
+      条件动画（如 `head:default`）表达；移植遵循这一点。
+      - 冒烟：骷髅头与铁剑均正确显示在头/右手；骷髅头按 Gecko 头部 pivot
+        上移 0.3 格校准。
+      - **降级**：未移植背包 / 背物品 / 横幅 layer，也未做 locator 的额外
+        手部偏移；不同模型的头部高度仍需逐包微调。
+- [x] 硬编码动画：`SwimAnimation` 的游泳倾斜在 `RenderMaid` 中实现；
+      `TridentAnimation` 不适用（1.7.10 无三叉戟）。
+- [x] 头部跟踪：`MaidAnimatable#updateHead` 在动画头部旋转上叠加
+      `netHeadYaw/headPitch`（等价上游 `GeckoMaidEntity#updateHead`）。
+      - **降级/修正**：1.7.10 的 `renderYawOffset` 会朝移动方向漂移且不
+        同步，用它当身体朝向会让站着的女仆整个转身；`RenderMaid` 改用
+        `rotationYaw`（身体）与 `rotationYawHead`（头）分离。
+      - Gecko 4.x 的 GL11 骨骼矩阵与 1.20 PoseStack 的 Y 轴符号相反，
+        头部 yaw 需取反。
+      - 冒烟：女仆面朝南、玩家站在东侧时，身体保持朝南，只有头转向玩家。
 - [x] 1.7.10 渲染：`RenderMaid` 遍历 `AnimatedGeoBone` / `GeoMesh`；
-      `render_entity_scale` 0.65 直接应用；骨骼 pivot/position 仍是
-      Bedrock 像素，渲染时乘 0.0625。冒烟确认约 1.6–1.7 格。
+      `render_entity_scale` 按模型条目应用（内置 0.65）；骨骼
+      pivot/position 仍是 Bedrock 像素，渲染时乘 0.0625。冒烟确认约
+      1.6–1.7 格。
 - [x] 装备同步（`MaidEquipmentMessage`，包 id 5，CLIENT）保留。
-- [ ] 模型包加载（`tlm_custom_pack`）在 4.x 下重做（3.x 的
-      `MaidModels` / `CustomPackLoader` 已删除）
-- [ ] 护甲 / 手持物品 layer、条件动画（`*.condition.animation.json`）、
-      粒子与网络热切换（上游 `GeckoModelLoader` / `ConditionManager` 等
-      尚未移植）
-- [ ] 常量 clip（winefox sit/chair 无 `animation_length`）在 4.x 下的
-      循环行为需复核
-- [ ] `use` overlay：1.7.10 只有 `EntityPlayer.isUsingItem()`
-- [ ] 皮肤选择面板预览图标
+- [x] 常量 clip（winefox sit / head:default 无 `animation_length`）在 4.x
+      下能正常循环；自动冒烟确认 sit 与 head:default 持续生效。
+- [ ] 皮肤选择面板预览图标 / 模型包图标
+- [ ] `inner/` 旧版 `ModelRenderer` 动画与 `CustomJsAnimationManger`
+      未移植（1.7.10 只渲染 Gecko 模型；JS 动画需 Rhino，不在依赖内）
 
 ## GUI / 网络
 

@@ -1,16 +1,23 @@
 package com.github.tartaricacid.touhoulittlemaid.client.animation;
 
+import net.minecraft.item.ItemStack;
 import net.minecraft.util.ResourceLocation;
 
-import com.github.tartaricacid.touhoulittlemaid.client.model.geo.MaidGeoModel;
+import org.joml.Vector2f;
+
+import com.github.tartaricacid.touhoulittlemaid.client.animation.gecko.AnimationManager;
+import com.github.tartaricacid.touhoulittlemaid.client.animation.gecko.AnimationRegister;
+import com.github.tartaricacid.touhoulittlemaid.client.resource.MaidModelEntry;
+import com.github.tartaricacid.touhoulittlemaid.client.resource.MaidModelPacks;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.core.AnimatableEntity;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.core.PlayState;
-import com.github.tartaricacid.touhoulittlemaid.geckolib4.core.builder.AnimationBuilder;
-import com.github.tartaricacid.touhoulittlemaid.geckolib4.core.builder.ILoopType;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.core.controller.AnimationController;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.core.event.predicate.AnimationEvent;
-import com.github.tartaricacid.touhoulittlemaid.model.MaidSkins;
+import com.github.tartaricacid.touhoulittlemaid.geckolib4.geo.animated.AnimatedGeoBone;
+import com.github.tartaricacid.touhoulittlemaid.geckolib4.geo.animated.AnimatedGeoModel;
+import com.github.tartaricacid.touhoulittlemaid.geckolib4.model.provider.data.EntityModelData;
 
 /**
  * PORT: upstream {@code GeckoMaidEntity} / {@code AnimationManager}.
@@ -23,92 +30,134 @@ import com.github.tartaricacid.touhoulittlemaid.model.MaidSkins;
  */
 public class MaidAnimatable extends AnimatableEntity<EntityMaid> {
 
-    private static final float MIN_SPEED = 0.05F;
+    /** Last item seen in each hand, used by the hold-animation reset. */
+    private final ItemStack[] handItems = new ItemStack[2];
+    /** Animation rotation of the head bone, before the look rotation. */
+    private final Vector2f headRot = new Vector2f();
 
     public MaidAnimatable(EntityMaid maid) {
         super(maid, 20);
-        addAnimationController(new AnimationController<>(this, "main", 4, this::predicateMain));
-        addAnimationController(new AnimationController<>(this, "swing", 0, this::predicateSwing));
-        addAnimationController(new AnimationController<>(this, "parallel1", 0, e -> loop(e, "parallel1")));
-        addAnimationController(new AnimationController<>(this, "parallel2", 0, e -> loop(e, "parallel2")));
-        addAnimationController(new AnimationController<>(this, "parallel3", 0, this::predicateMask));
-        addAnimationController(new AnimationController<>(this, "pre_parallel0", 0, e -> loop(e, "pre_parallel0")));
-        addAnimationController(new AnimationController<>(this, "pre_parallel1", 0, e -> loop(e, "pre_parallel1")));
+        AnimationRegister.registerAnimationState();
+        AnimationManager manager = AnimationManager.getInstance();
+
+        // PORT: upstream GeckoMaidEntity#registerControllers.
+        for (int i = 0; i < 8; i++) {
+            final String animationName = "pre_parallel" + i;
+            addAnimationController(
+                new AnimationController<>(
+                    this,
+                    "pre_parallel_" + i + "_controller",
+                    0,
+                    e -> manager.predicateParallel(e, animationName)));
+        }
+        addAnimationController(new AnimationController<>(this, "main", 2, manager::predicateMain));
+        addAnimationController(new AnimationController<>(this, "hold_offhand", 0, manager::predicateOffhandHold));
+        addAnimationController(new AnimationController<>(this, "hold_mainhand", 0, manager::predicateMainhandHold));
+        addAnimationController(new AnimationController<>(this, "swing", 2, manager::predicateSwing));
+        addAnimationController(new AnimationController<>(this, "use", 2, manager::predicateUse));
+        addAnimationController(new AnimationController<>(this, "misc", 2, manager::predicateMisc));
+        addAnimationController(new AnimationController<>(this, "passenger", 2, manager::predicatePassenger));
+        for (int i = 0; i < 8; i++) {
+            final String animationName = "parallel" + i;
+            if (i == 3) {
+                // PORT: winefox uses parallel3 to show the mask; hide it while
+                // a head-slot item is equipped.
+                addAnimationController(
+                    new AnimationController<>(
+                        this,
+                        "parallel_" + i + "_controller",
+                        0,
+                        e -> predicateParallelWithHeadCheck(e, animationName)));
+            } else {
+                addAnimationController(
+                    new AnimationController<>(
+                        this,
+                        "parallel_" + i + "_controller",
+                        0,
+                        e -> manager.predicateParallel(e, animationName)));
+            }
+        }
+        addAnimationController(
+            new AnimationController<>(
+                this,
+                "head_controller",
+                0,
+                e -> manager.predicateArmor(e, MaidInventory.HEAD, "head")));
+        addAnimationController(
+            new AnimationController<>(
+                this,
+                "chest_controller",
+                0,
+                e -> manager.predicateArmor(e, MaidInventory.CHEST, "chest")));
+        addAnimationController(
+            new AnimationController<>(
+                this,
+                "legs_controller",
+                0,
+                e -> manager.predicateArmor(e, MaidInventory.LEGS, "legs")));
+        addAnimationController(
+            new AnimationController<>(
+                this,
+                "feet_controller",
+                0,
+                e -> manager.predicateArmor(e, MaidInventory.FEET, "feet")));
+    }
+
+    private PlayState predicateParallelWithHeadCheck(AnimationEvent<MaidAnimatable> event, String animationName) {
+        if (entity.getMaidInventory()
+            .getStackInSlot(MaidInventory.HEAD) != null) {
+            return PlayState.STOP;
+        }
+        return AnimationManager.getInstance()
+            .predicateParallel(event, animationName);
     }
 
     @Override
     public ResourceLocation getModelLocation() {
-        return MaidGeoModel.MODEL;
+        return entry().model();
     }
 
     @Override
     public ResourceLocation getTextureLocation() {
-        return MaidSkins.get(entity.getSkinId());
+        return entry().texture();
     }
 
     @Override
     public ResourceLocation getAnimationFileLocation() {
-        return MaidGeoModel.ANIMATION;
+        return entry().animation();
     }
 
-    private PlayState predicateMain(AnimationEvent<MaidAnimatable> event) {
-        EntityMaid maid = entity;
-        if (play(event, "death", false, maid.deathTime > 0 || maid.isDead)) {
-            return PlayState.CONTINUE;
-        }
-        if (play(event, "boat", true, maid.ridingEntity instanceof net.minecraft.entity.item.EntityBoat)) {
-            return PlayState.CONTINUE;
-        }
-        if (play(event, "chair", true, maid.ridingEntity != null)) {
-            return PlayState.CONTINUE;
-        }
-        if (play(event, "sit", true, maid.isSitting())) {
-            return PlayState.CONTINUE;
-        }
-        if (play(event, "swim_stand", true, maid.isInWater())) {
-            return PlayState.CONTINUE;
-        }
-        if (play(event, "attacked", false, maid.hurtTime > 0)) {
-            return PlayState.CONTINUE;
-        }
-        if (play(event, "jump", false, !maid.onGround && !maid.isInWater())) {
-            return PlayState.CONTINUE;
-        }
-        if (play(event, "run", true, maid.onGround && maid.isSprinting())) {
-            return PlayState.CONTINUE;
-        }
-        if (play(event, "walk", true, maid.onGround && maid.limbSwingAmount > MIN_SPEED)) {
-            return PlayState.CONTINUE;
-        }
-        return play(event, "idle", true, true) ? PlayState.CONTINUE : PlayState.STOP;
+    private MaidModelEntry entry() {
+        return MaidModelPacks.get(entity.getSkinId());
     }
 
-    private PlayState predicateSwing(AnimationEvent<MaidAnimatable> event) {
-        return entity.isSwingInProgress && play(event, "swing_hand", false, true) ? PlayState.CONTINUE : PlayState.STOP;
+    public ItemStack[] getHandItemsForAnimation() {
+        return this.handItems;
     }
 
-    private PlayState predicateMask(AnimationEvent<MaidAnimatable> event) {
-        if (entity.getMaidInventory()
-            .getStackInSlot(com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory.HEAD) != null) {
-            return PlayState.STOP;
+    /**
+     * PORT: upstream {@code GeckoMaidEntity#updateHead}. The animation owns the
+     * head bone; the look rotation is added on top. Only remember the
+     * animation rotation when the processor actually ticked, otherwise the
+     * look offset would accumulate into the next frame.
+     */
+    public void updateHead(EntityModelData data, boolean updated) {
+        AnimatedGeoModel model = getCurrentModel();
+        if (model == null) {
+            return;
         }
-        return loop(event, "parallel3");
-    }
-
-    private boolean play(AnimationEvent<MaidAnimatable> event, String name, boolean loop, boolean condition) {
-        if (!condition || getAnimation(name) == null) {
-            return false;
+        AnimatedGeoBone head = model.head();
+        if (head == null) {
+            return;
         }
-        event.getController()
-            .setAnimation(new AnimationBuilder().addAnimation(name, loopType(loop)));
-        return true;
-    }
-
-    private PlayState loop(AnimationEvent<MaidAnimatable> event, String name) {
-        return play(event, name, true, true) ? PlayState.CONTINUE : PlayState.STOP;
-    }
-
-    private static ILoopType loopType(boolean loop) {
-        return loop ? ILoopType.EDefaultLoopTypes.LOOP : ILoopType.EDefaultLoopTypes.PLAY_ONCE;
+        if (updated) {
+            this.headRot.set(head.getRotationX(), head.getRotationY());
+        }
+        head.setRotationX(this.headRot.x + (float) Math.toRadians(data.headPitch));
+        // PORT: the vendored 4.x bone transform is applied with glRotatef on a
+        // Bedrock model whose front is -Z; a positive Minecraft yaw (west) is
+        // the negative Y rotation here, so the yaw term is negated. (The 1.20
+        // PoseStack path has the opposite sign.)
+        head.setRotationY(this.headRot.y - (float) Math.toRadians(data.netHeadYaw));
     }
 }

@@ -40,6 +40,11 @@ public final class MaidSkins {
         return SKINS.keySet();
     }
 
+    /** Built-in skin ids only; model pack entries live in MaidModelPacks. */
+    public static java.util.Set<String> builtinIds() {
+        return java.util.Collections.unmodifiableSet(SKINS.keySet());
+    }
+
     public static java.util.List<String> getAll() {
         return new java.util.ArrayList<>(SKINS.keySet());
     }

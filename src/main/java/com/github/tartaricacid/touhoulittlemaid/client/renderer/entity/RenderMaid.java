@@ -2,17 +2,23 @@ package com.github.tartaricacid.touhoulittlemaid.client.renderer.entity;
 
 import java.util.Collections;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.ModelBase;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.entity.RendererLivingEntity;
 import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.item.ItemStack;
 import net.minecraft.util.ResourceLocation;
+import net.minecraftforge.client.IItemRenderer;
 
 import org.joml.Vector3f;
 import org.lwjgl.opengl.GL11;
 
 import com.github.tartaricacid.touhoulittlemaid.client.animation.MaidAnimatable;
+import com.github.tartaricacid.touhoulittlemaid.client.resource.MaidModelEntry;
+import com.github.tartaricacid.touhoulittlemaid.client.resource.MaidModelPacks;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.core.event.predicate.AnimationEvent;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.core.molang.context.AnimationContext;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.geo.animated.AnimatedGeoBone;
@@ -20,7 +26,6 @@ import com.github.tartaricacid.touhoulittlemaid.geckolib4.geo.animated.AnimatedG
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.geo.render.built.GeoBone;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.geo.render.built.GeoMesh;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.model.provider.data.EntityModelData;
-import com.github.tartaricacid.touhoulittlemaid.model.MaidSkins;
 
 /**
  * 1.7.10 renderer for the vendored Geckolib 4 runtime. The 1.20 renderer
@@ -29,16 +34,16 @@ import com.github.tartaricacid.touhoulittlemaid.model.MaidSkins;
  */
 public class RenderMaid extends RendererLivingEntity {
 
-    private static final float RENDER_SCALE = 0.65F;
-
     public RenderMaid() {
         super(new ModelBase() {}, 0.35F);
     }
 
     @Override
     protected ResourceLocation getEntityTexture(net.minecraft.entity.Entity entity) {
-        return entity instanceof EntityMaid ? MaidSkins.get(((EntityMaid) entity).getSkinId())
-            : MaidSkins.get(MaidSkins.DEFAULT);
+        return entity instanceof EntityMaid ? MaidModelPacks.get(((EntityMaid) entity).getSkinId())
+            .texture()
+            : MaidModelPacks.defaultEntry()
+                .texture();
     }
 
     @Override
@@ -52,7 +57,12 @@ public class RenderMaid extends RendererLivingEntity {
         EntityModelData data = new EntityModelData();
         data.isSitting = maid.isSitting();
         data.isChild = maid.isChild();
-        data.netHeadYaw = maid.rotationYawHead - maid.renderYawOffset;
+        // PORT: 1.7.10's renderYawOffset drifts toward the movement direction
+        // and is not synced, which made a standing maid turn its whole body to
+        // the player. Upstream keys the body on yBodyRot and the head on
+        // yHeadRot, so use rotationYaw as the body and let only the Head bone
+        // follow rotationYawHead.
+        data.netHeadYaw = maid.rotationYawHead - maid.rotationYaw;
         data.headPitch = maid.rotationPitch;
 
         AnimationEvent<MaidAnimatable> event = new AnimationEvent<>(
@@ -62,14 +72,15 @@ public class RenderMaid extends RendererLivingEntity {
             partialTicks,
             maid.limbSwingAmount > 0.05F,
             Collections.emptyList());
-        animatable.setCustomAnimations(new AnimationContext<>(maid, animatable, event, data), event);
+        boolean updated = animatable.setCustomAnimations(new AnimationContext<>(maid, animatable, event, data), event);
 
         AnimatedGeoModel model = animatable.getCurrentModel();
         if (model == null) {
             return;
         }
+        animatable.updateHead(data, updated);
 
-        float bodyYaw = interpolateRotation(maid.prevRenderYawOffset, maid.renderYawOffset, partialTicks);
+        float bodyYaw = interpolateRotation(maid.prevRotationYaw, maid.rotationYaw, partialTicks);
         // GeckoLib 4 in 1.20 shades the model with the packed light map only;
         // its render types never apply directional lighting. 1.7.10 leaves the
         // standard item lighting (enabled for entities by RenderGlobal) on, and
@@ -81,15 +92,29 @@ public class RenderMaid extends RendererLivingEntity {
         try {
             GL11.glTranslated(x, y, z);
             GL11.glRotatef(180.0F - bodyYaw, 0.0F, 1.0F, 0.0F);
-            GL11.glScalef(RENDER_SCALE, RENDER_SCALE, RENDER_SCALE);
+            // PORT: upstream SwimAnimation, applied by the entity renderer as
+            // a PoseStack rotation. 1.7.10 has no swim amount, so the tilt is
+            // binary while the maid is sprint-swimming.
+            if (maid.isInWater() && maid.isSprinting()) {
+                GL11.glRotatef(-(90.0F + maid.rotationPitch), 1.0F, 0.0F, 0.0F);
+                GL11.glTranslatef(0.0F, -1.0F, 0.3F);
+            }
+            MaidModelEntry entry = MaidModelPacks.get(maid.getSkinId());
+            float renderScale = entry.entityScale();
+            GL11.glScalef(renderScale, renderScale, renderScale);
             GL11.glDisable(GL11.GL_CULL_FACE);
             GL11.glDisable(GL11.GL_LIGHTING);
             GL11.glEnable(GL11.GL_ALPHA_TEST);
             GL11.glAlphaFunc(GL11.GL_GREATER, 0.1F);
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-            bindTexture(MaidSkins.get(maid.getSkinId()));
+            if (entry.hasCustomTexture()) {
+                // Custom pack textures are outside the resource pack system.
+                GL11.glBindTexture(GL11.GL_TEXTURE_2D, entry.textureGlId());
+            } else {
+                bindTexture(entry.texture());
+            }
             for (AnimatedGeoBone bone : model.topLevelBones()) {
-                renderBone(bone);
+                renderBone(bone, maid, entry);
             }
         } finally {
             if (lightingEnabled) {
@@ -99,7 +124,7 @@ public class RenderMaid extends RendererLivingEntity {
         }
     }
 
-    private void renderBone(AnimatedGeoBone bone) {
+    private void renderBone(AnimatedGeoBone bone, EntityMaid maid, MaidModelEntry entry) {
         if (bone.isHidden()) {
             return;
         }
@@ -123,7 +148,123 @@ public class RenderMaid extends RendererLivingEntity {
             GL11.glTranslatef(-px, -py, -pz);
             renderMesh(geo.cubes());
             for (AnimatedGeoBone child : bone.children()) {
-                renderBone(child);
+                renderBone(child, maid, entry);
+            }
+            // Layer pass: the bone matrix is still in scope, so held items and
+            // armor can be drawn in the model's own space. Drawing after the
+            // children keeps the model texture bound for them.
+            renderBoneLayers(bone, maid, entry);
+        } finally {
+            GL11.glPopMatrix();
+        }
+    }
+
+    /**
+     * PORT: upstream {@code GeckoLayerMaidHeld} / {@code GeckoLayerMaidBipedHead}.
+     * The bone matrix is already active, so the item is drawn in model space.
+     *
+     * <p>
+     * Upstream Gecko layers render ordinary armor only as the head-slot block
+     * (skull / block hat); chest, legs and feet armor are not drawn on the
+     * Gecko model at all. Model packs express the visible armor through their
+     * conditional clips (for example {@code head:default}).
+     * </p>
+     */
+    private void renderBoneLayers(AnimatedGeoBone bone, EntityMaid maid, MaidModelEntry entry) {
+        if (Math.abs(bone.getScaleX()) < 1.0E-4F || Math.abs(bone.getScaleY()) < 1.0E-4F
+            || Math.abs(bone.getScaleZ()) < 1.0E-4F) {
+            return;
+        }
+        String name = bone.geoBone()
+            .name();
+        // The bone matrix keeps its origin at the parent-space origin; mesh
+        // vertices already carry the pivot. An external model (ItemRenderer /
+        // ModelBiped) has to be moved onto the pivot first.
+        Vector3f pivot = bone.geoBone()
+            .pivot();
+        GL11.glPushMatrix();
+        try {
+            GL11.glTranslatef(
+                pivot.x * 0.0625F + bone.getPositionX() * 0.0625F,
+                pivot.y * 0.0625F + bone.getPositionY() * 0.0625F,
+                pivot.z * 0.0625F + bone.getPositionZ() * 0.0625F);
+            renderBoneLayersAt(name, maid, entry);
+        } finally {
+            GL11.glPopMatrix();
+        }
+    }
+
+    private void renderBoneLayersAt(String name, EntityMaid maid, MaidModelEntry entry) {
+        switch (name) {
+            case "RightHandLocator":
+                renderHeldItem(maid, maid.getHeldItem());
+                break;
+            case "LeftHandLocator":
+                renderHeldItem(
+                    maid,
+                    maid.getMaidInventory()
+                        .getStackInSlot(MaidInventory.OFF_HAND));
+                break;
+            case "Head":
+                renderHeadItem(maid);
+                break;
+            default:
+                return;
+        }
+        // Item / armor rendering binds its own texture and changes GL state.
+        if (entry.hasCustomTexture()) {
+            GL11.glBindTexture(GL11.GL_TEXTURE_2D, entry.textureGlId());
+        } else {
+            bindTexture(entry.texture());
+        }
+        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+        GL11.glDisable(GL11.GL_LIGHTING);
+        GL11.glEnable(GL11.GL_ALPHA_TEST);
+    }
+
+    private void renderHeldItem(EntityMaid maid, ItemStack stack) {
+        if (stack == null) {
+            return;
+        }
+        GL11.glPushMatrix();
+        try {
+            GL11.glTranslatef(0.0F, -0.0625F, -0.1F);
+            GL11.glRotatef(-90.0F, 1.0F, 0.0F, 0.0F);
+            Minecraft.getMinecraft().entityRenderer.itemRenderer
+                .renderItem(maid, stack, 0, IItemRenderer.ItemRenderType.EQUIPPED);
+        } finally {
+            GL11.glPopMatrix();
+        }
+    }
+
+    /**
+     * PORT: upstream {@code GeckoLayerMaidBipedHead}, reduced to the 1.7.10
+     * head-slot rules: skulls through {@code TileEntitySkullRenderer}, block
+     * items through {@code ItemRenderer}. Ordinary helmets are intentionally
+     * not drawn (upstream's Gecko layer does not draw them either).
+     */
+    private void renderHeadItem(EntityMaid maid) {
+        ItemStack stack = maid.getMaidInventory()
+            .getStackInSlot(MaidInventory.HEAD);
+        if (stack == null || stack.getItem() == null) {
+            return;
+        }
+        GL11.glPushMatrix();
+        try {
+            if (stack.getItem() == net.minecraft.init.Items.skull) {
+                float scale = 1.0625F;
+                // Gecko head pivots sit at the neck; lift the skull so it
+                // covers the head instead of the chin.
+                GL11.glTranslatef(0.0F, 0.3F, 0.0F);
+                GL11.glScalef(scale, -scale, -scale);
+                net.minecraft.client.renderer.tileentity.TileEntitySkullRenderer.field_147536_b
+                    .func_152674_a(-0.5F, 0.0F, -0.5F, 1, 180.0F, stack.getItemDamage(), null);
+            } else if (stack.getItem() instanceof net.minecraft.item.ItemBlock) {
+                float scale = 0.625F;
+                GL11.glTranslatef(0.0F, -0.25F, 0.0F);
+                GL11.glRotatef(90.0F, 0.0F, 1.0F, 0.0F);
+                GL11.glScalef(scale, -scale, -scale);
+                Minecraft.getMinecraft().entityRenderer.itemRenderer.renderItem(maid, stack, 0);
             }
         } finally {
             GL11.glPopMatrix();

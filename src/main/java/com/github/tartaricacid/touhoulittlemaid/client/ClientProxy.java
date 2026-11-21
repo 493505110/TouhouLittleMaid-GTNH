@@ -26,6 +26,7 @@ import com.github.tartaricacid.touhoulittlemaid.client.renderer.tileentity.TileE
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.tileentity.TileEntitySnackCabinetRenderer;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.tileentity.TileEntityStatueRenderer;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.tileentity.TileEntityWChessRenderer;
+import com.github.tartaricacid.touhoulittlemaid.client.resource.MaidModelPacks;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityBroom;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityChair;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityPowerPoint;
@@ -63,6 +64,9 @@ public class ClientProxy extends CommonProxy {
     public void init(FMLInitializationEvent event) {
         super.init(event);
         MaidAssetLoader.load(MaidGeoModel.MODEL, MaidGeoModel.ANIMATION);
+        // PORT: upstream CustomPackLoader#reloadPacks; scans tlm_custom_pack
+        // for Gecko model packs. Built-in skins stay available either way.
+        MaidModelPacks.load();
         RenderingRegistry.registerEntityRenderingHandler(EntityMaid.class, new RenderMaid());
         RenderingRegistry.registerEntityRenderingHandler(EntitySit.class, new RenderEntitySit());
         RenderingRegistry.registerEntityRenderingHandler(EntityChair.class, new RenderEntityChair());

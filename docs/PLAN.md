@@ -46,8 +46,10 @@
 - [x] Gecko 兼容层（1.7.10）加载 winefox 静态模型并渲染
 - [x] winefox 待机动画：Geckolib-Unofficial 运行时，资源位于 `geo/` 与
       `animations/`
-- [x] 女仆动画状态机：walk/run/sit/attacked/jump 等 12 个状态，缺失 clip
-      自动跳过；纯常量 clip 补 1 秒时长
+- [x] 女仆动画状态机：上游 `AnimationRegister` 五级优先级表
+      （idle/walk/run/sit/chair/boat/swim/ladder/joy/attacked/jump/death）
+      + swing/use/hold/passenger/armor 控制器，缺失 clip 自动跳过；
+      条件动画（swing$/hold$/head$/vehicle$…）与默认动画合并已接入
 - [x] Molang：Geckolib 内置 query + 端口注册 `ysm.*` /
       `query.vertical_speed`
 - [x] 并行动画层：swing / 四件护甲 / passenger；装备槽通过

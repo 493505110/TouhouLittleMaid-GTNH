@@ -31,6 +31,9 @@ read-only development reference.
 - `assets/touhou_little_maid/geo/entity/winefox.json`
 - `assets/touhou_little_maid/textures/entity/winefox.png`
 - `assets/touhou_little_maid/animations/entity/winefox.animation.json`
+- `assets/touhou_little_maid/animation/{maid,chair,tac,iss,im}.animation.json`
+  (the built-in maid / chair / TAC / ISS / Immersive Melodies clips merged into
+  every model pack, taken from upstream `assets/touhou_little_maid/animation/`)
 - `assets/touhou_little_maid/textures/items/maid_spawn_egg.png`
 - `assets/touhou_little_maid/textures/items/hakurei_gohei.png`
 - `assets/touhou_little_maid/sounds/maid/littlemaid_peco/**` and
