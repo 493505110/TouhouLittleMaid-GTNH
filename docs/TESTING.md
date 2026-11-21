@@ -180,8 +180,9 @@ $env:GRADLE_USER_HOME = Join-Path (Get-Location) '_work/altar-gradle-home'
   装备空槽轮廓、锁定格、状态数值和背包物品图标正常显示。
 - 用原版鼠标点击流程展开任务列表、切换下一页、关闭列表；断言第一页禁用上一页，
   第二页启用上一页。
-- GUI 比例设为 3 时，断言打开面板自动使用比例 2，截图确认底部完整；
-  关闭界面后断言恢复比例 3。结束时检查无 OpenGL 错误，日志输出 `MAID_UI_SMOKE_PASS`。
+- 初版测试曾覆盖 GUI 比例 3→2 与关闭后恢复；当前已移除这项自动调整，界面遵循玩家设置。
+  旧本地脚本中的自动缩放断言不再适用。该轮其余检查结束时无 OpenGL 错误，
+  日志输出 `MAID_UI_SMOKE_PASS`。
 - 日志：`_work/ui-smoke/client.log`；完整构建：`_work/ui-build-final.log`。
   测试使用本地实体预览，未覆盖背包跳转的联机往返、真实物品转移和完整 GTNH 整包。
 - 临时冒烟类借用 test 输出，复跑正常 `build` 前需清除本次生成的 `UiSmoke*.class`

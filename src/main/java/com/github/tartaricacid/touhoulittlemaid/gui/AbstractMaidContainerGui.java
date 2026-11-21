@@ -6,7 +6,6 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.gui.inventory.GuiContainer;
@@ -83,7 +82,6 @@ public abstract class AbstractMaidContainerGui extends GuiContainer {
     private TextureButton pageClose;
     private ScheduleButton scheduleButton;
     private int nextButtonId;
-    private Integer previousGuiScale;
 
     protected AbstractMaidContainerGui(Container container, EntityMaid maid) {
         super(container);
@@ -95,35 +93,6 @@ public abstract class AbstractMaidContainerGui extends GuiContainer {
 
     /** 0 = main inventory, 1 = task config, 2 = maid config. */
     protected abstract int getTabIndex();
-
-    @Override
-    public void setWorldAndResolution(Minecraft minecraft, int width, int height) {
-        ScaledResolution resolution = new ScaledResolution(minecraft, minecraft.displayWidth, minecraft.displayHeight);
-        int scale = resolution.getScaleFactor();
-        // The 256px sheet, version label and task drawer exceed vanilla's 320x240 minimum.
-        while (scale > 1 && (minecraft.displayWidth / scale < 442 || minecraft.displayHeight / scale < 276)) {
-            scale--;
-        }
-        if (scale < resolution.getScaleFactor()) {
-            if (previousGuiScale == null) {
-                previousGuiScale = minecraft.gameSettings.guiScale;
-            }
-            minecraft.gameSettings.guiScale = scale;
-            resolution = new ScaledResolution(minecraft, minecraft.displayWidth, minecraft.displayHeight);
-            width = resolution.getScaledWidth();
-            height = resolution.getScaledHeight();
-        }
-        super.setWorldAndResolution(minecraft, width, height);
-    }
-
-    @Override
-    public void onGuiClosed() {
-        super.onGuiClosed();
-        if (previousGuiScale != null) {
-            this.mc.gameSettings.guiScale = previousGuiScale;
-            previousGuiScale = null;
-        }
-    }
 
     @Override
     public void initGui() {
@@ -375,7 +344,7 @@ public abstract class AbstractMaidContainerGui extends GuiContainer {
     }
 
     private void addTabs() {
-        int tab = getTabIndex() == MaidGuiHandler.BACKPACK ? MaidGuiHandler.MAIN : getTabIndex();
+        int tab = getTabIndex();
         MaidTabButton main = new MaidTabButton(
             id(),
             this.guiLeft + 94,

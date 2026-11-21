@@ -2,11 +2,9 @@ package com.github.tartaricacid.touhoulittlemaid.gui;
 
 import java.util.Collections;
 
-import net.minecraft.client.renderer.RenderHelper;
+import net.minecraft.client.Minecraft;
 import net.minecraft.entity.player.InventoryPlayer;
 import net.minecraft.inventory.Slot;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.StatCollector;
 import net.minecraftforge.fluids.Fluid;
@@ -35,6 +33,9 @@ public class GuiMaid extends AbstractMaidContainerGui {
     private static final ResourceLocation BACK_SLOT = new ResourceLocation(
         TouhouLittleMaid.MOD_ID,
         "textures/slot/empty_back_show_slot.png");
+    private static final ResourceLocation BAUBLE_BUTTON = new ResourceLocation(
+        TouhouLittleMaid.MOD_ID,
+        "textures/gui/bauble_button.png");
     private static final ResourceLocation[] ARMOR_ICONS = {
         new ResourceLocation("textures/items/empty_armor_slot_helmet.png"),
         new ResourceLocation("textures/items/empty_armor_slot_chestplate.png"),
@@ -63,27 +64,28 @@ public class GuiMaid extends AbstractMaidContainerGui {
 
     @Override
     protected void initAdditionWidgets() {
-        if (maid.getMaidBackpackType()
-            .getItem() != null) {
-            // The unused part of the sheet is transparent; the panel and icon render below/above the button.
-            TextureButton backpack = new TextureButton(
-                id(),
-                this.guiLeft + 85,
-                this.guiTop + 97,
-                54,
-                63,
-                0,
-                128,
-                0,
-                BACKPACK,
-                () -> sendTab(getTabIndex() == MaidGuiHandler.MAIN ? MaidGuiHandler.BACKPACK : MaidGuiHandler.MAIN));
-            backpack.tooltip(
-                Collections.singletonList(
-                    StatCollector.translateToLocal(
-                        getTabIndex() == MaidGuiHandler.MAIN ? "gui.touhou_little_maid.backpack.title"
-                            : "gui.touhou_little_maid.button.main")));
-            addWidget(backpack);
-        }
+        // PORT: upstream client/gui/widget/button/BaubleButton — visual placeholder until accessory slots exist.
+        TextureButton bauble = new TextureButton(
+            id(),
+            this.guiLeft + 85,
+            this.guiTop + 97,
+            54,
+            63,
+            0,
+            0,
+            0,
+            BAUBLE_BUTTON,
+            null) {
+
+            @Override
+            public boolean mousePressed(Minecraft minecraft, int mouseX, int mouseY) {
+                return false;
+            }
+        };
+        bauble.tooltip(
+            Collections
+                .singletonList(StatCollector.translateToLocal("gui.touhou_little_maid.bauble_button.placeholder")));
+        addWidget(bauble);
     }
 
     @Override
@@ -101,16 +103,6 @@ public class GuiMaid extends AbstractMaidContainerGui {
             drawLockedRegion(81, 36, 92);
             drawLockedRegion(122, 36, 133);
         }
-        int left = this.guiLeft + 85;
-        int top = this.guiTop + 97;
-        boolean hovered = maid.getMaidBackpackType()
-            .getItem() != null && mouseX >= left
-            && mouseX < left + 54
-            && mouseY >= top
-            && mouseY < top + 63;
-        drawRect(left, top, left + 54, top + 63, 0xFF555555);
-        drawRect(left + 1, top + 1, left + 54, top + 63, 0xFFFFFFFF);
-        drawRect(left + 1, top + 1, left + 53, top + 62, hovered ? 0xFFDADADA : 0xFFC6C6C6);
     }
 
     private void drawLockedRegion(int y, int height, int lockY) {
@@ -157,38 +149,9 @@ public class GuiMaid extends AbstractMaidContainerGui {
         func_146110_a(x, y, 0, 0, 16, 16, 16, 16);
     }
 
-    private void drawBackpackPreview() {
-        Item item = maid.getMaidBackpackType()
-            .getItem();
-        if (item != null) {
-            GL11.glPushMatrix();
-            GL11.glTranslatef(96, 108, 0);
-            GL11.glScalef(2, 2, 1);
-            RenderHelper.enableGUIStandardItemLighting();
-            itemRender.renderItemAndEffectIntoGUI(
-                this.fontRendererObj,
-                this.mc.getTextureManager(),
-                new ItemStack(item),
-                0,
-                0);
-            RenderHelper.disableStandardItemLighting();
-            GL11.glPopMatrix();
-        } else {
-            drawSlotTexture(BACK_SLOT, 104, 113);
-        }
-        String title = StatCollector.translateToLocal(
-            getTabIndex() == MaidGuiHandler.MAIN ? "gui.touhou_little_maid.backpack.title"
-                : "gui.touhou_little_maid.button.main");
-        this.fontRendererObj.drawString(title, 112 - this.fontRendererObj.getStringWidth(title) / 2, 147, 0x555555);
-        if (getTabIndex() == MaidGuiHandler.BACKPACK) {
-            this.fontRendererObj.drawString("<", 89, 101, 0x555555);
-        }
-    }
-
     @Override
     protected void renderAddition(float partialTicks, int mouseX, int mouseY) {
         drawEmptySlotIcons();
-        drawBackpackPreview();
         if (!(inventorySlots instanceof MaidBackpackContainer backpack)) {
             return;
         }

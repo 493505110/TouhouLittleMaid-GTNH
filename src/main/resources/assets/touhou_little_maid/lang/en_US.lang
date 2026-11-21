@@ -9,6 +9,7 @@ gui.touhou_little_maid.task_config.title=Task Configuration
 gui.touhou_little_maid.maid_config.title=Maid Configuration
 gui.touhou_little_maid.button.close=Close
 gui.touhou_little_maid.backpack.title=Backpack
+gui.touhou_little_maid.bauble_button.placeholder=Accessories (Coming soon)
 gui.touhou_little_maid.skin.title=Skin
 gui.touhou_little_maid.info.title=Maid Info
 gui.touhou_little_maid.sound.title=Sound Pack

@@ -9,6 +9,7 @@ gui.touhou_little_maid.task_config.title=任务配置
 gui.touhou_little_maid.maid_config.title=女仆配置
 gui.touhou_little_maid.button.close=关闭
 gui.touhou_little_maid.backpack.title=背包
+gui.touhou_little_maid.bauble_button.placeholder=饰品（暂未开放）
 gui.touhou_little_maid.skin.title=皮肤
 gui.touhou_little_maid.info.title=女仆信息
 gui.touhou_little_maid.sound.title=音效包
