@@ -208,14 +208,20 @@
         手部偏移；不同模型的头部高度仍需逐包微调。
 - [x] 硬编码动画：`SwimAnimation` 的游泳倾斜在 `RenderMaid` 中实现；
       `TridentAnimation` 不适用（1.7.10 无三叉戟）。
-- [x] 头部跟踪：`MaidAnimatable#updateHead` 在动画头部旋转上叠加
-      `netHeadYaw/headPitch`（等价上游 `GeckoMaidEntity#updateHead`）。
-      - **降级/修正**：1.7.10 的 `renderYawOffset` 会朝移动方向漂移且不
-        同步，用它当身体朝向会让站着的女仆整个转身；`RenderMaid` 改用
-        `rotationYaw`（身体）与 `rotationYawHead`（头）分离。
-      - Gecko 4.x 的 GL11 骨骼矩阵与 1.20 PoseStack 的 Y 轴符号相反，
-        头部 yaw 需取反。
-      - 冒烟：女仆面朝南、玩家站在东侧时，身体保持朝南，只有头转向玩家。
+- [x] 头部跟踪：与上游一致。`RenderMaid` 按
+      `GeoReplacedEntityRenderer#render` 填充 `EntityModelData`：
+      body/head/pitch 逐一插值，`netHeadYaw` 先 `wrapDegrees` 再 clamp
+      到 ±85° 后取负，`headPitch` 直接取负；`MaidAnimatable#updateHead`
+      与 `GeckoMaidEntity#updateHead` 相同，把两者加到动画头部旋转上。
+      - **降级**：1.7.10 的 `renderYawOffset` 会朝移动方向漂移且不同步，
+        用它当身体朝向会让站着的女仆整个转身；改用 `rotationYaw`（身体）
+        与 `rotationYawHead`（头）代替上游的 `yBodyRot`/`yHeadRot`。
+      - **降级**：未移植上游 `shouldRiderSit` 的载具分支（1.7.10 的
+        `EntitySit` 每 tick 把女仆 `rotationYawHead` 固定为座位朝向）。
+      - 冒烟（客户端强制渲染一帧后读骨骼）：相对 yaw 180° → 头部
+        85°（clamp 生效）；pitch -40°（抬头）→ 头部 X +40°，pitch +40°
+        （低头）→ 头部 X -40°，与上游公式一致。手动冒烟：女仆面朝南、
+        玩家站在东侧时，身体保持朝南，只有头转向玩家。
 - [x] 1.7.10 渲染：`RenderMaid` 遍历 `AnimatedGeoBone` / `GeoMesh`；
       `render_entity_scale` 按模型条目应用（内置 0.65）；骨骼
       pivot/position 仍是 Bedrock 像素，渲染时乘 0.0625。冒烟确认约

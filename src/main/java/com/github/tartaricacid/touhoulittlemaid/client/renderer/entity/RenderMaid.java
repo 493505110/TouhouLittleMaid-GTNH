@@ -62,8 +62,15 @@ public class RenderMaid extends RendererLivingEntity {
         // the player. Upstream keys the body on yBodyRot and the head on
         // yHeadRot, so use rotationYaw as the body and let only the Head bone
         // follow rotationYawHead.
-        data.netHeadYaw = maid.rotationYawHead - maid.rotationYaw;
-        data.headPitch = maid.rotationPitch;
+        float bodyYaw = interpolateRotation(maid.prevRotationYaw, maid.rotationYaw, partialTicks);
+        float headYaw = interpolateRotation(maid.prevRotationYawHead, maid.rotationYawHead, partialTicks);
+        float netHeadYaw = headYaw - bodyYaw;
+        // PORT: upstream GeoReplacedEntityRenderer#render. The model data
+        // carries the negated, clamped, wrapped head rotation; the bone
+        // transform in this 1.7.10 renderer uses the same handedness as the
+        // 1.20 PoseStack path, so updateHead adds it back unchanged.
+        data.netHeadYaw = -clamp(wrapDegrees(netHeadYaw), -85.0F, 85.0F);
+        data.headPitch = -interpolateRotation(maid.prevRotationPitch, maid.rotationPitch, partialTicks);
 
         AnimationEvent<MaidAnimatable> event = new AnimationEvent<>(
             animatable,
@@ -80,7 +87,6 @@ public class RenderMaid extends RendererLivingEntity {
         }
         animatable.updateHead(data, updated);
 
-        float bodyYaw = interpolateRotation(maid.prevRotationYaw, maid.rotationYaw, partialTicks);
         // GeckoLib 4 in 1.20 shades the model with the packed light map only;
         // its render types never apply directional lighting. 1.7.10 leaves the
         // standard item lighting (enabled for entities by RenderGlobal) on, and
@@ -327,6 +333,21 @@ public class RenderMaid extends RendererLivingEntity {
 
     private static Vector3f add(Vector3f a, Vector3f b) {
         return new Vector3f(a.x + b.x, a.y + b.y, a.z + b.z);
+    }
+
+    private static float clamp(float value, float min, float max) {
+        return value < min ? min : (value > max ? max : value);
+    }
+
+    private static float wrapDegrees(float value) {
+        value %= 360.0F;
+        if (value >= 180.0F) {
+            value -= 360.0F;
+        }
+        if (value < -180.0F) {
+            value += 360.0F;
+        }
+        return value;
     }
 
     private static float interpolateRotation(float previous, float current, float partialTicks) {

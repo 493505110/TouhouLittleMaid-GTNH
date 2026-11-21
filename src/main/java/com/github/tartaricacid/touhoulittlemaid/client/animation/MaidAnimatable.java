@@ -153,11 +153,10 @@ public class MaidAnimatable extends AnimatableEntity<EntityMaid> {
         if (updated) {
             this.headRot.set(head.getRotationX(), head.getRotationY());
         }
+        // PORT: upstream GeckoMaidEntity#updateHead. The model data already
+        // carries the negated head rotation, so both terms are added as-is;
+        // the GL bone transform and the 1.20 PoseStack share a handedness.
         head.setRotationX(this.headRot.x + (float) Math.toRadians(data.headPitch));
-        // PORT: the vendored 4.x bone transform is applied with glRotatef on a
-        // Bedrock model whose front is -Z; a positive Minecraft yaw (west) is
-        // the negative Y rotation here, so the yaw term is negated. (The 1.20
-        // PoseStack path has the opposite sign.)
-        head.setRotationY(this.headRot.y - (float) Math.toRadians(data.netHeadYaw));
+        head.setRotationY(this.headRot.y + (float) Math.toRadians(data.netHeadYaw));
     }
 }
