@@ -286,5 +286,10 @@ tile.touhou_little_maid.shrine.tip=Shrines are found in any loot chest at a rare
 message.touhou_little_maid.shrine.not_film=Only film can be placed in the shrine!
 message.touhou_little_maid.shrine.health_low=Player HP is too low!
 
+tile.touhou_little_maid.altar.name=Altar
+tile.touhou_little_maid.altar.tip=Right-click a red wool torii with a gohei to turn the structure into an altar
+container.touhou_little_maid.altar=Altar
+message.touhou_little_maid.altar.not_enough_power=Not enough power points!
+
 item.touhou_little_maid.advancement_icon.name=Advancement Icon
 tooltips.touhou_little_maid.advancement_icon.desc=For advancement icon display only (no advancement system in 1.7.10)

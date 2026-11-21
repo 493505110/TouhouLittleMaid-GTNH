@@ -15,6 +15,7 @@ import com.github.tartaricacid.touhoulittlemaid.item.ItemMaidBed;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemModelSwitcher;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemPicnicBasket;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
+import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityAltar;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityBookshelf;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityCChess;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityComputer;
@@ -54,6 +55,7 @@ public final class ModBlocks {
     public static Block GARAGE_KIT;
     public static Block MODEL_SWITCHER;
     public static Block SHRINE;
+    public static Block ALTAR;
 
     private ModBlocks() {}
 
@@ -73,6 +75,7 @@ public final class ModBlocks {
         GARAGE_KIT = new BlockGarageKit();
         MODEL_SWITCHER = new BlockModelSwitcher();
         SHRINE = new BlockShrine();
+        ALTAR = new BlockAltar();
 
         GameRegistry.registerBlock(KEYBOARD, "keyboard");
         GameRegistry.registerBlock(BOOKSHELF, "bookshelf");
@@ -95,6 +98,10 @@ public final class ModBlocks {
         GameRegistry.registerBlock(GARAGE_KIT, ItemGarageKit.class, "garage_kit");
         GameRegistry.registerBlock(MODEL_SWITCHER, ItemModelSwitcher.class, "model_switcher");
         GameRegistry.registerBlock(SHRINE, "shrine");
+        // The altar is built by the gohei and never dropped as an item.
+        GameRegistry.registerBlock(ALTAR, "altar");
+        Item.getItemFromBlock(ALTAR)
+            .setCreativeTab(null);
 
         GameRegistry.registerTileEntity(TileEntityKeyboard.class, TouhouLittleMaid.MOD_ID + ":keyboard");
         GameRegistry.registerTileEntity(TileEntityBookshelf.class, TouhouLittleMaid.MOD_ID + ":bookshelf");
@@ -110,6 +117,7 @@ public final class ModBlocks {
         GameRegistry.registerTileEntity(TileEntityGarageKit.class, TouhouLittleMaid.MOD_ID + ":garage_kit");
         GameRegistry.registerTileEntity(TileEntityModelSwitcher.class, TouhouLittleMaid.MOD_ID + ":model_switcher");
         GameRegistry.registerTileEntity(TileEntityShrine.class, TouhouLittleMaid.MOD_ID + ":shrine");
+        GameRegistry.registerTileEntity(TileEntityAltar.class, TouhouLittleMaid.MOD_ID + ":altar");
 
         // PORT: upstream picnic_basket is an altar recipe (chest + 4 bamboo +
         // wool carpet). 1.7.10 has no bamboo, so sugar cane stands in and the

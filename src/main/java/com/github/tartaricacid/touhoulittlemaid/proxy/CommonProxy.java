@@ -3,6 +3,7 @@ package com.github.tartaricacid.touhoulittlemaid.proxy;
 import com.github.tartaricacid.touhoulittlemaid.Tags;
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.block.ModBlocks;
+import com.github.tartaricacid.touhoulittlemaid.block.multiblock.MultiBlockManager;
 import com.github.tartaricacid.touhoulittlemaid.command.CommandTLM;
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackManager;
@@ -56,6 +57,7 @@ public class CommonProxy {
         registerEntities();
         ModItems.register();
         ModBlocks.register();
+        MultiBlockManager.init();
         BackpackManager.init();
         MaidTasks.register();
         NETWORK.registerMessage(MaidTaskMessageHandler.class, MaidTaskMessage.class, 0, Side.SERVER);

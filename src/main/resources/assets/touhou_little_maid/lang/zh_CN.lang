@@ -286,5 +286,10 @@ tile.touhou_little_maid.shrine.tip=神龛以罕见的几率出现在任何战利
 message.touhou_little_maid.shrine.not_film=只有胶片可以放入神龛中！
 message.touhou_little_maid.shrine.health_low=玩家的生命值过低！
 
+tile.touhou_little_maid.altar.name=祭坛
+tile.touhou_little_maid.altar.tip=用御币右键红羊毛鸟居即可将结构转化为祭坛
+container.touhou_little_maid.altar=祭坛
+message.touhou_little_maid.altar.not_enough_power=你的 P 点不足！
+
 item.touhou_little_maid.advancement_icon.name=进度图标
 tooltips.touhou_little_maid.advancement_icon.desc=仅用于进度图标显示的物品（1.7.10 无进度系统）
