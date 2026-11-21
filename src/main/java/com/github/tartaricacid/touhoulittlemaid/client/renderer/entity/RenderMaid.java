@@ -70,12 +70,20 @@ public class RenderMaid extends RendererLivingEntity {
         }
 
         float bodyYaw = interpolateRotation(maid.prevRenderYawOffset, maid.renderYawOffset, partialTicks);
+        // GeckoLib 4 in 1.20 shades the model with the packed light map only;
+        // its render types never apply directional lighting. 1.7.10 leaves the
+        // standard item lighting (enabled for entities by RenderGlobal) on, and
+        // since RenderMaid feeds a single +Y normal for every quad, GL treats
+        // the quads whose winding faces away from the camera as lit from
+        // behind and darkens them (the white fox tail tip came out grey).
+        boolean lightingEnabled = GL11.glIsEnabled(GL11.GL_LIGHTING);
         GL11.glPushMatrix();
         try {
             GL11.glTranslated(x, y, z);
             GL11.glRotatef(180.0F - bodyYaw, 0.0F, 1.0F, 0.0F);
             GL11.glScalef(RENDER_SCALE, RENDER_SCALE, RENDER_SCALE);
             GL11.glDisable(GL11.GL_CULL_FACE);
+            GL11.glDisable(GL11.GL_LIGHTING);
             GL11.glEnable(GL11.GL_ALPHA_TEST);
             GL11.glAlphaFunc(GL11.GL_GREATER, 0.1F);
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
@@ -84,6 +92,9 @@ public class RenderMaid extends RendererLivingEntity {
                 renderBone(bone);
             }
         } finally {
+            if (lightingEnabled) {
+                GL11.glEnable(GL11.GL_LIGHTING);
+            }
             GL11.glPopMatrix();
         }
     }
