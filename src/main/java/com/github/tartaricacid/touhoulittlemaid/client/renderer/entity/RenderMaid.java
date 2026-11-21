@@ -5,9 +5,8 @@ import org.lwjgl.opengl.GL11;
 import com.github.tartaricacid.touhoulittlemaid.client.model.geo.MaidGeoModel;
 import com.github.tartaricacid.touhoulittlemaid.client.resource.MaidModels;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
-
-import software.bernie.geckolib3.geo.render.built.GeoModel;
-import software.bernie.geckolib3.renderers.geo.GeoEntityRenderer;
+import com.github.tartaricacid.touhoulittlemaid.geckolib3.geo.render.built.GeoModel;
+import com.github.tartaricacid.touhoulittlemaid.geckolib3.renderers.geo.GeoEntityRenderer;
 
 /**
  * PORT: upstream {@code GeckoEntityMaidRenderer}. Rendering, bone transforms

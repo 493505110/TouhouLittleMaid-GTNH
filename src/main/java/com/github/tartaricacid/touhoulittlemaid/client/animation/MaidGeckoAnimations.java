@@ -6,10 +6,9 @@ import net.minecraft.item.ItemStack;
 import com.github.tartaricacid.touhoulittlemaid.client.resource.MaidModels;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
-
-import software.bernie.geckolib3.core.PlayState;
-import software.bernie.geckolib3.core.builder.AnimationBuilder;
-import software.bernie.geckolib3.core.event.predicate.AnimationEvent;
+import com.github.tartaricacid.touhoulittlemaid.geckolib3.core.PlayState;
+import com.github.tartaricacid.touhoulittlemaid.geckolib3.core.builder.AnimationBuilder;
+import com.github.tartaricacid.touhoulittlemaid.geckolib3.core.event.predicate.AnimationEvent;
 
 /**
  * PORT: upstream {@code client/animation/gecko/AnimationRegister} and the

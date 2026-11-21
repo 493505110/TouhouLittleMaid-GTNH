@@ -43,12 +43,15 @@ dependencies {
     implementation("com.github.GTNewHorizons:ModularUI2:2.4.1-1.7.10:dev")
     runtimeOnlyNonPublishable("com.github.GTNewHorizons:ModularUI2:2.4.1-1.7.10:dev")
 
-    // Geckolib-Unofficial is the animation runtime for the port. The
-    // Modrinth release jar is reobfuscated, so deobf it for the dev
-    // environment. GTNH 2.9.0 does not ship it; it becomes a declared
-    // dependency of this mod (see mcmod.info / @Mod dependencies).
-    compileOnly rfg.deobf("maven.modrinth:geckolib-unofficial:1.0.3")
-    runtimeOnlyNonPublishable rfg.deobf("maven.modrinth:geckolib-unofficial:1.0.3")
+    // Geckolib-Unofficial is vendored under
+    // com.github.tartaricacid.touhoulittlemaid.geckolib3 (MIT). Molang/mclib
+    // and Jackson are shaded into the jar; the vendored source does not
+    // include the full Molang library.
+    // Molang is vendored as a fork (its MolangParser makes getVariable
+    // public); only mclib's math builder is an external jar.
+    shadowImplementation("com.eliotlash.mclib:mclib:19")
+    shadowImplementation("com.fasterxml.jackson.core:jackson-databind:2.9.0")
+    shadowImplementation("com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.9.0")
 
     // Milestone P6 (compat / dev runtime):
     // runtimeOnlyNonPublishable("com.github.GTNewHorizons:NotEnoughItems:2.8.171-GTNH:dev")

@@ -12,14 +12,13 @@ import net.minecraft.util.ResourceLocation;
 import com.eliotlash.molang.MolangParser;
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.texture.FilePackTexture;
-
-import software.bernie.geckolib3.core.builder.Animation;
-import software.bernie.geckolib3.file.AnimationFile;
-import software.bernie.geckolib3.file.AnimationFileLoader;
-import software.bernie.geckolib3.file.GeoModelLoader;
-import software.bernie.geckolib3.geo.render.built.GeoModel;
-import software.bernie.geckolib3.molang.MolangRegistrar;
-import software.bernie.geckolib3.resource.GeckoLibCache;
+import com.github.tartaricacid.touhoulittlemaid.geckolib3.core.builder.Animation;
+import com.github.tartaricacid.touhoulittlemaid.geckolib3.file.AnimationFile;
+import com.github.tartaricacid.touhoulittlemaid.geckolib3.file.AnimationFileLoader;
+import com.github.tartaricacid.touhoulittlemaid.geckolib3.file.GeoModelLoader;
+import com.github.tartaricacid.touhoulittlemaid.geckolib3.geo.render.built.GeoModel;
+import com.github.tartaricacid.touhoulittlemaid.geckolib3.molang.MolangRegistrar;
+import com.github.tartaricacid.touhoulittlemaid.geckolib3.resource.GeckoLibCache;
 
 /**
  * PORT: upstream {@code client/resource/models/MaidModels}. The port keeps a

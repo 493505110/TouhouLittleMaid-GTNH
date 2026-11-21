@@ -99,12 +99,15 @@
 
 ## 渲染 / 模型
 
-- [x] **动画运行时改用 Geckolib-Unofficial 1.7.10 1.0.3**（MIT，显式
-      依赖）。`@Mod` 声明 `required-after:geckolib3`；GTNH 2.9.0 不含该
-      mod，需单独安装。P1.3 的自研 `GeoModelData` / `GeoAnimationData` /
-      `MaidAnimationController` / `MolangExpression` 已删除。此前记录的
-      常量通道、`readChannel` key、Catmull-Rom、循环区间等坑由 Geckolib
-      运行时处理，不再由本仓库维护。
+- [x] **动画运行时 vendored**：Geckolib-Unofficial 1.7.10 1.0.3（MIT）
+      源码迁到 `com.github.tartaricacid.touhoulittlemaid.geckolib3`，
+      Molang fork 在 `com.eliotlash`，1.7.10 兼容层在 `net.geckominecraft`。
+      mclib 18/19 与 Jackson shade 进 jar，不再需要外部 `geckolib3` mod，
+      `@Mod` 也不再声明该依赖。包名替换、示例配置解耦
+      （`GeckoLibConfig`）、AT（`geckolib_at.cfg`）、资源监听与网络初始化、
+      Spotless/Checkstyle 排除均已处理。P1.3 的自研
+      `GeoModelData` / `GeoAnimationData` / `MaidAnimationController` /
+      `MolangExpression` 已删除。
 - [x] 资源迁到 Geckolib 约定：`assets/<ns>/geo/**` 与
       `assets/<ns>/animations/**`。冒烟确认 `GeckoLibCache` 索引到
       `touhou_little_maid:geo/entity/winefox.json` 与

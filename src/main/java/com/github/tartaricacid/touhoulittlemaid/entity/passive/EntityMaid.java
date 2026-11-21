@@ -26,6 +26,10 @@ import com.github.tartaricacid.touhoulittlemaid.client.animation.MaidGeckoAnimat
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidFollowOwner;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidSit;
+import com.github.tartaricacid.touhoulittlemaid.geckolib3.core.IAnimatable;
+import com.github.tartaricacid.touhoulittlemaid.geckolib3.core.controller.AnimationController;
+import com.github.tartaricacid.touhoulittlemaid.geckolib3.core.manager.AnimationData;
+import com.github.tartaricacid.touhoulittlemaid.geckolib3.core.manager.AnimationFactory;
 import com.github.tartaricacid.touhoulittlemaid.gui.MaidGuiHandler;
 import com.github.tartaricacid.touhoulittlemaid.model.MaidSkins;
 import com.github.tartaricacid.touhoulittlemaid.model.MaidSoundPacks;
@@ -34,10 +38,6 @@ import com.github.tartaricacid.touhoulittlemaid.proxy.CommonProxy;
 import com.github.tartaricacid.touhoulittlemaid.task.MaidTaskManager;
 import com.github.tartaricacid.touhoulittlemaid.task.TaskFollowOwner;
 
-import software.bernie.geckolib3.core.IAnimatable;
-import software.bernie.geckolib3.core.controller.AnimationController;
-import software.bernie.geckolib3.core.manager.AnimationData;
-import software.bernie.geckolib3.core.manager.AnimationFactory;
 
 /**
  * Minimal maid entity for milestone P1.

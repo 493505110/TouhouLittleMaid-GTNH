@@ -31,11 +31,13 @@ Unofficial port of **Touhou Little Maid 1.5.3 (upstream branch `1.20`)** to
   CustomNPCs, Neat, Curios, Jade, Cloth Config, KubeJS, Create.
   Code depending on them must be rewritten or removed — never add those
   dependencies "to make it compile".
-- **Geckolib-Unofficial 1.7.10 1.0.3** (`software.bernie.geckolib3`, MIT) is
-  the animation runtime and the one deliberate exception: it is declared in
-  `dependencies.gradle`, in `@Mod(dependencies = "...required-after:geckolib3")`,
-  and must be installed separately on GTNH 2.9.0. Models live under
-  `assets/<ns>/geo/`, animations under `assets/<ns>/animations/`.
+- **Geckolib-Unofficial 1.7.10 1.0.3** is vendored (MIT) under
+  `com.github.tartaricacid.touhoulittlemaid.geckolib3`, together with its
+  Molang fork (`com.eliotlash`) and 1.7.10 compatibility layer
+  (`net.geckominecraft`). mclib and Jackson are shaded into the jar; no
+  external Geckolib mod is required. Models live under `assets/<ns>/geo/`,
+  animations under `assets/<ns>/animations/`. Vendored files are excluded from
+  Spotless/Checkstyle.
 
 ## Non-negotiable process
 

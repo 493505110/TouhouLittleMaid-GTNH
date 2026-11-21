@@ -6,12 +6,11 @@ import com.eliotlash.molang.MolangParser;
 import com.github.tartaricacid.touhoulittlemaid.client.animation.molang.MaidMolangBindings;
 import com.github.tartaricacid.touhoulittlemaid.client.resource.MaidModels;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
-
-import software.bernie.geckolib3.core.IAnimatable;
-import software.bernie.geckolib3.core.builder.Animation;
-import software.bernie.geckolib3.geo.render.built.GeoModel;
-import software.bernie.geckolib3.model.AnimatedGeoModel;
-import software.bernie.geckolib3.molang.MolangRegistrar;
+import com.github.tartaricacid.touhoulittlemaid.geckolib3.core.IAnimatable;
+import com.github.tartaricacid.touhoulittlemaid.geckolib3.core.builder.Animation;
+import com.github.tartaricacid.touhoulittlemaid.geckolib3.geo.render.built.GeoModel;
+import com.github.tartaricacid.touhoulittlemaid.geckolib3.model.AnimatedGeoModel;
+import com.github.tartaricacid.touhoulittlemaid.geckolib3.molang.MolangRegistrar;
 
 /**
  * PORT: upstream {@code client/model/MaidModelProvider} and

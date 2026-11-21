@@ -17,7 +17,6 @@ mod 的精简实例：
 - Forge 10.13.4.1614 + lwjgl3ify 3.0.42 + UniMixins
 - GTNHLib 0.11.54
 - ModularUI2 2.4.1-1.7.10
-- Geckolib-Unofficial 1.7.10 1.0.3（动画运行时，GTNH 2.9.0 不含）
 - NotEnoughItems 2.8.171-GTNH（可选）
 - Waila 1.19.34（可选）
 - BaublesExpanded 2.2.27-GTNH（P6 前不需要）
@@ -31,7 +30,7 @@ mod 的精简实例：
 
 1. 解压 `GT_New_Horizons_2.9.0_Java_17-26.zip` 到独立实例目录。
 2. 使用 Java 17–25（本机 Corretto 25）。
-3. 将本 mod 与 Geckolib-Unofficial 1.7.10 1.0.3 一起放入 `.minecraft/mods/`。
+3. 将本 mod 放入 `.minecraft/mods/`（Geckolib 已 vendored，无需额外安装）。
 4. 启动客户端 → 主菜单 → 创建世界 → 验证。
 5. 启动服务端 → 客户端连接 → 验证同步。
 

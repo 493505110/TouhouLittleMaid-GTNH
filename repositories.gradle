@@ -1,12 +1,9 @@
 // Add any additional repositories for your dependencies here.
 
 repositories {
-    // Geckolib-Unofficial (GeckoLib 3 backport for 1.7.10), MIT.
+    // Molang / mclib used by the vendored Geckolib runtime.
     maven {
-        name = "Modrinth"
-        url = uri("https://api.modrinth.com/maven")
-        content {
-            includeGroup("maven.modrinth")
-        }
+        name = "GeckoLib Cloudsmith"
+        url = uri("https://dl.cloudsmith.io/public/geckolib3/geckolib/maven/")
     }
 }

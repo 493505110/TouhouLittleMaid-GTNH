@@ -5,6 +5,7 @@ import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.command.CommandTLM;
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.geckolib3.network.NetworkHandler;
 import com.github.tartaricacid.touhoulittlemaid.gui.MaidGuiHandler;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidConfigMessage;
@@ -41,6 +42,7 @@ public class CommonProxy {
 
     public void preInit(FMLPreInitializationEvent event) {
         GeneralConfig.load(event.getSuggestedConfigurationFile());
+        NetworkHandler.init();
         registerEntities();
         ModItems.register();
         MaidTasks.register();

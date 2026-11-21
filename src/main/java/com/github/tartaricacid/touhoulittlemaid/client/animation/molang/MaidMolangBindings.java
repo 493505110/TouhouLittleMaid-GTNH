@@ -5,8 +5,7 @@ import net.minecraft.util.MathHelper;
 import com.eliotlash.mclib.math.GeckoVariable;
 import com.eliotlash.molang.MolangParser;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
-
-import software.bernie.geckolib3.molang.MolangRegistrar;
+import com.github.tartaricacid.touhoulittlemaid.geckolib3.molang.MolangRegistrar;
 
 /**
  * PORT: upstream {@code client/animation/gecko/molang/YSMBinding} plus the
