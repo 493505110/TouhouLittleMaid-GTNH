@@ -25,7 +25,13 @@
       牛奶桶（自动冒烟：2 桶牛奶）
 - [x] 喂食任务 `touhou_little_maid:feed_owner`：主人饥饿时走到身边，
       消耗背包食物（自动冒烟：饥饿 6→16，面包 2→0）
-- [ ] P3 任务：耕作
+- [x] P3 任务：普通耕作 `touhou_little_maid:farm`（`TaskNormalFarm` +
+      `EntityAIMaidFarm`）：8 格内找成熟 `BlockCrops`（meta 7）收获，掉落
+      直接进女仆背包并把 age 归零；背包/主手有种子时在可支撑的土壤上补种。
+      自动冒烟通过（小背包）：成熟小麦 → age 0，小麦 x2 进槽 7、种子 5→6，
+      空耕地种上小麦
+- [ ] 上游 `TaskNormalFarm` 的毁灭模式（主手持锄头连根拔起）未移植
+- [ ] 上游 `TaskSugarCane` / `TaskMelon` / `TaskCocoa` / `TaskGrass` 未移植
 - [x] home/pick/ride 状态按钮渲染：上游
       `StateSwitchingButton.initTextureValues(u, v, pressedUOffset,
       hoverVOffset, tex)` 是按下态偏移 U（+21）、悬停态偏移 V（+21）。
@@ -52,6 +58,13 @@
 - [x] **`EntityLivingBase.attackEntityAsMob` 在 1.7.10 是空实现**
       （`setLastAttacker` 后直接 `return false`），真正伤害逻辑在
       `EntityMob`。非 `EntityMob` 的生物必须自己重写。
+- [x] **1.7.10 `BlockCrops#getDrops` 只返回种子**，作物本身由
+      `BlockCrops#harvestBlock` 额外生成，没有 1.20 的战利品表。女仆收获要
+      手动补上 `wheat` / `carrot` / `potato` 产物（`EntityAIMaidFarm`
+      `getCropProduce`）；同类方块若以后接入，需要各自补映射。
+- [x] 1.7.10 没有 `BlockState` / `CropBlock#isMaxAge`：成熟度用
+      `BlockCrops` 的 metadata（7 = 成熟）；种子判定用 `IPlantable`，
+      土壤用 `Block#canSustainPlant(..., ForgeDirection.UP, plantable)`。
 
 ## P0 — 脚手架
 
@@ -90,7 +103,21 @@
 - [ ] `EntityMaid` 123 KB 主类拆分
 - [ ] `DataWatcher` 替代 `EntityDataManager`
 - [ ] 1.7.10 `EntityTameable` / `EntityCreature` 基类适配
-- [ ] Brain 运行时或 `EntityAIBase` 任务适配
+- [x] 轻量 Brain：`entity/ai/brain/MaidBrain` 按 `MaidSchedule` 在
+      WORK / IDLE / REST 间切换，工作日历对齐上游（DAY 0–12000 工作、
+      12000–16000 娱乐、16000–24000 休息；NIGHT 与 ALL 同上游）。任务 AI
+      只在 WORK activity 注册，切出时 `removeTask`。自动冒烟通过：
+      WORK 捡苹果 → REST 不捡 → 回 WORK 继续捡。
+- [x] PANIC：受伤后 100 tick 内切 `PANIC`，`EntityAIMaidPanic` 远离攻击者
+      （或最近 `IMob`），结束自动回到日程 activity。`IMaidTask#enablePanic`
+      默认 true。自动冒烟：PANIC 期间距离 4.71 → 13.21，结束后恢复 WORK
+      并完成拾取。
+- [ ] 完整 Brain 运行时：上游的 Memory / Sensor / `BehaviorControl` 组合、
+      `MaidRunOne`（Beg/HomeMeal/Joy/StealEdible）、`MaidBedTask` 休息行为、
+      `MaidInteractWithDoor` 等 CORE 行为仍未移植；当前 CORE 仍是
+      `EntityAIBase`（swim / sit / follow / panic）。
+- [ ] RIDE_IDLE / RIDE_WORK / RIDE_REST activity 已建模但未激活（骑乘系统未移植）。
+- [ ] `MaidSchedule` 的“家”位置限制仍只抑制跟随（见任务系统条目）。
 - [ ] 寻路：`PathNavigateGround`、开门、跨维度跟随
 - [x] 女仆背包数据层：`MaidInventory implements IInventory`，6 装备槽
       （主手/副手/头/胸/腿/脚）+ 27 背包格，NBT 往返，死亡掉落

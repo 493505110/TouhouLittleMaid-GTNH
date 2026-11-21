@@ -108,10 +108,13 @@
 
 ### P3 — AI / Brain
 
-- [ ] 1.7.10 Brain 运行时（Memory/Sensor/Behavior/Task）或 EntityAIBase 适配
+- [x] 轻量 Brain：日程驱动的 WORK / IDLE / REST activity + PANIC 逃跑
+      （`MaidBrain` + `EntityAIMaidPanic`，自动冒烟通过；完整
+      Memory/Sensor/Behavior 组合仍待移植，见 `docs/PORTING_TODO.md`）
 - [ ] 任务：待机、耕作、剪毛、火把、挤奶、喂食、拾取、战斗
-      （已完成：待机、拾取、火把；跟随是常驻 AI，不属于任务，见
-      `docs/PORTING_TODO.md`）
+      （已完成：待机、拾取、火把、剪毛、挤奶、喂食、普通耕作；跟随是常驻
+      AI，不属于任务，见 `docs/PORTING_TODO.md`）
+- [ ] 远程战斗任务（弓/弩/三叉戟/雪球/弹幕）与牲畜、钓鱼、灭火、小游戏
 - [ ] 寻路与开门
 - [ ] 偏好度/等级
 

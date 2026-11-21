@@ -1,6 +1,7 @@
 package com.github.tartaricacid.touhoulittlemaid.entity.passive;
 
 import net.minecraft.block.Block;
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityAgeable;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.SharedMonsterAttributes;
@@ -28,7 +29,10 @@ import com.github.tartaricacid.touhoulittlemaid.api.task.IMaidTask;
 import com.github.tartaricacid.touhoulittlemaid.client.animation.MaidAnimatable;
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidFollowOwner;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidPanic;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidSit;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidActivity;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidBrain;
 import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackManager;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityTombstone;
 import com.github.tartaricacid.touhoulittlemaid.gui.MaidGuiHandler;
@@ -129,8 +133,12 @@ public class EntityMaid extends EntityTameable {
     private static final int FAVORABILITY_LEVEL_3 = 384;
 
     private final MaidInventory maidInventory = new MaidInventory(this);
+    private final MaidBrain brain = new MaidBrain(this);
     private MaidAnimatable animatable;
     private EntityAIBase taskAI;
+    /** Remaining ticks of the PANIC activity; see {@link MaidBrain}. */
+    private int panicTicks;
+    private Entity panicSource;
     /** Set only while {@link #attackEntityFrom} runs, so {@code getHurtSound} can see it. */
     private DamageSource lastDamageSource;
     private int playerHurtSoundCooldown;
@@ -515,18 +523,64 @@ public class EntityMaid extends EntityTameable {
             this.tasks.removeTask(this.taskAI);
             this.taskAI = null;
         }
-        IMaidTask task = MaidTaskManager.get(getTaskId());
-        if (task == null) {
-            task = MaidTaskManager.get(TaskIdle.ID);
-        }
+        IMaidTask task = getTask();
         if (task != null) {
             this.taskAI = task.createTask(this);
         }
-        if (this.taskAI != null) {
+        // PORT: upstream only runs task behaviours inside Activity.WORK, so the
+        // work AI is attached only while the brain is in that activity.
+        if (this.taskAI != null && this.brain.getActivity() == MaidActivity.WORK) {
+            this.tasks.addTask(4, this.taskAI);
+        }
+    }
+
+    /** PORT: upstream {@code EntityMaid#getBrain()}. */
+    public MaidBrain getBrain() {
+        return this.brain;
+    }
+
+    /** PORT: upstream {@code EntityMaid#getTask()}, falling back to idle. */
+    public IMaidTask getTask() {
+        IMaidTask task = MaidTaskManager.get(getTaskId());
+        return task == null ? MaidTaskManager.get(TaskIdle.ID) : task;
+    }
+
+    /**
+     * Called by {@link MaidBrain} when the scheduled activity changes. The
+     * work AI (priority 4) is the only activity-scoped AI so far; CORE
+     * follow/sit/swim/wander stay permanently registered.
+     */
+    public void onActivityChanged(MaidActivity activity) {
+        if (this.taskAI == null) {
+            return;
+        }
+        if (activity == MaidActivity.WORK) {
             // Priority 4: the always-on follow AI (priority 3, upstream
             // Activity.CORE) takes precedence while it has a target.
             this.tasks.addTask(4, this.taskAI);
+        } else {
+            this.tasks.removeTask(this.taskAI);
         }
+    }
+
+    public boolean isPanicActive() {
+        return this.panicTicks > 0;
+    }
+
+    public int getPanicTicks() {
+        return this.panicTicks;
+    }
+
+    public void setPanicTicks(int ticks) {
+        this.panicTicks = ticks;
+    }
+
+    public Entity getPanicSource() {
+        return this.panicSource;
+    }
+
+    public void setPanicSource(Entity source) {
+        this.panicSource = source;
     }
 
     private static void writeSchedulePoint(NBTTagCompound tag, String key, int[] pos) {
@@ -749,11 +803,17 @@ public class EntityMaid extends EntityTameable {
             return false;
         }
         this.lastDamageSource = source;
+        boolean hurt;
         try {
-            return super.attackEntityFrom(source, amount);
+            hurt = super.attackEntityFrom(source, amount);
         } finally {
             this.lastDamageSource = null;
         }
+        if (hurt && !this.worldObj.isRemote) {
+            Entity attacker = source.getEntity() != null ? source.getEntity() : source.getSourceOfDamage();
+            this.brain.startPanic(attacker);
+        }
+        return hurt;
     }
 
     @Override
@@ -763,6 +823,7 @@ public class EntityMaid extends EntityTameable {
             --this.playerHurtSoundCooldown;
         }
         if (!this.worldObj.isRemote) {
+            this.brain.tick();
             syncEquipment();
             WirelessIOHelper.tick(this);
             MaidBaubleHelper.tick(this);
@@ -825,6 +886,9 @@ public class EntityMaid extends EntityTameable {
         // flag is write-only, it blocks follow through EntityAITasks.canUse,
         // and it cannot be toggled back off deterministically.
         tasks.addTask(2, new EntityAIMaidSit(this));
+        // PORT: upstream PANIC activity (MaidRunAwayTask); the brain raises the
+        // panic window, this AI only does the actual fleeing.
+        tasks.addTask(2, new EntityAIMaidPanic(this));
         // PORT: upstream registers MaidFollowOwnerTask in Activity.CORE, where
         // it runs alongside the task activity and is only suppressed by home
         // mode / sitting. Keep it always on instead of modelling follow as a

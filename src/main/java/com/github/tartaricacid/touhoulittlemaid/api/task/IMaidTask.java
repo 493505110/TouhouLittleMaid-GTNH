@@ -50,6 +50,16 @@ public interface IMaidTask {
     }
 
     /**
+     * PORT: upstream {@code IMaidTask#enablePanic}. Returning {@code false}
+     * keeps the maid working through damage (used by tasks such as attack
+     * upstream); the 1.7.10 brain then stays in the scheduled activity instead
+     * of switching to {@code PANIC}.
+     */
+    default boolean enablePanic(EntityMaid maid) {
+        return true;
+    }
+
+    /**
      * Task instance for this maid. Called again whenever the task changes or
      * the entity is loaded from NBT, so implementations must create a fresh AI.
      */
