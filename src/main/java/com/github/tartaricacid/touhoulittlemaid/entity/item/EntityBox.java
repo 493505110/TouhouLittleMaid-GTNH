@@ -74,6 +74,7 @@ public class EntityBox extends Entity {
                 playSound(InitSounds.BOX_OPEN, 3.0F, 1.0F);
                 break;
             case COLLAPSED:
+                playSound(InitSounds.BOX_OPEN, 3.0F, 2.0F);
                 disappear();
                 break;
             default:
