@@ -2,28 +2,33 @@ package com.github.tartaricacid.touhoulittlemaid.entity.item;
 
 import net.minecraft.entity.Entity;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.DamageSource;
 import net.minecraft.world.World;
 
+import com.github.tartaricacid.touhoulittlemaid.block.BlockJoy;
+import com.github.tartaricacid.touhoulittlemaid.block.BlockMaidBed;
+import com.github.tartaricacid.touhoulittlemaid.block.ModBlocks;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidActivity;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 
 /**
  * PORT: upstream {@code entity/item/EntitySit}. The 1.20 entity uses
- * {@code Activity} to decide whether a maid may keep sitting; 1.7.10 has no
- * Brain activities (see {@code MaidSchedule}), so the only remaining rule is
- * "no passenger for 10 ticks -&gt; vanish". The joy's favour point is granted
- * once per sit instead of on the upstream 20 minute cooldown.
+ * {@code Activity} is replaced by the port's maid schedule. Joy rewards use
+ * persistent per-type cooldowns and an empty seat disappears after ten ticks.
  */
 public class EntitySit extends Entity {
 
+    public static final String MAID_BED = "MaidBed";
+    public static final String HOME_MEAL = "OnHomeMeal";
+    public static final String BOARD_GAME = "Gomoku";
     private static final int DATA_SIT_TYPE = 20;
     private static final String SIT_TYPE_NBT = "SitJoyType";
     private static final String BLOCK_POS_NBT = "AssociatedBlockPos";
-    /** Upstream {@code Type} joy point. */
-    private static final int FAVOR_POINT = 2;
 
     private int passengerTick;
     private boolean favorAwarded;
+    private int maidSeatTicks;
     private int associatedX;
     private int associatedY;
     private int associatedZ;
@@ -69,6 +74,13 @@ public class EntitySit extends Entity {
             }
             return;
         }
+        if (worldObj.getTileEntity(
+            associatedX,
+            associatedY,
+            associatedZ) instanceof com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityJoy joy
+            && joy.getSitEntityId() != getEntityId()) {
+            joy.setSitEntityId(getEntityId());
+        }
         this.passengerTick = 0;
         if (this.riddenByEntity instanceof EntityMaid) {
             tickMaid((EntityMaid) this.riddenByEntity);
@@ -76,12 +88,78 @@ public class EntitySit extends Entity {
     }
 
     private void tickMaid(EntityMaid maid) {
+        boolean joy = worldObj.getBlock(associatedX, associatedY, associatedZ) instanceof BlockJoy block
+            && block.joyType()
+                .equals(getJoyType());
+        boolean generalJoy = !MAID_BED.equals(getJoyType()) && !HOME_MEAL.equals(getJoyType())
+            && !BOARD_GAME.equals(getJoyType());
+        if (generalJoy && (!joy || maid.getBrain()
+            .getActivity() != MaidActivity.IDLE || maid.hurtTime > 0 || maid.isSitting() || !maid.isEntityAlive())) {
+            maid.mountEntity(null);
+            setDead();
+            return;
+        }
+        if (BOARD_GAME.equals(getJoyType()) && (maidSeatTicks++ > 6000 || maid.hurtTime > 0
+            || !(worldObj.getTileEntity(
+                associatedX,
+                associatedY,
+                associatedZ) instanceof com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityBoard))) {
+            maid.mountEntity(null);
+            setDead();
+            return;
+        }
+        boolean bed = MAID_BED.equals(getJoyType());
+        if (bed || HOME_MEAL.equals(getJoyType())) {
+            MaidActivity activity = maid.getBrain()
+                .getActivity();
+            boolean wrongActivity = activity != null && activity != (bed ? MaidActivity.REST : MaidActivity.IDLE);
+            boolean missing = !worldObj.blockExists(associatedX, associatedY, associatedZ)
+                || worldObj.getBlock(associatedX, associatedY, associatedZ)
+                    != (bed ? ModBlocks.MAID_BED : ModBlocks.PICNIC_MAT);
+            if (wrongActivity || missing
+                || maid.hurtTime > 0
+                || !maid.isEntityAlive()
+                || (!bed && maidSeatTicks >= 100)) {
+                maid.mountEntity(null);
+                if (bed && !missing && maidSeatTicks >= 200 && maid.isEntityAlive()) {
+                    maid.applyJoyFavorability("Sleep");
+                }
+                setDead();
+                return;
+            }
+            maidSeatTicks++;
+        }
         maid.rotationYaw = this.rotationYaw;
         maid.rotationYawHead = this.rotationYaw;
-        if (!this.favorAwarded) {
+        if (!bed && (!this.favorAwarded || ticksExisted % 20 == 0)) {
             this.favorAwarded = true;
-            maid.setFavorability(maid.getFavorability() + FAVOR_POINT);
+            maid.applyJoyFavorability(getJoyType());
         }
+    }
+
+    public static boolean hasSeat(World world, int x, int y, int z, String kind) {
+        AxisAlignedBB area = AxisAlignedBB.getBoundingBox(x - 2, y - 1, z - 2, x + 3, y + 2, z + 3);
+        for (Object entry : world.getEntitiesWithinAABB(EntitySit.class, area)) {
+            EntitySit seat = (EntitySit) entry;
+            if (!seat.isDead && kind.equals(seat.getJoyType())
+                && seat.associatedX == x
+                && seat.associatedY == y
+                && seat.associatedZ == z) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Override
+    public void setDead() {
+        if (!worldObj.isRemote && riddenByEntity != null) {
+            riddenByEntity.mountEntity(null);
+        }
+        if (!worldObj.isRemote && MAID_BED.equals(getJoyType())) {
+            BlockMaidBed.setOccupied(worldObj, associatedX, associatedY, associatedZ, false);
+        }
+        super.setDead();
     }
 
     @Override

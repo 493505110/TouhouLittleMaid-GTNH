@@ -5,6 +5,7 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.world.World;
+import net.minecraftforge.common.util.ForgeDirection;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.monster.EntityFairy;
@@ -25,12 +26,21 @@ public class ItemFairySpawnEgg extends Item {
     @Override
     public boolean onItemUse(ItemStack stack, EntityPlayer player, World world, int x, int y, int z, int side,
         float hitX, float hitY, float hitZ) {
+        if (side < 0 || side > 5 || !player.canPlayerEdit(x, y, z, side, stack)) {
+            return false;
+        }
         if (world.isRemote) {
             return true;
         }
         Block block = world.getBlock(x, y, z);
         if (!block.isReplaceable(world, x, y, z)) {
-            ++y;
+            ForgeDirection direction = ForgeDirection.getOrientation(side);
+            x += direction.offsetX;
+            y += direction.offsetY;
+            z += direction.offsetZ;
+        }
+        if (!player.canPlayerEdit(x, y, z, side, stack)) {
+            return false;
         }
         EntityFairy fairy = new EntityFairy(world);
         fairy.setPosition(x + 0.5D, y, z + 0.5D);
@@ -39,7 +49,10 @@ public class ItemFairySpawnEgg extends Item {
                 .isEmpty()) {
             return false;
         }
-        world.spawnEntityInWorld(fairy);
+        if (!world.spawnEntityInWorld(fairy)) {
+            return false;
+        }
+        fairy.onSpawnWithEgg(null);
         if (!player.capabilities.isCreativeMode) {
             --stack.stackSize;
         }

@@ -58,7 +58,7 @@ public class RenderEntityTombstone extends Render {
                 GL11.glEnable(GL11.GL_ALPHA_TEST);
                 GL11.glAlphaFunc(GL11.GL_GREATER, 0.1F);
                 GL11.glDisable(GL11.GL_CULL_FACE);
-                StaticGeoModelRenderer.render(model, textureFor(tombstone.worldObj.provider.dimensionId));
+                StaticGeoModelRenderer.renderBedrock(model, textureFor(tombstone.worldObj.provider.dimensionId));
                 GL11.glEnable(GL11.GL_CULL_FACE);
                 GL11.glEnable(GL11.GL_LIGHTING);
             } finally {

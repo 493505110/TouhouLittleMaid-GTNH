@@ -3,21 +3,18 @@ package com.github.tartaricacid.touhoulittlemaid.client.renderer.tileentity;
 import net.minecraft.client.renderer.tileentity.TileEntitySpecialRenderer;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
-import net.minecraft.util.ResourceLocation;
 
 import org.lwjgl.opengl.GL11;
 
 import com.github.tartaricacid.touhoulittlemaid.client.model.bedrock.StaticGeoModelLoader;
 import com.github.tartaricacid.touhoulittlemaid.client.model.bedrock.StaticGeoModelRenderer;
-import com.github.tartaricacid.touhoulittlemaid.client.model.geo.MaidGeoModel;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.geo.render.built.GeoModel;
-import com.github.tartaricacid.touhoulittlemaid.model.MaidSkins;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityStatue;
 
 /**
  * PORT: upstream {@code TileEntityStatueRenderer.java}. Only the core block
  * draws. The base model is the {@code statue_base} bedrock file; the maid is
- * drawn as a static winefox model at the stored scale and facing.
+ * drawn from the selected model pack at the stored scale and facing.
  *
  * <p>
  * Upstream renders a real {@code EntityMaid} through the entity render
@@ -28,7 +25,6 @@ import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityStatue;
 public class TileEntityStatueRenderer extends TileEntitySpecialRenderer {
 
     private static final String BASE_MODEL = "statue_base";
-    private static final float MAID_SCALE = 0.65F;
 
     @Override
     public void renderTileEntityAt(TileEntity tile, double x, double y, double z, float partialTicks) {
@@ -70,7 +66,7 @@ public class TileEntityStatueRenderer extends TileEntitySpecialRenderer {
             GL11.glScalef(size, size, size);
             GL11.glTranslatef(0.5F / size, 1.5F, 0.5F / size);
             GL11.glRotatef(180.0F, 0.0F, 0.0F, 1.0F);
-            StaticGeoModelRenderer.render(base, StaticGeoModelLoader.texture(BASE_MODEL));
+            StaticGeoModelRenderer.renderBedrock(base, StaticGeoModelLoader.texture(BASE_MODEL));
         } finally {
             GL11.glPopMatrix();
         }
@@ -81,19 +77,14 @@ public class TileEntityStatueRenderer extends TileEntitySpecialRenderer {
         if (data == null) {
             return;
         }
-        GeoModel model = StaticGeoModelLoader.get(MaidGeoModel.MODEL);
-        if (model == null) {
-            return;
-        }
-        ResourceLocation texture = MaidSkins.get(data.getString("MaidSkin"));
         GL11.glPushMatrix();
         try {
-            GL11.glTranslatef(0.5F, 0.21328125F, 0.5F);
+            GL11.glTranslatef(0.5F, size * 0.21328125F, 0.5F);
             GL11.glScalef(size, size, size);
             // 0 = north, 1 = east, 2 = south, 3 = west.
             GL11.glRotatef(180.0F + statue.getFacing() * 90.0F, 0.0F, 1.0F, 0.0F);
-            GL11.glScalef(MAID_SCALE, MAID_SCALE, MAID_SCALE);
-            StaticGeoModelRenderer.render(model, texture);
+            com.github.tartaricacid.touhoulittlemaid.client.renderer.MaidPreviewRenderer
+                .render(data.getString("MaidSkin"));
         } finally {
             GL11.glPopMatrix();
         }

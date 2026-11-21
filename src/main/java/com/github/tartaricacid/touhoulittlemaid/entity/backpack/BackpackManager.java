@@ -39,7 +39,7 @@ public final class BackpackManager {
                 "crafting_table_backpack",
                 ModItems.CRAFTING_TABLE_BACKPACK,
                 BackpackLevel.CRAFTING_TABLE_CAPACITY));
-        // EndEnderChestBackpack grants ender-chest access instead of extra slots.
+        // The ender chest uses the opening player's inventory instead of extra slots.
         add(new SimpleBackpack("ender_chest_backpack", ModItems.ENDER_CHEST_BACKPACK, BackpackLevel.EMPTY_CAPACITY));
         add(new SimpleBackpack("furnace_backpack", ModItems.FURNACE_BACKPACK, BackpackLevel.FURNACE_CAPACITY));
         add(new SimpleBackpack("tank_backpack", ModItems.TANK_BACKPACK, BackpackLevel.TANK_CAPACITY));
@@ -63,5 +63,9 @@ public final class BackpackManager {
 
     public static IMaidBackpack find(ItemStack stack) {
         return stack == null ? null : BY_ITEM.get(stack.getItem());
+    }
+
+    public static IMaidBackpack find(Item item) {
+        return BY_ITEM.get(item);
     }
 }

@@ -1,9 +1,11 @@
 package com.github.tartaricacid.touhoulittlemaid.block;
 
+import net.minecraft.block.Block;
 import net.minecraft.block.BlockContainer;
 import net.minecraft.block.material.Material;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.init.Blocks;
 import net.minecraft.item.ItemBlock;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
@@ -11,6 +13,7 @@ import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
+import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.gui.MaidGuiHandler;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntitySnackCabinet;
@@ -22,11 +25,27 @@ import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntitySnackCabine
  * chest GUI through {@link MaidGuiHandler}.
  *
  * <p>
- * The {@code TYPE} property only drives the upstream model depending on the
- * block above. The placeholder model does not use it, so it is omitted.
+ * The visual TYPE is derived directly from the block above; registry-name
+ * configuration replaces the upstream optional food-block tags.
  * </p>
  */
 public class BlockSnackCabinet extends BlockContainer {
+
+    public static final int TYPE_NONE = 0;
+    public static final int TYPE_FULL = 1;
+    public static final int TYPE_HALF = 2;
+
+    public static int getTopType(World world, int x, int y, int z) {
+        Block above = world.getBlock(x, y + 1, z);
+        String id = Block.blockRegistry.getNameForObject(above);
+        if (GeneralConfig.snackCabinetHalfBlocks.contains(id)) {
+            return TYPE_HALF;
+        }
+        if (above == Blocks.cake || GeneralConfig.snackCabinetFullBlocks.contains(id)) {
+            return TYPE_FULL;
+        }
+        return TYPE_NONE;
+    }
 
     private static final int[] FACING_BY_YAW = { 1, 2, 0, 3 };
 

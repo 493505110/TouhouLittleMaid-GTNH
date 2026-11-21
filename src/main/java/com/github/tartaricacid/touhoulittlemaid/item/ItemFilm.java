@@ -29,6 +29,19 @@ public class ItemFilm extends AbstractStoreMaidItem {
         ItemStack film = new ItemStack(ModItems.FILM);
         NBTTagCompound data = new NBTTagCompound();
         maid.writeToNBT(data);
+        stripDeathData(data);
+        setMaidData(film, data);
+        return film;
+    }
+
+    /** Also sanitize old films written before the 1.7.10 HealF field was handled. */
+    public static NBTTagCompound getRebornData(ItemStack film) {
+        NBTTagCompound data = getMaidData(film);
+        stripDeathData(data);
+        return data;
+    }
+
+    private static void stripDeathData(NBTTagCompound data) {
         data.removeTag("Pos");
         data.removeTag("Motion");
         data.removeTag("Rotation");
@@ -39,28 +52,38 @@ public class ItemFilm extends AbstractStoreMaidItem {
         // The inventory is stored separately (tombstone or death drops); keeping
         // it in the film would duplicate the maid's items on rebirth.
         data.removeTag("MaidInventory");
+        data.removeTag("MaidExperience");
+        data.removeTag("MaidBackpack");
+        data.removeTag("ActiveEffects");
+        data.removeTag("Riding");
+        // PORT: MaidFlags bit 0 is home mode; resurrection resumes following.
+        data.setByte("MaidFlags", (byte) (data.getByte("MaidFlags") & ~1));
+        data.removeTag(EntityMaid.FURNACE_BACKPACK_NBT);
+        data.removeTag(EntityMaid.TANK_BACKPACK_NBT);
         data.removeTag("Leash");
         data.removeTag("Health");
+        data.removeTag("HealF");
         data.removeTag("HurtTime");
         data.removeTag("DeathTime");
         data.removeTag("HurtByTimestamp");
-        setMaidData(film, data);
-        return film;
     }
 
     /** Restores the maid stored in {@code film} at the given block. */
-    public static void filmToMaid(ItemStack film, World world, int x, int y, int z, EntityPlayer player) {
+    public static boolean filmToMaid(ItemStack film, World world, int x, int y, int z, EntityPlayer player) {
         if (!hasMaidData(film)) {
             if (!world.isRemote) {
                 player.addChatMessage(new ChatComponentTranslation("tooltips.touhou_little_maid.film.no_data.desc"));
             }
-            return;
+            return false;
         }
         if (!world.isRemote) {
-            spawnMaid(world, getMaidData(film), x + 0.5, y, z + 0.5);
+            if (spawnMaid(world, getRebornData(film), x + 0.5, y, z + 0.5) == null) {
+                return false;
+            }
             world.playSoundEffect(x + 0.5, y, z + 0.5, "random.splash", 1.0F, 0.9F);
+            film.stackSize--;
         }
-        film.stackSize--;
+        return true;
     }
 
     @Override

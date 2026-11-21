@@ -4,7 +4,6 @@ import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.network.Packet;
 import net.minecraft.network.play.server.S35PacketUpdateTileEntity;
-import net.minecraft.tileentity.TileEntity;
 
 import com.github.tartaricacid.touhoulittlemaid.api.game.xqwlight.Position;
 import com.github.tartaricacid.touhoulittlemaid.util.CChessUtil;
@@ -14,7 +13,7 @@ import com.github.tartaricacid.touhoulittlemaid.util.CChessUtil;
  * and broadcast through {@code S35} after every move so nearby clients can
  * draw the pieces.
  */
-public class TileEntityCChess extends TileEntity {
+public class TileEntityCChess extends TileEntityBoard {
 
     private static final String CHESS_DATA = "ChessData";
     private static final String CHESS_COUNTER = "ChessCounter";
@@ -23,7 +22,7 @@ public class TileEntityCChess extends TileEntity {
     private static final String REPEAT = "Repeat";
     private static final String MOVE_NUMBER_LIMIT = "MoveNumberLimit";
 
-    private final Position chessData = new Position();
+    private Position chessData = new Position();
     private int chessCounter;
     private int selectChessPoint;
     private boolean checkmate;
@@ -34,8 +33,9 @@ public class TileEntityCChess extends TileEntity {
         this.chessData.fromFen(CChessUtil.INIT);
     }
 
-    public void setEndgame(String endgame) {
-        this.chessData.fromFen(endgame);
+    public void setEndgame(Position endgame) {
+        reset();
+        this.chessData = endgame;
         markDirty();
     }
 
@@ -52,6 +52,7 @@ public class TileEntityCChess extends TileEntity {
     }
 
     private void writeBoard(NBTTagCompound compound) {
+        writeFacing(compound);
         compound.setString(CHESS_DATA, this.chessData.toFen());
         compound.setInteger(CHESS_COUNTER, this.chessCounter);
         compound.setInteger(SELECT_CHESS_POINT, this.selectChessPoint);
@@ -61,6 +62,7 @@ public class TileEntityCChess extends TileEntity {
     }
 
     private void readBoard(NBTTagCompound compound) {
+        readFacing(compound);
         this.chessCounter = compound.getInteger(CHESS_COUNTER);
         this.selectChessPoint = compound.getInteger(SELECT_CHESS_POINT);
         if (compound.hasKey(CHESS_DATA)) {
@@ -83,6 +85,7 @@ public class TileEntityCChess extends TileEntity {
         readBoard(packet.func_148857_g());
     }
 
+    @Override
     public void syncToClients() {
         if (this.worldObj == null || this.worldObj.isRemote) {
             return;

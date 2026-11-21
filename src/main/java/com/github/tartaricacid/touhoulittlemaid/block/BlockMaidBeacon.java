@@ -6,13 +6,11 @@ import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
-import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
-import com.github.tartaricacid.touhoulittlemaid.capability.PowerCapability;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemMaidBeacon;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityMaidBeacon;
@@ -23,16 +21,14 @@ import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityMaidBeacon;
  * upper half and bit 2 to tell the N-S upper model from the W-E one.
  *
  * <p>
- * Upstream opens a GUI to pick the effect; 1.7.10 uses right-click to cycle
- * effects and shift-right-click to store one power point. Absorbing power
- * points and applying the effect are unchanged.
+ * Right-click opens the effect and storage GUI. Vanilla container button
+ * packets perform validated storage operations on the server.
  * </p>
  */
 public class BlockMaidBeacon extends Block {
 
     private static final int UPPER_BIT = 8;
     private static final int WIDE_BIT = 4;
-    private static final int EFFECT_COUNT = 5;
 
     public BlockMaidBeacon() {
         super(Material.wood);
@@ -90,12 +86,16 @@ public class BlockMaidBeacon extends Block {
             world.setBlockMetadataWithNotify(x, y, z, 0, 3);
             TileEntity tile = world.getTileEntity(x, y + 1, z);
             if (tile instanceof TileEntityMaidBeacon) {
-                ((TileEntityMaidBeacon) tile).setStoragePower(ItemMaidBeacon.getStoragePower(stack));
+                ItemMaidBeacon.loadSettings(stack, (TileEntityMaidBeacon) tile);
             }
         } else {
             world.setBlockToAir(x, y, z);
             ItemStack drop = new ItemStack(this);
-            ItemMaidBeacon.setStoragePower(drop, ItemMaidBeacon.getStoragePower(stack));
+            if (stack.hasTagCompound()) {
+                drop.setTagCompound(
+                    (net.minecraft.nbt.NBTTagCompound) stack.getTagCompound()
+                        .copy());
+            }
             dropBlockAsItem(world, x, y, z, drop);
         }
     }
@@ -112,28 +112,13 @@ public class BlockMaidBeacon extends Block {
         if (!(tile instanceof TileEntityMaidBeacon)) {
             return false;
         }
-        TileEntityMaidBeacon beacon = (TileEntityMaidBeacon) tile;
-        if (player.isSneaking()) {
-            float power = PowerCapability.get(player);
-            if (power >= 0.01F && beacon.getStoragePower() + 0.01F <= TileEntityMaidBeacon.MAX_STORAGE) {
-                PowerCapability.min(player, 0.01F);
-                beacon.setStoragePower(beacon.getStoragePower() + 0.01F);
-                player.addChatComponentMessage(
-                    new ChatComponentTranslation(
-                        "message.touhou_little_maid.maid_beacon.store",
-                        String.format("%.2f", beacon.getStoragePower())));
-            }
-        } else {
-            int index = beacon.getPotionIndex() + 1;
-            if (index >= EFFECT_COUNT) {
-                index = -1;
-            }
-            beacon.setPotionIndex(index);
-            player.addChatComponentMessage(
-                new ChatComponentTranslation(
-                    "message.touhou_little_maid.maid_beacon.effect",
-                    index < 0 ? "—" : String.valueOf(index + 1)));
-        }
+        player.openGui(
+            TouhouLittleMaid.INSTANCE,
+            com.github.tartaricacid.touhoulittlemaid.gui.MaidGuiHandler.MAID_BEACON,
+            world,
+            x,
+            headY,
+            z);
         return true;
     }
 
@@ -158,7 +143,7 @@ public class BlockMaidBeacon extends Block {
         TileEntity tile = world.getTileEntity(x, headY, z);
         ItemStack stack = new ItemStack(this);
         if (tile instanceof TileEntityMaidBeacon) {
-            ItemMaidBeacon.setStoragePower(stack, ((TileEntityMaidBeacon) tile).getStoragePower());
+            ItemMaidBeacon.saveSettings(stack, (TileEntityMaidBeacon) tile);
         }
         dropBlockAsItem(world, x, y, z, stack);
     }

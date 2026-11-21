@@ -10,16 +10,38 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.WorldServer;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.world.data.MaidWorldData;
 
 /**
  * PORT: upstream {@code world/data/MaidWorldData.java}. Upstream keeps a
  * persistent per-player maid index so a servant bell or fox scroll can locate
- * maids in unloaded chunks. The 1.7.10 port scans the loaded entity lists of
- * every dimension instead; maids in unloaded chunks are not found yet.
+ * maids in unloaded chunks. The 1.7.10 port combines loaded entities with a persistent per-world index;
+ * indexed chunk locations are loaded on demand to resolve an owned entity.
  */
 public final class MaidWorldHelper {
 
     private MaidWorldHelper() {}
+
+    public static void visit(net.minecraft.entity.player.EntityPlayerMP player, Entity target) {
+        if (target.worldObj != player.worldObj && target.worldObj instanceof WorldServer destination) {
+            MinecraftServer.getServer()
+                .getConfigurationManager()
+                .transferPlayerToDimension(player, target.dimension, new net.minecraft.world.Teleporter(destination) {
+
+                    @Override
+                    public void placeInPortal(Entity entity, double x, double y, double z, float yaw) {
+                        entity.setLocationAndAngles(
+                            target.posX,
+                            target.posY,
+                            target.posZ,
+                            entity.rotationYaw,
+                            entity.rotationPitch);
+                    }
+                });
+        }
+        player.setPositionAndUpdate(target.posX, target.posY, target.posZ);
+        player.fallDistance = 0;
+    }
 
     public static List<EntityMaid> findAll(EntityPlayer owner) {
         List<EntityMaid> result = new ArrayList<>();
@@ -28,6 +50,9 @@ public final class MaidWorldHelper {
             return result;
         }
         for (WorldServer world : server.worldServers) {
+            if (world == null) {
+                continue;
+            }
             for (Object obj : world.loadedEntityList) {
                 if (!(obj instanceof EntityMaid)) {
                     continue;
@@ -48,6 +73,8 @@ public final class MaidWorldHelper {
                 return (EntityMaid) entity;
             }
         }
-        return null;
+        MaidWorldData data = MaidWorldData.get(owner.worldObj);
+        Entity entity = data == null ? null : data.resolve(owner, uuid, false);
+        return entity instanceof EntityMaid ? (EntityMaid) entity : null;
     }
 }

@@ -17,12 +17,17 @@ public class WirelessIOModeMessageHandler implements IMessageHandler<WirelessIOM
         if (player == null) {
             return null;
         }
-        ItemStack held = player.getCurrentEquippedItem();
-        if (!ItemWirelessIO.isWirelessIO(held)) {
-            return null;
-        }
-        ItemWirelessIO.setMode(held, message.maidToChest);
-        ItemWirelessIO.setFilterMode(held, message.blacklist);
+        ServerTasks.submit(() -> {
+            if (!(player.openContainer instanceof com.github.tartaricacid.touhoulittlemaid.gui.WirelessIOContainer container)
+                || !container.canInteractWith(player)) {
+                return;
+            }
+            ItemStack held = container.getWirelessIO();
+            ItemWirelessIO.setMode(held, message.maidToChest);
+            ItemWirelessIO.setFilterMode(held, message.blacklist);
+            player.inventory.markDirty();
+            container.detectAndSendChanges();
+        });
         return null;
     }
 }

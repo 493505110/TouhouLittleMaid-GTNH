@@ -57,11 +57,15 @@
 - [x] home 模式与跟随：常驻 `EntityAIMaidFollowOwner` 的
       `shouldExecute`/`continueExecuting` 都检查 `isHomeMode()`，
       跟随途中打开 home 会立即停止。
-- [ ] home 模式的“家”语义未移植：上游 `handleHome` 开启时校验日程点
-      （维度 / 32 格距离）并 `SchedulePos.setHomeModeEnable` 记录家位置、
-      按 `restrictTo` 限制活动范围，关闭时恢复 `MAID_NON_HOME_RANGE`。
-      移植目前只有 `FLAG_HOME` 布尔（仅抑制跟随），女仆仍可能被
-      `EntityAIWander` 带到离家较远处。
+- [x] P3 家园活动范围：开启未配置的 home 时记录当前位置，罗盘配置后按 WORK / IDLE / REST
+      切换活动中心，默认半径分别为 12 / 6 / 6，配置项为 `maidWorkRange`、`maidIdleRange`、
+      `maidSleepRange`。使用 1.7.10 `EntityCreature#setHomeArea` 约束随机游走；任务扫描及持续追踪
+      校验范围，越界时优先返回中心，远离半径 +4 格后尝试传送到已加载且无碰撞的落脚点。
+      坐下、骑乘和 PANIC 不触发返回，关闭 home 解除限制并恢复跟随；中心经实体 NBT 保存。
+      配置了罗盘时，开启 home 要求同维度且距任一日程点不超过 32 格；GUI 配置消息转到服务端 tick，
+      拒绝后强制同步状态，纠正客户端的预测按钮。
+      **降级**：不强行加载家园区块、不跨维度返回；非 home 的移动范围继续由现有跟随 AI 控制。
+
 
 发现（P3）：
 
@@ -91,7 +95,7 @@
 
 ## P0 — 脚手架
 
-- [ ] 构建通过：`gradlew.bat build`
+- [x] 构建通过：`gradlew.bat build`（本轮离线构建通过，见 `docs/TESTING.md`）。
 - [ ] GTNH 2.9.0 加载测试：日志出现 preInit，无 ClassNotFound / NoSuchMethod
 - [ ] 确认 GTNHLib 0.11.54 的 `blockpos.BlockPos` 可用
 - [ ] 确认 jvmDowngrader 产物主类为 Java 8 字节码、MR 21/25 存在
@@ -136,11 +140,11 @@
       默认 true。自动冒烟：PANIC 期间距离 4.71 → 13.21，结束后恢复 WORK
       并完成拾取。
 - [ ] 完整 Brain 运行时：上游的 Memory / Sensor / `BehaviorControl` 组合、
-      `MaidRunOne`（Beg/HomeMeal/Joy/StealEdible）、`MaidBedTask` 休息行为、
-      `MaidInteractWithDoor` 等 CORE 行为仍未移植；当前 CORE 仍是
-      `EntityAIBase`（swim / sit / follow / panic）。
+      `MaidRunOne` 的 Beg/StealEdible、`MaidInteractWithDoor` 等行为仍未移植；
+      HomeMeal/Joy/Bed 已由 `EntityAIMaidHome` 按日程实现，CORE 使用
+      `EntityAIBase`（swim / sit / follow / panic / return-home）。
 - [ ] RIDE_IDLE / RIDE_WORK / RIDE_REST activity 已建模但未激活（骑乘系统未移植）。
-- [ ] `MaidSchedule` 的“家”位置限制仍只抑制跟随（见任务系统条目）。
+- [x] P3 `MaidSchedule` 家园位置与活动范围限制（见任务系统条目）。
 - [ ] 寻路：`PathNavigateGround`、开门、跨维度跟随
 - [x] 女仆背包数据层：`MaidInventory implements IInventory`，6 装备槽
       （主手/副手/头/胸/腿/脚）+ 27 背包格，NBT 往返，死亡掉落
@@ -188,7 +192,7 @@
       attacked/jump/run/walk/idle），按优先级取第一个动画存在且 predicate
       命中的状态。
       - **降级**：1.7.10 无 `Pose.SLEEPING` / `isVisuallySwimming`；
-        `sleep` 不注册，`swim` 用 `isInWater() && isSprinting()` 近似。
+        `sleep` 按女仆床座位类型触发，`swim` 用 `isInWater() && isSprinting()` 近似。
       - **降级**：1.7.10 只有 `EntityPlayer` 有 item-in-use 状态，
         `use` 控制器保留但无触发；`beg` / `game_win` / `game_lost` /
         `pick_up_snowball` 缺少 begging 标志、棋局记录与动画消息，未注册。
@@ -337,13 +341,16 @@
         `item/BackpackLevel`；右键女仆装备、剪刀取下，换背包时归还旧背包
       - 女仆物品栏物理仍为 33 槽（6 装备 + 27 背包）；容量按背包类型限制
         （上游大背包 36 槽 → 本移植 33），超出容量的物品在换/取背包时掉落
-      - `tank_backpack` 的流体数据（上游 `TankBackpackData`）未移植，
-        tooltip 暂显示“空”
+      - P3 补齐展开页。普通背包可访问全部储物格，功能背包复用 1.7.10 的
+        合成配方、末影箱和熔炉槽。炉内物品与进度存入女仆 NBT，取下时返还炉内物品。
+      - 储罐容量 10000 mB，通过 Forge 1.7.10 流体容器在两个槽内收放流体。
+        取下后液体存入背包物品，装备后恢复。死亡时背包及内容归入墓碑或掉落。
+      - `BackpackLocator` 上以已有物品图标绘制有厚度的背包，受女仆的显示背包设置控制。
 - [x] 物品 B 组（纯物品）：`chair_show`、`substitute_jizo`、`trumpet`
       - 1.7.10 `Entity` 没有 `setEntityInvulnerable`；`EntityMaid` 增加
         `maidInvulnerable` 标志并覆盖 `isEntityInvulnerable`
-      - `trumpet`：无物品冷却与 `MaidWorldData`，只能召回已加载区块内的女仆，
-        不提示未加载数量
+      - P3 `trumpet`：召回同维度已加载的自家女仆，持久索引报告其余数量；
+        以玩家 NBT 的世界时间戳实现 200 tick 冷却（1.7.10 无物品冷却 API）。
 - [x] 方块基础切片（`BlockJoy` 家族）：`keyboard`、`bookshelf`、`computer`
       - `block/BlockJoy` + `tileentity/TileEntityJoy` + `entity/item/EntitySit`；
         `block/ModBlocks` 用 `GameRegistry` 注册方块、`ItemBlock` 与 TileEntity
@@ -355,13 +362,13 @@
         GeckoLib 4 几何解析器加载上游 bedrock 模型（`models/bedrock/block/*`），
         方块本体 `getRenderType() = -1`，由 TESR 绘制
       - 物品栏：这些方块的 `ItemBlock` 通过 `GeoBlockItemRenderer`
-        （`IItemRenderer`）绘制 `textures/items/<name>.png` 2D 图标，
+        （`IItemRenderer`）绘制实际 `textures/blocks/<name>.png` 或 `textures/items/<name>.png` 2D 图标，
         不再依赖方块本体模型
       - 旧格式：`LegacyGeoConverter` 把 `format_version 1.10.0`
         （`geometry.model`）转换为 1.12 结构，供 chair 模型包使用
-      - **降级 2**：上游 `EntitySit` 用 `Activity` 判断女仆该不该起身；1.7.10
-        无 Brain，女仆自动落座/起身待任务系统接入，目前只支持玩家坐
-      - **降级 3**：上游按类型 20 分钟冷却加好感；本移植每次坐下加 2 点
+      - P3：女仆空闲时寻路使用键盘、书架和电脑，工作/休息、受伤、拆块时离座。
+        玩家与女仆共用占座校验；运行期实体 ID 不再写入方块存档，重载后以座位坐标查重。
+      - 好感按类型保存 24000 tick 冷却，坐下不能重复刷取；用 `ForgeData` 持久化。
 - [x] `chair`（椅子，实体 + 物品）
       - `ItemChair` 右击方块放置 `EntityChair`；潜行右击回收；Shift 左击破坏
         （仅 owner 或无人拥有时可破坏）；朝向按 45° 取整
@@ -377,14 +384,14 @@
         更新实体 dataWatcher，客户端立即换模型
       - 创造栏按内置 `maid_chair.json` 填充全部 33 个椅子模型
         （`ItemChair#getSubItems` 从 jar 内 manifest 读取，服务端同样可用）
-      - **降级 4**：女仆自动落座（`pushEntities`）待 AI；`canRide`/`noGravity`
-        标志已保留
+      - P3：附近驯服生物自动落座，核对主人和可骑乘开关；女仆按空闲日程落座/离座。
+        无重力开关实际控制下落，坐高拒绝 NaN。手持坐垫显示器显示座位高度标记。
 - [x] `scarecrow`（麻石狐像，双格方块）
       - metadata 编码：bit 3 = 上半，低 2 位 = 朝向；放置时一起放上半，
         空间不足则回退并掉落；破坏任一半移除另一半且不重复掉落
-      - 上游用 POI 阻止妖精女仆生成；1.7.10 无 `PoiManager`，妖精女仆也
-        未移植，当前仅提供放置/碰撞/装饰功能
-      - 上半碰撞箱按朝向旋转，本移植统一为一个盒子（视觉模型同样占位）
+      - P3 在含僵尸的生物群系加入自然生成。1.7.10 用已加载区块的狐像索引代替
+        `PoiManager`，默认沿每轴保护 48 格。配置可调整权重、范围和禁用维度。
+      - 使用现有方块纹理渲染底座、身体、尾巴和头部；上半碰撞箱随朝向旋转。
 - [x] `maid_bed`（女仆床）
       - 双格方块，metadata 编码：bit 3 = 头，bit 2 = 占用，低 2 位 = 朝向；
         放置时生成头部，空间不足回退并掉落
@@ -393,16 +400,17 @@
       - 掉落物通过 `dropBlockAsItemWithChance` 写入颜色 NBT，物品 tooltip 显示颜色
       - 渲染：TESR 按颜色加载 `maid_bed/<color>` bedrock 模型与纹理
         （白/黑/黄/蓝/绿/紫/粉），复刻上游变换
-      - **降级 2**：女仆睡觉（`MaidBedTask`）依赖 Brain/POI 与 `startSleeping`，
-        本切片只提供方块本身；`OCCUPIED` 位保留给后续睡觉任务
+      - P3：REST 寻床并通过专用 EntitySit 占床、渲染睡姿；日程切换、受伤、拆床时释放占用，床颜色同步。
 - [x] `snack_cabinet`（零食柜）
       - `BlockContainer` + `TileEntitySnackCabinet`（`IInventory`，27 槽）；
         上游用 `ChestMenu.threeRows`，本移植直接复用原版 `ContainerChest` /
         `GuiChest`，GUI id 为 `MaidGuiHandler.SNACK_CABINET`
       - 朝向存 metadata；在上表面手持方块物品时不打开 GUI；破坏时掉落内容物；
         支持铁砧自定义名称
-      - **降级**：上游 `TYPE` 属性（依据上方方块高度切换模型）只影响渲染，
-        当前整体渲染同一模型；女仆食用/放置食物方块的行为待 AI
+      - P3：女仆受伤时可寻路取食，消耗食物并保留容器返还物，进食有冷却。
+        根据上方方块切换 `full`/`half` 顶饰，移走食物恢复无顶饰。
+        1.20 可选食物模组 tag 改为 `snackCabinetFullBlocks`/`snackCabinetHalfBlocks` 注册名配置，
+        原版蛋糕默认启用 full；不为 1.7.10 添加不存在的食物模组依赖。
 - [x] P 点系统：`power_point` 物品、`EntityPowerPoint`、`EntityThrowPowerPoint`
       - 1.7.10 无 Forge capability，玩家 P 点存于 `PlayerPersisted` NBT，
         上限 5；吸收比例 value/100，溢出按上游 4P=1XP 转经验
@@ -415,9 +423,9 @@
       - `TileEntityMaidBeacon`：每 80 tick 给 8 格内女仆施加效果
         （速度/抗火/力量/抗性/再生），消耗存储；吸收 6 格内 P 点，上限 100，
         存储值随掉落物保存
-      - 右键循环效果，潜行右键存入 1 P 点（0.01）
-      - **降级**：上游 GUI（效果按钮/存取/溢出开关）→ 聊天栏提示 + 右键循环；
-        效果序号不随物品保存；上游作为武器的 3 点攻击力未移植
+      - P3 右键 GUI：五种效果/关闭、存取 1 P、全部存入/补满玩家、清除溢出开关；
+        使用原版容器按钮包与进度同步，服务端检查方块和距离。存储、效果和溢出开关随掉落保存。
+      - **兼容差异**：GUI 用 1.7.10 按钮重写；保留上游武器附加 3 点攻击力；1.7.10 无攻击速度属性。
 - [x] `gomoku`（五子棋）
       - 纯 Java 部分直接移植：`api/game/gomoku` 的 `Point`/`Statue`/`AIService`/
         `ZhiZhangAIService`/`GomokuCodec`（Apache 2.0，保留许可头）；`Point` 的
@@ -429,10 +437,11 @@
       - 点击格点换算沿用上游 0.1316 格距与各 PART 偏移；TESR 加载
         `gomoku` / `gomoku_piece` bedrock 模型与黑白棋子纹理
       - AI 由服务端以 `NORMAL` 难度计算，搜索前深拷贝棋盘，避免污染真实棋局
-      - **降级 1**：女仆对弈任务（`TaskBoardGames`/Brain/胜场段位）未移植，
-        玩家始终执黑，AI 固定 NORMAL
-      - **降级 2**：无棋盒点击重置（改为潜行右键）；无棋盘朝向/旋转；
-        无残局道具与胜负文字渲染
+      - **降级 1**：女仆胜场段位未移植，玩家始终执黑，AI 固定 NORMAL
+      - P3：棋盘朝向保存、同步、模型旋转和点击逆变换已接入；合法落子邀请附近自家
+        女仆入座，受伤、拆盘或超时后离座。残局道具校验后原子替换棋局并清除旧胜负状态。
+      - **降级 2**：无棋盒点击重置（改为潜行右键）；胜负用聊天消息；固定玩家执黑，
+        残局仅接受黑白等量、轮到玩家的棋局。五子棋压缩数据校验长度、重叠和末手边界。
 - [x] `cchess` / `wchess`（中国象棋 / 国际象棋）
       - 纯 Java 引擎移植：`api/game/xqwlight`（象棋）与 `api/game/chess`
         （国际象棋），并复制开局库 `book/cchess|wchess/BOOK.DAT`
@@ -442,8 +451,9 @@
       - 和棋：象棋 60 回合自然限着 / 长打；国际象棋 50 回合 / 三次重复
       - 点击换算沿用上游（象棋 0.304、国际象棋 0.25 格距）；TESR 加载
         `cchess`/`wchess` 棋盘与 `*_pieces` 棋子模型，按棋子类型渲染对应 bone
-      - **降级**：女仆对弈任务未接入；棋盘朝向旋转未实现；无残局道具、
-        棋子模型与胜负文字；AI 在服务端主线程计算（每步约 300 ms）
+      - P3：与五子棋共用朝向、女仆入座和残局载入；FEN 校验行数、宽度、棋子及双方将/王，
+        载入清除选子、重复、限着和将死状态。固定玩家执红/白，仅接受玩家先走的残局。
+      - **降级**：胜负用聊天消息；AI 在服务端主线程计算（每步约 300 ms），未接胜场段位。
 - [x] `picnic_basket` / `picnic_mat`（野餐篮 + 5×5 野餐垫）
       - `ItemPicnicBasket` 是野餐垫的 `ItemBlock`：右击空气打开 9 槽食物
         容器（`PicnicBasketContainer` + `GuiPicnicBasket`，槽位 0-8 来自物品
@@ -456,10 +466,9 @@
       - TESR 只在中心格渲染 `picnic_mat` bedrock 模型；槽 0/1/2 为空时隐藏
         `basketHide`/`breadHide`/`cakeHide` 骨骼；槽 3-8 的食物用
         `RenderItem` 以掉落物形式摆盘，每 10 个食物额外叠一份
-      - **降级**：女仆野餐任务（`MaidHomeMealTask`）与四个 `SitIds` 座位
-        尚未移植（数据结构保留在 TE）；上游的祭坛配方改为工作台无序合成
-        （箱子 + 4 甘蔗 + 白色地毯，1.7.10 无竹子）；槽位 UI 复用原版
-        `generic_54.png`
+      - P3：空闲时女仆选取四个独立空座，面向中心进食并治疗；每位消耗一件食物，
+        返还容器物品并设置进食冷却。日程切换、受伤、拆垫或进食完成时离座。
+      - **兼容差异**：槽位 UI 复用原版 `generic_54.png`；祭坛材料用甘蔗替代竹子。
 - [x] `broom`（魔理沙的扫帚）
       - `ItemBroom`：右击方块在落点生成 `EntityBroom`（1.375×0.5625，
         接触方块的 `checkNoEntityCollision` 通过才放置）；右击扫帚骑乘；
@@ -483,29 +492,42 @@
         `writeToNBT`/`readFromNBT` 往返（1.7.10 无 `EntityType` 反查）
       - `INIT` 生成新女仆并驯服给玩家，`HAS_MAID` 校验 `OwnerUUID` 后释放，
         使用后手中物品替换为 `SMART_SLAB_EMPTY`
-      - **降级**：上游祭坛在 `INIT` 魂符上写入 `InitMaidOwner` 锁定，
-        1.7.10 没有祭坛发放流程，锁定逻辑仅在 NBT 存在时生效；
-        玩家女仆数量上限（`MaidNumCapability`）未移植
+      - P3：祭坛产出 INIT 魂符时写入操作者 UUID；新召唤/恢复成功后才消耗魂符。
+      - P3：`MaidNumCapability` 用 `PlayerPersisted` 保存累计生存获取数，配置 `ownerMaxMaidNum`
+        默认无限制；驯服、主人转换与 INIT 魂符成功召唤才计数。创造模式绕过且不计数，
+        照片/已存储魂符/胶片恢复不重复计数；死亡不返还额度，与上游累计语义一致。
+        `/tlm maid_num <get|set|add|min> <player> [count]` 供管理员查询/调整；整数上限不溢出。
+        旧存档的计数从 0 开始，不以已加载女仆数反推历史获取数，可由管理员调整。
+      - P3：修复主人离线时 `getOwner() == null` 被当成无主的问题，交互按持久 UUID 判断归属。
+        无主女仆消耗蛋糕驯服（配置 `maidTamedItem` 支持注册名或 `#矿辞名`，另兼容 `foodCake`），
+        拒绝 FakePlayer 驯服；主人转换同样检查获取上限。
 - [x] `photo` / `film` / `camera`（胶片、照片、文文的相机）
       - 相机右击或视线命中 8 格内自家女仆时拍成照片（`AxisAlignedBB`
         射线检测），女仆移除、掉落带 NBT 的照片；照片右击地面恢复女仆
       - 女仆死亡时生成 `EntityTombstone`，放入全部背包物品与胶片；
         墓碑仅主人或主人转换工具可打开，取完即销毁
       - `filmToMaid` 供神龛与祭坛 `reborn_maid` 配方复活使用
-      - **降级**：相机 3D 第一人称模型未做（用平面图标）；胶片移除了
-        `MaidInventory` 标签，避免复活时复制背包物品
+      - P3：胶片清理 `MaidInventory`、背包、经验、状态效果及 1.7.10 特有的 `HealF`；
+        修复死亡胶片复活仍为 0 血，旧胶片在复活时同样清理。复活关闭居家模式。
+        照片/魂符/胶片恢复检查碰撞、已加载维度内重复 UUID 和 Forge 实体加入事件结果；
+        失败时保留物品，神龛仅成功后收取生命代价。
+      - **兼容差异**：相机第一人称仍用物品图标。
 - [x] `chisel` / `statue` / `garage_kit`（凿子、雕像、手办）
       - 雕像四种尺寸（TINY 1×1×1 / SMALL 1×2×1 / MIDDLE 2×4×2 /
         BIG 3×6×3），普通方块只存 metadata 的 tiny 位，尺寸/朝向/占用格
         列表/女仆数据放在 `TileEntityStatue`，用 S35 同步
       - 凿子：从最大尺寸开始扫描黏土、从最大到最小尝试放置；1.7.10 无副手，
         改为在玩家背包任意位置找照片
-      - TESR 用 `statue_base` bedrock 模型 + 静态 winefox 模型
-        （皮肤取自 `MaidInfo.MaidSkin`）
+      - TESR 用 statue_base 底座 + MaidInfo.MaidSkin 指定的模型包静态几何体，
+        共享模型包的纹理（含外部 GL 纹理）与缩放；缺失模型 ID 回退默认。
       - 小手办（TINY）下方是火时随机 tick 烘焙为 `garage_kit`；手办渲染
         沿用 `statue_base` + 女仆模型（0.5 缩放）
-      - **降级**：雕像/手办的实体渲染改为静态模型（无动画、无 YSM）；
-        手办物品栏 3D 预览未做（用方块图标）；刷怪蛋改手办实体未移植
+      - P3 手办通过 IItemRenderer 在物品栏、手持和掉落时显示带底座的 3D 模型。
+      - P3：原版注册刷怪蛋、女仆和妖精刷怪蛋可右击替换手办实体，不消耗刷怪蛋；
+        方块同步、NBT、中键复制与拆除掉落保留实体数据，修复默认掉落导致的重复产物。
+        客户端缓存最多 64 个预览，不生成/更新真实实体，异常模型回退默认女仆。
+      - **兼容差异**：展示静态姿态（无动画、无 YSM）；不调用可能生成骑乘生物的
+        `onSpawnWithEgg`，普通实体采用构造器默认外观；过大生物缩小以容纳在底座上。
 - [x] `wireless_io`（隙间）
       - 物品保存 IO 模式、黑白名单、9 槽过滤列表与绑定坐标；右击任意
         `IInventory` 方块绑定（1.7.10 无 `IChestType`/`ChestManager`），
@@ -513,22 +535,32 @@
       - 女仆每 100 tick 扫描背包中的隙间，按模式在 32 格内与绑定容器
         双向搬运，过滤列表按物品 + 伤害值匹配；过滤列表上限 1 个/槽
       - **降级**：上游是 Bauble 饰品槽触发，1.7.10 改为"背包中有即可"；
-        GUI 用两个文字按钮替代上游纹理开关；槽位配置文件
-        （`SlotConfigData`）未实现；箱子打开计数未检查
+        GUI 用文本按钮替代上游纹理开关。
+      - P3：27 格传输开关保存 `SlotConfigData`；服务端容器校验后操作。
+        绑定记录维度和交互面，尊重 `IInventory.isItemValidForSlot` 与 `ISidedInventory`；
+        容器打开时暂停传输，未加载区块不强行加载。旧绑定保持同维度/上方访问兼容。
+        P3：原版双箱通过 `BlockChest#func_149951_m` 解析为 54 槽 `InventoryLargeChest`，
+        绑定任一半均可存取另一半，任一半开箱或容器槽引用双箱时暂停。遵循原版箱盖阻挡规则；
+        跨未加载区块边界不解析双箱，保留物品。模组复合库存及上游扩展事件尚未逐一适配。
+        修正热栏物品槽位锁定，模式消息转交服务端 tick 并检查当前容器。
 - [x] `servant_bell` / `red_fox_scroll` / `white_fox_scroll`
       - 仆人铃：右击自家女仆记录 UUID 与名字，长按 100 tick 后松开召回；
         显示名字用金色下划线
-      - 红狐卷轴：右键在聊天栏列出已加载区块中玩家名下女仆
-        （名字/维度/坐标），潜行右键传送到最近的女仆
-      - **降级**：上游 `MaidWorldData`（未加载区块的女仆/墓碑索引）未移植，
-        只能找到已加载的女仆；狐符 GUI 未移植；白狐卷轴提示世界索引
-        未移植（墓碑实体已实现，但未接入索引）
+      - P3 红/白狐卷轴：分页界面显示自家女仆/墓碑的位置，可选择传送；服务端
+        按当前手持卷轴、主人 UUID 重新校验，请求在服务端 tick 执行。跨维度传送
+        复用 1.7.10 `transferPlayerToDimension`，自定义 Teleporter 避免生成传送门。
+      - `MaidWorldData` 用主世界共享 `WorldSavedData` 持久保存 UUID、主人、名字、维度
+        与位置；实体加入、每秒和区块卸载时更新；死亡/拍照/取完墓碑时删除。
+        仆人铃可按索引加载目标区块，同维度召回；跨维度时提示先用卷轴前往。
+      - 修复墓碑空槽每次只装一件导致大背包物品丢失；即使主人离线，死亡仍生成墓碑。
+      - **兼容差异**：旧存档未加载过的实体需先加载一次建立索引，不遍历或改写所有区域文件。
 - [x] `model_switcher`（模型切换器）
       - 方块 + TE 保存绑定女仆 UUID；红石上升沿或普通右击循环切换
         内置皮肤；潜行右击（手持模型切换器物品）重新绑定；破坏时保留
         NBT 数据
-      - **降级**：上游的模型/名字/朝向预设列表与编辑 GUI 未移植，改为
-        循环 `MaidSkins` 皮肤
+      - P3：潜行空手打开编辑 GUI，最多 16 组模型 ID/名字/朝向预设，可捕获、编辑、删除、
+        选择与应用；右键和红石上升沿依序切换。编辑检查主人、距离与容器，预设随掉落保存。
+        无预设的旧存档继续循环内置皮肤。修复破坏时额外生成普通掉落的复制问题。
 - [x] 女仆饰品 ×10（`ultramarine_orb_elixir`、7 种保护饰品、
       `nimble_fabric`、`item_magnet_bauble`、`mute_bauble`）
       - `ItemMaidBauble`（可耐久/普通两种），100% 移植上游 `onInjured` 语义：
@@ -536,25 +568,29 @@
         闪避布取消弹射物伤害并随机传送；绀珠之药在致命伤害时满血复活
       - 物品磁铁每 60 tick 吸引 6 格内掉落物；禁言饰品让女仆语音静音
       - **降级**：1.7.10 无 Curios/Baubles 饰品槽，改为"放在女仆背包中
-        生效"；饰品耐久不可用经验修补（`setNoRepair` 语义未实现）
+        生效"；可损耗饰品通过 Forge `setNoRepair()` 禁止普通耐久合并配方；1.7.10 无原版经验修补附魔
 - [x] `fairy_spawn_egg`（女仆妖精）
-      - `EntityFairy`：飞行怪物，18 种纹理随机、10% 幼年、5% 名为
-        `rick`；直线追踪目标并近战；死亡掉落 1-4 个 P 点
-      - 渲染用 `maid_fairy` bedrock 模型 + `maid_fairy_<n>.png`
-      - **降级**：弹幕攻击改为近战；飞行导航、翅膀/手臂动画、
-        稻草人 POI 阻止生成、音效均未移植
+      - `EntityFairy`：飞行怪物，18 种纹理随机、10% 幼年、5% 名为 `rick`；
+        启用 1.7.10 实体 AI，每 20 tick 对视线内玩家发射弹幕，90% 单发、10% 扇形。
+        伤害随难度和距离调整；接近后悬停，碰撞时上升。死亡掉落 1-4 个 P 点。
+      - 渲染用 `maid_fairy` bedrock 模型 + `maid_fairy_<n>.png`，翅膀/手臂随时间摆动。
+        狐像索引阻止保护范围内自然生成。
+      - **兼容差异**：飞行用目标方向转向替代 1.20 FlyingPathNavigation；
+        1.7.10 无兔子音效，暂用原版蝙蝠音效。
 - [x] `entity_placeholder` / `gomoku|cchess|wchess_board_state`
       - 占位物品与三种残局道具已注册；残局道具支持 `BoardStateData`/
         `Desc`/`Author` NBT 与 tooltip 文本
-      - **降级**：占位物品点击只提示（1.7.10 无 JEI 配方页）；
-        残局道具的棋盘图形 tooltip 与战利品箱获取未移植
+      - P3：占位物品右键打开可选 NEI 祭坛页，支持产物/原料查询、P 消耗与矿辞替代物。
+        compileOnly 对接 GTNH NEI 2.8 API，服务器不要求 NEI；移除临时野餐篮工作台配方。
+      - **降级**：
+        残局道具的棋盘图形 tooltip 未移植（改为载入提示）；P3 已通过 1.7.10
+        `ChestGenHooks` 在矿井、丛林神庙和要塞图书馆加入带有效 NBT 的三类残局。
 - [x] `shrine`（神龛）
       - 单方块 + `TileEntityShrine`：放入胶片（潜行右击取回），空手右击
         消耗玩家生命到 0.25（需 ≥ 半血）并复活胶片中的女仆
       - TESR 渲染 `shrine` bedrock 模型
-      - **降级**：上游神龛是单方块（已对齐），但战利品箱生成与物品
-        tooltip 未移植；复活所需的胶片可由祭坛多方块的 `reborn_maid`
-        配方产出（见下方多方块祭坛条目）
+      - P3：加入地牢战利品箱，图标和用法/生命代价 tooltip 已接入。
+        死亡墓碑产出的胶片也可在祭坛 reborn_maid 配方使用。
 - [x] 物品清单已对齐上游 `InitItems`（73 项）：除以下两项外全部注册
       - `tacz_gun_icon` 未注册：它服务于 TACZ 枪械模组的进度图标，
         GTNH 没有 TACZ
@@ -566,8 +602,8 @@
       - 三个页签依次注册（index 12–14，落在 1.7.10 创造栏第二页），
         标题使用上游 `item_group.touhou_little_maid.*` 翻译键
       - 主体页签由 `ModItems.fillMainTab` 按上游 `MAIN_TAB` 顺序手动填充；
-        无 1.7.10 对应的 Patchouli 手册与附魔书跳过；非物品祭坛配方
-        （`reborn_maid`、`spawn_lightning_bolt`）生成占位物品
+        无 1.7.10 对应的 Patchouli 手册跳过；非物品祭坛配方
+        （`reborn_maid`、`spawn_lightning_bolt`）生成配方显示物品；御币的三类满级附魔书加入主栏
       - 坐垫页签列出 `maid_chair.json` 的全部椅子模型；手办页签列出
         `MaidSkins` 的全部皮肤
       - **降级**：1.7.10 界面仍是原版竖排页签，无法呈现上游 1.20 的顶部
@@ -581,7 +617,7 @@
       （如 `BlockContainer`）时从 mod jar 查找失败（`Class bytes are
       null`），preInit 直接标记 `UCE` 崩溃。现已移到
       `geckolib4.compat`。**新代码禁止在 `net.minecraft.*` 下放置任何类**
-- [ ] `IBlockState` → metadata（已用于 `BlockJoy` 的朝向；其余方块待迁移）
+- [x] 本轮已移植物品/方块的 `IBlockState` → metadata 与 TE 状态，棋盘朝向包含在同步及点击换算中。
 - [x] 多方块祭坛（`BlockAltar` + `TileEntityAltar` + `MultiBlockAltar`）
       - 御币右键红羊毛鸟居触发；上游 `structures/altar_*.nbt` 解析为
         8×6×8 格子网格（`MultiBlockStructure`），四个朝向由旋转生成
@@ -600,9 +636,40 @@
         保留开盖与拆箱两步交互。旧工作台刷怪蛋临时配方已由祭坛配方取代。
       - **P2 降级**：未按原方块返回脚步音效，挖掘粒子暂未移植。合成和
         召唤箱消失的粒子由服务端发送给附近玩家。
-- [x] 折中：A/C/B 组祭坛配方的材料暂时镜像为工作台配方（见 `ModItems`）
-- [ ] 物品模型 / 图标（其余物品）
+      - P2 冒烟：在负坐标搭建祭坛，验证生成空间受阻时保留材料与 P 点，
+        重试后在中央生成召唤箱，开盖释放一名未驯服女仆，开盖状态经 NBT 保留。
+        拆除后验证其余祭坛格恢复，六份原料和被拆格各掉落一次。
+      - P2 独立服务端预初始化修复：装备同步处理器将客户端逻辑交给
+        `ClientProxy`，避免服务端加载 `EntityClientPlayerMP`。
+        精简开发服务端已完成预初始化、模组加载、三维度生成并到达 `Done`，
+        本次未重现 `/tlm` 类加载错误；正常关闭时保存玩家与全部世界。
+- [x] P3：移除临时祭坛配方的工作台镜像；工作台只保留上游御币与实体 ID 复制工具配方。
+- [x] 本轮注册的物品/方块图标已检查；TESR 方块图标按实际资源路径选择 `textures/blocks` 或 `textures/items`，
+      修复键盘、书架、电脑、零食柜、女仆床、庭灯和狐像物品渲染器引用不存在的 items 路径。
 - [ ] 配方（CraftingManager + CraftTweaker）——当前配方直接写在 `ModItems`
+
+- [x] P3 御币附魔：`speedy` II、`impeding` IV、`enders_ender` I。
+      - Java 1.7.10 数值附魔 ID 在配置中设置，默认 240/241/242；附魔台和创造栏附魔书可用。
+      - 急速提升弹速；阻碍在命中时施加缓慢，时长/放大级别沿用上游实现；射弹 NBT 保存附魔效果。
+      - 末影终结者对末影人使用直接伤害；女仆攻击末影龙时用在线主人的玩家伤害归属，
+        避开 1.7.10 末影龙拒绝普通弹射伤害的限制。缺少在线主人时仍受原版限制。
+      - **待完整包验收**：固定数值 ID 可能与其他模组配置冲突，需要在实际 GTNH 实例中校核。
+
+- [x] P3：静态方块模型坐标适配。Gecko 网格为 Y 向上，不能直接配合上游 ModelPart 的
+      `1.5` 位移/翻转绘制；`renderBedrock` 补齐转换，覆盖底座、娱乐方块、
+      女仆床、零食柜、野餐垫、棋盘/棋子、祭坛与墓碑，女仆/坐垫实体仍使用原生 Gecko 坐标。
+      修复手办底座漂浮、模型在底座下方及雕像底座高度未随尺寸缩放。
+      棋子改为逐格使用与点击判定一致的局部坐标，避免累积矩阵方向错误把整排棋子画到盘外；
+      象棋/国际象棋补上选中标记。静态模型专用 `BedrockGeoBuilder` 保留上游允许的负膨胀有符号尺寸，
+      避免 Gecko 将其夹为 `0.001` 后把象棋字面抬高；不修改 vendored Gecko 代码。
+- [x] P3：刷怪蛋、坐垫、扫帚放置检查 Forge 实体生成结果，取消生成时保留物品；
+      坐垫消耗只在服务端成功后执行，刷怪蛋沿实际点击面放置。野餐垫补齐有效粒子图标。
+
+- [x] P3 相机捕获安全：先确认照片 `EntityItem` 成功生成，再移除女仆、消耗耐久；
+      Forge 取消掉落时保留女仆、home 状态和相机。只选择可见的存活自家女仆，
+      不隔墙拍摄、不收起正在睡觉的女仆，照片中关闭 home，恢复后不会立即返回旧家园。
+      普通落座女仆成功收起时先解除骑乘。
+
 
 ## 引擎迁移状态
 

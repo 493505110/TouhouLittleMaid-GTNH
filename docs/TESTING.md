@@ -90,3 +90,73 @@ mod 的精简实例：
 - 服务端：`run/server/logs/latest.log`
 - 崩溃：`crash-reports/`
 - 提交 issue/记录时附：完整异常栈、mod 版本、Java 版本、最小复现步骤。
+
+## 7. 2026-11-21 物品 / 方块 / 实体 / 祭坛回归
+
+本次是精简开发环境验证；不代替第 3 节完整 GTNH 整包验收。
+
+- 完整构建：`spotlessApply build --offline --no-problems-report` 通过；
+  产物 `build/libs/touhou_little_maid-c567109-master+c567109dec-dirty.jar`。
+- 开发客户端：28 个冒烟标记全部 PASS、无冒烟 FAIL，正常退出。
+- 独立开发服务端：验证 `/tlm` 注册、43 条祭坛配方和御币附魔初始化，
+  `DEDICATED_SERVER_SMOKE_PASS`，正常保存主世界、下界和末地后退出。
+- 截图检查：NEI 祭坛配方页、庭灯 / 无线 IO / 预设 / 卷轴界面，
+  女仆与普通生物手办、底座、键盘 / 零食柜，以及三种棋盘的棋子位置。
+- 发布 jar 检查：基础类字节码不高于 Java 8（major 52）；含 MR 21 类，
+  未混入临时冒烟类，也没有项目提供的 `net/minecraft/**` 类。
+
+### 7.1 场景与断言
+
+| 标记 | 验证内容 |
+| --- | --- |
+| `ALTAR` | 负坐标搭建、生成空间受阻保留原料和 P 点、重试生成召唤箱、开箱释放女仆、拆除恢复与唯一掉落 |
+| `BACKPACK` | 功能背包槽位与数据、熔炉处理、水箱装卸 |
+| `SCARECROW` | 狐像自然生成保护范围边界，拆除后解除 |
+| `WORLD_INDEX` | 女仆持久索引保存与恢复 |
+| `BOARDS` | 三种残局载入、无效数据保留旧棋局、清除旧胜负/选择状态、邀请女仆 |
+| `HOME_TOOLS` | 床休息、醒来释放占位、家园工具交互 |
+| `BEACON` | P 点存取守恒、容量边界、效果消耗、物品 NBT、远距操作拒绝 |
+| `SWITCHER` | 预设捕获/循环/删除、NBT、主人校验 |
+| `JOY_CHAIR` | 娱乐座位、同主生物落座、好感与冷却 |
+| `PICNIC` | 野餐座位和食物消耗 |
+| `ENCHANTMENT` | 三类御币附魔与弹幕命中效果 |
+| `FAIRY` | 妖精目标和弹幕攻击 |
+| `REVIVAL` | 旧死亡胶片 0 血恢复、失败保留、重复 UUID 拒绝、Forge 取消生成 |
+| `WIRELESS` | 27 槽开关、传输守恒、开箱暂停、维度与面约束、熔炉输出拒绝、手持锁槽 |
+| `GARAGE_KIT` | 三种蛋替换、不生成真实实体、NBT 复制独立、唯一掉落 |
+| `TAMING_LIMIT` | 蛋糕驯服、离线归属保护、转换/召唤计数、创造绕过、死亡 clone、取消生成、命令和整数边界 |
+| `CABINET` | 零食柜 full/half/none 顶饰切换 |
+| `PLACEMENT` | 女仆蛋/妖精蛋/坐垫/扫帚取消生成保留物品，成功后消耗及侧面坐标 |
+| `ENDER` | 末影人真实射弹及末影龙部位伤害 |
+| `HOME_RANGE` | 家园中心/半径、日程切换、NBT 恢复、目标越界、坐下不返回、安全传送、维度/距离拒绝、罗盘清除 |
+| `CAMERA` | 照片生成被取消保留女仆及耐久、墙遮挡、睡眠拒绝、归属选择、唯一照片和照片 home 关闭 |
+| `DOUBLE_CHEST` | 双箱另一半存取、任一半开箱和复合容器识别暂停、物品守恒 |
+| `SCHEDULE_PATH` | 真实 world tick 寻路到 8 格外工作点 |
+| `HOME_RETURN_PATH` | 真实 world tick 越界后返回家园范围 |
+| `NEI_GUI` | 打开 NEI 祭坛查询并绘制 43 条配方 |
+| `RENDER_GUI` | 界面和女仆/普通生物手办预览绘制 |
+| `BLOCK_RENDER` | 家具、柜子与国际象棋模型绘制 |
+| `BOARD_RENDER` | 三种棋盘及棋子绘制 |
+
+每项日志格式为 `<标记>_SMOKE_PASS`。临时测试类和 Gradle init 脚本放在
+`_work/altar-smoke/`，不进入产品 jar、不提交。复跑方式：
+
+```powershell
+$env:GRADLE_USER_HOME = Join-Path (Get-Location) '_work/altar-gradle-home'
+.\gradlew.bat spotlessApply build --offline --no-problems-report
+.\gradlew.bat --init-script _work/altar-smoke/init.gradle -PaltarSmoke=true runClient --offline --no-problems-report
+.\gradlew.bat --init-script _work/altar-smoke/server.gradle runServer --offline --no-problems-report
+```
+
+客户端与服务端测试脚本会使用相同的 test 输出，按顺序运行。开发启动使用降级后的
+字节码和 Java 8；Gradle 与发布运行目标仍为 Java 17–25。最新本地日志分别为
+`_work/altar-smoke/content-final-client.log`、
+`_work/altar-smoke/dedicated-content-final.log`，构建日志为
+`_work/altar-smoke/build-content-final.log`。
+
+### 7.2 尚未覆盖的验收
+
+完整 GTNH 242 模组中的 Java 17–25 实际启动、附魔 ID 冲突、双客户端多人同步、
+联机跨维度/断线重连、真实长期存档与 50 女仆性能仍需按里程碑验收。
+开发日志还包含 Forge 在线更新检查、ASM5 扫描现代依赖等环境警告；
+冒烟成功不表示所有日志警告均已解决。功能降级和未移植项目继续见 `PORTING_TODO.md`。

@@ -1,6 +1,7 @@
 package com.github.tartaricacid.touhoulittlemaid.entity.item;
 
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.passive.EntityTameable;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
@@ -10,6 +11,8 @@ import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidActivity;
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.gui.MaidGuiHandler;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemChair;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
@@ -17,13 +20,8 @@ import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 /**
  * PORT: upstream {@code entity/item/EntityChair}. The 1.20 entity extends
  * {@code AbstractEntityFromItem} and renders a model from the chair model
- * pack; the port keeps one default cushion and a placeholder renderer until
- * that loader is ported.
- *
- * <p>
- * Upstream shift-right-click opens a chair GUI; 1.7.10 shift-right-click
- * removes the chair and returns the item instead.
- * </p>
+ * pack. DataWatcher synchronizes the model, height, owner and riding flags;
+ * shift-right-click opens the chair configuration GUI.
  */
 public class EntityChair extends Entity {
 
@@ -68,6 +66,51 @@ public class EntityChair extends Entity {
     @Override
     public double getMountedYOffset() {
         return getMountedHeight();
+    }
+
+    @Override
+    public void onUpdate() {
+        super.onUpdate();
+        if (worldObj.isRemote) {
+            return;
+        }
+        if (!isNoGravity()) {
+            motionY -= 0.04D;
+            moveEntity(0, motionY, 0);
+            motionY *= 0.98D;
+            if (onGround) {
+                motionY = 0;
+            }
+        } else {
+            motionY = 0;
+        }
+        if (riddenByEntity instanceof EntityMaid maid) {
+            if (!isTameableCanRide() || maid.isSitting()
+                || maid.hurtTime > 0
+                || maid.getBrain()
+                    .getActivity() != MaidActivity.IDLE) {
+                maid.mountEntity(null);
+            } else {
+                maid.rotationYaw = rotationYaw;
+                maid.rotationYawHead = rotationYaw;
+            }
+        }
+        if (riddenByEntity != null || !isTameableCanRide() || ticksExisted % 10 != 0) {
+            return;
+        }
+        for (Object entry : worldObj.getEntitiesWithinAABB(EntityTameable.class, boundingBox.expand(0, 0.5D, 0))) {
+            EntityTameable pet = (EntityTameable) entry;
+            if (!pet.isTamed() || pet.isSitting()
+                || pet.ridingEntity != null
+                || !pet.isEntityAlive()
+                || (!getOwner().isEmpty() && !getOwner().equals(pet.func_152113_b()))
+                || (pet instanceof EntityMaid maid && (maid.hurtTime > 0 || maid.getBrain()
+                    .getActivity() != MaidActivity.IDLE))) {
+                continue;
+            }
+            pet.mountEntity(this);
+            break;
+        }
     }
 
     @Override
@@ -173,8 +216,9 @@ public class EntityChair extends Entity {
     }
 
     public void setMountedHeight(float height) {
-        this.dataWatcher
-            .updateObject(DATA_MOUNTED_HEIGHT, Float.floatToIntBits(MathHelper.clamp_float(height, -0.5F, 2.5F)));
+        this.dataWatcher.updateObject(
+            DATA_MOUNTED_HEIGHT,
+            Float.floatToIntBits(Float.isFinite(height) ? MathHelper.clamp_float(height, -0.5F, 2.5F) : 0));
     }
 
     public boolean isTameableCanRide() {

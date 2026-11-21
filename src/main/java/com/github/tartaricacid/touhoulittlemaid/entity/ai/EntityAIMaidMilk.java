@@ -44,7 +44,8 @@ public class EntityAIMaidMilk extends EntityAIBase {
 
     @Override
     public boolean continueExecuting() {
-        return this.target != null && this.target.isEntityAlive()
+        return this.target != null && this.maid.isWithinHome(this.target)
+            && this.target.isEntityAlive()
             && this.maid.getDistanceSqToEntity(this.target) <= 24.0D * 24.0D;
     }
 
@@ -83,7 +84,7 @@ public class EntityAIMaidMilk extends EntityAIBase {
         EntityCow best = null;
         double bestDistanceSq = Double.MAX_VALUE;
         for (EntityCow cow : cows) {
-            if (cow.isDead) {
+            if (cow.isDead || !this.maid.isWithinHome(cow)) {
                 continue;
             }
             double distanceSq = this.maid.getDistanceSqToEntity(cow);

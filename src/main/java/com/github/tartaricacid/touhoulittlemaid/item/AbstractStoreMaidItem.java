@@ -77,9 +77,26 @@ public abstract class AbstractStoreMaidItem extends Item {
         maid.motionY = 0;
         maid.motionZ = 0;
         maid.fallDistance = 0;
-        if (!world.isRemote) {
-            world.spawnEntityInWorld(maid);
+        return world.isRemote || addMaidToWorld(maid) ? maid : null;
+    }
+
+    /** Keep the stored item until collision checks and Forge's spawn event both succeed. */
+    protected static boolean addMaidToWorld(EntityMaid maid) {
+        World world = maid.worldObj;
+        if (!maid.isEntityAlive() || !world.checkNoEntityCollision(maid.boundingBox)
+            || !world.getCollidingBoundingBoxes(maid, maid.boundingBox)
+                .isEmpty()) {
+            return false;
         }
-        return maid;
+        for (net.minecraft.world.WorldServer loaded : net.minecraftforge.common.DimensionManager.getWorlds()) {
+            for (Object entry : loaded.loadedEntityList) {
+                if (entry instanceof EntityMaid existing && !existing.isDead
+                    && existing.getUniqueID()
+                        .equals(maid.getUniqueID())) {
+                    return false;
+                }
+            }
+        }
+        return world.spawnEntityInWorld(maid);
     }
 }

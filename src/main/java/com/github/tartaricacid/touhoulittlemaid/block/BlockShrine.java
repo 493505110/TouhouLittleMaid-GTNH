@@ -115,11 +115,14 @@ public class BlockShrine extends Block {
                             new ChatComponentTranslation("message.touhou_little_maid.shrine.health_low"));
                         return true;
                     }
-                    player.setHealth(0.25F);
                 }
                 ItemStack film = shrine.getStorageItem();
-                ItemFilm.filmToMaid(film, world, x, y + 1, z, player);
-                shrine.extractStorageItem();
+                if (ItemFilm.filmToMaid(film, world, x, y + 1, z, player)) {
+                    if (!player.capabilities.isCreativeMode) {
+                        player.setHealth(0.25F);
+                    }
+                    shrine.extractStorageItem();
+                }
             }
             return true;
         }

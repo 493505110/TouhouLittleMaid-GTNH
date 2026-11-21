@@ -37,6 +37,10 @@ public abstract class BlockJoy extends Block {
     /** Upstream {@code Type#getTypeName}; read by {@code EntitySit}. */
     protected abstract String getTypeName();
 
+    public final String joyType() {
+        return getTypeName();
+    }
+
     /** Upstream {@code sitYRot()}. */
     protected abstract int sitYRot();
 
@@ -88,22 +92,29 @@ public abstract class BlockJoy extends Block {
         if (player.getHeldItem() != null || player.ridingEntity != null) {
             return false;
         }
+        return trySit(world, x, y, z, player);
+    }
+
+    /** Shared, server-side entry point for player interaction and maid home AI. */
+    public boolean trySit(World world, int x, int y, int z, EntityLivingBase passenger) {
+        if (world.isRemote || passenger.ridingEntity != null || !passenger.isEntityAlive()) {
+            return false;
+        }
         TileEntity tile = world.getTileEntity(x, y, z);
         if (!(tile instanceof TileEntityJoy)) {
             return false;
         }
         TileEntityJoy joy = (TileEntityJoy) tile;
-        if (joy.getSitEntityId() != -1) {
-            Entity old = world.getEntityByID(joy.getSitEntityId());
-            if (old != null && !old.isDead) {
-                return false;
-            }
+        if (EntitySit.hasSeat(world, x, y, z, getTypeName())) {
+            return false;
         }
         EntitySit sit = new EntitySit(world, x + 0.5D, y + sitY(), z + 0.5D, getTypeName(), x, y, z);
         sit.rotationYaw = sitYaw(world.getBlockMetadata(x, y, z));
-        world.spawnEntityInWorld(sit);
+        if (!world.spawnEntityInWorld(sit)) {
+            return false;
+        }
         joy.setSitEntityId(sit.getEntityId());
-        player.mountEntity(sit);
+        passenger.mountEntity(sit);
         return true;
     }
 

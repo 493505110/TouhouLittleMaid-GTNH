@@ -35,7 +35,8 @@ public class EntityAIMaidFeedOwner extends EntityAIBase {
         }
         this.scanCooldown = 20;
         if (!(ownerBase instanceof EntityPlayer) || !ownerBase.isEntityAlive()
-            || ownerBase.dimension != this.maid.dimension) {
+            || ownerBase.dimension != this.maid.dimension
+            || !this.maid.isWithinHome(ownerBase)) {
             return false;
         }
         this.owner = (EntityPlayer) ownerBase;
@@ -48,7 +49,8 @@ public class EntityAIMaidFeedOwner extends EntityAIBase {
 
     @Override
     public boolean continueExecuting() {
-        return this.owner != null && this.owner.isEntityAlive()
+        return this.owner != null && this.maid.isWithinHome(this.owner)
+            && this.owner.isEntityAlive()
             && this.owner.getFoodStats()
                 .needFood()
             && this.maid.getDistanceSqToEntity(this.owner) <= 16.0D * 16.0D;

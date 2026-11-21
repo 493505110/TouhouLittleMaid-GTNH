@@ -5,7 +5,6 @@ import java.util.List;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
-import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
@@ -48,9 +47,9 @@ public class ItemEntityPlaceholder extends Item {
 
     @Override
     public ItemStack onItemRightClick(ItemStack stack, World world, EntityPlayer player) {
-        if (!world.isRemote) {
-            player
-                .addChatMessage(new ChatComponentTranslation("message.touhou_little_maid.entity_placeholder.no_altar"));
+        String id = getRecipeId(stack);
+        if (world.isRemote && id != null) {
+            TouhouLittleMaid.PROXY.showAltarRecipe(id);
         }
         return stack;
     }

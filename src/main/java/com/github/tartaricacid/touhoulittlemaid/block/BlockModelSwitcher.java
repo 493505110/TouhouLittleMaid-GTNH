@@ -12,18 +12,15 @@ import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
-import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemModelSwitcher;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
-import com.github.tartaricacid.touhoulittlemaid.model.MaidSkins;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityModelSwitcher;
 
 /**
  * PORT: upstream {@code block/BlockModelSwitcher.java}. Upstream switches a
  * maid between presets (model, name, facing) when a redstone pulse arrives and
- * edits the presets in a GUI. The 1.7.10 port cycles the maid's built-in skin
- * on a pulse or right click, and binds the maid by right-clicking her with the
- * model switcher item.
+ * edits the presets in a GUI. The port stores and synchronizes the presets
+ * in its tile entity; the item binds the selected maid UUID.
  */
 public class BlockModelSwitcher extends Block {
 
@@ -58,12 +55,12 @@ public class BlockModelSwitcher extends Block {
         }
         world.setBlockMetadataWithNotify(x, y, z, facing & META_FACING_MASK, 2);
         TileEntity tile = world.getTileEntity(x, y, z);
-        ItemStack held = placer instanceof EntityPlayer ? ((EntityPlayer) placer).getCurrentEquippedItem() : null;
-        if (tile instanceof TileEntityModelSwitcher && held != null && held.getItem() instanceof ItemModelSwitcher) {
-            UUID uuid = ItemModelSwitcher.getBoundUuid(held);
-            if (uuid != null) {
-                ((TileEntityModelSwitcher) tile).setUuid(uuid);
-            }
+        if (tile instanceof TileEntityModelSwitcher switcher && placer instanceof EntityPlayer player) {
+            ItemModelSwitcher.restore(stack, switcher);
+            switcher.setOwner(
+                player.getUniqueID()
+                    .toString());
+            switcher.refresh();
         }
     }
 
@@ -75,6 +72,9 @@ public class BlockModelSwitcher extends Block {
             return false;
         }
         TileEntityModelSwitcher switcher = (TileEntityModelSwitcher) tile;
+        if (!switcher.canEdit(player)) {
+            return false;
+        }
         ItemStack held = player.getCurrentEquippedItem();
         if (player.isSneaking() && held != null && held.getItem() instanceof ItemModelSwitcher) {
             UUID uuid = ItemModelSwitcher.getBoundUuid(held);
@@ -82,6 +82,18 @@ public class BlockModelSwitcher extends Block {
                 switcher.setUuid(uuid);
                 player.addChatMessage(
                     new net.minecraft.util.ChatComponentTranslation("message.touhou_little_maid.model_switcher.bound"));
+            }
+            return true;
+        }
+        if (player.isSneaking() && held == null) {
+            if (!world.isRemote) {
+                player.openGui(
+                    TouhouLittleMaid.INSTANCE,
+                    com.github.tartaricacid.touhoulittlemaid.gui.MaidGuiHandler.MODEL_SWITCHER,
+                    world,
+                    x,
+                    y,
+                    z);
             }
             return true;
         }
@@ -120,31 +132,12 @@ public class BlockModelSwitcher extends Block {
             }
             return;
         }
-        EntityMaid maid = findMaid(world, uuid);
-        if (maid == null) {
-            return;
-        }
-        java.util.List<String> skins = MaidSkins.getAll();
-        if (skins.isEmpty()) {
-            return;
-        }
-        int current = skins.indexOf(maid.getSkinId());
-        int next = (current + 1) % skins.size();
-        maid.setSkinId(skins.get(next));
-        switcher.setIndex(next);
+        switcher.applyPreset(true);
     }
 
-    private static EntityMaid findMaid(World world, UUID uuid) {
-        for (Object obj : world.loadedEntityList) {
-            if (obj instanceof EntityMaid) {
-                EntityMaid maid = (EntityMaid) obj;
-                if (maid.isEntityAlive() && maid.getUniqueID()
-                    .equals(uuid)) {
-                    return maid;
-                }
-            }
-        }
-        return null;
+    @Override
+    public java.util.ArrayList<ItemStack> getDrops(World world, int x, int y, int z, int meta, int fortune) {
+        return new java.util.ArrayList<>();
     }
 
     @Override

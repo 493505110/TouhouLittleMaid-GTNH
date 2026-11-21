@@ -107,6 +107,9 @@ public class ItemServantBell extends Item {
             if (maid == null) {
                 player
                     .addChatMessage(new ChatComponentTranslation("message.touhou_little_maid.servant_bell.no_result"));
+            } else if (maid.worldObj != world) {
+                player.addChatMessage(
+                    new ChatComponentTranslation("message.touhou_little_maid.fox_scroll.not_same_dimension"));
             } else {
                 teleportMaid(player, maid);
                 world.playSoundEffect(player.posX, player.posY, player.posZ, "random.orb", 2.0F, 1.0F);

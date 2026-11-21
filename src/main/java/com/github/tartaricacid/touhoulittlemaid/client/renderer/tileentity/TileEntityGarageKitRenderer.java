@@ -3,20 +3,17 @@ package com.github.tartaricacid.touhoulittlemaid.client.renderer.tileentity;
 import net.minecraft.client.renderer.tileentity.TileEntitySpecialRenderer;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
-import net.minecraft.util.ResourceLocation;
 
 import org.lwjgl.opengl.GL11;
 
 import com.github.tartaricacid.touhoulittlemaid.client.model.bedrock.StaticGeoModelLoader;
 import com.github.tartaricacid.touhoulittlemaid.client.model.bedrock.StaticGeoModelRenderer;
-import com.github.tartaricacid.touhoulittlemaid.client.model.geo.MaidGeoModel;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.geo.render.built.GeoModel;
-import com.github.tartaricacid.touhoulittlemaid.model.MaidSkins;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityGarageKit;
 
 /**
  * PORT: upstream {@code TileEntityGarageKitRenderer.java}. Draws the statue
- * base at half scale plus the maid model from the stored skin.
+ * base at half scale plus the stored entity or selected maid model.
  */
 public class TileEntityGarageKitRenderer extends TileEntitySpecialRenderer {
 
@@ -29,6 +26,7 @@ public class TileEntityGarageKitRenderer extends TileEntitySpecialRenderer {
             return;
         }
         TileEntityGarageKit garageKit = (TileEntityGarageKit) tile;
+        GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
         GL11.glPushMatrix();
         try {
             GL11.glTranslated(x, y, z);
@@ -40,10 +38,9 @@ public class TileEntityGarageKitRenderer extends TileEntitySpecialRenderer {
             renderBase();
             renderMaid(garageKit);
 
-            GL11.glEnable(GL11.GL_CULL_FACE);
-            GL11.glEnable(GL11.GL_LIGHTING);
         } finally {
             GL11.glPopMatrix();
+            GL11.glPopAttrib();
         }
     }
 
@@ -57,7 +54,7 @@ public class TileEntityGarageKitRenderer extends TileEntitySpecialRenderer {
             GL11.glScalef(SCALE, SCALE, SCALE);
             GL11.glTranslatef(1.0F, 1.5F, 1.0F);
             GL11.glRotatef(180.0F, 0.0F, 0.0F, 1.0F);
-            StaticGeoModelRenderer.render(base, StaticGeoModelLoader.texture(BASE_MODEL));
+            StaticGeoModelRenderer.renderBedrock(base, StaticGeoModelLoader.texture(BASE_MODEL));
         } finally {
             GL11.glPopMatrix();
         }
@@ -68,22 +65,15 @@ public class TileEntityGarageKitRenderer extends TileEntitySpecialRenderer {
         if (data == null || data.hasNoTags()) {
             return;
         }
-        GeoModel model = StaticGeoModelLoader.get(MaidGeoModel.MODEL);
-        if (model == null) {
-            return;
-        }
-        ResourceLocation texture = MaidSkins.get(data.getString("MaidSkin"));
         GL11.glPushMatrix();
         try {
             GL11.glScalef(SCALE, SCALE, SCALE);
             GL11.glTranslatef(1.0F, 0.21328125F, 1.0F);
             GL11.glRotatef(180.0F + garageKit.getFacing() * 90.0F, 0.0F, 1.0F, 0.0F);
-            GL11.glScalef(MAID_SCALE, MAID_SCALE, MAID_SCALE);
-            StaticGeoModelRenderer.render(model, texture);
+            com.github.tartaricacid.touhoulittlemaid.client.renderer.GarageKitPreviewRenderer.render(data);
         } finally {
             GL11.glPopMatrix();
         }
     }
 
-    private static final float MAID_SCALE = 0.65F;
 }

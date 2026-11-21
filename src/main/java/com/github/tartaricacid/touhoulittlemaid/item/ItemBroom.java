@@ -33,7 +33,7 @@ public class ItemBroom extends Item {
         if (world.isRemote) {
             return true;
         }
-        if (side == 0) {
+        if (side <= 0 || side > 5 || !player.canPlayerEdit(x, y, z, side, stack)) {
             return false;
         }
         if (!world.getBlock(x, y, z)
@@ -49,7 +49,9 @@ public class ItemBroom extends Item {
         broom.setOwner(
             player.getUniqueID()
                 .toString());
-        world.spawnEntityInWorld(broom);
+        if (!world.spawnEntityInWorld(broom)) {
+            return false;
+        }
         world.playSoundEffect(x + 0.5D, y + 0.5D, z + 0.5D, "dig.cloth", 0.75F, 0.8F);
         if (!player.capabilities.isCreativeMode) {
             --stack.stackSize;

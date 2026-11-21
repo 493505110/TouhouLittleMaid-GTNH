@@ -28,6 +28,7 @@ public class ItemMaidBauble extends Item {
         setTextureName(TouhouLittleMaid.MOD_ID + ":" + name);
         if (this.damageable) {
             setMaxDamage(durability);
+            setNoRepair();
         }
     }
 

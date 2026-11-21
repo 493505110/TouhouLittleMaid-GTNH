@@ -15,6 +15,7 @@ import com.github.tartaricacid.touhoulittlemaid.api.game.gomoku.Point;
 import com.github.tartaricacid.touhoulittlemaid.api.game.gomoku.Statue;
 import com.github.tartaricacid.touhoulittlemaid.block.properties.GomokuPart;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.MaidGomokuAI;
+import com.github.tartaricacid.touhoulittlemaid.item.ItemBoardState;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityGomoku;
 
@@ -95,8 +96,10 @@ public class BlockGomoku extends Block {
             }
         }
         world.setBlockMetadataWithNotify(x, y, z, GomokuPart.CENTER.ordinal(), 3);
-        // Force the tile entity to be created now that the block is the centre.
-        world.getTileEntity(x, y, z);
+        if (world.getTileEntity(x, y, z) instanceof TileEntityGomoku board) {
+            board.setFacingFromYaw(placer.rotationYaw);
+            board.syncToClients();
+        }
         for (int dx = -1; dx < 2; dx++) {
             for (int dz = -1; dz < 2; dz++) {
                 GomokuPart part = GomokuPart.getPartByPos(dx, dz);
@@ -155,6 +158,10 @@ public class BlockGomoku extends Block {
         TileEntityGomoku gomoku = (TileEntityGomoku) tile;
 
         ItemStack held = player.getHeldItem();
+        net.minecraft.util.Vec3 local = gomoku.localHit(hitX + part.getPosX() - 0.5D, hitZ + part.getPosY() - 0.5D);
+        if (held != null && held.getItem() == ModItems.GOMOKU_BOARD_STATE) {
+            return ItemBoardState.apply(held, gomoku, player);
+        }
 
         // Creative debug: fill the board with the gohei.
         if (held != null && held.getItem() == ModItems.HAKUREI_GOHEI && player.capabilities.isCreativeMode) {
@@ -165,7 +172,7 @@ public class BlockGomoku extends Block {
 
         // Stick: preset a position, alternating colours.
         if (held != null && held.getItem() == net.minecraft.init.Items.stick) {
-            int[] click = getChessPos(hitX, hitZ, part);
+            int[] click = getChessPos(local.xCoord, local.zCoord);
             if (click != null) {
                 int type = gomoku.isPlayerTurn() ? Point.BLACK : Point.WHITE;
                 gomoku.setChessData(click[0], click[1], type);
@@ -189,7 +196,7 @@ public class BlockGomoku extends Block {
         if (!gomoku.isPlayerTurn()) {
             return false;
         }
-        int[] click = getChessPos(hitX, hitZ, part);
+        int[] click = getChessPos(local.xCoord, local.zCoord);
         if (click == null) {
             return false;
         }
@@ -200,6 +207,7 @@ public class BlockGomoku extends Block {
         }
 
         gomoku.setChessData(playerPoint.x, playerPoint.y, Point.BLACK);
+        gomoku.inviteMaid(player);
         gomoku.setStatue(MaidGomokuAI.getStatue(chessData, playerPoint));
         world.playSoundEffect(centerX + 0.5D, y + 0.5D, centerZ + 0.5D, "random.click", 0.6F, 1.0F);
 
@@ -231,6 +239,13 @@ public class BlockGomoku extends Block {
     }
 
     /** Upstream {@code getChessPos}: converts a local hit position to a board point. */
+    private static int[] getChessPos(double x, double z) {
+        int dx = (int) Math.floor(x + 0.5D);
+        int dz = (int) Math.floor(z + 0.5D);
+        GomokuPart part = GomokuPart.getPartByPos(dx, dz);
+        return part == null ? null : getChessPos(x + 0.5D - dx, z + 0.5D - dz, part);
+    }
+
     private static int[] getChessPos(double x, double y, GomokuPart part) {
         switch (part) {
             case LEFT_UP:

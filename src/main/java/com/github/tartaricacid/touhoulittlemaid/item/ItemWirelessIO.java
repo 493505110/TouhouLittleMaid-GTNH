@@ -33,6 +33,25 @@ public class ItemWirelessIO extends Item {
     public static final String FILTER_MODE_TAG = "ItemFilterMode";
     public static final String IO_MODE_TAG = "ItemIOMode";
     public static final String BINDING_POS = "BindingPos";
+    private static final String SLOT_CONFIG_TAG = "SlotConfigData";
+
+    public static boolean isSlotDisabled(ItemStack stack, int slot) {
+        if (!isWirelessIO(stack) || !stack.hasTagCompound() || slot < 0) {
+            return false;
+        }
+        byte[] config = stack.getTagCompound()
+            .getByteArray(SLOT_CONFIG_TAG);
+        return slot < config.length && config[slot] != 0;
+    }
+
+    public static void toggleSlot(ItemStack stack, int slot) {
+        if (!isWirelessIO(stack) || slot < 0 || slot >= 27) {
+            return;
+        }
+        byte[] config = java.util.Arrays.copyOf(getOrCreateTag(stack).getByteArray(SLOT_CONFIG_TAG), 27);
+        config[slot] = (byte) (config[slot] == 0 ? 1 : 0);
+        getOrCreateTag(stack).setByteArray(SLOT_CONFIG_TAG, config);
+    }
 
     public ItemWirelessIO() {
         setMaxStackSize(1);
@@ -143,6 +162,8 @@ public class ItemWirelessIO extends Item {
         }
         if (!world.isRemote) {
             setBindingPos(stack, x, y, z);
+            getOrCreateTag(stack).setInteger("BindingDimension", world.provider.dimensionId);
+            getOrCreateTag(stack).setInteger("BindingSide", Math.max(0, Math.min(5, side)));
             player.addChatMessage(
                 new net.minecraft.util.ChatComponentTranslation(
                     "message.touhou_little_maid.wireless_io.bound",

@@ -165,6 +165,9 @@ public class ItemKappaCompass extends Item {
             return false;
         }
         EntityMaid maid = (EntityMaid) target;
+        if (!maid.isOwnedBy(player)) {
+            return false;
+        }
         if (player.isSneaking()) {
             maid.clearSchedulePoints();
             player.addChatMessage(new ChatComponentTranslation("message.touhou_little_maid.kappa_compass.maid_clear"));

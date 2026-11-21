@@ -39,7 +39,8 @@ public class EntityAIMaidPickupItems extends EntityAIBase {
 
     @Override
     public boolean continueExecuting() {
-        return this.target != null && !this.target.isDead
+        return this.target != null && this.maid.isWithinHome(this.target)
+            && !this.target.isDead
             && this.target.getEntityItem() != null
             && this.maid.getDistanceSqToEntity(this.target) <= MAX_CHASE_DISTANCE_SQ;
     }
@@ -76,7 +77,9 @@ public class EntityAIMaidPickupItems extends EntityAIBase {
         EntityItem best = null;
         double bestDistanceSq = Double.MAX_VALUE;
         for (EntityItem item : items) {
-            if (item.isDead || item.getEntityItem() == null || item.delayBeforeCanPickup > 0) {
+            if (item.isDead || item.getEntityItem() == null
+                || item.delayBeforeCanPickup > 0
+                || !this.maid.isWithinHome(item)) {
                 continue;
             }
             if (!this.maid.getMaidInventory()

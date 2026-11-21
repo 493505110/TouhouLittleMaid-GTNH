@@ -13,11 +13,10 @@ import com.github.tartaricacid.touhoulittlemaid.block.ModBlocks;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 
 /**
- * PORT: the 42 altar recipes from
+ * PORT: the altar recipes from
  * {@code data/touhou_little_maid/recipes/altar/*.json}. Forge item tags are
  * translated to 1.7.10 ore dictionary names; missing 1.20 items are replaced
- * as noted per recipe. {@code spawn_box} is not ported because the 1.7.10
- * port has no {@code EntityBox}.
+ * as noted per recipe.
  */
 public final class AltarRecipes {
 
@@ -463,6 +462,16 @@ public final class AltarRecipes {
                 ore("plankWood"),
                 ore("paneGlass"),
                 ore("paneGlass")));
+        add(
+            AltarRecipe.ofBox(
+                "spawn_box",
+                0.5F,
+                ore("gemDiamond"),
+                ore("gemLapis"),
+                ore("ingotGold"),
+                ore("dustRedstone"),
+                ore("ingotIron"),
+                ofStack(new ItemStack(Items.coal))));
         add(
             AltarRecipe.ofLightning(
                 "spawn_lightning_bolt",

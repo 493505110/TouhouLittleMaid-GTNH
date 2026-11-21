@@ -48,7 +48,8 @@ public class EntityAIMaidPlaceTorch extends EntityAIBase {
 
     @Override
     public boolean continueExecuting() {
-        return this.hasTarget && hasTorch()
+        return this.hasTarget && this.maid.isWithinHomeDistance(this.targetX, this.targetY, this.targetZ)
+            && hasTorch()
             && this.maid.worldObj.getBlock(this.targetX, this.targetY, this.targetZ)
                 .isAir(this.maid.worldObj, this.targetX, this.targetY, this.targetZ);
     }
@@ -91,7 +92,8 @@ public class EntityAIMaidPlaceTorch extends EntityAIBase {
                         int x = centerX + dx;
                         int y = centerY + dy;
                         int z = centerZ + dz;
-                        if (!world.blockExists(x, y, z) || !world.isAirBlock(x, y, z)) {
+                        if (!world.blockExists(x, y, z) || !world.isAirBlock(x, y, z)
+                            || !this.maid.isWithinHomeDistance(x, y, z)) {
                             continue;
                         }
                         if (world.getBlockLightValue(x, y, z) >= DARKNESS) {

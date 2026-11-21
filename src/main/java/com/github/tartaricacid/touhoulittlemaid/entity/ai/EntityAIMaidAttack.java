@@ -44,7 +44,8 @@ public class EntityAIMaidAttack extends EntityAIBase {
 
     @Override
     public boolean continueExecuting() {
-        return this.target != null && this.target.isEntityAlive()
+        return this.target != null && this.maid.isWithinHome(this.target)
+            && this.target.isEntityAlive()
             && this.maid.getDistanceSqToEntity(this.target) <= MAX_CHASE_DISTANCE_SQ;
     }
 
@@ -84,7 +85,9 @@ public class EntityAIMaidAttack extends EntityAIBase {
         double bestDistanceSq = Double.MAX_VALUE;
         EntityLivingBase owner = this.maid.getOwner();
         for (EntityLivingBase candidate : candidates) {
-            if (!(candidate instanceof IMob) || candidate == owner || candidate.isDead) {
+            if (!(candidate instanceof IMob) || candidate == owner
+                || candidate.isDead
+                || !this.maid.isWithinHome(candidate)) {
                 continue;
             }
             double distanceSq = this.maid.getDistanceSqToEntity(candidate);

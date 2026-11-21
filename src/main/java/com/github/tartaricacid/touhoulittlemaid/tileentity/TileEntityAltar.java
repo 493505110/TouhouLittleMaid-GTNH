@@ -41,6 +41,7 @@ public class TileEntityAltar extends TileEntity implements IInventory {
     /** Flat {@code x, y, z} triples for the cells that accept an item. */
     private int[] canPlaceItemPosList = new int[0];
     private ItemStack storageItem;
+    private boolean restoringOriginal;
 
     public void setForgeData(Block storageBlock, int storageMeta, boolean isRender, boolean canPlaceItem, int direction,
         int[] blockPosList, int[] canPlaceItemPosList) {
@@ -75,6 +76,19 @@ public class TileEntityAltar extends TileEntity implements IInventory {
 
     public int getStorageMeta() {
         return this.storageMeta;
+    }
+
+    public boolean isRestoringOriginal() {
+        return this.restoringOriginal;
+    }
+
+    public void restoreOriginal() {
+        this.restoringOriginal = true;
+        try {
+            this.worldObj.setBlock(this.xCoord, this.yCoord, this.zCoord, this.storageBlock, this.storageMeta, 3);
+        } finally {
+            this.restoringOriginal = false;
+        }
     }
 
     public int getDirection() {

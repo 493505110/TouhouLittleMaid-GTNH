@@ -6,11 +6,13 @@ import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.Vec3;
 
+import com.github.tartaricacid.touhoulittlemaid.capability.MaidNumCapability;
+import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.task.MaidTaskManager;
 
 /**
- * Development command surface. Spawn is the only supported subcommand in P1.
+ * Development and operator command surface.
  */
 public class CommandTLM extends CommandBase {
 
@@ -21,7 +23,7 @@ public class CommandTLM extends CommandBase {
 
     @Override
     public String getCommandUsage(ICommandSender sender) {
-        return "/tlm spawn | /tlm status | /tlm task <id>";
+        return "/tlm spawn | /tlm status | /tlm task <id> | /tlm maid_num <get|set|add|min> <player> [count]";
     }
 
     @Override
@@ -31,6 +33,35 @@ public class CommandTLM extends CommandBase {
 
     @Override
     public void processCommand(ICommandSender sender, String[] args) {
+        if (args.length > 0 && "maid_num".equals(args[0])) {
+            if (args.length < 3 || !("get".equals(args[1]) || "set".equals(args[1])
+                || "add".equals(args[1])
+                || "min".equals(args[1]))) {
+                sender.addChatMessage(new ChatComponentText(getCommandUsage(sender)));
+                return;
+            }
+            EntityPlayerMP target = getPlayer(sender, args[2]);
+            if (!"get".equals(args[1])) {
+                if (args.length != 4) {
+                    sender.addChatMessage(new ChatComponentText(getCommandUsage(sender)));
+                    return;
+                }
+                int count = parseIntBounded(sender, args[3], 0, Integer.MAX_VALUE);
+                switch (args[1]) {
+                    case "set" -> MaidNumCapability.set(target, count);
+                    case "add" -> MaidNumCapability.add(target, count);
+                    case "min" -> MaidNumCapability.min(target, count);
+                    default -> {}
+                }
+            }
+            sender.addChatMessage(
+                new ChatComponentText(
+                    target.getCommandSenderName() + ": "
+                        + MaidNumCapability.get(target)
+                        + "/"
+                        + GeneralConfig.ownerMaxMaidNum));
+            return;
+        }
         if (args.length > 0 && "status".equals(args[0])) {
             EntityPlayerMP player = getCommandSenderAsPlayer(sender);
             java.util.List<EntityMaid> maids = player.worldObj

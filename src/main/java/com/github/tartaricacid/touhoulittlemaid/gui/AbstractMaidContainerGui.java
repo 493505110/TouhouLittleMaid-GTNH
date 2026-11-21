@@ -143,6 +143,23 @@ public abstract class AbstractMaidContainerGui extends GuiContainer {
         addTaskListButtons();
         addScheduleButton();
         addTabs();
+        if (getTabIndex() == MaidGuiHandler.MAIN && this.maid.getMaidBackpackType()
+            .getItem() != null) {
+            TextureButton backpack = new TextureButton(
+                id(),
+                this.guiLeft + 232,
+                this.guiTop + 8,
+                16,
+                16,
+                0,
+                0,
+                0,
+                EMPTY_BACK_SLOT,
+                () -> sendTab(MaidGuiHandler.BACKPACK));
+            backpack.tooltip(
+                Collections.singletonList(StatCollector.translateToLocal("gui.touhou_little_maid.backpack.title")));
+            addWidget(backpack);
+        }
     }
 
     private void addHomeButton() {
@@ -539,9 +556,7 @@ public abstract class AbstractMaidContainerGui extends GuiContainer {
 
     /**
      * Upstream draws its slot icons through {@code getNoItemIcon}; 1.7.10 has
-     * none of those textures, so the maid slots get the vanilla 18x18 cell
-     * (generic_54) and the last backpack slot gets the upstream "open
-     * backpack" arrow.
+     * no such slot hooks, so the maid slots get the vanilla 18x18 cell.
      */
     private void drawMaidSlots() {
         if (!(this.inventorySlots instanceof MaidContainer)) {
@@ -561,12 +576,6 @@ public abstract class AbstractMaidContainerGui extends GuiContainer {
                 18,
                 18);
         }
-        // The sixth backpack cell is the "show backpack" button upstream.
-        Slot last = (Slot) this.inventorySlots.inventorySlots.get(this.inventorySlots.inventorySlots.size() - 1);
-        this.mc.getTextureManager()
-            .bindTexture(EMPTY_BACK_SLOT);
-        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-        drawTexturedModalRect(this.guiLeft + last.xDisplayPosition, this.guiTop + last.yDisplayPosition, 0, 0, 16, 16);
     }
 
     private void drawMaidCharacter(int mouseX, int mouseY) {

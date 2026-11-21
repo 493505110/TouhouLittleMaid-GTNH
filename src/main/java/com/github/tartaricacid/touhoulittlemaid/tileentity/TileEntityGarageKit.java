@@ -9,7 +9,7 @@ import net.minecraft.util.AxisAlignedBB;
 
 /**
  * PORT: upstream {@code TileEntityGarageKit.java}. Holds the display facing
- * and the maid data the renderer draws.
+ * and the entity data the renderer draws.
  */
 public class TileEntityGarageKit extends TileEntity {
 
@@ -29,8 +29,8 @@ public class TileEntityGarageKit extends TileEntity {
     }
 
     public void setData(int facing, NBTTagCompound extraData) {
-        this.facing = facing;
-        this.extraData = extraData == null ? new NBTTagCompound() : extraData;
+        this.facing = facing & 3;
+        this.extraData = extraData == null ? new NBTTagCompound() : (NBTTagCompound) extraData.copy();
         markDirty();
         if (this.worldObj != null && !this.worldObj.isRemote) {
             this.worldObj.markBlockForUpdate(this.xCoord, this.yCoord, this.zCoord);

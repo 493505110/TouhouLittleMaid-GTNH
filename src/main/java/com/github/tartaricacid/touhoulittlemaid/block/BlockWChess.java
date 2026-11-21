@@ -13,6 +13,7 @@ import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.api.game.chess.Position;
 import com.github.tartaricacid.touhoulittlemaid.api.game.chess.Search;
 import com.github.tartaricacid.touhoulittlemaid.block.properties.GomokuPart;
+import com.github.tartaricacid.touhoulittlemaid.item.ItemBoardState;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityWChess;
 import com.github.tartaricacid.touhoulittlemaid.util.WChessUtil;
@@ -86,7 +87,10 @@ public class BlockWChess extends Block {
             }
         }
         world.setBlockMetadataWithNotify(x, y, z, GomokuPart.CENTER.ordinal(), 3);
-        world.getTileEntity(x, y, z);
+        if (world.getTileEntity(x, y, z) instanceof TileEntityWChess board) {
+            board.setFacingFromYaw(placer.rotationYaw);
+            board.syncToClients();
+        }
         for (int dx = -1; dx < 2; dx++) {
             for (int dz = -1; dz < 2; dz++) {
                 GomokuPart part = GomokuPart.getPartByPos(dx, dz);
@@ -142,6 +146,10 @@ public class BlockWChess extends Block {
         }
         TileEntityWChess chess = (TileEntityWChess) tile;
         ItemStack held = player.getHeldItem();
+        net.minecraft.util.Vec3 local = chess.localHit(hitX + part.getPosX() - 0.5D, hitZ + part.getPosY() - 0.5D);
+        if (held != null && held.getItem() == ModItems.WCHESS_BOARD_STATE) {
+            return ItemBoardState.apply(held, chess, player);
+        }
 
         if (player.isSneaking()) {
             chess.reset();
@@ -152,8 +160,8 @@ public class BlockWChess extends Block {
             return false;
         }
 
-        double localX = hitX + part.getPosX() - 0.5D;
-        double localZ = hitZ + part.getPosY() - 0.5D;
+        double localX = local.xCoord;
+        double localZ = local.zCoord;
 
         if (WChessUtil.isClickResetArea(localX, localZ)) {
             chess.reset();
@@ -209,6 +217,7 @@ public class BlockWChess extends Block {
             chessData.setIrrev();
         }
         chess.addChessCounter();
+        chess.inviteMaid(player);
         chess.setSelectChessPoint(nowClick);
         world.playSoundEffect(centerX + 0.5D, y + 0.5D, centerZ + 0.5D, "random.click", 0.6F, 1.0F);
 

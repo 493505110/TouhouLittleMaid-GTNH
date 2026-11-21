@@ -10,8 +10,8 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
  * the part the existing {@code EntityAIBase} tasks can honour: pick the
  * activity from the maid's schedule (day shift / night shift / all day), let
  * PANIC pre-empt it after damage, and add or remove the work task accordingly.
- * Behaviours that upstream registers inside an activity (begging, meals, bed,
- * stealing food) are still missing and listed in {@code PORTING_TODO.md}.
+ * Home activities (meals, beds, entertainment and schedule routing) use the
+ * port's EntityAIMaidHome; remaining behaviours are listed in {@code PORTING_TODO.md}.
  * </p>
  */
 public final class MaidBrain {

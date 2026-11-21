@@ -51,22 +51,28 @@ public class ItemModelSwitcher extends ItemBlock {
 
     public static ItemStack createItemStack(TileEntityModelSwitcher switcher) {
         ItemStack stack = new ItemStack(com.github.tartaricacid.touhoulittlemaid.block.ModBlocks.MODEL_SWITCHER);
-        UUID uuid = switcher.getUuid();
-        if (uuid != null) {
-            NBTTagCompound storage = new NBTTagCompound();
-            NBTTagCompound forgeData = new NBTTagCompound();
-            forgeData.setString(TileEntityModelSwitcher.ENTITY_UUID, uuid.toString());
-            storage.setTag(FORGE_DATA_TAG, forgeData);
-            NBTTagCompound tag = new NBTTagCompound();
-            tag.setTag(STORAGE_DATA_TAG, storage);
-            stack.setTagCompound(tag);
-        }
+        NBTTagCompound storage = new NBTTagCompound();
+        NBTTagCompound forgeData = new NBTTagCompound();
+        switcher.writeSettings(forgeData);
+        storage.setTag(FORGE_DATA_TAG, forgeData);
+        NBTTagCompound tag = new NBTTagCompound();
+        tag.setTag(STORAGE_DATA_TAG, storage);
+        stack.setTagCompound(tag);
         return stack;
+    }
+
+    public static void restore(ItemStack stack, TileEntityModelSwitcher tile) {
+        if (stack.hasTagCompound()) {
+            tile.readSettings(
+                stack.getTagCompound()
+                    .getCompoundTag(STORAGE_DATA_TAG)
+                    .getCompoundTag(FORGE_DATA_TAG));
+        }
     }
 
     @Override
     public boolean itemInteractionForEntity(ItemStack stack, EntityPlayer player, EntityLivingBase target) {
-        if (target instanceof EntityMaid) {
+        if (target instanceof EntityMaid maid && maid.isOwnedBy(player)) {
             if (!player.worldObj.isRemote) {
                 if (!stack.hasTagCompound()) {
                     stack.setTagCompound(new NBTTagCompound());

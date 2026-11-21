@@ -5,11 +5,12 @@ import java.util.List;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.StatCollector;
+import net.minecraftforge.fluids.FluidStack;
+
+import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackTank;
 
 /**
- * PORT: upstream {@code ItemTankBackpack}. The fluid tank itself belongs to
- * {@code TankBackpackData}, which is not ported yet; the item and its 18-slot
- * capacity are available, the tooltip reports an empty tank.
+ * PORT: upstream {@code ItemTankBackpack}. The detached tank stores its fluid in item NBT.
  */
 public class ItemTankBackpack extends ItemMaidBackpack {
 
@@ -20,7 +21,10 @@ public class ItemTankBackpack extends ItemMaidBackpack {
     @Override
     @SuppressWarnings("unchecked")
     public void addInformation(ItemStack stack, EntityPlayer player, List list, boolean advanced) {
-        list.add(StatCollector.translateToLocal("tooltips.touhou_little_maid.tank_backpack.empty_fluid"));
+        FluidStack fluid = BackpackTank.getStoredFluid(stack);
+        list.add(
+            fluid == null ? StatCollector.translateToLocal("tooltips.touhou_little_maid.tank_backpack.empty_fluid")
+                : fluid.getLocalizedName() + " (" + fluid.amount + " / " + BackpackTank.CAPACITY + " mB)");
         super.addInformation(stack, player, list, advanced);
     }
 }

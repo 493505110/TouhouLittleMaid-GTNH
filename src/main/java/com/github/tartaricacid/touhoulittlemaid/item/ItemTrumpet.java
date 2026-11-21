@@ -32,7 +32,10 @@ public class ItemTrumpet extends Item {
 
     @Override
     public ItemStack onItemRightClick(ItemStack stack, World world, EntityPlayer player) {
-        player.setItemInUse(stack, getMaxItemUseDuration(stack));
+        if (world.getTotalWorldTime() >= player.getEntityData()
+            .getLong("TlmTrumpetReady")) {
+            player.setItemInUse(stack, getMaxItemUseDuration(stack));
+        }
         return stack;
     }
 
@@ -43,19 +46,31 @@ public class ItemTrumpet extends Item {
 
     @Override
     public void onPlayerStoppedUsing(ItemStack stack, World world, EntityPlayer player, int timeLeft) {
-        if (timeLeft < MIN_USE_DURATION || world.isRemote) {
+        if (timeLeft < MIN_USE_DURATION || world.isRemote
+            || world.getTotalWorldTime() < player.getEntityData()
+                .getLong("TlmTrumpetReady")) {
             return;
         }
-        List<EntityMaid> maids = world
-            .getEntitiesWithinAABB(EntityMaid.class, player.boundingBox.expand(64.0D, 32.0D, 64.0D));
+        List<EntityMaid> maids = com.github.tartaricacid.touhoulittlemaid.util.MaidWorldHelper.findAll(player);
+        var index = com.github.tartaricacid.touhoulittlemaid.world.data.MaidWorldData.get(world);
+        int unloaded = index == null ? 0
+            : index.list(player, false)
+                .size();
         int recalled = 0;
         for (EntityMaid maid : maids) {
-            if (maid.isEntityAlive() && maid.isOwnedBy(player)) {
+            if (maid.isEntityAlive() && maid.isOwnedBy(player) && maid.worldObj == world) {
                 teleportToOwner(maid, player);
                 recalled++;
+                unloaded--;
             }
         }
+        player.getEntityData()
+            .setLong("TlmTrumpetReady", world.getTotalWorldTime() + 200);
         player.addChatMessage(new ChatComponentTranslation("message.touhou_little_maid.trumpet.recalled", recalled));
+        if (unloaded > 0) {
+            player.addChatMessage(
+                new ChatComponentTranslation("message.touhou_little_maid.trumpet.unloaded_maid", unloaded));
+        }
     }
 
     private static void teleportToOwner(EntityMaid maid, EntityPlayer player) {
@@ -65,7 +80,7 @@ public class ItemTrumpet extends Item {
         }
         int dx = maid.worldObj.rand.nextInt(3) - 1;
         int dz = maid.worldObj.rand.nextInt(3) - 1;
-        maid.setPosition(player.posX + dx, player.posY, player.posZ + dz);
+        maid.setPositionAndUpdate(player.posX + dx, player.posY, player.posZ + dz);
     }
 
     @Override

@@ -10,6 +10,8 @@ public final class MaidTasks {
         MaidTaskManager.register(new TaskPickupItem());
         MaidTaskManager.register(new TaskTorch());
         MaidTaskManager.register(new TaskAttack());
+        MaidTaskManager.register(new TaskDanmakuAttack());
+        MaidTaskManager.register(new TaskExtinguishing());
         MaidTaskManager.register(new TaskNormalFarm());
         MaidTaskManager.register(new TaskSugarCane());
         MaidTaskManager.register(new TaskMelon());

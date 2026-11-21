@@ -6,11 +6,15 @@ import java.util.List;
 import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.ChatComponentTranslation;
+import net.minecraft.util.MathHelper;
+import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.world.Explosion;
 import net.minecraft.world.World;
+import net.minecraft.world.WorldServer;
 
 import com.github.tartaricacid.touhoulittlemaid.capability.PowerCapability;
 import com.github.tartaricacid.touhoulittlemaid.crafting.AltarRecipe;
@@ -101,7 +105,10 @@ public class BlockAltar extends Block {
 
     private boolean takeInItem(World world, TileEntityAltar altar, EntityPlayer player, int x, int y, int z) {
         if (altar.getStorageItem() != null) {
-            return false;
+            if (!world.isRemote) {
+                altarCraft(world, altar, player, x, y, z);
+            }
+            return true;
         }
         if (!world.isRemote) {
             ItemStack held = player.getCurrentEquippedItem();
@@ -140,12 +147,15 @@ public class BlockAltar extends Block {
             player.addChatMessage(new ChatComponentTranslation("message.touhou_little_maid.altar.not_enough_power"));
             return;
         }
+        double[] centre = getCentrePos(altar, x, y, z);
+        if (!recipe.spawnOutput(world, centre[0], centre[1] + 2.0D, centre[2], inputs, player)) {
+            player.addChatMessage(new ChatComponentTranslation("message.touhou_little_maid.altar.output_blocked"));
+            return;
+        }
         PowerCapability.min(player, recipe.getPowerCost());
-        int[] centre = getCentrePos(altar, y);
-        recipe.spawnOutput(world, centre[0] + 0.5D, centre[1] + 2.0D, centre[2] + 0.5D, inputs);
         clearInputs(world, altar);
-        spawnCraftParticles(world, centre[0], centre[1], centre[2]);
-        world.playSoundEffect(centre[0] + 0.5D, centre[1] + 0.5D, centre[2] + 0.5D, "random.levelup", 1.0F, 1.0F);
+        spawnCraftParticles(world, MathHelper.floor_double(centre[0]), y - 2, MathHelper.floor_double(centre[2]));
+        world.playSoundEffect(centre[0], centre[1] + 0.5D, centre[2], "random.levelup", 1.0F, 1.0F);
     }
 
     private List<ItemStack> collectInputs(World world, TileEntityAltar altar) {
@@ -170,70 +180,79 @@ public class BlockAltar extends Block {
             if (tile instanceof TileEntityAltar) {
                 TileEntityAltar other = (TileEntityAltar) tile;
                 other.setInventorySlotContents(0, null);
-                other.refresh();
                 spawnCraftParticles(world, placePos[i], placePos[i + 1], placePos[i + 2]);
             }
         }
     }
 
-    /** Centre of the torii layer two blocks below the clicked core. */
-    private int[] getCentrePos(TileEntityAltar altar, int clickedY) {
+    /** Use the structure bounds so the result is always centred, including at negative coordinates. */
+    private double[] getCentrePos(TileEntityAltar altar, int clickedX, int clickedY, int clickedZ) {
         int[] list = altar.getBlockPosList();
-        int y = clickedY - 2;
-        int x = 0;
-        int z = 0;
+        int minX = clickedX;
+        int maxX = clickedX;
+        int minZ = clickedZ;
+        int maxZ = clickedZ;
         for (int i = 0; i + 2 < list.length; i += 3) {
-            if (list[i + 1] == y) {
-                x += list[i];
-                z += list[i + 2];
-            }
+            minX = Math.min(minX, list[i]);
+            maxX = Math.max(maxX, list[i]);
+            minZ = Math.min(minZ, list[i + 2]);
+            maxZ = Math.max(maxZ, list[i + 2]);
         }
-        return new int[] { x / 8, y, z / 8 };
+        return new double[] { (minX + maxX + 1) / 2.0D, clickedY - 2, (minZ + maxZ + 1) / 2.0D };
     }
 
     private void spawnCraftParticles(World world, int x, int y, int z) {
-        for (int i = 0; i < 5; ++i) {
-            double xSpeed = world.rand.nextGaussian() * 0.02D;
-            double ySpeed = world.rand.nextGaussian() * 0.02D;
-            double zSpeed = world.rand.nextGaussian() * 0.02D;
-            double px = x + world.rand.nextFloat() * 2.0F - 1.0D - xSpeed * 10.0D;
-            double py = y + world.rand.nextFloat() - ySpeed * 10.0D;
-            double pz = z + world.rand.nextFloat() * 2.0F - 1.0D - zSpeed * 10.0D;
-            world.spawnParticle("cloud", px, py, pz, xSpeed, ySpeed, zSpeed);
-            world.spawnParticle("largesmoke", px, py, pz, xSpeed, ySpeed, zSpeed);
+        if (world instanceof WorldServer server) {
+            server.func_147487_a("cloud", x + 0.5D, y + 1.0D, z + 0.5D, 5, 0.4D, 0.25D, 0.4D, 0.02D);
+            server.func_147487_a("largesmoke", x + 0.5D, y + 1.0D, z + 0.5D, 5, 0.4D, 0.25D, 0.4D, 0.02D);
         }
     }
 
     @Override
+    public boolean removedByPlayer(World world, EntityPlayer player, int x, int y, int z, boolean willHarvest) {
+        ItemStack original = world.getTileEntity(x, y, z) instanceof TileEntityAltar altar ? originalStack(altar)
+            : null;
+        boolean removed = super.removedByPlayer(world, player, x, y, z, willHarvest);
+        if (removed && !world.isRemote && !player.capabilities.isCreativeMode && original != null) {
+            dropBlockAsItem(world, x, y, z, original);
+        }
+        return removed;
+    }
+
+    @Override
     public void breakBlock(World world, int x, int y, int z, Block block, int metadata) {
-        TileEntity tile = world.getTileEntity(x, y, z);
-        if (tile instanceof TileEntityAltar) {
-            TileEntityAltar altar = (TileEntityAltar) tile;
-            if (!world.isRemote) {
-                ItemStack storage = altar.getStorageItem();
-                if (storage != null) {
-                    dropBlockAsItem(world, x, y + 1, z, storage);
-                }
+        if (!world.isRemote && world.getBlock(x, y, z) != this
+            && world.getTileEntity(x, y, z) instanceof TileEntityAltar altar) {
+            ItemStack storage = altar.getStorageItem();
+            if (storage != null) {
+                dropBlockAsItem(world, x, y + 1, z, storage);
+            }
+            if (!altar.isRestoringOriginal()) {
                 restoreStorageBlock(world, x, y, z, altar);
-                dropBlockAsItem(world, x, y, z, new ItemStack(altar.getStorageBlock(), 1, altar.getStorageMeta()));
             }
         }
         super.breakBlock(world, x, y, z, block, metadata);
     }
 
     @Override
-    public void onBlockExploded(World world, int x, int y, int z, Explosion explosion) {
-        TileEntity tile = world.getTileEntity(x, y, z);
-        if (tile instanceof TileEntityAltar && !world.isRemote) {
-            restoreStorageBlock(world, x, y, z, (TileEntityAltar) tile);
-        }
-        super.onBlockExploded(world, x, y, z, explosion);
+    public boolean canDropFromExplosion(Explosion explosion) {
+        return false;
     }
 
     @Override
     public void harvestBlock(World world, EntityPlayer player, int x, int y, int z, int metadata) {
-        // The altar item itself is never dropped; breakBlock restores and
-        // drops the original blocks instead.
+        // removedByPlayer handles the original block drop.
+    }
+
+    @Override
+    public ItemStack getPickBlock(MovingObjectPosition target, World world, int x, int y, int z, EntityPlayer player) {
+        return world.getTileEntity(x, y, z) instanceof TileEntityAltar altar ? originalStack(altar) : null;
+    }
+
+    private static ItemStack originalStack(TileEntityAltar altar) {
+        Block original = altar.getStorageBlock();
+        Item item = Item.getItemFromBlock(original);
+        return item == null ? null : new ItemStack(item, 1, original.damageDropped(altar.getStorageMeta()));
     }
 
     private void restoreStorageBlock(World world, int x, int y, int z, TileEntityAltar altar) {
@@ -247,8 +266,7 @@ public class BlockAltar extends Block {
             }
             TileEntity other = world.getTileEntity(px, py, pz);
             if (other instanceof TileEntityAltar) {
-                TileEntityAltar otherAltar = (TileEntityAltar) other;
-                world.setBlock(px, py, pz, otherAltar.getStorageBlock(), otherAltar.getStorageMeta(), 3);
+                ((TileEntityAltar) other).restoreOriginal();
             }
         }
         world.playSoundEffect(x + 0.5D, y + 0.5D, z + 0.5D, "random.fizz", 1.5F, 1.0F);

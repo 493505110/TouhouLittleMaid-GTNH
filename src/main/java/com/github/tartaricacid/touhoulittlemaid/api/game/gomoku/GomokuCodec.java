@@ -80,7 +80,7 @@ public final class GomokuCodec {
         byte[] data = new byte[2 * 15 * 15];
         try {
             int resultLength = inflater.inflate(data);
-            if (resultLength != data.length) {
+            if (resultLength != data.length || !inflater.finished() || inflater.getRemaining() != 0) {
                 throw new IllegalArgumentException("Decompressed data length mismatch");
             }
         } catch (Exception e) {
@@ -94,6 +94,12 @@ public final class GomokuCodec {
         for (int i = 0; i < 15; i++) {
             for (int j = 0; j < 15; j++) {
                 int pos = i * 15 + j;
+                if (data[pos] < 0 || data[pos] > 1
+                    || data[225 + pos] < 0
+                    || data[225 + pos] > 1
+                    || data[pos] + data[225 + pos] > 1) {
+                    throw new IllegalArgumentException("Invalid stone bitmap");
+                }
                 if (data[pos] == 1) {
                     board[i][j] = Point.BLACK;
                 } else if (data[15 * 15 + pos] == 1) {
@@ -111,6 +117,9 @@ public final class GomokuCodec {
         }
         int x = Integer.parseInt(pointParts[0]);
         int y = Integer.parseInt(pointParts[1]);
+        if (x < 0 || x >= 15 || y < 0 || y >= 15 || turnCount < 1 || turnCount > 225) {
+            throw new IllegalArgumentException("Invalid turn count or latest point");
+        }
         int type = board[x][y];
         Point latestPoint = new Point(x, y, type);
 
