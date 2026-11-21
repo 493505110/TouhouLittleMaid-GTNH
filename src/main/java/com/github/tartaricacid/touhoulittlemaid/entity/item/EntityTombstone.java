@@ -19,8 +19,8 @@ import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
  *
  * <p>
  * Upstream tracks tombstones in {@code MaidWorldData} for the fox scroll and
- * the death UI; 1.7.10 has no world data index, so the entity is only found by
- * walking loaded entities.
+ * the death UI; the port uses shared overworld WorldSavedData and resolves
+ * unloaded entities by their indexed chunk and UUID.
  * </p>
  */
 public class EntityTombstone extends Entity {
@@ -77,8 +77,9 @@ public class EntityTombstone extends Entity {
         for (int i = 0; i < SLOT_COUNT && stack.stackSize > 0; i++) {
             if (this.items[i] == null) {
                 this.items[i] = stack.copy();
-                this.items[i].stackSize = 1;
-                --stack.stackSize;
+                int count = Math.min(stack.stackSize, Math.min(64, stack.getMaxStackSize()));
+                this.items[i].stackSize = count;
+                stack.stackSize -= count;
             }
         }
     }
@@ -118,6 +119,15 @@ public class EntityTombstone extends Entity {
         if (!this.worldObj.isRemote && this.posY < -64.0D) {
             setDead();
         }
+    }
+
+    @Override
+    public void setDead() {
+        var index = com.github.tartaricacid.touhoulittlemaid.world.data.MaidWorldData.get(worldObj);
+        if (index != null) {
+            index.remove(getUniqueID());
+        }
+        super.setDead();
     }
 
     @Override

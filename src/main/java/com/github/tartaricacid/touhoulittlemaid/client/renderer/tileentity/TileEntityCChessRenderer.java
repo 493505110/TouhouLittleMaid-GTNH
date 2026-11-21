@@ -53,7 +53,7 @@ public class TileEntityCChessRenderer extends TileEntitySpecialRenderer {
         }
 
         GL11.glPushMatrix();
-        GL11.glTranslated(x, y, z);
+        BoardRenderTransform.apply(x, y, z, chess.getFacing());
         GL11.glDisable(GL11.GL_LIGHTING);
         GL11.glEnable(GL11.GL_ALPHA_TEST);
         GL11.glAlphaFunc(GL11.GL_GREATER, 0.1F);
@@ -61,30 +61,36 @@ public class TileEntityCChessRenderer extends TileEntitySpecialRenderer {
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
 
         GL11.glPushMatrix();
-        GL11.glTranslated(0.5D, 1.5D, 0.5D);
-        GL11.glRotatef(180.0F, 0.0F, 0.0F, 1.0F);
-        GL11.glRotatef(180.0F, 0.0F, 1.0F, 0.0F);
+        GL11.glTranslated(0.5D, 0, 0.5D);
         StaticGeoModelRenderer.render(board, StaticGeoModelLoader.texture("cchess"));
         GL11.glPopMatrix();
 
         if (pieces != null) {
-            GL11.glPushMatrix();
-            GL11.glTranslated(1.865D, 1.625D, 1.870D);
-            GL11.glRotatef(180.0F, 0.0F, 0.0F, 1.0F);
-            GL11.glRotatef(180.0F, 0.0F, 1.0F, 0.0F);
             byte[] squares = chess.getChessData().squares;
             for (int rank = Position.RANK_TOP; rank <= Position.RANK_BOTTOM; rank++) {
                 for (int file = Position.FILE_LEFT; file <= Position.FILE_RIGHT; file++) {
-                    byte piece = squares[Position.COORD_XY(file, rank)];
+                    int square = Position.COORD_XY(file, rank);
+                    byte piece = squares[square];
                     if (CChessUtil.isRed(piece) || CChessUtil.isBlack(piece)) {
-                        StaticGeoModelRenderer
-                            .renderBone(pieces, BONES[piece], StaticGeoModelLoader.texture("cchess_pieces"));
+                        GL11.glPushMatrix();
+                        try {
+                            // Use the same local coordinates as CChessUtil#getClickPosition.
+                            GL11.glTranslatef(
+                                -0.865F + (file - Position.FILE_LEFT) * CELL,
+                                0.125F,
+                                -0.87F + (rank - Position.RANK_TOP) * CELL);
+                            StaticGeoModelRenderer
+                                .renderBone(pieces, BONES[piece], StaticGeoModelLoader.texture("cchess_pieces"));
+                            if (square == chess.getSelectChessPoint()) {
+                                StaticGeoModelRenderer
+                                    .renderBone(pieces, "Selected", StaticGeoModelLoader.texture("cchess_pieces"));
+                            }
+                        } finally {
+                            GL11.glPopMatrix();
+                        }
                     }
-                    GL11.glTranslatef(CELL, 0.0F, 0.0F);
                 }
-                GL11.glTranslatef(-CELL * 9, 0.0F, -CELL);
             }
-            GL11.glPopMatrix();
         }
 
         GL11.glEnable(GL11.GL_CULL_FACE);
@@ -94,7 +100,7 @@ public class TileEntityCChessRenderer extends TileEntitySpecialRenderer {
 
     private void renderPlaceholder(TileEntityCChess chess, double x, double y, double z) {
         GL11.glPushMatrix();
-        GL11.glTranslated(x, y + 0.13D, z);
+        BoardRenderTransform.apply(x, y + 0.13D, z, chess.getFacing());
         GL11.glDisable(GL11.GL_LIGHTING);
         GL11.glDisable(GL11.GL_TEXTURE_2D);
         GL11.glEnable(GL11.GL_BLEND);

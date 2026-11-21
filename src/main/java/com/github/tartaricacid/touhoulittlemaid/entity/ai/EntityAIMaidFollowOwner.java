@@ -49,6 +49,7 @@ public class EntityAIMaidFollowOwner extends EntityAIBase {
     public boolean shouldExecute() {
         EntityLivingBase candidate = maid.getOwner();
         if (candidate == null || maid.isSitting()
+            || maid.ridingEntity != null
             || maid.isHomeMode()
             || !candidate.isEntityAlive()
             || candidate.dimension != maid.dimension) {
@@ -77,6 +78,7 @@ public class EntityAIMaidFollowOwner extends EntityAIBase {
         // running; continueExecuting has to see it too, otherwise the maid
         // keeps chasing the owner until it reaches STOP_DISTANCE.
         return this.owner != null && !maid.isSitting()
+            && maid.ridingEntity == null
             && !maid.isHomeMode()
             && this.owner.isEntityAlive()
             && this.owner.dimension == maid.dimension

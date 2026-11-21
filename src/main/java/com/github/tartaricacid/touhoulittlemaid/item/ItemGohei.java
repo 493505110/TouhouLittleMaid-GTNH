@@ -18,8 +18,8 @@ import com.github.tartaricacid.touhoulittlemaid.util.MultiBlockStructure;
 
 /**
  * PORT: upstream {@code ItemHakureiGohei} is a {@code ProjectileWeaponItem}
- * that also builds the altar multi-block. 1.7.10 has no projectile item API
- * and no danmaku, so this keeps the durable melee tool and the altar trigger.
+ * that also builds the altar multi-block. The maid's ranged task launches
+ * projectiles directly through the 1.7.10 entity API.
  *
  * <p>
  * Upstream registers two instances of the same class ({@code hakurei_gohei}
@@ -38,6 +38,11 @@ public class ItemGohei extends Item {
         setCreativeTab(ModItems.TAB);
         setUnlocalizedName("touhou_little_maid." + name);
         setTextureName(TouhouLittleMaid.MOD_ID + ":" + name);
+    }
+
+    @Override
+    public int getItemEnchantability() {
+        return 1;
     }
 
     public static boolean isGohei(ItemStack stack) {

@@ -8,15 +8,19 @@ import com.github.tartaricacid.touhoulittlemaid.command.CommandTLM;
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.crafting.AltarRecipes;
 import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackManager;
+import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityBox;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityBroom;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityChair;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityPowerPoint;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityTombstone;
 import com.github.tartaricacid.touhoulittlemaid.entity.monster.EntityFairy;
+import com.github.tartaricacid.touhoulittlemaid.entity.monster.FairySpawnHandler;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.entity.projectile.EntityDanmaku;
 import com.github.tartaricacid.touhoulittlemaid.entity.projectile.EntityThrowPowerPoint;
 import com.github.tartaricacid.touhoulittlemaid.gui.MaidGuiHandler;
+import com.github.tartaricacid.touhoulittlemaid.item.ItemBoardState;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 import com.github.tartaricacid.touhoulittlemaid.network.ChairModelMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.ChairModelMessageHandler;
@@ -56,9 +60,16 @@ public class CommonProxy {
 
     public void preInit(FMLPreInitializationEvent event) {
         GeneralConfig.load(event.getSuggestedConfigurationFile());
+        cpw.mods.fml.common.FMLCommonHandler.instance()
+            .bus()
+            .register(new com.github.tartaricacid.touhoulittlemaid.network.ServerTasks());
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS
+            .register(new com.github.tartaricacid.touhoulittlemaid.world.data.MaidWorldData.Tracker());
         registerEntities();
+        com.github.tartaricacid.touhoulittlemaid.item.enchantment.ModEnchantments.register();
         ModItems.register();
         ModBlocks.register();
+        ItemBoardState.registerLoot();
         MultiBlockManager.init();
         AltarRecipes.init();
         BackpackManager.init();
@@ -71,6 +82,21 @@ public class CommonProxy {
         NETWORK.registerMessage(MaidEquipmentMessageHandler.class, MaidEquipmentMessage.class, 5, Side.CLIENT);
         NETWORK.registerMessage(ChairModelMessageHandler.class, ChairModelMessage.class, 6, Side.SERVER);
         NETWORK.registerMessage(WirelessIOModeMessageHandler.class, WirelessIOModeMessage.class, 7, Side.SERVER);
+        NETWORK.registerMessage(
+            com.github.tartaricacid.touhoulittlemaid.network.FoxScrollMessage.Handler.class,
+            com.github.tartaricacid.touhoulittlemaid.network.FoxScrollMessage.class,
+            8,
+            Side.SERVER);
+        NETWORK.registerMessage(
+            com.github.tartaricacid.touhoulittlemaid.network.FoxScrollListMessage.Handler.class,
+            com.github.tartaricacid.touhoulittlemaid.network.FoxScrollListMessage.class,
+            9,
+            Side.CLIENT);
+        NETWORK.registerMessage(
+            com.github.tartaricacid.touhoulittlemaid.network.ModelSwitcherMessage.Handler.class,
+            com.github.tartaricacid.touhoulittlemaid.network.ModelSwitcherMessage.class,
+            10,
+            Side.SERVER);
         NetworkRegistry.INSTANCE.registerGuiHandler(TouhouLittleMaid.INSTANCE, new MaidGuiHandler());
         TouhouLittleMaid.LOGGER.info("Touhou Little Maid {} (GTNH 1.7.10 port) preInit", Tags.VERSION);
     }
@@ -95,11 +121,21 @@ public class CommonProxy {
         EntityRegistry.registerModEntity(EntityFairy.class, "fairy", 6, TouhouLittleMaid.INSTANCE, 64, 3, true);
         EntityRegistry
             .registerModEntity(EntityTombstone.class, "tombstone", 7, TouhouLittleMaid.INSTANCE, 80, 20, false);
+        EntityRegistry.registerModEntity(EntityBox.class, "box", 8, TouhouLittleMaid.INSTANCE, 64, 3, true);
+        EntityRegistry.registerModEntity(EntityDanmaku.class, "danmaku", 9, TouhouLittleMaid.INSTANCE, 64, 1, true);
     }
 
     public void init(FMLInitializationEvent event) {}
 
-    public void postInit(FMLPostInitializationEvent event) {}
+    public void postInit(FMLPostInitializationEvent event) {
+        FairySpawnHandler.register();
+    }
+
+    public void showAltarRecipe(String id) {}
+
+    public void showFoxScroll(com.github.tartaricacid.touhoulittlemaid.network.FoxScrollListMessage message) {}
+
+    public void applyMaidEquipment(MaidEquipmentMessage message) {}
 
     public void serverStarting(FMLServerStartingEvent event) {
         event.registerServerCommand(new CommandTLM());

@@ -9,6 +9,7 @@ import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
+import com.github.tartaricacid.touhoulittlemaid.entity.monster.ScarecrowIndex;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 
 /**
@@ -19,13 +20,13 @@ import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
  *
  * <p>
  * Upstream also registers a POI type so the fairy maid avoids spawning near
- * it. 1.7.10 has no {@code PoiManager} and the fairy maid is not ported yet,
- * so this slice only provides placement, breaking and collision.
+ * it. 1.7.10 indexes scarecrows by loaded chunk.
  * </p>
  */
 public class BlockScarecrow extends Block {
 
     private static final int UPPER_BIT = 8;
+    public static int renderId;
 
     public BlockScarecrow() {
         super(Material.wood);
@@ -35,6 +36,11 @@ public class BlockScarecrow extends Block {
         setLightOpacity(0);
         setBlockName("touhou_little_maid.scarecrow");
         setBlockTextureName(TouhouLittleMaid.MOD_ID + ":scarecrow");
+    }
+
+    @Override
+    public int getRenderType() {
+        return renderId;
     }
 
     @Override
@@ -64,7 +70,13 @@ public class BlockScarecrow extends Block {
     }
 
     @Override
+    public void onBlockAdded(World world, int x, int y, int z) {
+        ScarecrowIndex.blockChanged(world, x, y, z, true);
+    }
+
+    @Override
     public void breakBlock(World world, int x, int y, int z, Block block, int meta) {
+        ScarecrowIndex.blockChanged(world, x, y, z, false);
         // Remove the other half without spawning a second item.
         if ((meta & UPPER_BIT) == 0) {
             if (world.getBlock(x, y + 1, z) == this) {
@@ -83,8 +95,11 @@ public class BlockScarecrow extends Block {
             // Upstream lower shape: 1..15 / 0..16 / 1..15.
             setBlockBounds(1.0F / 16.0F, 0.0F, 1.0F / 16.0F, 15.0F / 16.0F, 1.0F, 15.0F / 16.0F);
         } else {
-            // Upstream upper shape is rotated by facing; 1.7.10 keeps one box.
-            setBlockBounds(4.0F / 16.0F, 0.0F, 4.0F / 16.0F, 12.0F / 16.0F, 7.5F / 16.0F, 12.0F / 16.0F);
+            float minX = (meta & 3) == 2 ? 1.0F / 16.0F : 4.0F / 16.0F;
+            float maxX = (meta & 3) == 3 ? 15.0F / 16.0F : 12.0F / 16.0F;
+            float minZ = (meta & 3) == 0 ? 1.0F / 16.0F : 4.0F / 16.0F;
+            float maxZ = (meta & 3) == 1 ? 15.0F / 16.0F : 12.0F / 16.0F;
+            setBlockBounds(minX, 0.0F, minZ, maxX, 0.5F, maxZ);
         }
     }
 }

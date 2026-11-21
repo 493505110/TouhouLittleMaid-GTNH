@@ -25,9 +25,9 @@ import com.google.gson.JsonParser;
 
 /**
  * PORT: upstream {@code item/ItemChair}. Upstream fills the creative tab from
- * the chair model pack and renders a custom model; the port ships one default
- * cushion model and a placeholder renderer until the chair model loader is
- * ported.
+ * the chair model pack and renders a custom model; the port loads the built-in 33-chair manifest and synchronizes the
+ * selected
+ * model and placement settings through entity DataWatcher fields.
  */
 public class ItemChair extends Item {
 
@@ -107,7 +107,7 @@ public class ItemChair extends Item {
     @Override
     public boolean onItemUse(ItemStack stack, EntityPlayer player, World world, int x, int y, int z, int side,
         float hitX, float hitY, float hitZ) {
-        if (side == 0) {
+        if (side <= 0 || side > 5 || !player.canPlayerEdit(x, y, z, side, stack)) {
             return false;
         }
         ForgeDirection direction = ForgeDirection.getOrientation(side);
@@ -128,11 +128,14 @@ public class ItemChair extends Item {
             chair.setOwner(
                 player.getUniqueID()
                     .toString());
-            world.spawnEntityInWorld(chair);
+            if (!world.getCollidingBoundingBoxes(chair, chair.boundingBox)
+                .isEmpty() || !world.spawnEntityInWorld(chair)) {
+                return false;
+            }
             world.playSoundEffect(spawnX, spawnY, spawnZ, "step.cloth", 0.75F, 0.8F);
-        }
-        if (!player.capabilities.isCreativeMode) {
-            --stack.stackSize;
+            if (!player.capabilities.isCreativeMode) {
+                --stack.stackSize;
+            }
         }
         return true;
     }

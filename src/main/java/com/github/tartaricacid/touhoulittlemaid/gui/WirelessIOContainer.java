@@ -45,7 +45,7 @@ public class WirelessIOContainer extends Container {
         if (mode == 2) {
             return null;
         }
-        if (slotId == 27 + player.inventory.currentItem) {
+        if (slotId == 36 + handSlot) {
             return null;
         }
         return super.slotClick(slotId, clickedButton, mode, player);
@@ -53,6 +53,9 @@ public class WirelessIOContainer extends Container {
 
     @Override
     public ItemStack transferStackInSlot(EntityPlayer player, int index) {
+        if (index < 0 || index >= inventorySlots.size() || index == 36 + handSlot) {
+            return null;
+        }
         Slot slot = this.inventorySlots.get(index);
         if (slot == null || !slot.getHasStack()) {
             return null;
@@ -78,5 +81,16 @@ public class WirelessIOContainer extends Container {
     public boolean canInteractWith(EntityPlayer player) {
         ItemStack held = player.inventory.getStackInSlot(this.handSlot);
         return ItemWirelessIO.isWirelessIO(held) && held == this.inventory.getWirelessIO();
+    }
+
+    @Override
+    public boolean enchantItem(EntityPlayer player, int action) {
+        if (player.worldObj.isRemote || !canInteractWith(player) || action < 100 || action >= 127) {
+            return false;
+        }
+        ItemWirelessIO.toggleSlot(getWirelessIO(), action - 100);
+        player.inventory.markDirty();
+        detectAndSendChanges();
+        return true;
     }
 }

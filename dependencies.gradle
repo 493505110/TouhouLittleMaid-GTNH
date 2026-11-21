@@ -52,6 +52,9 @@ dependencies {
     shadowImplementation("com.fasterxml.jackson.core:jackson-databind:2.9.0")
     shadowImplementation("com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.9.0")
 
+    // Optional GTNH NEI integration. Compile against the cached 2.8 API; never require it on a server.
+    compileOnly("com.github.GTNewHorizons:NotEnoughItems:2.8.143-GTNH:dev") { transitive = false }
+
     // Milestone P6 (compat / dev runtime):
     // runtimeOnlyNonPublishable("com.github.GTNewHorizons:NotEnoughItems:2.8.171-GTNH:dev")
     // runtimeOnlyNonPublishable("com.github.GTNewHorizons:Baubles-Expanded:2.2.27-GTNH:dev")

@@ -2,13 +2,13 @@ package com.github.tartaricacid.touhoulittlemaid.crafting;
 
 import java.util.List;
 
-import net.minecraft.entity.Entity;
 import net.minecraft.entity.effect.EntityLightningBolt;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.world.World;
 
+import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityBox;
 import com.github.tartaricacid.touhoulittlemaid.item.AbstractStoreMaidItem;
 
 /**
@@ -21,6 +21,7 @@ public final class AltarRecipe {
 
     public enum Output {
         ITEM,
+        BOX,
         MAID,
         LIGHTNING
     }
@@ -56,12 +57,30 @@ public final class AltarRecipe {
         return new AltarRecipe(id, powerCost, Output.LIGHTNING, null, null, inputs);
     }
 
+    public static AltarRecipe ofBox(String id, float powerCost, AltarIngredient... inputs) {
+        return new AltarRecipe(id, powerCost, Output.BOX, null, null, inputs);
+    }
+
     public String getId() {
         return this.id;
     }
 
     public float getPowerCost() {
         return this.powerCost;
+    }
+
+    public java.util.List<AltarIngredient> getIngredients() {
+        return java.util.Collections.unmodifiableList(java.util.Arrays.asList(inputs));
+    }
+
+    public ItemStack getDisplayOutput() {
+        if (resultItem != null) {
+            return resultItem.copy();
+        }
+        ItemStack placeholder = new ItemStack(
+            com.github.tartaricacid.touhoulittlemaid.item.ModItems.ENTITY_PLACEHOLDER);
+        com.github.tartaricacid.touhoulittlemaid.item.ItemEntityPlaceholder.setRecipeId(placeholder, id);
+        return placeholder;
     }
 
     public int getIngredientCount() {
@@ -100,23 +119,37 @@ public final class AltarRecipe {
         return false;
     }
 
-    public void spawnOutput(World world, double x, double y, double z, List<ItemStack> inventory) {
-        switch (this.output) {
-            case ITEM:
-                Entity item = new EntityItem(world, x, y, z, this.resultItem.copy());
-                world.spawnEntityInWorld(item);
-                break;
-            case MAID:
-                spawnMaid(world, x, y, z, inventory);
-                break;
-            case LIGHTNING:
-                world.addWeatherEffect(new EntityLightningBolt(world, x, y, z));
-                break;
-        }
+    public boolean spawnOutput(World world, double x, double y, double z, List<ItemStack> inventory) {
+        return spawnOutput(world, x, y, z, inventory, null);
     }
 
-    private void spawnMaid(World world, double x, double y, double z, List<ItemStack> inventory) {
-        AbstractStoreMaidItem.spawnMaid(world, findCopyData(inventory), x, y, z);
+    public boolean spawnOutput(World world, double x, double y, double z, List<ItemStack> inventory,
+        net.minecraft.entity.player.EntityPlayer player) {
+        return switch (this.output) {
+            case ITEM -> {
+                ItemStack result = resultItem.copy();
+                if (player != null) {
+                    com.github.tartaricacid.touhoulittlemaid.item.ItemSmartSlab.setInitMaidOwner(
+                        result,
+                        player.getUniqueID()
+                            .toString());
+                }
+                yield world.spawnEntityInWorld(new EntityItem(world, x, y, z, result));
+            }
+            case BOX -> {
+                EntityBox box = new EntityBox(world);
+                box.setPosition(x, y, z);
+                yield world.checkNoEntityCollision(box.boundingBox)
+                    && world.getCollidingBoundingBoxes(box, box.boundingBox)
+                        .isEmpty()
+                    && world.spawnEntityInWorld(box);
+            }
+            case MAID -> {
+                NBTTagCompound data = findCopyData(inventory);
+                yield data != null && AbstractStoreMaidItem.spawnMaid(world, data, x, y, z) != null;
+            }
+            case LIGHTNING -> world.addWeatherEffect(new EntityLightningBolt(world, x, y, z));
+        };
     }
 
     private NBTTagCompound findCopyData(List<ItemStack> inventory) {
@@ -127,11 +160,16 @@ public final class AltarRecipe {
             if (this.copyInput.matches(stack) && stack.hasTagCompound()) {
                 NBTTagCompound tag = stack.getTagCompound();
                 if (tag.hasKey(COPY_MAID_TAG, 10)) {
+                    if (stack.getItem() instanceof com.github.tartaricacid.touhoulittlemaid.item.ItemFilm) {
+                        return AbstractStoreMaidItem.hasMaidData(stack)
+                            ? com.github.tartaricacid.touhoulittlemaid.item.ItemFilm.getRebornData(stack)
+                            : null;
+                    }
                     return (NBTTagCompound) tag.getCompoundTag(COPY_MAID_TAG)
                         .copy();
                 }
             }
         }
-        return new NBTTagCompound();
+        return null;
     }
 }

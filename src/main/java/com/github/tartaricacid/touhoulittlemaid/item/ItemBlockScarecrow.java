@@ -8,14 +8,13 @@ import net.minecraft.item.ItemBlock;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.StatCollector;
 
+import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
+
 /**
  * PORT: upstream {@code BlockScarecrow#appendHoverText}. 1.7.10 block
  * tooltips live on the {@code ItemBlock}.
  */
 public class ItemBlockScarecrow extends ItemBlock {
-
-    /** Upstream {@code MiscConfig.SCARECROW_RANGE} default: 16 * 3. */
-    private static final int SCARECROW_RANGE = 48;
 
     public ItemBlockScarecrow(Block block) {
         super(block);
@@ -27,7 +26,7 @@ public class ItemBlockScarecrow extends ItemBlock {
         list.add(
             StatCollector.translateToLocalFormatted(
                 "tooltips.touhou_little_maid.scarecrow.desc",
-                SCARECROW_RANGE,
-                SCARECROW_RANGE));
+                GeneralConfig.scarecrowRange,
+                GeneralConfig.scarecrowRange));
     }
 }

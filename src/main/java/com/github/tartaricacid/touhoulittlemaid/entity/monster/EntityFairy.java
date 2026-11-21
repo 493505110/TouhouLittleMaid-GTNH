@@ -1,8 +1,8 @@
 package com.github.tartaricacid.touhoulittlemaid.entity.monster;
 
 import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.entity.IEntityLivingData;
 import net.minecraft.entity.SharedMonsterAttributes;
-import net.minecraft.entity.ai.EntityAIAttackOnCollide;
 import net.minecraft.entity.ai.EntityAILookIdle;
 import net.minecraft.entity.ai.EntityAISwimming;
 import net.minecraft.entity.ai.EntityAIWander;
@@ -13,14 +13,16 @@ import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.DamageSource;
+import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
 
+import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 
 /**
  * PORT: upstream {@code entity/monster/EntityFairy.java}. Upstream flies with
  * a flying navigation and shoots danmaku; the 1.7.10 port flies by steering
- * straight at its target and fights in melee. The nineteen fairy skins,
+ * toward its target and fires aimed or fan-shaped danmaku. The eighteen fairy skins,
  * random type and random baby flag are kept.
  */
 public class EntityFairy extends EntityMob {
@@ -28,6 +30,7 @@ public class EntityFairy extends EntityMob {
     private static final String FAIRY_TYPE_TAG = "FairyType";
     private static final int FAIRY_TYPE_COUNT = 18;
     private static final int DATA_FAIRY_TYPE = 20;
+    private int attackTicks;
 
     public EntityFairy(World world) {
         super(world);
@@ -38,12 +41,50 @@ public class EntityFairy extends EntityMob {
         getEntityAttribute(SharedMonsterAttributes.followRange).setBaseValue(35.0D);
         setHealth(20.0F);
         this.tasks.addTask(0, new EntityAISwimming(this));
-        this.tasks.addTask(1, new EntityAIAttackOnCollide(this, EntityPlayer.class, 1.2D, true));
         this.tasks.addTask(3, new EntityAIWander(this, 1.0D));
         this.tasks.addTask(4, new EntityAIWatchClosest(this, EntityPlayer.class, 8.0F));
         this.tasks.addTask(5, new EntityAILookIdle(this));
         this.targetTasks
             .addTask(1, new net.minecraft.entity.ai.EntityAINearestAttackableTarget(this, EntityPlayer.class, 0, true));
+    }
+
+    @Override
+    protected boolean isAIEnabled() {
+        return true;
+    }
+
+    @Override
+    public void onLivingUpdate() {
+        super.onLivingUpdate();
+        if (worldObj.isRemote) {
+            return;
+        }
+        EntityLivingBase target = getAttackTarget();
+        if (target == null || !target.isEntityAlive()
+            || target instanceof EntityPlayer player && player.capabilities.disableDamage) {
+            attackTicks = 0;
+            setAttackTarget(null);
+            return;
+        }
+        if (getDistanceSqToEntity(target) <= 100 && getEntitySenses().canSee(target)) {
+            getNavigator().clearPathEntity();
+            if (++attackTicks >= 20) {
+                float factor = 1 - (float) Math.sqrt(getDistanceSqToEntity(target)) / 10;
+                float base = worldObj.difficultySetting == net.minecraft.world.EnumDifficulty.HARD ? 2
+                    : worldObj.difficultySetting == net.minecraft.world.EnumDifficulty.NORMAL ? 1.5F : 1;
+                int count = rand.nextFloat() <= 0.9F ? 1 : 3;
+                com.github.tartaricacid.touhoulittlemaid.entity.projectile.EntityDanmaku.fire(
+                    this,
+                    target,
+                    count,
+                    Math.PI / 6,
+                    0.2F * (factor + 1),
+                    base + factor + (count == 1 ? 0 : 0.5F));
+                attackTicks = 0;
+            }
+        } else {
+            attackTicks = 0;
+        }
     }
 
     @Override
@@ -78,13 +119,32 @@ public class EntityFairy extends EntityMob {
     public void onUpdate() {
         super.onUpdate();
         this.fallDistance = 0.0F;
-        if (!this.worldObj.isRemote && this.ticksExisted == 1) {
-            setFairyType(this.rand.nextInt(FAIRY_TYPE_COUNT));
-            setBabyFairy(this.rand.nextInt(10) == 0);
-            if (this.rand.nextInt(20) == 0) {
-                setCustomNameTag("rick");
-            }
+    }
+
+    @Override
+    public boolean getCanSpawnHere() {
+        if (GeneralConfig.fairySpawnDimensionBlacklist.contains(worldObj.provider.dimensionId)
+            || !super.getCanSpawnHere()) {
+            return false;
         }
+        int range = GeneralConfig.scarecrowRange;
+        return worldObj.isRemote || range <= 0
+            || !ScarecrowIndex.isProtected(
+                worldObj,
+                MathHelper.floor_double(posX),
+                MathHelper.floor_double(posY),
+                MathHelper.floor_double(posZ),
+                range);
+    }
+
+    @Override
+    public IEntityLivingData onSpawnWithEgg(IEntityLivingData data) {
+        setFairyType(this.rand.nextInt(FAIRY_TYPE_COUNT));
+        setBabyFairy(this.rand.nextInt(10) == 0);
+        if (this.rand.nextInt(20) == 0) {
+            setCustomNameTag("rick");
+        }
+        return super.onSpawnWithEgg(data);
     }
 
     /**
@@ -99,10 +159,13 @@ public class EntityFairy extends EntityMob {
             double dy = target.posY + target.getEyeHeight() - (this.posY + this.height * 0.5D);
             double dz = target.posZ - this.posZ;
             double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
-            if (distance > 2.0D && distance < 40.0D) {
+            if (distance < 40.0D && (distance > 8.0D || !canEntityBeSeen(target))) {
                 this.motionX += dx / distance * 0.06D;
                 this.motionY += dy / distance * 0.06D;
                 this.motionZ += dz / distance * 0.06D;
+            }
+            if (isCollidedHorizontally) {
+                this.motionY = Math.min(0.35D, this.motionY + 0.1D);
             }
             getLookHelper().setLookPositionWithEntity(target, 30.0F, 30.0F);
         }

@@ -41,6 +41,22 @@ public final class AltarIngredient {
         return new AltarIngredient(null, 0, true, oreName);
     }
 
+    public java.util.List<ItemStack> getDisplayStacks() {
+        if (oreName != null) {
+            java.util.List<ItemStack> ores = new java.util.ArrayList<>();
+            for (ItemStack stack : OreDictionary.getOres(oreName)) {
+                if (stack != null && stack.getItem() != null) {
+                    ores.add(stack.copy());
+                }
+            }
+            if (ores.isEmpty()) {
+                ores.add(new ItemStack(net.minecraft.init.Items.paper).setStackDisplayName("[" + oreName + "]"));
+            }
+            return ores;
+        }
+        return java.util.Collections.singletonList(new ItemStack(item, 1, anyMeta ? 0 : meta));
+    }
+
     public boolean matches(ItemStack stack) {
         if (stack == null) {
             return false;
@@ -50,7 +66,8 @@ public final class AltarIngredient {
                 if (oreStack == null) {
                     continue;
                 }
-                if (oreStack.getItem() == stack.getItem() && oreStack.getItemDamage() == stack.getItemDamage()) {
+                if (oreStack.getItem() == stack.getItem() && (oreStack.getItemDamage() == OreDictionary.WILDCARD_VALUE
+                    || oreStack.getItemDamage() == stack.getItemDamage())) {
                     return true;
                 }
             }

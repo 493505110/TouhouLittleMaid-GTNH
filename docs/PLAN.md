@@ -61,7 +61,7 @@
 - [x] 任务切换骨架：`IMaidTask` + `MaidTaskManager`，内置
       `touhou_little_maid:follow_owner` / `touhou_little_maid:idle`，
       `/tlm task <id>` 切换，NBT 保存
-- [x] 坐下/站起通过潜行右键或 GUI 切换
+- [x] 坐下/站起通过 GUI 切换；主人右键打开 GUI
 - [ ] 客户端/服务端同步（DataWatcher 已同步 sitting/owner，待多人验证）
 
 **验收：** 全新存档召唤女仆 → 可跟随 → 可坐下 → 退出重进状态保留；
@@ -85,7 +85,7 @@
         （3×3 棋盘 + AI）、野餐篮（9 槽食物容器 + 5×5 野餐垫）、
         神龛（胶片复活女仆）、雕像（四尺寸，凿子从黏土雕出）、手办、
         模型切换器
-      - 已完成实体物品：`chair`（放置/骑乘/回收，占位渲染）、
+      - 已完成实体物品：`chair`（放置/骑乘/配置/回收，33 种内置坐垫模型）、
         `power_point`（投掷物 + P 点实体 + 玩家 P 点存储）、
         `broom`（放置/骑乘飞行/回收，bedrock 模型）、
         `tombstone`（女仆死亡墓碑，bedrock 模型 + 维度纹理）
@@ -94,14 +94,19 @@
       - 物品清单已与上游 `InitItems` 对齐（73 项）
 - [~] 方块：
       - 已完成：Joy 方块 `keyboard`、`bookshelf`、`computer`
-        （metadata 朝向 + `EntitySit` 玩家落座；TESR 暂降级为普通方块模型）、
+        （metadata 朝向 + `EntitySit` 玩家/女仆落座；TESR 绘制上游模型）、
         `scarecrow`（双格方块）、`maid_bed`（双格 + 颜色 TE）、
         `snack_cabinet`（27 槽容器 GUI）、`maid_beacon`（双格 + P 点效果）、
         `picnic_mat`（5×5 野餐垫 + 食物摆盘渲染）、`statue`（四尺寸雕像）、
         `garage_kit`（手办展示）、`model_switcher`（红石/右击切换皮肤）、
         `shrine`（胶片复活女仆）、`altar`（御币搭建的多方块祭坛）
-      - 祭坛配方 42 条（`AltarRecipes`）已移植；`spawn_box` 未移植
-      - 待做：网格、其余 Joy 方块；女仆睡觉/野餐任务待 Brain 系统
+      - 祭坛配方 43 条（`AltarRecipes`）已移植，包含生存模式召唤女仆的 `spawn_box`
+      - 女仆日程已接入睡觉、四人野餐、零食柜、娱乐方块与罗盘点位寻路；
+        家园模式按日程限制活动范围，越界后返回，罗盘点维度/距离校验已接入。
+      - P3：庭灯 GUI、模型预设 GUI、狐卷轴持久索引、NEI 祭坛查询与御币附魔已接入。
+      - 手办刷怪蛋替换/物品 3D 展示、零食柜顶饰、累计获取上限与蛋糕驯服已接入；
+        修复主人离线重认主、死亡胶片 0 血、重复掉落和取消放置仍消耗的问题。
+      - 移植差异及完整包验收项继续记录在 `docs/PORTING_TODO.md`。
 - [x] 祭坛多方块与结构（`MultiBlockStructure` 取代 1.7.10 不存在的 Template）
 - [x] 墓碑：女仆死亡生成 `EntityTombstone`，主人/转换工具可打开取回物品
 - [ ] 配方：CraftingManager + CraftTweaker 兼容

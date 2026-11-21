@@ -20,12 +20,10 @@ import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityMaidBed;
  * PORT: upstream {@code block/BlockMaidBed}. The 1.20 block uses
  * {@code BedPart} / {@code OCCUPIED} BlockState properties and a TESR; on
  * 1.7.10 metadata carries them (bits 0-1 facing, bit 2 occupied, bit 3 head)
- * and the placeholder model is a flat 9/16 block.
+ * and the colored bedrock model is drawn by a TESR.
  *
  * <p>
- * Upstream also lets the maid sleep here and grants favour on waking. The
- * sleep task needs the Brain/POI system, which is not ported, so this slice
- * provides placement, dyeing, breaking and colour-preserving drops only.
+ * The rest task links a sleeping maid to the head block with a seat entity.
  * </p>
  */
 public class BlockMaidBed extends Block {
@@ -175,7 +173,24 @@ public class BlockMaidBed extends Block {
         dropBlockAsItem(world, x, y, z, stack);
     }
 
-    /** Unused marker for the occupied flag, kept for the future sleep task. */
+    public static float sleepYaw(int meta) {
+        return switch (meta & 3) {
+            case 0 -> 180.0F;
+            case 2 -> 90.0F;
+            case 3 -> -90.0F;
+            default -> 0.0F;
+        };
+    }
+
+    public static void setOccupied(World world, int x, int y, int z, boolean occupied) {
+        if (world.blockExists(x, y, z) && world.getBlock(x, y, z) == ModBlocks.MAID_BED) {
+            int meta = world.getBlockMetadata(x, y, z);
+            if ((meta & HEAD_BIT) != 0 && isOccupied(meta) != occupied) {
+                world.setBlockMetadataWithNotify(x, y, z, occupied ? meta | OCCUPIED_BIT : meta & ~OCCUPIED_BIT, 2);
+            }
+        }
+    }
+
     public static boolean isOccupied(int meta) {
         return (meta & OCCUPIED_BIT) != 0;
     }

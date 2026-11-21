@@ -63,6 +63,10 @@ gui.touhou_little_maid.custom_sound.pack.title=§l§nMaid Sound Pack
 gui.touhou_little_maid.custom_sound.sounds.preview=§l§nSound Preview
 task.touhou_little_maid.idle=Idle
 task.touhou_little_maid.attack=Attack
+task.touhou_little_maid.danmaku_attack=Danmaku Attack
+task.touhou_little_maid.danmaku_attack.desc=Equip a gohei to fire danmaku at hostile mobs.
+task.touhou_little_maid.extinguishing=Extinguishing
+task.touhou_little_maid.extinguishing.desc=Equip an extinguisher to put out fires on the maid, her owner, and nearby pets.
 task.touhou_little_maid.shears=Shears
 task.touhou_little_maid.milk=Milk
 task.touhou_little_maid.torch=Torch
@@ -290,7 +294,7 @@ item.touhou_little_maid.entity_placeholder.name=Spawn ???
 item.touhou_little_maid.gomoku_board_state.name=Gomoku Board State
 item.touhou_little_maid.cchess_board_state.name=Xiangqi Board State
 item.touhou_little_maid.wchess_board_state.name=Chess Board State
-tooltips.touhou_little_maid.entity_placeholder.desc=Altar recipe placeholder (no JEI recipe pages in 1.7.10)
+tooltips.touhou_little_maid.entity_placeholder.desc=Right-click to view the altar recipe in NEI
 message.touhou_little_maid.entity_placeholder.no_altar=Placeholder for altar recipes
 tooltips.touhou_little_maid.board_state.empty=There is no board game data on it
 tooltips.touhou_little_maid.board_state.author=Author: %s
@@ -305,6 +309,8 @@ tile.touhou_little_maid.altar.name=Altar
 tile.touhou_little_maid.altar.tip=Right-click a red wool torii with a gohei to turn the structure into an altar
 container.touhou_little_maid.altar=Altar
 message.touhou_little_maid.altar.not_enough_power=Not enough power points!
+message.touhou_little_maid.altar.output_blocked=The altar cannot spawn its result. Clear the centre and try again.
+entity.touhou_little_maid.box.name=Maid Summoning Box
 
 entity.touhou_little_maid.tombstone.name=Tombstone
 entity.touhou_little_maid.tombstone.display=Maid's Grave
@@ -317,3 +323,40 @@ tooltips.touhou_little_maid.advancement_icon.desc=For advancement icon display o
 item_group.touhou_little_maid.main=Touhou Little Maid: Main
 item_group.touhou_little_maid.chair=Touhou Little Maid: Chair
 item_group.touhou_little_maid.garage_kit=Touhou Little Maid: Garage Kit
+
+message.touhou_little_maid.board_state.invalid=This board position is empty or invalid.
+tooltips.touhou_little_maid.board_state.apply=Right-click the matching board to load this position
+gui.touhou_little_maid.refresh=Refresh
+gui.touhou_little_maid.beacon.off=No effect
+gui.touhou_little_maid.beacon.store_one=Store 1 P
+gui.touhou_little_maid.beacon.take_one=Take 1 P
+gui.touhou_little_maid.beacon.store_all=Store all
+gui.touhou_little_maid.beacon.take_all=Fill player
+gui.touhou_little_maid.beacon.overflow=Delete overflow
+gui.touhou_little_maid.altar.recipes=Altar
+gui.touhou_little_maid.switcher.save=Save
+gui.touhou_little_maid.switcher.capture=Add current
+gui.touhou_little_maid.switcher.delete=Delete
+gui.touhou_little_maid.switcher.apply=Apply
+gui.touhou_little_maid.switcher.previous=Previous
+gui.touhou_little_maid.switcher.next=Next
+gui.touhou_little_maid.switcher.facing=Facing
+gui.touhou_little_maid.switcher.model=Model ID
+gui.touhou_little_maid.switcher.name=Custom name
+tooltips.touhou_little_maid.shrine.usage=Insert maid film, then use with an empty hand to revive her
+tooltips.touhou_little_maid.shrine.health=Requires at least half health; leaves you at 0.25 HP
+
+enchantment.touhou_little_maid.speedy=Speedy
+
+enchantment.touhou_little_maid.impeding=Impeding
+
+enchantment.touhou_little_maid.enders_ender=Ender's Ender
+
+gui.touhou_little_maid.wireless_io.slots=Slots
+
+gui.touhou_little_maid.wireless_io.slot_help=Green: transfer; red: keep items.
+
+message.touhou_little_maid.owner_maid_num.can_not_add=Cannot acquire another maid: %s/%s.
+
+message.touhou_little_maid.check_schedule_pos.dimension=The schedule points are in another dimension.
+message.touhou_little_maid.check_schedule_pos.too_far=Move the maid within 32 blocks of a schedule point before enabling home mode.

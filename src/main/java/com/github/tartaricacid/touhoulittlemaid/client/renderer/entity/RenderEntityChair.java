@@ -1,5 +1,6 @@
 package com.github.tartaricacid.touhoulittlemaid.client.renderer.entity;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.entity.Render;
 import net.minecraft.entity.Entity;
@@ -30,6 +31,12 @@ public class RenderEntityChair extends Render {
             return;
         }
         EntityChair chair = (EntityChair) entity;
+        net.minecraft.entity.player.EntityPlayer player = Minecraft.getMinecraft().thePlayer;
+        if (player != null && player.getHeldItem() != null
+            && player.getHeldItem()
+                .getItem() == com.github.tartaricacid.touhoulittlemaid.item.ModItems.CHAIR_SHOW) {
+            renderSeatMarker(chair, x, y, z);
+        }
         GeoModel model = ChairModelLoader.getModel(chair.getModelId());
         if (model != null) {
             ChairModelLoader.Info info = ChairModelLoader.getInfo(chair.getModelId());
@@ -49,6 +56,35 @@ public class RenderEntityChair extends Render {
             return;
         }
         renderPlaceholder(entity, x, y, z);
+    }
+
+    private static void renderSeatMarker(EntityChair chair, double x, double y, double z) {
+        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_DEPTH_BUFFER_BIT | GL11.GL_LINE_BIT);
+        GL11.glPushMatrix();
+        try {
+            GL11.glTranslated(x, y, z);
+            GL11.glDisable(GL11.GL_LIGHTING);
+            GL11.glDisable(GL11.GL_TEXTURE_2D);
+            GL11.glDisable(GL11.GL_DEPTH_TEST);
+            GL11.glLineWidth(2);
+            Tessellator tessellator = Tessellator.instance;
+            double height = chair.getMountedHeight() + 0.25D;
+            tessellator.startDrawing(GL11.GL_LINES);
+            tessellator.setColorRGBA_F(0.2F, 1.0F, 0.4F, 1.0F);
+            double[][] corners = { { -0.35D, -0.35D }, { -0.35D, 0.35D }, { 0.35D, 0.35D }, { 0.35D, -0.35D } };
+            for (int i = 0; i < 4; i++) {
+                double[] from = corners[i];
+                double[] to = corners[(i + 1) % 4];
+                tessellator.addVertex(from[0], height, from[1]);
+                tessellator.addVertex(to[0], height, to[1]);
+            }
+            tessellator.addVertex(0, height - 0.2D, 0);
+            tessellator.addVertex(0, height + 0.3D, 0);
+            tessellator.draw();
+        } finally {
+            GL11.glPopMatrix();
+            GL11.glPopAttrib();
+        }
     }
 
     private void renderPlaceholder(Entity entity, double x, double y, double z) {

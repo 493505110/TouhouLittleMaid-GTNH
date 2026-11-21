@@ -20,8 +20,8 @@ import net.minecraft.util.AxisAlignedBB;
  * client renderer needs.
  *
  * <p>
- * The upstream {@code SitIds} array (four maid seats) is kept as data only;
- * the maid meal task that fills it is not ported yet.
+ * Four maid meal seats are resolved from nearby EntitySit positions, so
+ * runtime entity IDs do not become stale after saving and loading.
  * </p>
  */
 public class TileEntityPicnicMat extends TileEntity implements IInventory {
@@ -66,6 +66,29 @@ public class TileEntityPicnicMat extends TileEntity implements IInventory {
 
     public boolean hasCenter() {
         return this.hasCenter;
+    }
+
+    public int[] findFreeSeat() {
+        int[][] offsets = { { 0, 1 }, { 1, 0 }, { 0, -1 }, { -1, 0 } };
+        AxisAlignedBB area = AxisAlignedBB
+            .getBoundingBox(xCoord - 2, yCoord, zCoord - 2, xCoord + 3, yCoord + 2, zCoord + 3);
+        java.util.List<com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit> seats = worldObj
+            .getEntitiesWithinAABB(com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit.class, area);
+        for (int[] offset : offsets) {
+            int sx = xCoord + offset[0];
+            int sz = zCoord + offset[1];
+            boolean occupied = false;
+            for (var seat : seats) {
+                if (!seat.isDead && seat.getDistanceSq(sx + 0.5D, yCoord + 0.28D, sz + 0.5D) < 0.1D) {
+                    occupied = true;
+                    break;
+                }
+            }
+            if (!occupied) {
+                return new int[] { sx, sz };
+            }
+        }
+        return null;
     }
 
     public boolean isEmpty(int slot) {

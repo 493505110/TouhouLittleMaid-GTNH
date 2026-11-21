@@ -6,7 +6,6 @@ import net.minecraft.nbt.NBTTagIntArray;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.network.Packet;
 import net.minecraft.network.play.server.S35PacketUpdateTileEntity;
-import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.MathHelper;
 
 import com.github.tartaricacid.touhoulittlemaid.api.game.gomoku.GomokuCodec;
@@ -18,7 +17,7 @@ import com.github.tartaricacid.touhoulittlemaid.api.game.gomoku.Statue;
  * list of int arrays. 1.7.10 needs an explicit {@code S35} broadcast after a
  * move so nearby clients can redraw the pieces.
  */
-public class TileEntityGomoku extends TileEntity {
+public class TileEntityGomoku extends TileEntityBoard {
 
     private static final String CHESS_DATA = "ChessData";
     private static final String STATUE_TAG = "Statue";
@@ -45,6 +44,7 @@ public class TileEntityGomoku extends TileEntity {
     }
 
     private void writeBoard(NBTTagCompound compound) {
+        writeFacing(compound);
         NBTTagList list = new NBTTagList();
         for (int[] row : this.chessData) {
             list.appendTag(new NBTTagIntArray(row));
@@ -57,6 +57,7 @@ public class TileEntityGomoku extends TileEntity {
     }
 
     private void readBoard(NBTTagCompound compound) {
+        readFacing(compound);
         NBTTagList list = compound.getTagList(CHESS_DATA, 11);
         this.chessData = new int[15][15];
         for (int i = 0; i < list.tagCount() && i < 15; i++) {
@@ -86,6 +87,7 @@ public class TileEntityGomoku extends TileEntity {
     }
 
     /** Sends the current board to every player in this dimension. */
+    @Override
     public void syncToClients() {
         if (this.worldObj == null || this.worldObj.isRemote) {
             return;
@@ -179,6 +181,7 @@ public class TileEntityGomoku extends TileEntity {
     }
 
     public void setStateData(GomokuCodec.StateData stateData) {
+        reset();
         this.chessData = stateData.board();
         this.chessCounter = stateData.turnCount();
         this.latestChessPoint = stateData.latestPoint();

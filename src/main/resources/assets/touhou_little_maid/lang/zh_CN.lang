@@ -63,6 +63,10 @@ gui.touhou_little_maid.custom_sound.pack.title=§l§n女仆声音包
 gui.touhou_little_maid.custom_sound.sounds.preview=§l§n声音预览
 task.touhou_little_maid.idle=空闲
 task.touhou_little_maid.attack=攻击
+task.touhou_little_maid.danmaku_attack=弹幕攻击
+task.touhou_little_maid.danmaku_attack.desc=手持御币时，女仆向敌对生物发射弹幕。
+task.touhou_little_maid.extinguishing=灭火
+task.touhou_little_maid.extinguishing.desc=手持灭火器时，女仆会为自己、主人和附近的宠物灭火。
 task.touhou_little_maid.shears=剪刀
 task.touhou_little_maid.milk=牛奶
 task.touhou_little_maid.torch=火把
@@ -290,7 +294,7 @@ item.touhou_little_maid.entity_placeholder.name=生成？？？
 item.touhou_little_maid.gomoku_board_state.name=五子棋残局道具
 item.touhou_little_maid.cchess_board_state.name=中国象棋残局道具
 item.touhou_little_maid.wchess_board_state.name=国际象棋残局道具
-tooltips.touhou_little_maid.entity_placeholder.desc=祭坛配方产物占位物（1.7.10 无 JEI 配方页）
+tooltips.touhou_little_maid.entity_placeholder.desc=右击查看 NEI 祭坛配方
 message.touhou_little_maid.entity_placeholder.no_altar=这是祭坛配方的占位物品
 tooltips.touhou_little_maid.board_state.empty=这上面没有残局数据
 tooltips.touhou_little_maid.board_state.author=作者：%s
@@ -305,6 +309,8 @@ tile.touhou_little_maid.altar.name=祭坛
 tile.touhou_little_maid.altar.tip=用御币右键红羊毛鸟居即可将结构转化为祭坛
 container.touhou_little_maid.altar=祭坛
 message.touhou_little_maid.altar.not_enough_power=你的 P 点不足！
+message.touhou_little_maid.altar.output_blocked=祭坛无法生成产物。请清空祭坛中央后重试。
+entity.touhou_little_maid.box.name=女仆召唤箱
 
 entity.touhou_little_maid.tombstone.name=墓碑
 entity.touhou_little_maid.tombstone.display=女仆之墓
@@ -317,3 +323,40 @@ tooltips.touhou_little_maid.advancement_icon.desc=仅用于进度图标显示的
 item_group.touhou_little_maid.main=车万女仆丨主体
 item_group.touhou_little_maid.chair=车万女仆丨坐垫
 item_group.touhou_little_maid.garage_kit=车万女仆丨手办
+
+message.touhou_little_maid.board_state.invalid=此棋谱为空或无法载入。
+tooltips.touhou_little_maid.board_state.apply=右击对应棋盘载入此残局
+gui.touhou_little_maid.refresh=刷新
+gui.touhou_little_maid.beacon.off=关闭效果
+gui.touhou_little_maid.beacon.store_one=存入 1 P
+gui.touhou_little_maid.beacon.take_one=取出 1 P
+gui.touhou_little_maid.beacon.store_all=全部存入
+gui.touhou_little_maid.beacon.take_all=补满玩家
+gui.touhou_little_maid.beacon.overflow=清除溢出
+gui.touhou_little_maid.altar.recipes=祭坛
+gui.touhou_little_maid.switcher.save=保存
+gui.touhou_little_maid.switcher.capture=添加当前
+gui.touhou_little_maid.switcher.delete=删除
+gui.touhou_little_maid.switcher.apply=应用
+gui.touhou_little_maid.switcher.previous=上一个
+gui.touhou_little_maid.switcher.next=下一个
+gui.touhou_little_maid.switcher.facing=朝向
+gui.touhou_little_maid.switcher.model=模型 ID
+gui.touhou_little_maid.switcher.name=自定义名称
+tooltips.touhou_little_maid.shrine.usage=放入女仆胶片，再空手右击复活女仆
+tooltips.touhou_little_maid.shrine.health=需要至少半血，使用后仅剩 0.25 点生命
+
+enchantment.touhou_little_maid.speedy=急速
+
+enchantment.touhou_little_maid.impeding=阻滞
+
+enchantment.touhou_little_maid.enders_ender=末影终结者
+
+gui.touhou_little_maid.wireless_io.slots=槽位
+
+gui.touhou_little_maid.wireless_io.slot_help=绿色：参与传输；红色：保留物品。
+
+message.touhou_little_maid.owner_maid_num.can_not_add=无法继续获得女仆：%s/%s。
+
+message.touhou_little_maid.check_schedule_pos.dimension=日程点位于其他维度。
+message.touhou_little_maid.check_schedule_pos.too_far=请将女仆带到任一日程点的32格内，再开启家园模式。

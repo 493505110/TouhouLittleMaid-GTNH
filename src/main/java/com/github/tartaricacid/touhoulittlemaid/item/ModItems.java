@@ -4,7 +4,6 @@ import java.util.List;
 
 import net.minecraft.block.Block;
 import net.minecraft.creativetab.CreativeTabs;
-import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -303,218 +302,6 @@ public final class ModItems {
                 Items.paper));
         // PORT: upstream recipe/entity_id_copy.json (shapeless leather + paper).
         GameRegistry.addRecipe(new ShapelessOreRecipe(new ItemStack(ENTITY_ID_COPY), Items.leather, Items.paper));
-        // PORT: upstream spawn_box is an altar recipe. Until the altar
-        // multi-block exists, mirror its ingredient list on a crafting table.
-        GameRegistry.addRecipe(
-            new ShapelessOreRecipe(
-                new ItemStack(MAID_SPAWN_EGG),
-                "gemDiamond",
-                "gemLapis",
-                "ingotGold",
-                "dustRedstone",
-                "ingotIron",
-                new ItemStack(Items.coal)));
-        // PORT: upstream altar recipe: 4 clay balls + iron ingot + red dye.
-        GameRegistry.addRecipe(
-            new ShapelessOreRecipe(
-                new ItemStack(EXTINGUISHER),
-                Items.clay_ball,
-                Items.clay_ball,
-                Items.clay_ball,
-                Items.clay_ball,
-                "ingotIron",
-                "dyeRed"));
-        // PORT: upstream altar recipe: 3 obsidian + cyan dye + 2 redstone.
-        GameRegistry.addRecipe(
-            new ShapelessOreRecipe(
-                new ItemStack(KAPPA_COMPASS),
-                Blocks.obsidian,
-                Blocks.obsidian,
-                Blocks.obsidian,
-                "dyeCyan",
-                "dustRedstone",
-                "dustRedstone"));
-        // PORT: upstream altar recipes for the backpacks; mirrored on the
-        // crafting table until the altar multi-block exists.
-        GameRegistry.addRecipe(backpackRecipe(MAID_BACKPACK_SMALL, 14, "ingotIron"));
-        GameRegistry.addRecipe(backpackRecipe(MAID_BACKPACK_MIDDLE, 6, "ingotGold"));
-        GameRegistry.addRecipe(backpackRecipe(MAID_BACKPACK_BIG, 7, "gemDiamond"));
-        GameRegistry.addRecipe(
-            new ShapelessOreRecipe(
-                new ItemStack(CRAFTING_TABLE_BACKPACK),
-                MAID_BACKPACK_MIDDLE,
-                Blocks.crafting_table));
-        GameRegistry.addRecipe(
-            new ShapelessOreRecipe(new ItemStack(ENDER_CHEST_BACKPACK), MAID_BACKPACK_MIDDLE, Blocks.ender_chest));
-        GameRegistry
-            .addRecipe(new ShapelessOreRecipe(new ItemStack(FURNACE_BACKPACK), MAID_BACKPACK_MIDDLE, Blocks.furnace));
-        GameRegistry
-            .addRecipe(new ShapelessOreRecipe(new ItemStack(TANK_BACKPACK), MAID_BACKPACK_MIDDLE, Items.bucket));
-        // PORT: upstream altar recipe: 2 gold + 3 iron + note block.
-        GameRegistry.addRecipe(
-            new ShapelessOreRecipe(
-                new ItemStack(TRUMPET),
-                "ingotGold",
-                "ingotGold",
-                "ingotIron",
-                "ingotIron",
-                "ingotIron",
-                Blocks.noteblock));
-        // PORT: upstream altar recipe: 3 hay blocks + 2 sticks + ender eye.
-        GameRegistry.addRecipe(
-            new ShapelessOreRecipe(
-                new ItemStack(BROOM),
-                Blocks.hay_block,
-                Blocks.hay_block,
-                Blocks.hay_block,
-                Items.stick,
-                Items.stick,
-                Items.ender_eye));
-        // PORT: upstream altar recipe craft_camera.json: 4 quartz blocks + 2 obsidian.
-        GameRegistry.addRecipe(
-            new ShapelessOreRecipe(
-                new ItemStack(CAMERA),
-                Blocks.quartz_block,
-                Blocks.quartz_block,
-                Blocks.quartz_block,
-                Blocks.quartz_block,
-                Blocks.obsidian,
-                Blocks.obsidian));
-        // PORT: upstream altar recipe craft_wireless_io.json: ender pearl + chest + hopper.
-        GameRegistry.addRecipe(
-            new ShapelessOreRecipe(new ItemStack(WIRELESS_IO), Items.ender_pearl, Blocks.chest, Blocks.hopper));
-        // PORT: upstream altar recipe servant_bell.json: 2 gold + 2 nuggets + 2 sticks.
-        GameRegistry.addRecipe(
-            new ShapelessOreRecipe(
-                new ItemStack(SERVANT_BELL),
-                "ingotGold",
-                "ingotGold",
-                Items.gold_nugget,
-                Items.gold_nugget,
-                Items.stick,
-                Items.stick));
-        // PORT: upstream altar recipes craft_{red,white}_fox_scroll.json.
-        GameRegistry.addRecipe(
-            new ShapelessOreRecipe(
-                new ItemStack(RED_FOX_SCROLL),
-                Items.paper,
-                Items.paper,
-                Items.paper,
-                Items.paper,
-                new ItemStack(Items.dye, 1, 1),
-                "gemDiamond"));
-        GameRegistry.addRecipe(
-            new ShapelessOreRecipe(
-                new ItemStack(WHITE_FOX_SCROLL),
-                Items.paper,
-                Items.paper,
-                Items.paper,
-                Items.paper,
-                new ItemStack(Items.dye, 1, 15),
-                "gemDiamond"));
-        // PORT: upstream altar recipe craft_chisel.json: 2 sticks + 2 iron + yellow + red dye.
-        GameRegistry.addRecipe(
-            new ShapelessOreRecipe(
-                new ItemStack(CHISEL),
-                Items.stick,
-                Items.stick,
-                "ingotIron",
-                "ingotIron",
-                new ItemStack(Items.dye, 1, 11),
-                new ItemStack(Items.dye, 1, 1)));
-        // PORT: upstream altar recipes craft_*_protect_bauble.json and the
-        // remaining bauble recipes, mirrored on the crafting table.
-        GameRegistry.addRecipe(
-            new ShapelessOreRecipe(
-                new ItemStack(ULTRAMARINE_ORB_ELIXIR),
-                "gemEmerald",
-                Items.ender_pearl,
-                new ItemStack(Items.dye, 1, 6),
-                new ItemStack(Items.dye, 1, 6),
-                new ItemStack(Items.dye, 1, 6),
-                new ItemStack(Items.dye, 1, 6)));
-        GameRegistry.addRecipe(
-            new ShapelessOreRecipe(
-                new ItemStack(EXPLOSION_PROTECT_BAUBLE),
-                Items.nether_wart,
-                new ItemStack(Items.dye, 1, 14),
-                Blocks.obsidian,
-                Blocks.obsidian,
-                Blocks.obsidian,
-                Blocks.obsidian));
-        GameRegistry.addRecipe(
-            new ShapelessOreRecipe(
-                new ItemStack(FIRE_PROTECT_BAUBLE),
-                Items.nether_wart,
-                new ItemStack(Items.dye, 1, 1),
-                Items.blaze_powder,
-                Items.blaze_powder,
-                Items.blaze_powder,
-                Items.blaze_powder));
-        // PORT: 1.7.10 has no shield item; iron ingots stand in for it.
-        GameRegistry.addRecipe(
-            new ShapelessOreRecipe(
-                new ItemStack(PROJECTILE_PROTECT_BAUBLE),
-                Items.nether_wart,
-                new ItemStack(Items.dye, 1, 4),
-                Items.iron_ingot,
-                Items.iron_ingot,
-                Items.iron_ingot,
-                Items.iron_ingot));
-        GameRegistry.addRecipe(
-            new ShapelessOreRecipe(
-                new ItemStack(MAGIC_PROTECT_BAUBLE),
-                Items.nether_wart,
-                new ItemStack(Items.dye, 1, 6),
-                Items.sugar,
-                Items.sugar,
-                Items.sugar,
-                Items.sugar));
-        GameRegistry.addRecipe(
-            new ShapelessOreRecipe(
-                new ItemStack(FALL_PROTECT_BAUBLE),
-                Items.nether_wart,
-                new ItemStack(Items.dye, 1, 11),
-                Items.feather,
-                Items.feather,
-                Items.feather,
-                Items.feather));
-        GameRegistry.addRecipe(
-            new ShapelessOreRecipe(
-                new ItemStack(DROWN_PROTECT_BAUBLE),
-                Items.nether_wart,
-                new ItemStack(Items.dye, 1, 10),
-                Items.fish,
-                Items.fish,
-                Items.fish,
-                Items.fish));
-        GameRegistry.addRecipe(
-            new ShapelessOreRecipe(
-                new ItemStack(NIMBLE_FABRIC),
-                Items.ender_pearl,
-                Items.ender_pearl,
-                Items.ender_pearl,
-                new ItemStack(Blocks.wool, 1, 0),
-                new ItemStack(Blocks.wool, 1, 0),
-                new ItemStack(Blocks.wool, 1, 0)));
-        GameRegistry.addRecipe(
-            new ShapelessOreRecipe(
-                new ItemStack(ITEM_MAGNET_BAUBLE),
-                "dustRedstone",
-                "dustRedstone",
-                "dustRedstone",
-                "ingotIron",
-                "ingotIron",
-                "ingotIron"));
-        GameRegistry.addRecipe(
-            new ShapelessOreRecipe(
-                new ItemStack(MUTE_BAUBLE),
-                new ItemStack(Blocks.wool, 1, 0),
-                new ItemStack(Blocks.wool, 1, 0),
-                new ItemStack(Blocks.wool, 1, 0),
-                Items.clay_ball,
-                Items.clay_ball,
-                Items.clay_ball));
     }
 
     /**
@@ -530,6 +317,16 @@ public final class ModItems {
         addItem(list, FAIRY_SPAWN_EGG);
         addItem(list, HAKUREI_GOHEI);
         addItem(list, SANAE_GOHEI);
+        for (net.minecraft.enchantment.Enchantment enchantment : new net.minecraft.enchantment.Enchantment[] {
+            com.github.tartaricacid.touhoulittlemaid.item.enchantment.ModEnchantments.SPEEDY,
+            com.github.tartaricacid.touhoulittlemaid.item.enchantment.ModEnchantments.IMPEDING,
+            com.github.tartaricacid.touhoulittlemaid.item.enchantment.ModEnchantments.ENDERS_ENDER }) {
+            if (enchantment != null) {
+                list.add(
+                    Items.enchanted_book.getEnchantedItemStack(
+                        new net.minecraft.enchantment.EnchantmentData(enchantment, enchantment.getMaxLevel())));
+            }
+        }
         addItem(list, POWER_POINT);
         addItem(list, SMART_SLAB_EMPTY);
         addItem(list, SMART_SLAB_INIT);
@@ -612,16 +409,4 @@ public final class ModItems {
         }
     }
 
-    /** Five wool blocks of the given metadata plus one upgrade item. */
-    private static ShapelessOreRecipe backpackRecipe(Item result, int woolMeta, String upgrade) {
-        ItemStack wool = new ItemStack(Blocks.wool, 1, woolMeta);
-        return new ShapelessOreRecipe(
-            new ItemStack(result),
-            wool,
-            wool.copy(),
-            wool.copy(),
-            wool.copy(),
-            upgrade,
-            wool.copy());
-    }
 }

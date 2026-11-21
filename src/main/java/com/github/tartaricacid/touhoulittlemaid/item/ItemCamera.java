@@ -3,6 +3,7 @@ package com.github.tartaricacid.touhoulittlemaid.item;
 import java.util.List;
 
 import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.AxisAlignedBB;
@@ -12,6 +13,7 @@ import net.minecraft.util.StatCollector;
 import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
 
+import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 
 /**
@@ -53,10 +55,25 @@ public class ItemCamera extends AbstractStoreMaidItem {
     }
 
     private static void takePhoto(ItemStack camera, World world, EntityPlayer player, EntityMaid maid) {
-        if (!world.isRemote && maid.isEntityAlive() && maid.isOwnedBy(player)) {
+        if (!world.isRemote && maid.isEntityAlive()
+            && maid.isOwnedBy(player)
+            && player.getDistanceSqToEntity(maid) <= SEARCH_DISTANCE * SEARCH_DISTANCE
+            && player.canEntityBeSeen(maid)
+            && !(maid.ridingEntity instanceof EntitySit seat && EntitySit.MAID_BED.equals(seat.getJoyType()))) {
             ItemStack photo = new ItemStack(ModItems.PHOTO);
             storeMaidData(photo, maid);
-            player.dropPlayerItemWithRandomChoice(photo, false);
+            // Captured maids resume following after release instead of returning to their old home.
+            var data = getMaidData(photo);
+            data.setByte("MaidFlags", (byte) (data.getByte("MaidFlags") & ~1));
+            setMaidData(photo, data);
+            EntityItem dropped = new EntityItem(world, player.posX, player.posY + 0.5D, player.posZ, photo);
+            dropped.delayBeforeCanPickup = 10;
+            if (!world.spawnEntityInWorld(dropped)) {
+                return;
+            }
+            if (maid.ridingEntity != null) {
+                maid.mountEntity(null);
+            }
             maid.setDead();
             if (!player.capabilities.isCreativeMode) {
                 camera.damageItem(1, player);
@@ -81,6 +98,9 @@ public class ItemCamera extends AbstractStoreMaidItem {
         double bestDistance = distance * distance;
         for (Object obj : player.worldObj.getEntitiesWithinAABB(EntityMaid.class, search)) {
             EntityMaid maid = (EntityMaid) obj;
+            if (!maid.isEntityAlive() || !maid.isOwnedBy(player) || !player.canEntityBeSeen(maid)) {
+                continue;
+            }
             MovingObjectPosition hit = maid.boundingBox.expand(0.15D, 0.15D, 0.15D)
                 .calculateIntercept(start, end);
             if (hit != null) {

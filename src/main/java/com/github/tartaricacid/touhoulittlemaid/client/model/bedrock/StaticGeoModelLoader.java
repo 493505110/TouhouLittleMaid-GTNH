@@ -13,7 +13,6 @@ import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.geo.raw.pojo.Converter;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.geo.raw.pojo.RawGeoModel;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.geo.raw.tree.RawGeometryTree;
-import com.github.tartaricacid.touhoulittlemaid.geckolib4.geo.render.GeoBuilder;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.geo.render.built.GeoModel;
 
 /**
@@ -60,8 +59,7 @@ public final class StaticGeoModelLoader {
             RawGeoModel raw = Converter
                 .fromInputStream(new ByteArrayInputStream(converted.getBytes(StandardCharsets.UTF_8)));
             RawGeometryTree tree = RawGeometryTree.parseHierarchy(raw);
-            GeoModel model = GeoBuilder.getGeoBuilder()
-                .constructGeoModel(tree);
+            GeoModel model = new BedrockGeoBuilder().constructGeoModel(tree);
             CACHE.put(id, model);
             return model;
         } catch (Exception e) {

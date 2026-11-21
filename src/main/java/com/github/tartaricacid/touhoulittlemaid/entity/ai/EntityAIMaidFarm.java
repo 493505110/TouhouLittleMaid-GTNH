@@ -58,7 +58,7 @@ public class EntityAIMaidFarm extends EntityAIBase {
 
     @Override
     public boolean continueExecuting() {
-        if (!this.hasTarget) {
+        if (!this.hasTarget || !this.maid.isWithinHomeDistance(this.targetX, this.targetY, this.targetZ)) {
             return false;
         }
         if (++this.targetTicks > MAX_TARGET_TICKS) {
@@ -144,7 +144,7 @@ public class EntityAIMaidFarm extends EntityAIBase {
                     int x = centerX + dx;
                     int y = centerY + dy;
                     int z = centerZ + dz;
-                    if (!world.blockExists(x, y, z)) {
+                    if (!world.blockExists(x, y, z) || !this.maid.isWithinHomeDistance(x, y, z)) {
                         continue;
                     }
                     double distanceSq = dx * dx + dy * dy + dz * dz;

@@ -2,22 +2,30 @@ package com.github.tartaricacid.touhoulittlemaid.block;
 
 import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityList;
 import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.item.ItemMonsterPlacer;
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.world.World;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
+import com.github.tartaricacid.touhoulittlemaid.entity.monster.EntityFairy;
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.item.ItemFairySpawnEgg;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemGarageKit;
+import com.github.tartaricacid.touhoulittlemaid.item.ItemMaidSpawnEgg;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityGarageKit;
 
 /**
  * PORT: upstream {@code block/BlockGarageKit.java}. A one-block display stand
  * rendered by {@link com.github.tartaricacid.touhoulittlemaid.client.renderer.tileentity.TileEntityGarageKitRenderer}.
- * Upstream can also be repainted with any spawn egg and turns into a garage
- * kit when a tiny statue burns; the burning conversion is ported, the spawn
- * egg repaint is not.
+ * Spawn eggs replace the display without adding a live entity to the world.
  */
 public class BlockGarageKit extends Block {
 
@@ -69,6 +77,52 @@ public class BlockGarageKit extends Block {
             }
             ((TileEntityGarageKit) tile).setData(facing, ItemGarageKit.getMaidData(stack));
         }
+    }
+
+    @Override
+    public boolean onBlockActivated(World world, int x, int y, int z, EntityPlayer player, int side, float hitX,
+        float hitY, float hitZ) {
+        ItemStack held = player.getHeldItem();
+        if (held == null || !player.canPlayerEdit(x, y, z, side, held)) {
+            return false;
+        }
+        boolean fairyEgg = held.getItem() instanceof ItemFairySpawnEgg;
+        boolean maidEgg = held.getItem() instanceof ItemMaidSpawnEgg;
+        boolean vanillaEgg = held.getItem() instanceof ItemMonsterPlacer
+            && EntityList.entityEggs.containsKey(held.getItemDamage());
+        if (!fairyEgg && !maidEgg && !vanillaEgg) {
+            return false;
+        }
+        if (!(world.getTileEntity(x, y, z) instanceof TileEntityGarageKit garageKit)) {
+            return false;
+        }
+        if (!world.isRemote) {
+            Entity display = fairyEgg ? new EntityFairy(world)
+                : maidEgg ? new EntityMaid(world) : EntityList.createEntityByID(held.getItemDamage(), world);
+            if (display == null || EntityList.getEntityString(display) == null) {
+                return false;
+            }
+            // Do not call onSpawnWithEgg: vanilla/mod spawn initializers can add real jockeys or other entities.
+            NBTTagCompound data = new NBTTagCompound();
+            display.writeToNBT(data);
+            data.setString("id", EntityList.getEntityString(display));
+            garageKit.setData(garageKit.getFacing(), data);
+        }
+        return true;
+    }
+
+    @Override
+    public ItemStack getPickBlock(MovingObjectPosition target, World world, int x, int y, int z, EntityPlayer player) {
+        if (world.getTileEntity(x, y, z) instanceof TileEntityGarageKit garageKit) {
+            return ItemGarageKit.createItemStack(garageKit);
+        }
+        return new ItemStack(this);
+    }
+
+    @Override
+    public java.util.ArrayList<ItemStack> getDrops(World world, int x, int y, int z, int meta, int fortune) {
+        // breakBlock owns the NBT-bearing drop, including creative removal and explosions.
+        return new java.util.ArrayList<>();
     }
 
     @Override

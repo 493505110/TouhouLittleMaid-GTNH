@@ -14,6 +14,8 @@ import net.minecraft.entity.passive.EntityTameable;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.init.Blocks;
+import net.minecraft.init.Items;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemShears;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
@@ -22,18 +24,24 @@ import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.DamageSource;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
+import net.minecraftforge.oredict.OreDictionary;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.api.backpack.IMaidBackpack;
 import com.github.tartaricacid.touhoulittlemaid.api.task.IMaidTask;
+import com.github.tartaricacid.touhoulittlemaid.capability.MaidNumCapability;
 import com.github.tartaricacid.touhoulittlemaid.client.animation.MaidAnimatable;
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidFollowOwner;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidHome;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidPanic;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidReturnHome;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidSit;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidActivity;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidBrain;
+import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackFurnace;
 import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackManager;
+import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackTank;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityTombstone;
 import com.github.tartaricacid.touhoulittlemaid.gui.MaidGuiHandler;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemFilm;
@@ -77,6 +85,12 @@ public class EntityMaid extends EntityTameable {
     private static final int DATA_CONFIG = 24;
     private static final int DATA_SOUND_PACK = 25;
     private static final int DATA_BACKPACK = 26;
+    private static final int DATA_BACKPACK_FLUID = 27;
+    private static final int DATA_BACKPACK_FLUID_AMOUNT = 28;
+    public static final String FURNACE_BACKPACK_NBT = "MaidBackpackFurnace";
+    public static final String TANK_BACKPACK_NBT = "MaidBackpackTank";
+    private final BackpackFurnace backpackFurnace = new BackpackFurnace();
+    private final BackpackTank backpackTank = new BackpackTank();
     private static final byte FLAG_HOME = 1;
     private static final byte FLAG_PICKUP = 2;
     private static final byte FLAG_RIDEABLE = 4;
@@ -90,6 +104,8 @@ public class EntityMaid extends EntityTameable {
     private static final String CONFIG_NBT = "MaidSubConfig";
     private static final String SOUND_PACK_NBT = "MaidSoundPack";
     private static final String BACKPACK_NBT = "MaidBackpack";
+    private static final String HOME_MEAL_NBT = "LastMaidHomeMeal";
+    private long nextHomeMeal;
     private static final String INVULNERABLE_NBT = "MaidInvulnerable";
     private static final String SCHEDULE_POS_NBT = "MaidSchedulePos";
     private static final String SCHEDULE_WORK_NBT = "Work";
@@ -98,11 +114,7 @@ public class EntityMaid extends EntityTameable {
     private static final String SCHEDULE_DIMENSION_NBT = "Dimension";
     private static final String SCHEDULE_CONFIGURED_NBT = "Configured";
 
-    /**
-     * PORT: upstream {@code SchedulePos}. The full class handles area
-     * restriction and routing; until the schedule brain lands only the three
-     * recorded points (written by the Kappa Compass) are kept.
-     */
+    /** PORT: upstream SchedulePos, persisted as three coordinates and a numeric dimension. */
     private int[] scheduleWorkPos;
     private int[] scheduleIdlePos;
     private int[] scheduleRestPos;
@@ -169,6 +181,8 @@ public class EntityMaid extends EntityTameable {
         this.dataWatcher.addObject(DATA_CONFIG, DEFAULT_CONFIG);
         this.dataWatcher.addObject(DATA_SOUND_PACK, MaidSoundPacks.randomInitial(this.rand));
         this.dataWatcher.addObject(DATA_BACKPACK, "");
+        this.dataWatcher.addObject(DATA_BACKPACK_FLUID, "");
+        this.dataWatcher.addObject(DATA_BACKPACK_FLUID_AMOUNT, 0);
     }
 
     /** Upstream {@code DATA_SOUND_PACK_ID}. */
@@ -206,6 +220,23 @@ public class EntityMaid extends EntityTameable {
 
     public void setFavorability(int favorability) {
         this.dataWatcher.updateObject(DATA_FAVORABILITY, Math.max(0, favorability));
+    }
+
+    /** PORT: upstream joy favorability types share a persistent 20 minute cooldown per type. */
+    public void applyJoyFavorability(String type) {
+        if (worldObj.isRemote || type == null || type.isEmpty()) {
+            return;
+        }
+        NBTTagCompound data = getEntityData();
+        NBTTagCompound cooldowns = data.getCompoundTag("MaidJoyCooldowns");
+        long now = worldObj.getTotalWorldTime();
+        long until = cooldowns.getLong(type);
+        if (until > now && until - now <= 24000L) {
+            return;
+        }
+        setFavorability(getFavorability() + ("OnHomeMeal".equals(type) ? 1 : 2));
+        cooldowns.setLong(type, now + 24000L);
+        data.setTag("MaidJoyCooldowns", cooldowns);
     }
 
     /** PORT: upstream {@code FavorabilityManager#getLevel}. */
@@ -344,7 +375,12 @@ public class EntityMaid extends EntityTameable {
     }
 
     public void setFlags(byte flags) {
-        this.dataWatcher.updateObject(DATA_FLAGS, flags);
+        setHomeMode((flags & FLAG_HOME) != 0);
+        this.dataWatcher.updateObject(DATA_FLAGS, (byte) ((flags & ~FLAG_HOME) | (getFlags() & FLAG_HOME)));
+        if (!worldObj.isRemote) {
+            // The GUI predicts flags locally; rejected home activation must still correct that prediction.
+            this.dataWatcher.setObjectWatched(DATA_FLAGS);
+        }
     }
 
     /** Upstream home mode: the maid stops following and stays around home. */
@@ -353,7 +389,115 @@ public class EntityMaid extends EntityTameable {
     }
 
     public void setHomeMode(boolean value) {
+        if (!worldObj.isRemote && value && !isHomeMode()) {
+            if (getHomeModeError() != null) {
+                return;
+            }
+            if (!scheduleConfigured) {
+                resetHomePoints();
+            }
+        }
         setFlag(FLAG_HOME, value);
+        updateHomeRestriction();
+        getNavigator().clearPathEntity();
+    }
+
+    /** Validation shared by GUI packets and direct callers, matching upstream handleHome. */
+    public String getHomeModeError() {
+        if (!scheduleConfigured) {
+            return null;
+        }
+        if (scheduleDimension != dimension) {
+            return "message.touhou_little_maid.check_schedule_pos.dimension";
+        }
+        double nearest = Double.MAX_VALUE;
+        for (int[] point : new int[][] { scheduleWorkPos, scheduleIdlePos, scheduleRestPos }) {
+            if (point != null) {
+                nearest = Math.min(nearest, getDistanceSq(point[0], point[1], point[2]));
+            }
+        }
+        return nearest > 32 * 32 ? "message.touhou_little_maid.check_schedule_pos.too_far" : null;
+    }
+
+    private void resetHomePoints() {
+        int x = MathHelper.floor_double(posX);
+        int y = MathHelper.floor_double(posY);
+        int z = MathHelper.floor_double(posZ);
+        scheduleWorkPos = new int[] { x, y, z };
+        scheduleIdlePos = scheduleWorkPos.clone();
+        scheduleRestPos = scheduleWorkPos.clone();
+        scheduleDimension = dimension;
+    }
+
+    /** EntityCreature#setHomeArea also constrains vanilla wandering/random path targets. */
+    public void updateHomeRestriction() {
+        if (worldObj.isRemote) {
+            return;
+        }
+        if (!isHomeMode() || (scheduleConfigured && scheduleDimension != dimension)) {
+            detachHome();
+            return;
+        }
+        if (scheduleWorkPos == null && !scheduleConfigured) {
+            resetHomePoints(); // Upgrade home-enabled saves written before area restrictions existed.
+        }
+        MaidActivity activity = getSchedule().getActivityAt(worldObj.getWorldTime());
+        int[] point = switch (activity) {
+            case IDLE -> scheduleIdlePos;
+            case REST -> scheduleRestPos;
+            default -> scheduleWorkPos;
+        };
+        if (point == null) {
+            point = scheduleWorkPos;
+        }
+        if (point == null) {
+            detachHome();
+            return;
+        }
+        int radius = switch (activity) {
+            case IDLE -> GeneralConfig.maidIdleRange;
+            case REST -> GeneralConfig.maidSleepRange;
+            default -> GeneralConfig.maidWorkRange;
+        };
+        if (!hasHome() || getHomePosition().posX != point[0]
+            || getHomePosition().posY != point[1]
+            || getHomePosition().posZ != point[2]
+            || func_110174_bM() != radius) {
+            getNavigator().clearPathEntity();
+            setHomeArea(point[0], point[1], point[2], radius);
+        }
+    }
+
+    public boolean isWithinHome(Entity target) {
+        return target != null && target.dimension == dimension
+            && isWithinHomeDistance(
+                MathHelper.floor_double(target.posX),
+                MathHelper.floor_double(target.posY),
+                MathHelper.floor_double(target.posZ));
+    }
+
+    public boolean teleportToHome() {
+        if (!isHomeMode() || !hasHome()) {
+            return false;
+        }
+        var center = getHomePosition();
+        for (int i = 0; i < 10; i++) {
+            int x = center.posX + rand.nextInt(5) - 2;
+            int y = center.posY + rand.nextInt(3) - 1;
+            int z = center.posZ + rand.nextInt(5) - 2;
+            if (!worldObj.blockExists(x, y, z) || !isWithinHomeDistance(x, y, z) || !canTeleportTo(x, y, z)) {
+                continue;
+            }
+            var box = boundingBox.getOffsetBoundingBox(x + 0.5D - posX, y - posY, z + 0.5D - posZ);
+            if (!worldObj.getCollidingBoundingBoxes(this, box)
+                .isEmpty() || worldObj.isAnyLiquid(box)) {
+                continue;
+            }
+            setLocationAndAngles(x + 0.5D, y, z + 0.5D, rotationYaw, rotationPitch);
+            getNavigator().clearPathEntity();
+            return true;
+        }
+        return false;
     }
 
     public boolean isPickupEnabled() {
@@ -419,6 +563,32 @@ public class EntityMaid extends EntityTameable {
         this.dataWatcher.updateObject(DATA_BACKPACK, id == null ? "" : id);
     }
 
+    public BackpackFurnace getBackpackFurnace() {
+        return backpackFurnace;
+    }
+
+    public BackpackTank getBackpackTank() {
+        return backpackTank;
+    }
+
+    public String getBackpackFluidName() {
+        return dataWatcher.getWatchableObjectString(DATA_BACKPACK_FLUID);
+    }
+
+    public int getBackpackFluidAmount() {
+        return dataWatcher.getWatchableObjectInt(DATA_BACKPACK_FLUID_AMOUNT);
+    }
+
+    private void syncBackpackFluid() {
+        net.minecraftforge.fluids.FluidStack fluid = backpackTank.getFluid();
+        dataWatcher.updateObject(
+            DATA_BACKPACK_FLUID,
+            fluid == null ? ""
+                : fluid.getFluid()
+                    .getName());
+        dataWatcher.updateObject(DATA_BACKPACK_FLUID_AMOUNT, fluid == null ? 0 : fluid.amount);
+    }
+
     /**
      * First inventory index that cannot be used with the current backpack;
      * mirrors upstream {@code getAvailableMaxContainerIndex}.
@@ -464,6 +634,7 @@ public class EntityMaid extends EntityTameable {
         this.scheduleRestPos = null;
         this.scheduleDimension = Integer.MIN_VALUE;
         this.scheduleConfigured = false;
+        updateHomeRestriction();
     }
 
     public void setScheduleDimension(int dimension) {
@@ -476,10 +647,19 @@ public class EntityMaid extends EntityTameable {
 
     public void setScheduleConfigured(boolean configured) {
         this.scheduleConfigured = configured;
+        updateHomeRestriction();
     }
 
     public boolean isScheduleConfigured() {
         return this.scheduleConfigured;
+    }
+
+    public boolean canTakeHomeMeal() {
+        return worldObj.getTotalWorldTime() >= nextHomeMeal;
+    }
+
+    public void recordHomeMeal() {
+        nextHomeMeal = worldObj.getTotalWorldTime() + 600L;
     }
 
     @Override
@@ -608,6 +788,16 @@ public class EntityMaid extends EntityTameable {
         tag.setString(SKIN_NBT, getSkinId());
         tag.setString(SOUND_PACK_NBT, getSoundPackId());
         tag.setString(BACKPACK_NBT, getMaidBackpackId());
+        tag.setLong(HOME_MEAL_NBT, Math.max(0L, nextHomeMeal - worldObj.getTotalWorldTime()));
+        if ("furnace_backpack".equals(getMaidBackpackId())) {
+            NBTTagCompound furnace = new NBTTagCompound();
+            backpackFurnace.writeToNBT(furnace);
+            tag.setTag(FURNACE_BACKPACK_NBT, furnace);
+        } else if ("tank_backpack".equals(getMaidBackpackId())) {
+            NBTTagCompound tank = new NBTTagCompound();
+            backpackTank.write(tank);
+            tag.setTag(TANK_BACKPACK_NBT, tank);
+        }
         tag.setBoolean(INVULNERABLE_NBT, this.maidInvulnerable);
         tag.setInteger(EXPERIENCE_NBT, getExperience());
         tag.setInteger(FAVORABILITY_NBT, getFavorability());
@@ -652,8 +842,15 @@ public class EntityMaid extends EntityTameable {
             this.dataWatcher.updateObject(DATA_SOUND_PACK, soundPack);
         }
         String backpack = tag.getString(BACKPACK_NBT);
+        nextHomeMeal = worldObj.getTotalWorldTime() + Math.min(600L, Math.max(0L, tag.getLong(HOME_MEAL_NBT)));
         if (BackpackManager.find(backpack) != null) {
             this.dataWatcher.updateObject(DATA_BACKPACK, backpack);
+        }
+        if ("furnace_backpack".equals(getMaidBackpackId())) {
+            backpackFurnace.readFromNBT(tag.getCompoundTag(FURNACE_BACKPACK_NBT));
+        } else if ("tank_backpack".equals(getMaidBackpackId())) {
+            backpackTank.read(tag.getCompoundTag(TANK_BACKPACK_NBT));
+            syncBackpackFluid();
         }
         this.maidInvulnerable = tag.getBoolean(INVULNERABLE_NBT);
         this.dataWatcher.updateObject(DATA_EXPERIENCE, Math.max(0, tag.getInteger(EXPERIENCE_NBT)));
@@ -692,20 +889,19 @@ public class EntityMaid extends EntityTameable {
         }
         // The constructor installed the default task; rebuild for the saved id.
         setupTaskAI();
+        updateHomeRestriction();
     }
 
     @Override
     public void onDeath(DamageSource source) {
         if (!this.worldObj.isRemote) {
-            EntityLivingBase owner = getOwner();
-            if (owner instanceof EntityPlayer) {
+            String ownerId = func_152113_b();
+            if (isTamed() && ownerId != null && !ownerId.isEmpty()) {
                 // PORT: upstream collects the maid inventory, backpack and film
-                // in an EntityTombstone. Pet-bed and MaidWorldData bookkeeping
-                // are not ported.
+                // in an EntityTombstone, including when the owner is offline.
                 EntityTombstone tombstone = new EntityTombstone(
                     this.worldObj,
-                    ((EntityPlayer) owner).getUniqueID()
-                        .toString(),
+                    ownerId,
                     this.posX,
                     this.posY,
                     this.posZ);
@@ -717,6 +913,7 @@ public class EntityMaid extends EntityTameable {
                         this.maidInventory.setInventorySlotContents(slot, null);
                     }
                 }
+                removeBackpack(tombstone::insertItem);
                 tombstone.insertItem(ItemFilm.maidToFilm(this));
                 this.worldObj.spawnEntityInWorld(tombstone);
             } else {
@@ -726,6 +923,7 @@ public class EntityMaid extends EntityTameable {
                         entityDropItem(stack, 0.0F);
                     }
                 }
+                removeBackpack(stack -> entityDropItem(stack, 0.0F));
                 entityDropItem(ItemFilm.maidToFilm(this), 0.0F);
             }
         }
@@ -821,15 +1019,28 @@ public class EntityMaid extends EntityTameable {
 
     @Override
     public void onLivingUpdate() {
+        updateHomeRestriction();
         super.onLivingUpdate();
         if (this.playerHurtSoundCooldown > 0) {
             --this.playerHurtSoundCooldown;
         }
         if (!this.worldObj.isRemote) {
+            if (ticksExisted % 20 == 0) {
+                var index = com.github.tartaricacid.touhoulittlemaid.world.data.MaidWorldData.get(worldObj);
+                if (index != null) {
+                    index.track(this);
+                }
+            }
             this.brain.tick();
             syncEquipment();
             WirelessIOHelper.tick(this);
             MaidBaubleHelper.tick(this);
+            if ("furnace_backpack".equals(getMaidBackpackId())) {
+                backpackFurnace.updateEntity();
+            } else if ("tank_backpack".equals(getMaidBackpackId())) {
+                backpackTank.tick();
+                syncBackpackFluid();
+            }
         }
     }
 
@@ -892,11 +1103,13 @@ public class EntityMaid extends EntityTameable {
         // PORT: upstream PANIC activity (MaidRunAwayTask); the brain raises the
         // panic window, this AI only does the actual fleeing.
         tasks.addTask(2, new EntityAIMaidPanic(this));
+        tasks.addTask(3, new EntityAIMaidReturnHome(this));
         // PORT: upstream registers MaidFollowOwnerTask in Activity.CORE, where
         // it runs alongside the task activity and is only suppressed by home
         // mode / sitting. Keep it always on instead of modelling follow as a
         // selectable task.
         tasks.addTask(3, new EntityAIMaidFollowOwner(this));
+        tasks.addTask(3, new EntityAIMaidHome(this));
         setupTaskAI();
         tasks.addTask(6, new EntityAIWander(this, 1.0D));
         tasks.addTask(7, new EntityAIWatchClosest(this, EntityPlayer.class, 8.0F));
@@ -915,47 +1128,69 @@ public class EntityMaid extends EntityTameable {
         getEntityAttribute(SharedMonsterAttributes.attackDamage).setBaseValue(2.0D);
     }
 
-    /**
-     * Temporary interaction until the maid GUI lands: first click tames,
-     * owner click toggles sitting.
-     */
+    /** PORT: upstream EntityMaid#mobInteract/tameMaid, with persistent UUID ownership. */
     @Override
     public boolean interact(EntityPlayer player) {
+        if (player instanceof net.minecraftforge.common.util.FakePlayer) {
+            return false;
+        }
         if (worldObj.isRemote) {
             return super.interact(player);
         }
-        EntityLivingBase owner = getOwner();
-        if (owner == null) {
-            setMaidOwner(player);
-            worldObj.playSoundAtEntity(player, maidSound("ai", "tamed"), 1.0F, 1.0F);
-            player.addChatMessage(new net.minecraft.util.ChatComponentText("Maid tamed"));
-            return true;
-        }
-        if (owner == player) {
+        // getOwner() only resolves players in this world; an offline owner still owns the maid.
+        if (isTamed() && player.getUniqueID()
+            .toString()
+            .equals(func_152113_b())) {
             if (handleBackpackInteraction(player)) {
                 return true;
             }
-            // Upstream opens the maid GUI on interaction; there is no
-            // sneak-click sit toggle.
             player.openGui(TouhouLittleMaid.INSTANCE, MaidGuiHandler.MAIN, worldObj, getEntityId(), 0, 0);
             return true;
         }
-        // PORT: upstream {@code tameMaid} NTR branch: a non-owner holding the
-        // owner conversion tool transfers ownership instead of failing.
-        if (player.getHeldItem() != null && player.getHeldItem()
-            .getItem() instanceof ItemOwnerConversionTool) {
+        ItemStack held = player.getHeldItem();
+        boolean conversion = held != null && held.stackSize > 0 && held.getItem() instanceof ItemOwnerConversionTool;
+        if ((!isTamed() && isTamingItem(held)) || conversion) {
+            if (!MaidNumCapability.checkLimit(player)) {
+                return false;
+            }
             setMaidOwner(player);
             if (!player.capabilities.isCreativeMode) {
-                --player.getHeldItem().stackSize;
+                --held.stackSize;
+                if (held.stackSize == 0) {
+                    player.inventory.setInventorySlotContents(player.inventory.currentItem, null);
+                }
             }
+            MaidNumCapability.recordAcquisition(player);
+            getNavigator().clearPathEntity();
+            setAttackTarget(null);
+            worldObj.setEntityState(this, (byte) 7);
             worldObj.playSoundAtEntity(player, maidSound("ai", "tamed"), 1.0F, 1.0F);
-            player.addChatMessage(
-                new ChatComponentTranslation("message.touhou_little_maid.owner_conversion_tool.success"));
+            if (conversion) {
+                player.addChatMessage(
+                    new ChatComponentTranslation("message.touhou_little_maid.owner_conversion_tool.success"));
+            }
             return true;
         }
-        player.addChatMessage(
-            new net.minecraft.util.ChatComponentText("Maid is owned by " + owner.getCommandSenderName() + ", not you"));
         return super.interact(player);
+    }
+
+    private static boolean isTamingItem(ItemStack held) {
+        if (held == null || held.stackSize <= 0) {
+            return false;
+        }
+        if (held.getItem() == Items.cake) {
+            return true;
+        }
+        String configured = GeneralConfig.maidTamedItem;
+        boolean oreConfigured = configured.startsWith("#");
+        for (int oreId : OreDictionary.getOreIDs(held)) {
+            String name = OreDictionary.getOreName(oreId);
+            if ("foodCake".equals(name) || oreConfigured && name.equals(configured.substring(1))) {
+                return true;
+            }
+        }
+        Object item = Item.itemRegistry.getObject(configured);
+        return !oreConfigured && held.getItem() == (item instanceof Item ? item : Items.cake);
     }
 
     /**
@@ -976,30 +1211,49 @@ public class EntityMaid extends EntityTameable {
                 return false;
             }
             dropInventoryFrom(empty == null ? MaidInventory.EQUIPMENT_SLOTS : empty.getAvailableMaxContainerIndex());
-            if (current.getItem() != null) {
-                giveToPlayer(player, new ItemStack(current.getItem()));
-            }
-            setMaidBackpackId(empty == null ? "" : empty.getId());
+            removeBackpack(stack -> giveToPlayer(player, stack));
             held.damageItem(1, player);
-            worldObj.playSoundAtEntity(this, "mob.horse.saddle", 0.5F, 1.0F);
+            worldObj.playSoundAtEntity(this, "mob.horse.leather", 0.5F, 1.0F);
             return true;
         }
         IMaidBackpack backpack = BackpackManager.find(held);
         if (backpack == null || backpack == empty || backpack == current) {
             return false;
         }
-        if (current != null && current != empty && current.getItem() != null) {
-            giveToPlayer(player, new ItemStack(current.getItem()));
-        }
+        removeBackpack(stack -> giveToPlayer(player, stack));
         dropInventoryFrom(backpack.getAvailableMaxContainerIndex());
         setMaidBackpackId(backpack.getId());
+        if ("tank_backpack".equals(backpack.getId())) {
+            backpackTank.readFromItem(held);
+            syncBackpackFluid();
+        }
         if (!player.capabilities.isCreativeMode) {
             if (--held.stackSize <= 0) {
                 player.destroyCurrentEquippedItem();
             }
         }
-        worldObj.playSoundAtEntity(this, "mob.horse.saddle", 0.5F, 1.0F);
+        worldObj.playSoundAtEntity(this, "mob.horse.leather", 0.5F, 1.0F);
         return true;
+    }
+
+    private void removeBackpack(java.util.function.Consumer<ItemStack> collect) {
+        IMaidBackpack current = getMaidBackpackType();
+        if (current == null || current.getItem() == null) {
+            return;
+        }
+        ItemStack bag = new ItemStack(current.getItem());
+        switch (current.getId()) {
+            case "furnace_backpack" -> backpackFurnace.drainItems(collect);
+            case "tank_backpack" -> {
+                backpackTank.drainItems(collect);
+                backpackTank.writeToItem(bag);
+                backpackTank.clearFluid();
+                syncBackpackFluid();
+            }
+            default -> {}
+        }
+        setMaidBackpackId("");
+        collect.accept(bag);
     }
 
     /** Drops every backpack slot at or past {@code startIndex}. */
@@ -1022,6 +1276,15 @@ public class EntityMaid extends EntityTameable {
         }
     }
 
+    @Override
+    public void setDead() {
+        var index = com.github.tartaricacid.touhoulittlemaid.world.data.MaidWorldData.get(worldObj);
+        if (index != null) {
+            index.remove(getUniqueID());
+        }
+        super.setDead();
+    }
+
     /**
      * 1.7.10's {@code EntityTameable} stores the owner as a UUID string in
      * DataWatcher 17 and resolves it back to an entity in {@code getOwner()}.
@@ -1032,6 +1295,10 @@ public class EntityMaid extends EntityTameable {
             player.getUniqueID()
                 .toString());
         setTamed(true);
+        var index = com.github.tartaricacid.touhoulittlemaid.world.data.MaidWorldData.get(worldObj);
+        if (index != null && addedToChunk) {
+            index.track(this);
+        }
     }
 
     @Override

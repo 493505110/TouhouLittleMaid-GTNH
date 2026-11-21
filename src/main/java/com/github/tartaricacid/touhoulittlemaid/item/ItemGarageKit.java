@@ -18,8 +18,8 @@ import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityGarageKit;
 
 /**
  * PORT: upstream {@code item/ItemGarageKit.java}. Upstream renders a 3D
- * preview through a custom item renderer; the 1.7.10 item uses the statue
- * base icon instead and shows the skin name in the tooltip.
+ * preview through a custom item renderer; the port shares the selected
+ * maid geometry and texture with the statue renderer.
  */
 public class ItemGarageKit extends ItemBlock {
 
@@ -83,7 +83,10 @@ public class ItemGarageKit extends ItemBlock {
     public static ItemStack createItemStack(TileEntityGarageKit garageKit) {
         ItemStack stack = new ItemStack(com.github.tartaricacid.touhoulittlemaid.block.ModBlocks.GARAGE_KIT);
         NBTTagCompound tag = new NBTTagCompound();
-        tag.setTag(ENTITY_INFO, garageKit.getExtraData());
+        tag.setTag(
+            ENTITY_INFO,
+            garageKit.getExtraData()
+                .copy());
         stack.setTagCompound(tag);
         return stack;
     }
@@ -105,8 +108,15 @@ public class ItemGarageKit extends ItemBlock {
 
     @Override
     public String getItemStackDisplayName(ItemStack stack) {
-        String skin = getMaidData(stack).getString(MODEL_ID_TAG);
+        NBTTagCompound data = getMaidData(stack);
+        String skin = data.getString(MODEL_ID_TAG);
         String prefix = StatCollector.translateToLocal("block.touhou_little_maid.garage_kit.prefix");
+        if (!data.hasKey(MODEL_ID_TAG, 8) && data.hasKey("id", 8)) {
+            String id = data.getString("id");
+            String key = "entity." + id + ".name";
+            String entityName = StatCollector.translateToLocal(key);
+            return prefix + (entityName.equals(key) ? id : entityName);
+        }
         String name = StatCollector.translateToLocal("skin.touhou_little_maid." + skin);
         if (name.equals("skin.touhou_little_maid." + skin)) {
             name = skin;

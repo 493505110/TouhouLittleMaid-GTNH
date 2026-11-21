@@ -1,11 +1,7 @@
 package com.github.tartaricacid.touhoulittlemaid.block;
 
 import net.minecraft.block.Block;
-import net.minecraft.init.Blocks;
-import net.minecraft.init.Items;
 import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraftforge.oredict.ShapelessOreRecipe;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemBlockScarecrow;
@@ -97,7 +93,7 @@ public final class ModBlocks {
             .setCreativeTab(null);
         GameRegistry.registerBlock(GARAGE_KIT, ItemGarageKit.class, "garage_kit");
         GameRegistry.registerBlock(MODEL_SWITCHER, ItemModelSwitcher.class, "model_switcher");
-        GameRegistry.registerBlock(SHRINE, "shrine");
+        GameRegistry.registerBlock(SHRINE, com.github.tartaricacid.touhoulittlemaid.item.ItemShrine.class, "shrine");
         // The altar is built by the gohei and never dropped as an item.
         GameRegistry.registerBlock(ALTAR, "altar");
         Item.getItemFromBlock(ALTAR)
@@ -119,17 +115,5 @@ public final class ModBlocks {
         GameRegistry.registerTileEntity(TileEntityShrine.class, TouhouLittleMaid.MOD_ID + ":shrine");
         GameRegistry.registerTileEntity(TileEntityAltar.class, TouhouLittleMaid.MOD_ID + ":altar");
 
-        // PORT: upstream picnic_basket is an altar recipe (chest + 4 bamboo +
-        // wool carpet). 1.7.10 has no bamboo, so sugar cane stands in and the
-        // recipe is mirrored on a crafting table until the altar exists.
-        GameRegistry.addRecipe(
-            new ShapelessOreRecipe(
-                new ItemStack(PICNIC_MAT),
-                Blocks.chest,
-                Items.reeds,
-                Items.reeds,
-                Items.reeds,
-                Items.reeds,
-                new ItemStack(Blocks.carpet, 1, 0)));
     }
 }

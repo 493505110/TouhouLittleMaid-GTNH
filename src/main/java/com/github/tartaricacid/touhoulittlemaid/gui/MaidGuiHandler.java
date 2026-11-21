@@ -4,13 +4,16 @@ import net.minecraft.client.gui.inventory.GuiChest;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.inventory.ContainerChest;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 
+import com.github.tartaricacid.touhoulittlemaid.api.backpack.IMaidBackpack;
 import com.github.tartaricacid.touhoulittlemaid.client.gui.GuiChair;
 import com.github.tartaricacid.touhoulittlemaid.client.gui.GuiPicnicBasket;
 import com.github.tartaricacid.touhoulittlemaid.client.gui.GuiWirelessIO;
+import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackManager;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityChair;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemPicnicBasket;
@@ -37,11 +40,26 @@ public class MaidGuiHandler implements IGuiHandler {
     public static final int PICNIC_BASKET = 5;
     /** Wireless IO GUI: the x coordinate is the hotbar slot holding it. */
     public static final int WIRELESS_IO = 6;
+    /** Maid GUI: x is the entity id, y is the backpack's item id. */
+    public static final int BACKPACK = 7;
+    public static final int MAID_BEACON = 8;
+    public static final int MODEL_SWITCHER = 9;
     /** Kept for older call sites. */
     public static final int MAID_GUI = MAIN;
 
     @Override
     public Object getServerGuiElement(int id, EntityPlayer player, World world, int x, int y, int z) {
+        if (id == MODEL_SWITCHER) {
+            TileEntity tile = world.getTileEntity(x, y, z);
+            return tile instanceof com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityModelSwitcher switcher
+                && switcher.canEdit(player) ? new ModelSwitcherContainer(switcher) : null;
+        }
+        if (id == MAID_BEACON) {
+            TileEntity tile = world.getTileEntity(x, y, z);
+            return tile instanceof com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityMaidBeacon beacon
+                ? new MaidBeaconContainer(beacon)
+                : null;
+        }
         if (id == SNACK_CABINET) {
             TileEntity tile = world.getTileEntity(x, y, z);
             return tile instanceof TileEntitySnackCabinet
@@ -71,6 +89,16 @@ public class MaidGuiHandler implements IGuiHandler {
                 return new MaidTaskConfigContainer(player.inventory, maid);
             case MAID_CONFIG:
                 return new MaidConfigContainer(player.inventory, maid);
+            case BACKPACK:
+                IMaidBackpack backpack = BackpackManager.find(Item.getItemById(y));
+                if (backpack != null && backpack.getId()
+                    .equals(maid.getMaidBackpackId())
+                    && maid.isEntityAlive()
+                    && maid.isOwnedBy(player)
+                    && player.getDistanceSqToEntity(maid) <= 64.0D) {
+                    return new MaidBackpackContainer(player.inventory, maid, backpack);
+                }
+                return null;
             default:
                 return null;
         }
@@ -78,6 +106,18 @@ public class MaidGuiHandler implements IGuiHandler {
 
     @Override
     public Object getClientGuiElement(int id, EntityPlayer player, World world, int x, int y, int z) {
+        if (id == MODEL_SWITCHER) {
+            TileEntity tile = world.getTileEntity(x, y, z);
+            return tile instanceof com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityModelSwitcher switcher
+                ? new com.github.tartaricacid.touhoulittlemaid.client.gui.GuiModelSwitcher(switcher)
+                : null;
+        }
+        if (id == MAID_BEACON) {
+            TileEntity tile = world.getTileEntity(x, y, z);
+            return tile instanceof com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityMaidBeacon beacon
+                ? new com.github.tartaricacid.touhoulittlemaid.client.gui.GuiMaidBeacon(beacon)
+                : null;
+        }
         if (id == SNACK_CABINET) {
             TileEntity tile = world.getTileEntity(x, y, z);
             return tile instanceof TileEntitySnackCabinet
@@ -107,6 +147,9 @@ public class MaidGuiHandler implements IGuiHandler {
                 return new GuiMaidTaskConfig(player.inventory, maid);
             case MAID_CONFIG:
                 return new GuiMaidConfig(player.inventory, maid);
+            case BACKPACK:
+                IMaidBackpack backpack = BackpackManager.find(Item.getItemById(y));
+                return backpack == null ? null : new GuiMaid(player.inventory, maid, backpack);
             default:
                 return null;
         }

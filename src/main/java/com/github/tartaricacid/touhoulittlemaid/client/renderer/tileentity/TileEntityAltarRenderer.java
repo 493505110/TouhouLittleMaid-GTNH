@@ -55,7 +55,7 @@ public class TileEntityAltarRenderer extends TileEntitySpecialRenderer {
             GL11.glEnable(GL11.GL_ALPHA_TEST);
             GL11.glAlphaFunc(GL11.GL_GREATER, 0.1F);
             GL11.glDisable(GL11.GL_CULL_FACE);
-            StaticGeoModelRenderer.render(model, StaticGeoModelLoader.texture(MODEL));
+            StaticGeoModelRenderer.renderBedrock(model, StaticGeoModelLoader.texture(MODEL));
             GL11.glEnable(GL11.GL_CULL_FACE);
             GL11.glEnable(GL11.GL_LIGHTING);
         } finally {

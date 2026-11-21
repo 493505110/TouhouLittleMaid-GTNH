@@ -1,5 +1,6 @@
 package com.github.tartaricacid.touhoulittlemaid.client.renderer.entity;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.entity.Render;
 import net.minecraft.entity.Entity;
 import net.minecraft.util.ResourceLocation;
@@ -14,8 +15,7 @@ import com.github.tartaricacid.touhoulittlemaid.geckolib4.geo.render.built.GeoMo
 
 /**
  * PORT: upstream {@code EntityFairyRenderer}. Draws the static bedrock fairy
- * model; upstream animates wings and arms through GeckoLib, which is not
- * hooked up for this entity yet.
+ * model with wing and arm rotations applied during the bone walk.
  */
 public class RenderEntityFairy extends Render {
 
@@ -45,7 +45,7 @@ public class RenderEntityFairy extends Render {
         ResourceLocation texture = TEXTURES[fairy.getFairyType() % TEXTURES.length];
         float scale = (fairy.isBabyFairy() ? 0.75F : 1.0F) * 0.65F;
 
-        boolean lighting = GL11.glIsEnabled(GL11.GL_LIGHTING);
+        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_COLOR_BUFFER_BIT);
         GL11.glPushMatrix();
         try {
             GL11.glTranslated(x, y, z);
@@ -55,12 +55,21 @@ public class RenderEntityFairy extends Render {
             GL11.glDisable(GL11.GL_LIGHTING);
             GL11.glEnable(GL11.GL_ALPHA_TEST);
             GL11.glAlphaFunc(GL11.GL_GREATER, 0.1F);
-            StaticGeoModelRenderer.render(model, texture);
+            Minecraft.getMinecraft()
+                .getTextureManager()
+                .bindTexture(texture);
+            float phase = (fairy.ticksExisted + partialTicks) * 0.8F;
+            StaticGeoModelRenderer.renderBound(model, java.util.Collections.emptySet(), bone -> {
+                if ("wingLeft".equals(bone.name()) || "wingRight".equals(bone.name())) {
+                    float side = "wingLeft".equals(bone.name()) ? 1 : -1;
+                    GL11.glRotatef((float) Math.sin(phase) * 30 * side, 0, 1, 0);
+                } else if ("armLeft".equals(bone.name()) || "armRight".equals(bone.name())) {
+                    GL11.glRotatef((float) Math.sin(phase * 0.25F) * 8, 1, 0, 0);
+                }
+            });
         } finally {
-            if (lighting) {
-                GL11.glEnable(GL11.GL_LIGHTING);
-            }
             GL11.glPopMatrix();
+            GL11.glPopAttrib();
         }
     }
 

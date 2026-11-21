@@ -3,6 +3,8 @@ package com.github.tartaricacid.touhoulittlemaid.item;
 import java.util.List;
 
 import net.minecraft.block.Block;
+import net.minecraft.entity.SharedMonsterAttributes;
+import net.minecraft.entity.ai.attributes.AttributeModifier;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemBlock;
 import net.minecraft.item.ItemStack;
@@ -13,8 +15,8 @@ import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityMaidBeacon;
 
 /**
  * PORT: upstream {@code ItemMaidBeacon}. The 1.20 item stores the beacon's
- * metadata; the port keeps the stored power in a top-level {@code StoragePower}
- * tag (the potion selection is not persisted).
+ * settings; the port keeps power, selected potion and overflow handling in
+ * top-level item NBT tags.
  */
 public class ItemMaidBeacon extends ItemBlock {
 
@@ -25,11 +27,40 @@ public class ItemMaidBeacon extends ItemBlock {
         setMaxStackSize(1);
     }
 
+    @Override
+    public com.google.common.collect.Multimap<String, AttributeModifier> getItemAttributeModifiers() {
+        com.google.common.collect.Multimap<String, AttributeModifier> modifiers = super.getItemAttributeModifiers();
+        modifiers.put(
+            SharedMonsterAttributes.attackDamage.getAttributeUnlocalizedName(),
+            new AttributeModifier(field_111210_e, "Tool modifier", 3.0D, 0));
+        return modifiers;
+    }
+
     public static void setStoragePower(ItemStack stack, float storagePower) {
         if (stack.stackTagCompound == null) {
             stack.stackTagCompound = new NBTTagCompound();
         }
         stack.stackTagCompound.setFloat(STORAGE_POWER_TAG, storagePower);
+    }
+
+    public static void saveSettings(ItemStack stack, TileEntityMaidBeacon beacon) {
+        setStoragePower(stack, beacon.getStoragePower());
+        stack.getTagCompound()
+            .setInteger(TileEntityMaidBeacon.POTION_INDEX_TAG, beacon.getPotionIndex());
+        stack.getTagCompound()
+            .setBoolean(TileEntityMaidBeacon.OVERFLOW_DELETE_TAG, beacon.isOverflowDelete());
+    }
+
+    public static void loadSettings(ItemStack stack, TileEntityMaidBeacon beacon) {
+        beacon.setStoragePower(getStoragePower(stack));
+        if (stack.hasTagCompound()) {
+            NBTTagCompound tag = stack.getTagCompound();
+            beacon.setPotionIndex(
+                tag.hasKey(TileEntityMaidBeacon.POTION_INDEX_TAG)
+                    ? tag.getInteger(TileEntityMaidBeacon.POTION_INDEX_TAG)
+                    : -1);
+            beacon.setOverflowDelete(tag.getBoolean(TileEntityMaidBeacon.OVERFLOW_DELETE_TAG));
+        }
     }
 
     public static float getStoragePower(ItemStack stack) {

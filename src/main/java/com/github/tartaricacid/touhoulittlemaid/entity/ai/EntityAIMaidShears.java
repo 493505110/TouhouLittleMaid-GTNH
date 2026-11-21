@@ -44,7 +44,8 @@ public class EntityAIMaidShears extends EntityAIBase {
 
     @Override
     public boolean continueExecuting() {
-        return this.target != null && this.target.isEntityAlive()
+        return this.target != null && this.maid.isWithinHome(this.target)
+            && this.target.isEntityAlive()
             && !this.target.getSheared()
             && this.maid.getDistanceSqToEntity(this.target) <= 24.0D * 24.0D;
     }
@@ -94,7 +95,7 @@ public class EntityAIMaidShears extends EntityAIBase {
         EntitySheep best = null;
         double bestDistanceSq = Double.MAX_VALUE;
         for (EntitySheep candidate : sheep) {
-            if (candidate.isDead || candidate.getSheared()) {
+            if (candidate.isDead || candidate.getSheared() || !this.maid.isWithinHome(candidate)) {
                 continue;
             }
             double distanceSq = this.maid.getDistanceSqToEntity(candidate);

@@ -11,8 +11,7 @@ import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 
 /**
  * PORT: upstream {@code ItemChairShow}. The item only toggles chair hit-box
- * rendering on the client; the chair entity itself is not ported yet, so only
- * the item and its tooltip exist.
+ * rendering on the client through RenderEntityChair while held.
  */
 public class ItemChairShow extends Item {
 

@@ -10,8 +10,8 @@ import net.minecraft.tileentity.TileEntity;
 
 /**
  * PORT: upstream {@code TileEntityModelSwitcher.java}. Upstream keeps a list
- * of model/name/facing presets edited through a GUI; the 1.7.10 port stores
- * only the bound maid and a skin index, and cycles through the built-in skins.
+ * of model/name/facing presets edited through a GUI. The port uses NBT
+ * and S35 tile updates for presets, binding and selection.
  */
 public class TileEntityModelSwitcher extends TileEntity {
 
@@ -22,6 +22,144 @@ public class TileEntityModelSwitcher extends TileEntity {
     private String uuid;
     private int index;
     private boolean powered;
+    private String owner = "";
+    private final java.util.List<Preset> presets = new java.util.ArrayList<>();
+
+    public java.util.List<Preset> getPresets() {
+        return java.util.Collections.unmodifiableList(presets);
+    }
+
+    public void setOwner(String owner) {
+        this.owner = owner;
+        refresh();
+    }
+
+    public boolean canEdit(net.minecraft.entity.player.EntityPlayer player) {
+        if (!owner.isEmpty()) {
+            return owner.equals(
+                player.getUniqueID()
+                    .toString());
+        }
+        var maid = findMaid();
+        return maid == null ? getUuid() == null : maid.isOwnedBy(player);
+    }
+
+    public com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid findMaid() {
+        if (worldObj == null || getUuid() == null) {
+            return null;
+        }
+        for (Object candidate : worldObj.loadedEntityList) {
+            if (candidate instanceof com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid maid
+                && maid.isEntityAlive()
+                && maid.getUniqueID()
+                    .equals(getUuid())
+                && (owner.isEmpty() || owner.equals(maid.func_152113_b()))) {
+                return maid;
+            }
+        }
+        return null;
+    }
+
+    public void savePreset(int slot, Preset preset) {
+        if (!preset.valid() || slot < 0 || slot > presets.size() || slot >= 16) {
+            return;
+        }
+        if (slot == presets.size()) {
+            presets.add(preset);
+        } else {
+            presets.set(slot, preset);
+        }
+        setIndex(slot);
+    }
+
+    public void capturePreset() {
+        var maid = findMaid();
+        if (maid != null) {
+            savePreset(
+                presets.size(),
+                new Preset(
+                    maid.getSkinId(),
+                    maid.hasCustomNameTag() ? maid.getCustomNameTag() : "",
+                    net.minecraft.util.MathHelper.floor_double(maid.rotationYaw / 90 + 0.5D) & 3));
+        }
+    }
+
+    public void removePreset() {
+        if (index >= 0 && index < presets.size()) {
+            presets.remove(index);
+            setIndex(Math.max(0, Math.min(index, presets.size() - 1)));
+        }
+    }
+
+    public void applyPreset(boolean next) {
+        var maid = findMaid();
+        if (maid == null) {
+            return;
+        }
+        if (presets.isEmpty()) {
+            java.util.List<String> skins = com.github.tartaricacid.touhoulittlemaid.model.MaidSkins.getAll();
+            int current = skins.indexOf(maid.getSkinId());
+            maid.setSkinId(skins.get((current + 1) % skins.size()));
+            return;
+        }
+        if (next) {
+            index = (index + 1) % presets.size();
+        }
+        Preset preset = presets.get(Math.floorMod(index, presets.size()));
+        maid.setSkinId(preset.model());
+        maid.setCustomNameTag(preset.name());
+        maid.rotationYaw = preset.facing() * 90.0F;
+        maid.rotationYawHead = maid.rotationYaw;
+        maid.renderYawOffset = maid.rotationYaw;
+        maid.setPositionAndUpdate(maid.posX, maid.posY, maid.posZ);
+        refresh();
+    }
+
+    public void writeSettings(NBTTagCompound compound) {
+        if (uuid != null) {
+            compound.setString(ENTITY_UUID, uuid);
+        }
+        compound.setString("Owner", owner);
+        compound.setInteger(LIST_INDEX, index);
+        net.minecraft.nbt.NBTTagList list = new net.minecraft.nbt.NBTTagList();
+        for (Preset preset : presets) {
+            NBTTagCompound tag = new NBTTagCompound();
+            tag.setString("Model", preset.model());
+            tag.setString("Name", preset.name());
+            tag.setInteger("Facing", preset.facing());
+            list.appendTag(tag);
+        }
+        compound.setTag("info_list", list);
+    }
+
+    public void readSettings(NBTTagCompound compound) {
+        uuid = compound.getString(ENTITY_UUID);
+        owner = compound.getString("Owner");
+        index = compound.getInteger(LIST_INDEX);
+        presets.clear();
+        net.minecraft.nbt.NBTTagList list = compound.getTagList("info_list", 10);
+        for (int i = 0; i < list.tagCount() && i < 16; i++) {
+            NBTTagCompound tag = list.getCompoundTagAt(i);
+            Preset preset = new Preset(tag.getString("Model"), tag.getString("Name"), tag.getInteger("Facing"));
+            if (preset.valid()) {
+                presets.add(preset);
+            }
+        }
+        index = Math.max(0, Math.min(index, Math.max(0, presets.size() - 1)));
+    }
+
+    public record Preset(String model, String name, int facing) {
+
+        public boolean valid() {
+            return model != null && model.length() <= 128
+                && model.matches("[a-z0-9_.-]+(:[a-z0-9_./-]+)?")
+                && name != null
+                && name.length() <= 64
+                && !name.matches("(?s).*[\\p{Cntrl}\\u00a7].*")
+                && facing >= 0
+                && facing < 4;
+        }
+    }
 
     public UUID getUuid() {
         if (this.uuid == null || this.uuid.isEmpty()) {
@@ -54,6 +192,7 @@ public class TileEntityModelSwitcher extends TileEntity {
 
     public void setPowered(boolean powered) {
         this.powered = powered;
+        markDirty();
     }
 
     public void refresh() {
@@ -66,18 +205,14 @@ public class TileEntityModelSwitcher extends TileEntity {
     @Override
     public void writeToNBT(NBTTagCompound compound) {
         super.writeToNBT(compound);
-        if (this.uuid != null) {
-            compound.setString(ENTITY_UUID, this.uuid);
-        }
-        compound.setInteger(LIST_INDEX, this.index);
+        writeSettings(compound);
         compound.setBoolean(POWERED_TAG, this.powered);
     }
 
     @Override
     public void readFromNBT(NBTTagCompound compound) {
         super.readFromNBT(compound);
-        this.uuid = compound.getString(ENTITY_UUID);
-        this.index = compound.getInteger(LIST_INDEX);
+        readSettings(compound);
         this.powered = compound.getBoolean(POWERED_TAG);
     }
 

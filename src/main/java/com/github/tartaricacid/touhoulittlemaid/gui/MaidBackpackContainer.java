@@ -1,0 +1,175 @@
+package com.github.tartaricacid.touhoulittlemaid.gui;
+
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.InventoryPlayer;
+import net.minecraft.inventory.ICrafting;
+import net.minecraft.inventory.IInventory;
+import net.minecraft.inventory.InventoryCraftResult;
+import net.minecraft.inventory.InventoryCrafting;
+import net.minecraft.inventory.Slot;
+import net.minecraft.inventory.SlotCrafting;
+import net.minecraft.inventory.SlotFurnace;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.crafting.CraftingManager;
+import net.minecraft.item.crafting.FurnaceRecipes;
+
+import com.github.tartaricacid.touhoulittlemaid.api.backpack.IMaidBackpack;
+import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackFurnace;
+import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackTank;
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
+
+// PORT: upstream inventory/container/backpack — 1.7.10 shares the maid layout and vanilla slots.
+public class MaidBackpackContainer extends MaidContainer {
+
+    private final String backpackId;
+    private final int storageEnd;
+    private final InventoryCrafting grid;
+    private final IInventory result;
+    private final BackpackFurnace furnace;
+    private int flame;
+    private int cooking;
+
+    public MaidBackpackContainer(InventoryPlayer player, EntityMaid maid, IMaidBackpack backpack) {
+        super(player, maid, false);
+        this.backpackId = backpack.getId();
+        boolean ender = "ender_chest_backpack".equals(backpackId);
+        int size = ender ? player.player.getInventoryEnderChest()
+            .getSizeInventory() : backpack.getAvailableMaxContainerIndex() - MaidInventory.EQUIPMENT_SLOTS;
+        IInventory storage = ender ? player.player.getInventoryEnderChest() : maid.getMaidInventory();
+        int offset = ender ? 0 : MaidInventory.EQUIPMENT_SLOTS;
+        for (int i = 0; i < size; i++) {
+            addSlotToContainer(new MaidSlot(storage, offset + i, 143 + 18 * (i % 6), 57 + 18 * (i / 6)));
+        }
+        storageEnd = inventorySlots.size();
+
+        if ("crafting_table_backpack".equals(backpackId)) {
+            grid = new InventoryCrafting(this, 3, 3);
+            result = new InventoryCraftResult();
+            addSlotToContainer(new SlotCrafting(player.player, grid, result, 0, 229, 119));
+            for (int i = 0; i < 9; i++) {
+                addSlotToContainer(new Slot(grid, i, 152 + 18 * (i % 3), 101 + 18 * (i / 3)));
+            }
+        } else {
+            grid = null;
+            result = null;
+        }
+
+        furnace = "furnace_backpack".equals(backpackId) ? maid.getBackpackFurnace() : null;
+        if (furnace != null) {
+            addSlotToContainer(new MaidSlot(furnace, 0, 161, 101));
+            addSlotToContainer(new MaidSlot(furnace, 1, 161, 142));
+            addSlotToContainer(new SlotFurnace(player.player, furnace, 2, 221, 121));
+        }
+        if ("tank_backpack".equals(backpackId)) {
+            BackpackTank tank = maid.getBackpackTank();
+            addSlotToContainer(new MaidSlot(tank, 0, 161, 101));
+            addSlotToContainer(new MaidSlot(tank, 1, 161, 140));
+        }
+    }
+
+    public String getBackpackId() {
+        return backpackId;
+    }
+
+    @Override
+    public boolean canInteractWith(EntityPlayer player) {
+        return super.canInteractWith(player) && backpackId.equals(maid.getMaidBackpackId());
+    }
+
+    @Override
+    public void onCraftMatrixChanged(IInventory inventory) {
+        if (inventory == grid && result != null) {
+            result.setInventorySlotContents(
+                0,
+                CraftingManager.getInstance()
+                    .findMatchingRecipe(grid, maid.worldObj));
+        }
+    }
+
+    @Override
+    public void onContainerClosed(EntityPlayer player) {
+        super.onContainerClosed(player);
+        if (grid != null && !player.worldObj.isRemote) {
+            for (int i = 0; i < grid.getSizeInventory(); i++) {
+                ItemStack item = grid.getStackInSlotOnClosing(i);
+                if (item != null && !player.inventory.addItemStackToInventory(item)) {
+                    player.dropPlayerItemWithRandomChoice(item, false);
+                }
+            }
+        }
+    }
+
+    @Override
+    public boolean func_94530_a(ItemStack item, Slot slot) {
+        return slot.inventory != result && super.func_94530_a(item, slot);
+    }
+
+    @Override
+    public ItemStack transferStackInSlot(EntityPlayer player, int index) {
+        if (!canInteractWith(player)) {
+            return null;
+        }
+        if (index < PLAYER_INVENTORY_SIZE) {
+            Slot slot = inventorySlots.get(index);
+            ItemStack item = slot.getStack();
+            if (item != null && furnace != null) {
+                int target = FurnaceRecipes.smelting()
+                    .getSmeltingResult(item) != null ? storageEnd : storageEnd + 1;
+                ItemStack transferred = moveSlot(player, index, target, target + 1, false);
+                if (transferred != null) {
+                    return transferred;
+                }
+            }
+            return moveSlot(player, index, PLAYER_INVENTORY_SIZE, storageEnd, false);
+        }
+        return moveSlot(player, index, 0, PLAYER_INVENTORY_SIZE, true);
+    }
+
+    @Override
+    public void addCraftingToCrafters(ICrafting listener) {
+        super.addCraftingToCrafters(listener);
+        if (furnace != null) {
+            listener.sendProgressBarUpdate(this, 0, flame);
+            listener.sendProgressBarUpdate(this, 1, cooking);
+        }
+    }
+
+    @Override
+    public void detectAndSendChanges() {
+        super.detectAndSendChanges();
+        if (furnace == null || maid.worldObj.isRemote) {
+            return;
+        }
+        int nextFlame = furnace.isBurning() ? 1 + furnace.getBurnTimeRemainingScaled(12) : 0;
+        int nextCooking = furnace.getCookProgressScaled(24);
+        for (Object entry : crafters) {
+            ICrafting listener = (ICrafting) entry;
+            if (flame != nextFlame) {
+                listener.sendProgressBarUpdate(this, 0, nextFlame);
+            }
+            if (cooking != nextCooking) {
+                listener.sendProgressBarUpdate(this, 1, nextCooking);
+            }
+        }
+        flame = nextFlame;
+        cooking = nextCooking;
+    }
+
+    @Override
+    public void updateProgressBar(int id, int value) {
+        if (id == 0) {
+            flame = value;
+        } else if (id == 1) {
+            cooking = value;
+        }
+    }
+
+    public int getFlame() {
+        return flame;
+    }
+
+    public int getCooking() {
+        return cooking;
+    }
+}

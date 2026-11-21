@@ -100,8 +100,8 @@ public class TileEntityMaidBeacon extends TileEntity {
     @Override
     public void readFromNBT(NBTTagCompound compound) {
         super.readFromNBT(compound);
-        this.potionIndex = compound.hasKey(POTION_INDEX_TAG) ? compound.getInteger(POTION_INDEX_TAG) : -1;
-        this.storagePower = compound.hasKey(STORAGE_POWER_TAG) ? compound.getFloat(STORAGE_POWER_TAG) : 0.0F;
+        setPotionIndex(compound.hasKey(POTION_INDEX_TAG) ? compound.getInteger(POTION_INDEX_TAG) : -1);
+        setStoragePower(compound.getFloat(STORAGE_POWER_TAG));
         this.overflowDelete = compound.getBoolean(OVERFLOW_DELETE_TAG);
     }
 
@@ -110,7 +110,7 @@ public class TileEntityMaidBeacon extends TileEntity {
     }
 
     public void setPotionIndex(int potionIndex) {
-        this.potionIndex = potionIndex;
+        this.potionIndex = Math.max(-1, Math.min(4, potionIndex));
         markDirty();
     }
 
@@ -119,7 +119,7 @@ public class TileEntityMaidBeacon extends TileEntity {
     }
 
     public void setStoragePower(float storagePower) {
-        this.storagePower = Math.max(0.0F, Math.min(storagePower, MAX_STORAGE));
+        this.storagePower = Float.isFinite(storagePower) ? Math.max(0.0F, Math.min(storagePower, MAX_STORAGE)) : 0.0F;
         markDirty();
     }
 

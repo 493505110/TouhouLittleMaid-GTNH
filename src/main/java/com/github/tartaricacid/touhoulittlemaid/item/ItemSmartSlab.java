@@ -10,6 +10,7 @@ import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 
+import com.github.tartaricacid.touhoulittlemaid.capability.MaidNumCapability;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.util.PlaceHelper;
 
@@ -19,9 +20,8 @@ import com.github.tartaricacid.touhoulittlemaid.util.PlaceHelper;
  * and {@code HAS_MAID} releases a stored maid.
  *
  * <p>
- * Upstream also locks {@code INIT} slabs to the player UUID that the altar
- * handed them to. The 1.7.10 port has no altar yet, so an {@code INIT} slab
- * can be used by anyone until the shrine slice lands.
+ * The altar locks INIT slabs to the crafting player UUID. Stored maids
+ * keep their owner, and failed restoration preserves the slab.
  * </p>
  */
 public class ItemSmartSlab extends AbstractStoreMaidItem {
@@ -88,10 +88,16 @@ public class ItemSmartSlab extends AbstractStoreMaidItem {
                 return false;
             }
             if (!world.isRemote) {
+                if (!MaidNumCapability.checkLimit(player)) {
+                    return false;
+                }
                 EntityMaid maid = new EntityMaid(world);
                 maid.setMaidOwner(player);
                 maid.setPosition(x + 0.5, y + 1, z + 0.5);
-                world.spawnEntityInWorld(maid);
+                if (!addMaidToWorld(maid)) {
+                    return false;
+                }
+                MaidNumCapability.recordAcquisition(player);
                 spawnEffects(world, x, y, z);
                 replaceWithEmpty(player);
             }
@@ -110,7 +116,9 @@ public class ItemSmartSlab extends AbstractStoreMaidItem {
                 return false;
             }
             if (!world.isRemote) {
-                spawnMaid(world, data, x + 0.5, y + 1, z + 0.5);
+                if (spawnMaid(world, data, x + 0.5, y + 1, z + 0.5) == null) {
+                    return false;
+                }
                 spawnEffects(world, x, y, z);
                 replaceWithEmpty(player);
             }

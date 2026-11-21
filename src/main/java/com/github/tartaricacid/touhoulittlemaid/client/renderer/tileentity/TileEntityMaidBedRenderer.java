@@ -44,7 +44,7 @@ public class TileEntityMaidBedRenderer extends TileEntitySpecialRenderer {
         GL11.glEnable(GL11.GL_ALPHA_TEST);
         GL11.glAlphaFunc(GL11.GL_GREATER, 0.1F);
         GL11.glDisable(GL11.GL_CULL_FACE);
-        StaticGeoModelRenderer.render(model, StaticGeoModelLoader.texture("maid_bed/" + name));
+        StaticGeoModelRenderer.renderBedrock(model, StaticGeoModelLoader.texture("maid_bed/" + name));
         GL11.glEnable(GL11.GL_CULL_FACE);
         GL11.glEnable(GL11.GL_LIGHTING);
         GL11.glPopMatrix();

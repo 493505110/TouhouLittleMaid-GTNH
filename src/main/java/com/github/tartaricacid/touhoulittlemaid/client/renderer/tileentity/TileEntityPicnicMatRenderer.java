@@ -73,7 +73,7 @@ public class TileEntityPicnicMatRenderer extends TileEntitySpecialRenderer {
             }
             GL11.glEnable(GL11.GL_TEXTURE_2D);
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-            StaticGeoModelRenderer.render(model, StaticGeoModelLoader.texture(MODEL), hidden);
+            StaticGeoModelRenderer.renderBedrock(model, StaticGeoModelLoader.texture(MODEL), hidden);
 
             GL11.glEnable(GL11.GL_CULL_FACE);
             GL11.glEnable(GL11.GL_LIGHTING);

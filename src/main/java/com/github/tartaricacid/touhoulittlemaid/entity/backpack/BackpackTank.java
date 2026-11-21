@@ -1,0 +1,162 @@
+package com.github.tartaricacid.touhoulittlemaid.entity.backpack;
+
+import java.util.function.Consumer;
+
+import net.minecraft.inventory.InventoryBasic;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraftforge.fluids.FluidContainerRegistry;
+import net.minecraftforge.fluids.FluidStack;
+import net.minecraftforge.fluids.FluidTank;
+import net.minecraftforge.fluids.IFluidContainerItem;
+
+// PORT: upstream entity/backpack/data/TankBackpackData — use 1.7.10 fluid containers and registry.
+public class BackpackTank extends InventoryBasic {
+
+    public static final int CAPACITY = 10 * FluidContainerRegistry.BUCKET_VOLUME;
+    private static final String FLUID_TAG = "BackpackFluid";
+
+    private final FluidTank tank = new FluidTank(CAPACITY);
+
+    public BackpackTank() {
+        super("gui.touhou_little_maid.backpack.title", false, 2);
+    }
+
+    public FluidStack getFluid() {
+        return tank.getFluid();
+    }
+
+    @Override
+    public int getInventoryStackLimit() {
+        return 1;
+    }
+
+    @Override
+    public boolean isItemValidForSlot(int slot, ItemStack item) {
+        return item.getItem() instanceof IFluidContainerItem
+            || (slot == 0 ? FluidContainerRegistry.isFilledContainer(item)
+                : FluidContainerRegistry.isEmptyContainer(item));
+    }
+
+    public void tick() {
+        transferFromContainer();
+        transferToContainer();
+    }
+
+    private void transferFromContainer() {
+        ItemStack item = getStackInSlot(0);
+        if (item == null || item.stackSize != 1) {
+            return;
+        }
+        if (item.getItem() instanceof IFluidContainerItem container) {
+            ItemStack converted = item.copy();
+            FluidStack available = container.getFluid(converted);
+            int space = tank.fill(available, false);
+            if (space <= 0) {
+                return;
+            }
+            FluidStack drained = container.drain(converted, space, true);
+            if (drained != null && drained.amount > 0 && tank.fill(drained, false) == drained.amount) {
+                tank.fill(drained, true);
+                setInventorySlotContents(0, converted);
+            }
+            return;
+        }
+        FluidStack fluid = FluidContainerRegistry.getFluidForFilledItem(item);
+        if (fluid != null && fluid.amount > 0 && tank.fill(fluid, false) == fluid.amount) {
+            ItemStack converted = FluidContainerRegistry.drainFluidContainer(item);
+            tank.fill(fluid, true);
+            setInventorySlotContents(0, converted);
+        }
+    }
+
+    private void transferToContainer() {
+        ItemStack item = getStackInSlot(1);
+        FluidStack available = tank.getFluid();
+        if (item == null || item.stackSize != 1 || available == null) {
+            return;
+        }
+        if (item.getItem() instanceof IFluidContainerItem container) {
+            ItemStack converted = item.copy();
+            int amount = container.fill(converted, available.copy(), true);
+            if (amount > 0 && amount <= available.amount) {
+                tank.drain(amount, true);
+                setInventorySlotContents(1, converted);
+            }
+            return;
+        }
+        ItemStack filled = FluidContainerRegistry.fillFluidContainer(available, item);
+        if (filled != null) {
+            FluidStack fluid = FluidContainerRegistry.getFluidForFilledItem(filled);
+            if (fluid != null && fluid.amount > 0 && fluid.amount <= available.amount) {
+                tank.drain(fluid.amount, true);
+                setInventorySlotContents(1, filled);
+            }
+        }
+    }
+
+    public void drainItems(Consumer<ItemStack> consumer) {
+        for (int i = 0; i < getSizeInventory(); i++) {
+            ItemStack item = getStackInSlotOnClosing(i);
+            if (item != null) {
+                consumer.accept(item);
+            }
+        }
+    }
+
+    private void setFluid(FluidStack fluid) {
+        if (fluid != null && fluid.amount > 0) {
+            fluid.amount = Math.min(fluid.amount, CAPACITY);
+            tank.setFluid(fluid);
+        } else {
+            tank.setFluid(null);
+        }
+    }
+
+    public void clearFluid() {
+        setFluid(null);
+    }
+
+    public void readFromItem(ItemStack item) {
+        setFluid(getStoredFluid(item));
+    }
+
+    public void writeToItem(ItemStack item) {
+        if (getFluid() != null) {
+            NBTTagCompound tag = new NBTTagCompound();
+            writeFluid(tag);
+            item.setTagCompound(tag);
+        }
+    }
+
+    public static FluidStack getStoredFluid(ItemStack item) {
+        return item.hasTagCompound() ? readFluid(item.getTagCompound()) : null;
+    }
+
+    private static FluidStack readFluid(NBTTagCompound tag) {
+        return tag.hasKey(FLUID_TAG, 10) ? FluidStack.loadFluidStackFromNBT(tag.getCompoundTag(FLUID_TAG)) : null;
+    }
+
+    private void writeFluid(NBTTagCompound tag) {
+        if (getFluid() != null) {
+            tag.setTag(FLUID_TAG, getFluid().writeToNBT(new NBTTagCompound()));
+        }
+    }
+
+    public void write(NBTTagCompound tag) {
+        writeFluid(tag);
+        for (int i = 0; i < getSizeInventory(); i++) {
+            ItemStack item = getStackInSlot(i);
+            if (item != null) {
+                tag.setTag("Slot" + i, item.writeToNBT(new NBTTagCompound()));
+            }
+        }
+    }
+
+    public void read(NBTTagCompound tag) {
+        setFluid(readFluid(tag));
+        for (int i = 0; i < getSizeInventory(); i++) {
+            setInventorySlotContents(i, ItemStack.loadItemStackFromNBT(tag.getCompoundTag("Slot" + i)));
+        }
+    }
+}

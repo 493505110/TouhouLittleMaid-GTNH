@@ -30,6 +30,7 @@ public class GuiWirelessIO extends GuiContainer {
     private final WirelessIOContainer container;
     private boolean maidToChest;
     private boolean blacklist;
+    private boolean configuringSlots;
 
     public GuiWirelessIO(InventoryPlayer playerInventory, ItemStack wirelessIO, int handSlot) {
         super(new WirelessIOContainer(playerInventory, wirelessIO, handSlot));
@@ -47,10 +48,84 @@ public class GuiWirelessIO extends GuiContainer {
         this.buttonList.clear();
         this.buttonList.add(new GuiButton(BUTTON_IO_MODE, this.guiLeft + 23, this.guiTop + 34, 18, 18, "IO"));
         this.buttonList.add(new GuiButton(BUTTON_FILTER_MODE, this.guiLeft + 136, this.guiTop + 26, 18, 18, "F"));
+        this.buttonList.add(new GuiButton(2, this.guiLeft + 136, this.guiTop + 50, 30, 18, "S"));
+        for (int i = 0; i < 27; i++) {
+            this.buttonList.add(new GuiButton(100 + i, guiLeft + 8 + i % 9 * 18, guiTop + 24 + i / 9 * 20, 18, 18, ""));
+        }
+        updateSlotButtons();
+    }
+
+    private void updateSlotButtons() {
+        for (Object value : buttonList) {
+            GuiButton button = (GuiButton) value;
+            button.visible = button.id == 2 || (button.id >= 100) == configuringSlots;
+            if (button.id == 2) {
+                button.xPosition = guiLeft + (configuringSlots ? 8 : 136);
+                button.yPosition = guiTop + (configuringSlots ? 106 : 50);
+                button.width = configuringSlots ? 160 : 30;
+                button.displayString = StatCollector
+                    .translateToLocal(configuringSlots ? "gui.done" : "gui.touhou_little_maid.wireless_io.slots");
+            } else if (button.id >= 100) {
+                boolean disabled = ItemWirelessIO.isSlotDisabled(container.getWirelessIO(), button.id - 100);
+                button.displayString = (disabled ? "\u00a7c" : "\u00a7a") + (button.id - 99);
+            }
+        }
+    }
+
+    @Override
+    public void drawScreen(int mouseX, int mouseY, float partialTicks) {
+        if (!configuringSlots) {
+            super.drawScreen(mouseX, mouseY, partialTicks);
+            return;
+        }
+        drawDefaultBackground();
+        drawRect(guiLeft, guiTop, guiLeft + xSize, guiTop + ySize, 0xFF303038);
+        fontRendererObj.drawString(
+            StatCollector.translateToLocal("gui.touhou_little_maid.wireless_io.slots"),
+            guiLeft + 8,
+            guiTop + 8,
+            0xFFFFFF);
+        fontRendererObj.drawSplitString(
+            StatCollector.translateToLocal("gui.touhou_little_maid.wireless_io.slot_help"),
+            guiLeft + 8,
+            guiTop + 86,
+            160,
+            0xFFFFFF);
+        for (Object value : buttonList) {
+            ((GuiButton) value).drawButton(mc, mouseX, mouseY);
+        }
+    }
+
+    @Override
+    protected void mouseClicked(int mouseX, int mouseY, int button) {
+        if (!configuringSlots) {
+            super.mouseClicked(mouseX, mouseY, button);
+            return;
+        }
+        if (button == 0) {
+            for (Object value : buttonList) {
+                GuiButton target = (GuiButton) value;
+                if (target.mousePressed(mc, mouseX, mouseY)) {
+                    actionPerformed(target);
+                    return;
+                }
+            }
+        }
     }
 
     @Override
     protected void actionPerformed(GuiButton button) {
+        if (button.id == 2) {
+            configuringSlots = !configuringSlots;
+            updateSlotButtons();
+            return;
+        }
+        if (button.id >= 100 && button.id < 127) {
+            ItemWirelessIO.toggleSlot(container.getWirelessIO(), button.id - 100);
+            mc.playerController.sendEnchantPacket(inventorySlots.windowId, button.id);
+            updateSlotButtons();
+            return;
+        }
         if (button.id == BUTTON_IO_MODE) {
             this.maidToChest = !this.maidToChest;
         } else if (button.id == BUTTON_FILTER_MODE) {

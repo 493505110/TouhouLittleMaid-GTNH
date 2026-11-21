@@ -47,6 +47,9 @@ public class ItemPhoto extends AbstractStoreMaidItem {
         if (!world.isRemote) {
             NBTTagCompound data = getMaidData(stack);
             EntityMaid maid = spawnMaid(world, data, x + 0.5, y + 1, z + 0.5);
+            if (maid == null) {
+                return false;
+            }
             for (int i = 0; i < 12; i++) {
                 world.spawnParticle(
                     "explode",

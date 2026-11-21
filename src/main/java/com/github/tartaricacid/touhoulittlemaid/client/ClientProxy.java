@@ -1,11 +1,17 @@
 package com.github.tartaricacid.touhoulittlemaid.client;
 
+import net.minecraft.client.Minecraft;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
 import net.minecraftforge.client.MinecraftForgeClient;
 
+import com.github.tartaricacid.touhoulittlemaid.block.BlockScarecrow;
 import com.github.tartaricacid.touhoulittlemaid.block.ModBlocks;
 import com.github.tartaricacid.touhoulittlemaid.client.model.geo.MaidAssetLoader;
 import com.github.tartaricacid.touhoulittlemaid.client.model.geo.MaidGeoModel;
+import com.github.tartaricacid.touhoulittlemaid.client.renderer.block.ScarecrowRenderer;
+import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.RenderDanmaku;
+import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.RenderEntityBox;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.RenderEntityBroom;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.RenderEntityChair;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.RenderEntityFairy;
@@ -28,6 +34,7 @@ import com.github.tartaricacid.touhoulittlemaid.client.renderer.tileentity.TileE
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.tileentity.TileEntityStatueRenderer;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.tileentity.TileEntityWChessRenderer;
 import com.github.tartaricacid.touhoulittlemaid.client.resource.MaidModelPacks;
+import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityBox;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityBroom;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityChair;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityPowerPoint;
@@ -35,7 +42,10 @@ import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityTombstone;
 import com.github.tartaricacid.touhoulittlemaid.entity.monster.EntityFairy;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
+import com.github.tartaricacid.touhoulittlemaid.entity.projectile.EntityDanmaku;
 import com.github.tartaricacid.touhoulittlemaid.entity.projectile.EntityThrowPowerPoint;
+import com.github.tartaricacid.touhoulittlemaid.network.MaidEquipmentMessage;
 import com.github.tartaricacid.touhoulittlemaid.proxy.CommonProxy;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityAltar;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityBookshelf;
@@ -62,8 +72,37 @@ import cpw.mods.fml.common.event.FMLInitializationEvent;
 public class ClientProxy extends CommonProxy {
 
     @Override
+    public void showAltarRecipe(String id) {
+        if (cpw.mods.fml.common.Loader.isModLoaded("NotEnoughItems")) {
+            com.github.tartaricacid.touhoulittlemaid.compat.nei.NEIAltarAccess.open(id);
+        }
+    }
+
+    @Override
+    public void showFoxScroll(com.github.tartaricacid.touhoulittlemaid.network.FoxScrollListMessage message) {
+        Minecraft.getMinecraft()
+            .func_152344_a(
+                () -> Minecraft.getMinecraft()
+                    .displayGuiScreen(new com.github.tartaricacid.touhoulittlemaid.client.gui.GuiFoxScroll(message)));
+    }
+
+    @Override
+    public void applyMaidEquipment(MaidEquipmentMessage message) {
+        EntityPlayer player = Minecraft.getMinecraft().thePlayer;
+        if (player != null && player.worldObj != null
+            && player.worldObj.getEntityByID(message.entityId) instanceof EntityMaid maid) {
+            MaidInventory inventory = maid.getMaidInventory();
+            for (int slot = 0; slot < MaidInventory.EQUIPMENT_SLOTS; slot++) {
+                inventory.setInventorySlotContents(slot, message.stacks[slot]);
+            }
+        }
+    }
+
+    @Override
     public void init(FMLInitializationEvent event) {
         super.init(event);
+        BlockScarecrow.renderId = RenderingRegistry.getNextAvailableRenderId();
+        RenderingRegistry.registerBlockHandler(new ScarecrowRenderer());
         MaidAssetLoader.load(MaidGeoModel.MODEL, MaidGeoModel.ANIMATION);
         // PORT: upstream CustomPackLoader#reloadPacks; scans tlm_custom_pack
         // for Gecko model packs. Built-in skins stay available either way.
@@ -72,6 +111,8 @@ public class ClientProxy extends CommonProxy {
         RenderingRegistry.registerEntityRenderingHandler(EntitySit.class, new RenderEntitySit());
         RenderingRegistry.registerEntityRenderingHandler(EntityChair.class, new RenderEntityChair());
         RenderingRegistry.registerEntityRenderingHandler(EntityBroom.class, new RenderEntityBroom());
+        RenderingRegistry.registerEntityRenderingHandler(EntityBox.class, new RenderEntityBox());
+        RenderingRegistry.registerEntityRenderingHandler(EntityDanmaku.class, new RenderDanmaku());
         RenderingRegistry.registerEntityRenderingHandler(EntityFairy.class, new RenderEntityFairy());
         RenderingRegistry.registerEntityRenderingHandler(EntityTombstone.class, new RenderEntityTombstone());
         RenderingRegistry.registerEntityRenderingHandler(EntityPowerPoint.class, new RenderEntityPowerPoint());
@@ -92,22 +133,20 @@ public class ClientProxy extends CommonProxy {
         ClientRegistry.bindTileEntitySpecialRenderer(TileEntityShrine.class, new TileEntityShrineRenderer());
         ClientRegistry.bindTileEntitySpecialRenderer(TileEntityAltar.class, new TileEntityAltarRenderer());
 
-        registerBlockItemIcon(ModBlocks.KEYBOARD, "keyboard");
-        registerBlockItemIcon(ModBlocks.BOOKSHELF, "bookshelf");
-        registerBlockItemIcon(ModBlocks.COMPUTER, "computer");
-        registerBlockItemIcon(ModBlocks.GOMOKU, "gomoku");
-        registerBlockItemIcon(ModBlocks.CCHESS, "cchess");
-        registerBlockItemIcon(ModBlocks.WCHESS, "wchess");
-        registerBlockItemIcon(ModBlocks.SNACK_CABINET, "snack_cabinet");
-        registerBlockItemIcon(ModBlocks.MAID_BED, "maid_bed");
-        registerBlockItemIcon(ModBlocks.MAID_BEACON, "maid_beacon");
-        registerBlockItemIcon(ModBlocks.SCARECROW, "scarecrow");
-        registerBlockItemIcon(ModBlocks.PICNIC_MAT, "picnic_basket");
-        // PORT: upstream TileEntityItemStackGarageKitRenderer; the garage kit
-        // has no 2D icon, so the item is drawn from the same bedrock models
-        // as the block TESR.
         MinecraftForgeClient
             .registerItemRenderer(Item.getItemFromBlock(ModBlocks.GARAGE_KIT), new GarageKitItemRenderer());
+        registerBlockItemIcon(ModBlocks.SHRINE, "items/shrine");
+        registerBlockItemIcon(ModBlocks.KEYBOARD, "blocks/keyboard");
+        registerBlockItemIcon(ModBlocks.BOOKSHELF, "blocks/bookshelf");
+        registerBlockItemIcon(ModBlocks.COMPUTER, "blocks/computer");
+        registerBlockItemIcon(ModBlocks.GOMOKU, "items/gomoku");
+        registerBlockItemIcon(ModBlocks.CCHESS, "items/cchess");
+        registerBlockItemIcon(ModBlocks.WCHESS, "items/wchess");
+        registerBlockItemIcon(ModBlocks.SNACK_CABINET, "blocks/snack_cabinet");
+        registerBlockItemIcon(ModBlocks.MAID_BED, "blocks/maid_bed");
+        registerBlockItemIcon(ModBlocks.MAID_BEACON, "blocks/maid_beacon");
+        registerBlockItemIcon(ModBlocks.SCARECROW, "blocks/scarecrow");
+        registerBlockItemIcon(ModBlocks.PICNIC_MAT, "items/picnic_basket");
     }
 
     private static void registerBlockItemIcon(net.minecraft.block.Block block, String name) {

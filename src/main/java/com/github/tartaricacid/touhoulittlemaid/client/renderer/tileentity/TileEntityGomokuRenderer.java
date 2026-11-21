@@ -38,7 +38,7 @@ public class TileEntityGomokuRenderer extends TileEntitySpecialRenderer {
         }
 
         GL11.glPushMatrix();
-        GL11.glTranslated(x, y, z);
+        BoardRenderTransform.apply(x, y, z, gomoku.getFacing());
         GL11.glDisable(GL11.GL_LIGHTING);
         GL11.glEnable(GL11.GL_ALPHA_TEST);
         GL11.glAlphaFunc(GL11.GL_GREATER, 0.1F);
@@ -46,31 +46,30 @@ public class TileEntityGomokuRenderer extends TileEntitySpecialRenderer {
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
 
         GL11.glPushMatrix();
-        GL11.glTranslated(0.5D, 1.5D, 0.5D);
-        GL11.glRotatef(180.0F, 0.0F, 0.0F, 1.0F);
-        GL11.glRotatef(180.0F, 0.0F, 1.0F, 0.0F);
+        GL11.glTranslated(0.5D, 0, 0.5D);
         StaticGeoModelRenderer.render(board, StaticGeoModelLoader.texture("gomoku"));
         GL11.glPopMatrix();
 
         if (piece != null) {
-            GL11.glPushMatrix();
-            GL11.glTranslated(0.5D, 1.5D, 0.5D);
-            GL11.glRotatef(180.0F, 0.0F, 0.0F, 1.0F);
-            GL11.glTranslated(0.92D, -0.1D, -1.055D);
             int[][] data = gomoku.getChessData();
-            for (int[] row : data) {
-                for (int j = 0; j < data[0].length; j++) {
-                    GL11.glTranslatef(0.0F, 0.0F, CELL);
-                    int type = row[j];
-                    if (type == Point.BLACK) {
-                        StaticGeoModelRenderer.render(piece, StaticGeoModelLoader.texture("gomoku_black_piece"));
-                    } else if (type == Point.WHITE) {
-                        StaticGeoModelRenderer.render(piece, StaticGeoModelLoader.texture("gomoku_white_piece"));
+            for (int i = 0; i < data.length; i++) {
+                for (int j = 0; j < data[i].length; j++) {
+                    int type = data[i][j];
+                    if (type != Point.BLACK && type != Point.WHITE) {
+                        continue;
+                    }
+                    GL11.glPushMatrix();
+                    try {
+                        GL11.glTranslatef(-0.42F + i * CELL, 0.1F, -0.4234F + j * CELL);
+                        StaticGeoModelRenderer.render(
+                            piece,
+                            StaticGeoModelLoader
+                                .texture(type == Point.BLACK ? "gomoku_black_piece" : "gomoku_white_piece"));
+                    } finally {
+                        GL11.glPopMatrix();
                     }
                 }
-                GL11.glTranslatef(-CELL, 0.0F, -1.974F);
             }
-            GL11.glPopMatrix();
         }
 
         GL11.glEnable(GL11.GL_CULL_FACE);
@@ -80,7 +79,7 @@ public class TileEntityGomokuRenderer extends TileEntitySpecialRenderer {
 
     private void renderPlaceholder(TileEntityGomoku gomoku, double x, double y, double z) {
         GL11.glPushMatrix();
-        GL11.glTranslated(x, y + 0.13D, z);
+        BoardRenderTransform.apply(x, y + 0.13D, z, gomoku.getFacing());
         GL11.glDisable(GL11.GL_LIGHTING);
         GL11.glDisable(GL11.GL_TEXTURE_2D);
         GL11.glEnable(GL11.GL_BLEND);
