@@ -4,12 +4,12 @@ import java.util.List;
 
 import net.minecraft.entity.ai.EntityAIBase;
 import net.minecraft.entity.item.EntityItem;
-import net.minecraft.item.ItemStack;
 
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidActivity;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 
 /**
- * PORT: upstream {@code TaskPickup} (pickup-item task). Walks to nearby
+ * PORT: upstream {@code entity/ai/brain/task/MaidPickupEntitiesTask}. Walks to nearby
  * dropped items and merges them into the maid backpack.
  */
 public class EntityAIMaidPickupItems extends EntityAIBase {
@@ -29,7 +29,7 @@ public class EntityAIMaidPickupItems extends EntityAIBase {
 
     @Override
     public boolean shouldExecute() {
-        if (--this.scanCooldown > 0) {
+        if (!canMove() || --this.scanCooldown > 0) {
             return false;
         }
         this.scanCooldown = 10;
@@ -39,10 +39,20 @@ public class EntityAIMaidPickupItems extends EntityAIBase {
 
     @Override
     public boolean continueExecuting() {
-        return this.target != null && this.maid.isWithinHome(this.target)
-            && !this.target.isDead
-            && this.target.getEntityItem() != null
+        return canMove() && this.maid.canPickupItem(this.target)
+            && this.maid.isWithinHome(this.target)
             && this.maid.getDistanceSqToEntity(this.target) <= MAX_CHASE_DISTANCE_SQ;
+    }
+
+    private boolean canMove() {
+        return this.maid.isTamed() && !this.maid.isSitting()
+            && this.maid.ridingEntity == null
+            && !this.maid.isPanicActive()
+            && this.maid.getBrain()
+                .getActivity() != MaidActivity.PANIC
+            && this.maid.isPickupEnabled()
+            && this.maid.getPickupType()
+                .canPickItem();
     }
 
     @Override
@@ -55,12 +65,7 @@ public class EntityAIMaidPickupItems extends EntityAIBase {
                 .tryMoveToEntityLiving(this.target, EntityMaid.FOLLOW_SPEED);
             return;
         }
-        ItemStack stack = this.target.getEntityItem();
-        ItemStack remaining = this.maid.getMaidInventory()
-            .addItemStackToInventory(stack);
-        if (remaining == null) {
-            this.target.setDead();
-        }
+        this.maid.pickupItem(this.target);
         this.target = null;
     }
 
@@ -77,13 +82,7 @@ public class EntityAIMaidPickupItems extends EntityAIBase {
         EntityItem best = null;
         double bestDistanceSq = Double.MAX_VALUE;
         for (EntityItem item : items) {
-            if (item.isDead || item.getEntityItem() == null
-                || item.delayBeforeCanPickup > 0
-                || !this.maid.isWithinHome(item)) {
-                continue;
-            }
-            if (!this.maid.getMaidInventory()
-                .canInsert(item.getEntityItem())) {
+            if (!this.maid.canPickupItem(item) || !this.maid.isWithinHome(item)) {
                 continue;
             }
             double distanceSq = this.maid.getDistanceSqToEntity(item);

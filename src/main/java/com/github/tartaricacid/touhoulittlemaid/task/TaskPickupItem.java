@@ -6,7 +6,6 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 
 import com.github.tartaricacid.touhoulittlemaid.api.task.IMaidTask;
-import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidPickupItems;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.util.SoundUtil;
 
@@ -35,6 +34,7 @@ public class TaskPickupItem implements IMaidTask {
 
     @Override
     public EntityAIBase createTask(EntityMaid maid) {
-        return new EntityAIMaidPickupItems(maid);
+        // Pickup is a CORE behaviour, also used by idle and other work tasks.
+        return null;
     }
 }

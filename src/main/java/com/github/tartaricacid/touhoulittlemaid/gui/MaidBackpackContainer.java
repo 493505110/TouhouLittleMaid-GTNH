@@ -31,13 +31,14 @@ public class MaidBackpackContainer extends MaidContainer {
     private int cooking;
 
     public MaidBackpackContainer(InventoryPlayer player, EntityMaid maid, IMaidBackpack backpack) {
-        super(player, maid, false);
+        super(player, maid, !"ender_chest_backpack".equals(backpack.getId()));
         this.backpackId = backpack.getId();
         boolean ender = "ender_chest_backpack".equals(backpackId);
         int size = ender ? player.player.getInventoryEnderChest()
-            .getSizeInventory() : backpack.getAvailableMaxContainerIndex() - MaidInventory.EQUIPMENT_SLOTS;
+            .getSizeInventory() : backpack.getAvailableMaxContainerIndex() - MaidInventory.EQUIPMENT_SLOTS - 6;
         IInventory storage = ender ? player.player.getInventoryEnderChest() : maid.getMaidInventory();
-        int offset = ender ? 0 : MaidInventory.EQUIPMENT_SLOTS;
+        // The six base storage slots remain in the top row, above the expanded backpack.
+        int offset = ender ? 0 : MaidInventory.EQUIPMENT_SLOTS + 6;
         for (int i = 0; i < size; i++) {
             addSlotToContainer(new MaidSlot(storage, offset + i, 143 + 18 * (i % 6), 57 + 18 * (i / 6)));
         }

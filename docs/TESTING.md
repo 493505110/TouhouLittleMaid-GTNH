@@ -188,3 +188,33 @@ $env:GRADLE_USER_HOME = Join-Path (Get-Location) '_work/altar-gradle-home'
 - 临时冒烟类借用 test 输出，复跑正常 `build` 前需清除本次生成的 `UiSmoke*.class`
   （`build/classes/java/test` 与 `build/tmp/downgradeTestClasses/test`），否则 Gradle 可能将
   它们误认为未发现测试的测试集。本次验证后已清理这些生成文件。
+
+## 9. 2026-11-22 女仆拾取与背包容量回归（P3 / P4）
+
+精简开发客户端使用 Java 25、lwjgl3ify 3.0.42、Angelica 2.2.43。
+临时冒烟类位于 `_work/pickup-smoke/src/PickupSmoke.java`，不提交、不打入发布 jar。
+
+- 真实服务端 world tick：未装背包、默认待机任务、坐下时仍可收取身边物品；
+  WORK / IDLE / REST 下主动寻路拾取，火把任务无可执行工作时回退到拾取。
+- 关闭拾取、选择 ONLY_XP、掉落物拾取延迟未结束、未驯服时不收取；
+  重新开启、切到 ONLY_ITEM 或延迟结束后恢复。
+- 基础 6 格背包仅剩 1 个苹果空位时，10 个苹果掉落物只收取 1 个，地面剩 9 个；
+  多次 tick 仍保持 9 个，再腾出 1 个空位后剩 8 个。磁铁饰品同样检查类型和部分入库余量。
+- 检查全部背包容量、容器储物槽索引唯一且不越界、槽位坐标无重叠；
+  剪刀卸包保留基础 6 格、掉出溢出物品；NBT 往返保留基础容量和内容。
+- 日志 `_work/pickup-smoke/client-verified.log` 包含 12 个 `PICKUP_SMOKE_PASS` 标记。
+  这次验证不代替完整 GTNH 整包或双客户端联机验收。
+- 后端检查完成后，可视截图阶段被开发环境音频线程锁阻塞，未生成截图；
+  本轮容器布局验证限于槽位索引与坐标断言。线程转储保留在
+  `_work/pickup-smoke/thread-dump.txt`，未将音频环境问题混入本次拾取修复。
+
+复跑：
+
+```powershell
+.\gradlew.bat --init-script _work/pickup-smoke/init.gradle runClient --offline --no-problems-report
+```
+
+测试物品生成点应在地板上方至少 0.125 格，避免 `EntityItem` 的 `yOffset` 让碰撞箱
+陷入地板并触发原版脱困位移；磁铁每 60 tick 执行一次，断言前需等待完整周期。
+复跑普通 `build` 前清除 `build/classes/java/test` 和 `build/tmp/downgradeTestClasses/test`
+中的 `PickupSmoke*.class`，避免临时模组被当作没有测试方法的测试集。

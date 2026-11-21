@@ -1,5 +1,7 @@
 package com.github.tartaricacid.touhoulittlemaid.entity.passive;
 
+import java.util.List;
+
 import net.minecraft.block.Block;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityAgeable;
@@ -10,6 +12,7 @@ import net.minecraft.entity.ai.EntityAILookIdle;
 import net.minecraft.entity.ai.EntityAISwimming;
 import net.minecraft.entity.ai.EntityAIWander;
 import net.minecraft.entity.ai.EntityAIWatchClosest;
+import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.passive.EntityTameable;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
@@ -35,6 +38,7 @@ import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidFollowOwner;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidHome;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidPanic;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidPickupItems;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidReturnHome;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidSit;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidActivity;
@@ -523,6 +527,47 @@ public class EntityMaid extends EntityTameable {
 
     public void setPickupEnabled(boolean value) {
         setFlag(FLAG_PICKUP, value);
+    }
+
+    /** PORT: upstream EntityMaid#canPickup, shared by collision, walking and the magnet. */
+    public boolean canPickupItem(EntityItem item) {
+        return isTamed() && isEntityAlive()
+            && isPickupEnabled()
+            && getPickupType().canPickItem()
+            && item != null
+            && !item.isDead
+            && item.delayBeforeCanPickup <= 0
+            && item.getEntityItem() != null
+            && item.getEntityItem().stackSize > 0
+            && this.maidInventory.canInsert(item.getEntityItem());
+    }
+
+    /** PORT: upstream EntityMaid#pickupItem; inventory insertion returns a copy of the remainder. */
+    public boolean pickupItem(EntityItem item) {
+        if (this.worldObj.isRemote || !canPickupItem(item)) {
+            return false;
+        }
+        ItemStack remaining = this.maidInventory.addItemStackToInventory(item.getEntityItem());
+        if (remaining == null) {
+            onItemPickup(item, item.getEntityItem().stackSize);
+            item.setDead();
+        } else {
+            // 1.7.10's collect packet removes the whole client entity, so only send it for a full pickup.
+            item.setEntityItemStack(remaining);
+        }
+        return true;
+    }
+
+    /** PORT: upstream EntityMaid#pushEntities collects nearby items independently of the selected task. */
+    private void pickupNearbyItems() {
+        if (!isTamed() || !isEntityAlive() || !isPickupEnabled() || !getPickupType().canPickItem()) {
+            return;
+        }
+        List<EntityItem> items = this.worldObj
+            .getEntitiesWithinAABB(EntityItem.class, this.boundingBox.expand(0.5D, 0.5D, 0.5D));
+        for (EntityItem item : items) {
+            pickupItem(item);
+        }
     }
 
     public boolean isRideable() {
@@ -1049,6 +1094,7 @@ public class EntityMaid extends EntityTameable {
                 }
             }
             this.brain.tick();
+            pickupNearbyItems();
             syncEquipment();
             WirelessIOHelper.tick(this);
             MaidBaubleHelper.tick(this);
@@ -1156,6 +1202,8 @@ public class EntityMaid extends EntityTameable {
         tasks.addTask(3, new EntityAIMaidFollowOwner(this));
         tasks.addTask(3, new EntityAIMaidHome(this));
         setupTaskAI();
+        // PORT: upstream MaidBrain#registerCoreGoals keeps pickup active in every task/activity.
+        tasks.addTask(5, new EntityAIMaidPickupItems(this));
         tasks.addTask(6, new EntityAIWander(this, 1.0D));
         tasks.addTask(7, new EntityAIWatchClosest(this, EntityPlayer.class, 8.0F));
         tasks.addTask(8, new EntityAILookIdle(this));

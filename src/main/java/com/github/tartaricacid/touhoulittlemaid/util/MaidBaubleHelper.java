@@ -63,14 +63,7 @@ public final class MaidBaubleHelper {
         List<EntityItem> items = maid.worldObj
             .getEntitiesWithinAABB(EntityItem.class, maid.boundingBox.expand(MAGNET_RANGE, MAGNET_RANGE, MAGNET_RANGE));
         for (EntityItem item : items) {
-            if (item.isDead || item.getEntityItem() == null || item.delayBeforeCanPickup > 0) {
-                continue;
-            }
-            ItemStack remaining = maid.getMaidInventory()
-                .addItemStackToInventory(item.getEntityItem());
-            if (remaining == null) {
-                item.setDead();
-            }
+            maid.pickupItem(item);
         }
     }
 
