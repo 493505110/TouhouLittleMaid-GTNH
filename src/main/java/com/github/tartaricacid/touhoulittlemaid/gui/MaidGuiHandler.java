@@ -1,10 +1,21 @@
 package com.github.tartaricacid.touhoulittlemaid.gui;
 
+import net.minecraft.client.gui.inventory.GuiChest;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.inventory.ContainerChest;
+import net.minecraft.item.ItemStack;
+import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 
+import com.github.tartaricacid.touhoulittlemaid.client.gui.GuiChair;
+import com.github.tartaricacid.touhoulittlemaid.client.gui.GuiPicnicBasket;
+import com.github.tartaricacid.touhoulittlemaid.client.gui.GuiWirelessIO;
+import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityChair;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.item.ItemPicnicBasket;
+import com.github.tartaricacid.touhoulittlemaid.item.ItemWirelessIO;
+import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntitySnackCabinet;
 
 import cpw.mods.fml.common.network.IGuiHandler;
 
@@ -18,11 +29,37 @@ public class MaidGuiHandler implements IGuiHandler {
     public static final int MAIN = 0;
     public static final int TASK_CONFIG = 1;
     public static final int MAID_CONFIG = 2;
+    /** Block GUI: the x/y/z arguments are the block coordinates. */
+    public static final int SNACK_CABINET = 3;
+    /** Chair GUI: the x coordinate is the chair entity id. */
+    public static final int CHAIR = 4;
+    /** Picnic basket GUI: the x coordinate is the hotbar slot holding it. */
+    public static final int PICNIC_BASKET = 5;
+    /** Wireless IO GUI: the x coordinate is the hotbar slot holding it. */
+    public static final int WIRELESS_IO = 6;
     /** Kept for older call sites. */
     public static final int MAID_GUI = MAIN;
 
     @Override
     public Object getServerGuiElement(int id, EntityPlayer player, World world, int x, int y, int z) {
+        if (id == SNACK_CABINET) {
+            TileEntity tile = world.getTileEntity(x, y, z);
+            return tile instanceof TileEntitySnackCabinet
+                ? new ContainerChest(player.inventory, (TileEntitySnackCabinet) tile)
+                : null;
+        }
+        if (id == CHAIR) {
+            Entity entity = world.getEntityByID(x);
+            return entity instanceof EntityChair ? new ChairContainer(player.inventory, (EntityChair) entity) : null;
+        }
+        if (id == PICNIC_BASKET) {
+            ItemStack basket = basketAt(player, x);
+            return basket != null ? new PicnicBasketContainer(player.inventory, basket, x) : null;
+        }
+        if (id == WIRELESS_IO) {
+            ItemStack wirelessIO = wirelessAt(player, x);
+            return wirelessIO != null ? new WirelessIOContainer(player.inventory, wirelessIO, x) : null;
+        }
         EntityMaid maid = findMaid(world, x);
         if (maid == null) {
             return null;
@@ -41,6 +78,24 @@ public class MaidGuiHandler implements IGuiHandler {
 
     @Override
     public Object getClientGuiElement(int id, EntityPlayer player, World world, int x, int y, int z) {
+        if (id == SNACK_CABINET) {
+            TileEntity tile = world.getTileEntity(x, y, z);
+            return tile instanceof TileEntitySnackCabinet
+                ? new GuiChest(player.inventory, (TileEntitySnackCabinet) tile)
+                : null;
+        }
+        if (id == CHAIR) {
+            Entity entity = world.getEntityByID(x);
+            return entity instanceof EntityChair ? new GuiChair(player.inventory, (EntityChair) entity) : null;
+        }
+        if (id == PICNIC_BASKET) {
+            ItemStack basket = basketAt(player, x);
+            return basket != null ? new GuiPicnicBasket(player.inventory, basket, x) : null;
+        }
+        if (id == WIRELESS_IO) {
+            ItemStack wirelessIO = wirelessAt(player, x);
+            return wirelessIO != null ? new GuiWirelessIO(player.inventory, wirelessIO, x) : null;
+        }
         EntityMaid maid = findMaid(world, x);
         if (maid == null) {
             return null;
@@ -60,5 +115,21 @@ public class MaidGuiHandler implements IGuiHandler {
     private static EntityMaid findMaid(World world, int entityId) {
         Entity entity = world.getEntityByID(entityId);
         return entity instanceof EntityMaid ? (EntityMaid) entity : null;
+    }
+
+    private static ItemStack basketAt(EntityPlayer player, int slot) {
+        if (slot < 0 || slot > 8) {
+            return null;
+        }
+        ItemStack stack = player.inventory.getStackInSlot(slot);
+        return ItemPicnicBasket.isBasket(stack) ? stack : null;
+    }
+
+    private static ItemStack wirelessAt(EntityPlayer player, int slot) {
+        if (slot < 0 || slot > 8) {
+            return null;
+        }
+        ItemStack stack = player.inventory.getStackInSlot(slot);
+        return ItemWirelessIO.isWirelessIO(stack) ? stack : null;
     }
 }

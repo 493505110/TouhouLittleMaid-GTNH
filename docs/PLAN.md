@@ -67,9 +67,38 @@
 
 ### P2 — 注册与内容
 
-- [ ] 物品：御币、刷怪蛋、背包、相机、模型兑换券、P 点
-      （已注册：`hakurei_gohei`、`maid_spawn_egg` + 创造栏）
-- [ ] 方块：祭坛、女仆床、雕像、墓碑、网格、扭蛋机、Joy 方块
+- [~] 物品：
+      - 已完成：`hakurei_gohei`、`sanae_gohei`、`maid_spawn_egg`、
+        `extinguisher`、`favorability_tool_add/reduce/full`、`kappa_compass`、
+        `monster_list`、`entity_id_copy`、`owner_conversion_tool`、
+        7 种背包、`chair_show`、`substitute_jizo`、`trumpet`、
+        `camera` / `photo` / `film`、`chisel`、`smart_slab_init/empty/has_maid`、
+        `wireless_io`、`servant_bell`、`red_fox_scroll` / `white_fox_scroll`、
+        `entity_placeholder`、`gomoku/cchess/wchess_board_state`、
+        `fairy_spawn_egg`、10 种女仆饰品（含绀珠之药）、`garage_kit`、
+        `model_switcher`
+      - 已完成方块物品：键盘、书架、电脑（Joy 方块基础切片）、麻石狐像、
+        女仆床（含染料改色与颜色掉落）、零食柜（27 槽容器 GUI）、
+        神社庭灯（P 点存储与效果）、五子棋 / 中国象棋 / 国际象棋
+        （3×3 棋盘 + AI）、野餐篮（9 槽食物容器 + 5×5 野餐垫）、
+        神龛（胶片复活女仆）、雕像（四尺寸，凿子从黏土雕出）、手办、
+        模型切换器
+      - 已完成实体物品：`chair`（放置/骑乘/回收，占位渲染）、
+        `power_point`（投掷物 + P 点实体 + 玩家 P 点存储）、
+        `broom`（放置/骑乘飞行/回收，bedrock 模型）
+      - 进度图标 ×8 已注册为占位（1.7.10 无 Advancement 系统）；
+        `tacz_gun_icon` 不移植（GTNH 无 TACZ）
+      - 物品清单已与上游 `InitItems` 对齐（73 项）
+- [~] 方块：
+      - 已完成：Joy 方块 `keyboard`、`bookshelf`、`computer`
+        （metadata 朝向 + `EntitySit` 玩家落座；TESR 暂降级为普通方块模型）、
+        `scarecrow`（双格方块）、`maid_bed`（双格 + 颜色 TE）、
+        `snack_cabinet`（27 槽容器 GUI）、`maid_beacon`（双格 + P 点效果）、
+        `picnic_mat`（5×5 野餐垫 + 食物摆盘渲染）、`statue`（四尺寸雕像）、
+        `garage_kit`（手办展示）、`model_switcher`（红石/右击切换皮肤）、
+        `shrine`（胶片复活女仆）
+      - 待做：祭坛多方块、墓碑、网格、其余 Joy 方块；
+        女仆睡觉/野餐任务待 Brain 系统
 - [ ] 祭坛多方块与结构（1.7.10 无 Template，需重写）
 - [ ] 配方：CraftingManager + CraftTweaker 兼容
 

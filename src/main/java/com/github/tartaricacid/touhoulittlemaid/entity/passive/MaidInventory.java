@@ -33,6 +33,15 @@ public class MaidInventory implements IInventory {
         this.maid = maid;
     }
 
+    /**
+     * PORT: upstream {@code IMaidBackpack#getAvailableMaxContainerIndex}. The
+     * physical array stays 27 slots so existing GUI pages keep working; slots
+     * past the current backpack's capacity reject inserts.
+     */
+    public int getAvailableMaxIndex() {
+        return this.maid.getAvailableBackpackIndex();
+    }
+
     @Override
     public int getSizeInventory() {
         return SIZE;
@@ -121,7 +130,7 @@ public class MaidInventory implements IInventory {
             return null;
         }
         ItemStack remaining = stack.copy();
-        for (int slot = EQUIPMENT_SLOTS; slot < SIZE && remaining.stackSize > 0; slot++) {
+        for (int slot = EQUIPMENT_SLOTS; slot < getAvailableMaxIndex() && remaining.stackSize > 0; slot++) {
             ItemStack existing = this.stacks[slot];
             if (existing != null && canMerge(existing, remaining)) {
                 int space = stackLimit(existing) - existing.stackSize;
@@ -131,7 +140,7 @@ public class MaidInventory implements IInventory {
                 markDirty();
             }
         }
-        for (int slot = EQUIPMENT_SLOTS; slot < SIZE && remaining.stackSize > 0; slot++) {
+        for (int slot = EQUIPMENT_SLOTS; slot < getAvailableMaxIndex() && remaining.stackSize > 0; slot++) {
             if (this.stacks[slot] == null) {
                 int moved = Math.min(remaining.stackSize, stackLimit(remaining));
                 ItemStack copy = remaining.copy();
@@ -148,7 +157,7 @@ public class MaidInventory implements IInventory {
         if (stack == null) {
             return false;
         }
-        for (int slot = EQUIPMENT_SLOTS; slot < SIZE; slot++) {
+        for (int slot = EQUIPMENT_SLOTS; slot < getAvailableMaxIndex(); slot++) {
             ItemStack existing = this.stacks[slot];
             if (existing == null) {
                 return true;
@@ -185,7 +194,7 @@ public class MaidInventory implements IInventory {
                 return stack != null && stack.getItem() instanceof ItemArmor
                     && ((ItemArmor) stack.getItem()).armorType == 3;
             default:
-                return true;
+                return slot < getAvailableMaxIndex();
         }
     }
 }

@@ -2,11 +2,21 @@ package com.github.tartaricacid.touhoulittlemaid.proxy;
 
 import com.github.tartaricacid.touhoulittlemaid.Tags;
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
+import com.github.tartaricacid.touhoulittlemaid.block.ModBlocks;
 import com.github.tartaricacid.touhoulittlemaid.command.CommandTLM;
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
+import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackManager;
+import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityBroom;
+import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityChair;
+import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityPowerPoint;
+import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
+import com.github.tartaricacid.touhoulittlemaid.entity.monster.EntityFairy;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.entity.projectile.EntityThrowPowerPoint;
 import com.github.tartaricacid.touhoulittlemaid.gui.MaidGuiHandler;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
+import com.github.tartaricacid.touhoulittlemaid.network.ChairModelMessage;
+import com.github.tartaricacid.touhoulittlemaid.network.ChairModelMessageHandler;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidConfigMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidConfigMessageHandler;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidEquipmentMessage;
@@ -19,6 +29,8 @@ import com.github.tartaricacid.touhoulittlemaid.network.MaidTaskMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidTaskMessageHandler;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidToggleTabMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidToggleTabMessageHandler;
+import com.github.tartaricacid.touhoulittlemaid.network.WirelessIOModeMessage;
+import com.github.tartaricacid.touhoulittlemaid.network.WirelessIOModeMessageHandler;
 import com.github.tartaricacid.touhoulittlemaid.task.MaidTasks;
 
 import cpw.mods.fml.common.event.FMLInitializationEvent;
@@ -43,6 +55,8 @@ public class CommonProxy {
         GeneralConfig.load(event.getSuggestedConfigurationFile());
         registerEntities();
         ModItems.register();
+        ModBlocks.register();
+        BackpackManager.init();
         MaidTasks.register();
         NETWORK.registerMessage(MaidTaskMessageHandler.class, MaidTaskMessage.class, 0, Side.SERVER);
         NETWORK.registerMessage(MaidConfigMessageHandler.class, MaidConfigMessage.class, 1, Side.SERVER);
@@ -50,6 +64,8 @@ public class CommonProxy {
         NETWORK.registerMessage(MaidSkinMessageHandler.class, MaidSkinMessage.class, 3, Side.SERVER);
         NETWORK.registerMessage(MaidSoundPackMessageHandler.class, MaidSoundPackMessage.class, 4, Side.SERVER);
         NETWORK.registerMessage(MaidEquipmentMessageHandler.class, MaidEquipmentMessage.class, 5, Side.CLIENT);
+        NETWORK.registerMessage(ChairModelMessageHandler.class, ChairModelMessage.class, 6, Side.SERVER);
+        NETWORK.registerMessage(WirelessIOModeMessageHandler.class, WirelessIOModeMessage.class, 7, Side.SERVER);
         NetworkRegistry.INSTANCE.registerGuiHandler(TouhouLittleMaid.INSTANCE, new MaidGuiHandler());
         TouhouLittleMaid.LOGGER.info("Touhou Little Maid {} (GTNH 1.7.10 port) preInit", Tags.VERSION);
     }
@@ -57,6 +73,21 @@ public class CommonProxy {
     protected void registerEntities() {
         // 80 blocks tracking range, 3 updates per second, send velocity.
         EntityRegistry.registerModEntity(EntityMaid.class, "maid", 0, TouhouLittleMaid.INSTANCE, 80, 3, true);
+        // Seats are tiny and short-lived; a small tracking range is enough.
+        EntityRegistry.registerModEntity(EntitySit.class, "sit", 1, TouhouLittleMaid.INSTANCE, 10, 1, false);
+        EntityRegistry.registerModEntity(EntityChair.class, "chair", 2, TouhouLittleMaid.INSTANCE, 10, 1, false);
+        EntityRegistry
+            .registerModEntity(EntityPowerPoint.class, "power_point", 3, TouhouLittleMaid.INSTANCE, 6, 20, false);
+        EntityRegistry.registerModEntity(
+            EntityThrowPowerPoint.class,
+            "throw_power_point",
+            4,
+            TouhouLittleMaid.INSTANCE,
+            4,
+            10,
+            true);
+        EntityRegistry.registerModEntity(EntityBroom.class, "broom", 5, TouhouLittleMaid.INSTANCE, 80, 3, true);
+        EntityRegistry.registerModEntity(EntityFairy.class, "fairy", 6, TouhouLittleMaid.INSTANCE, 64, 3, true);
     }
 
     public void init(FMLInitializationEvent event) {}

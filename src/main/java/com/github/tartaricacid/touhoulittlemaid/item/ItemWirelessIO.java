@@ -1,0 +1,204 @@
+package com.github.tartaricacid.touhoulittlemaid.item;
+
+import java.util.List;
+
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.inventory.IInventory;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
+import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.EnumChatFormatting;
+import net.minecraft.util.StatCollector;
+import net.minecraft.world.World;
+
+import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
+
+/**
+ * PORT: upstream {@code item/ItemWirelessIO.java}. The item stores its IO
+ * mode, filter mode, a nine-slot filter list and the bound container position.
+ *
+ * <p>
+ * Upstream binds through {@code IChestType}/{@code ChestManager}; 1.7.10 has
+ * no chest registry, so any block entity implementing {@link IInventory} can
+ * be bound. The maid-side transfer that upstream runs from a bauble lives in
+ * {@code WirelessIOHelper} because the port has no accessory slots yet.
+ * </p>
+ */
+public class ItemWirelessIO extends Item {
+
+    public static final int FILTER_LIST_SIZE = 9;
+    public static final String FILTER_LIST_TAG = "ItemFilterList";
+    public static final String FILTER_MODE_TAG = "ItemFilterMode";
+    public static final String IO_MODE_TAG = "ItemIOMode";
+    public static final String BINDING_POS = "BindingPos";
+
+    public ItemWirelessIO() {
+        setMaxStackSize(1);
+        setCreativeTab(ModItems.TAB);
+        setUnlocalizedName("touhou_little_maid.wireless_io");
+        setTextureName(TouhouLittleMaid.MOD_ID + ":wireless_io");
+    }
+
+    public static boolean isWirelessIO(ItemStack stack) {
+        return stack != null && stack.getItem() instanceof ItemWirelessIO;
+    }
+
+    public static void setMode(ItemStack stack, boolean maidToChest) {
+        if (isWirelessIO(stack)) {
+            getOrCreateTag(stack).setBoolean(IO_MODE_TAG, maidToChest);
+        }
+    }
+
+    public static boolean isMaidToChest(ItemStack stack) {
+        return isWirelessIO(stack) && stack.hasTagCompound()
+            && stack.getTagCompound()
+                .getBoolean(IO_MODE_TAG);
+    }
+
+    public static void setFilterMode(ItemStack stack, boolean blacklist) {
+        if (isWirelessIO(stack)) {
+            getOrCreateTag(stack).setBoolean(FILTER_MODE_TAG, blacklist);
+        }
+    }
+
+    public static boolean isBlacklist(ItemStack stack) {
+        return isWirelessIO(stack) && stack.hasTagCompound()
+            && stack.getTagCompound()
+                .getBoolean(FILTER_MODE_TAG);
+    }
+
+    /** Returns {@code {x, y, z}} or {@code null} when unbound. */
+    public static int[] getBindingPos(ItemStack stack) {
+        if (!isWirelessIO(stack) || !stack.hasTagCompound()) {
+            return null;
+        }
+        NBTTagCompound tag = stack.getTagCompound();
+        if (!tag.hasKey(BINDING_POS, 11)) {
+            return null;
+        }
+        int[] pos = tag.getIntArray(BINDING_POS);
+        return pos != null && pos.length == 3 ? pos : null;
+    }
+
+    public static void setBindingPos(ItemStack stack, int x, int y, int z) {
+        if (isWirelessIO(stack)) {
+            getOrCreateTag(stack).setIntArray(BINDING_POS, new int[] { x, y, z });
+        }
+    }
+
+    /** Nine filter slots, each holding at most one item. */
+    public static ItemStack[] getFilterList(ItemStack stack) {
+        ItemStack[] filter = new ItemStack[FILTER_LIST_SIZE];
+        if (!isWirelessIO(stack) || !stack.hasTagCompound()) {
+            return filter;
+        }
+        NBTTagList list = stack.getTagCompound()
+            .getTagList(FILTER_LIST_TAG, 10);
+        for (int i = 0; i < list.tagCount(); i++) {
+            NBTTagCompound entry = list.getCompoundTagAt(i);
+            int slot = entry.getByte("Slot") & 255;
+            if (slot < FILTER_LIST_SIZE) {
+                ItemStack filterStack = ItemStack.loadItemStackFromNBT(entry);
+                if (filterStack != null) {
+                    filterStack.stackSize = 1;
+                }
+                filter[slot] = filterStack;
+            }
+        }
+        return filter;
+    }
+
+    public static void setFilterList(ItemStack stack, ItemStack[] filter) {
+        if (!isWirelessIO(stack)) {
+            return;
+        }
+        NBTTagList list = new NBTTagList();
+        for (int i = 0; i < FILTER_LIST_SIZE && i < filter.length; i++) {
+            if (filter[i] == null) {
+                continue;
+            }
+            NBTTagCompound entry = new NBTTagCompound();
+            entry.setByte("Slot", (byte) i);
+            filter[i].writeToNBT(entry);
+            list.appendTag(entry);
+        }
+        getOrCreateTag(stack).setTag(FILTER_LIST_TAG, list);
+    }
+
+    private static NBTTagCompound getOrCreateTag(ItemStack stack) {
+        if (!stack.hasTagCompound()) {
+            stack.setTagCompound(new NBTTagCompound());
+        }
+        return stack.getTagCompound();
+    }
+
+    @Override
+    public boolean onItemUse(ItemStack stack, EntityPlayer player, World world, int x, int y, int z, int side,
+        float hitX, float hitY, float hitZ) {
+        TileEntity tile = world.getTileEntity(x, y, z);
+        if (!(tile instanceof IInventory)) {
+            return false;
+        }
+        if (!world.isRemote) {
+            setBindingPos(stack, x, y, z);
+            player.addChatMessage(
+                new net.minecraft.util.ChatComponentTranslation(
+                    "message.touhou_little_maid.wireless_io.bound",
+                    x,
+                    y,
+                    z));
+        }
+        return true;
+    }
+
+    @Override
+    public ItemStack onItemRightClick(ItemStack stack, World world, EntityPlayer player) {
+        if (!world.isRemote) {
+            player.openGui(
+                TouhouLittleMaid.INSTANCE,
+                com.github.tartaricacid.touhoulittlemaid.gui.MaidGuiHandler.WIRELESS_IO,
+                world,
+                player.inventory.currentItem,
+                0,
+                0);
+        }
+        return stack;
+    }
+
+    @Override
+    @SuppressWarnings("unchecked")
+    public void addInformation(ItemStack stack, EntityPlayer player, List list, boolean advanced) {
+        String ioMode = isMaidToChest(stack) ? "tooltips.touhou_little_maid.wireless_io.io_mode.input"
+            : "tooltips.touhou_little_maid.wireless_io.io_mode.output";
+        String filterMode = isBlacklist(stack) ? "tooltips.touhou_little_maid.wireless_io.filter_mode.blacklist"
+            : "tooltips.touhou_little_maid.wireless_io.filter_mode.whitelist";
+        list.add(EnumChatFormatting.GREEN + "▍ " + EnumChatFormatting.GRAY + StatCollector.translateToLocal(ioMode));
+        list.add(
+            EnumChatFormatting.GREEN + "▍ " + EnumChatFormatting.GRAY + StatCollector.translateToLocal(filterMode));
+        int[] pos = getBindingPos(stack);
+        if (pos != null) {
+            list.add(
+                EnumChatFormatting.GREEN + "▍ "
+                    + EnumChatFormatting.GRAY
+                    + StatCollector.translateToLocalFormatted(
+                        "tooltips.touhou_little_maid.wireless_io.binding_pos.has",
+                        pos[0],
+                        pos[1],
+                        pos[2]));
+        } else {
+            list.add(
+                EnumChatFormatting.GREEN + "▍ "
+                    + EnumChatFormatting.GRAY
+                    + StatCollector.translateToLocal("tooltips.touhou_little_maid.wireless_io.binding_pos.none"));
+        }
+        list.add("");
+        list.add(
+            EnumChatFormatting.GRAY
+                + StatCollector.translateToLocal("tooltips.touhou_little_maid.wireless_io.usage.1"));
+        list.add(
+            EnumChatFormatting.GRAY
+                + StatCollector.translateToLocal("tooltips.touhou_little_maid.wireless_io.usage.2"));
+    }
+}

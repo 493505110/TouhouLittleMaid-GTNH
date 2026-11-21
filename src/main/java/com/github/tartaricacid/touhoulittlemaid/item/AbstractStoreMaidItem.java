@@ -1,0 +1,85 @@
+package com.github.tartaricacid.touhoulittlemaid.item;
+
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.world.World;
+
+import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+
+/**
+ * PORT: upstream {@code item/AbstractStoreMaidItem.java}. Upstream stores the
+ * maid with {@code saveWithoutId}/{@code EntityType.create}; 1.7.10 has no
+ * entity registry lookup, so the port keeps {@link EntityMaid#writeToNBT} /
+ * {@link EntityMaid#readFromNBT} round-trips.
+ */
+public abstract class AbstractStoreMaidItem extends Item {
+
+    public static final String MAID_INFO = "MaidInfo";
+
+    protected AbstractStoreMaidItem(String name) {
+        setMaxStackSize(1);
+        setCreativeTab(ModItems.TAB);
+        setUnlocalizedName("touhou_little_maid." + name);
+        setTextureName(TouhouLittleMaid.MOD_ID + ":" + name);
+    }
+
+    public static boolean hasMaidData(ItemStack stack) {
+        if (stack == null || !stack.hasTagCompound()) {
+            return false;
+        }
+        NBTTagCompound tag = stack.getTagCompound();
+        return tag.hasKey(MAID_INFO, 10) && !tag.getCompoundTag(MAID_INFO)
+            .hasNoTags();
+    }
+
+    public static NBTTagCompound getMaidData(ItemStack stack) {
+        if (!hasMaidData(stack)) {
+            return new NBTTagCompound();
+        }
+        return (NBTTagCompound) stack.getTagCompound()
+            .getCompoundTag(MAID_INFO)
+            .copy();
+    }
+
+    public static void setMaidData(ItemStack stack, NBTTagCompound data) {
+        if (stack == null) {
+            return;
+        }
+        if (!stack.hasTagCompound()) {
+            stack.setTagCompound(new NBTTagCompound());
+        }
+        stack.getTagCompound()
+            .setTag(MAID_INFO, data);
+    }
+
+    /** Serializes {@code maid} into the item's {@code MaidInfo} compound. */
+    public static void storeMaidData(ItemStack stack, EntityMaid maid) {
+        NBTTagCompound data = new NBTTagCompound();
+        maid.writeToNBT(data);
+        // Position is re-applied on spawn; keeping it would teleport the maid
+        // back to where it was photographed.
+        data.removeTag("Pos");
+        data.removeTag("Motion");
+        setMaidData(stack, data);
+    }
+
+    /**
+     * Restores a maid from {@code data}. The entity is only added to the world
+     * on the server side; the caller still has to play the spawn effects.
+     */
+    public static EntityMaid spawnMaid(World world, NBTTagCompound data, double x, double y, double z) {
+        EntityMaid maid = new EntityMaid(world);
+        maid.readFromNBT(data);
+        maid.setPosition(x, y, z);
+        maid.motionX = 0;
+        maid.motionY = 0;
+        maid.motionZ = 0;
+        maid.fallDistance = 0;
+        if (!world.isRemote) {
+            world.spawnEntityInWorld(maid);
+        }
+        return maid;
+    }
+}

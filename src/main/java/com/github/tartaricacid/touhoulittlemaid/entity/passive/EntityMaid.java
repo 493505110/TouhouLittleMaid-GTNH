@@ -13,26 +13,34 @@ import net.minecraft.entity.passive.EntityTameable;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.init.Blocks;
+import net.minecraft.item.ItemShears;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
+import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.DamageSource;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
+import com.github.tartaricacid.touhoulittlemaid.api.backpack.IMaidBackpack;
 import com.github.tartaricacid.touhoulittlemaid.api.task.IMaidTask;
 import com.github.tartaricacid.touhoulittlemaid.client.animation.MaidAnimatable;
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidFollowOwner;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidSit;
+import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackManager;
 import com.github.tartaricacid.touhoulittlemaid.gui.MaidGuiHandler;
+import com.github.tartaricacid.touhoulittlemaid.item.ItemFilm;
+import com.github.tartaricacid.touhoulittlemaid.item.ItemOwnerConversionTool;
 import com.github.tartaricacid.touhoulittlemaid.model.MaidSkins;
 import com.github.tartaricacid.touhoulittlemaid.model.MaidSoundPacks;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidEquipmentMessage;
 import com.github.tartaricacid.touhoulittlemaid.proxy.CommonProxy;
 import com.github.tartaricacid.touhoulittlemaid.task.MaidTaskManager;
 import com.github.tartaricacid.touhoulittlemaid.task.TaskIdle;
+import com.github.tartaricacid.touhoulittlemaid.util.MaidBaubleHelper;
+import com.github.tartaricacid.touhoulittlemaid.util.WirelessIOHelper;
 
 /**
  * Minimal maid entity for milestone P1.
@@ -63,6 +71,7 @@ public class EntityMaid extends EntityTameable {
     private static final int DATA_SCHEDULE = 23;
     private static final int DATA_CONFIG = 24;
     private static final int DATA_SOUND_PACK = 25;
+    private static final int DATA_BACKPACK = 26;
     private static final byte FLAG_HOME = 1;
     private static final byte FLAG_PICKUP = 2;
     private static final byte FLAG_RIDEABLE = 4;
@@ -75,6 +84,32 @@ public class EntityMaid extends EntityTameable {
     private static final String SCHEDULE_NBT = "MaidScheduleMode";
     private static final String CONFIG_NBT = "MaidSubConfig";
     private static final String SOUND_PACK_NBT = "MaidSoundPack";
+    private static final String BACKPACK_NBT = "MaidBackpack";
+    private static final String INVULNERABLE_NBT = "MaidInvulnerable";
+    private static final String SCHEDULE_POS_NBT = "MaidSchedulePos";
+    private static final String SCHEDULE_WORK_NBT = "Work";
+    private static final String SCHEDULE_IDLE_NBT = "Idle";
+    private static final String SCHEDULE_REST_NBT = "Rest";
+    private static final String SCHEDULE_DIMENSION_NBT = "Dimension";
+    private static final String SCHEDULE_CONFIGURED_NBT = "Configured";
+
+    /**
+     * PORT: upstream {@code SchedulePos}. The full class handles area
+     * restriction and routing; until the schedule brain lands only the three
+     * recorded points (written by the Kappa Compass) are kept.
+     */
+    private int[] scheduleWorkPos;
+    private int[] scheduleIdlePos;
+    private int[] scheduleRestPos;
+    private int scheduleDimension = Integer.MIN_VALUE;
+    private boolean scheduleConfigured;
+
+    /**
+     * PORT: 1.7.10 {@code Entity} has no {@code setEntityInvulnerable}; the
+     * substitute jizo sets this flag and {@link #isEntityInvulnerable()} reads
+     * it.
+     */
+    private boolean maidInvulnerable;
 
     /** Upstream {@code MaidConfigManager} defaults: all toggles on, sound 100%, pickup ALL. */
     public static final int DEFAULT_CONFIG = 0xABF;
@@ -124,6 +159,7 @@ public class EntityMaid extends EntityTameable {
         this.dataWatcher.addObject(DATA_SCHEDULE, (byte) MaidSchedule.DAY.ordinal());
         this.dataWatcher.addObject(DATA_CONFIG, DEFAULT_CONFIG);
         this.dataWatcher.addObject(DATA_SOUND_PACK, MaidSoundPacks.randomInitial(this.rand));
+        this.dataWatcher.addObject(DATA_BACKPACK, "");
     }
 
     /** Upstream {@code DATA_SOUND_PACK_ID}. */
@@ -344,6 +380,99 @@ public class EntityMaid extends EntityTameable {
         return this.animatable;
     }
 
+    /** PORT: upstream {@code EntityMaid#getMaidBackpackType}. */
+    public IMaidBackpack getMaidBackpackType() {
+        IMaidBackpack backpack = BackpackManager.find(getMaidBackpackId());
+        if (backpack == null) {
+            backpack = BackpackManager.getEmptyBackpack();
+        }
+        return backpack;
+    }
+
+    public boolean isMaidInvulnerable() {
+        return this.maidInvulnerable;
+    }
+
+    public void setMaidInvulnerable(boolean invulnerable) {
+        this.maidInvulnerable = invulnerable;
+    }
+
+    @Override
+    public boolean isEntityInvulnerable() {
+        return this.maidInvulnerable || super.isEntityInvulnerable();
+    }
+
+    public String getMaidBackpackId() {
+        return this.dataWatcher.getWatchableObjectString(DATA_BACKPACK);
+    }
+
+    public void setMaidBackpackId(String id) {
+        this.dataWatcher.updateObject(DATA_BACKPACK, id == null ? "" : id);
+    }
+
+    /**
+     * First inventory index that cannot be used with the current backpack;
+     * mirrors upstream {@code getAvailableMaxContainerIndex}.
+     */
+    public int getAvailableBackpackIndex() {
+        IMaidBackpack backpack = getMaidBackpackType();
+        int max = backpack == null ? MaidInventory.EQUIPMENT_SLOTS : backpack.getAvailableMaxContainerIndex();
+        return Math.max(MaidInventory.EQUIPMENT_SLOTS, Math.min(max, MaidInventory.SIZE));
+    }
+
+    /**
+     * PORT: upstream {@code SchedulePos#setWorkPos / setIdlePos / setSleepPos}.
+     * Accepts the {@code work} / {@code idle} / {@code rest} keys used by the
+     * Kappa Compass item.
+     */
+    public void setSchedulePoint(String type, int x, int y, int z) {
+        int[] pos = new int[] { x, y, z };
+        if ("work".equals(type)) {
+            this.scheduleWorkPos = pos;
+        } else if ("idle".equals(type)) {
+            this.scheduleIdlePos = pos;
+        } else if ("rest".equals(type)) {
+            this.scheduleRestPos = pos;
+        }
+    }
+
+    public int[] getSchedulePoint(String type) {
+        if ("work".equals(type)) {
+            return this.scheduleWorkPos;
+        }
+        if ("idle".equals(type)) {
+            return this.scheduleIdlePos;
+        }
+        if ("rest".equals(type)) {
+            return this.scheduleRestPos;
+        }
+        return null;
+    }
+
+    public void clearSchedulePoints() {
+        this.scheduleWorkPos = null;
+        this.scheduleIdlePos = null;
+        this.scheduleRestPos = null;
+        this.scheduleDimension = Integer.MIN_VALUE;
+        this.scheduleConfigured = false;
+    }
+
+    public void setScheduleDimension(int dimension) {
+        this.scheduleDimension = dimension;
+    }
+
+    public int getScheduleDimension() {
+        return this.scheduleDimension;
+    }
+
+    public void setScheduleConfigured(boolean configured) {
+        this.scheduleConfigured = configured;
+    }
+
+    public boolean isScheduleConfigured() {
+        return this.scheduleConfigured;
+    }
+
     @Override
     public ItemStack getHeldItem() {
         return this.maidInventory.getStackInSlot(MaidInventory.MAIN_HAND);
@@ -399,6 +528,20 @@ public class EntityMaid extends EntityTameable {
         }
     }
 
+    private static void writeSchedulePoint(NBTTagCompound tag, String key, int[] pos) {
+        if (pos != null) {
+            tag.setIntArray(key, pos);
+        }
+    }
+
+    private static int[] readSchedulePoint(NBTTagCompound tag, String key) {
+        if (!tag.hasKey(key)) {
+            return null;
+        }
+        int[] pos = tag.getIntArray(key);
+        return pos != null && pos.length == 3 ? pos : null;
+    }
+
     @Override
     public void writeEntityToNBT(NBTTagCompound tag) {
         super.writeEntityToNBT(tag);
@@ -406,10 +549,21 @@ public class EntityMaid extends EntityTameable {
         tag.setByte(FLAGS_NBT, this.dataWatcher.getWatchableObjectByte(DATA_FLAGS));
         tag.setString(SKIN_NBT, getSkinId());
         tag.setString(SOUND_PACK_NBT, getSoundPackId());
+        tag.setString(BACKPACK_NBT, getMaidBackpackId());
+        tag.setBoolean(INVULNERABLE_NBT, this.maidInvulnerable);
         tag.setInteger(EXPERIENCE_NBT, getExperience());
         tag.setInteger(FAVORABILITY_NBT, getFavorability());
         tag.setString(SCHEDULE_NBT, getSchedule().name());
         tag.setInteger(CONFIG_NBT, getSubConfig());
+        NBTTagCompound schedulePos = new NBTTagCompound();
+        writeSchedulePoint(schedulePos, SCHEDULE_WORK_NBT, this.scheduleWorkPos);
+        writeSchedulePoint(schedulePos, SCHEDULE_IDLE_NBT, this.scheduleIdlePos);
+        writeSchedulePoint(schedulePos, SCHEDULE_REST_NBT, this.scheduleRestPos);
+        if (this.scheduleDimension != Integer.MIN_VALUE) {
+            schedulePos.setInteger(SCHEDULE_DIMENSION_NBT, this.scheduleDimension);
+        }
+        schedulePos.setBoolean(SCHEDULE_CONFIGURED_NBT, this.scheduleConfigured);
+        tag.setTag(SCHEDULE_POS_NBT, schedulePos);
         NBTTagList items = new NBTTagList();
         for (int slot = 0; slot < MaidInventory.SIZE; slot++) {
             ItemStack stack = this.maidInventory.getStackInSlot(slot);
@@ -439,6 +593,11 @@ public class EntityMaid extends EntityTameable {
         if (MaidSoundPacks.exists(soundPack)) {
             this.dataWatcher.updateObject(DATA_SOUND_PACK, soundPack);
         }
+        String backpack = tag.getString(BACKPACK_NBT);
+        if (BackpackManager.find(backpack) != null) {
+            this.dataWatcher.updateObject(DATA_BACKPACK, backpack);
+        }
+        this.maidInvulnerable = tag.getBoolean(INVULNERABLE_NBT);
         this.dataWatcher.updateObject(DATA_EXPERIENCE, Math.max(0, tag.getInteger(EXPERIENCE_NBT)));
         this.dataWatcher.updateObject(DATA_FAVORABILITY, Math.max(0, tag.getInteger(FAVORABILITY_NBT)));
         String schedule = tag.getString(SCHEDULE_NBT);
@@ -451,6 +610,16 @@ public class EntityMaid extends EntityTameable {
             } catch (IllegalArgumentException ignored) {
                 // Unknown schedule name in an edited save: keep DAY.
             }
+        }
+        if (tag.hasKey(SCHEDULE_POS_NBT)) {
+            NBTTagCompound schedulePos = tag.getCompoundTag(SCHEDULE_POS_NBT);
+            this.scheduleWorkPos = readSchedulePoint(schedulePos, SCHEDULE_WORK_NBT);
+            this.scheduleIdlePos = readSchedulePoint(schedulePos, SCHEDULE_IDLE_NBT);
+            this.scheduleRestPos = readSchedulePoint(schedulePos, SCHEDULE_REST_NBT);
+            this.scheduleDimension = schedulePos.hasKey(SCHEDULE_DIMENSION_NBT)
+                ? schedulePos.getInteger(SCHEDULE_DIMENSION_NBT)
+                : Integer.MIN_VALUE;
+            this.scheduleConfigured = schedulePos.getBoolean(SCHEDULE_CONFIGURED_NBT);
         }
         if (tag.hasKey(CONFIG_NBT)) {
             this.dataWatcher.updateObject(DATA_CONFIG, tag.getInteger(CONFIG_NBT));
@@ -476,6 +645,10 @@ public class EntityMaid extends EntityTameable {
                     entityDropItem(stack, 0.0F);
                 }
             }
+            // PORT: upstream puts a film inside the tombstone so the maid can be
+            // reborn on the altar. The 1.7.10 port has no tombstone yet and
+            // drops the film directly.
+            entityDropItem(ItemFilm.maidToFilm(this), 0.0F);
         }
         super.onDeath(source);
     }
@@ -509,7 +682,7 @@ public class EntityMaid extends EntityTameable {
     public void playSound(String name, float volume, float pitch) {
         if (name != null && name.startsWith(TouhouLittleMaid.MOD_ID + ":maid.")
             && !this.worldObj.isRemote
-            && !isSoundAllowed()) {
+            && (MaidBaubleHelper.isMuted(this) || !isSoundAllowed())) {
             return;
         }
         super.playSound(name, volume, pitch);
@@ -550,6 +723,9 @@ public class EntityMaid extends EntityTameable {
 
     @Override
     public boolean attackEntityFrom(DamageSource source, float amount) {
+        if (!this.worldObj.isRemote && MaidBaubleHelper.onInjured(this, source, amount)) {
+            return false;
+        }
         this.lastDamageSource = source;
         try {
             return super.attackEntityFrom(source, amount);
@@ -566,6 +742,8 @@ public class EntityMaid extends EntityTameable {
         }
         if (!this.worldObj.isRemote) {
             syncEquipment();
+            WirelessIOHelper.tick(this);
+            MaidBaubleHelper.tick(this);
         }
     }
 
@@ -665,14 +843,94 @@ public class EntityMaid extends EntityTameable {
             return true;
         }
         if (owner == player) {
+            if (handleBackpackInteraction(player)) {
+                return true;
+            }
             // Upstream opens the maid GUI on interaction; there is no
             // sneak-click sit toggle.
             player.openGui(TouhouLittleMaid.INSTANCE, MaidGuiHandler.MAIN, worldObj, getEntityId(), 0, 0);
             return true;
         }
+        // PORT: upstream {@code tameMaid} NTR branch: a non-owner holding the
+        // owner conversion tool transfers ownership instead of failing.
+        if (player.getHeldItem() != null && player.getHeldItem()
+            .getItem() instanceof ItemOwnerConversionTool) {
+            setMaidOwner(player);
+            if (!player.capabilities.isCreativeMode) {
+                --player.getHeldItem().stackSize;
+            }
+            worldObj.playSoundAtEntity(player, maidSound("ai", "tamed"), 1.0F, 1.0F);
+            player.addChatMessage(
+                new ChatComponentTranslation("message.touhou_little_maid.owner_conversion_tool.success"));
+            return true;
+        }
         player.addChatMessage(
             new net.minecraft.util.ChatComponentText("Maid is owned by " + owner.getCommandSenderName() + ", not you"));
         return super.interact(player);
+    }
+
+    /**
+     * PORT: upstream {@code HandleBackpackEvent}. Shears take the backpack off
+     * (dropping items past the empty capacity), a backpack item puts one on,
+     * and a swapped backpack is returned to the player. Upstream also applies a
+     * 20-tick cooldown and fires an advancement trigger; neither is needed yet.
+     */
+    private boolean handleBackpackInteraction(EntityPlayer player) {
+        ItemStack held = player.getHeldItem();
+        if (held == null) {
+            return false;
+        }
+        IMaidBackpack empty = BackpackManager.getEmptyBackpack();
+        IMaidBackpack current = getMaidBackpackType();
+        if (held.getItem() instanceof ItemShears) {
+            if (current == null || current == empty) {
+                return false;
+            }
+            dropInventoryFrom(empty == null ? MaidInventory.EQUIPMENT_SLOTS : empty.getAvailableMaxContainerIndex());
+            if (current.getItem() != null) {
+                giveToPlayer(player, new ItemStack(current.getItem()));
+            }
+            setMaidBackpackId(empty == null ? "" : empty.getId());
+            held.damageItem(1, player);
+            worldObj.playSoundAtEntity(this, "mob.horse.saddle", 0.5F, 1.0F);
+            return true;
+        }
+        IMaidBackpack backpack = BackpackManager.find(held);
+        if (backpack == null || backpack == empty || backpack == current) {
+            return false;
+        }
+        if (current != null && current != empty && current.getItem() != null) {
+            giveToPlayer(player, new ItemStack(current.getItem()));
+        }
+        dropInventoryFrom(backpack.getAvailableMaxContainerIndex());
+        setMaidBackpackId(backpack.getId());
+        if (!player.capabilities.isCreativeMode) {
+            if (--held.stackSize <= 0) {
+                player.destroyCurrentEquippedItem();
+            }
+        }
+        worldObj.playSoundAtEntity(this, "mob.horse.saddle", 0.5F, 1.0F);
+        return true;
+    }
+
+    /** Drops every backpack slot at or past {@code startIndex}. */
+    private void dropInventoryFrom(int startIndex) {
+        for (int slot = Math.max(MaidInventory.EQUIPMENT_SLOTS, startIndex); slot < MaidInventory.SIZE; slot++) {
+            ItemStack stack = this.maidInventory.getStackInSlot(slot);
+            if (stack != null) {
+                entityDropItem(stack, 0.0F);
+                this.maidInventory.setInventorySlotContents(slot, null);
+            }
+        }
+    }
+
+    private static void giveToPlayer(EntityPlayer player, ItemStack stack) {
+        if (stack == null) {
+            return;
+        }
+        if (!player.inventory.addItemStackToInventory(stack)) {
+            player.entityDropItem(stack, 0.5F);
+        }
     }
 
     /**
