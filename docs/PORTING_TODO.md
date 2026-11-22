@@ -55,7 +55,7 @@
 - [x] 拾取任务 `touhou_little_maid:pickup`：搜索 8 格内掉落物、寻路
       拾取并入背包（自动冒烟：苹果 x3 进入背包，掉落物消失）
 - [x] P3 拾取修复（2026-11-22）：上游 `MaidBrain#registerCoreGoals` 把拾取注册在 CORE，
-      `EntityMaid#pushEntities` 独立处理身边掉落物。移植改为常驻优先级 5 的寻路拾取，
+      `EntityMaid#pushEntities` 独立处理身边掉落物。移植改为常驻的寻路拾取，
       让跟随、逃跑、家园和工作任务优先；待机及 WORK / IDLE / REST 均可拾取。
       身边拾取不依赖任务或坐下状态，统一校验驯服、存活、拾取开关、拾取类型、延迟和容量。
       背包部分入库后必须用 `EntityItem#setEntityItemStack` 写回余量；磁铁饰品复用同一入口，
@@ -74,6 +74,15 @@
       主手 16→15）
 - [x] 战斗任务 `touhou_little_maid:attack`：8 格内最近 `IMob`，追至 2 格
       内每 20 tick 攻击（自动冒烟：僵尸 20→0，女仆受 9 伤）
+- [x] P3 近战主动索敌：用 1.7.10 的 `EntitySenses` 和 `PathNavigate` 对应上游
+      `TaskAttack` / `MaidMeleeAttack` 的可见目标与追击行为。候选目标须可见，远于攻击距离时
+      路径终点须能进入近战范围，避免隔墙或高处的目标阻塞索敌。近战优先于普通跟随，
+      跟随模式沿用 10 格传送阈值限制战斗范围，家园模式沿用家园边界。
+      工作日程、坐下和切换任务继续控制近战 AI 的启停。
+      完整构建通过。精简开发服的真实 world tick 复现了跟随抢占和隔墙目标阻塞，
+      修复后 11 项断言通过，包含主动追击、跳过不可达目标、坐下与切换模式、
+      白班与全天的夜间行为、远离主人时返回，以及家园范围。日志位于
+      `_work/attack-smoke/verified.log`。
 - [x] 剪羊毛任务 `touhou_little_maid:shears`：8 格内未剪的羊，消耗
       主手/背包剪刀（自动冒烟：羊毛 x2、剪刀耐久 1）
 - [x] 挤奶任务 `touhou_little_maid:milk`：8 格内的牛，消耗空桶产出

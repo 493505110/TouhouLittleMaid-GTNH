@@ -26,7 +26,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 public class EntityAIMaidFollowOwner extends EntityAIBase {
 
     private static final double START_DISTANCE = EntityMaid.RESTRICT_RADIUS - 2.0D;
-    private static final double TELEPORT_DISTANCE = START_DISTANCE + 4.0D;
+    static final double TELEPORT_DISTANCE = START_DISTANCE + 4.0D;
     private static final double STOP_DISTANCE = 2.0D;
     private static final int REPATH_INTERVAL = 5;
     /** Recompute when the owner wandered this far from the current path end. */

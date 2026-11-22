@@ -38,6 +38,7 @@ import com.github.tartaricacid.touhoulittlemaid.api.task.IMaidTask;
 import com.github.tartaricacid.touhoulittlemaid.capability.MaidNumCapability;
 import com.github.tartaricacid.touhoulittlemaid.client.animation.MaidAnimatable;
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidAttack;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidFollowOwner;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidHealSelf;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidHome;
@@ -965,8 +966,14 @@ public class EntityMaid extends EntityTameable {
         // PORT: upstream only runs task behaviours inside Activity.WORK, so the
         // work AI is attached only while the brain is in that activity.
         if (this.taskAI != null && this.brain.getActivity() == MaidActivity.WORK) {
-            this.tasks.addTask(4, this.taskAI);
+            addWorkTaskAI();
         }
+    }
+
+    private void addWorkTaskAI() {
+        // Melee can interrupt ordinary following. Sitting, healing and
+        // returning to the home boundary still take precedence.
+        this.tasks.addTask(this.taskAI instanceof EntityAIMaidAttack ? 3 : 5, this.taskAI);
     }
 
     /** PORT: upstream {@code EntityMaid#getBrain()}. */
@@ -982,7 +989,7 @@ public class EntityMaid extends EntityTameable {
 
     /**
      * Called by {@link MaidBrain} when the scheduled activity changes. The
-     * work AI (priority 4) is the only activity-scoped AI so far; CORE
+     * work AI is the only activity-scoped AI so far; CORE
      * follow/sit/swim/wander stay permanently registered.
      */
     public void onActivityChanged(MaidActivity activity) {
@@ -990,9 +997,7 @@ public class EntityMaid extends EntityTameable {
             return;
         }
         if (activity == MaidActivity.WORK) {
-            // Priority 4: the always-on follow AI (priority 3, upstream
-            // Activity.CORE) takes precedence while it has a target.
-            this.tasks.addTask(4, this.taskAI);
+            addWorkTaskAI();
         } else {
             this.tasks.removeTask(this.taskAI);
         }
@@ -1390,14 +1395,14 @@ public class EntityMaid extends EntityTameable {
         // it runs alongside the task activity and is only suppressed by home
         // mode / sitting. Keep it always on instead of modelling follow as a
         // selectable task.
-        tasks.addTask(3, new EntityAIMaidFollowOwner(this));
-        tasks.addTask(3, new EntityAIMaidHome(this));
+        tasks.addTask(4, new EntityAIMaidFollowOwner(this));
+        tasks.addTask(4, new EntityAIMaidHome(this));
         setupTaskAI();
         // PORT: upstream MaidBrain#registerCoreGoals keeps pickup active in every task/activity.
-        tasks.addTask(5, new EntityAIMaidPickupItems(this));
-        tasks.addTask(6, new EntityAIWander(this, 1.0D));
-        tasks.addTask(7, new EntityAIWatchClosest(this, EntityPlayer.class, 8.0F));
-        tasks.addTask(8, new EntityAILookIdle(this));
+        tasks.addTask(6, new EntityAIMaidPickupItems(this));
+        tasks.addTask(7, new EntityAIWander(this, 1.0D));
+        tasks.addTask(8, new EntityAIWatchClosest(this, EntityPlayer.class, 8.0F));
+        tasks.addTask(9, new EntityAILookIdle(this));
     }
 
     @Override
