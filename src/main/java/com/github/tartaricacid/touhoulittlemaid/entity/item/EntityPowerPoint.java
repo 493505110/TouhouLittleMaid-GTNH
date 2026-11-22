@@ -1,15 +1,18 @@
 package com.github.tartaricacid.touhoulittlemaid.entity.item;
 
-import java.util.List;
-
+import net.minecraft.block.material.Material;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.network.play.server.S0DPacketCollectItem;
 import net.minecraft.util.DamageSource;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
+import net.minecraft.world.WorldServer;
 
 import com.github.tartaricacid.touhoulittlemaid.capability.PowerCapability;
+import com.github.tartaricacid.touhoulittlemaid.init.PowerAchievements;
 
 /**
  * PORT: upstream {@code entity/item/EntityPowerPoint}. A floating power orb
@@ -69,6 +72,14 @@ public class EntityPowerPoint extends Entity {
         }
     }
 
+    public static void scatter(World world, double x, double y, double z, int total) {
+        while (total > 0) {
+            int value = getPowerValue(total);
+            world.spawnEntityInWorld(new EntityPowerPoint(world, x, y, z, value));
+            total -= value;
+        }
+    }
+
     /** 4P = 1 XP, as upstream. */
     public static int transPowerValueToXpValue(int powerValue) {
         return powerValue / 4;
@@ -86,31 +97,28 @@ public class EntityPowerPoint extends Entity {
         this.prevPosY = this.posY;
         this.prevPosZ = this.posZ;
 
-        // Fluid / gravity.
-        if (this.handleWaterMovement()) {
+        if (this.isInsideOfMaterial(Material.water)) {
             this.motionY = Math.min(this.motionY + 0.0005D, 0.06D);
             this.motionX *= 0.99D;
             this.motionZ *= 0.99D;
         } else {
             this.motionY -= 0.03D;
         }
+        if (this.handleLavaMovement()) {
+            this.motionX = (this.rand.nextDouble() - this.rand.nextDouble()) * 0.2D;
+            this.motionY = 0.2D;
+            this.motionZ = (this.rand.nextDouble() - this.rand.nextDouble()) * 0.2D;
+            playSound("random.fizz", 0.4F, 2.0F + this.rand.nextFloat() * 0.4F);
+        }
+        this.noClip = func_145771_j(this.posX, (this.boundingBox.minY + this.boundingBox.maxY) / 2.0D, this.posZ);
 
         followNearestPlayer();
         moveEntity(this.motionX, this.motionY, this.motionZ);
 
-        // 1.7.10 only calls onCollideWithPlayer for EntityItem; check players here.
-        if (!this.worldObj.isRemote) {
-            List<EntityPlayer> players = this.worldObj
-                .getEntitiesWithinAABB(EntityPlayer.class, this.boundingBox.expand(0.5D, 0.5D, 0.5D));
-            for (EntityPlayer player : players) {
-                if (!player.isDead) {
-                    onCollideWithPlayer(player);
-                }
-            }
+        double friction = 0.98D;
+        if (this.onGround) {
+            friction *= this.worldObj.getBlock((int) this.posX, (int) (this.posY - 1.0D), (int) this.posZ).slipperiness;
         }
-
-        // Ground friction / bounce.
-        double friction = this.onGround ? 0.9D : 0.98D;
         this.motionX *= friction;
         this.motionY *= 0.98D;
         this.motionZ *= friction;
@@ -126,10 +134,10 @@ public class EntityPowerPoint extends Entity {
     }
 
     private void followNearestPlayer() {
-        if (this.ticksExisted - this.followingTicks >= 20 || this.followingPlayer == null
-            || !this.followingPlayer.isEntityAlive()
-            || this.followingPlayer.getDistanceSqToEntity(this) > 64.0D) {
-            this.followingPlayer = this.worldObj.getClosestPlayerToEntity(this, 8.0D);
+        if (this.followingTicks < this.ticksExisted - 20 + this.getEntityId() % 100) {
+            if (this.followingPlayer == null || this.followingPlayer.getDistanceSqToEntity(this) > 64.0D) {
+                this.followingPlayer = this.worldObj.getClosestPlayerToEntity(this, 8.0D);
+            }
             this.followingTicks = this.ticksExisted;
         }
         EntityPlayer player = this.followingPlayer;
@@ -140,7 +148,7 @@ public class EntityPowerPoint extends Entity {
         double dy = player.posY + player.getEyeHeight() / 2.0D - this.posY;
         double dz = player.posZ - this.posZ;
         double length = MathHelper.sqrt_double(dx * dx + dy * dy + dz * dz);
-        if (length > 0.1D && length < 8.0D) {
+        if (length >= 0.0001D && length < 8.0D) {
             double factor = 1.0D - length / 8.0D;
             this.motionX += dx / length * factor * factor * 0.1D;
             this.motionY += dy / length * factor * factor * 0.1D;
@@ -157,25 +165,29 @@ public class EntityPowerPoint extends Entity {
         float add = getValue() / 100.0F;
         if (power + add > PowerCapability.MAX_POWER) {
             PowerCapability.set(player, PowerCapability.MAX_POWER);
-            int residual = getValue() - (int) ((PowerCapability.MAX_POWER - power) * 100.0F);
-            if (residual > 0) {
-                player.addExperience(transPowerValueToXpValue(residual));
-            }
+            // Upstream computes the XP after capping Power, so it uses the full orb value.
+            player.addExperience(transPowerValueToXpValue(getValue()));
         } else {
             PowerCapability.add(player, add);
         }
         player.xpCooldown = 2;
-        this.worldObj.playSoundAtEntity(
-            player,
-            "random.orb",
-            0.1F,
-            0.5F * ((this.rand.nextFloat() - this.rand.nextFloat()) * 0.7F + 1.8F));
-        setDead();
+        collect(player);
+        if (player instanceof EntityPlayerMP serverPlayer) {
+            PowerAchievements.onPickup(serverPlayer);
+        }
+    }
+
+    public void collect(Entity collector) {
+        if (this.worldObj instanceof WorldServer server && !this.isDead) {
+            server.getEntityTracker()
+                .func_151247_a(this, new S0DPacketCollectItem(this.getEntityId(), collector.getEntityId()));
+            setDead();
+        }
     }
 
     @Override
     public boolean attackEntityFrom(DamageSource source, float amount) {
-        if (this.worldObj.isRemote || this.isDead) {
+        if (this.worldObj.isRemote || this.isDead || this.isEntityInvulnerable()) {
             return false;
         }
         this.health = (int) (this.health - amount);

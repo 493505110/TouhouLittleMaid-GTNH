@@ -2,11 +2,14 @@ package com.github.tartaricacid.touhoulittlemaid.command;
 
 import net.minecraft.command.CommandBase;
 import net.minecraft.command.ICommandSender;
+import net.minecraft.command.PlayerSelector;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.util.ChatComponentText;
+import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.Vec3;
 
 import com.github.tartaricacid.touhoulittlemaid.capability.MaidNumCapability;
+import com.github.tartaricacid.touhoulittlemaid.capability.PowerCapability;
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.task.MaidTaskManager;
@@ -23,7 +26,7 @@ public class CommandTLM extends CommandBase {
 
     @Override
     public String getCommandUsage(ICommandSender sender) {
-        return "/tlm spawn | /tlm status | /tlm task <id> | /tlm maid_num <get|set|add|min> <player> [count]";
+        return "/tlm spawn | /tlm status | /tlm task <id> | /tlm <maid_num|power> <get|set|add|min> <player> [count]";
     }
 
     @Override
@@ -33,6 +36,10 @@ public class CommandTLM extends CommandBase {
 
     @Override
     public void processCommand(ICommandSender sender, String[] args) {
+        if (args.length > 0 && "power".equals(args[0])) {
+            handlePower(sender, args);
+            return;
+        }
         if (args.length > 0 && "maid_num".equals(args[0])) {
             if (args.length < 3 || !("get".equals(args[1]) || "set".equals(args[1])
                 || "add".equals(args[1])
@@ -159,5 +166,35 @@ public class CommandTLM extends CommandBase {
             builder.append(value);
         }
         return builder.toString();
+    }
+
+    private void handlePower(ICommandSender sender, String[] args) {
+        boolean query = args.length == 3 && "get".equals(args[1]);
+        boolean change = args.length == 4 && ("set".equals(args[1]) || "add".equals(args[1]) || "min".equals(args[1]));
+        if (!query && !change) {
+            sender.addChatMessage(new ChatComponentText(getCommandUsage(sender)));
+            return;
+        }
+        float amount = query ? 0 : (float) parseDoubleBounded(sender, args[3], 0, PowerCapability.MAX_POWER);
+        EntityPlayerMP[] targets = PlayerSelector.matchPlayers(sender, args[2]);
+        if (targets == null || targets.length == 0) {
+            targets = new EntityPlayerMP[] { getPlayer(sender, args[2]) };
+        }
+        for (EntityPlayerMP target : targets) {
+            switch (args[1]) {
+                case "set" -> PowerCapability.set(target, amount);
+                case "add" -> PowerCapability.add(target, amount);
+                case "min" -> PowerCapability.min(target, amount);
+                default -> sender.addChatMessage(
+                    new ChatComponentTranslation(
+                        "commands.touhou_little_maid.power.get.info",
+                        target.getCommandSenderName(),
+                        PowerCapability.get(target)));
+            }
+        }
+        if (change) {
+            sender.addChatMessage(
+                new ChatComponentTranslation("commands.touhou_little_maid.power.handle.info", targets.length));
+        }
     }
 }

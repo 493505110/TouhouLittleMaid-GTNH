@@ -149,11 +149,8 @@ public class BlockAltar extends Block {
             return;
         }
         double[] centre = getCentrePos(altar, x, y, z);
-        if (!recipe.spawnOutput(world, centre[0], centre[1] + 2.0D, centre[2], inputs, player)) {
-            player.addChatMessage(new ChatComponentTranslation("message.touhou_little_maid.altar.output_blocked"));
-            return;
-        }
         PowerCapability.min(player, recipe.getPowerCost());
+        recipe.spawnOutput(world, centre[0], centre[1] + 2.0D, centre[2], inputs, player);
         clearInputs(world, altar);
         spawnCraftParticles(world, MathHelper.floor_double(centre[0]), y - 2, MathHelper.floor_double(centre[2]));
         world.playSoundEffect(centre[0], centre[1] + 0.5D, centre[2], InitSounds.ALTAR_CRAFT, 1.0F, 1.0F);

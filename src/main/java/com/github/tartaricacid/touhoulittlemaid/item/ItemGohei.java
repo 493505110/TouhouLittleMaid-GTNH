@@ -5,6 +5,7 @@ import java.util.List;
 import net.minecraft.block.Block;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.StatCollector;
@@ -13,7 +14,9 @@ import net.minecraftforge.common.util.ForgeDirection;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.api.block.IMultiBlock;
+import com.github.tartaricacid.touhoulittlemaid.block.multiblock.MultiBlockAltar;
 import com.github.tartaricacid.touhoulittlemaid.block.multiblock.MultiBlockManager;
+import com.github.tartaricacid.touhoulittlemaid.init.PowerAchievements;
 import com.github.tartaricacid.touhoulittlemaid.util.MultiBlockStructure;
 
 /**
@@ -71,11 +74,11 @@ public class ItemGohei extends Item {
             int leftMeta = world.getBlockMetadata(leftX, y, leftZ);
             for (IMultiBlock multiBlock : multiBlockList) {
                 if (multiBlock.isCoreBlock(clickedBlock, clickedMeta) && multiBlock.directionIsSuitable(direction)
-                    && checkAndBuild(world, multiBlock, x, y, z, direction)) {
+                    && checkAndBuild(world, player, multiBlock, x, y, z, direction)) {
                     return true;
                 }
                 if (multiBlock.isCoreBlock(leftBlock, leftMeta) && multiBlock.directionIsSuitable(direction)
-                    && checkAndBuild(world, multiBlock, leftX, y, leftZ, direction)) {
+                    && checkAndBuild(world, player, multiBlock, leftX, y, leftZ, direction)) {
                     return true;
                 }
             }
@@ -83,7 +86,8 @@ public class ItemGohei extends Item {
         return false;
     }
 
-    private boolean checkAndBuild(World world, IMultiBlock multiBlock, int x, int y, int z, ForgeDirection direction) {
+    private boolean checkAndBuild(World world, EntityPlayer player, IMultiBlock multiBlock, int x, int y, int z,
+        ForgeDirection direction) {
         int[] offset = multiBlock.getCenterOffset(direction);
         int originX = x + offset[0];
         int originY = y + offset[1];
@@ -92,6 +96,9 @@ public class ItemGohei extends Item {
         if (multiBlock.isMatch(world, originX, originY, originZ, direction, structure)) {
             multiBlock.build(world, originX, originY, originZ, direction, structure);
             world.playSoundEffect(x + 0.5D, y + 0.5D, z + 0.5D, "random.levelup", 1.5F, 1.0F);
+            if (multiBlock instanceof MultiBlockAltar && player instanceof EntityPlayerMP serverPlayer) {
+                PowerAchievements.onBuildAltar(serverPlayer);
+            }
             return true;
         }
         return false;

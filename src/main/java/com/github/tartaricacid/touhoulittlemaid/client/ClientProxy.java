@@ -1,12 +1,16 @@
 package com.github.tartaricacid.touhoulittlemaid.client;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.entity.RenderSnowball;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
 import net.minecraftforge.client.MinecraftForgeClient;
+import net.minecraftforge.common.MinecraftForge;
 
 import com.github.tartaricacid.touhoulittlemaid.block.BlockScarecrow;
 import com.github.tartaricacid.touhoulittlemaid.block.ModBlocks;
+import com.github.tartaricacid.touhoulittlemaid.capability.PowerCapability;
+import com.github.tartaricacid.touhoulittlemaid.client.event.ShowPowerEvent;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.block.ScarecrowRenderer;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.RenderDanmaku;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.RenderEntityBox;
@@ -15,7 +19,6 @@ import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.RenderEnt
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.RenderEntityFairy;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.RenderEntityPowerPoint;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.RenderEntitySit;
-import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.RenderEntityThrowPowerPoint;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.RenderEntityTombstone;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.RenderMaid;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.item.GarageKitItemRenderer;
@@ -43,6 +46,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 import com.github.tartaricacid.touhoulittlemaid.entity.projectile.EntityDanmaku;
 import com.github.tartaricacid.touhoulittlemaid.entity.projectile.EntityThrowPowerPoint;
+import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidEquipmentMessage;
 import com.github.tartaricacid.touhoulittlemaid.proxy.CommonProxy;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityAltar;
@@ -90,6 +94,16 @@ public class ClientProxy extends CommonProxy {
             .func_152344_a(() -> applyMaidEquipmentOnClient(message));
     }
 
+    @Override
+    public void applyPlayerPower(float power) {
+        Minecraft mc = Minecraft.getMinecraft();
+        mc.func_152344_a(() -> {
+            if (mc.thePlayer != null) {
+                PowerCapability.set(mc.thePlayer, power);
+            }
+        });
+    }
+
     private void applyMaidEquipmentOnClient(MaidEquipmentMessage message) {
         EntityPlayer player = Minecraft.getMinecraft().thePlayer;
         if (player != null && player.worldObj != null
@@ -104,6 +118,7 @@ public class ClientProxy extends CommonProxy {
     @Override
     public void init(FMLInitializationEvent event) {
         super.init(event);
+        MinecraftForge.EVENT_BUS.register(new ShowPowerEvent());
         BlockScarecrow.renderId = RenderingRegistry.getNextAvailableRenderId();
         RenderingRegistry.registerBlockHandler(new ScarecrowRenderer());
         // PORT: upstream CustomPackLoader#reloadPacks; scans tlm_custom_pack
@@ -122,7 +137,7 @@ public class ClientProxy extends CommonProxy {
         RenderingRegistry.registerEntityRenderingHandler(EntityTombstone.class, new RenderEntityTombstone());
         RenderingRegistry.registerEntityRenderingHandler(EntityPowerPoint.class, new RenderEntityPowerPoint());
         RenderingRegistry
-            .registerEntityRenderingHandler(EntityThrowPowerPoint.class, new RenderEntityThrowPowerPoint());
+            .registerEntityRenderingHandler(EntityThrowPowerPoint.class, new RenderSnowball(ModItems.POWER_POINT));
         ClientRegistry.bindTileEntitySpecialRenderer(TileEntityKeyboard.class, new BlockJoyRenderer("keyboard"));
         ClientRegistry.bindTileEntitySpecialRenderer(TileEntityBookshelf.class, new BlockJoyRenderer("bookshelf"));
         ClientRegistry.bindTileEntitySpecialRenderer(TileEntityComputer.class, new BlockJoyRenderer("computer"));

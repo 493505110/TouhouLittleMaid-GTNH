@@ -50,6 +50,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidBrain;
 import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackFurnace;
 import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackManager;
 import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackTank;
+import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityPowerPoint;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityTombstone;
 import com.github.tartaricacid.touhoulittlemaid.gui.MaidGuiHandler;
@@ -575,15 +576,38 @@ public class EntityMaid extends EntityTameable {
         return true;
     }
 
+    public boolean canPickupPowerPoint(EntityPowerPoint point) {
+        return isTamed() && isEntityAlive()
+            && isPickupEnabled()
+            && getPickupType().canPickXp()
+            && point != null
+            && !point.isDead;
+    }
+
+    public void pickupPowerPoint(EntityPowerPoint point) {
+        if (!this.worldObj.isRemote && canPickupPowerPoint(point)) {
+            setExperience(getExperience() + EntityPowerPoint.transPowerValueToXpValue(point.getValue()));
+            point.collect(this);
+        }
+    }
+
     /** PORT: upstream EntityMaid#pushEntities collects nearby items independently of the selected task. */
     private void pickupNearbyItems() {
-        if (!isTamed() || !isEntityAlive() || !isPickupEnabled() || !getPickupType().canPickItem()) {
+        if (!isTamed() || !isEntityAlive() || !isPickupEnabled()) {
             return;
         }
-        List<EntityItem> items = this.worldObj
-            .getEntitiesWithinAABB(EntityItem.class, this.boundingBox.expand(0.5D, 0.5D, 0.5D));
-        for (EntityItem item : items) {
-            pickupItem(item);
+        var pickupBox = this.boundingBox.expand(0.5D, 0.5D, 0.5D);
+        if (getPickupType().canPickItem()) {
+            List<EntityItem> items = this.worldObj.getEntitiesWithinAABB(EntityItem.class, pickupBox);
+            for (EntityItem item : items) {
+                pickupItem(item);
+            }
+        }
+        if (getPickupType().canPickXp()) {
+            List<EntityPowerPoint> points = this.worldObj.getEntitiesWithinAABB(EntityPowerPoint.class, pickupBox);
+            for (EntityPowerPoint point : points) {
+                pickupPowerPoint(point);
+            }
         }
     }
 

@@ -16,7 +16,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityPowerPoint;
  */
 public class RenderEntityPowerPoint extends Render {
 
-    protected static final ResourceLocation TEXTURE = new ResourceLocation(
+    private static final ResourceLocation TEXTURE = new ResourceLocation(
         TouhouLittleMaid.MOD_ID,
         "textures/entity/power_point.png");
 
@@ -25,10 +25,10 @@ public class RenderEntityPowerPoint extends Render {
         if (!(entity instanceof EntityPowerPoint)) {
             return;
         }
-        renderQuad(((EntityPowerPoint) entity).getIcon(), x, y + 0.25D, z);
+        renderQuad(((EntityPowerPoint) entity).getIcon(), x, y + 0.1D, z);
     }
 
-    protected void renderQuad(int icon, double x, double y, double z) {
+    private void renderQuad(int icon, double x, double y, double z) {
         int remainder = icon % 4;
         int quotient = icon / 4;
         double u1 = remainder * 16 / 64.0D;
@@ -39,8 +39,8 @@ public class RenderEntityPowerPoint extends Render {
         bindTexture(TEXTURE);
         GL11.glPushMatrix();
         GL11.glTranslated(x, y, z);
-        GL11.glRotatef(-this.renderManager.playerViewY, 0.0F, 1.0F, 0.0F);
-        GL11.glRotatef(this.renderManager.playerViewX, 1.0F, 0.0F, 0.0F);
+        GL11.glRotatef(180.0F - this.renderManager.playerViewY, 0.0F, 1.0F, 0.0F);
+        GL11.glRotatef(-this.renderManager.playerViewX, 1.0F, 0.0F, 0.0F);
         GL11.glScalef(0.3F, 0.3F, 0.3F);
         GL11.glDisable(GL11.GL_LIGHTING);
         GL11.glEnable(GL11.GL_BLEND);

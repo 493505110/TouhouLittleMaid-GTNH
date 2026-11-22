@@ -7,7 +7,9 @@ import net.minecraft.potion.Potion;
 import net.minecraft.potion.PotionEffect;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.AxisAlignedBB;
+import net.minecraft.world.WorldServer;
 
+import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityPowerPoint;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 
@@ -22,10 +24,6 @@ public class TileEntityMaidBeacon extends TileEntity {
     public static final String STORAGE_POWER_TAG = "StoragePower";
     public static final String OVERFLOW_DELETE_TAG = "OverflowDelete";
 
-    // Upstream MiscConfig defaults: cost 0.9/hour, storage 100, absorb range 6.
-    public static final float EFFECT_COST = 0.9F / 900.0F;
-    public static final float MAX_STORAGE = 100.0F;
-    public static final int ABSORB_RANGE = 6;
     private static final int EFFECT_RANGE = 8;
 
     private static final int[] EFFECTS = { Potion.moveSpeed.id, Potion.fireResistance.id, Potion.damageBoost.id,
@@ -34,18 +32,18 @@ public class TileEntityMaidBeacon extends TileEntity {
     private int potionIndex = -1;
     private float storagePower;
     private boolean overflowDelete;
-    private int tickCounter;
 
     @Override
     public void updateEntity() {
         if (this.worldObj == null || this.worldObj.isRemote) {
             return;
         }
-        if (++this.tickCounter % 80 != 0) {
+        if (this.worldObj.getTotalWorldTime() % 80 != 0) {
             return;
         }
-        if (this.potionIndex >= 0 && this.potionIndex < EFFECTS.length && this.storagePower >= EFFECT_COST) {
-            this.storagePower -= EFFECT_COST;
+        float effectCost = getEffectCost();
+        if (this.potionIndex >= 0 && this.potionIndex < EFFECTS.length && this.storagePower >= effectCost) {
+            this.storagePower -= effectCost;
             applyEffect(EFFECTS[this.potionIndex]);
             markDirty();
         }
@@ -69,23 +67,29 @@ public class TileEntityMaidBeacon extends TileEntity {
     }
 
     private void absorbPowerPoints() {
-        AxisAlignedBB box = AxisAlignedBB.getBoundingBox(
-            this.xCoord - ABSORB_RANGE,
-            this.yCoord - ABSORB_RANGE,
-            this.zCoord - ABSORB_RANGE,
-            this.xCoord + ABSORB_RANGE + 1,
-            this.yCoord + ABSORB_RANGE + 1,
-            this.zCoord + ABSORB_RANGE + 1);
+        int range = GeneralConfig.shrineLampMaxRange;
+        AxisAlignedBB box = AxisAlignedBB
+            .getBoundingBox(this.xCoord, this.yCoord, this.zCoord, this.xCoord + 1, this.yCoord + 1, this.zCoord + 1)
+            .expand(range, range, range);
         List<EntityPowerPoint> points = this.worldObj.getEntitiesWithinAABB(EntityPowerPoint.class, box);
         for (EntityPowerPoint powerPoint : points) {
-            float add = powerPoint.getValue() / 100.0F;
-            if (this.storagePower + add <= MAX_STORAGE) {
-                this.storagePower += add;
-                powerPoint.setDead();
-                markDirty();
-            } else if (this.overflowDelete) {
-                powerPoint.setDead();
+            if (powerPoint.isDead) {
+                continue;
             }
+            float add = powerPoint.getValue() / 100.0F;
+            if (this.storagePower + add <= getMaxStorage()) {
+                setStoragePower(this.storagePower + add);
+                absorb(powerPoint);
+            } else if (this.overflowDelete) {
+                absorb(powerPoint);
+            }
+        }
+    }
+
+    private void absorb(EntityPowerPoint point) {
+        point.setDead();
+        if (this.worldObj instanceof WorldServer server) {
+            server.func_147487_a("cloud", point.posX, point.posY + 0.125D, point.posZ, 5, 0.5D, 0.5D, 0.5D, 0.02D);
         }
     }
 
@@ -119,8 +123,17 @@ public class TileEntityMaidBeacon extends TileEntity {
     }
 
     public void setStoragePower(float storagePower) {
-        this.storagePower = Float.isFinite(storagePower) ? Math.max(0.0F, Math.min(storagePower, MAX_STORAGE)) : 0.0F;
+        this.storagePower = Float.isFinite(storagePower) ? Math.max(0.0F, Math.min(storagePower, getMaxStorage()))
+            : 0.0F;
         markDirty();
+    }
+
+    public float getMaxStorage() {
+        return GeneralConfig.shrineLampMaxStorage;
+    }
+
+    public float getEffectCost() {
+        return GeneralConfig.shrineLampEffectCost / 900.0F;
     }
 
     public boolean isOverflowDelete() {

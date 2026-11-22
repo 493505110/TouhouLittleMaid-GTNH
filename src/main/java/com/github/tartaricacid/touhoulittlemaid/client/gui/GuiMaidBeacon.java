@@ -99,7 +99,7 @@ public class GuiMaidBeacon extends GuiContainer {
             guiTop + 48,
             58,
             138,
-            (int) (74 * (data.power / TileEntityMaidBeacon.MAX_STORAGE)),
+            data.maxStorage > 0 ? (int) (74 * (data.power / data.maxStorage)) : 0,
             5);
         drawTexturedModalRect(
             guiLeft + 146,
@@ -115,8 +115,7 @@ public class GuiMaidBeacon extends GuiContainer {
         fontRendererObj.drawStringWithShadow(powerFormat.format(data.power), 240, 46, 0xFFFFFF);
         fontRendererObj.drawStringWithShadow(powerFormat.format(data.playerPower), 240, 60, 0xFFFFFF);
         boolean hasEffect = data.effect >= 0;
-        String cost = I18n
-            .format(LANG + "cost_power", powerFormat.format(hasEffect ? TileEntityMaidBeacon.EFFECT_COST * 900 : 0));
+        String cost = I18n.format(LANG + "cost_power", powerFormat.format(hasEffect ? data.hourlyCost : 0));
         fontRendererObj
             .drawString(cost, 195 - fontRendererObj.getStringWidth(cost) / 2, 5, hasEffect ? 0xFF5555 : 0x555555);
     }

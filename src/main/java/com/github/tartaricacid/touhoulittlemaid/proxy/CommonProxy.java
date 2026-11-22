@@ -19,8 +19,11 @@ import com.github.tartaricacid.touhoulittlemaid.entity.monster.FairySpawnHandler
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.projectile.EntityDanmaku;
 import com.github.tartaricacid.touhoulittlemaid.entity.projectile.EntityThrowPowerPoint;
+import com.github.tartaricacid.touhoulittlemaid.event.PowerEvent;
 import com.github.tartaricacid.touhoulittlemaid.gui.MaidGuiHandler;
+import com.github.tartaricacid.touhoulittlemaid.init.PowerAchievements;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemBoardState;
+import com.github.tartaricacid.touhoulittlemaid.item.ItemPowerPoint;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 import com.github.tartaricacid.touhoulittlemaid.network.ChairModelMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.ChairModelMessageHandler;
@@ -36,6 +39,7 @@ import com.github.tartaricacid.touhoulittlemaid.network.MaidTaskMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidTaskMessageHandler;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidToggleTabMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidToggleTabMessageHandler;
+import com.github.tartaricacid.touhoulittlemaid.network.SyncPowerMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.WirelessIOModeMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.WirelessIOModeMessageHandler;
 import com.github.tartaricacid.touhoulittlemaid.task.MaidTasks;
@@ -60,6 +64,11 @@ public class CommonProxy {
 
     public void preInit(FMLPreInitializationEvent event) {
         GeneralConfig.load(event.getSuggestedConfigurationFile());
+        PowerEvent powerEvent = new PowerEvent();
+        cpw.mods.fml.common.FMLCommonHandler.instance()
+            .bus()
+            .register(powerEvent);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(powerEvent);
         cpw.mods.fml.common.FMLCommonHandler.instance()
             .bus()
             .register(new com.github.tartaricacid.touhoulittlemaid.network.ServerTasks());
@@ -71,6 +80,9 @@ public class CommonProxy {
         ModItems.register();
         ModBlocks.register();
         ItemBoardState.registerLoot();
+        ItemPowerPoint.registerLoot();
+        ItemPowerPoint.registerUseStat();
+        PowerAchievements.register();
         MultiBlockManager.init();
         AltarRecipes.init();
         BackpackManager.init();
@@ -98,6 +110,7 @@ public class CommonProxy {
             com.github.tartaricacid.touhoulittlemaid.network.ModelSwitcherMessage.class,
             10,
             Side.SERVER);
+        NETWORK.registerMessage(SyncPowerMessage.Handler.class, SyncPowerMessage.class, 11, Side.CLIENT);
         NetworkRegistry.INSTANCE.registerGuiHandler(TouhouLittleMaid.INSTANCE, new MaidGuiHandler());
         TouhouLittleMaid.LOGGER.info("Touhou Little Maid {} (GTNH 1.7.10 port) preInit", Tags.VERSION);
     }
@@ -108,14 +121,15 @@ public class CommonProxy {
         // Seats are tiny and short-lived; a small tracking range is enough.
         EntityRegistry.registerModEntity(EntitySit.class, "sit", 1, TouhouLittleMaid.INSTANCE, 10, 1, false);
         EntityRegistry.registerModEntity(EntityChair.class, "chair", 2, TouhouLittleMaid.INSTANCE, 10, 1, false);
+        // Forge 1.7.10 tracks in blocks; the upstream power entities use 6 and 4 chunks.
         EntityRegistry
-            .registerModEntity(EntityPowerPoint.class, "power_point", 3, TouhouLittleMaid.INSTANCE, 6, 20, false);
+            .registerModEntity(EntityPowerPoint.class, "power_point", 3, TouhouLittleMaid.INSTANCE, 96, 20, true);
         EntityRegistry.registerModEntity(
             EntityThrowPowerPoint.class,
             "throw_power_point",
             4,
             TouhouLittleMaid.INSTANCE,
-            4,
+            64,
             10,
             true);
         EntityRegistry.registerModEntity(EntityBroom.class, "broom", 5, TouhouLittleMaid.INSTANCE, 80, 3, true);
@@ -145,6 +159,8 @@ public class CommonProxy {
     public void showFoxScroll(com.github.tartaricacid.touhoulittlemaid.network.FoxScrollListMessage message) {}
 
     public void applyMaidEquipment(MaidEquipmentMessage message) {}
+
+    public void applyPlayerPower(float power) {}
 
     public void serverStarting(FMLServerStartingEvent event) {
         event.registerServerCommand(new CommandTLM());

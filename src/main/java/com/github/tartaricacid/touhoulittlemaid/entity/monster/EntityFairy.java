@@ -10,14 +10,13 @@ import net.minecraft.entity.ai.EntityAIWatchClosest;
 import net.minecraft.entity.monster.EntityMob;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Items;
-import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.DamageSource;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
 
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
-import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
+import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityPowerPoint;
 
 /**
  * PORT: upstream {@code entity/monster/EntityFairy.java}. Upstream flies with
@@ -181,13 +180,14 @@ public class EntityFairy extends EntityMob {
     }
 
     @Override
-    public void onDeath(DamageSource source) {
-        super.onDeath(source);
-        if (!this.worldObj.isRemote) {
-            int count = 1 + this.rand.nextInt(this.isBabyFairy() ? 4 : 3);
-            for (int i = 0; i < count; i++) {
-                entityDropItem(new ItemStack(ModItems.POWER_POINT), 0.0F);
-            }
+    protected void onDeathUpdate() {
+        super.onDeathUpdate();
+        if (!this.worldObj.isRemote && this.deathTime == 20
+            && this.worldObj.getGameRules()
+                .getGameRuleBooleanValue("doMobLoot")) {
+            double reward = GeneralConfig.maidFairyPowerPoint * 100;
+            int value = (int) (this.isBabyFairy() ? reward * 2 : reward);
+            EntityPowerPoint.scatter(this.worldObj, this.posX, this.posY, this.posZ, value);
         }
     }
 
@@ -213,7 +213,7 @@ public class EntityFairy extends EntityMob {
 
     @Override
     protected void dropFewItems(boolean recentlyHit, int looting) {
-        // Loot goes through onDeath so the drop count matches upstream.
+        // Power orbs scatter at the end of the death animation.
     }
 
     @Override

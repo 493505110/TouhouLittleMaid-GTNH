@@ -2,8 +2,7 @@ package com.github.tartaricacid.touhoulittlemaid.entity.passive;
 
 /**
  * PORT: upstream {@code entity/passive/PickType}. Upstream has an XP pickup
- * mode as well; 1.7.10 keeps the same three states so the maid config page
- * matches upstream even before XP pickup is wired into the AI.
+ * mode as well. P point pickup uses the same experience flag.
  */
 public enum PickType {
 

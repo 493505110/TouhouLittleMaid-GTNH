@@ -1,11 +1,11 @@
 package com.github.tartaricacid.touhoulittlemaid.entity.ai;
 
-import java.util.List;
-
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.ai.EntityAIBase;
 import net.minecraft.entity.item.EntityItem;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidActivity;
+import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityPowerPoint;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 
 /**
@@ -19,7 +19,7 @@ public class EntityAIMaidPickupItems extends EntityAIBase {
     private static final double MAX_CHASE_DISTANCE_SQ = 16.0D * 16.0D;
 
     private final EntityMaid maid;
-    private EntityItem target;
+    private Entity target;
     private int scanCooldown;
 
     public EntityAIMaidPickupItems(EntityMaid maid) {
@@ -39,7 +39,7 @@ public class EntityAIMaidPickupItems extends EntityAIBase {
 
     @Override
     public boolean continueExecuting() {
-        return canMove() && this.maid.canPickupItem(this.target)
+        return canMove() && canPickup(this.target)
             && this.maid.isWithinHome(this.target)
             && this.maid.getDistanceSqToEntity(this.target) <= MAX_CHASE_DISTANCE_SQ;
     }
@@ -50,9 +50,7 @@ public class EntityAIMaidPickupItems extends EntityAIBase {
             && !this.maid.isPanicActive()
             && this.maid.getBrain()
                 .getActivity() != MaidActivity.PANIC
-            && this.maid.isPickupEnabled()
-            && this.maid.getPickupType()
-                .canPickItem();
+            && this.maid.isPickupEnabled();
     }
 
     @Override
@@ -65,7 +63,11 @@ public class EntityAIMaidPickupItems extends EntityAIBase {
                 .tryMoveToEntityLiving(this.target, EntityMaid.FOLLOW_SPEED);
             return;
         }
-        this.maid.pickupItem(this.target);
+        if (this.target instanceof EntityItem item) {
+            this.maid.pickupItem(item);
+        } else if (this.target instanceof EntityPowerPoint point) {
+            this.maid.pickupPowerPoint(point);
+        }
         this.target = null;
     }
 
@@ -76,19 +78,24 @@ public class EntityAIMaidPickupItems extends EntityAIBase {
             .clearPathEntity();
     }
 
-    private EntityItem findNearest() {
-        List<EntityItem> items = this.maid.worldObj
-            .getEntitiesWithinAABB(EntityItem.class, this.maid.boundingBox.expand(SEARCH_RADIUS, 4.0D, SEARCH_RADIUS));
-        EntityItem best = null;
+    private boolean canPickup(Entity entity) {
+        return (entity instanceof EntityItem item && this.maid.canPickupItem(item))
+            || (entity instanceof EntityPowerPoint point && this.maid.canPickupPowerPoint(point));
+    }
+
+    private Entity findNearest() {
+        var range = this.maid.boundingBox.expand(SEARCH_RADIUS, 4.0D, SEARCH_RADIUS);
+        Entity best = null;
         double bestDistanceSq = Double.MAX_VALUE;
-        for (EntityItem item : items) {
-            if (!this.maid.canPickupItem(item) || !this.maid.isWithinHome(item)) {
+        for (Object candidate : this.maid.worldObj.getEntitiesWithinAABBExcludingEntity(this.maid, range)) {
+            Entity entity = (Entity) candidate;
+            if (!canPickup(entity) || !this.maid.isWithinHome(entity)) {
                 continue;
             }
-            double distanceSq = this.maid.getDistanceSqToEntity(item);
+            double distanceSq = this.maid.getDistanceSqToEntity(entity);
             if (distanceSq < bestDistanceSq) {
                 bestDistanceSq = distanceSq;
-                best = item;
+                best = entity;
             }
         }
         return best;

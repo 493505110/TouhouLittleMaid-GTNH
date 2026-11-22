@@ -33,6 +33,11 @@ public final class GeneralConfig {
     public static final Set<String> snackCabinetFullBlocks = new HashSet<>();
     public static final Set<String> snackCabinetHalfBlocks = new HashSet<>();
     public static int fairySpawnWeight = 70;
+    public static double maidFairyPowerPoint = 0.16D;
+    public static float playerDeathLossPowerPoint = 1.0F;
+    public static float shrineLampEffectCost = 0.9F;
+    public static float shrineLampMaxStorage = 100.0F;
+    public static int shrineLampMaxRange = 6;
     public static int scarecrowRange = 48;
     public static int speedyEnchantmentId = 240;
     public static int impedingEnchantmentId = 241;
@@ -107,6 +112,27 @@ public final class GeneralConfig {
             0,
             128,
             "Scarecrow protection radius in blocks (0 disables it)");
+        maidFairyPowerPoint = configuration
+            .get(CATEGORY_GENERAL, "MaidFairyPowerPoint", 0.16D, "Power dropped by an adult maid fairy", 0, 5)
+            .getDouble();
+        playerDeathLossPowerPoint = configuration.getFloat(
+            "PlayerDeathLossPowerPoint",
+            CATEGORY_GENERAL,
+            1.0F,
+            0,
+            5,
+            "Power lost at death without keepInventory");
+        shrineLampEffectCost = configuration.getFloat(
+            "ShrineLampEffectCost",
+            CATEGORY_GENERAL,
+            0.9F,
+            0,
+            Float.MAX_VALUE,
+            "Power spent per hour of effect");
+        shrineLampMaxStorage = configuration
+            .getFloat("ShrineLampMaxStorage", CATEGORY_GENERAL, 100, 0, Float.MAX_VALUE, "Maximum shrine lamp storage");
+        shrineLampMaxRange = configuration
+            .getInt("ShrineLampMaxRange", CATEGORY_GENERAL, 6, 0, Integer.MAX_VALUE, "Shrine lamp absorption range");
         fairySpawnDimensionBlacklist.clear();
         int[] blacklist = configuration
             .get(
