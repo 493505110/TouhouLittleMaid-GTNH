@@ -16,7 +16,6 @@ mod 的精简实例：
 
 - Forge 10.13.4.1614 + lwjgl3ify 3.0.42 + UniMixins
 - GTNHLib 0.11.54
-- ModularUI2 2.4.1-1.7.10
 - NotEnoughItems 2.8.171-GTNH（可选）
 - Waila 1.19.34（可选）
 - BaublesExpanded 2.2.27-GTNH（P6 前不需要）
@@ -28,6 +27,7 @@ mod 的精简实例：
 
 直接运行 `gradlew.bat runClient`，默认使用 Java 25、RFB 和 LWJGL3，
 加载与 GTNH 2.9.0 一致的 lwjgl3ify 3.0.42、LWJGL 3.4.3、Angelica 2.2.43。
+Gradle 开发运行时也加载 NotEnoughItems 2.8.143-GTNH 和 Baubles Expanded 2.2.24-GTNH。
 首次运行需要联网下载依赖，并安装可被 Gradle 发现的 JDK 25。
 Angelica 仅加入客户端启动任务，不进入发布依赖或 `runServer`。
 `runClient17` / `runClient21` / `runClient25` 也加载同一版本的 Angelica；

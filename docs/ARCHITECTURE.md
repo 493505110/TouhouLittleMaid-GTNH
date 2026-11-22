@@ -17,7 +17,7 @@ src/main/java/            1.7.10 移植实现（唯一编译源）
 | 能力 | GTNH 2.9.0 方案 |
 |---|---|
 | 坐标 | `com.gtnewhorizon.gtnhlib.blockpos.BlockPos` |
-| GUI | ModularUI2 2.3.94 |
+| GUI | 1.7.10 `GuiContainer` / `Container` + Forge `IGuiHandler` |
 | 网络 | 自建 `SimpleNetworkWrapper`（基于 `FMLEventChannel`） |
 | 物品栏 | 1.7.10 `IInventory` + 自定义 `IItemHandler` 适配（如需） |
 | 渲染 | `RenderLiving` / `ModelBase` / `GL11`；Gecko 兼容层 |
@@ -76,8 +76,8 @@ touhoulittlemaid/
 
 ### 4. GUI
 
-ModularUI2 是 GTNH 的现代 GUI 框架，但 API 与 1.20 的 `Screen` 不同。
-GUI 在 P4 集中实现，先做数据绑定与消息，再逐页签铺 UI。
+女仆界面用 `GuiContainer` 绘制上游贴图和槽位，`Container` 管理物品栏，
+Forge 的 `IGuiHandler` 按页签打开对应界面。
 
 ### 5. 资源
 

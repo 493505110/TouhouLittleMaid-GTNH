@@ -373,13 +373,14 @@
 
 - [ ] SimpleNetworkWrapper 兼容层
 - [ ] 58 个上游 network 类降级
-- [ ] ModularUI2 主界面 / 任务 / 配置 / 模型 / 音效
 - [ ] `MenuProvider` → `IGuiHandler` + `Container`
 - [x] **GUI 改用 1.7.10 原版 `GuiContainer` + `Container` + `IGuiHandler`**：
       ModularUI2 的 `ModularPanel` 主题底板无法可靠关闭（`disableThemeBackground`
       需配合 `disableHoverThemeBackground`，且仍会画默认面板），自定义纹理被
       整块 `#C6C6C6` 覆盖。原版 `drawTexturedModalRect` 与上游 1.20 的
       `blit` 等价，背景与槽位位置可直接照搬。
+- [x] P4 移除 ModularUI2 的 Gradle 与 Forge 依赖声明。开发运行时直接加载
+      NEI `2.8.143-GTNH` 和 Baubles Expanded `2.2.24-GTNH`。
 - [x] 女仆主界面按 1.20 `AbstractMaidContainerGui` 逐项复刻：
       256×256 `maid_gui_main.png`、顶部三页签（main / task_config /
       maid_config）、角色预览（`GuiInventory.func_147046_a` + scissor 67×95 +
@@ -445,9 +446,9 @@
   rotY, EntityLivingBase)` 是 1.7.10 的
   `renderEntityInInventoryFollowsMouse`；配合 `ScaledResolution` +
   `GL11.glScissor` 得到上游同样的裁剪预览。
-- [x] ModularUI2 2.4.1 接入：实体实现 `IGuiHolder<EntityGuiData>`，
+- [x] 早期 ModularUI2 2.4.1 实现：实体实现 `IGuiHolder<EntityGuiData>`，
       `EntityGuiFactory.INSTANCE.open` 打开面板；服务端动作走
-      `InteractionSyncHandler`。已加入 `required-after:modularui2`。
+      `InteractionSyncHandler`。P4 改用 1.7.10 原版容器。
 
 ## 方块 / 物品
 

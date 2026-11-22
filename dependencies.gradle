@@ -38,11 +38,6 @@ dependencies {
     implementation("com.github.GTNewHorizons:GTNHLib:0.11.54:dev")
     runtimeOnlyNonPublishable("com.github.GTNewHorizons:GTNHLib:0.11.54:dev")
 
-    // ModularUI2 drives the maid GUI. GTNH ships it at runtime; the dev
-    // runtime needs the jar as well.
-    implementation("com.github.GTNewHorizons:ModularUI2:2.4.1-1.7.10:dev")
-    runtimeOnlyNonPublishable("com.github.GTNewHorizons:ModularUI2:2.4.1-1.7.10:dev")
-
     // Geckolib-Unofficial is vendored under
     // com.github.tartaricacid.touhoulittlemaid.geckolib3 (MIT). Molang/mclib
     // and Jackson are shaded into the jar; the vendored source does not
@@ -52,13 +47,13 @@ dependencies {
     shadowImplementation("com.fasterxml.jackson.core:jackson-databind:2.9.0")
     shadowImplementation("com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.9.0")
 
-    // Optional GTNH NEI integration. Compile against the cached 2.8 API; never require it on a server.
+    // Optional GTNH NEI integration.
     compileOnly("com.github.GTNewHorizons:NotEnoughItems:2.8.143-GTNH:dev") { transitive = false }
+
+    // Keep NEI and Baubles Expanded available in the development runtime.
+    runtimeOnlyNonPublishable("com.github.GTNewHorizons:NotEnoughItems:2.8.143-GTNH:dev")
+    runtimeOnlyNonPublishable("com.github.GTNewHorizons:Baubles-Expanded:2.2.24-GTNH:dev")
 
     // Optional player offhand integration; GTNH 2.9.0 supplies Backhand at runtime.
     compileOnly("com.github.GTNewHorizons:Backhand:1.8.18:dev") { transitive = false }
-
-    // Milestone P6 (compat / dev runtime):
-    // runtimeOnlyNonPublishable("com.github.GTNewHorizons:NotEnoughItems:2.8.171-GTNH:dev")
-    // runtimeOnlyNonPublishable("com.github.GTNewHorizons:Baubles-Expanded:2.2.27-GTNH:dev")
 }
