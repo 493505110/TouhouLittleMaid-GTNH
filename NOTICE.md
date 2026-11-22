@@ -58,6 +58,10 @@ read-only development reference.
 - `assets/touhou_little_maid/textures/gui/maid_gui_{main,side,button,task,backpack,config}.png`
 - `assets/touhou_little_maid/textures/gui/bauble_button.png` (unchanged upstream accessory-entry artwork)
 - `assets/touhou_little_maid/textures/gui/maid_beacon.png` (unchanged Shrine Lamp artwork from upstream `src/main/resources/assets/`)
+- `assets/touhou_little_maid/{blockstates/maid_beacon,models/block/maid_beacon_{down,up},models/item/maid_beacon_in_hand}.json`
+  and `assets/touhou_little_maid/textures/{blocks,items}/maid_beacon.png`
+  (Shrine Lamp models and textures from upstream `src/main/resources/assets/`,
+  with blockstate and texture references adapted for GTNHLib and 1.7.10)
 - `assets/touhou_little_maid/textures/slot/empty_back_show_slot.png`
 - `assets/touhou_little_maid/textures/entity/winefox{,_blue,_matured,_jk,_hanfu}.png`
 

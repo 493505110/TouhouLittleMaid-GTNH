@@ -581,6 +581,9 @@
         并同步散落 P 点的初始速度
 - [x] `maid_beacon`（神社庭灯）
       - 双格方块：metadata bit 3 = 上半，bit 2 区分 N-S / W-E；上半发光 15
+      - P3 模型：GTNHLib 按原有 metadata 烘焙上游上下半模型及 90° 变体。
+        内置资源包声明 `pack_format: 4`，满足 GTNHLib 的 blockstates 读取要求。
+        1.7.10 用原版物品图集显示背包和展示框图标，手持和掉落时使用上游 3D 物品模型。
       - `TileEntityMaidBeacon`：每 80 tick 给 8 格内女仆施加效果
         （速度/抗火/力量/抗性/再生），消耗存储；默认吸收 6 格内 P 点，上限 100，
         存储值随掉落物保存

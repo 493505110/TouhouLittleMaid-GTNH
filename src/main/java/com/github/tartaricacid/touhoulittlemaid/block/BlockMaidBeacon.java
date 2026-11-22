@@ -14,6 +14,10 @@ import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemMaidBeacon;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityMaidBeacon;
+import com.gtnewhorizon.gtnhlib.blockstate.properties.IntegerBlockProperty;
+
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
 
 /**
  * PORT: upstream {@code block/BlockMaidBeacon}. The 1.20 block uses a
@@ -30,6 +34,9 @@ public class BlockMaidBeacon extends Block {
     private static final int UPPER_BIT = 8;
     private static final int WIDE_BIT = 4;
 
+    public static final IntegerBlockProperty MODEL_POSITION = IntegerBlockProperty
+        .meta("position", UPPER_BIT | WIDE_BIT, 2);
+
     public BlockMaidBeacon() {
         super(Material.wood);
         setHardness(2.0F);
@@ -39,6 +46,12 @@ public class BlockMaidBeacon extends Block {
         setLightOpacity(0);
         setBlockName("touhou_little_maid.maid_beacon");
         setBlockTextureName(TouhouLittleMaid.MOD_ID + ":maid_beacon");
+    }
+
+    @Override
+    @SideOnly(Side.CLIENT)
+    public String getItemIconName() {
+        return TouhouLittleMaid.MOD_ID + ":maid_beacon";
     }
 
     @Override

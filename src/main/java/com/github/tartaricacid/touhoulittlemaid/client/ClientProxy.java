@@ -2,11 +2,14 @@ package com.github.tartaricacid.touhoulittlemaid.client;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.entity.RenderSnowball;
+import net.minecraft.client.resources.IReloadableResourceManager;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
 import net.minecraftforge.client.MinecraftForgeClient;
 import net.minecraftforge.common.MinecraftForge;
 
+import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
+import com.github.tartaricacid.touhoulittlemaid.block.BlockMaidBeacon;
 import com.github.tartaricacid.touhoulittlemaid.block.BlockScarecrow;
 import com.github.tartaricacid.touhoulittlemaid.block.ModBlocks;
 import com.github.tartaricacid.touhoulittlemaid.capability.PowerCapability;
@@ -23,6 +26,7 @@ import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.RenderEnt
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.RenderMaid;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.item.GarageKitItemRenderer;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.item.GeoBlockItemRenderer;
+import com.github.tartaricacid.touhoulittlemaid.client.renderer.item.MaidBeaconItemRenderer;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.tileentity.BlockJoyRenderer;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.tileentity.TileEntityAltarRenderer;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.tileentity.TileEntityCChessRenderer;
@@ -64,10 +68,13 @@ import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityShrine;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntitySnackCabinet;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityStatue;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityWChess;
+import com.gtnewhorizon.gtnhlib.blockstate.registry.BlockPropertyRegistry;
+import com.gtnewhorizon.gtnhlib.client.model.loading.ModelRegistry;
 
 import cpw.mods.fml.client.registry.ClientRegistry;
 import cpw.mods.fml.client.registry.RenderingRegistry;
 import cpw.mods.fml.common.event.FMLInitializationEvent;
+import cpw.mods.fml.common.event.FMLPostInitializationEvent;
 
 /**
  * Client-only proxy. Rendering, model loading and client key bindings are
@@ -131,6 +138,9 @@ public class ClientProxy extends CommonProxy {
     public void init(FMLInitializationEvent event) {
         super.init(event);
         MinecraftForge.EVENT_BUS.register(new ShowPowerEvent());
+        ModelRegistry.registerModid(TouhouLittleMaid.MOD_ID);
+        // Position 4 exists only for items since the two world metadata bits give positions 0 through 3.
+        BlockPropertyRegistry.registerBlockItemProperty(ModBlocks.MAID_BEACON, BlockMaidBeacon.MODEL_POSITION, 4);
         BlockScarecrow.renderId = RenderingRegistry.getNextAvailableRenderId();
         RenderingRegistry.registerBlockHandler(new ScarecrowRenderer());
         // PORT: upstream CustomPackLoader#reloadPacks; scans tlm_custom_pack
@@ -176,9 +186,20 @@ public class ClientProxy extends CommonProxy {
         registerBlockItemIcon(ModBlocks.WCHESS, "items/wchess");
         registerBlockItemIcon(ModBlocks.SNACK_CABINET, "blocks/snack_cabinet");
         registerBlockItemIcon(ModBlocks.MAID_BED, "blocks/maid_bed");
-        registerBlockItemIcon(ModBlocks.MAID_BEACON, "blocks/maid_beacon");
         registerBlockItemIcon(ModBlocks.SCARECROW, "blocks/scarecrow");
         registerBlockItemIcon(ModBlocks.PICNIC_MAT, "items/picnic_basket");
+    }
+
+    @Override
+    public void postInit(FMLPostInitializationEvent event) {
+        super.postInit(event);
+        var resources = (IReloadableResourceManager) Minecraft.getMinecraft()
+            .getResourceManager();
+        var renderer = new MaidBeaconItemRenderer();
+        // GTNHLib registers its default item renderer when it reloads the blockstate model.
+        resources.registerReloadListener(
+            manager -> MinecraftForgeClient
+                .registerItemRenderer(Item.getItemFromBlock(ModBlocks.MAID_BEACON), renderer));
     }
 
     private static void registerBlockItemIcon(net.minecraft.block.Block block, String name) {

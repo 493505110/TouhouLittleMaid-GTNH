@@ -1,0 +1,20 @@
+{
+  "variants": {
+    "position=0": {
+      "model": "touhou_little_maid:block/maid_beacon_down"
+    },
+    "position=1": {
+      "model": "touhou_little_maid:block/maid_beacon_down"
+    },
+    "position=2": {
+      "model": "touhou_little_maid:block/maid_beacon_up"
+    },
+    "position=3": {
+      "model": "touhou_little_maid:block/maid_beacon_up",
+      "y": 90
+    },
+    "position=4": {
+      "model": "touhou_little_maid:item/maid_beacon_in_hand"
+    }
+  }
+}
