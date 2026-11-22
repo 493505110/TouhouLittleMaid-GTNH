@@ -6,6 +6,7 @@ import net.minecraft.entity.monster.IMob;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.MathHelper;
 
+import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.projectile.EntityDanmaku;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemGohei;
@@ -13,7 +14,6 @@ import com.github.tartaricacid.touhoulittlemaid.item.ItemGohei;
 // PORT: upstream TaskDanmakuAttack — use the 1.7.10 scheduler and ranged entity sensing.
 public class EntityAIMaidDanmaku extends EntityAIBase {
 
-    private static final int RANGE = 15;
     private final EntityMaid maid;
     private EntityLivingBase target;
     private int scanCooldown;
@@ -31,10 +31,11 @@ public class EntityAIMaidDanmaku extends EntityAIBase {
             return false;
         }
         scanCooldown = 10;
-        double bestDistance = RANGE * RANGE;
+        int range = GeneralConfig.maidDanmakuRange;
+        double bestDistance = range * range;
         target = null;
         for (Object entry : maid.worldObj
-            .getEntitiesWithinAABB(EntityLivingBase.class, maid.boundingBox.expand(RANGE, RANGE, RANGE))) {
+            .getEntitiesWithinAABB(EntityLivingBase.class, maid.boundingBox.expand(range, range, range))) {
             EntityLivingBase entity = (EntityLivingBase) entry;
             double distance = maid.getDistanceSqToEntity(entity);
             if (distance < bestDistance && validTarget(entity)
@@ -50,6 +51,7 @@ public class EntityAIMaidDanmaku extends EntityAIBase {
     private boolean validTarget(EntityLivingBase entity) {
         return entity != null && (entity instanceof IMob || entity instanceof net.minecraft.entity.boss.EntityDragon)
             && entity.isEntityAlive()
+            && !GeneralConfig.ignoresMaidTarget(entity)
             && maid.isWithinHomeDistance(
                 MathHelper.floor_double(entity.posX),
                 MathHelper.floor_double(entity.posY),
@@ -63,7 +65,8 @@ public class EntityAIMaidDanmaku extends EntityAIBase {
 
     @Override
     public boolean continueExecuting() {
-        return validTarget(target) && findGoheiHand() >= 0 && maid.getDistanceSqToEntity(target) <= RANGE * RANGE;
+        int range = GeneralConfig.maidDanmakuRange;
+        return validTarget(target) && findGoheiHand() >= 0 && maid.getDistanceSqToEntity(target) <= range * range;
     }
 
     @Override

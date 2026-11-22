@@ -25,7 +25,8 @@ import cpw.mods.fml.common.event.FMLServerStartingEvent;
     name = TouhouLittleMaid.MOD_NAME,
     version = Tags.VERSION,
     acceptedMinecraftVersions = "[1.7.10]",
-    dependencies = "required-after:gtnhlib;required-after:modularui2")
+    dependencies = "required-after:gtnhlib;required-after:modularui2",
+    guiFactory = "com.github.tartaricacid.touhoulittlemaid.compat.cloth.ClothConfigGuiFactory")
 public class TouhouLittleMaid {
 
     public static final String MOD_ID = "touhou_little_maid";

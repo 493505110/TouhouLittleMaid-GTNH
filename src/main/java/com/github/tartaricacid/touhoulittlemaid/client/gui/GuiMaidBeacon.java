@@ -68,8 +68,9 @@ public class GuiMaidBeacon extends GuiContainer {
     protected void drawGuiContainerForegroundLayer(int mouseX, int mouseY) {
         fontRendererObj
             .drawString(StatCollector.translateToLocal("tile.touhou_little_maid.maid_beacon.name"), 10, 8, 0xFFFFFF);
+        MaidBeaconContainer data = (MaidBeaconContainer) inventorySlots;
         fontRendererObj.drawString(
-            String.format(java.util.Locale.ROOT, "%.2f / 100 P", ((MaidBeaconContainer) inventorySlots).power),
+            String.format(java.util.Locale.ROOT, "%.2f / %.2f P", data.power, data.capacity),
             10,
             24,
             0xCCCCCC);

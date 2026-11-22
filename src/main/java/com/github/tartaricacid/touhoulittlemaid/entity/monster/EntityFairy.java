@@ -123,8 +123,7 @@ public class EntityFairy extends EntityMob {
 
     @Override
     public boolean getCanSpawnHere() {
-        if (GeneralConfig.fairySpawnDimensionBlacklist.contains(worldObj.provider.dimensionId)
-            || !super.getCanSpawnHere()) {
+        if (GeneralConfig.isFairySpawnDimensionBlocked(worldObj.provider) || !super.getCanSpawnHere()) {
             return false;
         }
         int range = GeneralConfig.scarecrowRange;

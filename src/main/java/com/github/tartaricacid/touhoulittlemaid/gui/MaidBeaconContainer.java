@@ -14,12 +14,16 @@ public class MaidBeaconContainer extends Container {
     private final TileEntityMaidBeacon beacon;
     public int effect;
     public float power;
+    public float capacity;
+    private int powerBitsLow;
+    private int capacityBitsLow;
     public boolean overflow;
 
     public MaidBeaconContainer(TileEntityMaidBeacon beacon) {
         this.beacon = beacon;
         effect = beacon.getPotionIndex();
         power = beacon.getStoragePower();
+        capacity = TileEntityMaidBeacon.getMaxStorage();
         overflow = beacon.isOverflowDelete();
     }
 
@@ -38,8 +42,9 @@ public class MaidBeaconContainer extends Container {
         if (action >= 0 && action <= 5) {
             beacon.setPotionIndex(action - 1);
         } else if (action == 6 || action == 8) {
-            float amount = Math
-                .min(PowerCapability.get(player), TileEntityMaidBeacon.MAX_STORAGE - beacon.getStoragePower());
+            float amount = Math.min(
+                PowerCapability.get(player),
+                Math.max(0, TileEntityMaidBeacon.getMaxStorage() - beacon.getStoragePower()));
             if (action == 6) {
                 amount = Math.min(amount, 1);
             }
@@ -67,16 +72,27 @@ public class MaidBeaconContainer extends Container {
         for (Object listener : crafters) {
             ICrafting crafting = (ICrafting) listener;
             crafting.sendProgressBarUpdate(this, 0, beacon.getPotionIndex());
-            crafting.sendProgressBarUpdate(this, 1, Math.round(beacon.getStoragePower() * 100));
+            sendFloat(crafting, 3, beacon.getStoragePower());
+            sendFloat(crafting, 5, TileEntityMaidBeacon.getMaxStorage());
             crafting.sendProgressBarUpdate(this, 2, beacon.isOverflowDelete() ? 1 : 0);
         }
+    }
+
+    // Forge 1.7.10 window properties carry signed shorts, including for float-backed settings.
+    private void sendFloat(ICrafting crafting, int id, float value) {
+        int bits = Float.floatToIntBits(value);
+        crafting.sendProgressBarUpdate(this, id, bits & 0xFFFF);
+        crafting.sendProgressBarUpdate(this, id + 1, bits >>> 16);
     }
 
     @Override
     public void updateProgressBar(int id, int value) {
         switch (id) {
             case 0 -> effect = value;
-            case 1 -> power = value / 100.0F;
+            case 3 -> powerBitsLow = value & 0xFFFF;
+            case 4 -> power = Float.intBitsToFloat((value << 16) | powerBitsLow);
+            case 5 -> capacityBitsLow = value & 0xFFFF;
+            case 6 -> capacity = Float.intBitsToFloat((value << 16) | capacityBitsLow);
             case 2 -> overflow = value != 0;
             default -> {}
         }

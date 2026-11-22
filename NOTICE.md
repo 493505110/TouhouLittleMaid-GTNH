@@ -57,6 +57,8 @@ read-only development reference.
   metadata for the pack-selection GUI)
 - `assets/touhou_little_maid/textures/gui/maid_gui_{main,side,button,task,backpack,config}.png`
 - `assets/touhou_little_maid/textures/gui/bauble_button.png` (unchanged upstream accessory-entry artwork)
+- `assets/touhou_little_maid/lang/{en_US,zh_CN}.lang` includes the 1.20 configuration
+  menu translations adapted from upstream `lang/{en_us,zh_cn}.json` under CC BY-NC-SA 4.0.
 - `assets/touhou_little_maid/textures/slot/empty_back_show_slot.png`
 - `assets/touhou_little_maid/textures/entity/winefox{,_blue,_matured,_jk,_hanfu}.png`
 
@@ -76,5 +78,16 @@ adapters) is listed here and in `THIRD_PARTY_NOTICES.md` once introduced.
   `com.github.tartaricacid.touhoulittlemaid.geckolib4`; upstream's Molang
   runtime is vendored as well. mclib (MIT) and Jackson (Apache-2.0) are
   shaded into the jar.
+- Cloth Config v11, copyright (C) 2020–2021 shedaniel and contributors,
+  is adapted from [the Forge v11 branch](https://github.com/shedaniel/cloth-config/tree/3f08c07ad8ac425b34b9ddda0173850e9f4f2b52)
+  under `com.github.tartaricacid.touhoulittlemaid.clothconfig2`. The modified
+  Cloth Config source, adapted translations and original GUI atlas at
+  `assets/cloth-config2/textures/gui/cloth_config.png` remain LGPL-3.0-or-later.
+  The mod jar includes the LGPL-3.0 and GPL-3.0 texts in `META-INF/licenses/`.
+  The corresponding source is in this repository and in the associated
+  `-sources.jar`. New port code is contributed under the MIT license.
+- Jankson 1.2.3 (MIT, Falkreon), toml4j 0.7.2 (MIT, Moandji Ezana), and
+  SnakeYAML 2.6 (Apache-2.0) are relocated in the mod jar. Their license
+  texts are bundled in `META-INF/licenses/`.
 - The animation code in `client/animation`, `client/model/geo` and
   `client/resource` is a downgrade of upstream Touhou Little Maid (MIT).

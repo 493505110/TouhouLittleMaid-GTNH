@@ -4,6 +4,7 @@ import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.ai.EntityAIBase;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
+import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 
 /**
@@ -25,8 +26,6 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
  */
 public class EntityAIMaidFollowOwner extends EntityAIBase {
 
-    private static final double START_DISTANCE = EntityMaid.RESTRICT_RADIUS - 2.0D;
-    private static final double TELEPORT_DISTANCE = START_DISTANCE + 4.0D;
     private static final double STOP_DISTANCE = 2.0D;
     private static final int REPATH_INTERVAL = 5;
     /** Recompute when the owner wandered this far from the current path end. */
@@ -55,7 +54,8 @@ public class EntityAIMaidFollowOwner extends EntityAIBase {
             || candidate.dimension != maid.dimension) {
             return false;
         }
-        if (maid.getDistanceSqToEntity(candidate) <= START_DISTANCE * START_DISTANCE) {
+        double startDistance = GeneralConfig.maidNonHomeRange - 2.0D;
+        if (maid.getDistanceSqToEntity(candidate) <= startDistance * startDistance) {
             return false;
         }
         this.owner = candidate;
@@ -77,12 +77,13 @@ public class EntityAIMaidFollowOwner extends EntityAIBase {
         // Home mode can be toggled from the GUI while following is already
         // running; continueExecuting has to see it too, otherwise the maid
         // keeps chasing the owner until it reaches STOP_DISTANCE.
+        double stopDistance = Math.min(STOP_DISTANCE, GeneralConfig.maidNonHomeRange - 2.0D);
         return this.owner != null && !maid.isSitting()
             && maid.ridingEntity == null
             && !maid.isHomeMode()
             && this.owner.isEntityAlive()
             && this.owner.dimension == maid.dimension
-            && maid.getDistanceSqToEntity(this.owner) > STOP_DISTANCE * STOP_DISTANCE;
+            && maid.getDistanceSqToEntity(this.owner) > stopDistance * stopDistance;
     }
 
     @Override
@@ -91,7 +92,8 @@ public class EntityAIMaidFollowOwner extends EntityAIBase {
             return;
         }
         double distanceSq = maid.getDistanceSqToEntity(this.owner);
-        if (distanceSq > TELEPORT_DISTANCE * TELEPORT_DISTANCE && maid.teleportToOwner(this.owner)) {
+        double teleportDistance = GeneralConfig.maidNonHomeRange + 2.0D;
+        if (distanceSq > teleportDistance * teleportDistance && maid.teleportToOwner(this.owner)) {
             this.hasPathTarget = false;
             this.repathCooldown = REPATH_INTERVAL;
             return;

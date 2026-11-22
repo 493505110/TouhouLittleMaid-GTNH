@@ -6,6 +6,7 @@ import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.ai.EntityAIBase;
 import net.minecraft.entity.monster.IMob;
 
+import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 
 /**
@@ -86,6 +87,7 @@ public class EntityAIMaidAttack extends EntityAIBase {
         for (EntityLivingBase candidate : candidates) {
             if (!(candidate instanceof IMob) || candidate == owner
                 || candidate.isDead
+                || GeneralConfig.ignoresMaidTarget(candidate)
                 || !this.maid.isWithinHome(candidate)) {
                 continue;
             }

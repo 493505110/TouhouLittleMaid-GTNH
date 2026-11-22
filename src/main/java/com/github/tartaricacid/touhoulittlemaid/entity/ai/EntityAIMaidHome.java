@@ -17,6 +17,7 @@ import net.minecraft.world.World;
 
 import com.github.tartaricacid.touhoulittlemaid.block.BlockJoy;
 import com.github.tartaricacid.touhoulittlemaid.block.BlockMaidBed;
+import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidActivity;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
@@ -207,7 +208,8 @@ public class EntityAIMaidHome extends EntityAIBase {
             ItemStack stack = inventory.getStackInSlot(i);
             if (stack != null && stack.stackSize > 0
                 && stack.getItem() instanceof ItemFood food
-                && food.func_150905_g(stack) > 0) {
+                && food.func_150905_g(stack) > 0
+                && !GeneralConfig.containsItem(GeneralConfig.maidHomeMealsBlockList, stack)) {
                 return i;
             }
         }

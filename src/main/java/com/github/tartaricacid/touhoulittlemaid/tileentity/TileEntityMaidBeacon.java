@@ -8,6 +8,7 @@ import net.minecraft.potion.PotionEffect;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.AxisAlignedBB;
 
+import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityPowerPoint;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 
@@ -22,10 +23,6 @@ public class TileEntityMaidBeacon extends TileEntity {
     public static final String STORAGE_POWER_TAG = "StoragePower";
     public static final String OVERFLOW_DELETE_TAG = "OverflowDelete";
 
-    // Upstream MiscConfig defaults: cost 0.9/hour, storage 100, absorb range 6.
-    public static final float EFFECT_COST = 0.9F / 900.0F;
-    public static final float MAX_STORAGE = 100.0F;
-    public static final int ABSORB_RANGE = 6;
     private static final int EFFECT_RANGE = 8;
 
     private static final int[] EFFECTS = { Potion.moveSpeed.id, Potion.fireResistance.id, Potion.damageBoost.id,
@@ -44,8 +41,9 @@ public class TileEntityMaidBeacon extends TileEntity {
         if (++this.tickCounter % 80 != 0) {
             return;
         }
-        if (this.potionIndex >= 0 && this.potionIndex < EFFECTS.length && this.storagePower >= EFFECT_COST) {
-            this.storagePower -= EFFECT_COST;
+        float effectCost = GeneralConfig.shrineLampEffectCost / 900.0F;
+        if (this.potionIndex >= 0 && this.potionIndex < EFFECTS.length && this.storagePower >= effectCost) {
+            this.storagePower -= effectCost;
             applyEffect(EFFECTS[this.potionIndex]);
             markDirty();
         }
@@ -69,17 +67,19 @@ public class TileEntityMaidBeacon extends TileEntity {
     }
 
     private void absorbPowerPoints() {
+        int range = GeneralConfig.shrineLampMaxRange;
+        float capacity = getMaxStorage();
         AxisAlignedBB box = AxisAlignedBB.getBoundingBox(
-            this.xCoord - ABSORB_RANGE,
-            this.yCoord - ABSORB_RANGE,
-            this.zCoord - ABSORB_RANGE,
-            this.xCoord + ABSORB_RANGE + 1,
-            this.yCoord + ABSORB_RANGE + 1,
-            this.zCoord + ABSORB_RANGE + 1);
+            this.xCoord - range,
+            this.yCoord - range,
+            this.zCoord - range,
+            this.xCoord + range + 1,
+            this.yCoord + range + 1,
+            this.zCoord + range + 1);
         List<EntityPowerPoint> points = this.worldObj.getEntitiesWithinAABB(EntityPowerPoint.class, box);
         for (EntityPowerPoint powerPoint : points) {
             float add = powerPoint.getValue() / 100.0F;
-            if (this.storagePower + add <= MAX_STORAGE) {
+            if (this.storagePower + add <= capacity) {
                 this.storagePower += add;
                 powerPoint.setDead();
                 markDirty();
@@ -101,7 +101,8 @@ public class TileEntityMaidBeacon extends TileEntity {
     public void readFromNBT(NBTTagCompound compound) {
         super.readFromNBT(compound);
         setPotionIndex(compound.hasKey(POTION_INDEX_TAG) ? compound.getInteger(POTION_INDEX_TAG) : -1);
-        setStoragePower(compound.getFloat(STORAGE_POWER_TAG));
+        float savedPower = compound.getFloat(STORAGE_POWER_TAG);
+        this.storagePower = Float.isFinite(savedPower) ? Math.max(0.0F, savedPower) : 0.0F;
         this.overflowDelete = compound.getBoolean(OVERFLOW_DELETE_TAG);
     }
 
@@ -118,8 +119,14 @@ public class TileEntityMaidBeacon extends TileEntity {
         return this.storagePower;
     }
 
+    public static float getMaxStorage() {
+        return GeneralConfig.shrineLampMaxStorage;
+    }
+
     public void setStoragePower(float storagePower) {
-        this.storagePower = Float.isFinite(storagePower) ? Math.max(0.0F, Math.min(storagePower, MAX_STORAGE)) : 0.0F;
+        // A lower capacity applies to future deposits without deleting power from existing lamps.
+        float limit = Math.max(this.storagePower, getMaxStorage());
+        this.storagePower = Float.isFinite(storagePower) ? Math.max(0.0F, Math.min(storagePower, limit)) : 0.0F;
         markDirty();
     }
 

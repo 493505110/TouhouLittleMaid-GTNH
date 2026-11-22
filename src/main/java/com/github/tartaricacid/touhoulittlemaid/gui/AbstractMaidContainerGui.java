@@ -24,6 +24,7 @@ import org.lwjgl.opengl.GL11;
 import com.github.tartaricacid.touhoulittlemaid.Tags;
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.api.task.IMaidTask;
+import com.github.tartaricacid.touhoulittlemaid.compat.cloth.MenuIntegration;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidSchedule;
 import com.github.tartaricacid.touhoulittlemaid.gui.widget.ITooltipButton;
@@ -140,6 +141,7 @@ public abstract class AbstractMaidContainerGui extends GuiContainer {
         addTaskListButtons();
         addScheduleButton();
         addTabs();
+        addGlobalConfigButton();
     }
 
     private void addHomeButton() {
@@ -375,6 +377,20 @@ public abstract class AbstractMaidContainerGui extends GuiContainer {
         addWidget(main);
         addWidget(taskConfig);
         addWidget(maidConfig);
+    }
+
+    // PORT: upstream client/gui/entity/maid/MaidSideTabs.java — open the embedded global config screen.
+    private void addGlobalConfigButton() {
+        if (this.guiLeft + this.xSize + 20 > this.width) {
+            return;
+        }
+        addWidget(
+            new TextureButton(id(), this.guiLeft + this.xSize + 2, this.guiTop + 29, 16, 16, 193, 136, 0, SIDE, () -> {
+                var config = MenuIntegration.getConfigBuilder(null)
+                    .build();
+                this.mc.thePlayer.closeScreen();
+                this.mc.displayGuiScreen(config);
+            }).tooltip(List.of(StatCollector.translateToLocal("config.touhou_little_maid.title"))));
     }
 
     protected final void sendTab(int tab) {

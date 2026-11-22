@@ -38,6 +38,7 @@ import com.github.tartaricacid.touhoulittlemaid.api.task.IMaidTask;
 import com.github.tartaricacid.touhoulittlemaid.capability.MaidNumCapability;
 import com.github.tartaricacid.touhoulittlemaid.client.animation.MaidAnimatable;
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidBeg;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidFollowOwner;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidHealSelf;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidHome;
@@ -1370,6 +1371,7 @@ public class EntityMaid extends EntityTameable {
         tasks.addTask(3, new EntityAIMaidHome(this));
         setupTaskAI();
         // PORT: upstream MaidBrain#registerCoreGoals keeps pickup active in every task/activity.
+        tasks.addTask(5, new EntityAIMaidBeg(this));
         tasks.addTask(5, new EntityAIMaidPickupItems(this));
         tasks.addTask(6, new EntityAIWander(this, 1.0D));
         tasks.addTask(7, new EntityAIWatchClosest(this, EntityPlayer.class, 8.0F));
@@ -1451,6 +1453,28 @@ public class EntityMaid extends EntityTameable {
             return true;
         }
         return super.interact(player);
+    }
+
+    public static boolean isTemptationItem(ItemStack held) {
+        if (held == null || held.stackSize <= 0) {
+            return false;
+        }
+        String name = GeneralConfig.maidTemptationItem;
+        if (name.startsWith("#")) {
+            String ore = name.substring(1);
+            if (OreDictionary.doesOreNameExist(ore)) {
+                int acceptedId = OreDictionary.getOreID(ore);
+                for (int candidate : OreDictionary.getOreIDs(held)) {
+                    if (candidate == acceptedId) {
+                        return true;
+                    }
+                }
+                return false;
+            }
+            return held.getItem() == Items.cake;
+        }
+        Object item = Item.itemRegistry.getObject(name);
+        return held.getItem() == (item instanceof Item ? item : Items.cake);
     }
 
     private static boolean isTamingItem(ItemStack held) {

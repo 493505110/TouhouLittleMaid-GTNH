@@ -62,7 +62,7 @@ public class EntityAIMaidFeedAnimal extends EntityAIBase {
         scanCooldown = 12;
         List<EntityAnimal> animals = maid.worldObj.getEntitiesWithinAABB(
             EntityAnimal.class,
-            maid.boundingBox.expand(EntityMaid.RESTRICT_RADIUS, 4, EntityMaid.RESTRICT_RADIUS));
+            maid.boundingBox.expand(GeneralConfig.maidNonHomeRange, 4, GeneralConfig.maidNonHomeRange));
         int count = 0;
         for (EntityAnimal animal : animals) {
             if (animal != maid && animal.isEntityAlive() && maid.isWithinHome(animal)) {

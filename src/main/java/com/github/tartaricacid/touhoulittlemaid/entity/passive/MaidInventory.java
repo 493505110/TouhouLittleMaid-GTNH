@@ -7,6 +7,8 @@ import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemArmor;
 import net.minecraft.item.ItemStack;
 
+import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
+
 /**
  * 1.7.10 maid inventory: six equipment slots plus a 27-slot backpack.
  *
@@ -158,6 +160,9 @@ public class MaidInventory implements IInventory {
             return null;
         }
         ItemStack remaining = stack.copy();
+        if (GeneralConfig.containsItem(GeneralConfig.maidBackpackBlacklist, stack)) {
+            return remaining;
+        }
         for (int slot = EQUIPMENT_SLOTS; slot < getAvailableMaxIndex() && remaining.stackSize > 0; slot++) {
             ItemStack existing = this.stacks[slot];
             if (existing != null && canMerge(existing, remaining)) {
@@ -182,7 +187,7 @@ public class MaidInventory implements IInventory {
     }
 
     public boolean canInsert(ItemStack stack) {
-        if (stack == null) {
+        if (stack == null || GeneralConfig.containsItem(GeneralConfig.maidBackpackBlacklist, stack)) {
             return false;
         }
         for (int slot = EQUIPMENT_SLOTS; slot < getAvailableMaxIndex(); slot++) {
@@ -222,7 +227,9 @@ public class MaidInventory implements IInventory {
                 return stack != null && stack.getItem() instanceof ItemArmor
                     && ((ItemArmor) stack.getItem()).armorType == 3;
             default:
-                return slot < getAvailableMaxIndex();
+                return slot >= 0 && slot < getAvailableMaxIndex()
+                    && (slot < EQUIPMENT_SLOTS
+                        || !GeneralConfig.containsItem(GeneralConfig.maidBackpackBlacklist, stack));
         }
     }
 }

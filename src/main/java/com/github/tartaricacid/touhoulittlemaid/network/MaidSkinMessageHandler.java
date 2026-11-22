@@ -2,7 +2,9 @@ package com.github.tartaricacid.touhoulittlemaid.network;
 
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.util.ChatComponentTranslation;
 
+import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
@@ -23,6 +25,10 @@ public class MaidSkinMessageHandler implements IMessageHandler<MaidSkinMessage, 
         }
         EntityMaid maid = (EntityMaid) entity;
         if (!maid.isEntityAlive() || !maid.isOwnedBy(player) || player.getDistanceSqToEntity(maid) > 64.0D) {
+            return null;
+        }
+        if (!GeneralConfig.maidChangeModel && !player.capabilities.isCreativeMode) {
+            player.addChatMessage(new ChatComponentTranslation("message.touhou_little_maid.change_model.disabled"));
             return null;
         }
         // The model list is client-side (custom packs live in the client's

@@ -11,6 +11,7 @@ import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
+import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidActivity;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.gui.MaidGuiHandler;
@@ -116,7 +117,7 @@ public class EntityChair extends Entity {
     @Override
     public boolean interactFirst(EntityPlayer player) {
         if (player.isSneaking()) {
-            if (!this.worldObj.isRemote && canBeRemovedBy(player)) {
+            if (!this.worldObj.isRemote && canConfigure(player)) {
                 player.openGui(TouhouLittleMaid.INSTANCE, MaidGuiHandler.CHAIR, this.worldObj, getEntityId(), 0, 0);
             }
             return true;
@@ -133,7 +134,8 @@ public class EntityChair extends Entity {
             return false;
         }
         Entity attacker = source.getEntity();
-        if (attacker instanceof EntityPlayer && canBeRemovedBy((EntityPlayer) attacker)) {
+        if (attacker instanceof EntityPlayer player
+            && (GeneralConfig.chairCanDestroyedByAnyone || canConfigure(player))) {
             dropChair();
             setDead();
             return true;
@@ -141,7 +143,7 @@ public class EntityChair extends Entity {
         return false;
     }
 
-    private boolean canBeRemovedBy(EntityPlayer player) {
+    private boolean canConfigure(EntityPlayer player) {
         String owner = getOwner();
         return owner.isEmpty() || owner.equals(
             player.getUniqueID()
