@@ -93,6 +93,7 @@ public final class ModItems {
     };
 
     public static Item MAID_SPAWN_EGG;
+    public static Item MEMORIZABLE_GENSOKYO;
     public static Item HAKUREI_GOHEI;
     public static Item SANAE_GOHEI;
     public static Item EXTINGUISHER;
@@ -156,6 +157,7 @@ public final class ModItems {
     private ModItems() {}
 
     public static void register() {
+        MEMORIZABLE_GENSOKYO = new ItemMemorizableGensokyo();
         MAID_SPAWN_EGG = new ItemMaidSpawnEgg();
         HAKUREI_GOHEI = new ItemGohei("hakurei_gohei");
         SANAE_GOHEI = new ItemGohei("sanae_gohei");
@@ -215,6 +217,7 @@ public final class ModItems {
         KILL_WITHER = new ItemAdvancementIcon("kill_wither");
         KILL_DRAGON = new ItemAdvancementIcon("kill_dragon");
 
+        GameRegistry.registerItem(MEMORIZABLE_GENSOKYO, ItemMemorizableGensokyo.ID);
         GameRegistry.registerItem(MAID_SPAWN_EGG, "maid_spawn_egg");
         GameRegistry.registerItem(HAKUREI_GOHEI, "hakurei_gohei");
         GameRegistry.registerItem(SANAE_GOHEI, "sanae_gohei");
@@ -306,13 +309,13 @@ public final class ModItems {
 
     /**
      * PORT: upstream {@code InitCreativeTabs.MAIN_TAB} fills the main tab
-     * explicitly, so the order is part of the UI. Entries with no 1.7.10
-     * counterpart (Patchouli guide book, enchanted books) are skipped; the
-     * entity placeholders are generated from the altar recipe list the same
+     * explicitly, so the order is part of the UI. The embedded guide has its own
+     * registered item. Entity placeholders are generated from the altar recipe list the same
      * way upstream generates them from the recipe manager.
      */
     @SuppressWarnings("unchecked")
     private static void fillMainTab(List list) {
+        addItem(list, MEMORIZABLE_GENSOKYO);
         addItem(list, MAID_SPAWN_EGG);
         addItem(list, FAIRY_SPAWN_EGG);
         addItem(list, HAKUREI_GOHEI);

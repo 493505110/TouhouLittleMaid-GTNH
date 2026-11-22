@@ -19,6 +19,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.monster.FairySpawnHandler
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.projectile.EntityDanmaku;
 import com.github.tartaricacid.touhoulittlemaid.entity.projectile.EntityThrowPowerPoint;
+import com.github.tartaricacid.touhoulittlemaid.event.GiveGuideBookEvent;
 import com.github.tartaricacid.touhoulittlemaid.event.PowerEvent;
 import com.github.tartaricacid.touhoulittlemaid.gui.MaidGuiHandler;
 import com.github.tartaricacid.touhoulittlemaid.init.PowerAchievements;
@@ -45,6 +46,7 @@ import com.github.tartaricacid.touhoulittlemaid.network.WirelessIOModeMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.WirelessIOModeMessageHandler;
 import com.github.tartaricacid.touhoulittlemaid.task.MaidTasks;
 
+import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.event.FMLInitializationEvent;
 import cpw.mods.fml.common.event.FMLPostInitializationEvent;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
@@ -70,6 +72,9 @@ public class CommonProxy {
             .bus()
             .register(powerEvent);
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(powerEvent);
+        FMLCommonHandler.instance()
+            .bus()
+            .register(new GiveGuideBookEvent());
         cpw.mods.fml.common.FMLCommonHandler.instance()
             .bus()
             .register(new com.github.tartaricacid.touhoulittlemaid.network.ServerTasks());
@@ -155,6 +160,8 @@ public class CommonProxy {
     public void postInit(FMLPostInitializationEvent event) {
         FairySpawnHandler.register();
     }
+
+    public void openGuideBook() {}
 
     public void showAltarRecipe(String id) {}
 
