@@ -8,12 +8,17 @@ import net.minecraft.item.ItemStack;
 import com.github.tartaricacid.touhoulittlemaid.capability.PowerCapability;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityMaidBeacon;
 
-// PORT: upstream MaidBeaconContainer -- vanilla enchant-button packets perform server-validated actions.
+// PORT: upstream client/gui/block/MaidBeaconGui — vanilla enchant-button packets perform server-validated actions.
 public class MaidBeaconContainer extends Container {
+
+    public static final int STORE_ONE = 6;
+    public static final int TAKE_ONE = 7;
+    public static final int TOGGLE_OVERFLOW = 9;
 
     private final TileEntityMaidBeacon beacon;
     public int effect;
     public float power;
+    public float playerPower;
     public boolean overflow;
 
     public MaidBeaconContainer(TileEntityMaidBeacon beacon) {
@@ -36,23 +41,27 @@ public class MaidBeaconContainer extends Container {
             return false;
         }
         if (action >= 0 && action <= 5) {
-            beacon.setPotionIndex(action - 1);
-        } else if (action == 6 || action == 8) {
-            float amount = Math
-                .min(PowerCapability.get(player), TileEntityMaidBeacon.MAX_STORAGE - beacon.getStoragePower());
-            if (action == 6) {
-                amount = Math.min(amount, 1);
+            int requestedEffect = action - 1;
+            beacon.setPotionIndex(beacon.getPotionIndex() == requestedEffect ? -1 : requestedEffect);
+        } else if (action == STORE_ONE || action == 8) {
+            float available = PowerCapability.get(player);
+            if (action == STORE_ONE && available < 1) {
+                return false;
             }
+            float amount = Math
+                .min(action == STORE_ONE ? 1 : available, TileEntityMaidBeacon.MAX_STORAGE - beacon.getStoragePower());
             PowerCapability.min(player, amount);
             beacon.setStoragePower(beacon.getStoragePower() + amount);
-        } else if (action == 7 || action == 10) {
-            float amount = Math.min(beacon.getStoragePower(), 5 - PowerCapability.get(player));
-            if (action == 7) {
-                amount = Math.min(amount, 1);
+        } else if (action == TAKE_ONE || action == 10) {
+            float available = beacon.getStoragePower();
+            if (action == TAKE_ONE && available < 1) {
+                return false;
             }
+            float amount = Math
+                .min(action == TAKE_ONE ? 1 : available, PowerCapability.MAX_POWER - PowerCapability.get(player));
             PowerCapability.add(player, amount);
             beacon.setStoragePower(beacon.getStoragePower() - amount);
-        } else if (action == 9) {
+        } else if (action == TOGGLE_OVERFLOW) {
             beacon.setOverflowDelete(!beacon.isOverflowDelete());
         } else {
             return false;
@@ -64,11 +73,13 @@ public class MaidBeaconContainer extends Container {
     @Override
     public void detectAndSendChanges() {
         super.detectAndSendChanges();
-        for (Object listener : crafters) {
-            ICrafting crafting = (ICrafting) listener;
+        for (ICrafting crafting : crafters) {
             crafting.sendProgressBarUpdate(this, 0, beacon.getPotionIndex());
             crafting.sendProgressBarUpdate(this, 1, Math.round(beacon.getStoragePower() * 100));
             crafting.sendProgressBarUpdate(this, 2, beacon.isOverflowDelete() ? 1 : 0);
+            if (crafting instanceof EntityPlayer player) {
+                crafting.sendProgressBarUpdate(this, 3, Math.round(PowerCapability.get(player) * 100));
+            }
         }
     }
 
@@ -78,6 +89,7 @@ public class MaidBeaconContainer extends Container {
             case 0 -> effect = value;
             case 1 -> power = value / 100.0F;
             case 2 -> overflow = value != 0;
+            case 3 -> playerPower = value / 100.0F;
             default -> {}
         }
     }
