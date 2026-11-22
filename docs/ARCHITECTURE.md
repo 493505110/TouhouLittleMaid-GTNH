@@ -3,89 +3,85 @@
 ## 分层
 
 ```
-ref/upstream-1.20.1/      上游 1.20.1 源码，只读参照，不参与编译（gitignore）
-src/main/java/            1.7.10 移植实现（唯一编译源）
-  api/                    对附属开放的 API
-  shim/                   可选的 1.12/1.20 风格兼容类（仅在收益明显时引入）
+ref/upstream-1.20/        上游 1.20 分支源码，只读参照（gitignore）
+src/main/java/            1.7.10 移植实现与随包分发的兼容代码
+src/main/resources/       模型、动画、贴图、语音、语言和模组元数据
 ```
 
-不采用“把 1.20 源码整体放进 src 再逐个改”的方式：那会让编译范围失控，
-且上游代码大量依赖 1.20 类库。移植代码按模块重写，`ref/` 只用于对照。
+移植按模块对照上游实现，编译使用本仓库的 1.7.10 代码和依赖。
 
 ## 依赖策略
 
-| 能力 | GTNH 2.9.0 方案 |
+| 能力 | 当前方案 |
 |---|---|
-| 坐标 | `com.gtnewhorizon.gtnhlib.blockpos.BlockPos` |
-| GUI | 1.7.10 `GuiContainer` / `Container` + Forge `IGuiHandler` |
-| 网络 | 自建 `SimpleNetworkWrapper`（基于 `FMLEventChannel`） |
-| 物品栏 | 1.7.10 `IInventory` + 自定义 `IItemHandler` 适配（如需） |
-| 渲染 | `RenderLiving` / `ModelBase` / `GL11`；Gecko 兼容层 |
-| 动画 | GeckoLib 4（上游 1.20 vendored 到 `...geckolib4`，MIT） |
-| AI | 优先 `EntityAIBase`；需要现代语义时用自建 Brain 运行时 |
-| 饰品 | BaublesExpanded |
-| 信息显示 | Waila |
-| 配方查看 | NEI |
+| 坐标 | 原版世界接口使用整数坐标，GTNHLib 提供 `com.gtnewhorizon.gtnhlib.blockpos.BlockPos` |
+| GUI | 原版 `GuiContainer` / `Container` 和 FML `IGuiHandler`，全局配置使用内置 Cloth Config v11 |
+| 网络 | FML `NetworkRegistry.newSimpleChannel` 和 `SimpleNetworkWrapper` |
+| 物品栏 | 1.7.10 `IInventory` 和 `Slot` |
+| 渲染 | Gecko 兼容层、GL11 / Tessellator、TESR 和 GTNHLib 方块模型 |
+| 动画 | 内置来自上游 1.20 的 GeckoLib 4 |
+| AI | `EntityAIBase` 和轻量 `MaidBrain` |
+| 女仆饰品 | 女仆自身背包扫描，独立饰品页待做 |
+| 玩家副手 | 可选 Backhand |
+| 信息显示 | Waila 对接待做 |
+| 配方查看 | 可选 NEI 祭坛查询 |
 
-所有运行时依赖必须同时存在于 GTNH 2.9.0 中，或随本 mod shadow 打包并
-通过许可审计。禁止引入仅 1.20 存在的依赖。
+运行时依赖必须能在 GTNH 2.9.0 中使用，或按原许可打包为本模组的一部分。
 
 ## 包布局
 
-与上游保持同名包，便于搜索与对照：
-
 ```
 touhoulittlemaid/
-  api/            上游 api 包
+  api/            上游 API 的移植
   entity/         EntityMaid、AI、projectile
-  client/         render/model/gui/animation/resource
+  client/         渲染、模型、动画、资源与客户端专用界面
+  gui/            女仆容器与页签
   network/        消息与通道
-  item/ block/ tileentity/ inventory/
+  item/ block/ tileentity/
   init/           注册入口
-  compat/         逐模组的兼容代码
-  config/
+  compat/         模组及配置集成
+  config/         Forge .cfg 持久化
+  clothconfig2/   内置 Cloth Config v11
+  geckolib4/      内置 GeckoLib 4 与 1.7.10 兼容层
 ```
 
-无法一一对应时，在类头写 `// PORT: upstream <path>` 并说明差异。
+尽量沿用上游包名。无法一一对应时，在类头写 `// PORT: upstream <path>` 并说明差异。
 
 ## 关键决策
 
 ### 1. 实体与数据
 
-- 1.7.10 用 `DataWatcher`、`IExtendedEntityProperties`、NBT。
-- 上游 1.20 的 Brain/Memory 不直接照搬；P3 先以 `EntityAIBase` 实现任务，
-  再抽 Brain 适配层。
-- 女仆主类会很大（上游 123 KB）。按上游职责拆分：`EntityMaid` 只保留实体，
-  库存/任务/GUI 数据放到组件类。
+- 同步实体状态使用 `DataWatcher`，持久化使用 NBT。
+- 轻量 `MaidBrain` 管理日程和任务 AI。跟随、拾取等常驻行为与工作模式分开。
+  上游 Memory / Sensor / Behavior 组合仍待移植。
+- `EntityMaid` 管理实体状态，`MaidInventory` 管理库存，
+  `MaidTaskManager` 管理任务注册和查询，容器负责 GUI 同步。
 
 ### 2. 网络
 
-1.7.10 没有 `SimpleImpl`。自建兼容层：
-
-- `SimpleNetworkWrapper`：`sendToServer` / `sendToAll` / `sendToDimension`
-- `IMessage` + `IMessageHandler` + `MessageContext`
-- 底层使用 `NetworkRegistry.newEventDrivenChannel`，按 discriminator 分发
-
-目标：上游消息类的编码逻辑可尽量原样保留。
+使用 FML 的 `cpw.mods.fml.common.network.simpleimpl`。`CommonProxy` 注册通道，
+按消息 ID 和接收侧分发。实体状态使用 `DataWatcher`，物品与窗口属性由容器同步。
+自定义消息处理操作请求、装备快照和状态数据，需要访问世界的处理转到对应游戏线程。
 
 ### 3. 渲染
 
-- 女仆模型使用 Gecko 兼容运行时 + `RenderLiving`。
-- 1.7.10 无 `GlStateManager`：统一用 `GL11` 封装类，禁止逐文件散落。
-- 物品/方块模型从 1.20 JSON 转为 1.7.10 的 `IIcon`/`ISBRH` 或 TESR。
+- 女仆模型使用内置 GeckoLib 4，由 `RenderMaid` 通过 GL11 和 Tessellator 绘制骨骼树。
+- 物品和方块按需使用 `IIcon`、TESR、自定义物品渲染器或 GTNHLib JSON 模型。
 
 ### 4. GUI
 
-女仆界面用 `GuiContainer` 绘制上游贴图和槽位，`Container` 管理物品栏，
-Forge 的 `IGuiHandler` 按页签打开对应界面。
+女仆界面用 `GuiContainer` 绘制贴图和槽位，`Container` 管理物品栏，
+FML 的 `IGuiHandler` 按页签打开对应界面。主菜单的全局配置通过 FML
+`IModGuiFactory` 打开，保存至 Forge `.cfg`。
 
 ### 5. 资源
 
-上游 848 个 JSON、706 张图、445 个音频。资源迁移按“先能跑、再补全”：
-P1 只用 1 个模型 + 1 套音效，P5 再批量迁移。
+实体动画使用 `geo/`、`animations/` 及共享的 `animation/` 剪辑。
+内置五套酒狐皮肤，额外的 Gecko 模型包从游戏目录的 `tlm_custom_pack/`
+加载。语音和共享音效使用 1.7.10 的 `sounds.json` 和字符串事件名。
 
 ## 性能约束
 
-- GTNH 是 242 mod 的大型包，单次启动 5–10 分钟；日常开发用精简实例。
-- 女仆数量上限、AI tick 频率、动画更新频率都做成配置项。
+- 日常开发使用精简实例，完整 GTNH 2.9.0 实例用于里程碑验收。
+- 已提供累计获得女仆上限和 AI 搜索范围等配置。50 女仆 TPS / 帧率基线待测。
 - 禁止在 `onUpdate` 中做字符串拼接、反射、资源查找。

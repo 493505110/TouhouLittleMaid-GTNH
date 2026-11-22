@@ -1,11 +1,9 @@
 package com.github.tartaricacid.touhoulittlemaid.task;
 
-import java.util.ArrayList;
 import java.util.List;
 
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockCrops;
-import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemHoe;
 import net.minecraft.item.ItemStack;
@@ -68,14 +66,7 @@ public class TaskNormalFarm implements IFarmTask {
         World world = maid.worldObj;
         Block block = world.getBlock(x, y, z);
         int meta = world.getBlockMetadata(x, y, z);
-        List<ItemStack> drops = new ArrayList<>(block.getDrops(world, x, y, z, meta, 0));
-        // PORT: on 1.7.10 BlockCrops#getDrops only returns seeds; the crop
-        // item itself is spawned by BlockCrops#harvestBlock. Add it manually
-        // so harvesting through the maid matches a player harvest.
-        ItemStack produce = getCropProduce(block);
-        if (produce != null) {
-            drops.add(produce);
-        }
+        List<ItemStack> drops = block.getDrops(world, x, y, z, meta, 0);
         world.playAuxSFX(2001, x, y, z, Block.getIdFromBlock(block) | (meta << 12));
         if (isDestroyMode(maid)) {
             world.setBlockToAir(x, y, z);
@@ -116,24 +107,6 @@ public class TaskNormalFarm implements IFarmTask {
     private static boolean isDestroyMode(EntityMaid maid) {
         ItemStack held = maid.getHeldItem();
         return held != null && held.getItem() instanceof ItemHoe;
-    }
-
-    /**
-     * PORT: 1.7.10 has no loot table for crops. The three vanilla
-     * {@code BlockCrops} return their crop item only from
-     * {@code harvestBlock}, so map them explicitly.
-     */
-    private static ItemStack getCropProduce(Block block) {
-        if (block == Blocks.wheat) {
-            return new ItemStack(Items.wheat);
-        }
-        if (block == Blocks.carrots) {
-            return new ItemStack(Items.carrot);
-        }
-        if (block == Blocks.potatoes) {
-            return new ItemStack(Items.potato);
-        }
-        return null;
     }
 
     private static Block getPlant(EntityMaid maid, ItemStack seed, int x, int y, int z) {

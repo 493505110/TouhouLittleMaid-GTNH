@@ -45,15 +45,13 @@
       `enableHoney=true` 仅启用蜂蜜物品 / 方块；Forestry 4.11.40 养蜂是另一套系统，
       不能把“有 Forestry”视为上游采蜜机制可用。
 
-- [x] P1 骨架：`api/task/IMaidTask`（1.7.10 返回 `EntityAIBase` 而非
-      Brain behavior）、`task/MaidTaskManager`、idle / follow 两个任务、
-      任务 id 存 NBT（`MaidTask`）
-- [x] 任务 id 用 DataWatcher 18 同步到客户端；GUI 显示并可切换
-      follow_owner / idle（自动冒烟：follow 1.56 → idle 14.34 →
-      恢复 1.72，客户端显示 idle）
+- [x] P1 骨架：`api/task/IMaidTask`（1.7.10 返回 `EntityAIBase`）、
+      `task/MaidTaskManager`，任务 ID 存 NBT（`MaidTask`），通过 DataWatcher 18
+      同步并在 GUI 中切换。早期 follow_owner / idle 跟随切换冒烟见测试记录，
+      当前跟随为常驻 AI，旧 follow_owner 回退为待机。
 - [ ] 上游 `TaskManager` 的归属/等级/图标等元数据
-- [x] 拾取任务 `touhou_little_maid:pickup`：搜索 8 格内掉落物、寻路
-      拾取并入背包（自动冒烟：苹果 x3 进入背包，掉落物消失）
+- [x] 拾取早期以 `touhou_little_maid:pickup` 实现（自动冒烟：苹果 x3 入包）。
+      现为常驻行为，此 ID 保留读取旧存档。
 - [x] P3 拾取修复（2026-11-22）：上游 `MaidBrain#registerCoreGoals` 把拾取注册在 CORE，
       `EntityMaid#pushEntities` 独立处理身边掉落物。移植改为常驻的寻路拾取，
       让跟随、逃跑、家园和工作任务优先；待机及 WORK / IDLE / REST 均可拾取。
@@ -93,8 +91,8 @@
       `BlockPos`/`BlockState`，位置始终指作物方块本身）+ 通用
       `EntityAIMaidFarm`（8 格水平 / ±2 垂直扫描、寻路、产物入背包）：
       - [x] 普通耕作 `farm`（`TaskNormalFarm`）：成熟 `BlockCrops`（meta 7）
-            收获后 age 归零；主手持锄头时切换为毁灭模式（连根拔起，作物
-            本体手动补齐）。自动冒烟：再生模式小麦 → age 0 且入包；毁灭
+             收获后 age 归零；主手持锄头时切换为毁灭模式（整株移除）。
+             早期自动冒烟：再生模式小麦 → age 0 且入包；毁灭
             模式方块移除且小麦 +1
       - [x] 甘蔗 `sugar_cane`（`TaskSugarCane`）：要求两格甘蔗 + 草/泥土/沙
             底座；种植要求底座同层相邻有水（上游 tag/fluid 检查改用显式
@@ -138,10 +136,11 @@
 - [x] **`EntityLivingBase.attackEntityAsMob` 在 1.7.10 是空实现**
       （`setLastAttacker` 后直接 `return false`），真正伤害逻辑在
       `EntityMob`。非 `EntityMob` 的生物必须自己重写。
-- [x] **1.7.10 `BlockCrops#getDrops` 只返回种子**，作物本身由
-      `BlockCrops#harvestBlock` 额外生成，没有 1.20 的战利品表。女仆收获要
-      手动补上 `wheat` / `carrot` / `potato` 产物（`EntityAIMaidFarm`
-      `getCropProduce`）；同类方块若以后接入，需要各自补映射。
+- [x] P3 普通耕作直接使用 Forge `BlockCrops#getDrops`。成熟作物的主掉落已由
+      `super.getDrops` 调用 `getItemDropped` 提供，子类还可增加其他掉落。
+      `TaskNormalFarm` 去掉手动追加的一份小麦、胡萝卜或马铃薯。
+      精简独立服务端覆盖小麦再生和毁灭模式，以及胡萝卜、马铃薯的产物数量，
+      见 `docs/TESTING.md` 第 13 节。
 - [x] 1.7.10 没有 `BlockState` / `CropBlock#isMaxAge`：成熟度用
       `BlockCrops` 的 metadata（7 = 成熟）；种子判定用 `IPlantable`，
       土壤用 `Block#canSustainPlant(..., ForgeDirection.UP, plantable)`。
@@ -152,8 +151,8 @@
 - [x] 1.7.10 的 `BlockCocoa` metadata 是 `age << 2 | facing`（`age` 为
       `(meta & 12) >> 2`，`facing` 为 `meta & 3` 且指向附着的原木），
       `BlockStem` 的 metadata 只有 age，没有 1.8+ 的 attached 朝向。
-- [x] 集成服务器冒烟的三个前置条件：`WorldServer#updateEntities` 在没有
-      玩家时前 1200 tick 跳过实体 tick；`World#updateEntity` 要求实体周围
+- [x] 集成服务器冒烟的三个前置条件：`WorldServer#updateEntities` 在该维度连续
+      1200 tick 无玩家且无强制加载区块后跳过实体 tick；`World#updateEntity` 要求实体周围
       32 格 chunk 已加载；`Minecraft#launchIntegratedServer` 传入
       `null` `WorldSettings` 会 NPE。测试场景必须建在玩家附近并等待玩家加入。
 
@@ -161,9 +160,10 @@
 
 - [x] 构建通过：`gradlew.bat build`（本轮离线构建通过，见 `docs/TESTING.md`）。
 - [ ] GTNH 2.9.0 加载测试：日志出现 preInit，无 ClassNotFound / NoSuchMethod
-- [ ] 确认 GTNHLib 0.11.54 的 `blockpos.BlockPos` 可用
-- [ ] 确认 jvmDowngrader 产物主类为 Java 8 字节码、MR 21/25 存在
-- [ ] 精简测试实例搭建（见 docs/TESTING.md）
+- [x] GTNHLib 0.11.54 提供 `com.gtnewhorizon.gtnhlib.blockpos.BlockPos`
+- [x] 检查 JvmDowngrader 产物：主类为 Java 8 字节码，包含 MR 21 覆盖类。
+      Gradle 的目标级别默认包括 21 和 25，当前产物没有 MR 25 覆盖类
+- [x] 精简开发客户端、独立服务端已用于多轮冒烟，见 `docs/TESTING.md`
 
 ## 资源与依赖
 
@@ -199,8 +199,8 @@
 ## 实体 / AI
 
 - [ ] `EntityMaid` 123 KB 主类拆分
-- [ ] `DataWatcher` 替代 `EntityDataManager`
-- [ ] 1.7.10 `EntityTameable` / `EntityCreature` 基类适配
+- [x] `DataWatcher` 同步已移植的女仆实体状态
+- [x] `EntityMaid` 使用 1.7.10 `EntityTameable` 和 `EntityCreature` 的寻路接口
 - [x] 轻量 Brain：`entity/ai/brain/MaidBrain` 按 `MaidSchedule` 在
       WORK / IDLE / REST 间切换，工作日历对齐上游（DAY 0–12000 工作、
       12000–16000 娱乐、16000–24000 休息；NIGHT 与 ALL 同上游）。任务 AI
@@ -215,7 +215,8 @@
       `MaidRunOne` 的 Beg/StealEdible、`MaidInteractWithDoor` 等行为仍未移植；
       HomeMeal/Joy/Bed 已由 `EntityAIMaidHome` 按日程实现，CORE 使用
       `EntityAIBase`（swim / sit / follow / panic / return-home）。
-- [ ] RIDE_IDLE / RIDE_WORK / RIDE_REST activity 已建模但未激活（骑乘系统未移植）。
+- [ ] RIDE_IDLE / RIDE_WORK / RIDE_REST activity 已建模但未激活。
+      现有骑乘与座位交互由专用实体和 AI 处理。
 - [x] P3 `MaidSchedule` 家园位置与活动范围限制（见任务系统条目）。
 - [x] P3 女仆导航接入木门、栅栏门和主动爬梯开关。1.7.10 使用
       `PathNavigate` 的原版路径，原版未到达目标时使用有界的地面／梯子搜索。
@@ -223,10 +224,9 @@
 - [ ] 寻路：跨维度跟随
 - [x] 女仆背包数据层：`MaidInventory implements IInventory`，6 装备槽
       （主手/副手/头/胸/腿/脚）+ 27 背包格，NBT 往返，死亡掉落
-- [x] 背包 GUI 槽位：ModularUI2 `ItemSlot` + `InventoryItemHandler`
-      （`IInventory` → `IItemHandlerModifiable`）+ 玩家背包；容器 63 槽
-      （玩家 36 + 女仆 27）冒烟通过
-- [ ] 装备渲染（P5）
+- [x] 背包 GUI 槽位通过原版 `Container` 与 `Slot` 接入女仆及玩家库存。
+      女仆可用储物格取决于背包等级，功能背包另有专用槽位。
+- [x] 装备渲染（P5）：主副手、头部物品和模型包护甲动画已接入
 
 发现（P1）：
 
@@ -270,7 +270,7 @@
       `com.github.tartaricacid.touhoulittlemaid.geckolib4`。3.x 的
       `com.eliotlash` / `net.geckominecraft` / `GeckoLibConfig` 已删除。
 - [x] 1.7.10 兼容层：`Mth`、`Direction`、`Vec3`、`PoseStack`（JOML 矩阵
-      栈）；实体渲染用 GL11 + Tessellator。mclib 19 与 Jackson shade。
+      栈）；实体渲染用 GL11 + Tessellator。Jackson 随模组打包。
 - [x] 资源加载：`MaidAssetLoader` 用上游 `Converter` / `GeoBuilder` /
       `JsonAnimationUtils` 把 winefox 模型与动画放进 `GeckoLibCache`；
       冒烟确认加载成功。资源路径仍是 `geo/**` 与 `animations/**`。
@@ -344,8 +344,8 @@
         对照草方块、花、铁剑、铁镐、弓、苹果、木棍及坐姿持剑，31 帧无 OpenGL 错误。
         截图 `_work/held-block-smoke/client/screenshots/held-items.png`，
         日志 `_work/held-block-smoke/items-client.log`。
-      - **降级**：未移植背包 / 背物品 / 横幅 layer，也未做 locator 的额外
-        手部偏移；不同模型的头部高度仍需逐包微调。
+      - **降级**：背包和背部物品已由移植版渲染器实现。横幅 layer 和 locator 的
+        额外手部偏移待移植，不同模型的头部高度仍需逐包微调。
 - [x] 硬编码动画：`SwimAnimation` 的游泳倾斜在 `RenderMaid` 中实现；
       `TridentAnimation` 不适用（1.7.10 无三叉戟）。
 - [x] 头部跟踪：与上游一致。`RenderMaid` 按
@@ -383,9 +383,9 @@
 
 ## GUI / 网络
 
-- [ ] SimpleNetworkWrapper 兼容层
-- [ ] 58 个上游 network 类降级
-- [ ] `MenuProvider` → `IGuiHandler` + `Container`
+- [x] 使用 Forge 1.7.10 自带 `SimpleNetworkWrapper`，在 `CommonProxy` 注册 13 条消息
+- [ ] 尚未移植的功能所需上游消息
+- [x] `MenuProvider` → `IGuiHandler` + `Container`
 - [x] **GUI 改用 1.7.10 原版 `GuiContainer` + `Container` + `IGuiHandler`**：
       ModularUI2 的 `ModularPanel` 主题底板无法可靠关闭（`disableThemeBackground`
       需配合 `disableHoverThemeBackground`，且仍会画默认面板），自定义纹理被
@@ -424,7 +424,7 @@
       + 提示文本；点击任务后服务端按上游行为切到该页
 - [x] 皮肤页：`skin_select.png` / `skin_select_side.png`，左侧鼠标跟随预览、
       15×24 皮肤格（20/30 间距）、关闭按钮；五套内置 winefox 皮肤可切换
-      （简化：无模型包分页/搜索，因为移植只有内置皮肤）
+      及外部 Gecko 模型包；模型包分页和搜索待做
 - [x] 音效页：上游两栏深色布局 + 默认语音包列表（移植无自定义语音包加载器）
 - [x] P4：全局配置侧边按钮和 Forge Mods 菜单接入内置 Cloth Config v11
       （`shedaniel/cloth-config@3f08c07ad8ac425b34b9ddda0173850e9f4f2b52`）。
@@ -482,7 +482,7 @@
       P4 后续按原位置与尺寸（85,97 / 54×63）恢复上游 `bauble_button.png` 的
       饰品入口外观，始终显示，仅提供“饰品（暂未开放）”提示，点击无动作、无网络消息。
       移除此前额外加入的背包预览及跳转；饰品页功能留待饰品系统接入。
-      任务书、全局配置和模型下载按钮仍待对应系统实现。
+      任务书和模型下载按钮仍待对应系统实现。全局配置按钮已接入内置 Cloth Config。
 - [x] P4 状态数值修复：`drawGuiContainerBackgroundLayer` 使用屏幕绝对坐标，
       原有数值却使用相对坐标，导致显示在界面之外。移到 foreground 绘制，
       与原版容器的坐标平移及深度一致。任务列表首尾翻页按钮禁用并变暗，长任务名按行宽裁剪。
@@ -527,8 +527,8 @@
       `ender_chest_backpack`、`furnace_backpack`、`tank_backpack`
       - `api/backpack/IMaidBackpack` + `entity/backpack/BackpackManager` +
         `item/BackpackLevel`；右键女仆装备、剪刀取下，换背包时归还旧背包
-      - 女仆物品栏物理仍为 33 槽（6 装备 + 27 背包）；容量按背包类型限制
-        （上游大背包 36 槽 → 本移植 33），超出容量的物品在换/取背包时掉落
+      - 女仆物品栏总计 33 槽（6 装备 + 27 储物）；容量按背包类型限制。
+        上游大背包有 36 个储物格，本移植为 27 格。超出容量的物品在换/取背包时掉落
       - P3 补齐展开页。普通背包可访问全部储物格，功能背包复用 1.7.10 的
         合成配方、末影箱和熔炉槽。炉内物品与进度存入女仆 NBT，取下时返还炉内物品。
       - 储罐容量 10000 mB，通过 Forge 1.7.10 流体容器在两个槽内收放流体。
@@ -558,8 +558,9 @@
         玩家与女仆共用占座校验；运行期实体 ID 不再写入方块存档，重载后以座位坐标查重。
       - 好感按类型保存 24000 tick 冷却，坐下不能重复刷取；用 `ForgeData` 持久化。
 - [x] `chair`（椅子，实体 + 物品）
-      - `ItemChair` 右击方块放置 `EntityChair`；潜行右击回收；Shift 左击破坏
-        （仅 owner 或无人拥有时可破坏）；朝向按 45° 取整
+      - `ItemChair` 右击方块放置 `EntityChair`，朝向按 45° 取整。普通右击乘坐，
+        潜行右击配置。玩家攻击可拆下坐垫，默认任何玩家可拆；关闭
+        `chairCanDestroyedByAnyone` 后限主人或无主坐垫
       - 实体数据经 1.7.10 dataWatcher 同步：模型 ID、坐高、可骑乘、无重力、
         owner；NBT 持久化
       - 渲染：`ChairModelLoader` 读取内置 `maid_chair.json`（33 个模型），
@@ -791,7 +792,8 @@
 - [x] `fairy_spawn_egg`（女仆妖精）
       - `EntityFairy`：飞行怪物，18 种纹理随机、10% 幼年、5% 名为 `rick`；
         启用 1.7.10 实体 AI，每 20 tick 对视线内玩家发射弹幕，90% 单发、10% 扇形。
-        伤害随难度和距离调整；接近后悬停，碰撞时上升。死亡掉落 1-4 个 P 点。
+        伤害随难度和距离调整；接近后悬停，碰撞时上升。死亡动画结束时散落 P 点，
+        成年默认 0.16 P、幼年 0.32 P，遵循 `doMobLoot`。
       - 渲染用 `maid_fairy` bedrock 模型 + `maid_fairy_<n>.png`，翅膀/手臂随时间摆动。
         狐像索引阻止保护范围内自然生成。
       - **兼容差异**：飞行用目标方向转向替代 1.20 FlyingPathNavigation；
@@ -864,7 +866,8 @@
 - [x] P3：移除临时祭坛配方的工作台镜像；工作台只保留上游御币与实体 ID 复制工具配方。
 - [x] 本轮注册的物品/方块图标已检查；TESR 方块图标按实际资源路径选择 `textures/blocks` 或 `textures/items`，
       修复键盘、书架、电脑、零食柜、女仆床、庭灯和狐像物品渲染器引用不存在的 items 路径。
-- [ ] 配方（CraftingManager + CraftTweaker）——当前配方直接写在 `ModItems`
+- [x] 剩余原版工作台配方由 `ModItems` 通过 `GameRegistry` 注册
+- [ ] CraftTweaker 对接
 
 - [x] P3 御币附魔：`speedy` II、`impeding` IV、`enders_ender` I。
       - Java 1.7.10 数值附魔 ID 在配置中设置，默认 240/241/242；附魔台和创造栏附魔书可用。

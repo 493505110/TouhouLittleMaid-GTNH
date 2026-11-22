@@ -5,6 +5,18 @@ plugins {
     id("com.gtnewhorizons.gtnhconvention")
 }
 
+val projectNotices = files("NOTICE.md", "LICENSE-MIT", "LICENSE-CC")
+tasks.named<ProcessResources>("processResources") {
+    from(projectNotices) {
+        into("META-INF/licenses")
+    }
+}
+tasks.named<Jar>("sourcesJar") {
+    from(projectNotices) {
+        into("META-INF/licenses")
+    }
+}
+
 // Vendored third-party code: keep the upstream formatting and skip the
 // project's style checks so future re-syncs stay diffable.
 configure<com.diffplug.gradle.spotless.SpotlessExtension> {

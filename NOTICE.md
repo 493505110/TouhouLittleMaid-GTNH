@@ -7,10 +7,11 @@ Touhou Little Maid
 - Reference branch: `1.20`
 - Reference commit: `8a3ac5e9eacf0c6d63adf8832949f3ce81484fe6`
 - Reference version: `1.5.3-forge+mc1.20.1`
-- Code license: MIT
+- Original Touhou Little Maid code: MIT, copyright (c) 2019–2025 tartaric_acid.
+  Third-party components retain the licenses listed below.
 - Asset license: CC BY-NC-SA 4.0
 - Asset authors: Succinum, Pajinyi, ZeniCrow, Tian_mi, Paulzzh, YurisCat
-- Original inspiration: LittleMaidMob (Verclene), Touhou Project (ZUN / Team Shanghai Alice)
+- Original inspiration: Little Maid Mob (MMM and Verclene), Touhou Project (ZUN / Team Shanghai Alice)
 
 ## This port
 
@@ -19,8 +20,10 @@ endorsed by, affiliated with, or maintained by the upstream authors or the
 GTNH team. Bugs introduced by the port are the port's own.
 
 Files copied or adapted from upstream remain under their original licenses.
-Upstream assets bundled here are listed under "Bundled assets" below and keep
-the CC BY-NC-SA 4.0 terms, attribution and share-alike requirements.
+Upstream art and audio keep the CC BY-NC-SA 4.0 terms, attribution and
+share-alike requirements. Upstream asset copyright (c) 2019–2025 tartaric_acid.
+The port's asset adaptations include 1.7.10 resource paths, sound event
+metadata, lang files and GTNHLib blockstate/model references.
 
 If the automated upstream fetch script (`scripts/fetch-upstream.ps1`) is used,
 the fetched sources land in `ref/`, which is gitignored and is only used as a
@@ -30,7 +33,6 @@ read-only development reference.
 
 - `assets/touhou_little_maid/geo/entity/winefox.json`
 - `assets/touhou_little_maid/geo/entity/winefox_{matured,jk,hanfu}.json`
-- `assets/touhou_little_maid/textures/entity/winefox.png`
 - `assets/touhou_little_maid/animations/entity/winefox.animation.json`
 - `assets/touhou_little_maid/animations/entity/{foxmaid.tac,winefox_blue,winefox_hanfu}.animation.json`
 - `assets/touhou_little_maid/animations/entity/winefox_matured.{main,condition}.animation.json`
@@ -56,6 +58,7 @@ read-only development reference.
 - `assets/touhou_little_maid/sound_packs/**/maid_sound.json` (voice pack
   metadata for the pack-selection GUI)
 - `assets/touhou_little_maid/textures/gui/maid_gui_{main,side,button,task,backpack,config}.png`
+- `assets/touhou_little_maid/textures/gui/{default_task_config,skin_select,skin_select_side,maid_custom_sound,wireless_io}.png`
 - `assets/touhou_little_maid/textures/gui/bauble_button.png` (unchanged upstream accessory-entry artwork)
 - `assets/touhou_little_maid/textures/gui/maid_beacon.png` (unchanged Shrine Lamp artwork from upstream `src/main/resources/assets/`)
 - `assets/touhou_little_maid/{blockstates/maid_beacon,models/block/maid_beacon_{down,up},models/item/maid_beacon_in_hand}.json`
@@ -66,23 +69,41 @@ read-only development reference.
   menu translations adapted from upstream `lang/{en_us,zh_cn}.json` under CC BY-NC-SA 4.0.
 - `assets/touhou_little_maid/textures/slot/empty_back_show_slot.png`
 - `assets/touhou_little_maid/textures/entity/winefox{,_blue,_matured,_jk,_hanfu}.png`
+- Furniture, tombstone, broom, fairy, altar and chessboard art from upstream
+  `src/main/resources/assets/touhou_little_maid/`, under `models/bedrock/`
+  and `textures/` in the port. This also covers the upstream block, item,
+  particle, status, task and other interface artwork copied or adapted there.
+- The built-in cushion pack from upstream
+  `tlm_custom_pack/touhou_little_maid-1.0.0/assets/touhou_little_maid/`,
+  including `maid_chair.json`, its geometry and textures. The manifest
+  credits Succinum and Pajinyi.
 
-Source: TartaricAcid/TouhouLittleMaid branch `1.20` @ `8a3ac5e`,
-`tlm_custom_pack/touhou_little_maid-1.0.0/assets/`. Voice pack authors are
-recorded in each `maid_sound.json` (default pack: Amitaro). Licensed under
-CC BY-NC-SA 4.0; any redistribution must keep attribution and share-alike.
+The sources are in [TouhouLittleMaid at the pinned upstream commit](https://github.com/TartaricAcid/TouhouLittleMaid/tree/8a3ac5e9eacf0c6d63adf8832949f3ce81484fe6).
+Voice-pack metadata preserves individual authors. The default voice uses
+[Amitaro's voice resources](https://www14.big.or.jp/~amiami/happy/) and the
+[LittleMaid PEKO pack](https://booth.pm/ja/items/1903163) credits 秋野かえで (CV)
+and Tamemaru.
 
 ## Third-party notices
 
-Third-party code adapted by later milestones (for example GTNH's example
-project scaffolding, GeckoLib compatibility references, or Baubles/Waila
-adapters) is listed here and in `THIRD_PARTY_NOTICES.md` once introduced.
+This notice and the MIT and CC BY-NC-SA 4.0 texts accompany the binary and
+source jars under `META-INF/licenses/`.
 
-- GTNH ExampleMod1.7.10 (LGPL-3.0), used as build scaffolding.
+- GTNH ExampleMod1.7.10 build scaffolding (MIT, copyright (c) 2021 Johann
+  Bernhardt). The license is retained in `LICENSE-MIT`.
 - GeckoLib 4 (MIT), vendored from upstream Touhou Little Maid 1.20 under
   `com.github.tartaricacid.touhoulittlemaid.geckolib4`; upstream's Molang
-  runtime is vendored as well. mclib (MIT) and Jackson (Apache-2.0) are
-  shaded into the jar.
+  runtime is vendored as well. Jackson (Apache-2.0) is shaded into the jar
+  with its own `META-INF/LICENSE` and `META-INF/NOTICE`.
+- Gomoku AI under `api/game/gomoku` includes anlingyi's
+  [xechat-idea](https://github.com/anlingyi/xechat-idea) code under Apache-2.0.
+- The [XQWLight](https://github.com/xqbase/xqwlight) Chinese chess engine
+  under `api/game/xqwlight` and the [chess engine](https://github.com/xqbase/chess)
+  under `api/game/chess` retain their GPL-2.0-or-later source headers.
+  Corresponding source is included in the source jar and is available in
+  this repository. The port also includes the two engines' opening books
+  from upstream at `assets/touhou_little_maid/book/{cchess,wchess}/BOOK.DAT`.
+  The GPL-2.0 and Apache-2.0 texts are included under `META-INF/licenses/`.
 - Cloth Config v11, copyright (C) 2020–2021 shedaniel and contributors,
   is adapted from [the Forge v11 branch](https://github.com/shedaniel/cloth-config/tree/3f08c07ad8ac425b34b9ddda0173850e9f4f2b52)
   under `com.github.tartaricacid.touhoulittlemaid.clothconfig2`. The modified

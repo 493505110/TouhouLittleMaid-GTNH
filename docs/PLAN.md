@@ -17,7 +17,7 @@
 以下上游系统对 GTNH 价值低或依赖缺失，默认不移植；如后续需要再单独立项：
 
 - LLM 聊天 / TTS / STT / 语音服务
-- 棋类小游戏（将棋、五子棋、象棋）
+- 将棋。五子棋、中国象棋和国际象棋已纳入 P2 / P3
 - 弹幕 / 符卡自定义脚本
 - 与 JEI/REI/EMI、Create、Sophisticated Backpacks、KubeJS、
   Curios、Jade、TOP、Patchouli 的兼容层（GTNH 无对应模组）
@@ -43,9 +43,9 @@
 - [x] `EntityMaid` 实体注册、生成
 - [ ] NBT 存档往返（重进世界后 owner/sitting/位置保留）
 - [x] 调试命令：`/tlm spawn`
-- [ ] 调试命令：`/tlm status`
+- [x] 调试命令：`/tlm status`
 - [x] Gecko 兼容层（1.7.10）加载 winefox 静态模型并渲染
-- [x] winefox 待机动画：Geckolib-Unofficial 运行时，资源位于 `geo/` 与
+- [x] winefox 待机动画：内置 GeckoLib 4，资源位于 `geo/` 与
       `animations/`
 - [x] 女仆动画状态机：上游 `AnimationRegister` 五级优先级表
       （idle/walk/run/sit/chair/boat/swim/ladder/joy/attacked/jump/death）
@@ -55,14 +55,12 @@
       `query.vertical_speed`
 - [x] 并行动画层：swing / 四件护甲 / passenger；装备槽通过
       `MaidEquipmentMessage` 同步到客户端
-- [x] 模型包基础加载：`tlm_custom_pack` 文件夹包（仅 `.json` 动画）
-- [x] 右键打开一个最小 GUI（ModularUI2）：主人 + 坐下/站起切换
-      （待运行时冒烟）
-- [x] 一个任务（跟随）可执行：自动冒烟通过（10 格外 → 1.57 格并稳定）
+- [x] 模型包基础加载：`tlm_custom_pack` 文件夹和 ZIP 格式的 Gecko 模型包
+- [x] 主人右键打开原版 `GuiContainer` 女仆界面，潜行右键切换坐姿
+- [x] 常驻跟随 AI：精简实例冒烟通过（10 格外 → 1.57 格并稳定）
 - [x] 任务切换骨架：`IMaidTask` + `MaidTaskManager`，内置
-      `touhou_little_maid:follow_owner` / `touhou_little_maid:idle`，
-      `/tlm task <id>` 切换，NBT 保存
-- [x] 坐下/站起通过 GUI 切换；主人右键打开 GUI
+      `touhou_little_maid:idle`，支持 `/tlm task <id>`，持久化到 NBT。
+      早期 `follow_owner` 存档 ID 回退为待机，由常驻 AI 负责跟随
 - [ ] 客户端/服务端同步（DataWatcher 已同步 sitting/owner，待多人验证）
 
 **验收：** 全新存档召唤女仆 → 可跟随 → 可坐下 → 退出重进状态保留；
@@ -110,7 +108,8 @@
       - 移植差异及完整包验收项继续记录在 `docs/PORTING_TODO.md`。
 - [x] 祭坛多方块与结构（`MultiBlockStructure` 取代 1.7.10 不存在的 Template）
 - [x] 墓碑：女仆死亡生成 `EntityTombstone`，主人/转换工具可打开取回物品
-- [ ] 配方：CraftingManager + CraftTweaker 兼容
+- [x] 原版工作台配方通过 `GameRegistry` 注册
+- [ ] CraftTweaker 对接
 
 **验收：** 生存模式可从祭坛仪式获得女仆；所有方块可放置/破坏/存档。
 
@@ -119,38 +118,39 @@
 - [x] 轻量 Brain：日程驱动的 WORK / IDLE / REST activity + PANIC 逃跑
       （`MaidBrain` + `EntityAIMaidPanic`，自动冒烟通过；完整
       Memory/Sensor/Behavior 组合仍待移植，见 `docs/PORTING_TODO.md`）
-- [ ] 任务：待机、耕作、剪毛、火把、挤奶、喂食、拾取、战斗
-      （已完成：待机、拾取、火把、剪毛、挤奶、喂食、普通耕作（含毁灭模式）、
-      甘蔗、西瓜/南瓜、可可、花草；跟随是常驻 AI，不属于任务，见
-      `docs/PORTING_TODO.md`）
-- [ ] 远程战斗任务（弓/弩/三叉戟/雪球/弹幕）与牲畜、钓鱼、灭火、小游戏
-- [ ] 寻路与开门
-- [ ] 偏好度/等级
+- [x] 18 个可选工作模式，含待机、近战、弓箭、弹幕、耕作、清雪、喂食、剪毛、
+      挤奶、火把、牲畜、钓鱼、灭火及棋盘游戏。跟随和拾取为常驻行为
+- [ ] 弩、三叉戟和采蜜已注册为不可用项，雪球战斗也待适配
+- [x] 导航接入木门、栅栏门和主动攀爬
+- [x] 好感度数值及等级、界面显示和部分交互奖励
+- [ ] 其余上游好感度行为与效果对齐
 
 **验收：** 每个任务有独立冒烟场景；任务切换不残留状态。
 
 ### P4 — GUI 与网络
 
-- [ ] 女仆主界面（背包、装备、状态、任务）
-- [ ] 任务配置、女仆配置、模型/音效选择
+- [x] 女仆主界面（背包、装备、状态、任务）
+- [x] 任务配置、女仆配置、模型/音效选择
 - [x] 内置 Cloth Config v11，接入 Mods 菜单和女仆全局配置，保留 Forge .cfg 存储
-- [ ] 1.7.10 SimpleNetworkWrapper 通道与全部消息
+- [x] FML SimpleNetworkWrapper 和已移植功能的 13 条消息
+- [ ] 独立饰品页及其交互消息
 - [ ] 断线重连、维度切换
 
 **验收：** GUI 所有页签可用；双人客户端同步一致。
 
 ### P5 — 模型 / 皮肤 / 音效
 
-- [ ] 模型包加载（`assets/.../maid_model.json`、Gecko 模型）
-- [ ] 皮肤切换、多纹理
+- [x] Gecko 模型包加载（`assets/<namespace>/maid_model.json`）
+- [x] 五套内置皮肤切换与独立纹理，支持外部 Gecko 模型包
 - [x] 音效包与声音事件（1.7.10 字符串音效名）
-- [ ] 资源包优先级
+- [ ] 模型包分页、搜索、详情和资源包优先级验收
 
 **验收：** 至少 3 个内置模型 + 1 个外部模型包可切换。
 
 ### P6 — 兼容、性能与发布
 
-- [ ] Waila（替代 Jade）、NEI（替代 JEI）、BaublesExpanded（替代 Curios）
+- [x] 可选 NEI 祭坛配方查询
+- [ ] Waila 信息展示与 BaublesExpanded 饰品对接
 - [x] Backhand 副手（可选；玩家交互与女仆独立双手状态，精简实例回归通过）
 - [ ] GTNH 242 mod 完整包回归
 - [ ] 性能：50 个女仆场景 TPS/帧率

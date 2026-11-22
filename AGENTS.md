@@ -14,28 +14,32 @@ Unofficial port of **Touhou Little Maid 1.5.3 (upstream branch `1.20`)** to
 
 ## Hard facts
 
-- Runtime is Java 17–25. Mod bytecode is downgraded (JvmDowngrader, target 8,
-  multi-release 21/25). Modern Java syntax is allowed in port code.
+- GTNH runtime target is Java 17–25. Build with JDK 25. JvmDowngrader targets
+  Java 8 for base bytecode and defaults to release levels 21 and 25. The
+  current jar contains Java 21 overrides. Modern Java syntax is allowed.
 - 1.7.10 has **no** `BlockPos`, `Vec3d`, `EnumHand`, `EnumFacing`, `IBlockState`,
-  `GlStateManager`, `ItemStackHandler`, `SimpleImpl`, `I18n`, `ITextComponent`,
+  `GlStateManager`, `ItemStackHandler`, `ITextComponent`,
   `SoundEvent`, `ITooltipFlag`, `EnumActionResult`, `EntityDataManager`.
   Verify every such class against the Forge 1.7.10 jar / decompiled sources
   before using it. If in doubt, use the 1.7.10 equivalent:
-  `ForgeDirection`, `Vec3`, `IIcon`, `GL11`, `IInventory`, `FMLEventChannel`,
+  `ForgeDirection`, `Vec3`, `IIcon`, `GL11`, `IInventory`,
   `StatCollector`, `IChatComponent`, `String` sound names, `boolean` results.
+- FML 1.7.10 provides `cpw.mods.fml.common.network.simpleimpl`.
+  `net.minecraft.client.resources.I18n` is client-only. Use `StatCollector`
+  for translations in common code.
 - GTNHLib provides `com.gtnewhorizon.gtnhlib.blockpos.BlockPos` and other GTNH
   utilities. Prefer it over inventing a new coordinate type.
 - GTNH has: GTNHLib, ModularUI2, Waila, NEI, BaublesExpanded, Backhand,
   CraftTweaker 3.4.8, ForgeMultipart.
 - GTNH does **not** have: JEI, Patchouli, The One Probe, MCMultiPart,
-  CustomNPCs, Neat, Curios, Jade, Cloth Config, KubeJS, Create.
+  CustomNPCs, Neat, Curios, Jade, a standalone Cloth Config mod, KubeJS, Create.
   Code depending on them must be rewritten or removed — never add those
-  dependencies "to make it compile".
+  dependencies "to make it compile". This port bundles an adapted Cloth Config v11.
 - **GeckoLib 4** is vendored from upstream 1.20 (MIT) under
   `com.github.tartaricacid.touhoulittlemaid.geckolib4`, together with
   upstream's `molang/runtime`. The 1.7.10 compatibility shims (`PoseStack`,
   `Vec3`, `Mth`, `Direction`) and the GL11/Tessellator entity renderer are
-  project code. mclib and Jackson are shaded; no external Geckolib mod is
+  project code. Jackson is shaded; no external Geckolib mod is
   required. Models live under `assets/<ns>/geo/`, animations under
   `assets/<ns>/animations/`. Vendored files are excluded from
   Spotless/Checkstyle.
@@ -52,7 +56,8 @@ Unofficial port of **Touhou Little Maid 1.5.3 (upstream branch `1.20`)** to
 4. **Record discoveries.** Any API downgrade, removed dependency, or behavioral
    divergence goes into `docs/PORTING_TODO.md` with the phase it was found in.
 5. **Do not commit `_work/` or `ref/`.** They are local only.
-6. **License hygiene.** New code is MIT. Upstream assets are CC BY-NC-SA 4.0.
+6. **License hygiene.** New project code is MIT. Adapted third-party code
+   keeps its original license. Upstream assets are CC BY-NC-SA 4.0.
    Never import assets without attribution and share-alike compliance.
 
 ## Layout conventions
@@ -61,11 +66,11 @@ Unofficial port of **Touhou Little Maid 1.5.3 (upstream branch `1.20`)** to
 src/main/java/.../touhoulittlemaid/
   TouhouLittleMaid.java      mod entry point
   proxy/                     common + client proxy
-  config/                    Forge Configuration
+  config/                    Forge Configuration storage
   api/                       public extension API (upstream api package)
   entity/                    entities and AI
   client/                    rendering, models, GUI
-  network/                   1.7.10 SimpleNetworkWrapper messages
+  network/                   FML SimpleNetworkWrapper messages
   ...                        mirror upstream package names where practical
 ```
 
@@ -76,11 +81,11 @@ src/main/java/.../touhoulittlemaid/
 
 ## Build / test commands
 
-```bash
-gradlew.bat build          # compile + jar
-gradlew.bat runClient      # client dev run
-gradlew.bat runServer      # server dev run
-gradlew.bat spotlessApply  # formatting before commit
+```powershell
+.\gradlew.bat build          # compile + jar
+.\gradlew.bat runClient      # client dev run
+.\gradlew.bat runServer      # server dev run
+.\gradlew.bat spotlessApply # formatting before commit
 ```
 
 Use the trimmed GTNH test instance described in `docs/TESTING.md` for fast

@@ -2,12 +2,14 @@
 
 ## 1. 构建
 
-```bash
-gradlew.bat build
+```powershell
+.\gradlew.bat build
 ```
 
-要求：`build/libs/touhou_little_maid-*.jar` 生成；Spotless 通过；
-JvmDowngrader 产物无报错。
+使用 JDK 25。构建通过后，在 `build/libs/` 选择本次构建重混淆后的
+`touhou_little_maid-<版本>.jar`。该文件名在版本后直接以 `.jar` 结尾。
+同目录的 `-dev`、`-sources`、`-api`、`-preshadow` 和
+`-predowngrade` 等辅助产物用于开发。
 
 ## 2. 精简开发实例（推荐日常使用）
 
@@ -18,14 +20,15 @@ mod 的精简实例：
 - GTNHLib 0.11.54
 - NotEnoughItems 2.8.171-GTNH（可选）
 - Waila 1.19.34（可选）
-- BaublesExpanded 2.2.27-GTNH（P6 前不需要）
+- BaublesExpanded 2.2.27-GTNH（可选）
+- Backhand 1.8.18（验证玩家副手时安装）
 - 本 mod
 
 目标：冷启动 ≤ 2 分钟。
 
 ### Gradle 开发客户端
 
-直接运行 `gradlew.bat runClient`，默认使用 Java 25、RFB 和 LWJGL3，
+在仓库根目录运行 `.\gradlew.bat runClient`，默认使用 Java 25、RFB 和 LWJGL3，
 加载与 GTNH 2.9.0 一致的 lwjgl3ify 3.0.42、LWJGL 3.4.3、Angelica 2.2.43。
 Gradle 开发运行时也加载 NotEnoughItems 2.8.143-GTNH 和 Baubles Expanded 2.2.24-GTNH。
 首次运行需要联网下载依赖，并安装可被 Gradle 发现的 JDK 25。
@@ -39,13 +42,14 @@ Angelica 仅加入客户端启动任务，不进入发布依赖或 `runServer`�
 
 1. 解压 `GT_New_Horizons_2.9.0_Java_17-26.zip` 到独立实例目录。
 2. 使用 Java 17–25（本机 Corretto 25）。
-3. 将本 mod 放入 `.minecraft/mods/`（Geckolib 已 vendored，无需额外安装）。
+3. 将第 1 节指定的发布 jar 放入客户端和服务端各自的 `mods/`。
+   模组已内置 GeckoLib 4 和适配后的 Cloth Config。
 4. 启动客户端 → 主菜单 → 创建世界 → 验证。
 5. 启动服务端 → 客户端连接 → 验证同步。
 
 ## 4. P0 验收清单
 
-- [ ] 客户端日志包含 `Touhou Little Maid 0.x.x (GTNH 1.7.10 port) preInit`
+- [ ] 客户端 FML 日志包含 `Touhou Little Maid <版本> (GTNH 1.7.10 port) preInit`
 - [ ] 无 `NoClassDefFoundError` / `NoSuchMethodError` / `ClassCastException`
 - [ ] `required-after:gtnhlib` 依赖被正确解析
 - [ ] 服务端同样可启动
@@ -64,8 +68,8 @@ Angelica 仅加入客户端启动任务，不进入发布依赖或 `runServer`�
 - [x] GUI 三页签与子页面（自动冒烟：`GuiMaid` → `GuiMaidTaskConfig` →
       `GuiMaidConfig` → `GuiMaid` → 点击任务列表 → `GuiMaidSkin` →
       `GuiMaidSound`，逐个 `instanceof` 断言，无崩溃后正常退出）
-- [x] 任务切换：follow → idle → follow（自动冒烟 1.56 / 14.34 / 1.72，
-      客户端 DataWatcher 同步正确）
+- [x] 早期任务同步冒烟：follow → idle → follow（1.56 / 14.34 / 1.72 格，
+      客户端 DataWatcher 同步正确）。现行跟随是常驻 AI，工作模式回归见第 10 节。
 - [x] 女仆语音（2026-11-21 人工验证）：两个语音包 435 个 ogg 注册为 57 个
       字符串音效事件；待机/受伤/死亡/驯服/环境音效正常；`GuiMaidSound`
       可切换语音包并试听
@@ -74,35 +78,33 @@ Angelica 仅加入客户端启动任务，不进入发布依赖或 `runServer`�
 - [ ] 双客户端 → 另一方看到同步动画
 - [ ] F3 帧率无明显下降（单女仆 < 1 ms/tick 客户端）
 
-### 5.1 自动冒烟（无可视交互）
+### 5.1 从仓库复验基础交互
 
-无头验证 AI/交互时，可临时加一个 `ClientTickEvent` +
-`ServerTickEvent` 的测试类（**不提交**，验证后删除）：
+1. 运行 `.\gradlew.bat runClient`，在新建的单人测试世界启用作弊。
+2. 用 `/tlm spawn` 生成自己的女仆，再用 `/tlm status` 查看主人、坐姿和距离。
+3. 移动约 10 格，确认女仆追上。潜行右键令其坐下，移开一段距离再返回，
+   核对坐姿保持。潜行右键站起后再次验证跟随。
+4. 普通右键打开主界面，检查任务页、配置页和皮肤/语音入口。
+   在任务列表切换工作模式，关掉界面再打开，核对当前任务。
 
-1. 主菜单 tick 中调用
-   `Minecraft.launchIntegratedServer("TlmSmoke", "TlmSmoke", settings)`，
-   `settings.enableCommands()`。
-2. 服务端 tick 中直接构造 `EntityMaid`、`setMaidOwner(player)`、
-   `world.spawnEntityInWorld`。
-3. 用 `player.setPositionAndUpdate` 拉开距离，按 tick 记录
-   `getDistanceToEntity` / `navigator.noPath()`。
-4. 需要 GUI 时在服务端调用
-   `EntityGuiFactory.INSTANCE.open(player, maid)`，客户端 tick 检查
-   `Minecraft.currentScreen` 类名。
-5. 结束时 `Minecraft.getMinecraft().shutdown()`。
+编写本地冒烟时，客户端用 `Minecraft.launchIntegratedServer` 启动集成世界，
+服务端 tick 等待玩家进入后生成女仆。打开主界面走产品入口
+`player.openGui(TouhouLittleMaid.INSTANCE, MaidGuiHandler.MAIN, world, maid.getEntityId(), 0, 0)`，
+再在客户端 tick 检查 `Minecraft.currentScreen`。
 
-已用它确认：`isAIEnabled()` 缺失会让所有 `EntityAIBase` 静默失效。
+第 7–11 节记录当时使用的本地冒烟。其 `_work/` 脚本、存档和离线缓存均被
+Git 忽略。复跑历史脚本需要保留原测试工作区。从新检出可按本节和各节场景手工复验。
 
 ## 6. 日志与定位
 
 - 客户端：`run/client/logs/latest.log`
 - 服务端：`run/server/logs/latest.log`
-- 崩溃：`crash-reports/`
+- 崩溃报告在相应实例工作目录下的 `crash-reports/`。
 - 提交 issue/记录时附：完整异常栈、mod 版本、Java 版本、最小复现步骤。
 
 ## 7. 2026-11-21 物品 / 方块 / 实体 / 祭坛回归
 
-本次是精简开发环境验证；不代替第 3 节完整 GTNH 整包验收。
+本节记录基于 `c567109` 的历史精简环境验证。完整 GTNH 整包验收见第 3 节。
 
 - 完整构建：`spotlessApply build --offline --no-problems-report` 通过；
   产物 `build/libs/touhou_little_maid-c567109-master+c567109dec-dirty.jar`。
@@ -118,7 +120,7 @@ Angelica 仅加入客户端启动任务，不进入发布依赖或 `runServer`�
 
 | 标记 | 验证内容 |
 | --- | --- |
-| `ALTAR` | 负坐标搭建、生成空间受阻保留原料和 P 点、重试生成召唤箱、开箱释放女仆、拆除恢复与唯一掉落 |
+| `ALTAR` | 负坐标搭建、历史版本生成空间受阻时保留原料和 P 点、重试生成召唤箱、开箱释放女仆、拆除恢复与唯一掉落 |
 | `BACKPACK` | 功能背包槽位与数据、熔炉处理、水箱装卸 |
 | `SCARECROW` | 狐像自然生成保护范围边界，拆除后解除 |
 | `WORLD_INDEX` | 女仆持久索引保存与恢复 |
@@ -147,8 +149,11 @@ Angelica 仅加入客户端启动任务，不进入发布依赖或 `runServer`�
 | `BLOCK_RENDER` | 家具、柜子与国际象棋模型绘制 |
 | `BOARD_RENDER` | 三种棋盘及棋子绘制 |
 
-每项日志格式为 `<标记>_SMOKE_PASS`。临时测试类和 Gradle init 脚本放在
-`_work/altar-smoke/`，不进入产品 jar、不提交。复跑方式：
+当前祭坛先扣除 P 点，再尝试生成产物，最后清空材料。生成失败同样消耗 P 点和材料。
+旧版受阻保留与原料重试断言仅适用于该轮测试版本。
+
+每项日志格式为 `<标记>_SMOKE_PASS`。以下为原工作区的历史命令，
+依赖 `_work/altar-smoke/` 的测试类和 init 脚本，以及当时的离线缓存。
 
 ```powershell
 $env:GRADLE_USER_HOME = Join-Path (Get-Location) '_work/altar-gradle-home'
@@ -208,7 +213,7 @@ $env:GRADLE_USER_HOME = Join-Path (Get-Location) '_work/altar-gradle-home'
   本轮容器布局验证限于槽位索引与坐标断言。线程转储保留在
   `_work/pickup-smoke/thread-dump.txt`，未将音频环境问题混入本次拾取修复。
 
-复跑：
+原工作区复跑命令（需本地 init 脚本）：
 
 ```powershell
 .\gradlew.bat --init-script _work/pickup-smoke/init.gradle runClient --offline --no-problems-report
@@ -237,7 +242,7 @@ $env:GRADLE_USER_HOME = Join-Path (Get-Location) '_work/altar-gradle-home'
 `TASK_SMOKE_PASS ALL CHECKS` 与 `TASK_SMOKE_COMPLETE`，正常保存并退出。
 这次验证不代替完整 GTNH 242 模组整包或双客户端联机验收。
 
-复跑（init 脚本会复制运行时类目录，避免并行构建改写正在加载的类）：
+原工作区复跑命令（init 脚本会复制运行时类目录，避免并行构建改写正在加载的类）：
 
 ```powershell
 .\gradlew.bat spotlessApply build --offline --no-problems-report
@@ -273,7 +278,7 @@ Backhand 1.8.18；独立服务端使用现有 Java 8 开发启动配置且不安
 未做逐帧截图验收；喂主人本轮只完成编译检查，未单列运行时断言。
 本轮也不替代完整 GTNH 242 模组、双客户端多人或跨维度/断线重连验收。
 
-复跑（顺序执行）：
+原工作区复跑命令（顺序执行）：
 
 ```powershell
 .\gradlew.bat --init-script _work/offhand-smoke/init.gradle runServer --offline --no-problems-report
@@ -285,7 +290,7 @@ Backhand 1.8.18；独立服务端使用现有 Java 8 开发启动配置且不安
 显式加载周边区块；普通 `getChunkFromBlockCoords` 在禁用按需加载时会返回空区块，
 不能据此判定实体生成失败是产品逻辑问题。
 
-## Cloth Config v11
+## 12. Cloth Config v11
 
 - 客户端入口：主菜单 → Mods → Touhou Little Maid → Config。单人世界中也可点女仆界面右侧的全局配置图标。
 - 验证分类切换、搜索、列表编辑、重置和数值校验。保存后重开配置页核对文件值，重启后核对游戏值。取消时确认仍可返回编辑或放弃修改。
@@ -293,3 +298,10 @@ Backhand 1.8.18；独立服务端使用现有 Java 8 开发启动配置且不安
 - 精简开发服务端：`runServer` 成功加载模组并正常停服。完整 GTNH 2.9.0 整包验收按第 3 节执行。
 - 配置项对齐冒烟：中文页面显示女仆、坐垫、杂项、原版设置、渲染设置和全局 AI 设定，庭灯容量以数值校验并写回 `touhou_little_maid.cfg`。临时单人服务器验证了跟随阈值、诱导物品、背包拒收、实体 ID 过滤、坐垫拆除权限，以及庭灯消耗、吸收范围、旧储量保留与 16 位窗口属性同步。
 - 上游菜单对齐冒烟逐项校验六个分类、三个 AI 子分类和 76 个设置的顺序。占位项有中文说明，点击占位开关、重置及列表添加不会改变数据，列表仍可展开。
+
+## 13. 普通耕作掉落回归（P3）
+
+精简独立服务端用同一随机种子对照 Forge `BlockCrops#getDrops` 与女仆背包实际收到的
+作物数量。覆盖小麦再生与毁灭模式、胡萝卜再生、马铃薯毁灭。再生保留植株并重置到
+生长阶段 0，毁灭移除植株。四项检查通过，临时测试的本地日志为
+`_work/crop-drops-doc-audit/run.log`，通过标记为 `CROP_DROPS_SMOKE_PASS`。
