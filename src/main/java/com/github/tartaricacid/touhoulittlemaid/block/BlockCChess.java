@@ -172,6 +172,9 @@ public class BlockCChess extends Block {
             return true;
         }
 
+        if (!chess.canPlay(player)) {
+            return false;
+        }
         int nowClick = CChessUtil.getClickPosition(localX, localZ);
         if (nowClick < 0 || !Position.IN_BOARD(nowClick)) {
             return false;
@@ -219,9 +222,12 @@ public class BlockCChess extends Block {
             chessData.setIrrev();
         }
         chess.addChessCounter();
-        chess.inviteMaid(player);
         chess.setSelectChessPoint(nowClick);
         chess.playMoveSound();
+
+        if (finishIfNoLegalMove(chess, player)) {
+            return true;
+        }
 
         // Server-side AI: search on a copy so the real position stays intact.
         Position searchPosition = new Position();
@@ -236,13 +242,10 @@ public class BlockCChess extends Block {
             }
         }
 
-        if (CChessUtil.isPlayer(chessData) && chessData.isMate()) {
-            chess.setCheckmate(true);
-            player.addChatComponentMessage(new ChatComponentTranslation("message.touhou_little_maid.cchess.lose"));
-        } else if (CChessUtil.isMaid(chessData) && chessData.isMate()) {
-            chess.setCheckmate(true);
-            player.addChatComponentMessage(new ChatComponentTranslation("message.touhou_little_maid.cchess.win"));
-        } else if (CChessUtil.reachMoveLimit(chessData)) {
+        if (finishIfNoLegalMove(chess, player)) {
+            return true;
+        }
+        if (CChessUtil.reachMoveLimit(chessData)) {
             chess.setMoveNumberLimit(true);
             player.addChatComponentMessage(new ChatComponentTranslation("message.touhou_little_maid.gomoku.draw"));
         } else if (CChessUtil.isRepeat(chessData)) {
@@ -250,6 +253,19 @@ public class BlockCChess extends Block {
             player.addChatComponentMessage(new ChatComponentTranslation("message.touhou_little_maid.gomoku.draw"));
         }
 
+        chess.syncToClients();
+        return true;
+    }
+
+    private static boolean finishIfNoLegalMove(TileEntityCChess chess, EntityPlayer player) {
+        if (!chess.getChessData()
+            .isMate()) {
+            return false;
+        }
+        chess.setCheckmate(true);
+        String result = chess.isPlayerTurn() ? "message.touhou_little_maid.cchess.lose"
+            : "message.touhou_little_maid.cchess.win";
+        player.addChatComponentMessage(new ChatComponentTranslation(result));
         chess.syncToClients();
         return true;
     }

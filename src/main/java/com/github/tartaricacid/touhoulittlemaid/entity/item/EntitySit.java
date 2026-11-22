@@ -141,6 +141,10 @@ public class EntitySit extends Entity {
     }
 
     public static boolean hasSeat(World world, int x, int y, int z, String kind) {
+        return findSeat(world, x, y, z, kind) != null;
+    }
+
+    public static EntitySit findSeat(World world, int x, int y, int z, String kind) {
         AxisAlignedBB area = AxisAlignedBB.getBoundingBox(x - 2, y - 1, z - 2, x + 3, y + 2, z + 3);
         for (Object entry : world.getEntitiesWithinAABB(EntitySit.class, area)) {
             EntitySit seat = (EntitySit) entry;
@@ -148,10 +152,10 @@ public class EntitySit extends Entity {
                 && seat.associatedX == x
                 && seat.associatedY == y
                 && seat.associatedZ == z) {
-                return true;
+                return seat;
             }
         }
-        return false;
+        return null;
     }
 
     @Override

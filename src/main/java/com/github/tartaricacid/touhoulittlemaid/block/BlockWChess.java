@@ -171,11 +171,14 @@ public class BlockWChess extends Block {
             return true;
         }
 
+        if (!chess.canPlay(player)) {
+            return false;
+        }
         int nowClick = WChessUtil.getClickPosition(localX, localZ);
         if (nowClick < 0 || !Position.IN_BOARD(nowClick)) {
             return false;
         }
-        if (chess.isCheckmate() || chess.isMoveNumberLimit() || chess.isRepeat()) {
+        if (chess.isCheckmate() || chess.isStalemate() || chess.isMoveNumberLimit() || chess.isRepeat()) {
             return false;
         }
         if (!chess.isPlayerTurn()) {
@@ -219,9 +222,12 @@ public class BlockWChess extends Block {
             chessData.setIrrev();
         }
         chess.addChessCounter();
-        chess.inviteMaid(player);
         chess.setSelectChessPoint(nowClick);
         chess.playMoveSound();
+
+        if (finishIfNoLegalMove(chess, player)) {
+            return true;
+        }
 
         Position searchPosition = new Position();
         searchPosition.fromFen(chessData.toFen());
@@ -236,13 +242,10 @@ public class BlockWChess extends Block {
             }
         }
 
-        if (WChessUtil.isPlayer(chessData) && chessData.isMate()) {
-            chess.setCheckmate(true);
-            player.addChatComponentMessage(new ChatComponentTranslation("message.touhou_little_maid.cchess.lose"));
-        } else if (WChessUtil.isMaid(chessData) && chessData.isMate()) {
-            chess.setCheckmate(true);
-            player.addChatComponentMessage(new ChatComponentTranslation("message.touhou_little_maid.cchess.win"));
-        } else if (WChessUtil.reachMoveLimit(chessData)) {
+        if (finishIfNoLegalMove(chess, player)) {
+            return true;
+        }
+        if (WChessUtil.reachMoveLimit(chessData)) {
             chess.setMoveNumberLimit(true);
             player.addChatComponentMessage(new ChatComponentTranslation("message.touhou_little_maid.gomoku.draw"));
         } else if (WChessUtil.isRepeat(chessData)) {
@@ -250,6 +253,25 @@ public class BlockWChess extends Block {
             player.addChatComponentMessage(new ChatComponentTranslation("message.touhou_little_maid.gomoku.draw"));
         }
 
+        chess.syncToClients();
+        return true;
+    }
+
+    private static boolean finishIfNoLegalMove(TileEntityWChess chess, EntityPlayer player) {
+        Position position = chess.getChessData();
+        if (!position.isMate()) {
+            return false;
+        }
+        String result;
+        if (position.inCheck()) {
+            chess.setCheckmate(true);
+            result = chess.isPlayerTurn() ? "message.touhou_little_maid.cchess.lose"
+                : "message.touhou_little_maid.cchess.win";
+        } else {
+            chess.setStalemate(true);
+            result = "message.touhou_little_maid.gomoku.draw";
+        }
+        player.addChatComponentMessage(new ChatComponentTranslation(result));
         chess.syncToClients();
         return true;
     }

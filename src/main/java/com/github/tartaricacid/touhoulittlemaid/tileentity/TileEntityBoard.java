@@ -4,9 +4,11 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.AxisAlignedBB;
+import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.MathHelper;
 import net.minecraft.util.Vec3;
 
+import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidActivity;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
@@ -59,40 +61,19 @@ public abstract class TileEntityBoard extends TileEntity {
         };
     }
 
-    public void inviteMaid(EntityPlayer player) {
-        if (EntitySit.hasSeat(worldObj, xCoord, yCoord, zCoord, EntitySit.BOARD_GAME)) {
-            return;
+    public boolean canPlay(EntityPlayer player) {
+        EntitySit seat = EntitySit.findSeat(worldObj, xCoord, yCoord, zCoord, EntitySit.BOARD_GAME);
+        if (seat == null || !(seat.riddenByEntity instanceof EntityMaid maid)
+            || !maid.isEntityAlive()
+            || maid.ridingEntity != seat) {
+            player.addChatComponentMessage(new ChatComponentTranslation("message.touhou_little_maid.gomoku.no_maid"));
+            return false;
         }
-        int dx = facing == 1 ? -2 : facing == 3 ? 2 : 0;
-        int dz = facing == 0 ? -2 : facing == 2 ? 2 : 0;
-        int seatX = xCoord + dx;
-        int seatZ = zCoord + dz;
-        if (!worldObj.blockExists(seatX, yCoord, seatZ) || !worldObj.isAirBlock(seatX, yCoord, seatZ)
-            || !worldObj.isAirBlock(seatX, yCoord + 1, seatZ)) {
-            return;
+        if (GeneralConfig.maidGomokuOwnerLimit && !maid.isOwnedBy(player)) {
+            player.addChatComponentMessage(new ChatComponentTranslation("message.touhou_little_maid.gomoku.not_owner"));
+            return false;
         }
-        AxisAlignedBB room = AxisAlignedBB.getBoundingBox(seatX, yCoord, seatZ, seatX + 1, yCoord + 2, seatZ + 1);
-        if (!worldObj.checkNoEntityCollision(room)) {
-            return;
-        }
-        EntityMaid nearest = null;
-        double bestDistance = 9.0D;
-        for (Object entry : worldObj.getEntitiesWithinAABB(EntityMaid.class, room.expand(3, 1, 3))) {
-            EntityMaid maid = (EntityMaid) entry;
-            double distance = maid.getDistanceSq(seatX + 0.5D, yCoord, seatZ + 0.5D);
-            if (distance < bestDistance && maid.isEntityAlive()
-                && maid.isOwnedBy(player)
-                && maid.ridingEntity == null
-                && !maid.isSitting()
-                && maid.getAttackTarget() == null) {
-                nearest = maid;
-                bestDistance = distance;
-            }
-        }
-        if (nearest == null) {
-            return;
-        }
-        trySeatMaid(nearest);
+        return true;
     }
 
     public Vec3 getMaidSeatPosition() {

@@ -18,6 +18,7 @@ public class TileEntityWChess extends TileEntityBoard {
     private static final String CHESS_COUNTER = "ChessCounter";
     private static final String SELECT_CHESS_POINT = "SelectChessPoint";
     private static final String CHECKMATE = "Checkmate";
+    private static final String STALEMATE = "Stalemate";
     private static final String REPEAT = "Repeat";
     private static final String MOVE_NUMBER_LIMIT = "MoveNumberLimit";
 
@@ -25,6 +26,7 @@ public class TileEntityWChess extends TileEntityBoard {
     private int chessCounter;
     private int selectChessPoint;
     private boolean checkmate;
+    private boolean stalemate;
     private boolean repeat;
     private boolean moveNumberLimit;
 
@@ -56,6 +58,7 @@ public class TileEntityWChess extends TileEntityBoard {
         compound.setInteger(CHESS_COUNTER, this.chessCounter);
         compound.setInteger(SELECT_CHESS_POINT, this.selectChessPoint);
         compound.setBoolean(CHECKMATE, this.checkmate);
+        compound.setBoolean(STALEMATE, this.stalemate);
         compound.setBoolean(REPEAT, this.repeat);
         compound.setBoolean(MOVE_NUMBER_LIMIT, this.moveNumberLimit);
     }
@@ -68,6 +71,12 @@ public class TileEntityWChess extends TileEntityBoard {
             this.chessData.fromFen(compound.getString(CHESS_DATA));
         }
         this.checkmate = compound.getBoolean(CHECKMATE);
+        this.stalemate = compound.getBoolean(STALEMATE);
+        // Older boards saved stalemate as checkmate.
+        if (!compound.hasKey(STALEMATE) && this.checkmate && !this.chessData.inCheck()) {
+            this.checkmate = false;
+            this.stalemate = true;
+        }
         this.repeat = compound.getBoolean(REPEAT);
         this.moveNumberLimit = compound.getBoolean(MOVE_NUMBER_LIMIT);
     }
@@ -113,6 +122,7 @@ public class TileEntityWChess extends TileEntityBoard {
         this.selectChessPoint = 0;
         this.chessData.fromFen(WChessUtil.INIT);
         this.checkmate = false;
+        this.stalemate = false;
         this.repeat = false;
         this.moveNumberLimit = false;
     }
@@ -127,6 +137,14 @@ public class TileEntityWChess extends TileEntityBoard {
 
     public void setCheckmate(boolean checkmate) {
         this.checkmate = checkmate;
+    }
+
+    public boolean isStalemate() {
+        return this.stalemate;
+    }
+
+    public void setStalemate(boolean stalemate) {
+        this.stalemate = stalemate;
     }
 
     public boolean isPlayerTurn() {

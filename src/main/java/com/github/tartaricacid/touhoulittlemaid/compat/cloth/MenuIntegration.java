@@ -93,11 +93,7 @@ public final class MenuIntegration {
                     .build()));
         maid.addEntry(live(entries, "maid.feed_animal_max_number", config.get("feedAnimalMaxNumber"), false));
         maid.addEntry(live(entries, "maid.maid_change_model", config.get("maidChangeModel"), false));
-        maid.addEntry(
-            placeholder(
-                "maid.maid_gomoku_owner_limit",
-                entries.startBooleanToggle(label("maid.maid_gomoku_owner_limit"), true)
-                    .build()));
+        maid.addEntry(live(entries, "maid.maid_gomoku_owner_limit", config.get("maidGomokuOwnerLimit"), false));
         maid.addEntry(live(entries, "maid.owner_max_maid_num", config.get("ownerMaxMaidNum"), false));
         maid.addEntry(
             placeholder(

@@ -45,6 +45,7 @@ public final class GeneralConfig {
     public static int bowRange = 48;
     public static int maidDanmakuRange = 64;
     public static boolean maidChangeModel = true;
+    public static boolean maidGomokuOwnerLimit = true;
     public static boolean chairChangeModel = true;
     public static boolean chairCanDestroyedByAnyone = true;
     public static Set<String> maidBackpackBlacklist = Set.of();
@@ -109,6 +110,11 @@ public final class GeneralConfig {
             .getInt("maidNonHomeRange", CATEGORY_GENERAL, 8, 3, 32, "Maid activity radius in follow mode");
         maidChangeModel = configuration
             .getBoolean("maidChangeModel", CATEGORY_GENERAL, true, "Allow owners to change a maid's model in survival");
+        maidGomokuOwnerLimit = configuration.getBoolean(
+            "maidGomokuOwnerLimit",
+            CATEGORY_GENERAL,
+            true,
+            "Only the seated maid's owner can play against her");
         chairChangeModel = configuration
             .getBoolean("chairChangeModel", "chair", true, "Allow owners to change a chair's model in survival");
         chairCanDestroyedByAnyone = configuration

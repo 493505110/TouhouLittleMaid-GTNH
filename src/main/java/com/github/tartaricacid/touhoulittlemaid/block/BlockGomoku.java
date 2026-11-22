@@ -171,8 +171,8 @@ public class BlockGomoku extends Block {
             return true;
         }
 
-        // Stick: preset a position, alternating colours.
-        if (held != null && held.getItem() == net.minecraft.init.Items.stick) {
+        // Creative setup: preset a position with a stick, alternating colours.
+        if (held != null && held.getItem() == net.minecraft.init.Items.stick && player.capabilities.isCreativeMode) {
             int[] click = getChessPos(local.xCoord, local.zCoord);
             if (click != null) {
                 int type = gomoku.isPlayerTurn() ? Point.BLACK : Point.WHITE;
@@ -196,7 +196,7 @@ public class BlockGomoku extends Block {
             return true;
         }
 
-        if (!gomoku.isPlayerTurn()) {
+        if (!gomoku.canPlay(player) || !gomoku.isPlayerTurn()) {
             return false;
         }
         int[] click = getChessPos(local.xCoord, local.zCoord);
@@ -210,7 +210,6 @@ public class BlockGomoku extends Block {
         }
 
         gomoku.setChessData(playerPoint.x, playerPoint.y, Point.BLACK);
-        gomoku.inviteMaid(player);
         gomoku.setStatue(MaidGomokuAI.getStatue(chessData, playerPoint));
         gomoku.playMoveSound();
 
@@ -234,7 +233,9 @@ public class BlockGomoku extends Block {
 
         Statue statue = gomoku.getStatue();
         if (statue == Statue.WIN) {
-            player.addChatComponentMessage(new ChatComponentTranslation("message.touhou_little_maid.gomoku.win"));
+            String result = gomoku.getLatestChessPoint().type == Point.BLACK ? "message.touhou_little_maid.gomoku.win"
+                : "message.touhou_little_maid.gomoku.lose";
+            player.addChatComponentMessage(new ChatComponentTranslation(result));
         } else if (statue == Statue.DRAW) {
             player.addChatComponentMessage(new ChatComponentTranslation("message.touhou_little_maid.gomoku.draw"));
         }
