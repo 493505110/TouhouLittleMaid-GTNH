@@ -5,6 +5,10 @@
 
 ## 开发运行环境
 
+- [x] P0：`setupCIWorkspace` 的三项 Scala 2.11 旧坐标限定从 Forge 官方 Maven 解析，
+      避开 OvermindDL1 镜像连接超时。沿用 RetroFuturaGradle 的 `forge` 仓库和 JAR 回退，
+      保留原依赖坐标、版本与 JAR 内容。
+
 - [x] P0 / P6：`runClient` 从 Java 8 / LWJGL2 切换到 Java 25 / RFB /
       lwjgl3ify 3.0.42 / LWJGL 3.4.3，并加载 Angelica 2.2.43（版本对齐 GTNH 2.9.0）。
       复用 GTNHGradle 的现代 Java classpath 与 JVM 开放参数，forgePatches 与
