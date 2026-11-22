@@ -23,9 +23,10 @@ public class GeoMesh {
     private final float[] v0;
     private final float[] u1;
     private final float[] v1;
+    private final byte[] uvQuarterTurns;
 
 
-    public GeoMesh(int cubeCount, int[] faces, Vector3f[] position, Vector3f[] dx, Vector3f[] dy, Vector3f[] dz, float[] u0, float[] v0, float[] u1, float[] v1) {
+    private GeoMesh(int cubeCount, int[] faces, Vector3f[] position, Vector3f[] dx, Vector3f[] dy, Vector3f[] dz, float[] u0, float[] v0, float[] u1, float[] v1, byte[] uvQuarterTurns) {
         this.cubeCount = cubeCount;
         this.faces = faces;
         this.position = position;
@@ -36,6 +37,7 @@ public class GeoMesh {
         this.v0 = v0;
         this.u1 = u1;
         this.v1 = v1;
+        this.uvQuarterTurns = uvQuarterTurns;
     }
 
     static public class GeoMeshBuilder {
@@ -53,6 +55,7 @@ public class GeoMesh {
         private final float[] V0;
         private final float[] U1;
         private final float[] V1;
+        private final byte[] UV_QUARTER_TURNS;
 
         private int index = 0;
 
@@ -67,6 +70,7 @@ public class GeoMesh {
             this.V0 = new float[cubeCount * FACE_COUNT];
             this.U1 = new float[cubeCount * FACE_COUNT];
             this.V1 = new float[cubeCount * FACE_COUNT];
+            this.UV_QUARTER_TURNS = new byte[cubeCount * FACE_COUNT];
 
             for (int i = 0; i < cubeCount; i++) {
                 POSITION[i] = new Vector3f();
@@ -128,73 +132,12 @@ public class GeoMesh {
             int faceIndex = index * FACE_COUNT;
             if (!isBoxUV) {
                 UvFaces faceUV = uvUnion.faceUV;
-                FaceUv west = faceUV.getWest();
-                FaceUv east = faceUV.getEast();
-                FaceUv north = faceUV.getNorth();
-                FaceUv south = faceUV.getSouth();
-                FaceUv up = faceUV.getUp();
-                FaceUv down = faceUV.getDown();
-
-                if (down != null) {
-                    faces |= 0b000001;
-                    double[] uv = down.getUv();
-                    double[] uvSize = down.getUvSize();
-
-                    U0[faceIndex] = (float) uv[0] / textureWidth;
-                    V0[faceIndex] = (float) uv[1] / textureHeight;
-                    U1[faceIndex] = ((float) uv[0] + (float) uvSize[0]) / textureWidth;
-                    V1[faceIndex] = ((float) uv[1] + (float) uvSize[1]) / textureHeight;
-                }
-                if (up != null) {
-                    faces |= 0b000010;
-                    double[] uv = up.getUv();
-                    double[] uvSize = up.getUvSize();
-
-                    U0[faceIndex + 1] = (float) uv[0] / textureWidth;
-                    V0[faceIndex + 1] = (float) uv[1] / textureHeight;
-                    U1[faceIndex + 1] = ((float) uv[0] + (float) uvSize[0]) / textureWidth;
-                    V1[faceIndex + 1] = ((float) uv[1] + (float) uvSize[1]) / textureHeight;
-                }
-                if (north != null) {
-                    faces |= 0b000100;
-                    double[] uv = north.getUv();
-                    double[] uvSize = north.getUvSize();
-
-                    U0[faceIndex + 2] = (float) uv[0] / textureWidth;
-                    V0[faceIndex + 2] = (float) uv[1] / textureHeight;
-                    U1[faceIndex + 2] = ((float) uv[0] + (float) uvSize[0]) / textureWidth;
-                    V1[faceIndex + 2] = ((float) uv[1] + (float) uvSize[1]) / textureHeight;
-                }
-                if (south != null) {
-                    faces |= 0b001000;
-                    double[] uv = south.getUv();
-                    double[] uvSize = south.getUvSize();
-
-                    U0[faceIndex + 3] = (float) uv[0] / textureWidth;
-                    V0[faceIndex + 3] = (float) uv[1] / textureHeight;
-                    U1[faceIndex + 3] = ((float) uv[0] + (float) uvSize[0]) / textureWidth;
-                    V1[faceIndex + 3] = ((float) uv[1] + (float) uvSize[1]) / textureHeight;
-                }
-                if (west != null) {
-                    faces |= 0b010000;
-                    double[] uv = west.getUv();
-                    double[] uvSize = west.getUvSize();
-
-                    U0[faceIndex + 4] = (float) uv[0] / textureWidth;
-                    V0[faceIndex + 4] = (float) uv[1] / textureHeight;
-                    U1[faceIndex + 4] = ((float) uv[0] + (float) uvSize[0]) / textureWidth;
-                    V1[faceIndex + 4] = ((float) uv[1] + (float) uvSize[1]) / textureHeight;
-                }
-                if (east != null) {
-                    faces |= 0b100000;
-                    double[] uv = east.getUv();
-                    double[] uvSize = east.getUvSize();
-
-                    U0[faceIndex + 5] = (float) uv[0] / textureWidth;
-                    V0[faceIndex + 5] = (float) uv[1] / textureHeight;
-                    U1[faceIndex + 5] = ((float) uv[0] + (float) uvSize[0]) / textureWidth;
-                    V1[faceIndex + 5] = ((float) uv[1] + (float) uvSize[1]) / textureHeight;
-                }
+                faces |= addFaceUv(0, faceUV.getDown(), textureWidth, textureHeight);
+                faces |= addFaceUv(1, faceUV.getUp(), textureWidth, textureHeight);
+                faces |= addFaceUv(2, faceUV.getNorth(), textureWidth, textureHeight);
+                faces |= addFaceUv(3, faceUV.getSouth(), textureWidth, textureHeight);
+                faces |= addFaceUv(4, faceUV.getWest(), textureWidth, textureHeight);
+                faces |= addFaceUv(5, faceUV.getEast(), textureWidth, textureHeight);
             } else {
                 faces |= 0b111111;
                 double[] uv = cubeIn.getUv().boxUVCoords;
@@ -248,8 +191,28 @@ public class GeoMesh {
             index++;
         }
 
+        private int addFaceUv(int face, FaceUv faceUv, float textureWidth, float textureHeight) {
+            if (faceUv == null) {
+                return 0;
+            }
+            int faceIndex = index * FACE_COUNT + face;
+            double[] uv = faceUv.getUv();
+            double[] uvSize = faceUv.getUvSize();
+            U0[faceIndex] = (float) uv[0] / textureWidth;
+            V0[faceIndex] = (float) uv[1] / textureHeight;
+            U1[faceIndex] = ((float) uv[0] + (float) uvSize[0]) / textureWidth;
+            V1[faceIndex] = ((float) uv[1] + (float) uvSize[1]) / textureHeight;
+            UV_QUARTER_TURNS[faceIndex] = switch (faceUv.getUvRotation()) {
+                case 90 -> 1;
+                case 180 -> 2;
+                case 270 -> 3;
+                default -> 0;
+            };
+            return 1 << face;
+        }
+
         public GeoMesh build() {
-            return new GeoMesh(cubeCount, FACES, POSITION, DX, DY, DZ, U0, V0, U1, V1);
+            return new GeoMesh(cubeCount, FACES, POSITION, DX, DY, DZ, U0, V0, U1, V1, UV_QUARTER_TURNS);
         }
     }
 
@@ -259,6 +222,10 @@ public class GeoMesh {
 
     public int faces(int index) {
         return faces[index];
+    }
+
+    public int uvQuarterTurns(int cube, int face) {
+        return uvQuarterTurns[cube * FACE_COUNT + face];
     }
 
     public Vector3f position(int index) {

@@ -10,6 +10,8 @@ public class FaceUv {
     private double[] uv;
     @SerializedName("uv_size")
     private double[] uvSize;
+    @SerializedName("uv_rotation")
+    private int uvRotation;
 
     public String getMaterialInstance() {
         return materialInstance;
@@ -33,5 +35,9 @@ public class FaceUv {
 
     public void setUvSize(double[] value) {
         this.uvSize = value;
+    }
+
+    public int getUvRotation() {
+        return uvRotation;
     }
 }

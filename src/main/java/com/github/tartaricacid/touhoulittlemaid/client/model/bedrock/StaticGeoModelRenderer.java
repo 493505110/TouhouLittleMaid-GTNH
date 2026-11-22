@@ -162,10 +162,19 @@ public final class StaticGeoModelRenderer {
         Vector3f v2, Vector3f v3) {
         tessellator.setColorRGBA_F(1.0F, 1.0F, 1.0F, 1.0F);
         tessellator.setNormal(0.0F, 1.0F, 0.0F);
-        tessellator.addVertexWithUV(v0.x, v0.y, v0.z, mesh.u0(cube, face), mesh.v1(cube, face));
-        tessellator.addVertexWithUV(v1.x, v1.y, v1.z, mesh.u1(cube, face), mesh.v1(cube, face));
-        tessellator.addVertexWithUV(v2.x, v2.y, v2.z, mesh.u1(cube, face), mesh.v0(cube, face));
-        tessellator.addVertexWithUV(v3.x, v3.y, v3.z, mesh.u0(cube, face), mesh.v0(cube, face));
+        int rotation = mesh.uvQuarterTurns(cube, face);
+        addTexturedVertex(tessellator, mesh, cube, face, v0, rotation);
+        addTexturedVertex(tessellator, mesh, cube, face, v1, (rotation + 1) & 3);
+        addTexturedVertex(tessellator, mesh, cube, face, v2, (rotation + 2) & 3);
+        addTexturedVertex(tessellator, mesh, cube, face, v3, (rotation + 3) & 3);
+    }
+
+    private static void addTexturedVertex(Tessellator tessellator, GeoMesh mesh, int cube, int face, Vector3f vertex,
+        int corner) {
+        // Bedrock UV rotation advances through bottom-left, bottom-right, top-right, top-left.
+        float u = corner == 1 || corner == 2 ? mesh.u1(cube, face) : mesh.u0(cube, face);
+        float v = corner < 2 ? mesh.v1(cube, face) : mesh.v0(cube, face);
+        tessellator.addVertexWithUV(vertex.x, vertex.y, vertex.z, u, v);
     }
 
     private static Vector3f add(Vector3f a, Vector3f b) {
