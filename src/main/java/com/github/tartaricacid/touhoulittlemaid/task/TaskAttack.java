@@ -1,5 +1,8 @@
 package com.github.tartaricacid.touhoulittlemaid.task;
 
+import java.util.List;
+
+import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.ai.EntityAIBase;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
@@ -29,6 +32,18 @@ public class TaskAttack implements IMaidTask {
     @Override
     public String getAmbientSound(EntityMaid maid) {
         return SoundUtil.attackSound(maid, "mode.attack", 0.5F);
+    }
+
+    @Override
+    public List<Condition> getConditions(EntityMaid maid) {
+        return List.of(new Condition("assault_weapon", hasAssaultWeapon(maid)));
+    }
+
+    static boolean hasAssaultWeapon(EntityMaid maid) {
+        ItemStack held = maid.getHeldItem();
+        return held != null && held.stackSize > 0
+            && held.getAttributeModifiers()
+                .containsKey(SharedMonsterAttributes.attackDamage.getAttributeUnlocalizedName());
     }
 
     @Override

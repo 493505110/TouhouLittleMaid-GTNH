@@ -35,6 +35,7 @@ import com.github.tartaricacid.touhoulittlemaid.network.MaidSkinMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidSkinMessageHandler;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidSoundPackMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidSoundPackMessageHandler;
+import com.github.tartaricacid.touhoulittlemaid.network.MaidStatusMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidTaskMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidTaskMessageHandler;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidToggleTabMessage;
@@ -111,6 +112,7 @@ public class CommonProxy {
             10,
             Side.SERVER);
         NETWORK.registerMessage(SyncPowerMessage.Handler.class, SyncPowerMessage.class, 11, Side.CLIENT);
+        NETWORK.registerMessage(MaidStatusMessage.Handler.class, MaidStatusMessage.class, 12, Side.CLIENT);
         NetworkRegistry.INSTANCE.registerGuiHandler(TouhouLittleMaid.INSTANCE, new MaidGuiHandler());
         TouhouLittleMaid.LOGGER.info("Touhou Little Maid {} (GTNH 1.7.10 port) preInit", Tags.VERSION);
     }
@@ -159,6 +161,8 @@ public class CommonProxy {
     public void showFoxScroll(com.github.tartaricacid.touhoulittlemaid.network.FoxScrollListMessage message) {}
 
     public void applyMaidEquipment(MaidEquipmentMessage message) {}
+
+    public void applyMaidStatus(MaidStatusMessage message) {}
 
     public void applyPlayerPower(float power) {}
 

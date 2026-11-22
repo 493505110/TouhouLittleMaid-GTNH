@@ -1,6 +1,7 @@
 package com.github.tartaricacid.touhoulittlemaid.task;
 
 import java.util.Collections;
+import java.util.List;
 
 import net.minecraft.block.Block;
 import net.minecraft.enchantment.EnchantmentHelper;
@@ -40,6 +41,11 @@ public class TaskMelon implements IFarmTask {
     @Override
     public String getAmbientSound(EntityMaid maid) {
         return SoundUtil.environmentSound(maid, "mode.farm", 0.5F);
+    }
+
+    @Override
+    public List<Condition> getConditions(EntityMaid maid) {
+        return List.of(new Condition("has_silk_touch", true));
     }
 
     @Override

@@ -1,5 +1,7 @@
 package com.github.tartaricacid.touhoulittlemaid.task;
 
+import java.util.List;
+
 import net.minecraft.entity.ai.EntityAIBase;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
@@ -30,6 +32,12 @@ public class TaskFeedAnimal implements IMaidTask {
     @Override
     public boolean enablePanic(EntityMaid maid) {
         return false;
+    }
+
+    @Override
+    public List<Condition> getConditions(EntityMaid maid) {
+        return List
+            .of(new Condition("can_feed", true), new Condition("assault_weapon", TaskAttack.hasAssaultWeapon(maid)));
     }
 
     @Override

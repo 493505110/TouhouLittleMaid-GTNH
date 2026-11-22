@@ -15,8 +15,10 @@ import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.inventory.Container;
 import net.minecraft.inventory.Slot;
 import net.minecraft.item.ItemStack;
+import net.minecraft.potion.Potion;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.StatCollector;
+import net.minecraft.util.StringUtils;
 
 import org.lwjgl.input.Mouse;
 import org.lwjgl.opengl.GL11;
@@ -24,6 +26,8 @@ import org.lwjgl.opengl.GL11;
 import com.github.tartaricacid.touhoulittlemaid.Tags;
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.api.task.IMaidTask;
+import com.github.tartaricacid.touhoulittlemaid.api.task.IMaidTask.Condition;
+import com.github.tartaricacid.touhoulittlemaid.client.resource.MaidModelPacks;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidSchedule;
 import com.github.tartaricacid.touhoulittlemaid.gui.widget.ITooltipButton;
@@ -33,6 +37,9 @@ import com.github.tartaricacid.touhoulittlemaid.gui.widget.StateButton;
 import com.github.tartaricacid.touhoulittlemaid.gui.widget.TaskButton;
 import com.github.tartaricacid.touhoulittlemaid.gui.widget.TextureButton;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidConfigMessage;
+import com.github.tartaricacid.touhoulittlemaid.network.MaidStatusMessage;
+import com.github.tartaricacid.touhoulittlemaid.network.MaidStatusMessage.Effect;
+import com.github.tartaricacid.touhoulittlemaid.network.MaidStatusMessage.TaskStatus;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidTaskMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidToggleTabMessage;
 import com.github.tartaricacid.touhoulittlemaid.proxy.CommonProxy;
@@ -82,6 +89,7 @@ public abstract class AbstractMaidContainerGui extends GuiContainer {
     private TextureButton pageClose;
     private ScheduleButton scheduleButton;
     private int nextButtonId;
+    private MaidStatusMessage status;
 
     protected AbstractMaidContainerGui(Container container, EntityMaid maid) {
         super(container);
@@ -93,6 +101,12 @@ public abstract class AbstractMaidContainerGui extends GuiContainer {
 
     /** 0 = main inventory, 1 = task config, 2 = maid config. */
     protected abstract int getTabIndex();
+
+    public void applyMaidStatus(MaidStatusMessage message) {
+        if (this.maid != null && message.matches(this.inventorySlots.windowId, this.maid.getEntityId())) {
+            this.status = message;
+        }
+    }
 
     @Override
     public void initGui() {
@@ -323,10 +337,10 @@ public abstract class AbstractMaidContainerGui extends GuiContainer {
                 this.guiLeft - 89,
                 this.guiTop + 23 + 19 * count,
                 task,
-                true,
+                () -> isTaskEnabled(task),
                 TASK,
-                () -> switchTask(task));
-            button.tooltip(taskTooltip(task));
+                () -> switchTask(task),
+                () -> taskTooltip(task));
             button.visible = TASK_LIST_OPEN;
             addWidget(button);
         }
@@ -386,7 +400,6 @@ public abstract class AbstractMaidContainerGui extends GuiContainer {
     }
 
     private void switchTask(IMaidTask task) {
-        this.maid.setTask(task.getId());
         CommonProxy.NETWORK.sendToServer(new MaidTaskMessage(this.maid.getEntityId(), task.getId()));
     }
 
@@ -398,31 +411,72 @@ public abstract class AbstractMaidContainerGui extends GuiContainer {
 
     private List<String> maidInfoTooltip() {
         List<String> list = new ArrayList<>();
-        list.add(StatCollector.translateToLocal("tooltips.touhou_little_maid.info.title"));
+        String title = "§6§n" + StatCollector.translateToLocal("tooltips.touhou_little_maid.info.title");
+        if (this.status != null && this.status.isInvulnerable()) {
+            title += "§r §9✟";
+        }
+        list.add(title);
         EntityLivingBase owner = this.maid.getOwner();
-        String ownerName = owner == null ? "-" : owner.getCommandSenderName();
-        list.add(StatCollector.translateToLocal("tooltips.touhou_little_maid.info.owner") + ": " + ownerName);
-        list.add(
-            StatCollector.translateToLocal("tooltips.touhou_little_maid.info.model_name") + ": "
-                + this.maid.getSkinId());
-        list.add(
-            StatCollector.translateToLocal("tooltips.touhou_little_maid.info.experience") + ": "
-                + this.maid.getExperience());
-        list.add(
-            StatCollector.translateToLocal("tooltips.touhou_little_maid.info.favorability") + ": "
-                + this.maid.getFavorability());
+        if (owner != null) {
+            String ownerName = owner.func_145748_c_()
+                .getFormattedText();
+            list.add(maidInfoLine("owner", ownerName));
+        }
+        list.add(maidInfoLine("model_name", MaidModelPacks.getDisplayName(this.maid.getSkinId())));
+        list.add(maidInfoLine("experience", this.maid.getExperience()));
+        list.add(maidInfoLine("favorability", this.maid.getFavorability()));
         return list;
+    }
+
+    private static String maidInfoLine(String key, Object value) {
+        return "§a█ §b" + StatCollector.translateToLocal("tooltips.touhou_little_maid.info." + key) + ": §r" + value;
+    }
+
+    private boolean isTaskEnabled(IMaidTask task) {
+        TaskStatus taskStatus = this.status == null ? null : this.status.getTaskStatus(task.getId());
+        return taskStatus == null || taskStatus.enabled();
     }
 
     private List<String> taskTooltip(IMaidTask task) {
         List<String> list = new ArrayList<>();
-        list.add(task.getName());
-        String key = taskKey(task.getId()) + ".desc";
+        String prefix = taskKey(task.getId());
+        String key = prefix + ".desc";
         String desc = StatCollector.translateToLocal(key);
         if (!desc.equals(key)) {
-            list.add(desc);
+            list.add("§6" + StatCollector.translateToLocal("task.touhou_little_maid.desc.title"));
+            for (String line : desc.split("\\n")) {
+                list.add("§7" + line);
+            }
+        }
+        TaskStatus taskStatus = this.status == null ? null : this.status.getTaskStatus(task.getId());
+        if (taskStatus != null) {
+            if (!taskStatus.enabled()) {
+                addConditionTooltips(list, prefix, "enable_condition", taskStatus.enableConditions());
+            }
+            if (!taskStatus.conditions()
+                .isEmpty()) {
+                addConditionTooltips(list, prefix, "condition", taskStatus.conditions());
+            }
+        }
+        if (this.mc.gameSettings.advancedItemTooltips) {
+            String id = task.getId();
+            list.add(" ");
+            list.add(
+                "§8" + StatCollector.translateToLocalFormatted(
+                    "task.touhou_little_maid.advanced.id",
+                    id.substring(id.indexOf(':') + 1)));
         }
         return list;
+    }
+
+    private static void addConditionTooltips(List<String> lines, String prefix, String section,
+        List<Condition> conditions) {
+        lines.add(" ");
+        lines.add("§6" + StatCollector.translateToLocal("task.touhou_little_maid.desc." + section));
+        for (Condition condition : conditions) {
+            String description = StatCollector.translateToLocal(prefix + "." + section + "." + condition.key());
+            lines.add("- " + (condition.met() ? "§a" : "§c") + description);
+        }
     }
 
     private static String taskKey(String id) {
@@ -454,6 +508,33 @@ public abstract class AbstractMaidContainerGui extends GuiContainer {
         drawTaskPageCount();
         drawCurrentTaskText();
         renderAddition(0.0F, mouseX, mouseY);
+        drawEffectInfo();
+    }
+
+    private void drawEffectInfo() {
+        if (TASK_LIST_OPEN || this.status == null) {
+            return;
+        }
+        int y = 10;
+        for (Effect effect : this.status.getEffects()) {
+            int id = effect.id();
+            if (id < 0 || id >= Potion.potionTypes.length || Potion.potionTypes[id] == null) {
+                continue;
+            }
+            Potion potion = Potion.potionTypes[id];
+            String name = StatCollector.translateToLocal(potion.getName());
+            if (effect.amplifier() >= 1 && effect.amplifier() <= 9) {
+                name += " " + StatCollector.translateToLocal("enchantment.level." + (effect.amplifier() + 1));
+            }
+            String duration = StringUtils.ticksToElapsedTime(effect.duration());
+            String text = name + " " + duration;
+            this.fontRendererObj.drawStringWithShadow(
+                text,
+                -this.fontRendererObj.getStringWidth(text) - 3,
+                y,
+                potion.isBadEffect() ? 0xFF5555 : 0x55FF55);
+            y += 10;
+        }
     }
 
     @Override

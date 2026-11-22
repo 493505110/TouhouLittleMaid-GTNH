@@ -96,8 +96,7 @@ public class GuiMaidConfig extends AbstractMaidContainerGui {
     @Override
     protected void renderAddition(float partialTicks, int mouseX, int mouseY) {
         String title = StatCollector.translateToLocal("gui.touhou_little_maid.button.maid_config");
-        this.fontRendererObj
-            .drawString(title, 167 - this.fontRendererObj.getStringWidth(title) / 2, 41, 0xFFFFFF, false);
+        drawCenteredString(this.fontRendererObj, title, 167, 41, 0xFFFFFF);
     }
 
     private void addToggle(int x, int y, String key, boolean initial, Consumer<Boolean> apply) {
@@ -115,6 +114,7 @@ public class GuiMaidConfig extends AbstractMaidContainerGui {
             y,
             StatCollector.translateToLocal("gui.touhou_little_maid.maid_config." + key),
             valueText(state[0]),
+            0x55FF55,
             toggle,
             toggle);
         addWidget(holder[0]);
@@ -141,6 +141,7 @@ public class GuiMaidConfig extends AbstractMaidContainerGui {
             y,
             StatCollector.translateToLocal("gui.touhou_little_maid.maid_config.sound_frequency"),
             Math.round(freq[0] * 100) + "%",
+            0xFFFF55,
             left,
             right);
         addWidget(holder[0]);
@@ -167,6 +168,7 @@ public class GuiMaidConfig extends AbstractMaidContainerGui {
             y,
             StatCollector.translateToLocal("gui.touhou_little_maid.maid_config.pick_type"),
             pickTypeText(type[0]),
+            0xAA0000,
             left,
             right);
         addWidget(holder[0]);

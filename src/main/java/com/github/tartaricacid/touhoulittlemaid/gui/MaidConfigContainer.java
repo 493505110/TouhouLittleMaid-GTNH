@@ -13,6 +13,8 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
  */
 public class MaidConfigContainer extends AbstractMaidContainer {
 
+    private static final int HOTBAR_START = PLAYER_INVENTORY_SIZE - 9;
+
     public MaidConfigContainer(InventoryPlayer playerInventory, EntityMaid maid) {
         super(playerInventory, maid);
     }
@@ -24,7 +26,12 @@ public class MaidConfigContainer extends AbstractMaidContainer {
         if (slot != null && slot.getHasStack()) {
             ItemStack stack = slot.getStack();
             result = stack.copy();
-            if (!mergeItemStack(stack, 0, PLAYER_INVENTORY_SIZE, false)) {
+            boolean fromMainInventory = index < HOTBAR_START;
+            if (!mergeItemStack(
+                stack,
+                fromMainInventory ? HOTBAR_START : 0,
+                fromMainInventory ? PLAYER_INVENTORY_SIZE : HOTBAR_START,
+                !fromMainInventory)) {
                 return null;
             }
             if (stack.stackSize == 0) {

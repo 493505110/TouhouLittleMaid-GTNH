@@ -1,11 +1,15 @@
 package com.github.tartaricacid.touhoulittlemaid.gui;
 
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.entity.player.InventoryPlayer;
 import net.minecraft.inventory.Container;
+import net.minecraft.inventory.ICrafting;
 import net.minecraft.inventory.Slot;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.network.MaidStatusMessage;
+import com.github.tartaricacid.touhoulittlemaid.proxy.CommonProxy;
 
 /**
  * PORT: upstream {@code inventory/container/AbstractMaidContainer}. Player
@@ -18,6 +22,7 @@ public abstract class AbstractMaidContainer extends Container {
     public static final int PLAYER_INVENTORY_SIZE = 36;
 
     protected final EntityMaid maid;
+    private long nextStatusSync;
 
     protected AbstractMaidContainer(InventoryPlayer playerInventory, EntityMaid maid) {
         this.maid = maid;
@@ -37,6 +42,24 @@ public abstract class AbstractMaidContainer extends Container {
 
     public EntityMaid getMaid() {
         return this.maid;
+    }
+
+    @Override
+    public void detectAndSendChanges() {
+        super.detectAndSendChanges();
+        if (this.maid == null || this.maid.worldObj.isRemote) {
+            return;
+        }
+        long now = this.maid.worldObj.getTotalWorldTime();
+        if (now < this.nextStatusSync) {
+            return;
+        }
+        for (ICrafting crafter : this.crafters) {
+            if (crafter instanceof EntityPlayerMP player && player.openContainer == this && canInteractWith(player)) {
+                this.nextStatusSync = now + 20;
+                CommonProxy.NETWORK.sendTo(new MaidStatusMessage(this.windowId, this.maid), player);
+            }
+        }
     }
 
     @Override

@@ -11,7 +11,7 @@ import cpw.mods.fml.relauncher.SideOnly;
 
 /**
  * PORT: upstream {@code MaidConfigButton}. 164x13 row with a title on the
- * left, a green value around x=142 and two click zones: x+120..130 (left
+ * left, a colored value around x=142 and two click zones: x+120..130 (left
  * value) and x+154..164 (right value).
  */
 @SideOnly(Side.CLIENT)
@@ -22,12 +22,14 @@ public class MaidConfigButton extends GuiButton {
 
     private final Runnable leftPress;
     private final Runnable rightPress;
+    private final int valueColor;
     private String value;
-    private boolean leftClicked = true;
 
-    public MaidConfigButton(int id, int x, int y, String title, String value, Runnable leftPress, Runnable rightPress) {
+    public MaidConfigButton(int id, int x, int y, String title, String value, int valueColor, Runnable leftPress,
+        Runnable rightPress) {
         super(id, x, y, 164, 13, title);
         this.value = value == null ? "" : value;
+        this.valueColor = valueColor;
         this.leftPress = leftPress;
         this.rightPress = rightPress;
     }
@@ -50,7 +52,7 @@ public class MaidConfigButton extends GuiButton {
         drawTexturedModalRect(this.xPosition, this.yPosition, 63, hovered ? 141 : 128, this.width, this.height);
         mc.fontRenderer.drawString(this.displayString, this.xPosition + 5, this.yPosition + 3, 0x444444, false);
         int valueX = this.xPosition + 142 - mc.fontRenderer.getStringWidth(this.value) / 2;
-        mc.fontRenderer.drawString(this.value, valueX, this.yPosition + 3, 0x55FF55, false);
+        mc.fontRenderer.drawString(this.value, valueX, this.yPosition + 3, this.valueColor, false);
     }
 
     @Override
@@ -65,14 +67,12 @@ public class MaidConfigButton extends GuiButton {
         boolean leftClickX = mouseX >= this.xPosition + 120 && mouseX <= this.xPosition + 130;
         boolean rightClickX = mouseX >= this.xPosition + 154 && mouseX <= this.xPosition + 164;
         if (leftClickX) {
-            this.leftClicked = true;
             if (this.leftPress != null) {
                 this.leftPress.run();
             }
             return true;
         }
         if (rightClickX) {
-            this.leftClicked = false;
             if (this.rightPress != null) {
                 this.rightPress.run();
             }

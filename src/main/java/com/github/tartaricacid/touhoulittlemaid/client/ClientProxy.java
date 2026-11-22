@@ -46,8 +46,10 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 import com.github.tartaricacid.touhoulittlemaid.entity.projectile.EntityDanmaku;
 import com.github.tartaricacid.touhoulittlemaid.entity.projectile.EntityThrowPowerPoint;
+import com.github.tartaricacid.touhoulittlemaid.gui.AbstractMaidContainerGui;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidEquipmentMessage;
+import com.github.tartaricacid.touhoulittlemaid.network.MaidStatusMessage;
 import com.github.tartaricacid.touhoulittlemaid.proxy.CommonProxy;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityAltar;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityBookshelf;
@@ -92,6 +94,16 @@ public class ClientProxy extends CommonProxy {
     public void applyMaidEquipment(MaidEquipmentMessage message) {
         Minecraft.getMinecraft()
             .func_152344_a(() -> applyMaidEquipmentOnClient(message));
+    }
+
+    @Override
+    public void applyMaidStatus(MaidStatusMessage message) {
+        Minecraft mc = Minecraft.getMinecraft();
+        mc.func_152344_a(() -> {
+            if (mc.currentScreen instanceof AbstractMaidContainerGui screen) {
+                screen.applyMaidStatus(message);
+            }
+        });
     }
 
     @Override

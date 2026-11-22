@@ -2,6 +2,7 @@ package com.github.tartaricacid.touhoulittlemaid.gui.widget;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiButton;
@@ -10,6 +11,7 @@ import net.minecraft.util.StatCollector;
 
 import org.lwjgl.opengl.GL11;
 
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidActivity;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidSchedule;
 
@@ -18,8 +20,7 @@ import cpw.mods.fml.relauncher.SideOnly;
 
 /**
  * PORT: upstream {@code ScheduleButton}. 61x13, texture cell U=82 and
- * V=43+14*mode. Shows the current mode name and the schedule description as a
- * tooltip.
+ * V=43+14*mode. The tooltip highlights the currently scheduled activity.
  */
 @SideOnly(Side.CLIENT)
 public class ScheduleButton extends GuiButton implements ITooltipButton {
@@ -38,9 +39,39 @@ public class ScheduleButton extends GuiButton implements ITooltipButton {
 
     @Override
     public List<String> getTooltip() {
+        MaidSchedule mode = this.maid.getSchedule();
+        long dayTime = this.maid.worldObj.getWorldTime();
+        int time = (int) Math.floorMod(dayTime, 24000L);
+        int hour = (time / 1000 + 6) % 24;
+        int minute = (time % 1000) * 60 / 1000;
+        MaidActivity current = mode.getActivityAt(dayTime);
         List<String> out = new ArrayList<>();
+        String modeName = StatCollector.translateToLocal(
+            "gui.touhou_little_maid.schedule." + mode.name()
+                .toLowerCase(Locale.ROOT));
+        out.add(String.format(Locale.ROOT, "§n%s§7 %02d:%02d", modeName, hour, minute));
+        switch (mode) {
+            case ALL -> out.add(scheduleLine("00:00-24:00", MaidActivity.WORK, current));
+            case NIGHT -> {
+                out.add(scheduleLine("18:00-06:00", MaidActivity.WORK, current));
+                out.add(scheduleLine("06:00-14:00", MaidActivity.REST, current));
+                out.add(scheduleLine("14:00-18:00", MaidActivity.IDLE, current));
+            }
+            case DAY -> {
+                out.add(scheduleLine("06:00-18:00", MaidActivity.WORK, current));
+                out.add(scheduleLine("18:00-22:00", MaidActivity.IDLE, current));
+                out.add(scheduleLine("22:00-06:00", MaidActivity.REST, current));
+            }
+        }
         out.add(StatCollector.translateToLocal("tooltips.touhou_little_maid.schedule.desc"));
         return out;
+    }
+
+    private static String scheduleLine(String period, MaidActivity activity, MaidActivity current) {
+        String name = StatCollector.translateToLocal(
+            "gui.touhou_little_maid.activity." + activity.name()
+                .toLowerCase(Locale.ROOT));
+        return (activity == current ? "§a" : "§8") + "█ " + period + " " + name;
     }
 
     @Override

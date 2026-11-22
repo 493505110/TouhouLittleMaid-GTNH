@@ -1,5 +1,7 @@
 package com.github.tartaricacid.touhoulittlemaid.task;
 
+import java.util.List;
+
 import net.minecraft.entity.ai.EntityAIBase;
 import net.minecraft.init.Blocks;
 import net.minecraft.item.Item;
@@ -30,6 +32,16 @@ public class TaskTorch implements IMaidTask {
     @Override
     public String getAmbientSound(EntityMaid maid) {
         return SoundUtil.environmentSound(maid, "mode.torch", 0.5F);
+    }
+
+    @Override
+    public List<Condition> getConditions(EntityMaid maid) {
+        Item torch = Item.getItemFromBlock(Blocks.torch);
+        return List.of(
+            new Condition(
+                "has_torch",
+                maid.getMaidInventory()
+                    .findItem(stack -> stack.getItem() == torch) >= 0));
     }
 
     @Override

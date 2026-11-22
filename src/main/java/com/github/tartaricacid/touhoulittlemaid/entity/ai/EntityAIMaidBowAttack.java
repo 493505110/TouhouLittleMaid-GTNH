@@ -28,12 +28,12 @@ public class EntityAIMaidBowAttack extends EntityAIBase {
         setMutexBits(3);
     }
 
-    private boolean hasBow() {
+    public static boolean hasBow(EntityMaid maid) {
         ItemStack bow = maid.getHeldItem();
         return bow != null && bow.stackSize > 0 && bow.getItem() instanceof ItemBow;
     }
 
-    private int arrowSlot() {
+    public static int findArrowSlot(EntityMaid maid) {
         MaidInventory inventory = maid.getMaidInventory();
         ItemStack offhand = inventory.getStackInSlot(MaidInventory.OFF_HAND);
         if (offhand != null && offhand.stackSize > 0 && offhand.getItem() == Items.arrow) {
@@ -57,7 +57,7 @@ public class EntityAIMaidBowAttack extends EntityAIBase {
 
     @Override
     public boolean shouldExecute() {
-        if (!maid.isTamed() || !hasBow() || arrowSlot() < 0) {
+        if (!maid.isTamed() || !hasBow(maid) || findArrowSlot(maid) < 0) {
             return false;
         }
         List<EntityLivingBase> mobs = maid.worldObj.getEntitiesWithinAABB(
@@ -82,7 +82,7 @@ public class EntityAIMaidBowAttack extends EntityAIBase {
 
     @Override
     public boolean continueExecuting() {
-        return hasBow() && arrowSlot() >= 0 && valid(target);
+        return hasBow(maid) && findArrowSlot(maid) >= 0 && valid(target);
     }
 
     @Override
@@ -103,7 +103,7 @@ public class EntityAIMaidBowAttack extends EntityAIBase {
         }
         charge = 0;
         ItemStack bow = maid.getHeldItem();
-        int slot = arrowSlot();
+        int slot = findArrowSlot(maid);
         EntityArrow arrow = new EntityArrow(maid.worldObj, maid, target, 1.6F, 4.0F);
         int power = EnchantmentHelper.getEnchantmentLevel(Enchantment.power.effectId, bow);
         if (power > 0) {

@@ -4,8 +4,10 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayerMP;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
+import com.github.tartaricacid.touhoulittlemaid.api.task.IMaidTask;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.gui.MaidGuiHandler;
+import com.github.tartaricacid.touhoulittlemaid.task.MaidTaskManager;
 
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
@@ -16,18 +18,23 @@ public class MaidTaskMessageHandler implements IMessageHandler<MaidTaskMessage, 
     @Override
     public IMessage onMessage(MaidTaskMessage message, MessageContext context) {
         EntityPlayerMP player = context.getServerHandler().playerEntity;
-        if (player == null) {
-            return null;
+        if (player != null) {
+            ServerTasks.submit(() -> apply(message, player));
         }
+        return null;
+    }
+
+    private void apply(MaidTaskMessage message, EntityPlayerMP player) {
         Entity entity = player.worldObj.getEntityByID(message.entityId);
         if (!(entity instanceof EntityMaid)) {
-            return null;
+            return;
         }
         EntityMaid maid = (EntityMaid) entity;
         if (!maid.isEntityAlive() || !maid.isOwnedBy(player) || player.getDistanceSqToEntity(maid) > 64.0D) {
-            return null;
+            return;
         }
-        if (maid.setTask(message.taskId)) {
+        IMaidTask task = MaidTaskManager.get(message.taskId);
+        if (task != null && task.isAvailable() && task.isEnable(maid) && maid.setTask(message.taskId)) {
             // Upstream: after switching, the server opens the task config tab.
             player.openGui(
                 TouhouLittleMaid.INSTANCE,
@@ -37,6 +44,5 @@ public class MaidTaskMessageHandler implements IMessageHandler<MaidTaskMessage, 
                 0,
                 0);
         }
-        return null;
     }
 }

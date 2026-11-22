@@ -1,5 +1,7 @@
 package com.github.tartaricacid.touhoulittlemaid.task;
 
+import java.util.List;
+
 import net.minecraft.entity.ai.EntityAIBase;
 import net.minecraft.item.ItemStack;
 
@@ -24,6 +26,15 @@ public class TaskExtinguishing implements IMaidTask {
     @Override
     public boolean enablePanic(EntityMaid maid) {
         return false;
+    }
+
+    @Override
+    public List<Condition> getConditions(EntityMaid maid) {
+        return List.of(
+            new Condition(
+                "has_extinguisher",
+                maid.getMaidInventory()
+                    .findHand(stack -> stack.getItem() == ModItems.EXTINGUISHER) >= 0));
     }
 
     @Override

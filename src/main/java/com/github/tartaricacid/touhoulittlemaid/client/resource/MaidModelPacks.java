@@ -17,6 +17,7 @@ import java.util.zip.ZipFile;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.ResourceLocation;
+import net.minecraft.util.StatCollector;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.client.model.geo.MaidAssetLoader;
@@ -100,6 +101,16 @@ public final class MaidModelPacks {
         return get(MaidSkins.DEFAULT);
     }
 
+    public static String getDisplayName(String id) {
+        MaidModelEntry entry = get(id);
+        String name = entry.name();
+        if (name.startsWith("{") && name.endsWith("}")) {
+            String key = name.substring(1, name.length() - 1);
+            return StatCollector.canTranslate(key) ? StatCollector.translateToLocal(key) : entry.id();
+        }
+        return name;
+    }
+
     public static Collection<String> ids() {
         return ENTRIES.keySet();
     }
@@ -111,13 +122,14 @@ public final class MaidModelPacks {
     private static void registerBuiltins() {
         for (String id : MaidSkins.builtinIds()) {
             MaidGeoModel.Builtin builtin = MaidGeoModel.builtin(id);
+            String nameId = "winefox_blue".equals(id) ? MaidSkins.DEFAULT : id;
             ENTRIES.put(
                 id,
                 new MaidModelEntry(
                     id,
                     builtin.model(),
                     builtin.animation(),
-                    id,
+                    "{model.geckolib." + nameId + ".name}",
                     MaidSkins.get(id),
                     -1,
                     builtin.entityScale()));
@@ -204,7 +216,7 @@ public final class MaidModelPacks {
             "texture",
             new ResourceLocation(modelId.getResourceDomain(), TEXTURE_FOLDER + modelId.getResourcePath() + ".png"));
         String name = getString(json, "name");
-        if (name == null || name.startsWith("{")) {
+        if (name == null || name.isEmpty()) {
             name = modelIdString;
         }
         float scale = json.has("render_entity_scale") ? json.get("render_entity_scale")

@@ -404,6 +404,15 @@
       sound_frequency / pick_type / open_door / open_fence_gate /
       active_climbing，值与上游 `MaidConfigManager` 默认一致，走
       `MaidConfigMessage` 同步
+- [x] P3 配置页按上游绘制黄色声音频率、深红色拾取类型及带阴影标题。
+      Shift 点击仅在玩家主背包和快捷栏两组槽位间转移。
+- [x] P3 共用界面显示药水状态、日程时间段、模型显示名称及任务条件。
+      1.7.10 对已被追踪的生物不会持续同步完整药水列表，改由打开的女仆容器
+      每 20 tick 向查看者发送药水持续时间和任务条件结果。药水按原版
+      `Potion#isBadEffect` 分有害和其他两类，持续时间按 1.7.10 的 tick 计数显示。
+      御币、灭火器和弓箭提示遵循移植版实际支持的装备槽位。女仆受雷击标记、
+      五子棋战绩及近战副手灭火器加伤提示仍依赖对应玩法的移植。
+      模型包的 `{翻译键}` 通过 1.7.10 语言表解析，缺少译文时显示模型 ID。
 - [x] 任务配置页：上游 `DefaultMaidTaskConfigGui` 的 `default_task_config.png`
       + 提示文本；点击任务后服务端按上游行为切到该页
 - [x] 皮肤页：`skin_select.png` / `skin_select_side.png`，左侧鼠标跟随预览、

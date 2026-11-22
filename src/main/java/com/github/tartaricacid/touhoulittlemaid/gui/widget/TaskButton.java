@@ -1,7 +1,8 @@
 package com.github.tartaricacid.touhoulittlemaid.gui.widget;
 
-import java.util.Collections;
 import java.util.List;
+import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiButton;
@@ -27,16 +28,16 @@ public class TaskButton extends GuiButton implements ITooltipButton {
     private static final RenderItem ITEM_RENDER = new RenderItem();
 
     private final IMaidTask task;
-    private final boolean taskEnabled;
+    private final BooleanSupplier taskEnabled;
     private final ResourceLocation texture;
     private final int u;
     private final int v;
     private final int vOffset;
     private final Runnable onPress;
-    private List<String> tooltip = Collections.emptyList();
+    private final Supplier<List<String>> tooltip;
 
-    public TaskButton(int id, int x, int y, IMaidTask task, boolean taskEnabled, ResourceLocation texture,
-        Runnable onPress) {
+    public TaskButton(int id, int x, int y, IMaidTask task, BooleanSupplier taskEnabled, ResourceLocation texture,
+        Runnable onPress, Supplier<List<String>> tooltip) {
         super(id, x, y, 83, 19, "");
         this.task = task;
         this.taskEnabled = taskEnabled;
@@ -45,16 +46,12 @@ public class TaskButton extends GuiButton implements ITooltipButton {
         this.v = 28;
         this.vOffset = 20;
         this.onPress = onPress;
-    }
-
-    public TaskButton tooltip(List<String> lines) {
-        this.tooltip = lines;
-        return this;
+        this.tooltip = tooltip;
     }
 
     @Override
     public List<String> getTooltip() {
-        return this.taskEnabled ? this.tooltip : Collections.<String>emptyList();
+        return this.tooltip.get();
     }
 
     @Override
@@ -70,13 +67,14 @@ public class TaskButton extends GuiButton implements ITooltipButton {
             .bindTexture(this.texture);
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
         drawTexturedModalRect(this.xPosition, this.yPosition, this.u, textureV, this.width, this.height);
-        if (!this.taskEnabled) {
+        if (!this.taskEnabled.getAsBoolean()) {
             drawRect(
                 this.xPosition,
                 this.yPosition,
                 this.xPosition + this.width,
                 this.yPosition + this.height,
                 0x80000000);
+            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
             drawTexturedModalRect(this.xPosition + 72, this.yPosition, 93, 68, 7, 19);
         }
         ItemStack icon = this.task.getIcon();
@@ -99,7 +97,7 @@ public class TaskButton extends GuiButton implements ITooltipButton {
 
     @Override
     public boolean mousePressed(Minecraft mc, int mouseX, int mouseY) {
-        if (!this.taskEnabled || !this.visible) {
+        if (!this.taskEnabled.getAsBoolean() || !this.visible) {
             return false;
         }
         if (mouseX >= this.xPosition && mouseY >= this.yPosition

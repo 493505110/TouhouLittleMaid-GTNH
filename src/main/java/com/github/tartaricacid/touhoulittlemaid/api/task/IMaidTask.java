@@ -1,5 +1,7 @@
 package com.github.tartaricacid.touhoulittlemaid.api.task;
 
+import java.util.List;
+
 import net.minecraft.entity.ai.EntityAIBase;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.StatCollector;
@@ -29,6 +31,23 @@ public interface IMaidTask {
     default boolean isHidden(EntityMaid maid) {
         return !isAvailable();
     }
+
+    /** PORT: upstream task enablement and the reasons shown on a locked task. */
+    default boolean isEnable(EntityMaid maid) {
+        return getEnableConditions(maid).stream()
+            .allMatch(Condition::met);
+    }
+
+    default List<Condition> getEnableConditions(EntityMaid maid) {
+        return List.of();
+    }
+
+    /** Equipment and supplies shown in the tooltip without preventing task selection. */
+    default List<Condition> getConditions(EntityMaid maid) {
+        return List.of();
+    }
+
+    record Condition(String key, boolean met) {}
 
     /**
      * PORT: upstream {@code IMaidTask#getIcon()}. The task switcher draws this
