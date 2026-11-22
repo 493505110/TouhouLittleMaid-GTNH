@@ -78,6 +78,11 @@ read-only development reference.
   including `maid_chair.json`, its geometry and textures. The manifest
   credits Succinum and Pajinyi.
 
+- The *Memorizable Gensokyo* book content, illustrations, Chinese and English
+  localizations, and inventory icon are from Touhou Little Maid at the pinned
+  commit above. The port adapts pages and prose to 1.7.10. They are distributed
+  under CC BY-NC-SA 4.0.
+
 The sources are in [TouhouLittleMaid at the pinned upstream commit](https://github.com/TartaricAcid/TouhouLittleMaid/tree/8a3ac5e9eacf0c6d63adf8832949f3ce81484fe6).
 Voice-pack metadata preserves individual authors. The default voice uses
 [Amitaro's voice resources](https://www14.big.or.jp/~amiami/happy/) and the
@@ -86,8 +91,18 @@ and Tamemaru.
 
 ## Third-party notices
 
-This notice and the MIT and CC BY-NC-SA 4.0 texts accompany the binary and
-source jars under `META-INF/licenses/`.
+This notice, the MIT and CC BY-NC-SA 4.0 texts, and the Patchouli license
+accompany the binary and source jars under `META-INF/licenses/`.
+
+### Patchouli
+- Author: Vazkii and Patchouli contributors.
+- Source: https://github.com/VazkiiMods/Patchouli/tree/1a3eb97229a4763ec9d205ef0f102e1239de9c5a
+- License: CC BY-NC-SA 3.0 Unported, see `LICENSE-PATCHOULI`.
+- The port adapts the book content loader, spread layout, text commands and page
+  conventions in `touhoulittlemaid/patchouli/` to 1.7.10. It also includes the
+  upstream brown book atlas at `assets/touhou_little_maid/textures/gui/patchouli/book_brown.png`.
+
+### Other bundled components
 
 - GTNH ExampleMod1.7.10 build scaffolding (MIT, copyright (c) 2021 Johann
   Bernhardt). The license is retained in `LICENSE-MIT`.

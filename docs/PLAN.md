@@ -20,7 +20,7 @@
 - 将棋。五子棋、中国象棋和国际象棋已纳入 P2 / P3
 - 弹幕 / 符卡自定义脚本
 - 与 JEI/REI/EMI、Create、Sophisticated Backpacks、KubeJS、
-  Curios、Jade、TOP、Patchouli 的兼容层（GTNH 无对应模组）
+  Curios、Jade、TOP 的兼容层（GTNH 无对应模组）
 - 上游新版 TConstruct 兼容层（GTNH 有 1.7.10 匠魂，但 API 不兼容，需单独适配）
 - 上游的 25 个 Mixin（目标类在 1.7.10 不存在，按需重写而非照搬）
 
@@ -128,6 +128,8 @@
 **验收：** 每个任务有独立冒烟场景；任务切换不残留状态。
 
 ### P4 — GUI 与网络
+
+- [x] 内置 Patchouli 阅读界面和《记忆中的幻想乡》。右键手册物品或点击女仆界面右侧书签打开。
 
 - [x] 女仆主界面（背包、装备、状态、任务）
 - [x] 任务配置、女仆配置、模型/音效选择

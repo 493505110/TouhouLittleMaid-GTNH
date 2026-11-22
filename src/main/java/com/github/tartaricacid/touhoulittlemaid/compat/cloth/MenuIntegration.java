@@ -209,11 +209,7 @@ public final class MenuIntegration {
                 "misc.give_smart_slab",
                 entries.startBooleanToggle(label("misc.give_smart_slab"), true)
                     .build()));
-        misc.addEntry(
-            placeholder(
-                "misc.give_patchouli_book",
-                entries.startBooleanToggle(label("misc.give_patchouli_book"), true)
-                    .build()));
+        misc.addEntry(live(entries, "misc.give_patchouli_book", config.get("GivePatchouliBook"), false));
         misc.addEntry(live(entries, "misc.shrine_lamp_effect_cost", config.get("ShrineLampEffectCost"), false));
         misc.addEntry(live(entries, "misc.shrine_lamp_max_storage", config.get("ShrineLampMaxStorage"), false));
         misc.addEntry(live(entries, "misc.shrine_lamp_max_range", config.get("ShrineLampMaxRange"), false));

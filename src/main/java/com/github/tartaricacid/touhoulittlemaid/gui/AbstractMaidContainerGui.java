@@ -43,6 +43,7 @@ import com.github.tartaricacid.touhoulittlemaid.network.MaidStatusMessage.Effect
 import com.github.tartaricacid.touhoulittlemaid.network.MaidStatusMessage.TaskStatus;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidTaskMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidToggleTabMessage;
+import com.github.tartaricacid.touhoulittlemaid.patchouli.client.book.gui.GuiBook;
 import com.github.tartaricacid.touhoulittlemaid.proxy.CommonProxy;
 import com.github.tartaricacid.touhoulittlemaid.task.MaidTaskManager;
 
@@ -155,6 +156,7 @@ public abstract class AbstractMaidContainerGui extends GuiContainer {
         addTaskListButtons();
         addScheduleButton();
         addTabs();
+        addGuideBookButton();
         addGlobalConfigButton();
     }
 
@@ -391,6 +393,26 @@ public abstract class AbstractMaidContainerGui extends GuiContainer {
         addWidget(main);
         addWidget(taskConfig);
         addWidget(maidConfig);
+    }
+
+    // PORT: upstream client/gui/entity/maid/MaidSideTabs.java — open the built-in task entry.
+    private void addGuideBookButton() {
+        if (this.guiLeft + this.xSize + 20 > this.width) {
+            return;
+        }
+        addWidget(
+            new TextureButton(
+                id(),
+                this.guiLeft + this.xSize + 2,
+                this.guiTop + 4,
+                16,
+                16,
+                193,
+                111,
+                0,
+                SIDE,
+                () -> GuiBook.open(true))
+                    .tooltip(List.of(StatCollector.translateToLocal("gui.touhou_little_maid.guide.task_book"))));
     }
 
     // PORT: upstream client/gui/entity/maid/MaidSideTabs.java — open the embedded global config screen.

@@ -54,6 +54,7 @@ import com.github.tartaricacid.touhoulittlemaid.gui.AbstractMaidContainerGui;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidEquipmentMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidStatusMessage;
+import com.github.tartaricacid.touhoulittlemaid.patchouli.client.book.gui.GuiBook;
 import com.github.tartaricacid.touhoulittlemaid.proxy.CommonProxy;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityAltar;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityBookshelf;
@@ -81,6 +82,11 @@ import cpw.mods.fml.common.event.FMLPostInitializationEvent;
  * registered here.
  */
 public class ClientProxy extends CommonProxy {
+
+    @Override
+    public void openGuideBook() {
+        GuiBook.open(false);
+    }
 
     @Override
     public void showAltarRecipe(String id) {
