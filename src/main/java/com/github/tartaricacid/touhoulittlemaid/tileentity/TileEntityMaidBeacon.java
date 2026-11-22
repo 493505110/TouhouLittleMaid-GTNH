@@ -105,7 +105,8 @@ public class TileEntityMaidBeacon extends TileEntity {
     public void readFromNBT(NBTTagCompound compound) {
         super.readFromNBT(compound);
         setPotionIndex(compound.hasKey(POTION_INDEX_TAG) ? compound.getInteger(POTION_INDEX_TAG) : -1);
-        setStoragePower(compound.getFloat(STORAGE_POWER_TAG));
+        float savedPower = compound.getFloat(STORAGE_POWER_TAG);
+        this.storagePower = Float.isFinite(savedPower) ? Math.max(0.0F, savedPower) : 0.0F;
         this.overflowDelete = compound.getBoolean(OVERFLOW_DELETE_TAG);
     }
 
@@ -123,8 +124,9 @@ public class TileEntityMaidBeacon extends TileEntity {
     }
 
     public void setStoragePower(float storagePower) {
-        this.storagePower = Float.isFinite(storagePower) ? Math.max(0.0F, Math.min(storagePower, getMaxStorage()))
-            : 0.0F;
+        // A lower capacity applies to future deposits without deleting power from existing lamps.
+        float limit = Math.max(this.storagePower, getMaxStorage());
+        this.storagePower = Float.isFinite(storagePower) ? Math.max(0.0F, Math.min(storagePower, limit)) : 0.0F;
         markDirty();
     }
 

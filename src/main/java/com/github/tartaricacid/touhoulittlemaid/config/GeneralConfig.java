@@ -1,10 +1,19 @@
 package com.github.tartaricacid.touhoulittlemaid.config;
 
 import java.io.File;
+import java.util.Arrays;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityList;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.world.WorldProvider;
+import net.minecraftforge.common.config.ConfigCategory;
 import net.minecraftforge.common.config.Configuration;
+import net.minecraftforge.common.config.Property;
 
 /**
  * Early configuration surface. More options are added as ported systems come
@@ -13,6 +22,9 @@ import net.minecraftforge.common.config.Configuration;
 public final class GeneralConfig {
 
     private static final String CATEGORY_GENERAL = "general";
+    private static final String TWILIGHT_FOREST_DIMENSION = "twilightforest:twilight_forest";
+    public static final List<String> DEFAULT_MEAL_BLACKLIST = List
+        .of("minecraft:poisonous_potato", "minecraft:rotten_flesh", "minecraft:spider_eye");
 
     /** Enables verbose logging for porting diagnostics. */
     public static boolean debugLog = false;
@@ -25,10 +37,20 @@ public final class GeneralConfig {
     public static int globalMaidSoundFrequency = 100;
     public static int ownerMaxMaidNum = Integer.MAX_VALUE;
     public static String maidTamedItem = "minecraft:cake";
+    public static String maidTemptationItem = "minecraft:cake";
+    public static int maidNonHomeRange = 8;
     public static int maidWorkRange = 12;
     public static int maidIdleRange = 6;
     public static int maidSleepRange = 6;
     public static int bowRange = 48;
+    public static int maidDanmakuRange = 64;
+    public static boolean maidChangeModel = true;
+    public static boolean chairChangeModel = true;
+    public static boolean chairCanDestroyedByAnyone = true;
+    public static Set<String> maidBackpackBlacklist = Set.of();
+    public static Set<String> maidAttackIgnore = Set.of();
+    public static Set<String> maidHomeMealsBlockList = Set.copyOf(DEFAULT_MEAL_BLACKLIST);
+    public static Set<String> maidHealMealsBlockList = Set.copyOf(DEFAULT_MEAL_BLACKLIST);
     public static int feedAnimalMaxNumber = 50;
     public static final Set<String> snackCabinetFullBlocks = new HashSet<>();
     public static final Set<String> snackCabinetHalfBlocks = new HashSet<>();
@@ -44,10 +66,17 @@ public final class GeneralConfig {
     public static int endersEnderEnchantmentId = 242;
     public static final Set<Integer> fairySpawnDimensionBlacklist = new HashSet<>();
 
+    private static boolean blockFairySpawnsInTwilightForest;
+    private static Configuration configuration;
+
     private GeneralConfig() {}
 
+    public static Configuration getConfiguration() {
+        return configuration;
+    }
+
     public static void load(File file) {
-        Configuration configuration = new Configuration(file);
+        configuration = new Configuration(file);
         configuration.load();
 
         debugLog = configuration.getBoolean("debugLog", CATEGORY_GENERAL, false, "Enable verbose porting diagnostics");
@@ -71,11 +100,42 @@ public final class GeneralConfig {
             CATEGORY_GENERAL,
             "minecraft:cake",
             "Taming item registry name, or #oreDictionaryName; vanilla cake and foodCake are always accepted");
+        maidTemptationItem = configuration.getString(
+            "maidTemptationItem",
+            CATEGORY_GENERAL,
+            "minecraft:cake",
+            "Item the owner can hold to attract a nearby maid; use a registry name or #oreDictionaryName");
+        maidNonHomeRange = configuration
+            .getInt("maidNonHomeRange", CATEGORY_GENERAL, 8, 3, 32, "Maid activity radius in follow mode");
+        maidChangeModel = configuration
+            .getBoolean("maidChangeModel", CATEGORY_GENERAL, true, "Allow owners to change a maid's model in survival");
+        chairChangeModel = configuration
+            .getBoolean("chairChangeModel", "chair", true, "Allow owners to change a chair's model in survival");
+        chairCanDestroyedByAnyone = configuration
+            .getBoolean("chairCanDestroyedByAnyone", "chair", true, "Allow any player to break and collect a chair");
+        maidBackpackBlacklist = readList(
+            "maidBackpackBlacklist",
+            "Item registry names rejected by maid backpack slots and pickups",
+            List.of());
+        maidAttackIgnore = readList(
+            "maidAttackIgnore",
+            "Entity IDs from the Entity ID Copy item to ignore as attack targets",
+            List.of());
+        maidHomeMealsBlockList = readList(
+            "maidHomeMealsBlockList",
+            "Item registry names skipped when the maid eats at home",
+            DEFAULT_MEAL_BLACKLIST);
+        maidHealMealsBlockList = readList(
+            "maidHealMealsBlockList",
+            "Item registry names skipped when the maid heals with food",
+            DEFAULT_MEAL_BLACKLIST);
         snackCabinetFullBlocks.clear();
         maidWorkRange = configuration.getInt("maidWorkRange", CATEGORY_GENERAL, 12, 3, 64, "Home work radius");
         maidIdleRange = configuration.getInt("maidIdleRange", CATEGORY_GENERAL, 6, 3, 32, "Home leisure radius");
         maidSleepRange = configuration.getInt("maidSleepRange", CATEGORY_GENERAL, 6, 3, 32, "Home rest radius");
         bowRange = configuration.getInt("bowRange", CATEGORY_GENERAL, 48, 8, 192, "Maid bow attack range");
+        maidDanmakuRange = configuration
+            .getInt("maidDanmakuRange", CATEGORY_GENERAL, 64, 8, 192, "Maid danmaku target search radius");
         feedAnimalMaxNumber = configuration.getInt(
             "feedAnimalMaxNumber",
             CATEGORY_GENERAL,
@@ -115,35 +175,28 @@ public final class GeneralConfig {
         maidFairyPowerPoint = configuration
             .get(CATEGORY_GENERAL, "MaidFairyPowerPoint", 0.16D, "Power dropped by an adult maid fairy", 0, 5)
             .getDouble();
-        playerDeathLossPowerPoint = configuration.getFloat(
+        normalizeNumericProperty("PlayerDeathLossPowerPoint", null, Property.Type.DOUBLE);
+        playerDeathLossPowerPoint = readNonnegativeFloat(
             "PlayerDeathLossPowerPoint",
-            CATEGORY_GENERAL,
-            1.0F,
-            0,
+            1.0,
             5,
             "Power lost at death without keepInventory");
-        shrineLampEffectCost = configuration.getFloat(
+        normalizeNumericProperty("ShrineLampEffectCost", "shrineLampEffectCost", Property.Type.DOUBLE);
+        normalizeNumericProperty("ShrineLampMaxStorage", "shrineLampMaxStorage", Property.Type.DOUBLE);
+        normalizeNumericProperty("ShrineLampMaxRange", "shrineLampMaxRange", Property.Type.INTEGER);
+        shrineLampEffectCost = readNonnegativeFloat(
             "ShrineLampEffectCost",
-            CATEGORY_GENERAL,
-            0.9F,
-            0,
+            0.9,
             Float.MAX_VALUE,
             "Power spent per hour of effect");
-        shrineLampMaxStorage = configuration
-            .getFloat("ShrineLampMaxStorage", CATEGORY_GENERAL, 100, 0, Float.MAX_VALUE, "Maximum shrine lamp storage");
+        shrineLampMaxStorage = readNonnegativeFloat(
+            "ShrineLampMaxStorage",
+            100,
+            Float.MAX_VALUE,
+            "Maximum shrine lamp storage");
         shrineLampMaxRange = configuration
             .getInt("ShrineLampMaxRange", CATEGORY_GENERAL, 6, 0, Integer.MAX_VALUE, "Shrine lamp absorption range");
-        fairySpawnDimensionBlacklist.clear();
-        int[] blacklist = configuration
-            .get(
-                CATEGORY_GENERAL,
-                "fairySpawnDimensionBlacklist",
-                new int[] { -1, 1 },
-                "Dimension IDs where fairies cannot spawn naturally")
-            .getIntList();
-        for (int dimension : blacklist) {
-            fairySpawnDimensionBlacklist.add(dimension);
-        }
+        loadFairySpawnDimensionBlacklist();
         speedyEnchantmentId = configuration.getInt(
             "speedyId",
             "enchantments",
@@ -168,5 +221,81 @@ public final class GeneralConfig {
         if (configuration.hasChanged()) {
             configuration.save();
         }
+    }
+
+    private static void loadFairySpawnDimensionBlacklist() {
+        String key = "fairySpawnDimensionBlacklist";
+        String[] defaults = { "-1", "1", "7" };
+        ConfigCategory general = configuration.getCategory(CATEGORY_GENERAL);
+        Property previous = general.get(key);
+        if (previous != null) {
+            String[] values = previous.getStringList();
+            boolean oldDefaults = Arrays.equals(values, new String[] { "-1", "1", TWILIGHT_FOREST_DIMENSION })
+                || (previous.getType() == Property.Type.INTEGER && Arrays.equals(values, new String[] { "-1", "1" }));
+            if (!previous.isList() || previous.getType() != Property.Type.STRING || oldDefaults) {
+                general.put(
+                    key,
+                    new Property(key, !previous.isList() || oldDefaults ? defaults : values, Property.Type.STRING));
+            }
+        }
+        Property property = configuration.get(
+            CATEGORY_GENERAL,
+            key,
+            defaults,
+            "Dimensions where fairies cannot spawn naturally: numeric IDs or " + TWILIGHT_FOREST_DIMENSION);
+        fairySpawnDimensionBlacklist.clear();
+        for (int dimension : property.getIntList()) {
+            fairySpawnDimensionBlacklist.add(dimension);
+        }
+        blockFairySpawnsInTwilightForest = Arrays.asList(property.getStringList())
+            .contains(TWILIGHT_FOREST_DIMENSION);
+    }
+
+    public static boolean isFairySpawnDimensionBlocked(WorldProvider provider) {
+        return fairySpawnDimensionBlacklist.contains(provider.dimensionId)
+            || (blockFairySpawnsInTwilightForest && provider.getClass()
+                .getName()
+                .equals("twilightforest.world.WorldProviderTwilightForest"));
+    }
+
+    private static void normalizeNumericProperty(String key, String previousKey, Property.Type type) {
+        ConfigCategory general = configuration.getCategory(CATEGORY_GENERAL);
+        Property current = general.get(key);
+        Property previous = previousKey == null ? null : general.get(previousKey);
+        Property value = current == null ? previous : current;
+        if (value != null && !value.isList() && (current == null || current.getType() != type)) {
+            general.put(key, new Property(key, value.getString(), type));
+        }
+        if (previous != null) {
+            general.remove(previousKey);
+        }
+    }
+
+    private static float readNonnegativeFloat(String name, double fallback, double max, String comment) {
+        double value = configuration.get(CATEGORY_GENERAL, name, fallback, comment, 0.0, max)
+            .getDouble(fallback);
+        return (float) (Double.isFinite(value) ? Math.max(0, Math.min(max, value)) : fallback);
+    }
+
+    private static Set<String> readList(String name, String comment, List<String> defaults) {
+        return Set.copyOf(
+            Arrays
+                .asList(configuration.getStringList(name, CATEGORY_GENERAL, defaults.toArray(String[]::new), comment)));
+    }
+
+    public static boolean containsItem(Set<String> names, ItemStack stack) {
+        if (names.isEmpty() || stack == null) {
+            return false;
+        }
+        String id = Item.itemRegistry.getNameForObject(stack.getItem());
+        return id != null && names.contains(id);
+    }
+
+    public static boolean ignoresMaidTarget(Entity target) {
+        if (maidAttackIgnore.isEmpty()) {
+            return false;
+        }
+        String id = EntityList.getEntityString(target);
+        return id != null && maidAttackIgnore.contains(id);
     }
 }

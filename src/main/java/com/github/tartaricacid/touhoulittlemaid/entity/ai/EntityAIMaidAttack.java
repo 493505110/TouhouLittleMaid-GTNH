@@ -9,6 +9,7 @@ import net.minecraft.pathfinding.PathEntity;
 import net.minecraft.pathfinding.PathNavigate;
 import net.minecraft.util.Vec3;
 
+import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 
 /**
@@ -20,8 +21,6 @@ public class EntityAIMaidAttack extends EntityAIBase {
     private static final double SEARCH_RADIUS = 8.0D;
     private static final double ATTACK_REACH_SQ = 4.0D;
     private static final double MAX_CHASE_DISTANCE_SQ = 24.0D * 24.0D;
-    private static final double OWNER_LEASH_SQ = EntityAIMaidFollowOwner.TELEPORT_DISTANCE
-        * EntityAIMaidFollowOwner.TELEPORT_DISTANCE;
     private static final int REPATH_INTERVAL = 10;
 
     private final EntityMaid maid;
@@ -102,12 +101,13 @@ public class EntityAIMaidAttack extends EntityAIBase {
         return this.maid.isHomeMode() || owner == null
             || !owner.isEntityAlive()
             || owner.dimension != this.maid.dimension
-            || owner.getDistanceSqToEntity(entity) <= OWNER_LEASH_SQ;
+            || owner.getDistanceSqToEntity(entity) <= EntityAIMaidFollowOwner.teleportDistanceSq();
     }
 
     private boolean isValidTarget(EntityLivingBase candidate) {
         return candidate instanceof IMob && candidate.isEntityAlive()
             && candidate != this.maid.getOwner()
+            && !GeneralConfig.ignoresMaidTarget(candidate)
             && this.maid.isWithinHome(candidate)
             && staysNearOwner(candidate);
     }

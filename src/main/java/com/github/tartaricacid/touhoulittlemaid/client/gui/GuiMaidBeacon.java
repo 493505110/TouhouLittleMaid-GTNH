@@ -99,7 +99,7 @@ public class GuiMaidBeacon extends GuiContainer {
             guiTop + 48,
             58,
             138,
-            data.maxStorage > 0 ? (int) (74 * (data.power / data.maxStorage)) : 0,
+            data.maxStorage > 0 ? (int) (74 * Math.min(1, data.power / data.maxStorage)) : data.power > 0 ? 74 : 0,
             5);
         drawTexturedModalRect(
             guiLeft + 146,

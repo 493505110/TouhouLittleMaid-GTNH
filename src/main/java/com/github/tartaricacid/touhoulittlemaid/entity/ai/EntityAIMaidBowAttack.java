@@ -51,6 +51,7 @@ public class EntityAIMaidBowAttack extends EntityAIBase {
     private boolean valid(EntityLivingBase candidate) {
         return candidate != null && candidate.isEntityAlive()
             && candidate instanceof IMob
+            && !GeneralConfig.ignoresMaidTarget(candidate)
             && maid.isWithinHome(candidate)
             && maid.getDistanceSqToEntity(candidate) <= GeneralConfig.bowRange * GeneralConfig.bowRange;
     }

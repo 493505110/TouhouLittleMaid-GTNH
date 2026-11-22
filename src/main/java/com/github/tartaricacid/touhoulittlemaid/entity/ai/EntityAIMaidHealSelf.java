@@ -4,6 +4,7 @@ import net.minecraft.entity.ai.EntityAIBase;
 import net.minecraft.item.ItemFood;
 import net.minecraft.item.ItemStack;
 
+import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 
@@ -89,6 +90,7 @@ public class EntityAIMaidHealSelf extends EntityAIBase {
     }
 
     private static boolean isFood(ItemStack stack) {
-        return stack.getItem() instanceof ItemFood food && food.func_150905_g(stack) > 0;
+        return stack.getItem() instanceof ItemFood food && food.func_150905_g(stack) > 0
+            && !GeneralConfig.containsItem(GeneralConfig.maidHealMealsBlockList, stack);
     }
 }

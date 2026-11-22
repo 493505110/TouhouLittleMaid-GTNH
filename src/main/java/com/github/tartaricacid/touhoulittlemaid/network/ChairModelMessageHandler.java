@@ -2,7 +2,9 @@ package com.github.tartaricacid.touhoulittlemaid.network;
 
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.util.ChatComponentTranslation;
 
+import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityChair;
 
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
@@ -33,6 +35,10 @@ public class ChairModelMessageHandler implements IMessageHandler<ChairModelMessa
             return null;
         }
         if (chair.getDistanceSqToEntity(player) > 64.0D) {
+            return null;
+        }
+        if (!GeneralConfig.chairChangeModel && !player.capabilities.isCreativeMode) {
+            player.addChatMessage(new ChatComponentTranslation("message.touhou_little_maid.change_model.disabled"));
             return null;
         }
         chair.setModelId(message.getModelId());

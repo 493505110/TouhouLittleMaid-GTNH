@@ -56,6 +56,9 @@ public class MaidBeaconContainer extends Container {
                 return false;
             }
             float amount = Math.min(1, beacon.getMaxStorage() - beacon.getStoragePower());
+            if (amount <= 0) {
+                return false;
+            }
             PowerCapability.min(player, amount);
             beacon.setStoragePower(beacon.getStoragePower() + amount);
         } else if (action == TAKE_ONE) {

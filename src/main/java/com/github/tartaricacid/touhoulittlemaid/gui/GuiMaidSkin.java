@@ -67,7 +67,6 @@ public class GuiMaidSkin extends GuiScreen {
     }
 
     private void selectSkin(String skin) {
-        this.maid.setSkinId(skin);
         CommonProxy.NETWORK.sendToServer(new MaidSkinMessage(this.maid.getEntityId(), skin));
     }
 
