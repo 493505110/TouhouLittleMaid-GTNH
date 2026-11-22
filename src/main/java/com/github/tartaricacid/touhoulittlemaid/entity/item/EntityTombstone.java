@@ -137,7 +137,8 @@ public class EntityTombstone extends Entity {
 
     @Override
     public boolean canBeCollidedWith() {
-        return false;
+        // 1.7.10 uses this predicate to select entities under the client crosshair.
+        return this.worldObj.isRemote && isEntityAlive();
     }
 
     @Override
