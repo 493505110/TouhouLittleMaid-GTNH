@@ -585,6 +585,8 @@
         更新实体 dataWatcher，客户端立即换模型
       - 创造栏按内置 `maid_chair.json` 填充全部 33 个椅子模型
         （`ItemChair#getSubItems` 从 jar 内 manifest 读取，服务端同样可用）
+      - P3：坐垫物品栏预览用 Forge 1.7.10 的 `IItemRenderer` 代替上游
+        `BlockEntityWithoutLevelRenderer`，按物品的模型 ID 和 `render_item_scale` 绘制立体图标。
       - P3：附近驯服生物自动落座，核对主人和可骑乘开关；女仆按空闲日程落座/离座。
         无重力开关实际控制下落，坐高拒绝 NaN。手持坐垫显示器显示座位高度标记。
 - [x] `scarecrow`（麻石狐像，双格方块）

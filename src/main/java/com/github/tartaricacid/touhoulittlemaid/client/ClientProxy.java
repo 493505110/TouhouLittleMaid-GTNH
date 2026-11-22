@@ -24,6 +24,7 @@ import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.RenderEnt
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.RenderEntitySit;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.RenderEntityTombstone;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.RenderMaid;
+import com.github.tartaricacid.touhoulittlemaid.client.renderer.item.ChairItemRenderer;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.item.GarageKitItemRenderer;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.item.GeoBlockItemRenderer;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.item.MaidBeaconItemRenderer;
@@ -183,6 +184,7 @@ public class ClientProxy extends CommonProxy {
 
         MinecraftForgeClient
             .registerItemRenderer(Item.getItemFromBlock(ModBlocks.GARAGE_KIT), new GarageKitItemRenderer());
+        MinecraftForgeClient.registerItemRenderer(ModItems.CHAIR, new ChairItemRenderer());
         registerBlockItemIcon(ModBlocks.SHRINE, "items/shrine");
         registerBlockItemIcon(ModBlocks.KEYBOARD, "blocks/keyboard");
         registerBlockItemIcon(ModBlocks.BOOKSHELF, "blocks/bookshelf");

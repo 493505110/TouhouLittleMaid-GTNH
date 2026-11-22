@@ -40,16 +40,18 @@ public final class ChairModelLoader {
         private final ResourceLocation texture;
         private final float mountedHeight;
         private final float renderScale;
+        private final float renderItemScale;
         private final boolean canRide;
         private final boolean noGravity;
 
         private Info(String modelId, ResourceLocation model, ResourceLocation texture, float mountedHeight,
-            float renderScale, boolean canRide, boolean noGravity) {
+            float renderScale, float renderItemScale, boolean canRide, boolean noGravity) {
             this.modelId = modelId;
             this.model = model;
             this.texture = texture;
             this.mountedHeight = mountedHeight;
             this.renderScale = renderScale;
+            this.renderItemScale = renderItemScale;
             this.canRide = canRide;
             this.noGravity = noGravity;
         }
@@ -68,6 +70,10 @@ public final class ChairModelLoader {
 
         public float getRenderScale() {
             return this.renderScale;
+        }
+
+        public float getRenderItemScale() {
+            return this.renderItemScale;
         }
 
         public boolean isCanRide() {
@@ -115,11 +121,15 @@ public final class ChairModelLoader {
                 float renderScale = modelEntry.has("render_entity_scale") ? modelEntry.get("render_entity_scale")
                     .getAsFloat() : 1.0F;
                 renderScale = Math.max(0.2F, Math.min(2.0F, renderScale));
+                float renderItemScale = modelEntry.has("render_item_scale") ? modelEntry.get("render_item_scale")
+                    .getAsFloat() : 1.0F;
                 boolean canRide = !modelEntry.has("tameable_can_ride") || modelEntry.get("tameable_can_ride")
                     .getAsBoolean();
                 boolean noGravity = modelEntry.has("no_gravity") && modelEntry.get("no_gravity")
                     .getAsBoolean();
-                INFOS.put(modelId, new Info(modelId, model, texture, mounted, renderScale, canRide, noGravity));
+                INFOS.put(
+                    modelId,
+                    new Info(modelId, model, texture, mounted, renderScale, renderItemScale, canRide, noGravity));
             }
         } catch (Exception e) {
             TouhouLittleMaid.LOGGER.error("Failed to load chair model manifest {}", manifest, e);
@@ -132,6 +142,7 @@ public final class ChairModelLoader {
                     new ResourceLocation(TouhouLittleMaid.MOD_ID, "models/entity/cushion.json"),
                     new ResourceLocation(TouhouLittleMaid.MOD_ID, "textures/entity/cushion.png"),
                     0.0F,
+                    1.0F,
                     1.0F,
                     true,
                     false));
