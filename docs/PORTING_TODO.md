@@ -217,7 +217,10 @@
       `EntityAIBase`（swim / sit / follow / panic / return-home）。
 - [ ] RIDE_IDLE / RIDE_WORK / RIDE_REST activity 已建模但未激活（骑乘系统未移植）。
 - [x] P3 `MaidSchedule` 家园位置与活动范围限制（见任务系统条目）。
-- [ ] 寻路：`PathNavigateGround`、开门、跨维度跟随
+- [x] P3 女仆导航接入木门、栅栏门和主动爬梯开关。1.7.10 使用
+      `PathNavigate` 的原版路径，原版未到达目标时使用有界的地面／梯子搜索。
+      女仆只开启路径上可手动开启的门，经过后在门口无生物且未被红石供电时关门。
+- [ ] 寻路：跨维度跟随
 - [x] 女仆背包数据层：`MaidInventory implements IInventory`，6 装备槽
       （主手/副手/头/胸/腿/脚）+ 27 背包格，NBT 往返，死亡掉落
 - [x] 背包 GUI 槽位：ModularUI2 `ItemSlot` + `InventoryItemHandler`
@@ -404,6 +407,10 @@
       sound_frequency / pick_type / open_door / open_fence_gate /
       active_climbing，值与上游 `MaidConfigManager` 默认一致，走
       `MaidConfigMessage` 同步
+- [x] P3 接入背部物品和聊天气泡。与上游一致，从女仆储物区第六格取背部物品，
+      1.7.10 以有耐久的物品替代 `Vanishable`，在 Gecko 背包定位骨骼上用装备渲染器绘制。
+      气泡以同步的单条短时颜文字显示日常、睡眠和受伤反馈，
+      1.7.10 使用原版字体和 GL11 绘制气泡。
 - [x] P3 配置页按上游绘制黄色声音频率、深红色拾取类型及带阴影标题。
       Shift 点击仅在玩家主背包和快捷栏两组槽位间转移。
 - [x] P3 共用界面显示药水状态、日程时间段、模型显示名称及任务条件。

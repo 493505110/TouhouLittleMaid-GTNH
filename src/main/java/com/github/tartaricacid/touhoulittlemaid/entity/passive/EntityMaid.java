@@ -48,6 +48,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidReturnHome
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidSit;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidActivity;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidBrain;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.navigation.MaidNavigate;
 import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackFurnace;
 import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackManager;
 import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackTank;
@@ -104,6 +105,10 @@ public class EntityMaid extends EntityTameable {
     private static final int DATA_BACKPACK_FLUID_AMOUNT = 28;
     /** Remaining use ticks in the high bits; low two bits are hand + 1 (zero means idle). */
     private static final int DATA_ITEM_USE = 29;
+    private static final int DATA_CHAT_BUBBLE = 30;
+    private static final int DATA_BACK_ITEM = 31;
+    private static final int BUBBLE_CHECK_INTERVAL = 1200;
+    private static final int BUBBLE_DURATION = 60;
     private static final byte STATUS_SWING_MAIN = 60;
     private static final byte STATUS_SWING_OFF = 61;
     private int swingingHand = MaidInventory.MAIN_HAND;
@@ -195,6 +200,7 @@ public class EntityMaid extends EntityTameable {
     private float clientHeadYawTarget;
     /** Whether a head-look value has been recorded for the client. */
     private boolean clientHeadYawTargetSet;
+    private int chatBubbleTicks;
 
     /**
      * PORT: {@code EntityLiving.isAIEnabled()} returns false by default and
@@ -223,6 +229,8 @@ public class EntityMaid extends EntityTameable {
         this.dataWatcher.addObject(DATA_BACKPACK_FLUID, "");
         this.dataWatcher.addObject(DATA_BACKPACK_FLUID_AMOUNT, 0);
         this.dataWatcher.addObject(DATA_ITEM_USE, 0);
+        this.dataWatcher.addObject(DATA_CHAT_BUBBLE, "");
+        this.dataWatcher.addObjectByDataType(DATA_BACK_ITEM, 5);
     }
 
     /** Upstream {@code DATA_SOUND_PACK_ID}. */
@@ -319,7 +327,12 @@ public class EntityMaid extends EntityTameable {
     }
 
     public void setSubConfig(int config) {
+        int changed = getSubConfig() ^ config;
         this.dataWatcher.updateObject(DATA_CONFIG, config);
+        if (!this.worldObj.isRemote
+            && (changed & (CONFIG_OPEN_DOOR | CONFIG_OPEN_FENCE_GATE | CONFIG_ACTIVE_CLIMBING)) != 0) {
+            getNavigator().clearPathEntity();
+        }
     }
 
     private boolean getConfigBit(int bit) {
@@ -353,6 +366,52 @@ public class EntityMaid extends EntityTameable {
 
     public void setChatBubbleShow(boolean value) {
         setConfigBit(CONFIG_CHAT_BUBBLE, value);
+    }
+
+    public String getChatBubble() {
+        return this.dataWatcher.getWatchableObjectString(DATA_CHAT_BUBBLE);
+    }
+
+    public ItemStack getBackpackShowItem() {
+        return this.dataWatcher.getWatchableObjectItemStack(DATA_BACK_ITEM);
+    }
+
+    // PORT: upstream MaidBackpackHandler previews storage slot 5 (zero-based).
+    private void syncBackpackShowItem() {
+        ItemStack current = getBackpackShowItem();
+        ItemStack stack = MaidInventory.BACK_ITEM_SLOT < getAvailableBackpackIndex()
+            ? this.maidInventory.getStackInSlot(MaidInventory.BACK_ITEM_SLOT)
+            : null;
+        if (stack == null || stack.stackSize <= 0 || stack.getMaxDamage() <= 0) {
+            if (current != null) {
+                this.dataWatcher.updateObject(DATA_BACK_ITEM, null);
+            }
+        } else if (current == null || !stack.isItemEqual(current) || !ItemStack.areItemStackTagsEqual(stack, current)) {
+            ItemStack preview = stack.copy();
+            preview.stackSize = 1;
+            this.dataWatcher.updateObject(DATA_BACK_ITEM, preview);
+        }
+    }
+
+    // PORT: upstream RandomEmoji. 1.7.10 syncs one short-lived kaomoji as a string.
+    private void tickChatBubble() {
+        if (this.chatBubbleTicks > 0) {
+            if (--this.chatBubbleTicks == 0 || !isChatBubbleShow()) {
+                this.chatBubbleTicks = 0;
+                this.dataWatcher.updateObject(DATA_CHAT_BUBBLE, "");
+            }
+            return;
+        }
+        if (Math.floorMod(this.ticksExisted + getUniqueID().getLeastSignificantBits(), BUBBLE_CHECK_INTERVAL) == 0) {
+            showChatBubble(isSleeping() ? "(-_-)zzz" : "^_^");
+        }
+    }
+
+    private void showChatBubble(String text) {
+        if (isChatBubbleShow() && this.chatBubbleTicks == 0) {
+            this.chatBubbleTicks = BUBBLE_DURATION;
+            this.dataWatcher.updateObject(DATA_CHAT_BUBBLE, text);
+        }
     }
 
     public boolean isOpenDoor() {
@@ -1269,6 +1328,7 @@ public class EntityMaid extends EntityTameable {
         if (hurt && !this.worldObj.isRemote) {
             Entity attacker = source.getEntity() != null ? source.getEntity() : source.getSourceOfDamage();
             this.brain.startPanic(attacker);
+            showChatBubble("(>_<)");
         }
         return hurt;
     }
@@ -1291,6 +1351,8 @@ public class EntityMaid extends EntityTameable {
             this.brain.tick();
             pickupNearbyItems();
             syncEquipment();
+            syncBackpackShowItem();
+            tickChatBubble();
             WirelessIOHelper.tick(this);
             MaidBaubleHelper.tick(this);
             if ("furnace_backpack".equals(getMaidBackpackId())) {
@@ -1378,6 +1440,7 @@ public class EntityMaid extends EntityTameable {
 
     public EntityMaid(World world) {
         super(world);
+        this.navigator = new MaidNavigate(this);
         setSize(0.6F, 1.8F);
         getNavigator().setAvoidsWater(true);
 

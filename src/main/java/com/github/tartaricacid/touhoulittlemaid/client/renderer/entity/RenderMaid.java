@@ -4,6 +4,8 @@ import java.util.Collections;
 
 import net.minecraft.block.Block;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.FontRenderer;
+import net.minecraft.client.gui.Gui;
 import net.minecraft.client.model.ModelBase;
 import net.minecraft.client.renderer.ItemRenderer;
 import net.minecraft.client.renderer.RenderBlocks;
@@ -131,11 +133,18 @@ public class RenderMaid extends RendererLivingEntity {
             for (AnimatedGeoBone bone : model.topLevelBones()) {
                 renderBone(bone, maid, entry);
             }
+            if (model.backpackBones()
+                .isEmpty()) {
+                renderBackItem(maid);
+            }
         } finally {
             if (lightingEnabled) {
                 GL11.glEnable(GL11.GL_LIGHTING);
             }
             GL11.glPopMatrix();
+        }
+        if (x != 0.0D || y != 0.0D || z != 0.0D) {
+            renderChatBubble(maid, x, y, z);
         }
     }
 
@@ -225,6 +234,7 @@ public class RenderMaid extends RendererLivingEntity {
                 break;
             case "BackpackLocator":
                 renderBackpack(maid);
+                renderBackItem(maid);
                 break;
             default:
                 return;
@@ -300,6 +310,62 @@ public class RenderMaid extends RendererLivingEntity {
             Minecraft.getMinecraft().entityRenderer.itemRenderer
                 .renderItem(maid, stack, 0, IItemRenderer.ItemRenderType.EQUIPPED);
         } finally {
+            GL11.glPopMatrix();
+        }
+    }
+
+    // PORT: upstream GeckoLayerMaidBackItem, using the 1.7.10 equipped item renderer.
+    private void renderBackItem(EntityMaid maid) {
+        ItemStack stack = maid.getBackpackShowItem();
+        if (stack == null || !maid.isShowBackItem() || maid.isInvisible() || maid.isSleeping()) {
+            return;
+        }
+        boolean wearingBackpack = maid.isShowBackpack() && maid.getMaidBackpackType()
+            .getItem() != null;
+        GL11.glPushMatrix();
+        try {
+            GL11.glTranslatef(0.03F, 0.05F, wearingBackpack ? 0.25F : 0.16F);
+            GL11.glRotatef(-28.0F, 0.0F, 0.0F, 1.0F);
+            GL11.glRotatef(180.0F, 0.0F, 1.0F, 0.0F);
+            GL11.glScalef(0.7F, 0.7F, 0.7F);
+            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+            Minecraft.getMinecraft().entityRenderer.itemRenderer
+                .renderItem(maid, stack, 0, IItemRenderer.ItemRenderType.EQUIPPED);
+        } finally {
+            GL11.glPopMatrix();
+        }
+    }
+
+    // PORT: upstream EntityMaidRenderer's chat bubbles, with a depth-tested GL11 billboard.
+    private void renderChatBubble(EntityMaid maid, double x, double y, double z) {
+        String text = maid.getChatBubble();
+        if (!maid.isChatBubbleShow() || text.isEmpty()
+            || maid.isInvisible()
+            || this.renderManager.livingPlayer == null
+            || maid.getDistanceSqToEntity(this.renderManager.livingPlayer) > 32 * 32) {
+            return;
+        }
+        FontRenderer font = getFontRendererFromRenderManager();
+        int left = -font.getStringWidth(text) / 2;
+        int right = left + font.getStringWidth(text);
+        boolean lighting = GL11.glIsEnabled(GL11.GL_LIGHTING);
+        GL11.glPushMatrix();
+        try {
+            GL11.glTranslated(x, y + maid.height + 0.25D, z);
+            GL11.glRotatef(-this.renderManager.playerViewY, 0.0F, 1.0F, 0.0F);
+            GL11.glRotatef(this.renderManager.playerViewX, 1.0F, 0.0F, 0.0F);
+            GL11.glScalef(-0.02F, -0.02F, 0.02F);
+            GL11.glDisable(GL11.GL_LIGHTING);
+            Gui.drawRect(-2, 9, 2, 12, 0xFFE6D5B3);
+            Gui.drawRect(left - 4, -3, right + 4, 10, 0xFFE6D5B3);
+            Gui.drawRect(left - 3, -2, right + 3, 9, 0xFFFFF8E8);
+            GL11.glTranslatef(0.0F, 0.0F, -0.01F);
+            font.drawString(text, left, 0, 0x463728);
+        } finally {
+            if (lighting) {
+                GL11.glEnable(GL11.GL_LIGHTING);
+            }
+            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
             GL11.glPopMatrix();
         }
     }

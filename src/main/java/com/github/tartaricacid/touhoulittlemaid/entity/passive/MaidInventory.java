@@ -25,6 +25,7 @@ public class MaidInventory implements IInventory {
     public static final int LEGS = 4;
     public static final int FEET = 5;
     public static final int EQUIPMENT_SLOTS = 6;
+    public static final int BACK_ITEM_SLOT = EQUIPMENT_SLOTS + 5;
     public static final int BACKPACK_SLOTS = 27;
     public static final int SIZE = EQUIPMENT_SLOTS + BACKPACK_SLOTS;
 
