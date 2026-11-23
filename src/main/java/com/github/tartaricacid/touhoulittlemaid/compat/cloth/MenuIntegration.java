@@ -220,6 +220,7 @@ public final class MenuIntegration {
                 "misc.use_new_maid_fairy_model",
                 entries.startBooleanToggle(label("misc.use_new_maid_fairy_model"), true)
                     .build()));
+        misc.addEntry(live(entries, "misc.enable_model_icon_cache", config.get("EnableModelIconCache"), false));
         misc.addEntry(
             placeholder(
                 "misc.invulnerable_particle_effect",

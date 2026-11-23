@@ -17,6 +17,7 @@ import com.github.tartaricacid.touhoulittlemaid.block.ModBlocks;
 import com.github.tartaricacid.touhoulittlemaid.capability.PowerCapability;
 import com.github.tartaricacid.touhoulittlemaid.client.event.BoardStateTooltip;
 import com.github.tartaricacid.touhoulittlemaid.client.event.ShowPowerEvent;
+import com.github.tartaricacid.touhoulittlemaid.client.gui.entity.cache.MaidThumbnailCache;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.block.ScarecrowRenderer;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.RenderDanmaku;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.RenderEntityBox;
@@ -223,6 +224,7 @@ public class ClientProxy extends CommonProxy {
         super.postInit(event);
         var resources = (IReloadableResourceManager) Minecraft.getMinecraft()
             .getResourceManager();
+        resources.registerReloadListener(manager -> MaidThumbnailCache.clear());
         var renderer = new MaidBeaconItemRenderer();
         // GTNHLib registers its default item renderer when it reloads the blockstate model.
         resources.registerReloadListener(

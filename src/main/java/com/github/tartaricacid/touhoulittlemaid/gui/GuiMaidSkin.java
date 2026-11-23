@@ -18,6 +18,7 @@ import org.lwjgl.input.Mouse;
 import org.lwjgl.opengl.GL11;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
+import com.github.tartaricacid.touhoulittlemaid.client.gui.entity.cache.MaidThumbnailCache;
 import com.github.tartaricacid.touhoulittlemaid.client.resource.MaidModelEntry;
 import com.github.tartaricacid.touhoulittlemaid.client.resource.MaidModelPack;
 import com.github.tartaricacid.touhoulittlemaid.client.resource.MaidModelPacks;
@@ -56,6 +57,7 @@ public final class GuiMaidSkin extends GuiScreen {
 
     private final EntityMaid maid;
     private final EntityMaid preview;
+    private final EntityMaid thumbnailPreview;
     private final List<MaidModelPack> packs = MaidModelPacks.packs();
     private final List<MaidModelEntry> allModels = this.packs.stream()
         .flatMap(
@@ -78,6 +80,8 @@ public final class GuiMaidSkin extends GuiScreen {
         this.maid = maid;
         this.preview = new EntityMaid(maid.worldObj);
         this.preview.onGround = true;
+        this.thumbnailPreview = new EntityMaid(maid.worldObj);
+        this.thumbnailPreview.onGround = true;
         for (int index = 0; index < this.packs.size(); index++) {
             if (this.packs.get(index)
                 .models()
@@ -357,25 +361,28 @@ public final class GuiMaidSkin extends GuiScreen {
             this.startY - 71,
             0xE0E0E0);
         drawPreview(mouseX, mouseY);
+        MaidThumbnailCache.prepare(this.visibleModels, this.thumbnailPreview);
         for (int index = 0; index < this.visibleModels.size(); index++) {
             MaidModelEntry entry = this.visibleModels.get(index);
+            int x = modelX(index);
+            int y = modelY(index);
             if (entry.id()
                 .equals(this.maid.getSkinId())) {
-                int x = modelX(index);
-                int y = modelY(index);
                 drawHorizontalLine(x, x + 14, y, 0xFFDEBC62);
                 drawHorizontalLine(x, x + 14, y + 23, 0xFFDEBC62);
                 drawVerticalLine(x, y, y + 23, 0xFFDEBC62);
                 drawVerticalLine(x + 14, y, y + 23, 0xFFDEBC62);
             }
-            this.preview.setSkinId(entry.id());
-            GuiInventory.func_147046_a(
-                modelX(index) + 7,
-                modelY(index) + 24,
-                MathHelper.clamp_int(Math.round(12 * entry.itemScale()), 1, 24),
-                -25,
-                -20,
-                this.preview);
+            if (!MaidThumbnailCache.draw(entry.id(), x - 3, y - 4)) {
+                this.preview.setSkinId(entry.id());
+                GuiInventory.func_147046_a(
+                    x + 7,
+                    y + 24,
+                    MathHelper.clamp_int(Math.round(12 * entry.itemScale()), 1, 24),
+                    -25,
+                    -20,
+                    this.preview);
+            }
         }
         drawPackIcons();
         if (this.searchMode) {
