@@ -454,3 +454,11 @@ Backhand 1.8.18；独立服务端使用现有 Java 8 开发启动配置且不安
 
 好感度回归另外验证等级变化事件只在等级改变时触发，日志 `_work/bauble-smoke/favorability-event.log`
 包含既有 `FAVORABILITY_SMOKE_PASS` 和 `BAUBLE_SMOKE_PASS ALL CHECKS`。
+
+## 28. 50 名女仆服务器性能基线
+
+- 精简 Java 25 开发客户端生成 50 名自家坐下女仆，预热 100 tick 后采样 200 个服务器 tick。
+- 日志 `_work/performance-smoke/run.log` 输出
+  `PERFORMANCE_SMOKE_PASS maid_count=50 samples=200 average_server_tick_ms=18.571`，
+  全部女仆在采样结束时仍加载并正常退出。
+- 该场景未启用 Angelica，未测量客户端帧率，也不替代完整 GTNH 2.9.0 包基线。
