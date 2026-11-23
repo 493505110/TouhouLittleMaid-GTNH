@@ -43,7 +43,7 @@
 ### P1 — 垂直切片（最重要）
 
 - [x] `EntityMaid` 实体注册、生成
-- [ ] NBT 存档往返（重进世界后 owner/sitting/位置保留）
+- [x] NBT 存档往返（两次独立客户端进程重进世界后 owner/sitting/任务/皮肤/日程/位置保留）
 - [x] 调试命令：`/tlm spawn`
 - [x] 调试命令：`/tlm status`
 - [x] Gecko 兼容层（1.7.10）加载 winefox 静态模型并渲染

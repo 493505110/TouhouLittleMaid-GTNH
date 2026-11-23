@@ -437,3 +437,10 @@ Backhand 1.8.18；独立服务端使用现有 Java 8 开发启动配置且不安
   任务自身启用结果和提示列表分别保持正确；待机任务跳过事件覆盖。
 - 日志 `_work/task-event-smoke/run-2.log` 包含
   `TASK_EVENT_SMOKE_PASS cancellation, conditions and idle exception`，客户端正常退出。
+
+## 26. 女仆 NBT 存档往返
+
+- 第一个精简客户端进程在已加载区块生成自家女仆，设置坐姿、攻击任务、`winefox` 皮肤和夜班日程，
+  调用世界保存后退出。日志 `_work/nbt-smoke/run-2.log` 包含 `NBT_SMOKE_STAGE1_SAVED`。
+- 第二个独立客户端进程打开同一存档，读取女仆实体并核对 owner UUID、坐姿、任务、皮肤、日程和位置，
+  日志 `_work/nbt-smoke/run-3.log` 包含 `NBT_SMOKE_PASS owner, sitting, task, skin, schedule and position`。
