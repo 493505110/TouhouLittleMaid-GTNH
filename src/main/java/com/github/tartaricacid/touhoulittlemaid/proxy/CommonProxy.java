@@ -181,6 +181,7 @@ public class CommonProxy {
 
     public void postInit(FMLPostInitializationEvent event) {
         FairySpawnHandler.register();
+        com.github.tartaricacid.touhoulittlemaid.compat.waila.WailaCompat.register();
     }
 
     public void openGuideBook() {}

@@ -444,3 +444,10 @@ Backhand 1.8.18；独立服务端使用现有 Java 8 开发启动配置且不安
   调用世界保存后退出。日志 `_work/nbt-smoke/run-2.log` 包含 `NBT_SMOKE_STAGE1_SAVED`。
 - 第二个独立客户端进程打开同一存档，读取女仆实体并核对 owner UUID、坐姿、任务、皮肤、日程和位置，
   日志 `_work/nbt-smoke/run-3.log` 包含 `NBT_SMOKE_PASS owner, sitting, task, skin, schedule and position`。
+
+## 27. Waila 与 BaublesExpanded
+
+- 官方 GTNH 2.9.0 隔离副本安装 Waila 1.19.34、BaublesExpanded 和当前发布 jar，日志
+  `_work/full-pack-smoke/waila-bauble-smoke.stdout.log` 出现 `Registered Waila maid information provider`。
+- 同一进程的整包定向冒烟继续通过主菜单、女仆生成同步和五张模型缩略图三个
+  `TLM_FULL_PACK_PASS`。Waila 女仆实体提示包含任务、当前日程、好感度、无敌状态和已装备饰品名称。

@@ -230,6 +230,9 @@
       背包交互、坐下切换及打开 GUI 之前触发，并携带当前主手物品。
 - [x] 任务启用扩展事件：新增 `MaidTaskEnableEvent`，事件取消、任务自身条件、
       条件提示和服务端切换校验使用同一顺序；状态包把事件追加的条件同步到 GUI。
+- [x] Waila 兼容：通过可选运行时反射代理注册女仆实体信息，展示任务、当前日程、
+      好感度、无敌状态和已装备 BaublesExpanded 饰品；Waila 未安装时不加载其 API，
+      也不增加发布依赖。GTNH 2.9.0 整包日志已确认注册成功。
 - [ ] 848 个 json：blockstates / item models / loot / recipes / tags 分类转换
 
 ## 实体 / AI
