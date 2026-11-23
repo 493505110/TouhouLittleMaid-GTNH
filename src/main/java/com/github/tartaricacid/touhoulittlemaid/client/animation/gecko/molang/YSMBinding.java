@@ -12,8 +12,15 @@ public class YSMBinding extends ContextBinding {
     public static final YSMBinding INSTANCE = new YSMBinding();
 
     private YSMBinding() {
+        function("bone_rot", new BoneRotationFunction());
+        function("first_order", new FirstOrderFunction());
+        function("second_order", new SecondOrderFunction());
+
         var("head_yaw", ctx -> ctx.data().netHeadYaw);
         var("head_pitch", ctx -> ctx.data().headPitch);
+        var("first_person_mod_hide", ctx -> false);
+        var("rendering_in_inventory", ctx -> false);
+        livingEntityVar("food_level", ctx -> 20.0D);
         livingEntityVar(
             "has_mainhand",
             ctx -> ctx.entity()

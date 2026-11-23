@@ -5,6 +5,8 @@ import net.minecraft.util.MathHelper;
 
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.core.molang.binding.ContextBinding;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.core.molang.builtin.query.EmptyFunction;
+import com.github.tartaricacid.touhoulittlemaid.geckolib4.core.molang.builtin.query.ItemNameAny;
+import com.github.tartaricacid.touhoulittlemaid.geckolib4.core.molang.builtin.query.PositionDelta;
 
 /** Minimal Bedrock query set used by the bundled winefox model. */
 public class QueryBinding extends ContextBinding {
@@ -12,9 +14,13 @@ public class QueryBinding extends ContextBinding {
 
     private QueryBinding() {
         function("debug_output", new EmptyFunction());
+        function("is_item_name_any", new ItemNameAny());
+        function("position_delta", new PositionDelta());
 
         var("anim_time", ctx -> ctx.animationControllerContext().animTime());
         var("life_time", ctx -> ctx.geoInstance().getSeekTime() / 20.0D);
+        var("head_x_rotation", ctx -> ctx.data().netHeadYaw);
+        var("head_y_rotation", ctx -> ctx.data().headPitch);
         var("time_stamp", ctx -> ctx.level() == null ? 0.0D : ctx.level().getWorldTime());
         var("time_of_day", ctx -> ctx.level() == null ? 0.0D : (ctx.level().getWorldTime() % 24000L) / 24000.0D);
 
@@ -23,11 +29,13 @@ public class QueryBinding extends ContextBinding {
         entityVar("yaw_speed", ctx -> 20.0D * (ctx.entity().rotationYaw - ctx.entity().prevRotationYaw));
         entityVar("modified_distance_moved", ctx -> ctx.entity().distanceWalkedModified);
         entityVar("is_in_water", ctx -> ctx.entity().isInWater() ? 1.0D : 0.0D);
+        entityVar("is_in_water_or_rain", ctx -> ctx.entity().isWet() ? 1.0D : 0.0D);
         entityVar("is_on_ground", ctx -> ctx.entity().onGround ? 1.0D : 0.0D);
         entityVar("is_riding", ctx -> ctx.entity().ridingEntity != null ? 1.0D : 0.0D);
         entityVar("has_rider", ctx -> ctx.entity().riddenByEntity != null ? 1.0D : 0.0D);
         entityVar("is_sprinting", ctx -> ctx.entity().isSprinting() ? 1.0D : 0.0D);
         entityVar("is_on_fire", ctx -> ctx.entity().isBurning() ? 1.0D : 0.0D);
+        entityVar("is_sneaking", ctx -> ctx.entity().isSneaking() ? 1.0D : 0.0D);
 
         livingEntityVar("body_x_rotation", QueryBinding::bodyXRotation);
         livingEntityVar("body_y_rotation", QueryBinding::bodyYRotation);

@@ -461,4 +461,8 @@ Backhand 1.8.18；独立服务端使用现有 Java 8 开发启动配置且不安
 - 日志 `_work/performance-smoke/run.log` 输出
   `PERFORMANCE_SMOKE_PASS maid_count=50 samples=200 average_server_tick_ms=18.571`，
   全部女仆在采样结束时仍加载并正常退出。
+- 绑定对齐后的复测日志 `_work/performance-smoke/run-aligned-final.log` 输出
+  `PERFORMANCE_SMOKE_PASS maid_count=50 samples=200 average_server_tick_ms=28.483`，
+  同时未出现本轮新增 YSM、TLM、CTRL 或 query 绑定的解析错误。该数值受精简开发环境
+  波动影响，不作为跨环境性能回归阈值。
 - 该场景未启用 Angelica，未测量客户端帧率，也不替代完整 GTNH 2.9.0 包基线。

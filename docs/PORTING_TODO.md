@@ -233,6 +233,11 @@
 - [x] Waila 兼容：通过可选运行时反射代理注册女仆实体信息，展示任务、当前日程、
       好感度、无敌状态和已装备 BaublesExpanded 饰品；Waila 未安装时不加载其 API，
       也不增加发布依赖。GTNH 2.9.0 整包日志已确认注册成功。
+- [x] Gecko/MoLang `query.position_delta(axis)`：补齐 1.7.10 `prevPos` / `pos` 的
+      partial-tick 插值，消除 winefox 动画资源加载时的未注册查询错误。
+- [x] Gecko/MoLang 上游绑定：补齐 YSM 骨骼旋转、一阶/二阶平滑、食物值和第一人称
+      隐藏变量，恢复 `tlm` / `ctrl` 命名空间，并移植头部旋转、潮湿/潜行和物品名查询。
+      50 女仆性能冒烟已不再出现这些绑定的解析错误。
 - [x] 好感度等级扩展事件：新增 `MaidFavorabilityLevelChangeEvent`，在客户端和服务端
       的等级升降时携带旧等级与新等级发布，属性更新和降级饰品掉落仍只在服务端执行。
 - [ ] 848 个 json：blockstates / item models / loot / recipes / tags 分类转换
