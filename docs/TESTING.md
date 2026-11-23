@@ -406,3 +406,15 @@ Backhand 1.8.18；独立服务端使用现有 Java 8 开发启动配置且不安
   死亡和拾取语音。取消时仍拾取物品，且该次拾取不计入语音间隔。
 - 四次物品拾取后保持安静，第五次拾取 P 点触发当前包的 `ai.item_get`。
   切换语音包后验证棋局胜负走对应包的事件名。精简实例为静音模式，断言检查服务端广播事件。
+
+## 23. GTNH 2.9.0 整包定向冒烟
+
+- 2026-11-23 使用官方 GTNH 2.9.0 客户端包副本和 JDK 25 启动发布 jar，FML 输出
+  `Touhou Little Maid 7f66c78 ... preInit`，客户端到达主菜单并进入作弊已启用的新世界。
+- 集成服执行 `/tlm spawn` 后客户端观察到同步的女仆实体；开启缩略图缓存并打开模型浏览器，
+  客户端渲染并缓存五张女仆缩略图。日志包含三条 `TLM_FULL_PACK_PASS`，
+  路径为 `_work/full-pack-smoke/no-opis-cheats-2.stdout.log`。
+- 该隔离副本的 `mods/` 有 241 个 JAR，其中包含本 mod。Opis 1.4.12 在无桌面环境启动
+  Swing 时抛出 `HeadlessException`，因此仅从测试副本移除 Opis；原 JAR 保存在
+  `_work/full-pack-smoke/Opis-1.4.12-mapless.jar`。本轮验证覆盖其余 GTNH 模组组合，
+  不等同于未删减的 242 mod 客户端 / 服务端验收。整包 Opis GUI 和独立服务端仍待验证。
