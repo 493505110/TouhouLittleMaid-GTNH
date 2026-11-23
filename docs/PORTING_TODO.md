@@ -213,8 +213,10 @@
       × 全局 `globalMaidSoundFrequency` 概率丢弃
 - [x] `SoundUtil` 环境/战斗音效：morning/night/rain/snow/cold/hot/find_target
       （空语音包事件按 `EMPTY_FALLBACKS` 回退，避免 1.7.10 未注册名刷日志）
-- [ ] 尚未接线的声音：`ai.item_get`（拾取）、`ai.game_win` / `ai.game_lost`
-      （小游戏）、`other.credit`（语音包说明）、`MaidPlaySoundEvent` 扩展 API
+- [x] P5 拾取与棋局语音：每第五次成功拾取物品或 P 点播放当前语音包的 `ai.item_get`，
+      胜负语音也读取当前语音包。环境、受伤、死亡和拾取语音接入可取消的 1.7.10
+      Forge `MaidPlaySoundEvent`。受伤和死亡语音由服务端广播，客户端状态包仍驱动动画。
+- [ ] 语音包说明 `other.credit`、原版经验球和箭矢拾取触发语音
 - [ ] 848 个 json：blockstates / item models / loot / recipes / tags 分类转换
 
 ## 实体 / AI

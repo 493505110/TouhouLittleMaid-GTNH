@@ -31,10 +31,12 @@ import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.DamageSource;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
+import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.oredict.OreDictionary;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.api.backpack.IMaidBackpack;
+import com.github.tartaricacid.touhoulittlemaid.api.event.MaidPlaySoundEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.task.IMaidTask;
 import com.github.tartaricacid.touhoulittlemaid.capability.MaidNumCapability;
 import com.github.tartaricacid.touhoulittlemaid.client.animation.MaidAnimatable;
@@ -61,7 +63,6 @@ import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityPowerPoint;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityTombstone;
 import com.github.tartaricacid.touhoulittlemaid.gui.MaidGuiHandler;
-import com.github.tartaricacid.touhoulittlemaid.init.InitSounds;
 import com.github.tartaricacid.touhoulittlemaid.inventory.handler.BaubleInventory;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemFilm;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemKappaCompass;
@@ -213,6 +214,7 @@ public class EntityMaid extends EntityTameable {
     /** Set only while {@link #attackEntityFrom} runs, so {@code getHurtSound} can see it. */
     private DamageSource lastDamageSource;
     private int playerHurtSoundCooldown;
+    private int pickupsUntilVoice = 5;
     /** Client-side mirror of the equipment slots, pushed by MaidEquipmentMessage. */
     private ItemStack[] lastSyncedEquipment;
 
@@ -421,7 +423,7 @@ public class EntityMaid extends EntityTameable {
         }
         gameStatue = (byte) (win ? 1 : 2);
         worldObj.setEntityState(this, win ? STATUS_GAME_WIN : STATUS_GAME_LOST);
-        playSound(win ? InitSounds.GAME_WIN : InitSounds.GAME_LOST, 1.0F, 1.0F);
+        playSound(maidSound("ai", win ? "game_win" : "game_lost"), 1.0F, 1.0F);
     }
 
     public void resetGameStatue() {
@@ -787,6 +789,7 @@ public class EntityMaid extends EntityTameable {
             // 1.7.10's collect packet removes the whole client entity, so only send it for a full pickup.
             item.setEntityItemStack(remaining);
         }
+        tryPlayMaidPickupSound();
         return true;
     }
 
@@ -802,6 +805,14 @@ public class EntityMaid extends EntityTameable {
         if (!this.worldObj.isRemote && canPickupPowerPoint(point)) {
             setExperience(getExperience() + EntityPowerPoint.transPowerValueToXpValue(point.getValue()));
             point.collect(this);
+            tryPlayMaidPickupSound();
+        }
+    }
+
+    private void tryPlayMaidPickupSound() {
+        if (!suppressMaidVoice() && --this.pickupsUntilVoice == 0) {
+            this.pickupsUntilVoice = 5;
+            playSound(maidSound("ai", "item_get"), 1.0F, 1.0F);
         }
     }
 
@@ -1494,18 +1505,24 @@ public class EntityMaid extends EntityTameable {
 
     /**
      * PORT: upstream {@code MaidSoundFreqEvent} rolls the per-maid
-     * {@code soundFrequency} times the global percentage on the client and
-     * drops the sound. 1.7.10 has no client-side sound event to hook, so the
-     * roll happens once on the server before the sound packet is broadcast.
+     * {@code soundFrequency} times the global percentage on the client.
+     * 1.7.10 broadcasts a resolved sound event at a position, so roll once
+     * on the server while the source maid is still available.
      */
     @Override
     public void playSound(String name, float volume, float pitch) {
-        if (name != null && name.startsWith(TouhouLittleMaid.MOD_ID + ":maid.")
-            && !this.worldObj.isRemote
-            && (MaidBaubleHelper.isMuted(this) || !isSoundAllowed())) {
+        if (name == null || (name.startsWith(TouhouLittleMaid.MOD_ID + ":maid.") && !this.worldObj.isRemote
+            && (MaidBaubleHelper.isMuted(this) || !isSoundAllowed()))) {
             return;
         }
         super.playSound(name, volume, pitch);
+    }
+
+    private boolean suppressMaidVoice() {
+        // 1.7.10 replays hurt/death sounds with the client health status packet.
+        // Use the server voice so cancellation and sound frequency apply to every recipient.
+        return this.worldObj.isRemote || MinecraftForge.EVENT_BUS.post(new MaidPlaySoundEvent(this))
+            || MaidBaubleHelper.isMuted(this);
     }
 
     private boolean isSoundAllowed() {
@@ -1516,6 +1533,9 @@ public class EntityMaid extends EntityTameable {
     /** PORT: upstream {@code getAmbientSound()} delegates to the current task. */
     @Override
     protected String getLivingSound() {
+        if (suppressMaidVoice()) {
+            return null;
+        }
         IMaidTask task = MaidTaskManager.get(getTaskId());
         String ambient = task == null ? null : task.getAmbientSound(this);
         return ambient == null ? maidSound("mode", "idle") : maidSound(ambient);
@@ -1528,6 +1548,9 @@ public class EntityMaid extends EntityTameable {
      */
     @Override
     protected String getHurtSound() {
+        if (suppressMaidVoice()) {
+            return null;
+        }
         DamageSource source = this.lastDamageSource;
         if (source != null) {
             if (source.isFireDamage()) {
@@ -1664,7 +1687,7 @@ public class EntityMaid extends EntityTameable {
 
     @Override
     protected String getDeathSound() {
-        if (!this.worldObj.isRemote && MaidBaubleHelper.canPreventDeath(this, this.lastDamageSource)) {
+        if (suppressMaidVoice() || MaidBaubleHelper.canPreventDeath(this, this.lastDamageSource)) {
             return null;
         }
         return maidSound("ai", "death");
