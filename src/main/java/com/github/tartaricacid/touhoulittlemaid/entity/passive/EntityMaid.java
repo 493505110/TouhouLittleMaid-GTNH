@@ -40,6 +40,7 @@ import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.api.backpack.IMaidBackpack;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidPickupEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidPlaySoundEvent;
+import com.github.tartaricacid.touhoulittlemaid.api.event.MaidTamedEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.task.IMaidTask;
 import com.github.tartaricacid.touhoulittlemaid.capability.MaidNumCapability;
 import com.github.tartaricacid.touhoulittlemaid.client.animation.MaidAnimatable;
@@ -1869,6 +1870,7 @@ public class EntityMaid extends EntityTameable {
                 return false;
             }
             setMaidOwner(player);
+            MinecraftForge.EVENT_BUS.post(new MaidTamedEvent(this, player, conversion));
             if (!player.capabilities.isCreativeMode) {
                 --held.stackSize;
                 if (held.stackSize == 0) {

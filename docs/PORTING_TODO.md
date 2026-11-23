@@ -224,6 +224,8 @@
       `EntityArrow.canBePickedUp` 对齐上游拾取；物品、经验球、箭矢和 P 点共用
       第五次拾取语音计数，并新增可取消的 `MaidPickupEvent`。精简集成客户端冒烟覆盖
       拾取类型拒绝、物品数量守恒、事件取消和女仆经验转移。
+- [x] 驯服扩展事件：新增不可取消的 `MaidTamedEvent`，在蛋糕驯服和主人转换工具
+      两条服务端路径中均携带女仆、玩家及转换标记触发。
 - [ ] 848 个 json：blockstates / item models / loot / recipes / tags 分类转换
 
 ## 实体 / AI
