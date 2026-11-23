@@ -23,7 +23,6 @@ import javax.imageio.ImageIO;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.TextureUtil;
 import net.minecraft.util.ResourceLocation;
-import net.minecraft.util.StatCollector;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.client.model.geo.MaidAssetLoader;
@@ -57,6 +56,7 @@ public final class MaidModelPacks {
 
     private static final Map<String, MaidModelEntry> ENTRIES = new LinkedHashMap<>();
     private static final List<MaidModelPack> PACKS = new ArrayList<>();
+    private static final MaidPackLanguages LANGUAGES = new MaidPackLanguages();
     private static boolean loaded;
 
     private MaidModelPacks() {}
@@ -114,11 +114,7 @@ public final class MaidModelPacks {
     }
 
     public static String translate(String text, String fallback) {
-        if (text.startsWith("{") && text.endsWith("}")) {
-            String key = text.substring(1, text.length() - 1);
-            return StatCollector.canTranslate(key) ? StatCollector.translateToLocal(key) : fallback;
-        }
-        return text;
+        return LANGUAGES.translate(text, fallback);
     }
 
     public static List<MaidModelPack> packs() {
@@ -176,6 +172,7 @@ public final class MaidModelPacks {
         Arrays.sort(domains, Comparator.comparing(File::getName));
         FolderSource source = new FolderSource(root);
         for (File domain : domains) {
+            loadFolderLanguages(domain);
             File json = new File(domain, PACK_FILE);
             if (!json.isFile()) {
                 continue;
@@ -188,6 +185,24 @@ public final class MaidModelPacks {
         }
     }
 
+    private static void loadFolderLanguages(File domain) {
+        File[] files = new File(domain, "lang").listFiles(File::isFile);
+        if (files == null) {
+            return;
+        }
+        Arrays.sort(files, Comparator.comparing(File::getName));
+        for (File file : files) {
+            String path = "assets/" + domain.getName() + "/lang/" + file.getName();
+            if (LANGUAGES.accepts(path)) {
+                try (InputStream stream = new FileInputStream(file)) {
+                    LANGUAGES.load(path, stream);
+                } catch (IOException | RuntimeException e) {
+                    TouhouLittleMaid.LOGGER.warn("Failed to read maid model pack language {}", file, e);
+                }
+            }
+        }
+    }
+
     private static void loadZip(File zipFile) {
         try (ZipFile zip = new ZipFile(zipFile)) {
             List<? extends ZipEntry> entries = java.util.Collections.list(zip.entries());
@@ -195,6 +210,15 @@ public final class MaidModelPacks {
             ZipSource source = new ZipSource(zip);
             for (ZipEntry entry : entries) {
                 String path = entry.getName();
+                if (!entry.isDirectory() && LANGUAGES.accepts(path)) {
+                    try (InputStream stream = zip.getInputStream(entry)) {
+                        LANGUAGES.load(path, stream);
+                    } catch (IOException | RuntimeException e) {
+                        TouhouLittleMaid.LOGGER
+                            .warn("Failed to read maid model pack language {} in {}", path, zipFile, e);
+                    }
+                    continue;
+                }
                 if (!path.startsWith("assets/") || !path.endsWith("/" + PACK_FILE)) {
                     continue;
                 }
