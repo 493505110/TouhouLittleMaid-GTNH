@@ -451,3 +451,6 @@ Backhand 1.8.18；独立服务端使用现有 Java 8 开发启动配置且不安
   `_work/full-pack-smoke/waila-bauble-smoke.stdout.log` 出现 `Registered Waila maid information provider`。
 - 同一进程的整包定向冒烟继续通过主菜单、女仆生成同步和五张模型缩略图三个
   `TLM_FULL_PACK_PASS`。Waila 女仆实体提示包含任务、当前日程、好感度、无敌状态和已装备饰品名称。
+
+好感度回归另外验证等级变化事件只在等级改变时触发，日志 `_work/bauble-smoke/favorability-event.log`
+包含既有 `FAVORABILITY_SMOKE_PASS` 和 `BAUBLE_SMOKE_PASS ALL CHECKS`。

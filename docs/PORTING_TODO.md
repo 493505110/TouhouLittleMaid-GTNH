@@ -233,6 +233,8 @@
 - [x] Waila 兼容：通过可选运行时反射代理注册女仆实体信息，展示任务、当前日程、
       好感度、无敌状态和已装备 BaublesExpanded 饰品；Waila 未安装时不加载其 API，
       也不增加发布依赖。GTNH 2.9.0 整包日志已确认注册成功。
+- [x] 好感度等级扩展事件：新增 `MaidFavorabilityLevelChangeEvent`，在客户端和服务端
+      的等级升降时携带旧等级与新等级发布，属性更新和降级饰品掉落仍只在服务端执行。
 - [ ] 848 个 json：blockstates / item models / loot / recipes / tags 分类转换
 
 ## 实体 / AI

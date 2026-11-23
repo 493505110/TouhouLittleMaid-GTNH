@@ -39,6 +39,7 @@ import net.minecraftforge.oredict.OreDictionary;
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.api.backpack.IMaidBackpack;
 import com.github.tartaricacid.touhoulittlemaid.api.event.InteractMaidEvent;
+import com.github.tartaricacid.touhoulittlemaid.api.event.MaidFavorabilityLevelChangeEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidPickupEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidPlaySoundEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidTamedEvent;
@@ -305,10 +306,13 @@ public class EntityMaid extends EntityTameable {
         int previousLevel = getFavorabilityLevel();
         this.dataWatcher.updateObject(DATA_FAVORABILITY, MathHelper.clamp_int(favorability, 0, MAX_FAVORABILITY));
         int level = getFavorabilityLevel();
-        if (!this.worldObj.isRemote && level != previousLevel) {
-            updateFavorabilityAttributes();
-            if (level < previousLevel && previousLevel >= 2) {
-                this.baubleInventory.dropLockedSlots();
+        if (level != previousLevel) {
+            MinecraftForge.EVENT_BUS.post(new MaidFavorabilityLevelChangeEvent(this, previousLevel, level));
+            if (!this.worldObj.isRemote) {
+                updateFavorabilityAttributes();
+                if (level < previousLevel && previousLevel >= 2) {
+                    this.baubleInventory.dropLockedSlots();
+                }
             }
         }
     }

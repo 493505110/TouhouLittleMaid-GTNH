@@ -21,9 +21,9 @@ src/main/resources/       模型、动画、贴图、语音、语言和模组元
 | 渲染 | Gecko 兼容层、GL11 / Tessellator、TESR 和 GTNHLib 方块模型 |
 | 动画 | 内置来自上游 1.20 的 GeckoLib 4 |
 | AI | `EntityAIBase` 和轻量 `MaidBrain` |
-| 女仆饰品 | 女仆自身背包扫描，独立饰品页待做 |
+| 女仆饰品 | BaublesExpanded 可选兼容，女仆独立饰品栏和 Waila 汇总 |
 | 玩家副手 | 可选 Backhand |
-| 信息显示 | Waila 对接待做 |
+| 信息显示 | Waila 可选反射注册，展示女仆状态与已装备饰品 |
 | 配方查看 | 可选 NEI 祭坛查询 |
 
 运行时依赖必须能在 GTNH 2.9.0 中使用，或按原许可打包为本模组的一部分。
