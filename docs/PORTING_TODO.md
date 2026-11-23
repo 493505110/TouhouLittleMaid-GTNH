@@ -311,7 +311,8 @@
         P6 已为女仆补充 DataWatcher 使用手/剩余时间及手别挥动实体状态，
         驱动 `use_mainhand` / `use_offhand` 和对应条件动画。
         棋局状态已驱动 `game_win` / `game_lost`。雪球互动的客户端状态与挥手共用原有同步机制，
-        `pick_up_snowball` 由杂项控制器播放；模型缺少该片段时自动跳过。讨食动画仍待接入。
+        杂项控制器播放 `pick_up_snowball` 和 `beg`，并保留上游的优先级。
+        1.7.10 讨食任务启停时更新 DataWatcher 的临时标记，客户端据此循环播放 `beg`。
 - [x] 条件动画：`client/animation/gecko/condition/*` 复刻
       `ConditionManager` 与 swing/use/hold/armor/vehicle/passenger/chair。
       - **降级**：1.20 item tag → OreDictionary 名（`#` 后缀）；
@@ -541,7 +542,9 @@
       描述及 ID。选中模型通过现有服务端消息生效，模型配置了已知的语音包时一并切换。
       按 Shift 点击进入独立预览，可旋转、平移、缩放及试穿装备、切换行走和坐姿。
       返回保留浏览状态。验证见 `TESTING.md` 第 21 节。
-- [ ] P5 缩略图生成与缓存、详情页的乞求与骑乘姿态，以及上游地板预览。
+- [x] P5 详情页支持讨食、骑乘低凳及上游网格地板。1.7.10 通过原有实体渲染器及 GL11
+      在同一相机中绘制离体女仆、低凳和地板。坐姿与骑乘排除不兼容的预览动作。
+- [ ] P5 缩略图生成与缓存。
 
 发现（P4）：
 

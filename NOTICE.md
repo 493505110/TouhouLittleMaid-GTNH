@@ -80,6 +80,7 @@ read-only development reference.
   menu translations adapted from upstream `lang/{en_us,zh_cn}.json` under CC BY-NC-SA 4.0.
 - `assets/touhou_little_maid/textures/slot/empty_back_show_slot.png`
 - `assets/touhou_little_maid/textures/entity/winefox{,_blue,_matured,_jk,_hanfu}.png`
+- `assets/touhou_little_maid/textures/entity/debug_floor.png` (unchanged upstream model preview grid)
 - Furniture, tombstone, broom, fairy, altar and chessboard art from upstream
   `src/main/resources/assets/touhou_little_maid/`, under `models/bedrock/`
   and `textures/` in the port. This also covers the upstream block, item,

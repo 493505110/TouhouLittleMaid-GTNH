@@ -47,6 +47,7 @@ public final class EntityAIMaidBeg extends EntityAIBase {
     @Override
     public void startExecuting() {
         repathCooldown = 0;
+        maid.setBegging(true);
     }
 
     @Override
@@ -66,6 +67,7 @@ public final class EntityAIMaidBeg extends EntityAIBase {
     @Override
     public void resetTask() {
         owner = null;
+        maid.setBegging(false);
         maid.getNavigator()
             .clearPathEntity();
     }

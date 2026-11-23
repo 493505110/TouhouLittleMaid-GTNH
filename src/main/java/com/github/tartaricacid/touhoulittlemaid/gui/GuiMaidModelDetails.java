@@ -3,25 +3,33 @@ package com.github.tartaricacid.touhoulittlemaid.gui;
 import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.gui.ScaledResolution;
-import net.minecraft.client.gui.inventory.GuiInventory;
+import net.minecraft.client.renderer.OpenGlHelper;
+import net.minecraft.client.renderer.RenderHelper;
+import net.minecraft.client.renderer.Tessellator;
+import net.minecraft.client.renderer.entity.RenderManager;
 import net.minecraft.init.Items;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.MathHelper;
+import net.minecraft.util.ResourceLocation;
 
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL12;
 
+import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
+import com.github.tartaricacid.touhoulittlemaid.client.model.chair.ChairModelLoader;
 import com.github.tartaricacid.touhoulittlemaid.client.resource.MaidModelEntry;
 import com.github.tartaricacid.touhoulittlemaid.client.resource.MaidModelPacks;
+import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityChair;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 
-/** PORT: upstream MaidModelDetailsGui — detached preview with 1.7.10 inventory rendering. */
+/** PORT: upstream client/gui/entity/detail/MaidModelDetailsGui — detached preview with a GL11 camera. */
 @SideOnly(Side.CLIENT)
 public final class GuiMaidModelDetails extends GuiScreen {
 
@@ -30,7 +38,15 @@ public final class GuiMaidModelDetails extends GuiScreen {
     private static final int RESET = 1;
     private static final int WALK = 2;
     private static final int SIT = 3;
-    private static final int EQUIPMENT = 4;
+    private static final int BEG = 4;
+    private static final int RIDE = 5;
+    private static final int FLOOR = 6;
+    private static final int EQUIPMENT = 7;
+    private static final float DEFAULT_PITCH = -12.0F;
+    private static final String STOOL_MODEL = "touhou_little_maid:low_stool";
+    private static final ResourceLocation FLOOR_TEXTURE = new ResourceLocation(
+        TouhouLittleMaid.MOD_ID,
+        "textures/entity/debug_floor.png");
     private static final int[] SLOTS = { MaidInventory.HEAD, MaidInventory.CHEST, MaidInventory.LEGS,
         MaidInventory.FEET, MaidInventory.MAIN_HAND, MaidInventory.OFF_HAND };
     private static final Item[] ITEMS = { Items.golden_helmet, Items.golden_chestplate, Items.golden_leggings,
@@ -40,7 +56,9 @@ public final class GuiMaidModelDetails extends GuiScreen {
     private final GuiMaidSkin parent;
     private final MaidModelEntry entry;
     private final EntityMaid preview;
+    private final EntityChair stool;
     private boolean walking;
+    private boolean showFloor = true;
     private int scale = 80;
     private int panX;
     private int panY;
@@ -48,7 +66,7 @@ public final class GuiMaidModelDetails extends GuiScreen {
     private int lastY;
     private boolean dragging;
     private float yaw;
-    private float pitch;
+    private float pitch = DEFAULT_PITCH;
 
     public GuiMaidModelDetails(GuiMaidSkin parent, EntityMaid maid, MaidModelEntry entry) {
         this.parent = parent;
@@ -56,6 +74,11 @@ public final class GuiMaidModelDetails extends GuiScreen {
         this.preview = new EntityMaid(maid.worldObj);
         this.preview.onGround = true;
         this.preview.setSkinId(entry.id());
+        this.stool = new EntityChair(maid.worldObj);
+        this.stool.setModelId(STOOL_MODEL);
+        this.stool.setMountedHeight(
+            ChairModelLoader.getInfo(STOOL_MODEL)
+                .getMountedHeight());
     }
 
     @Override
@@ -65,11 +88,14 @@ public final class GuiMaidModelDetails extends GuiScreen {
         this.buttonList.add(new GuiButton(RESET, 68, 4, 60, 18, tr("reset")));
         this.buttonList.add(toggle(WALK, 0, tr("walk"), this.walking));
         this.buttonList.add(toggle(SIT, 1, tr("sit"), this.preview.isSitting()));
+        this.buttonList.add(toggle(BEG, 2, tr("beg"), this.preview.isBegging()));
+        this.buttonList.add(toggle(RIDE, 3, tr("ride"), this.preview.ridingEntity == this.stool));
+        this.buttonList.add(toggle(FLOOR, 10, tr("floor"), this.showFloor));
         for (int i = 0; i < SLOTS.length; i++) {
             this.buttonList.add(
                 toggle(
                     EQUIPMENT + i,
-                    i + 2,
+                    i + 4,
                     tr(LABELS[i]),
                     this.preview.getMaidInventory()
                         .getStackInSlot(SLOTS[i]) != null));
@@ -95,12 +121,13 @@ public final class GuiMaidModelDetails extends GuiScreen {
                 this.panX = 0;
                 this.panY = 0;
                 this.yaw = 0;
-                this.pitch = 0;
+                this.pitch = DEFAULT_PITCH;
             }
             case WALK -> {
                 this.walking = !this.walking;
                 if (this.walking) {
                     this.preview.setSitting(false);
+                    setRiding(false);
                 }
                 initGui();
             }
@@ -108,7 +135,32 @@ public final class GuiMaidModelDetails extends GuiScreen {
                 this.preview.setSitting(!this.preview.isSitting());
                 if (this.preview.isSitting()) {
                     this.walking = false;
+                    this.preview.setBegging(false);
+                    setRiding(false);
                 }
+                initGui();
+            }
+            case BEG -> {
+                boolean begging = !this.preview.isBegging();
+                this.preview.setBegging(begging);
+                if (begging) {
+                    this.preview.setSitting(false);
+                    setRiding(false);
+                }
+                initGui();
+            }
+            case RIDE -> {
+                boolean riding = this.preview.ridingEntity == null;
+                setRiding(riding);
+                if (riding) {
+                    this.walking = false;
+                    this.preview.setBegging(false);
+                    this.preview.setSitting(false);
+                }
+                initGui();
+            }
+            case FLOOR -> {
+                this.showFloor = !this.showFloor;
                 initGui();
             }
             default -> {
@@ -121,6 +173,12 @@ public final class GuiMaidModelDetails extends GuiScreen {
                 initGui();
             }
         }
+    }
+
+    private void setRiding(boolean riding) {
+        // These preview entities are detached. Mounting in the world would trigger dismount logic and events.
+        this.preview.ridingEntity = riding ? this.stool : null;
+        this.stool.riddenByEntity = riding ? this.preview : null;
     }
 
     @Override
@@ -175,7 +233,7 @@ public final class GuiMaidModelDetails extends GuiScreen {
     @Override
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
         drawRect(0, 0, this.width, this.height, 0xFF17191D);
-        drawModel();
+        drawModel(partialTicks);
         drawRect(0, 0, SIDEBAR, this.height, 0xFF21252B);
         drawRect(SIDEBAR, 0, this.width, 16, 0xFF282C34);
         drawRect(SIDEBAR, this.height - 16, this.width, this.height, 0xFF282C34);
@@ -186,7 +244,7 @@ public final class GuiMaidModelDetails extends GuiScreen {
             .drawSplitString(tr("camera_controls"), SIDEBAR + 6, 21, this.width - SIDEBAR - 12, 0xAAAAAA);
         String name = MaidModelPacks.getDisplayName(this.entry.id());
         this.fontRendererObj.drawString(this.fontRendererObj.trimStringToWidth(name, 120), 6, 30, 0xFFFFFF);
-        int y = 138;
+        int y = 178;
         for (String description : this.entry.description()) {
             String line = MaidModelPacks.translate(description, "");
             for (String wrapped : this.fontRendererObj.listFormattedStringToWidth(line, 120)) {
@@ -200,9 +258,12 @@ public final class GuiMaidModelDetails extends GuiScreen {
         super.drawScreen(mouseX, mouseY, partialTicks);
     }
 
-    private void drawModel() {
+    private void drawModel(float partialTicks) {
         int guiScale = new ScaledResolution(this.mc, this.mc.displayWidth, this.mc.displayHeight).getScaleFactor();
-        GL11.glPushAttrib(GL11.GL_SCISSOR_BIT);
+        RenderManager renderer = RenderManager.instance;
+        float brightnessX = OpenGlHelper.lastBrightnessX;
+        float brightnessY = OpenGlHelper.lastBrightnessY;
+        GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
         GL11.glPushMatrix();
         try {
             GL11.glEnable(GL11.GL_SCISSOR_TEST);
@@ -214,18 +275,46 @@ public final class GuiMaidModelDetails extends GuiScreen {
             GL11.glTranslatef((this.width + SIDEBAR) / 2.0F + this.panX, this.height / 2.0F + 64 + this.panY, 50);
             GL11.glRotatef(this.pitch, 1, 0, 0);
             GL11.glRotatef(this.yaw, 0, 1, 0);
-            GL11.glTranslatef(0, 0, -50);
-            GuiInventory.func_147046_a(
-                0,
-                0,
-                MathHelper.clamp_int(Math.round(this.scale * this.entry.itemScale()), 1, 360),
-                0,
-                0,
-                this.preview);
+            float modelScale = MathHelper.clamp_float(this.scale * this.entry.itemScale(), 1, 360);
+            GL11.glScalef(modelScale, -modelScale, modelScale);
+            GL11.glEnable(GL11.GL_DEPTH_TEST);
+            GL11.glDepthMask(true);
+            GL11.glEnable(GL11.GL_ALPHA_TEST);
+            GL11.glEnable(GL12.GL_RESCALE_NORMAL);
+            GL11.glEnable(GL11.GL_COLOR_MATERIAL);
+            OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, 240, 240);
+            if (this.showFloor) {
+                drawFloor();
+            }
+            RenderHelper.enableStandardItemLighting();
+            if (this.preview.ridingEntity == this.stool) {
+                renderer.getEntityRenderObject(this.stool)
+                    .doRender(this.stool, 0, 0, 0, 0, partialTicks);
+                GL11.glTranslatef(0, this.stool.getMountedHeight(), 0);
+            }
+            renderer.getEntityRenderObject(this.preview)
+                .doRender(this.preview, 0, 0, 0, 0, partialTicks);
         } finally {
+            OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, brightnessX, brightnessY);
             GL11.glPopMatrix();
             GL11.glPopAttrib();
         }
+    }
+
+    private void drawFloor() {
+        // PORT: upstream client/model/DebugFloorModel.java — upper face of its 16 × 19 plane.
+        GL11.glDisable(GL11.GL_LIGHTING);
+        GL11.glDisable(GL11.GL_CULL_FACE);
+        GL11.glColor4f(1, 1, 1, 1);
+        this.mc.getTextureManager()
+            .bindTexture(FLOOR_TEXTURE);
+        Tessellator floor = Tessellator.instance;
+        floor.startDrawingQuads();
+        floor.addVertexWithUV(-0.5, -0.01, -0.5, 19.0 / 64, 0);
+        floor.addVertexWithUV(-0.5, -0.01, 11.0 / 16, 19.0 / 64, 19.0 / 32);
+        floor.addVertexWithUV(0.5, -0.01, 11.0 / 16, 35.0 / 64, 19.0 / 32);
+        floor.addVertexWithUV(0.5, -0.01, -0.5, 35.0 / 64, 0);
+        floor.draw();
     }
 
     private static String tr(String key) {

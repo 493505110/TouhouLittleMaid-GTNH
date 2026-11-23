@@ -193,9 +193,6 @@ public final class AnimationManager {
     public PlayState predicateMisc(AnimationEvent<MaidAnimatable> event) {
         EntityMaid maid = event.getAnimatableEntity()
             .getEntity();
-        if (maid != null && maid.isPickingUpSnowball()) {
-            return playOrStop(event, "pick_up_snowball", ILoopType.EDefaultLoopTypes.PLAY_ONCE);
-        }
         if (maid != null && maid.ridingEntity instanceof EntitySit) {
             if (maid.isGameWin()) {
                 return playOrStop(event, "game_win", ILoopType.EDefaultLoopTypes.LOOP);
@@ -203,6 +200,12 @@ public final class AnimationManager {
             if (maid.isGameLost()) {
                 return playOrStop(event, "game_lost", ILoopType.EDefaultLoopTypes.LOOP);
             }
+        }
+        if (maid != null && maid.isBegging()) {
+            return playOrStop(event, "beg", ILoopType.EDefaultLoopTypes.LOOP);
+        }
+        if (maid != null && maid.isPickingUpSnowball()) {
+            return playOrStop(event, "pick_up_snowball", ILoopType.EDefaultLoopTypes.PLAY_ONCE);
         }
         // Re-entering a one-shot pose must restart it even if the last clip had the same name.
         event.getController()

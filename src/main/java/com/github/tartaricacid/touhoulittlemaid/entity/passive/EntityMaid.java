@@ -140,6 +140,7 @@ public class EntityMaid extends EntityTameable {
     private static final byte FLAG_SNOWBALL_PICKUP = 32;
     private static final int SNOWBALL_FLAGS = FLAG_SNOWBALL_MAIN | FLAG_SNOWBALL_OFF | FLAG_SNOWBALL_PICKUP;
     private static final byte FLAG_LIGHTNING = 64;
+    private static final byte FLAG_BEGGING = (byte) 0x80;
     private final ItemStack snowballForRender = new ItemStack(Items.snowball);
     private static final String TASK_NBT = "MaidTask";
     private static final String FLAGS_NBT = "MaidFlags";
@@ -604,6 +605,14 @@ public class EntityMaid extends EntityTameable {
 
     private boolean hasFlag(byte flag) {
         return (this.dataWatcher.getWatchableObjectByte(DATA_FLAGS) & flag) != 0;
+    }
+
+    public boolean isBegging() {
+        return hasFlag(FLAG_BEGGING);
+    }
+
+    public void setBegging(boolean begging) {
+        setFlag(FLAG_BEGGING, begging);
     }
 
     private void setFlag(byte flag, boolean value) {
