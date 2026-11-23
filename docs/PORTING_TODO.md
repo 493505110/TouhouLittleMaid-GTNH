@@ -216,7 +216,11 @@
 - [x] P5 拾取与棋局语音：每第五次成功拾取物品或 P 点播放当前语音包的 `ai.item_get`，
       胜负语音也读取当前语音包。环境、受伤、死亡和拾取语音接入可取消的 1.7.10
       Forge `MaidPlaySoundEvent`。受伤和死亡语音由服务端广播，客户端状态包仍驱动动画。
-- [ ] 语音包说明 `other.credit`、原版经验球和箭矢拾取触发语音
+- [ ] 语音包说明 `other.credit` 尚未接入
+- [x] 原版经验球和箭矢拾取：1.7.10 用 `EntityXPOrb.xpValue`、`xpOrbAge` 和
+      `EntityArrow.canBePickedUp` 对齐上游拾取；物品、经验球、箭矢和 P 点共用
+      第五次拾取语音计数，并新增可取消的 `MaidPickupEvent`。精简集成客户端冒烟覆盖
+      拾取类型拒绝、物品数量守恒、事件取消和女仆经验转移。
 - [ ] 848 个 json：blockstates / item models / loot / recipes / tags 分类转换
 
 ## 实体 / AI

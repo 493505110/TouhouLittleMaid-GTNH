@@ -14,9 +14,11 @@ import net.minecraft.entity.ai.EntityAIWander;
 import net.minecraft.entity.ai.EntityAIWatchClosest;
 import net.minecraft.entity.effect.EntityLightningBolt;
 import net.minecraft.entity.item.EntityItem;
+import net.minecraft.entity.item.EntityXPOrb;
 import net.minecraft.entity.passive.EntityTameable;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.entity.projectile.EntityArrow;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.item.Item;
@@ -36,6 +38,7 @@ import net.minecraftforge.oredict.OreDictionary;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.api.backpack.IMaidBackpack;
+import com.github.tartaricacid.touhoulittlemaid.api.event.MaidPickupEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidPlaySoundEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.task.IMaidTask;
 import com.github.tartaricacid.touhoulittlemaid.capability.MaidNumCapability;
@@ -781,7 +784,14 @@ public class EntityMaid extends EntityTameable {
         if (this.worldObj.isRemote || !canPickupItem(item)) {
             return false;
         }
+        MaidPickupEvent.ItemResultPre event = new MaidPickupEvent.ItemResultPre(this, item, false);
+        if (MinecraftForge.EVENT_BUS.post(event)) {
+            return event.isCanPickup();
+        }
+        ItemStack original = item.getEntityItem()
+            .copy();
         ItemStack remaining = this.maidInventory.addItemStackToInventory(item.getEntityItem());
+        int pickedUp = original.stackSize - (remaining == null ? 0 : remaining.stackSize);
         if (remaining == null) {
             onItemPickup(item, item.getEntityItem().stackSize);
             item.setDead();
@@ -789,6 +799,62 @@ public class EntityMaid extends EntityTameable {
             // 1.7.10's collect packet removes the whole client entity, so only send it for a full pickup.
             item.setEntityItemStack(remaining);
         }
+        ItemStack pickedUpStack = original.copy();
+        pickedUpStack.stackSize = pickedUp;
+        MinecraftForge.EVENT_BUS.post(new MaidPickupEvent.ItemResultPost(this, pickedUpStack));
+        tryPlayMaidPickupSound();
+        return true;
+    }
+
+    public boolean canPickupExperience(EntityXPOrb orb) {
+        return isTamed() && isEntityAlive()
+            && isPickupEnabled()
+            && getPickupType().canPickXp()
+            && orb != null
+            && !orb.isDead
+            && orb.xpOrbAge > 2
+            && orb.xpValue > 0;
+    }
+
+    public boolean pickupExperience(EntityXPOrb orb) {
+        if (this.worldObj.isRemote || !canPickupExperience(orb)) {
+            return false;
+        }
+        if (MinecraftForge.EVENT_BUS.post(new MaidPickupEvent.ExperienceResult(this, orb, false))) {
+            return false;
+        }
+        onItemPickup(orb, 1);
+        setExperience(getExperience() + orb.xpValue);
+        orb.setDead();
+        tryPlayMaidPickupSound();
+        return true;
+    }
+
+    public boolean canPickupArrow(EntityArrow arrow) {
+        return isTamed() && isEntityAlive()
+            && isPickupEnabled()
+            && getPickupType().canPickItem()
+            && arrow != null
+            && !arrow.isDead
+            && arrow.arrowShake <= 0
+            && arrow.canBePickedUp == 1
+            && this.maidInventory.canInsert(new ItemStack(Items.arrow));
+    }
+
+    public boolean pickupArrow(EntityArrow arrow) {
+        if (this.worldObj.isRemote || !canPickupArrow(arrow)) {
+            return false;
+        }
+        MaidPickupEvent.ArrowResult event = new MaidPickupEvent.ArrowResult(this, arrow, false);
+        if (MinecraftForge.EVENT_BUS.post(event)) {
+            return event.isCanPickup();
+        }
+        ItemStack remaining = this.maidInventory.addItemStackToInventory(new ItemStack(Items.arrow));
+        if (remaining != null) {
+            return false;
+        }
+        onItemPickup(arrow, 1);
+        arrow.setDead();
         tryPlayMaidPickupSound();
         return true;
     }
@@ -802,11 +868,15 @@ public class EntityMaid extends EntityTameable {
     }
 
     public void pickupPowerPoint(EntityPowerPoint point) {
-        if (!this.worldObj.isRemote && canPickupPowerPoint(point)) {
-            setExperience(getExperience() + EntityPowerPoint.transPowerValueToXpValue(point.getValue()));
-            point.collect(this);
-            tryPlayMaidPickupSound();
+        if (this.worldObj.isRemote || !canPickupPowerPoint(point)) {
+            return;
         }
+        if (MinecraftForge.EVENT_BUS.post(new MaidPickupEvent.PowerPointResult(this, point, false))) {
+            return;
+        }
+        setExperience(getExperience() + EntityPowerPoint.transPowerValueToXpValue(point.getValue()));
+        point.collect(this);
+        tryPlayMaidPickupSound();
     }
 
     private void tryPlayMaidPickupSound() {
@@ -829,9 +899,19 @@ public class EntityMaid extends EntityTameable {
             }
         }
         if (getPickupType().canPickXp()) {
+            List<EntityXPOrb> experienceOrbs = this.worldObj.getEntitiesWithinAABB(EntityXPOrb.class, pickupBox);
+            for (EntityXPOrb orb : experienceOrbs) {
+                pickupExperience(orb);
+            }
             List<EntityPowerPoint> points = this.worldObj.getEntitiesWithinAABB(EntityPowerPoint.class, pickupBox);
             for (EntityPowerPoint point : points) {
                 pickupPowerPoint(point);
+            }
+        }
+        if (getPickupType().canPickItem()) {
+            List<EntityArrow> arrows = this.worldObj.getEntitiesWithinAABB(EntityArrow.class, pickupBox);
+            for (EntityArrow arrow : arrows) {
+                pickupArrow(arrow);
             }
         }
     }

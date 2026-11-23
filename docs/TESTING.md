@@ -418,3 +418,12 @@ Backhand 1.8.18；独立服务端使用现有 Java 8 开发启动配置且不安
   Swing 时抛出 `HeadlessException`，因此仅从测试副本移除 Opis；原 JAR 保存在
   `_work/full-pack-smoke/Opis-1.4.12-mapless.jar`。本轮验证覆盖其余 GTNH 模组组合，
   不等同于未删减的 242 mod 客户端 / 服务端验收。整包 Opis GUI 和独立服务端仍待验证。
+
+## 24. 原版经验球和箭矢拾取
+
+- 精简 Java 25 集成客户端生成自家女仆、经验球、可拾取箭和两件物品。女仆在 `ALL`
+  模式下收取全部对象，经验值转入女仆、箭进入女仆背包，物品数量保持为 2。
+- 切换到 `ONLY_ITEM` 后经验球仍在世界中，切换到 `ONLY_XP` 后箭仍在世界中；
+  取消 `MaidPickupEvent.ExperienceResult` 后经验球和女仆经验保持不变。
+- `MaidPickupEvent.ItemResultPre` / `ItemResultPost` 各收到一次。日志 `_work/pickup-smoke/run-4.log`
+  包含 `PICKUP_SMOKE_PASS XP, arrows, pickup types, events and inventory`，客户端正常退出。
