@@ -5,9 +5,9 @@
   "category": "touhou_little_maid:other",
   "pages": [
     {
-      "type": "spotlight",
-      "text": "patchouli.touhou_little_maid.book.entries.other.chair.pages.0.text",
-      "item": "touhou_little_maid:chair"
+      "type": "crafting",
+      "recipe": "touhou_little_maid:chair",
+      "text": "patchouli.touhou_little_maid.book.entries.other.chair.pages.0.text"
     },
     {
       "type": "text",

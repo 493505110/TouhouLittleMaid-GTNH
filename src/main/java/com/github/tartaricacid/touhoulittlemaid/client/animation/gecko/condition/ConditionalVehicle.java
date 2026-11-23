@@ -7,6 +7,8 @@ import java.util.Locale;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityList;
 
+import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
+import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityBroomSeat;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 
 /**
@@ -45,6 +47,9 @@ public class ConditionalVehicle {
     }
 
     static String entityId(Entity entity) {
+        if (entity instanceof EntityBroomSeat) {
+            return TouhouLittleMaid.MOD_ID + ":broom";
+        }
         String name = EntityList.getEntityString(entity);
         if (name == null) {
             return null;

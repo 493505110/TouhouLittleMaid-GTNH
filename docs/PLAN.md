@@ -86,11 +86,12 @@
         模型切换器
       - 已完成实体物品：`chair`（放置/骑乘/配置/回收，33 种内置坐垫模型）、
         `power_point`（投掷物 + P 点实体 + 玩家 P 点存储）、
-        `broom`（放置/骑乘飞行/回收，bedrock 模型）、
+        `broom`（放置/玩家和女仆共乘飞行/回收，bedrock 模型）、
         `tombstone`（女仆死亡墓碑，bedrock 模型 + 维度纹理）
-      - 进度图标 ×8 已注册为占位（1.7.10 无 Advancement 系统）；
-        `tacz_gun_icon` 不移植（GTNH 无 TACZ）
-      - 物品清单已与上游 `InitItems` 对齐（73 项）
+      - 上游 `InitItems` 的 73 项均已按原 ID 注册。9 个进度图标保留为隐藏物品，
+        含 `tacz_gun_icon`，用于保持物品清单一致。
+      - 6 条工作台配方与 43 条祭坛配方均已移植，手册配方产出内置版本。
+        物品行为和仍存在的运行时差异见 `PORTING_TODO.md`。
 - [~] 方块：
       - 已完成：Joy 方块 `keyboard`、`bookshelf`、`computer`
         （metadata 朝向 + `EntitySit` 玩家/女仆落座；TESR 绘制上游模型）、

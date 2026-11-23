@@ -5,7 +5,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 /**
  * PORT: upstream {@code item/BackpackLevel}. Upstream capacities count storage
  * slots only; the port's shared inventory puts six equipment slots before them.
- * These constants are exclusive inventory indices, capped at 27 storage slots.
+ * These constants are exclusive inventory indices.
  */
 public final class BackpackLevel {
 

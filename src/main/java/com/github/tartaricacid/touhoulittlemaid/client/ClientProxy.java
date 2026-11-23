@@ -1,6 +1,7 @@
 package com.github.tartaricacid.touhoulittlemaid.client;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.renderer.entity.RenderSnowball;
 import net.minecraft.client.resources.IReloadableResourceManager;
 import net.minecraft.entity.player.EntityPlayer;
@@ -13,6 +14,7 @@ import com.github.tartaricacid.touhoulittlemaid.block.BlockMaidBeacon;
 import com.github.tartaricacid.touhoulittlemaid.block.BlockScarecrow;
 import com.github.tartaricacid.touhoulittlemaid.block.ModBlocks;
 import com.github.tartaricacid.touhoulittlemaid.capability.PowerCapability;
+import com.github.tartaricacid.touhoulittlemaid.client.event.BoardStateTooltip;
 import com.github.tartaricacid.touhoulittlemaid.client.event.ShowPowerEvent;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.block.ScarecrowRenderer;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.RenderDanmaku;
@@ -27,6 +29,7 @@ import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.RenderMai
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.item.ChairItemRenderer;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.item.GarageKitItemRenderer;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.item.GeoBlockItemRenderer;
+import com.github.tartaricacid.touhoulittlemaid.client.renderer.item.HeldModelItemRenderer;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.item.MaidBeaconItemRenderer;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.tileentity.BlockJoyRenderer;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.tileentity.TileEntityAltarRenderer;
@@ -42,6 +45,7 @@ import com.github.tartaricacid.touhoulittlemaid.client.renderer.tileentity.TileE
 import com.github.tartaricacid.touhoulittlemaid.client.resource.MaidModelPacks;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityBox;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityBroom;
+import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityBroomSeat;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityChair;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityPowerPoint;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
@@ -145,6 +149,7 @@ public class ClientProxy extends CommonProxy {
     public void init(FMLInitializationEvent event) {
         super.init(event);
         MinecraftForge.EVENT_BUS.register(new ShowPowerEvent());
+        MinecraftForge.EVENT_BUS.register(new BoardStateTooltip());
         ModelRegistry.registerModid(TouhouLittleMaid.MOD_ID);
         // Position 4 exists only for items since the two world metadata bits give positions 0 through 3.
         BlockPropertyRegistry.registerBlockItemProperty(ModBlocks.MAID_BEACON, BlockMaidBeacon.MODEL_POSITION, 4);
@@ -157,6 +162,7 @@ public class ClientProxy extends CommonProxy {
         RenderingRegistry.registerEntityRenderingHandler(EntitySit.class, new RenderEntitySit());
         RenderingRegistry.registerEntityRenderingHandler(EntityChair.class, new RenderEntityChair());
         RenderingRegistry.registerEntityRenderingHandler(EntityBroom.class, new RenderEntityBroom());
+        RenderingRegistry.registerEntityRenderingHandler(EntityBroomSeat.class, new RenderEntitySit());
         RenderingRegistry.registerEntityRenderingHandler(EntityBox.class, new RenderEntityBox());
         RenderingRegistry.registerEntityRenderingHandler(EntityDanmaku.class, new RenderDanmaku());
         RenderingRegistry.registerEntityRenderingHandler(
@@ -192,7 +198,6 @@ public class ClientProxy extends CommonProxy {
         registerBlockItemIcon(ModBlocks.GOMOKU, "items/gomoku");
         registerBlockItemIcon(ModBlocks.CCHESS, "items/cchess");
         registerBlockItemIcon(ModBlocks.WCHESS, "items/wchess");
-        registerBlockItemIcon(ModBlocks.SNACK_CABINET, "blocks/snack_cabinet");
         registerBlockItemIcon(ModBlocks.MAID_BED, "blocks/maid_bed");
         registerBlockItemIcon(ModBlocks.SCARECROW, "blocks/scarecrow");
         registerBlockItemIcon(ModBlocks.PICNIC_MAT, "items/picnic_basket");
@@ -208,6 +213,27 @@ public class ClientProxy extends CommonProxy {
         resources.registerReloadListener(
             manager -> MinecraftForgeClient
                 .registerItemRenderer(Item.getItemFromBlock(ModBlocks.MAID_BEACON), renderer));
+        registerHeldModel(resources, ModItems.CAMERA, "camera", null);
+        registerHeldModel(resources, ModItems.EXTINGUISHER, "extinguisher", null);
+        registerHeldModel(resources, ModItems.HAKUREI_GOHEI, "hakurei_gohei", null);
+        registerHeldModel(resources, ModItems.SANAE_GOHEI, "sanae_gohei", null);
+        registerHeldModel(
+            resources,
+            Item.getItemFromBlock(ModBlocks.SNACK_CABINET),
+            "snack_cabinet",
+            new GeoBlockItemRenderer("blocks/snack_cabinet"));
+    }
+
+    private static void registerHeldModel(IReloadableResourceManager resources, Item item, String name,
+        GeoBlockItemRenderer flatIcon) {
+        HeldModelItemRenderer renderer = new HeldModelItemRenderer(name, flatIcon);
+        resources.registerReloadListener(renderer);
+        MinecraftForgeClient.registerItemRenderer(item, renderer);
+    }
+
+    @Override
+    public void copyToClipboard(String text) {
+        GuiScreen.setClipboardString(text);
     }
 
     private static void registerBlockItemIcon(net.minecraft.block.Block block, String name) {

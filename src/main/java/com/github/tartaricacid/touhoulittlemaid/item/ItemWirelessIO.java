@@ -1,5 +1,6 @@
 package com.github.tartaricacid.touhoulittlemaid.item;
 
+import java.util.Arrays;
 import java.util.List;
 
 import net.minecraft.entity.player.EntityPlayer;
@@ -14,6 +15,7 @@ import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 
 /**
  * PORT: upstream {@code item/ItemWirelessIO.java}. The item stores its IO
@@ -45,10 +47,11 @@ public class ItemWirelessIO extends Item {
     }
 
     public static void toggleSlot(ItemStack stack, int slot) {
-        if (!isWirelessIO(stack) || slot < 0 || slot >= 27) {
+        if (!isWirelessIO(stack) || slot < 0 || slot >= MaidInventory.BACKPACK_SLOTS) {
             return;
         }
-        byte[] config = java.util.Arrays.copyOf(getOrCreateTag(stack).getByteArray(SLOT_CONFIG_TAG), 27);
+        byte[] config = Arrays
+            .copyOf(getOrCreateTag(stack).getByteArray(SLOT_CONFIG_TAG), MaidInventory.BACKPACK_SLOTS);
         config[slot] = (byte) (config[slot] == 0 ? 1 : 0);
         getOrCreateTag(stack).setByteArray(SLOT_CONFIG_TAG, config);
     }

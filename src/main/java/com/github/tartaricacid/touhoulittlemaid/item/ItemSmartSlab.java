@@ -3,6 +3,7 @@ package com.github.tartaricacid.touhoulittlemaid.item;
 import java.util.List;
 
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.item.EnumRarity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.ChatComponentTranslation;
@@ -25,6 +26,11 @@ import com.github.tartaricacid.touhoulittlemaid.util.PlaceHelper;
  * </p>
  */
 public class ItemSmartSlab extends AbstractStoreMaidItem {
+
+    @Override
+    public EnumRarity getRarity(ItemStack stack) {
+        return EnumRarity.rare;
+    }
 
     private static final String INIT_MAID_OWNER = "InitMaidOwner";
 

@@ -4,9 +4,13 @@ import java.util.List;
 
 import net.minecraft.block.Block;
 import net.minecraft.creativetab.CreativeTabs;
+import net.minecraft.enchantment.Enchantment;
+import net.minecraft.enchantment.EnchantmentData;
+import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraftforge.oredict.OreDictionary;
 import net.minecraftforge.oredict.ShapedOreRecipe;
 import net.minecraftforge.oredict.ShapelessOreRecipe;
 
@@ -14,6 +18,7 @@ import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.block.ModBlocks;
 import com.github.tartaricacid.touhoulittlemaid.crafting.AltarRecipe;
 import com.github.tartaricacid.touhoulittlemaid.crafting.AltarRecipes;
+import com.github.tartaricacid.touhoulittlemaid.item.enchantment.ModEnchantments;
 
 import cpw.mods.fml.common.registry.GameRegistry;
 
@@ -151,6 +156,7 @@ public final class ModItems {
     public static Item ALL_NETHERITE_EQUIPMENT;
     public static Item KILL_WITHER;
     public static Item KILL_DRAGON;
+    public static Item TACZ_GUN_ICON;
     /** The picnic mat's {@code ItemBlock}; assigned by {@code ModBlocks.register}. */
     public static Item PICNIC_BASKET;
 
@@ -216,6 +222,7 @@ public final class ModItems {
         ALL_NETHERITE_EQUIPMENT = new ItemAdvancementIcon("all_netherite_equipment");
         KILL_WITHER = new ItemAdvancementIcon("kill_wither");
         KILL_DRAGON = new ItemAdvancementIcon("kill_dragon");
+        TACZ_GUN_ICON = new ItemAdvancementIcon("tacz_gun_icon");
 
         GameRegistry.registerItem(MEMORIZABLE_GENSOKYO, ItemMemorizableGensokyo.ID);
         GameRegistry.registerItem(MAID_SPAWN_EGG, "maid_spawn_egg");
@@ -276,8 +283,13 @@ public final class ModItems {
         GameRegistry.registerItem(ALL_NETHERITE_EQUIPMENT, "all_netherite_equipment");
         GameRegistry.registerItem(KILL_WITHER, "kill_wither");
         GameRegistry.registerItem(KILL_DRAGON, "kill_dragon");
+        GameRegistry.registerItem(TACZ_GUN_ICON, "tacz_gun_icon");
 
-        // PORT: upstream recipe/hakurei_gohei.json (shaped, forge tags).
+        registerCraftingRecipes();
+    }
+
+    // PORT: upstream data/touhou_little_maid/recipes — translate ingredient tags to 1.7.10.
+    private static void registerCraftingRecipes() {
         GameRegistry.addRecipe(
             new ShapedOreRecipe(
                 new ItemStack(HAKUREI_GOHEI),
@@ -305,6 +317,27 @@ public final class ModItems {
                 Items.paper));
         // PORT: upstream recipe/entity_id_copy.json (shapeless leather + paper).
         GameRegistry.addRecipe(new ShapelessOreRecipe(new ItemStack(ENTITY_ID_COPY), Items.leather, Items.paper));
+        ItemStack wool = new ItemStack(Blocks.wool, 1, OreDictionary.WILDCARD_VALUE);
+        ItemStack cushion = ItemChair
+            .setData(new ItemStack(CHAIR), new ItemChair.Data(ItemChair.DEFAULT_MODEL_ID, 0.0F, true, false));
+        GameRegistry
+            .addRecipe(new ShapedOreRecipe(cushion, "WWW", "IPI", 'W', wool, 'I', "ingotIron", 'P', "plankWood"));
+        GameRegistry.addRecipe(
+            new ShapedOreRecipe(
+                new ItemStack(CHAIR_SHOW),
+                " R ",
+                "WWW",
+                "IPI",
+                'R',
+                "dustRedstone",
+                'W',
+                wool,
+                'I',
+                "ingotIron",
+                'P',
+                "plankWood"));
+        GameRegistry
+            .addRecipe(new ShapelessOreRecipe(new ItemStack(MEMORIZABLE_GENSOKYO), "dyeWhite", "dyeRed", Items.book));
     }
 
     /**
@@ -320,16 +353,6 @@ public final class ModItems {
         addItem(list, FAIRY_SPAWN_EGG);
         addItem(list, HAKUREI_GOHEI);
         addItem(list, SANAE_GOHEI);
-        for (net.minecraft.enchantment.Enchantment enchantment : new net.minecraft.enchantment.Enchantment[] {
-            com.github.tartaricacid.touhoulittlemaid.item.enchantment.ModEnchantments.SPEEDY,
-            com.github.tartaricacid.touhoulittlemaid.item.enchantment.ModEnchantments.IMPEDING,
-            com.github.tartaricacid.touhoulittlemaid.item.enchantment.ModEnchantments.ENDERS_ENDER }) {
-            if (enchantment != null) {
-                list.add(
-                    Items.enchanted_book.getEnchantedItemStack(
-                        new net.minecraft.enchantment.EnchantmentData(enchantment, enchantment.getMaxLevel())));
-            }
-        }
         addItem(list, POWER_POINT);
         addItem(list, SMART_SLAB_EMPTY);
         addItem(list, SMART_SLAB_INIT);
@@ -390,6 +413,14 @@ public final class ModItems {
                 ItemStack stack = new ItemStack(ENTITY_PLACEHOLDER);
                 ItemEntityPlaceholder.setRecipeId(stack, recipe.getId());
                 list.add(stack);
+            }
+        }
+        for (Enchantment enchantment : new Enchantment[] { ModEnchantments.IMPEDING, ModEnchantments.SPEEDY,
+            ModEnchantments.ENDERS_ENDER }) {
+            if (enchantment != null) {
+                list.add(
+                    Items.enchanted_book
+                        .getEnchantedItemStack(new EnchantmentData(enchantment, enchantment.getMaxLevel())));
             }
         }
     }

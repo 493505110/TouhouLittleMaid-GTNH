@@ -6,18 +6,20 @@ import net.minecraft.entity.ai.attributes.IAttributeInstance;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.util.DamageSource;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
 
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
+
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
 
 /**
  * PORT: upstream {@code entity/item/EntityBroom} plus
  * {@code entity/item/control/PlayerBroomControl}. The 1.20 broom supports two
- * passengers (player + maid) through the passenger list; 1.7.10 entities only
- * have a single {@code riddenByEntity}, so the port supports the player rider
- * only and the maid co-pilot is recorded as a downgrade.
+ * passengers (player + maid) through the passenger list. In 1.7.10 the player
+ * rides the broom itself and the maid rides a synced, invisible seat.
  *
  * <p>
  * On 1.7.10 the rider's strafe/forward/jump/sneak inputs already reach the
@@ -25,12 +27,21 @@ import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
  * reads them directly from the rider instead of needing a custom packet.
  * </p>
  */
-public class EntityBroom extends Entity {
+public class EntityBroom extends AbstractEntityFromItem {
 
     private static final int DATA_OWNER = 20;
+    private static final int DATA_SEAT = 21;
     private static final String OWNER_TAG = "OwnerUUID";
 
     private static final float INPUT_EPSILON = 1e-4F;
+
+    private EntityBroomSeat passengerSeat;
+    private int clientMoveTicks;
+    private double clientX;
+    private double clientY;
+    private double clientZ;
+    private float clientYaw;
+    private float clientPitch;
 
     public EntityBroom(World world) {
         super(world);
@@ -44,7 +55,9 @@ public class EntityBroom extends Entity {
 
     @Override
     protected void entityInit() {
+        super.entityInit();
         this.dataWatcher.addObject(DATA_OWNER, "");
+        this.dataWatcher.addObject(DATA_SEAT, -1);
     }
 
     public String getOwner() {
@@ -58,50 +71,148 @@ public class EntityBroom extends Entity {
     @Override
     public void onUpdate() {
         super.onUpdate();
-        if (this.riddenByEntity instanceof EntityPlayer) {
-            EntityPlayer player = (EntityPlayer) this.riddenByEntity;
-            // Shift + jump dismounts; shift alone is the descend key.
-            if (player.isSneaking() && player.isJumping) {
-                if (!this.worldObj.isRemote) {
-                    player.mountEntity(null);
+        if (worldObj.isRemote) {
+            if (clientMoveTicks > 0) {
+                interpolateClientPosition();
+            }
+        } else if (!isDead) {
+            tickPassenger();
+            boolean hasMaid = getMaidPassenger() != null;
+            if (riddenByEntity instanceof EntityPlayer player) {
+                setRotation(player.rotationYaw, player.rotationPitch);
+            }
+            if (hasMaid && riddenByEntity instanceof EntityPlayer player) {
+                updateFlight(player);
+            } else {
+                updateFalling();
+            }
+            if (hasMaid) {
+                // The upper section must clear ceilings when carrying a maid.
+                boundingBox.maxY += 1.0D;
+                try {
+                    moveEntity(motionX, motionY, motionZ);
+                } finally {
+                    boundingBox.maxY -= 1.0D;
                 }
             } else {
-                updateFlight(player);
+                moveEntity(motionX, motionY, motionZ);
             }
-            this.fallDistance = 0.0F;
-        } else {
-            if (this.riddenByEntity != null) {
-                this.riddenByEntity.mountEntity(null);
+        }
+        updateRiderPosition();
+    }
+
+    @Override
+    @SideOnly(Side.CLIENT)
+    public void setPositionAndRotation2(double x, double y, double z, float yaw, float pitch, int ticks) {
+        if (ticks <= 0 || getDistanceSq(x, y, z) > 64.0D) {
+            clientMoveTicks = 0;
+            super.setPositionAndRotation2(x, y, z, yaw, pitch, ticks);
+            return;
+        }
+        clientX = x;
+        clientY = y;
+        clientZ = z;
+        clientYaw = yaw;
+        clientPitch = pitch;
+        clientMoveTicks = ticks;
+    }
+
+    private void interpolateClientPosition() {
+        double fraction = 1.0D / clientMoveTicks--;
+        setPosition(
+            posX + (clientX - posX) * fraction,
+            posY + (clientY - posY) * fraction,
+            posZ + (clientZ - posZ) * fraction);
+        setRotation(
+            rotationYaw + MathHelper.wrapAngleTo180_float(clientYaw - rotationYaw) * (float) fraction,
+            rotationPitch + (clientPitch - rotationPitch) * (float) fraction);
+    }
+
+    public EntityMaid getMaidPassenger() {
+        EntityBroomSeat seat = getPassengerSeat();
+        EntityMaid maid = seat == null ? null : seat.getMaid();
+        return maid != null && (worldObj.isRemote || maid.ridingEntity == seat) ? maid : null;
+    }
+
+    private EntityBroomSeat getPassengerSeat() {
+        Entity seat = worldObj.isRemote ? worldObj.getEntityByID(dataWatcher.getWatchableObjectInt(DATA_SEAT))
+            : passengerSeat;
+        return seat instanceof EntityBroomSeat entity && !entity.isDead ? entity : null;
+    }
+
+    private void tickPassenger() {
+        EntityMaid passenger = getMaidPassenger();
+        if (passenger != null && isOwnedMaid(passenger) && !passenger.isSitting() && !passenger.getLeashed()) {
+            return;
+        }
+        if (passengerSeat != null) {
+            clearPassengerSeat();
+        }
+        if (getOwner().isEmpty()) {
+            return;
+        }
+        // Upstream allows the maid to board before the player.
+        for (Object entry : worldObj.getEntitiesWithinAABB(EntityMaid.class, boundingBox.expand(0.5D, 0.1D, 0.5D))) {
+            EntityMaid maid = (EntityMaid) entry;
+            if (isOwnedMaid(maid) && maid.ridingEntity == null
+                && maid.riddenByEntity == null
+                && !maid.isSitting()
+                && !maid.isSleeping()
+                && !maid.getLeashed()
+                && worldObj.getCollidingBoundingBoxes(this, boundingBox.addCoord(0, 1.0D, 0))
+                    .isEmpty()) {
+                EntityBroomSeat seat = new EntityBroomSeat(this, maid);
+                if (worldObj.spawnEntityInWorld(seat)) {
+                    passengerSeat = seat;
+                    dataWatcher.updateObject(DATA_SEAT, seat.getEntityId());
+                    maid.getNavigator()
+                        .clearPathEntity();
+                    maid.mountEntity(seat);
+                }
+                break;
             }
-            updateFalling();
         }
-        this.moveEntity(this.motionX, this.motionY, this.motionZ);
-        if (this.riddenByEntity != null) {
-            this.updateRiderPosition();
+    }
+
+    private boolean isOwnedMaid(EntityMaid maid) {
+        return maid.isEntityAlive() && maid.isTamed() && getOwner().equals(maid.func_152113_b());
+    }
+
+    private void clearPassengerSeat() {
+        if (passengerSeat != null) {
+            passengerSeat.setDead();
+            passengerSeat = null;
+            dataWatcher.updateObject(DATA_SEAT, -1);
         }
+    }
+
+    @Override
+    public void setDead() {
+        if (!worldObj.isRemote) {
+            clearPassengerSeat();
+            if (riddenByEntity != null) {
+                riddenByEntity.mountEntity(null);
+            }
+        }
+        super.setDead();
     }
 
     /**
      * PORT: upstream {@code PlayerBroomControl#travel}. WASD steer, mouse
-     * pitch climbs/dives, jump rises, sneak descends. Velocity is interpolated
+     * pitch climbs/dives and jump rises. Vanilla 1.7.10 uses sneak to dismount. Velocity is interpolated
      * at 25% per tick and decays to 75% with no input.
      */
     private void updateFlight(EntityPlayer player) {
         float forwardInput = player.moveForward;
         float strafeInput = player.moveStrafing;
         boolean jump = player.isJumping;
-        boolean sneak = player.isSneaking();
-        boolean hasInput = Math.abs(forwardInput) > INPUT_EPSILON || Math.abs(strafeInput) > INPUT_EPSILON
-            || jump
-            || sneak;
+        boolean hasInput = Math.abs(forwardInput) > INPUT_EPSILON || Math.abs(strafeInput) > INPUT_EPSILON || jump;
 
         if (hasInput) {
             float strafe = strafeInput * 0.2F;
             float vertical = 0.0F;
             if (jump) {
                 vertical = 0.25F;
-            } else if (sneak) {
-                vertical = -0.2F;
             } else if (forwardInput > INPUT_EPSILON) {
                 vertical = -(player.rotationPitch - 10.0F) / 360.0F;
             }
@@ -130,8 +241,6 @@ public class EntityBroom extends Entity {
             this.motionY += 0.003D * Math.sin(this.ticksExisted * Math.PI / 18.0D);
         }
 
-        this.rotationYaw = player.rotationYaw;
-        this.rotationPitch = player.rotationPitch;
     }
 
     /** PORT: upstream {@code travel} gravity branch for an unridden broom. */
@@ -153,9 +262,24 @@ public class EntityBroom extends Entity {
 
     @Override
     public void updateRiderPosition() {
-        if (this.riddenByEntity != null) {
-            this.riddenByEntity
-                .setPosition(this.posX, this.posY + getMountedYOffset() + this.riddenByEntity.getYOffset(), this.posZ);
+        EntityBroomSeat seat = getPassengerSeat();
+        if (riddenByEntity != null) {
+            positionPassenger(riddenByEntity, getMaidPassenger() == null ? 0.0D : 0.35D);
+        }
+        if (seat != null) {
+            seat.updateRiderPosition();
+        }
+    }
+
+    void positionPassenger(Entity passenger, double forward) {
+        float yaw = rotationYaw * (float) Math.PI / 180.0F;
+        passenger.setPosition(
+            posX - MathHelper.sin(yaw) * forward,
+            posY + getMountedYOffset() + passenger.getYOffset(),
+            posZ + MathHelper.cos(yaw) * forward);
+        passenger.fallDistance = 0.0F;
+        if (passenger instanceof EntityMaid maid) {
+            maid.rotationYaw = rotationYaw;
         }
     }
 
@@ -176,17 +300,13 @@ public class EntityBroom extends Entity {
     }
 
     @Override
-    public boolean attackEntityFrom(DamageSource source, float amount) {
-        if (this.worldObj.isRemote || this.riddenByEntity != null) {
-            return false;
-        }
-        Entity attacker = source.getEntity();
-        if (attacker instanceof EntityPlayer) {
-            entityDropItem(new ItemStack(ModItems.BROOM), 0.0F);
-            setDead();
-            return true;
-        }
-        return false;
+    protected ItemStack createDrop() {
+        return new ItemStack(ModItems.BROOM);
+    }
+
+    @Override
+    protected boolean canRecover(EntityPlayer player) {
+        return true;
     }
 
     @Override
@@ -196,11 +316,12 @@ public class EntityBroom extends Entity {
 
     @Override
     public boolean canBePushed() {
-        return this.riddenByEntity == null;
+        return false;
     }
 
     @Override
     protected void readEntityFromNBT(NBTTagCompound tag) {
+        super.readEntityFromNBT(tag);
         if (tag.hasKey(OWNER_TAG)) {
             setOwner(tag.getString(OWNER_TAG));
         }
@@ -208,6 +329,7 @@ public class EntityBroom extends Entity {
 
     @Override
     protected void writeEntityToNBT(NBTTagCompound tag) {
+        super.writeEntityToNBT(tag);
         tag.setString(OWNER_TAG, getOwner());
     }
 }

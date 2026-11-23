@@ -4,6 +4,8 @@ import java.util.List;
 
 import net.minecraft.block.Block;
 import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.entity.SharedMonsterAttributes;
+import net.minecraft.entity.ai.attributes.AttributeModifier;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.Item;
@@ -18,6 +20,8 @@ import com.github.tartaricacid.touhoulittlemaid.block.multiblock.MultiBlockAltar
 import com.github.tartaricacid.touhoulittlemaid.block.multiblock.MultiBlockManager;
 import com.github.tartaricacid.touhoulittlemaid.init.PowerAchievements;
 import com.github.tartaricacid.touhoulittlemaid.util.MultiBlockStructure;
+import com.google.common.collect.ImmutableMultimap;
+import com.google.common.collect.Multimap;
 
 /**
  * PORT: upstream {@code ItemHakureiGohei} is a {@code ProjectileWeaponItem}
@@ -34,10 +38,14 @@ public class ItemGohei extends Item {
 
     private static final ForgeDirection[] HORIZONTAL = { ForgeDirection.NORTH, ForgeDirection.EAST,
         ForgeDirection.SOUTH, ForgeDirection.WEST };
+    private static final Multimap<String, AttributeModifier> ATTRIBUTES = ImmutableMultimap.of(
+        SharedMonsterAttributes.attackDamage.getAttributeUnlocalizedName(),
+        new AttributeModifier(field_111210_e, "Weapon modifier", 4.0D, 0));
 
     public ItemGohei(String name) {
         setMaxStackSize(1);
         setMaxDamage(1200);
+        setNoRepair();
         setCreativeTab(ModItems.TAB);
         setUnlocalizedName("touhou_little_maid." + name);
         setTextureName(TouhouLittleMaid.MOD_ID + ":" + name);
@@ -46,6 +54,11 @@ public class ItemGohei extends Item {
     @Override
     public int getItemEnchantability() {
         return 1;
+    }
+
+    @Override
+    public Multimap<String, AttributeModifier> getItemAttributeModifiers() {
+        return ATTRIBUTES;
     }
 
     public static boolean isGohei(ItemStack stack) {

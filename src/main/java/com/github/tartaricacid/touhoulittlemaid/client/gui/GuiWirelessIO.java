@@ -10,6 +10,7 @@ import net.minecraft.util.StatCollector;
 import org.lwjgl.opengl.GL11;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 import com.github.tartaricacid.touhoulittlemaid.gui.WirelessIOContainer;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemWirelessIO;
 import com.github.tartaricacid.touhoulittlemaid.network.WirelessIOModeMessage;
@@ -49,8 +50,15 @@ public class GuiWirelessIO extends GuiContainer {
         this.buttonList.add(new GuiButton(BUTTON_IO_MODE, this.guiLeft + 23, this.guiTop + 34, 18, 18, "IO"));
         this.buttonList.add(new GuiButton(BUTTON_FILTER_MODE, this.guiLeft + 136, this.guiTop + 26, 18, 18, "F"));
         this.buttonList.add(new GuiButton(2, this.guiLeft + 136, this.guiTop + 50, 30, 18, "S"));
-        for (int i = 0; i < 27; i++) {
-            this.buttonList.add(new GuiButton(100 + i, guiLeft + 8 + i % 9 * 18, guiTop + 24 + i / 9 * 20, 18, 18, ""));
+        for (int i = 0; i < MaidInventory.BACKPACK_SLOTS; i++) {
+            this.buttonList.add(
+                new GuiButton(
+                    WirelessIOContainer.SLOT_ACTION_START + i,
+                    guiLeft + 7 + i % 9 * 18,
+                    guiTop + 24 + i / 9 * 18,
+                    18,
+                    18,
+                    ""));
         }
         updateSlotButtons();
     }
@@ -58,16 +66,18 @@ public class GuiWirelessIO extends GuiContainer {
     private void updateSlotButtons() {
         for (Object value : buttonList) {
             GuiButton button = (GuiButton) value;
-            button.visible = button.id == 2 || (button.id >= 100) == configuringSlots;
+            boolean slotButton = button.id >= WirelessIOContainer.SLOT_ACTION_START;
+            button.visible = button.id == 2 || slotButton == configuringSlots;
             if (button.id == 2) {
                 button.xPosition = guiLeft + (configuringSlots ? 8 : 136);
-                button.yPosition = guiTop + (configuringSlots ? 106 : 50);
+                button.yPosition = guiTop + (configuringSlots ? 127 : 50);
                 button.width = configuringSlots ? 160 : 30;
                 button.displayString = StatCollector
                     .translateToLocal(configuringSlots ? "gui.done" : "gui.touhou_little_maid.wireless_io.slots");
-            } else if (button.id >= 100) {
-                boolean disabled = ItemWirelessIO.isSlotDisabled(container.getWirelessIO(), button.id - 100);
-                button.displayString = (disabled ? "\u00a7c" : "\u00a7a") + (button.id - 99);
+            } else if (slotButton) {
+                int slot = button.id - WirelessIOContainer.SLOT_ACTION_START;
+                boolean disabled = ItemWirelessIO.isSlotDisabled(container.getWirelessIO(), slot);
+                button.displayString = (disabled ? "\u00a7c" : "\u00a7a") + (slot + 1);
             }
         }
     }
@@ -88,7 +98,7 @@ public class GuiWirelessIO extends GuiContainer {
         fontRendererObj.drawSplitString(
             StatCollector.translateToLocal("gui.touhou_little_maid.wireless_io.slot_help"),
             guiLeft + 8,
-            guiTop + 86,
+            guiTop + 103,
             160,
             0xFFFFFF);
         for (Object value : buttonList) {
@@ -120,8 +130,9 @@ public class GuiWirelessIO extends GuiContainer {
             updateSlotButtons();
             return;
         }
-        if (button.id >= 100 && button.id < 127) {
-            ItemWirelessIO.toggleSlot(container.getWirelessIO(), button.id - 100);
+        int slot = button.id - WirelessIOContainer.SLOT_ACTION_START;
+        if (slot >= 0 && slot < MaidInventory.BACKPACK_SLOTS) {
+            ItemWirelessIO.toggleSlot(container.getWirelessIO(), slot);
             mc.playerController.sendEnchantPacket(inventorySlots.windowId, button.id);
             updateSlotButtons();
             return;

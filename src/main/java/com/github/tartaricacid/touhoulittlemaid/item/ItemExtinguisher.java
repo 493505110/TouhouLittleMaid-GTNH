@@ -20,6 +20,7 @@ public class ItemExtinguisher extends Item {
     public ItemExtinguisher() {
         setMaxStackSize(1);
         setMaxDamage(128);
+        setNoRepair();
         setCreativeTab(ModItems.TAB);
         setUnlocalizedName("touhou_little_maid.extinguisher");
         setTextureName(TouhouLittleMaid.MOD_ID + ":extinguisher");

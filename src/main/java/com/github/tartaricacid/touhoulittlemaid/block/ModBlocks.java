@@ -83,10 +83,9 @@ public final class ModBlocks {
         GameRegistry.registerBlock(GOMOKU, "gomoku");
         GameRegistry.registerBlock(CCHESS, "cchess");
         GameRegistry.registerBlock(WCHESS, "wchess");
-        // ItemPicnicBasket is the block's ItemBlock; the item id in upstream is
-        // "picnic_basket", the 1.7.10 item name follows the block.
-        GameRegistry.registerBlock(PICNIC_MAT, ItemPicnicBasket.class, "picnic_mat");
-        ModItems.PICNIC_BASKET = Item.getItemFromBlock(PICNIC_MAT);
+        GameRegistry.registerBlock(PICNIC_MAT, null, "picnic_mat");
+        ModItems.PICNIC_BASKET = new ItemPicnicBasket(PICNIC_MAT);
+        GameRegistry.registerItem(ModItems.PICNIC_BASKET, "picnic_basket");
         // Statues have no item form upstream (the chisel creates them).
         GameRegistry.registerBlock(STATUE, "statue");
         Item.getItemFromBlock(STATUE)

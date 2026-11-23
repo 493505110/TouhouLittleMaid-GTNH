@@ -1,0 +1,148 @@
+package com.github.tartaricacid.touhoulittlemaid.loot;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+
+import net.minecraft.inventory.IInventory;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.util.WeightedRandom;
+import net.minecraft.util.WeightedRandomChestContent;
+import net.minecraftforge.common.ChestGenHooks;
+
+import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
+import com.github.tartaricacid.touhoulittlemaid.block.ModBlocks;
+import com.github.tartaricacid.touhoulittlemaid.item.ItemBoardState;
+import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+
+// PORT: upstream datagen/LootTableGenerator and loot/RandomBoardStateFunction.
+// Forge 1.7.10 adds entries to the shared chest pool instead of rolling a separate loot table.
+public final class MaidChestLoot {
+
+    private MaidChestLoot() {}
+
+    public static void register() {
+        addBackpacks(ChestGenHooks.MINESHAFT_CORRIDOR, 16.0D / 66);
+        addBackpacks(ChestGenHooks.BONUS_CHEST, 1);
+        add(ChestGenHooks.DUNGEON_CHEST, 0.2D, ModItems.FURNACE_BACKPACK, ModItems.CRAFTING_TABLE_BACKPACK);
+        add(ChestGenHooks.STRONGHOLD_CORRIDOR, 0.2D, ModItems.ENDER_CHEST_BACKPACK);
+        add(ChestGenHooks.STRONGHOLD_LIBRARY, 0.1D, Item.getItemFromBlock(ModBlocks.SHRINE));
+        add(
+            ChestGenHooks.PYRAMID_DESERT_CHEST,
+            0.5D,
+            ModItems.NIMBLE_FABRIC,
+            ModItems.NIMBLE_FABRIC,
+            ModItems.ITEM_MAGNET_BAUBLE);
+        add(
+            ChestGenHooks.PYRAMID_JUNGLE_CHEST,
+            0.5D,
+            ModItems.NIMBLE_FABRIC,
+            ModItems.NIMBLE_FABRIC,
+            ModItems.ITEM_MAGNET_BAUBLE);
+        registerBoardStates();
+    }
+
+    private static void addBackpacks(String category, double expectedCount) {
+        int weight = poolWeight(category, expectedCount);
+        addItem(category, ModItems.MAID_BACKPACK_SMALL, Math.max(1, Math.round(weight * 3F / 16)));
+        addItem(category, ModItems.MAID_BACKPACK_MIDDLE, Math.max(1, Math.round(weight * 9F / 16)));
+        addItem(category, ModItems.MAID_BACKPACK_BIG, Math.max(1, Math.round(weight * 4F / 16)));
+    }
+
+    private static void add(String category, double expectedCount, Item... items) {
+        int weight = Math.max(1, Math.round((float) poolWeight(category, expectedCount) / items.length));
+        for (Item item : items) {
+            addItem(category, item, weight);
+        }
+    }
+
+    private static void addItem(String category, Item item, int weight) {
+        ChestGenHooks.addItem(category, new WeightedRandomChestContent(new ItemStack(item), 1, 1, weight));
+    }
+
+    private static int poolWeight(String category, double expectedCount) {
+        ChestGenHooks chest = ChestGenHooks.getInfo(category);
+        int totalWeight = WeightedRandom.getTotalWeight(chest.getItems(new Random(0)));
+        double maxRolls = Math.max(chest.getMin(), chest.getMax() - 1);
+        double rolls = (chest.getMin() + maxRolls) / 2.0D;
+        return Math.max(1, (int) Math.round(totalWeight * expectedCount / Math.max(1, rolls - expectedCount)));
+    }
+
+    private static void registerBoardStates() {
+        String category = ChestGenHooks.STRONGHOLD_LIBRARY;
+        int weight = Math.max(1, Math.round(poolWeight(category, 1) / 3F));
+        addBoardStates(category, ModItems.GOMOKU_BOARD_STATE, "gomoku", weight);
+        addBoardStates(category, ModItems.CCHESS_BOARD_STATE, "xiangqi", weight);
+        addBoardStates(category, ModItems.WCHESS_BOARD_STATE, "chess", weight);
+    }
+
+    private static void addBoardStates(String category, Item item, String game, int weight) {
+        String resource = "/assets/" + TouhouLittleMaid.MOD_ID + "/board_states/" + game + ".json";
+        List<BoardState> states = new ArrayList<>();
+        try (InputStream stream = MaidChestLoot.class.getResourceAsStream(resource)) {
+            if (stream == null) {
+                TouhouLittleMaid.LOGGER.error("Missing board state resource {}", resource);
+                return;
+            }
+            var entries = new JsonParser().parse(new InputStreamReader(stream, StandardCharsets.UTF_8))
+                .getAsJsonArray();
+            for (JsonElement entry : entries) {
+                JsonObject state = entry.getAsJsonObject();
+                int stateWeight = state.get("weight")
+                    .getAsInt();
+                if (stateWeight <= 0) {
+                    continue;
+                }
+                for (JsonElement tag : state.getAsJsonArray("tags")) {
+                    if ("library".equals(tag.getAsString())) {
+                        states.add(new BoardState(state));
+                        break;
+                    }
+                }
+            }
+        } catch (IOException | RuntimeException e) {
+            TouhouLittleMaid.LOGGER.error("Failed to read board states from {}", resource, e);
+            return;
+        }
+        if (!states.isEmpty()) {
+            ChestGenHooks.addItem(category, new WeightedRandomChestContent(new ItemStack(item), 1, 1, weight) {
+
+                @Override
+                protected ItemStack[] generateChestContent(Random random, IInventory chest) {
+                    BoardState state = WeightedRandom.getRandomItem(random, states);
+                    ItemStack stack = new ItemStack(item);
+                    ItemBoardState.setState(stack, state.data, state.description, state.author);
+                    return new ItemStack[] { stack };
+                }
+            });
+        }
+    }
+
+    private static final class BoardState extends WeightedRandom.Item {
+
+        private final String data;
+        private final String description;
+        private final String author;
+
+        private BoardState(JsonObject state) {
+            super(
+                state.get("weight")
+                    .getAsInt());
+            data = state.get("data")
+                .getAsString();
+            JsonObject display = state.getAsJsonObject("display");
+            description = display.get("description")
+                .getAsString();
+            author = display.get("author")
+                .getAsString();
+        }
+    }
+}

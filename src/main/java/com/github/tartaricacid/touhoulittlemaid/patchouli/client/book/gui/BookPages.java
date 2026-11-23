@@ -56,13 +56,17 @@ final class BookPages {
             altarRecipes.put(recipe.getId(), recipe);
         }
         // Vanilla 1.7.10 has no named crafting recipe registry.
-        for (String id : List.of("touhou_little_maid:hakurei_gohei", "touhou_little_maid:sanae_gohei")) {
+        for (String name : List.of("hakurei_gohei", "sanae_gohei", "chair", "chair_show")) {
+            String id = TouhouLittleMaid.MOD_ID + ":" + name;
             List<ItemStack> output = items(id);
             if (!output.isEmpty()) {
                 for (Object registered : CraftingManager.getInstance()
                     .getRecipeList()) {
-                    if (registered instanceof ShapedOreRecipe recipe && recipe.getInput().length == 9
-                        && ItemStack.areItemStacksEqual(output.get(0), recipe.getRecipeOutput())) {
+                    if (registered instanceof ShapedOreRecipe recipe && recipe.getRecipeOutput() != null
+                        && output.get(0)
+                            .getItem()
+                            == recipe.getRecipeOutput()
+                                .getItem()) {
                         craftingRecipes.put(id, recipe);
                         break;
                     }
@@ -155,6 +159,7 @@ final class BookPages {
 
     private void crafting(ShapedOreRecipe recipe, int x, int y) {
         Object[] input = recipe.getInput();
+        int firstRow = input.length == 6 ? 1 : 0;
         for (int i = 0; i < input.length; i++) {
             Object ingredient = input[i];
             ItemStack stack = ingredient instanceof ItemStack item ? item : null;
@@ -165,7 +170,7 @@ final class BookPages {
                 stack = stack.copy();
                 stack.setItemDamage(0);
             }
-            gui.slot(stack, x + i % 3 * 18, y + i / 3 * 18);
+            gui.slot(stack, x + i % 3 * 18, y + (firstRow + i / 3) * 18);
         }
         gui.slot(recipe.getRecipeOutput(), x + 68, y + 18);
     }

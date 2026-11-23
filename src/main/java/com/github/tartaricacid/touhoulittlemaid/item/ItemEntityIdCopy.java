@@ -2,22 +2,21 @@ package com.github.tartaricacid.touhoulittlemaid.item;
 
 import java.util.List;
 
-import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityList;
-import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.StatCollector;
+import net.minecraftforge.event.entity.player.EntityInteractEvent;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 
+import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+
 /**
- * PORT: upstream {@code ItemEntityIdCopy} copies the entity type id to the
- * system clipboard on the client. 1.7.10 item interaction runs on the server,
- * so this port prints the registry name in chat instead; the player can copy
- * it manually. The id comes from {@code EntityList.getEntityString}.
+ * PORT: upstream {@code item/ItemEntityIdCopy} and {@code event/CopyEntityIdEvent}.
+ * Intercept interaction before a mount, villager or maid can consume it.
  */
 public class ItemEntityIdCopy extends Item {
 
@@ -28,14 +27,22 @@ public class ItemEntityIdCopy extends Item {
         setTextureName(TouhouLittleMaid.MOD_ID + ":entity_id_copy");
     }
 
-    @Override
-    public boolean itemInteractionForEntity(ItemStack stack, EntityPlayer player, EntityLivingBase target) {
-        String id = EntityList.getEntityString((Entity) target);
-        if (id == null || player.worldObj.isRemote) {
-            return false;
+    @SubscribeEvent
+    public void copyEntityId(EntityInteractEvent event) {
+        EntityPlayer player = event.entityPlayer;
+        ItemStack held = player.getCurrentEquippedItem();
+        if (held == null || held.getItem() != this) {
+            return;
         }
-        player.addChatMessage(new ChatComponentTranslation("message.touhou_little_maid.entity_id_copy.copy", id));
-        return true;
+        event.setCanceled(true);
+        if (player.worldObj.isRemote) {
+            String id = EntityList.getEntityString(event.target);
+            if (id != null) {
+                TouhouLittleMaid.PROXY.copyToClipboard(id);
+                player
+                    .addChatMessage(new ChatComponentTranslation("message.touhou_little_maid.entity_id_copy.copy", id));
+            }
+        }
     }
 
     @Override

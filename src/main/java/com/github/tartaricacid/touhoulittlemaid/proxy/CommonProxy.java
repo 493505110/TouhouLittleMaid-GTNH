@@ -1,5 +1,7 @@
 package com.github.tartaricacid.touhoulittlemaid.proxy;
 
+import net.minecraftforge.common.MinecraftForge;
+
 import com.github.tartaricacid.touhoulittlemaid.Tags;
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.block.ModBlocks;
@@ -10,6 +12,7 @@ import com.github.tartaricacid.touhoulittlemaid.crafting.AltarRecipes;
 import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackManager;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityBox;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityBroom;
+import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityBroomSeat;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityChair;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityPowerPoint;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
@@ -23,9 +26,9 @@ import com.github.tartaricacid.touhoulittlemaid.event.GiveGuideBookEvent;
 import com.github.tartaricacid.touhoulittlemaid.event.PowerEvent;
 import com.github.tartaricacid.touhoulittlemaid.gui.MaidGuiHandler;
 import com.github.tartaricacid.touhoulittlemaid.init.PowerAchievements;
-import com.github.tartaricacid.touhoulittlemaid.item.ItemBoardState;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemPowerPoint;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
+import com.github.tartaricacid.touhoulittlemaid.loot.MaidChestLoot;
 import com.github.tartaricacid.touhoulittlemaid.network.BoardGameAiRequestHandler;
 import com.github.tartaricacid.touhoulittlemaid.network.BoardGameAiRequestMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.BoardGameAiResponseHandler;
@@ -88,9 +91,10 @@ public class CommonProxy {
         registerEntities();
         com.github.tartaricacid.touhoulittlemaid.item.enchantment.ModEnchantments.register();
         ModItems.register();
+        MinecraftForge.EVENT_BUS.register(ModItems.ENTITY_ID_COPY);
         ModBlocks.register();
-        ItemBoardState.registerLoot();
         ItemPowerPoint.registerLoot();
+        MaidChestLoot.register();
         ItemPowerPoint.registerUseStat();
         PowerAchievements.register();
         MultiBlockManager.init();
@@ -128,6 +132,8 @@ public class CommonProxy {
         TouhouLittleMaid.LOGGER.info("Touhou Little Maid {} (GTNH 1.7.10 port) preInit", Tags.VERSION);
     }
 
+    public void copyToClipboard(String text) {}
+
     protected void registerEntities() {
         // 80 blocks tracking range, 3 updates per second, send velocity.
         EntityRegistry.registerModEntity(EntityMaid.class, "maid", 0, TouhouLittleMaid.INSTANCE, 80, 3, true);
@@ -146,6 +152,8 @@ public class CommonProxy {
             10,
             true);
         EntityRegistry.registerModEntity(EntityBroom.class, "broom", 5, TouhouLittleMaid.INSTANCE, 80, 3, true);
+        EntityRegistry
+            .registerModEntity(EntityBroomSeat.class, "broom_seat", 11, TouhouLittleMaid.INSTANCE, 80, 3, false);
         EntityRegistry.registerModEntity(EntityFairy.class, "fairy", 6, TouhouLittleMaid.INSTANCE, 64, 3, true);
         EntityRegistry
             .registerModEntity(EntityTombstone.class, "tombstone", 7, TouhouLittleMaid.INSTANCE, 80, 20, false);

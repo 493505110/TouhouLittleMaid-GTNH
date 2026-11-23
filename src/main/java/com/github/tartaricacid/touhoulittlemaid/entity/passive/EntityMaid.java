@@ -53,6 +53,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.ai.navigation.MaidNavigat
 import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackFurnace;
 import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackManager;
 import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackTank;
+import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityBroomSeat;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityPowerPoint;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityTombstone;
@@ -1570,6 +1571,9 @@ public class EntityMaid extends EntityTameable {
                 if (!worldObj.isRemote) {
                     setSitting(!isSitting());
                     if (isSitting()) {
+                        if (ridingEntity instanceof EntityBroomSeat) {
+                            mountEntity(null);
+                        }
                         getNavigator().clearPathEntity();
                         setAttackTarget(null);
                     }

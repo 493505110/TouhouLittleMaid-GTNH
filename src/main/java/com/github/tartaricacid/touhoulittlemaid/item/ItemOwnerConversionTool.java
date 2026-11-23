@@ -1,6 +1,8 @@
 package com.github.tartaricacid.touhoulittlemaid.item;
 
+import net.minecraft.item.EnumRarity;
 import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 
@@ -11,6 +13,11 @@ import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
  * {@code interact}). Kept as its own class so the item has a stable type.
  */
 public class ItemOwnerConversionTool extends Item {
+
+    @Override
+    public EnumRarity getRarity(ItemStack stack) {
+        return EnumRarity.epic;
+    }
 
     public ItemOwnerConversionTool() {
         setMaxStackSize(1);

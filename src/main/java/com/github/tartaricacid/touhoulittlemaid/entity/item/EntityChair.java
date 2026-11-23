@@ -5,8 +5,6 @@ import net.minecraft.entity.passive.EntityTameable;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.util.AxisAlignedBB;
-import net.minecraft.util.DamageSource;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
 
@@ -24,7 +22,7 @@ import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
  * pack. DataWatcher synchronizes the model, height, owner and riding flags;
  * shift-right-click opens the chair configuration GUI.
  */
-public class EntityChair extends Entity {
+public class EntityChair extends AbstractEntityFromItem {
 
     private static final int DATA_MODEL_ID = 20;
     private static final int DATA_MOUNTED_HEIGHT = 21;
@@ -52,12 +50,9 @@ public class EntityChair extends Entity {
         this.prevRotationYaw = yaw;
     }
 
-    public static AxisAlignedBB boxAt(double x, double y, double z) {
-        return AxisAlignedBB.getBoundingBox(x - 0.4375D, y, z - 0.4375D, x + 0.4375D, y + 0.5D, z + 0.4375D);
-    }
-
     @Override
     protected void entityInit() {
+        super.entityInit();
         this.dataWatcher.addObject(DATA_MODEL_ID, ItemChair.DEFAULT_MODEL_ID);
         this.dataWatcher.addObject(DATA_MOUNTED_HEIGHT, Float.floatToIntBits(0.0F));
         this.dataWatcher.addObject(DATA_FLAGS, (byte) FLAG_CAN_RIDE);
@@ -129,18 +124,8 @@ public class EntityChair extends Entity {
     }
 
     @Override
-    public boolean attackEntityFrom(DamageSource source, float amount) {
-        if (this.worldObj.isRemote) {
-            return false;
-        }
-        Entity attacker = source.getEntity();
-        if (attacker instanceof EntityPlayer player
-            && (GeneralConfig.chairCanDestroyedByAnyone || canConfigure(player))) {
-            dropChair();
-            setDead();
-            return true;
-        }
-        return false;
+    protected boolean canRecover(EntityPlayer player) {
+        return GeneralConfig.chairCanDestroyedByAnyone || canConfigure(player);
     }
 
     private boolean canConfigure(EntityPlayer player) {
@@ -155,10 +140,10 @@ public class EntityChair extends Entity {
             .getActivity() == MaidActivity.WORK;
     }
 
-    private void dropChair() {
+    @Override
+    protected ItemStack createDrop() {
         ItemChair.Data data = new ItemChair.Data(getModelId(), getMountedHeight(), isTameableCanRide(), isNoGravity());
-        ItemStack stack = ItemChair.setData(new ItemStack(ModItems.CHAIR), data);
-        entityDropItem(stack, 0.0F);
+        return ItemChair.setData(new ItemStack(ModItems.CHAIR), data);
     }
 
     /**
@@ -184,6 +169,7 @@ public class EntityChair extends Entity {
 
     @Override
     protected void readEntityFromNBT(NBTTagCompound tag) {
+        super.readEntityFromNBT(tag);
         if (tag.hasKey(MODEL_ID_TAG)) {
             setModelId(tag.getString(MODEL_ID_TAG));
         }
@@ -203,6 +189,7 @@ public class EntityChair extends Entity {
 
     @Override
     protected void writeEntityToNBT(NBTTagCompound tag) {
+        super.writeEntityToNBT(tag);
         tag.setString(MODEL_ID_TAG, getModelId());
         tag.setFloat(MOUNTED_HEIGHT_TAG, getMountedHeight());
         tag.setBoolean(TAMEABLE_CAN_RIDE_TAG, isTameableCanRide());

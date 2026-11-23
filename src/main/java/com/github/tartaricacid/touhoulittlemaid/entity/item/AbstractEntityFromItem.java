@@ -1,0 +1,95 @@
+package com.github.tartaricacid.touhoulittlemaid.entity.item;
+
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.util.DamageSource;
+import net.minecraft.util.MathHelper;
+import net.minecraft.util.MovingObjectPosition;
+import net.minecraft.world.World;
+
+// PORT: upstream entity/item/AbstractEntityFromItem — vehicles use Entity and a synced name in 1.7.10.
+public abstract class AbstractEntityFromItem extends Entity {
+
+    private static final int DATA_CUSTOM_NAME = 24;
+
+    protected AbstractEntityFromItem(World world) {
+        super(world);
+    }
+
+    @Override
+    protected void entityInit() {
+        dataWatcher.addObject(DATA_CUSTOM_NAME, "");
+    }
+
+    public void copyNameFrom(ItemStack stack) {
+        if (stack.hasDisplayName()) {
+            dataWatcher.updateObject(DATA_CUSTOM_NAME, stack.getDisplayName());
+        }
+    }
+
+    public String getCustomName() {
+        return dataWatcher.getWatchableObjectString(DATA_CUSTOM_NAME);
+    }
+
+    @Override
+    public String getCommandSenderName() {
+        return getCustomName().isEmpty() ? super.getCommandSenderName() : getCustomName();
+    }
+
+    protected abstract ItemStack createDrop();
+
+    protected abstract boolean canRecover(EntityPlayer player);
+
+    @Override
+    public boolean attackEntityFrom(DamageSource source, float amount) {
+        if (worldObj.isRemote || isDead
+            || isEntityInvulnerable()
+            || source.getSourceOfDamage() != source.getEntity()
+            || !(source.getEntity() instanceof EntityPlayer player)) {
+            return false;
+        }
+        if (player.isSneaking() && worldObj.canMineBlock(
+            player,
+            MathHelper.floor_double(posX),
+            MathHelper.floor_double(posY),
+            MathHelper.floor_double(posZ))) {
+            if (riddenByEntity != null) {
+                riddenByEntity.mountEntity(null);
+            }
+            playSound("dig.cloth", 1.0F, 1.0F);
+            if (player.capabilities.isCreativeMode || canRecover(player)) {
+                setDead();
+                // Forge 1.7.10 worlds lack this gamerule by default.
+                if (!worldObj.getGameRules()
+                    .hasRule("doEntityDrops") || worldObj.getGameRules()
+                        .getGameRuleBooleanValue("doEntityDrops")) {
+                    entityDropItem(getPickedResult(null), 0.0F);
+                }
+            }
+        }
+        return true;
+    }
+
+    @Override
+    public ItemStack getPickedResult(MovingObjectPosition target) {
+        ItemStack stack = createDrop();
+        if (!getCustomName().isEmpty()) {
+            stack.setStackDisplayName(getCustomName());
+        }
+        return stack;
+    }
+
+    @Override
+    protected void readEntityFromNBT(NBTTagCompound tag) {
+        dataWatcher.updateObject(DATA_CUSTOM_NAME, tag.getString("CustomName"));
+    }
+
+    @Override
+    protected void writeEntityToNBT(NBTTagCompound tag) {
+        if (!getCustomName().isEmpty()) {
+            tag.setString("CustomName", getCustomName());
+        }
+    }
+}

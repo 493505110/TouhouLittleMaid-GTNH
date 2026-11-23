@@ -107,20 +107,31 @@ public class ItemChair extends Item {
     @Override
     public boolean onItemUse(ItemStack stack, EntityPlayer player, World world, int x, int y, int z, int side,
         float hitX, float hitY, float hitZ) {
-        if (side <= 0 || side > 5 || !player.canPlayerEdit(x, y, z, side, stack)) {
+        if (side <= 0 || side > 5) {
             return false;
         }
-        ForgeDirection direction = ForgeDirection.getOrientation(side);
-        double spawnX = x + 0.5D + direction.offsetX;
-        double spawnY = y + direction.offsetY;
-        double spawnZ = z + 0.5D + direction.offsetZ;
-        if (!world.isRemote) {
-            if (!world.getEntitiesWithinAABB(EntityChair.class, EntityChair.boxAt(spawnX, spawnY, spawnZ))
+        if (!world.getBlock(x, y, z)
+            .isReplaceable(world, x, y, z)) {
+            ForgeDirection face = ForgeDirection.getOrientation(side);
+            x += face.offsetX;
+            y += face.offsetY;
+            z += face.offsetZ;
+        }
+        if (!player.canPlayerEdit(x, y, z, side, stack)) {
+            return false;
+        }
+        double spawnX = x + 0.5D;
+        double spawnZ = z + 0.5D;
+        EntityChair chair = new EntityChair(world, spawnX, y, spawnZ, chairYaw(player.rotationYaw));
+        if (!world.getCollidingBoundingBoxes(chair, chair.boundingBox)
+            .isEmpty()
+            || !world.getEntitiesWithinAABBExcludingEntity(null, chair.boundingBox)
                 .isEmpty()) {
-                return false;
-            }
+            return false;
+        }
+        if (!world.isRemote) {
             Data data = getData(stack);
-            EntityChair chair = new EntityChair(world, spawnX, spawnY, spawnZ, chairYaw(player.rotationYaw));
+            chair.copyNameFrom(stack);
             chair.setModelId(data.modelId);
             chair.setMountedHeight(data.height);
             chair.setTameableCanRide(data.canRide);
@@ -128,11 +139,10 @@ public class ItemChair extends Item {
             chair.setOwner(
                 player.getUniqueID()
                     .toString());
-            if (!world.getCollidingBoundingBoxes(chair, chair.boundingBox)
-                .isEmpty() || !world.spawnEntityInWorld(chair)) {
+            if (!world.spawnEntityInWorld(chair)) {
                 return false;
             }
-            world.playSoundEffect(spawnX, spawnY, spawnZ, "step.cloth", 0.75F, 0.8F);
+            world.playSoundEffect(spawnX, y, spawnZ, "step.cloth", 0.75F, 0.8F);
             if (!player.capabilities.isCreativeMode) {
                 --stack.stackSize;
             }

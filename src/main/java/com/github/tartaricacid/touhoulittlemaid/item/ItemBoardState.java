@@ -9,8 +9,6 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StatCollector;
-import net.minecraft.util.WeightedRandomChestContent;
-import net.minecraftforge.common.ChestGenHooks;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.api.game.gomoku.GomokuCodec;
@@ -22,9 +20,7 @@ import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityWChess;
 
 /**
  * PORT: upstream {@code item/ItemBoardState.java}. Board-state items are
- * loot-chest collectibles; upstream draws the board in a tooltip image when
- * Shift is held. 1.7.10 has no tooltip image component, so the port shows the
- * description and author lines only.
+ * loot-chest collectibles. The client adds their Shift preview through GTNHLib.
  */
 public class ItemBoardState extends Item {
 
@@ -33,7 +29,6 @@ public class ItemBoardState extends Item {
     public static final String AUTHOR_TAG = "BoardStateAuthor";
 
     public ItemBoardState(String name) {
-        setMaxStackSize(1);
         setCreativeTab(ModItems.TAB);
         setUnlocalizedName("touhou_little_maid." + name);
         setTextureName(TouhouLittleMaid.MOD_ID + ":" + name);
@@ -59,31 +54,6 @@ public class ItemBoardState extends Item {
             return null;
         }
         return new String[] { tag.getString(DATA_TAG), tag.getString(DESC_TAG), tag.getString(AUTHOR_TAG) };
-    }
-
-    public static void registerLoot() {
-        ChestGenHooks.addItem(
-            ChestGenHooks.DUNGEON_CHEST,
-            new WeightedRandomChestContent(
-                new ItemStack(com.github.tartaricacid.touhoulittlemaid.block.ModBlocks.SHRINE),
-                1,
-                1,
-                2));
-        int[][] stones = new int[15][15];
-        stones[5][7] = stones[6][7] = stones[7][7] = stones[8][7] = Point.BLACK;
-        stones[5][8] = stones[6][8] = stones[7][8] = stones[4][7] = Point.WHITE;
-        addLoot(
-            ChestGenHooks.MINESHAFT_CORRIDOR,
-            ModItems.GOMOKU_BOARD_STATE,
-            GomokuCodec.encode(new GomokuCodec.StateData(stones, 8, new Point(4, 7, Point.WHITE))));
-        addLoot(ChestGenHooks.PYRAMID_JUNGLE_CHEST, ModItems.CCHESS_BOARD_STATE, "4k4/9/3R5/9/9/4P4/9/9/9/4K4 w");
-        addLoot(ChestGenHooks.STRONGHOLD_LIBRARY, ModItems.WCHESS_BOARD_STATE, "6k1/5ppp/8/8/8/8/5PPP/4R1K1 w - - 0 1");
-    }
-
-    private static void addLoot(String category, Item item, String data) {
-        ItemStack stack = new ItemStack(item);
-        setState(stack, data, "", "");
-        ChestGenHooks.addItem(category, new WeightedRandomChestContent(stack, 1, 1, 3));
     }
 
     public static boolean apply(ItemStack stack, TileEntityBoard board, EntityPlayer player) {
@@ -176,7 +146,8 @@ public class ItemBoardState extends Item {
                     return false;
                 }
             }
-            if (squares != width) {
+            // The upstream Xiangqi parser skips beyond column nine, including the stock "49" empty rank.
+            if (squares != width && (width != 9 || !ranks[rank].matches("[1-9]+") || squares < width)) {
                 return false;
             }
         }
@@ -205,5 +176,9 @@ public class ItemBoardState extends Item {
             EnumChatFormatting.DARK_GRAY + ""
                 + EnumChatFormatting.ITALIC
                 + StatCollector.translateToLocal("tooltips.touhou_little_maid.board_state.apply"));
+        list.add(
+            EnumChatFormatting.DARK_GRAY + ""
+                + EnumChatFormatting.ITALIC
+                + StatCollector.translateToLocal("board_state.touhou_little_maid.show_picture"));
     }
 }

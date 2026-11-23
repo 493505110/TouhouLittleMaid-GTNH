@@ -46,6 +46,13 @@ read-only development reference.
   every model pack, taken from upstream `assets/touhou_little_maid/animation/`)
 - `assets/touhou_little_maid/textures/items/maid_spawn_egg.png`
 - `assets/touhou_little_maid/textures/items/hakurei_gohei.png`
+- `assets/touhou_little_maid/textures/items/tacz_gun_icon.png` (upstream advancement icon)
+- `assets/touhou_little_maid/models/item/{camera,extinguisher,hakurei_gohei,sanae_gohei,snack_cabinet}_in_hand.json`
+  and `assets/touhou_little_maid/textures/items/{camera_3d,extinguisher_in_hand,hakurei_gohei_in_hand,sanae_gohei_in_hand}.png`
+  (upstream held item models and textures, with texture references adapted to the 1.7.10 paths)
+- `assets/touhou_little_maid/textures/gui/{gomoku,xiangqi,chess}.png` (upstream board preview art)
+- `assets/touhou_little_maid/board_states/{gomoku,xiangqi,chess}.json`
+  (upstream board datasets with their original credits)
 - `assets/touhou_little_maid/sounds/{block,entity,item,ui}/**` and
   `assets/touhou_little_maid/sounds/maid/empty.ogg` (the 10 shared
   sound effects copied from upstream `assets/touhou_little_maid/sounds/`)

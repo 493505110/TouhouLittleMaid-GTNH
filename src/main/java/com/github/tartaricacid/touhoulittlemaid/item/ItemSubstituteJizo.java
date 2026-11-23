@@ -4,6 +4,7 @@ import java.util.List;
 
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.item.EnumRarity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.StatCollector;
@@ -17,6 +18,11 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
  * the item. Upstream ships it without a recipe (creative only).
  */
 public class ItemSubstituteJizo extends Item {
+
+    @Override
+    public EnumRarity getRarity(ItemStack stack) {
+        return EnumRarity.epic;
+    }
 
     public ItemSubstituteJizo() {
         setMaxStackSize(1);

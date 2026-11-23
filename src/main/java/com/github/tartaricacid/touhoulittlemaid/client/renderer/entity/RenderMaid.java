@@ -26,6 +26,7 @@ import org.joml.Vector3f;
 import org.lwjgl.opengl.GL11;
 
 import com.github.tartaricacid.touhoulittlemaid.client.animation.MaidAnimatable;
+import com.github.tartaricacid.touhoulittlemaid.client.renderer.item.HeldModelItemRenderer;
 import com.github.tartaricacid.touhoulittlemaid.client.resource.MaidModelEntry;
 import com.github.tartaricacid.touhoulittlemaid.client.resource.MaidModelPacks;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
@@ -221,13 +222,14 @@ public class RenderMaid extends RendererLivingEntity {
     private void renderBoneLayersAt(String name, EntityMaid maid, MaidModelEntry entry) {
         switch (name) {
             case "RightHandLocator":
-                renderHeldItem(maid, maid.getHeldItem());
+                renderHeldItem(maid, maid.getHeldItem(), false);
                 break;
             case "LeftHandLocator":
                 renderHeldItem(
                     maid,
                     maid.getMaidInventory()
-                        .getStackInSlot(MaidInventory.OFF_HAND));
+                        .getStackInSlot(MaidInventory.OFF_HAND),
+                    true);
                 break;
             case "Head":
                 renderHeadItem(maid);
@@ -280,7 +282,7 @@ public class RenderMaid extends RendererLivingEntity {
         }
     }
 
-    private void renderHeldItem(EntityMaid maid, ItemStack stack) {
+    private void renderHeldItem(EntityMaid maid, ItemStack stack, boolean leftHand) {
         if (stack == null) {
             return;
         }
@@ -288,14 +290,18 @@ public class RenderMaid extends RendererLivingEntity {
         try {
             GL11.glTranslatef(0.0F, -0.0625F, -0.1F);
             GL11.glRotatef(-90.0F, 1.0F, 0.0F, 0.0F);
+            IItemRenderer customRenderer = MinecraftForgeClient
+                .getItemRenderer(stack, IItemRenderer.ItemRenderType.EQUIPPED);
+            if (customRenderer instanceof HeldModelItemRenderer heldModel) {
+                heldModel.renderInMaidHand(stack, leftHand);
+                return;
+            }
             // PORT: upstream GeckoLayerMaidHeld uses third-person item display transforms.
             // In 1.7.10 RenderBiped supplies the scale for every held item:
             // 0.625 for bows/tools, 0.375 for blocks/icons. ItemRenderer does not.
             Item item = stack.getItem();
             float scale = item == Items.bow || item.isFull3D() ? 0.625F : 0.375F;
             if (item instanceof ItemBlock) {
-                IItemRenderer customRenderer = MinecraftForgeClient
-                    .getItemRenderer(stack, IItemRenderer.ItemRenderType.EQUIPPED);
                 boolean is3D = customRenderer != null && customRenderer.shouldUseRenderHelper(
                     IItemRenderer.ItemRenderType.EQUIPPED,
                     stack,

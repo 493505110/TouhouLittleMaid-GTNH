@@ -10,7 +10,7 @@ import net.minecraft.item.ItemStack;
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 
 /**
- * 1.7.10 maid inventory: six equipment slots plus a 27-slot backpack.
+ * 1.7.10 maid inventory: six equipment slots plus up to 36 storage slots.
  *
  * <p>
  * PORT: upstream uses an {@code ItemStackHandler} per maid with separate
@@ -28,7 +28,7 @@ public class MaidInventory implements IInventory {
     public static final int FEET = 5;
     public static final int EQUIPMENT_SLOTS = 6;
     public static final int BACK_ITEM_SLOT = EQUIPMENT_SLOTS + 5;
-    public static final int BACKPACK_SLOTS = 27;
+    public static final int BACKPACK_SLOTS = 36;
     public static final int SIZE = EQUIPMENT_SLOTS + BACKPACK_SLOTS;
 
     private final EntityMaid maid;
@@ -40,8 +40,7 @@ public class MaidInventory implements IInventory {
 
     /**
      * PORT: upstream {@code IMaidBackpack#getAvailableMaxContainerIndex}. The
-     * physical array stays 27 slots so existing GUI pages keep working; slots
-     * past the current backpack's capacity reject inserts.
+     * slots past the current backpack's capacity reject inserts.
      */
     public int getAvailableMaxIndex() {
         return this.maid.getAvailableBackpackIndex();
