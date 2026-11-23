@@ -1,35 +1,40 @@
 package com.github.tartaricacid.touhoulittlemaid.gui;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.GuiScreen;
+import net.minecraft.client.gui.GuiTextField;
 import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.gui.inventory.GuiInventory;
+import net.minecraft.util.MathHelper;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.StatCollector;
 
+import org.lwjgl.input.Keyboard;
+import org.lwjgl.input.Mouse;
 import org.lwjgl.opengl.GL11;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
+import com.github.tartaricacid.touhoulittlemaid.client.resource.MaidModelEntry;
+import com.github.tartaricacid.touhoulittlemaid.client.resource.MaidModelPack;
 import com.github.tartaricacid.touhoulittlemaid.client.resource.MaidModelPacks;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.gui.widget.TextureButton;
+import com.github.tartaricacid.touhoulittlemaid.model.MaidSoundPacks;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidSkinMessage;
+import com.github.tartaricacid.touhoulittlemaid.network.MaidSoundPackMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidToggleTabMessage;
 import com.github.tartaricacid.touhoulittlemaid.proxy.CommonProxy;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 
-/**
- * PORT: upstream {@code AbstractModelGui}/{@code MaidModelGui} for the
- * built-in skin set. Same sheet (skin_select.png), same left preview, same
- * 15x24 cells at 20px/30px spacing and the same close button. Packs, search
- * and paging are absent because the port ships five built-in skins.
- */
+/** PORT: upstream AbstractModelGui and MaidModelGui — paged 1.7.10 model browser. */
 @SideOnly(Side.CLIENT)
-public class GuiMaidSkin extends GuiScreen {
+public final class GuiMaidSkin extends GuiScreen {
 
     private static final ResourceLocation BG = new ResourceLocation(
         TouhouLittleMaid.MOD_ID,
@@ -37,88 +42,435 @@ public class GuiMaidSkin extends GuiScreen {
     private static final ResourceLocation SIDE = new ResourceLocation(
         TouhouLittleMaid.MOD_ID,
         "textures/gui/skin_select_side.png");
+    private static final ResourceLocation EMPTY_ICON = new ResourceLocation(
+        TouhouLittleMaid.MOD_ID,
+        "textures/gui/empty_model_pack_icon.png");
+    private static final ResourceLocation BUILTIN_ICON = new ResourceLocation(
+        TouhouLittleMaid.MOD_ID,
+        "textures/gui/maid_model_pack_icon.png");
+    private static final int PACKS_PER_PAGE = 7;
+    private static final int COLUMNS = 11;
+    private static final int ROWS = 5;
+    private static final int PREVIOUS_PAGE = -1;
+    private static final int NEXT_PAGE = -2;
 
     private final EntityMaid maid;
-    private final List<String> skins = new java.util.ArrayList<>(MaidModelPacks.ids());
+    private final EntityMaid preview;
+    private final List<MaidModelPack> packs = MaidModelPacks.packs();
+    private final List<MaidModelEntry> allModels = this.packs.stream()
+        .flatMap(
+            pack -> pack.models()
+                .stream())
+        .toList();
+    private final List<TextureButton> modelButtons = new ArrayList<>();
+    private List<MaidModelEntry> shown = List.of();
+    private List<MaidModelEntry> visibleModels = List.of();
+    private GuiTextField searchBox;
+    private boolean searchMode;
+    private String query = "";
+    private int packIndex;
+    private int row;
     private int startX;
     private int startY;
-    private final EntityMaid preview;
+    private int ticks;
 
     public GuiMaidSkin(EntityMaid maid) {
         this.maid = maid;
         this.preview = new EntityMaid(maid.worldObj);
+        this.preview.onGround = true;
+        for (int index = 0; index < this.packs.size(); index++) {
+            if (this.packs.get(index)
+                .models()
+                .stream()
+                .anyMatch(
+                    model -> model.id()
+                        .equals(maid.getSkinId()))) {
+                this.packIndex = index;
+                break;
+            }
+        }
     }
 
     @Override
     public void initGui() {
-        super.initGui();
         this.buttonList.clear();
-        this.startX = this.width / 2 + 50;
-        this.startY = this.height / 2;
+        this.modelButtons.clear();
+        this.startX = Math.min(this.width / 2 + 50, this.width - 145);
+        this.startY = Math.min(this.height / 2, this.height - 122);
+        Keyboard.enableRepeatEvents(true);
+        this.searchBox = new GuiTextField(this.fontRendererObj, this.startX - 96, this.startY + 101, 216, 18);
+        this.searchBox.setMaxStringLength(48);
+        this.searchBox.setText(this.query);
+        this.searchBox.setFocused(this.searchMode);
 
-        for (int i = 0; i < this.skins.size(); i++) {
-            final String skin = this.skins.get(i);
-            int x = this.startX - 108 + 20 * (i % 11);
-            int y = this.startY - 61 + 30 * (i / 11);
-            this.buttonList.add(new TextureButton(i, x, y, 15, 24, 41, 201, 0, BG, () -> selectSkin(skin)));
+        GuiButton previous = new GuiButton(PREVIOUS_PAGE, this.startX - 119, this.startY - 101, 20, 20, "<");
+        GuiButton next = new GuiButton(NEXT_PAGE, this.startX + 99, this.startY - 101, 20, 20, ">");
+        previous.enabled = firstPack() > 0;
+        next.enabled = firstPack() + PACKS_PER_PAGE < this.packs.size();
+        this.buttonList.add(previous);
+        this.buttonList.add(next);
+        for (int index = firstPack(); index < packPageEnd(); index++) {
+            final int selected = index;
+            boolean active = !this.searchMode && index == this.packIndex;
+            int x = packX(index);
+            this.buttonList.add(
+                new TextureButton(
+                    index,
+                    x,
+                    this.startY + (active ? -108 : -105),
+                    28,
+                    active ? 31 : 25,
+                    116,
+                    active ? 224 : 194,
+                    0,
+                    BG,
+                    () -> openPack(selected)));
         }
         this.buttonList
-            .add(new TextureButton(100, this.startX + 122, this.startY - 97, 21, 17, 58, 201, 0, BG, this::close));
+            .add(new TextureButton(100, this.startX + 122, this.startY - 97, 21, 17, 58, 201, 18, BG, this::close));
+        this.buttonList.add(
+            new TextureButton(
+                101,
+                this.startX - 121,
+                this.startY + (this.searchMode ? 96 : 100),
+                24,
+                this.searchMode ? 26 : 21,
+                145,
+                this.searchMode ? 194 : 220,
+                0,
+                BG,
+                this::openSearch));
+        refreshModels();
     }
 
-    private void selectSkin(String skin) {
-        CommonProxy.NETWORK.sendToServer(new MaidSkinMessage(this.maid.getEntityId(), skin));
+    private void openPack(int index) {
+        this.packIndex = index;
+        this.row = 0;
+        this.searchMode = false;
+        this.query = "";
+        initGui();
+    }
+
+    private void openSearch() {
+        this.searchMode = true;
+        this.row = 0;
+        initGui();
+    }
+
+    private int firstPack() {
+        return this.packIndex / PACKS_PER_PAGE * PACKS_PER_PAGE;
+    }
+
+    private int packPageEnd() {
+        return Math.min(firstPack() + PACKS_PER_PAGE, this.packs.size());
+    }
+
+    private int packX(int index) {
+        return this.startX - 98 + (index - firstPack()) * 28;
+    }
+
+    private void refreshModels() {
+        if (!this.searchMode) {
+            this.shown = this.packs.get(this.packIndex)
+                .models();
+        } else {
+            String lower = this.query.trim()
+                .toLowerCase(Locale.ROOT);
+            this.shown = lower.isEmpty() ? this.allModels
+                : this.allModels.stream()
+                    .filter(model -> matches(model, lower))
+                    .toList();
+        }
+        rebuildModelButtons();
+    }
+
+    private static boolean matches(MaidModelEntry model, String query) {
+        return model.id()
+            .toLowerCase(Locale.ROOT)
+            .contains(query)
+            || MaidModelPacks.getDisplayName(model.id())
+                .toLowerCase(Locale.ROOT)
+                .contains(query)
+            || model.description()
+                .stream()
+                .anyMatch(
+                    text -> MaidModelPacks.translate(text, text)
+                        .toLowerCase(Locale.ROOT)
+                        .contains(query));
+    }
+
+    private int maxRow() {
+        return Math.max(0, (this.shown.size() + COLUMNS - 1) / COLUMNS - ROWS);
+    }
+
+    private void rebuildModelButtons() {
+        this.row = MathHelper.clamp_int(this.row, 0, maxRow());
+        this.buttonList.removeAll(this.modelButtons);
+        this.modelButtons.clear();
+        int start = this.row * COLUMNS;
+        this.visibleModels = this.shown.subList(start, Math.min(start + COLUMNS * ROWS, this.shown.size()));
+        for (int index = 0; index < this.visibleModels.size(); index++) {
+            MaidModelEntry model = this.visibleModels.get(index);
+            this.modelButtons.add(
+                new TextureButton(
+                    index + 200,
+                    modelX(index),
+                    modelY(index),
+                    15,
+                    24,
+                    41,
+                    201,
+                    24,
+                    BG,
+                    () -> clickModel(model)));
+        }
+        TextureButton up = new TextureButton(
+            102,
+            this.startX + 125,
+            this.startY - 73,
+            14,
+            10,
+            24,
+            15,
+            10,
+            SIDE,
+            () -> scroll(-1));
+        TextureButton down = new TextureButton(
+            103,
+            this.startX + 125,
+            this.startY + 83,
+            14,
+            10,
+            38,
+            15,
+            10,
+            SIDE,
+            () -> scroll(1));
+        up.enabled = this.row > 0;
+        down.enabled = this.row < maxRow();
+        this.modelButtons.add(up);
+        this.modelButtons.add(down);
+        this.buttonList.addAll(this.modelButtons);
+    }
+
+    private int modelX(int index) {
+        return this.startX - 108 + 20 * (index % COLUMNS);
+    }
+
+    private int modelY(int index) {
+        return this.startY - 61 + 30 * (index / COLUMNS);
+    }
+
+    private void scroll(int rows) {
+        this.row = MathHelper.clamp_int(this.row + rows, 0, maxRow());
+        rebuildModelButtons();
+    }
+
+    private void clickModel(MaidModelEntry model) {
+        if (isShiftKeyDown()) {
+            this.mc.displayGuiScreen(new GuiMaidModelDetails(this, this.maid, model));
+        } else {
+            CommonProxy.NETWORK.sendToServer(new MaidSkinMessage(this.maid.getEntityId(), model.id()));
+            if (!model.soundPack()
+                .isEmpty() && MaidSoundPacks.exists(model.soundPack())) {
+                CommonProxy.NETWORK.sendToServer(new MaidSoundPackMessage(this.maid.getEntityId(), model.soundPack()));
+            }
+        }
     }
 
     private void close() {
-        // Upstream reopens the maid main GUI through the server.
-        CommonProxy.NETWORK.sendToServer(new MaidToggleTabMessage(this.maid.getEntityId(), 0));
-    }
-
-    @Override
-    public void drawScreen(int mouseX, int mouseY, float partialTicks) {
-        this.drawDefaultBackground();
-        this.mc.getTextureManager()
-            .bindTexture(BG);
-        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-        drawTexturedModalRect(this.startX - 128, this.startY - 80, 0, 0, 256, 180);
-        this.mc.getTextureManager()
-            .bindTexture(SIDE);
-        drawTexturedModalRect(this.startX - 128 + 250, this.startY - 80, 0, 0, 24, 180);
-
-        // Left side preview follows the mouse.
-        ScaledResolution resolution = new ScaledResolution(this.mc, this.mc.displayWidth, this.mc.displayHeight);
-        int scale = resolution.getScaleFactor();
-        GL11.glEnable(GL11.GL_SCISSOR_TEST);
-        GL11.glScissor(0, 0, (this.startX - 128) * scale, this.height * scale);
-        this.preview.setSkinId(this.maid.getSkinId());
-        GuiInventory.func_147046_a(
-            (this.startX - 128) / 2,
-            this.startY + 90,
-            45,
-            (this.startX - 128) / 2f - mouseX,
-            this.startY + 80 - 40 - mouseY,
-            this.preview);
-        GL11.glDisable(GL11.GL_SCISSOR_TEST);
-
-        // One small entity preview on top of each skin cell.
-        for (int i = 0; i < this.skins.size(); i++) {
-            String skin = this.skins.get(i);
-            int x = this.startX - 108 + 20 * (i % 11);
-            int y = this.startY - 61 + 30 * (i / 11);
-            this.preview.setSkinId(skin);
-            GuiInventory.func_147046_a(x + 7, y + 24, 12, 0.0F, 0.0F, this.preview);
-        }
-
-        String title = StatCollector.translateToLocal("gui.touhou_little_maid.skin.title");
-        this.fontRendererObj.drawString(title, this.startX - 128 + 6, this.startY - 76, 0x333333, false);
-
-        super.drawScreen(mouseX, mouseY, partialTicks);
+        CommonProxy.NETWORK.sendToServer(new MaidToggleTabMessage(this.maid.getEntityId(), MaidGuiHandler.MAIN));
     }
 
     @Override
     protected void actionPerformed(GuiButton button) {
-        // TextureButton already runs its action in mousePressed.
+        if (button.id == PREVIOUS_PAGE || button.id == NEXT_PAGE) {
+            openPack(firstPack() + (button.id == PREVIOUS_PAGE ? -PACKS_PER_PAGE : PACKS_PER_PAGE));
+        }
+    }
+
+    @Override
+    protected void mouseClicked(int x, int y, int button) {
+        if (this.searchMode) {
+            this.searchBox.mouseClicked(x, y, button);
+        }
+        super.mouseClicked(x, y, button);
+    }
+
+    @Override
+    protected void keyTyped(char character, int key) {
+        if (key == Keyboard.KEY_ESCAPE) {
+            close();
+        } else if (this.searchMode && this.searchBox.textboxKeyTyped(character, key)) {
+            this.query = this.searchBox.getText();
+            this.row = 0;
+            refreshModels();
+        } else {
+            super.keyTyped(character, key);
+        }
+    }
+
+    @Override
+    public void handleMouseInput() {
+        super.handleMouseInput();
+        int delta = Mouse.getEventDWheel();
+        int x = Mouse.getEventX() * this.width / this.mc.displayWidth;
+        int y = this.height - Mouse.getEventY() * this.height / this.mc.displayHeight - 1;
+        if (delta != 0 && x >= this.startX - 128
+            && x < this.startX + 143
+            && y >= this.startY - 80
+            && y < this.startY + 100) {
+            scroll(delta > 0 ? -1 : 1);
+        }
+    }
+
+    @Override
+    public void updateScreen() {
+        this.ticks++;
+        this.preview.ticksExisted++;
+        this.searchBox.updateCursorCounter();
+    }
+
+    @Override
+    public void onGuiClosed() {
+        Keyboard.enableRepeatEvents(false);
+    }
+
+    @Override
+    public void drawScreen(int mouseX, int mouseY, float partialTicks) {
+        drawDefaultBackground();
+        this.mc.getTextureManager()
+            .bindTexture(BG);
+        GL11.glColor4f(1, 1, 1, 1);
+        drawTexturedModalRect(this.startX - 128, this.startY - 80, 0, 0, 256, 180);
+        this.mc.getTextureManager()
+            .bindTexture(SIDE);
+        drawTexturedModalRect(this.startX + 122, this.startY - 80, 0, 0, 24, 180);
+        super.drawScreen(mouseX, mouseY, partialTicks);
+
+        String title = this.searchMode ? translate("search")
+            : this.packs.get(this.packIndex)
+                .displayName();
+        this.fontRendererObj.drawString(
+            this.fontRendererObj.trimStringToWidth(title, 226),
+            this.startX - 118,
+            this.startY - 71,
+            0xE0E0E0);
+        drawPreview(mouseX, mouseY);
+        for (int index = 0; index < this.visibleModels.size(); index++) {
+            MaidModelEntry entry = this.visibleModels.get(index);
+            if (entry.id()
+                .equals(this.maid.getSkinId())) {
+                int x = modelX(index);
+                int y = modelY(index);
+                drawHorizontalLine(x, x + 14, y, 0xFFDEBC62);
+                drawHorizontalLine(x, x + 14, y + 23, 0xFFDEBC62);
+                drawVerticalLine(x, y, y + 23, 0xFFDEBC62);
+                drawVerticalLine(x + 14, y, y + 23, 0xFFDEBC62);
+            }
+            this.preview.setSkinId(entry.id());
+            GuiInventory.func_147046_a(
+                modelX(index) + 7,
+                modelY(index) + 24,
+                MathHelper.clamp_int(Math.round(12 * entry.itemScale()), 1, 24),
+                -25,
+                -20,
+                this.preview);
+        }
+        drawPackIcons();
+        if (this.searchMode) {
+            this.searchBox.drawTextBox();
+            if (this.shown.isEmpty()) {
+                drawCenteredString(this.fontRendererObj, translate("no_results"), this.startX, this.startY, 0xFFFFFF);
+            }
+        }
+        drawTooltips(mouseX, mouseY);
+    }
+
+    private void drawPreview(int mouseX, int mouseY) {
+        int paneWidth = this.startX - 128;
+        if (paneWidth <= 0) {
+            return;
+        }
+        int scale = new ScaledResolution(this.mc, this.mc.displayWidth, this.mc.displayHeight).getScaleFactor();
+        GL11.glPushAttrib(GL11.GL_SCISSOR_BIT);
+        try {
+            GL11.glEnable(GL11.GL_SCISSOR_TEST);
+            GL11.glScissor(0, 0, paneWidth * scale, this.mc.displayHeight);
+            MaidModelEntry entry = MaidModelPacks.get(this.maid.getSkinId());
+            this.preview.setSkinId(entry.id());
+            GuiInventory.func_147046_a(
+                paneWidth / 2,
+                this.startY + 90,
+                MathHelper.clamp_int(Math.round(Math.min(45, paneWidth / 2) * entry.itemScale()), 1, 135),
+                paneWidth / 2.0F - mouseX,
+                this.startY + 40 - mouseY,
+                this.preview);
+        } finally {
+            GL11.glPopAttrib();
+        }
+    }
+
+    private void drawPackIcons() {
+        GL11.glColor4f(1, 1, 1, 1);
+        for (int index = firstPack(); index < packPageEnd(); index++) {
+            MaidModelPack.Icon icon = this.packs.get(index)
+                .icon();
+            int frame = 0;
+            int frames = 1;
+            if (icon == null) {
+                this.mc.getTextureManager()
+                    .bindTexture(index == 0 ? BUILTIN_ICON : EMPTY_ICON);
+            } else {
+                GL11.glBindTexture(GL11.GL_TEXTURE_2D, icon.textureId());
+                frames = icon.frames();
+                frame = Math.floorMod(this.ticks / icon.delay(), frames);
+            }
+            func_146110_a(packX(index) + 6, this.startY - 101, 0, frame * 16, 16, 16, 16, frames * 16);
+        }
+    }
+
+    private void drawTooltips(int mouseX, int mouseY) {
+        if (mouseY >= this.startY - 108 && mouseY < this.startY - 80) {
+            for (int index = firstPack(); index < packPageEnd(); index++) {
+                if (mouseX >= packX(index) && mouseX < packX(index) + 28) {
+                    MaidModelPack pack = this.packs.get(index);
+                    List<String> lines = new ArrayList<>();
+                    lines.add(pack.displayName());
+                    if (!pack.version()
+                        .isEmpty()
+                        || !pack.date()
+                            .isEmpty()) {
+                        lines.add((pack.version() + " " + pack.date()).trim());
+                    }
+                    if (!pack.authors()
+                        .isEmpty()) {
+                        lines.add(String.join(", ", pack.authors()));
+                    }
+                    pack.description()
+                        .forEach(text -> lines.add(MaidModelPacks.translate(text, "")));
+                    drawHoveringText(lines, mouseX, mouseY, this.fontRendererObj);
+                    return;
+                }
+            }
+        }
+        for (int index = 0; index < this.visibleModels.size(); index++) {
+            int x = modelX(index);
+            int y = modelY(index);
+            if (mouseX >= x && mouseX < x + 15 && mouseY >= y && mouseY < y + 24) {
+                MaidModelEntry entry = this.visibleModels.get(index);
+                drawHoveringText(
+                    List.of(MaidModelPacks.getDisplayName(entry.id()), entry.id(), translate("details")),
+                    mouseX,
+                    mouseY,
+                    this.fontRendererObj);
+                return;
+            }
+        }
+    }
+
+    static String translate(String key) {
+        return StatCollector.translateToLocal("gui.touhou_little_maid.skin." + key);
     }
 
     @Override

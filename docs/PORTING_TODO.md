@@ -336,8 +336,12 @@
         32 个条目；`geckolib:winefox_blue` 的 geo / 动画 / 自定义纹理
         切换后渲染正确。
       - **降级**：只处理 `is_gecko` 条目，legacy JS 模型跳过；
-      - **降级**：无模型包分页、搜索、图标动画、详情页；条目名显示
-        `model_id`（包内 lang 未加载）；
+      - P5 读取包名、作者、描述、日期、版本、动画图标、模型预览比例和推荐音效包。
+        `extra_textures` 的 ID 沿用上游按纹理路径生成的 MD5 后缀，共享几何与动画。
+        包名和描述中的翻译键使用 1.7.10 已加载的语言表。外部模型包自己的新版语言文件待解析。
+      - P5 内置模型及其原 ID 优先注册，外部目录、ZIP 和包描述文件按名称排序，
+        同 ID 首个成功加载的条目生效。内置贴图继续走原版资源管理器的叠放顺序；
+        外部包贴图从同一目录或 ZIP 上传。
       - **降级**：手办 / 雕像 / 模型切换器仍只列内置皮肤。
 - [x] 手持物品 / 头部 layer：`RenderMaid` 在骨骼矩阵内绘制主/副手物品
       （`RightHandLocator` / `LeftHandLocator`，`ItemRenderer`）与 head 槽
@@ -398,7 +402,7 @@
 - [x] 装备同步（`MaidEquipmentMessage`，包 id 5，CLIENT）保留。
 - [x] 常量 clip（winefox sit / head:default 无 `animation_length`）在 4.x
       下能正常循环；自动冒烟确认 sit 与 head:default 持续生效。
-- [ ] 皮肤选择面板预览图标 / 模型包图标
+- [x] P5 皮肤格实时预览、模型包图标及纵向序列帧动画
 - [ ] `inner/` 旧版 `ModelRenderer` 动画与 `CustomJsAnimationManger`
       未移植（1.7.10 只渲染 Gecko 模型；JS 动画需 Rhino，不在依赖内）
 
@@ -453,7 +457,7 @@
       精简 Java 25 客户端和集成服验证见 `TESTING.md` 第 20 节。
 - [x] 皮肤页：`skin_select.png` / `skin_select_side.png`，左侧鼠标跟随预览、
       15×24 皮肤格（20/30 间距）、关闭按钮；五套内置 winefox 皮肤可切换
-      及外部 Gecko 模型包；模型包分页和搜索待做
+      及外部 Gecko 模型包
 - [x] 音效页：上游两栏深色布局 + 默认语音包列表（移植无自定义语音包加载器）
 - [x] P4：全局配置侧边按钮和 Forge Mods 菜单接入内置 Cloth Config v11
       （`shedaniel/cloth-config@3f08c07ad8ac425b34b9ddda0173850e9f4f2b52`）。
@@ -533,7 +537,11 @@
       与原版容器的坐标平移及深度一致。任务列表首尾翻页按钮禁用并变暗，长任务名按行宽裁剪。
 - [x] P4 GUI 比例遵循玩家设置：移除打开时自动降低比例与关闭时恢复比例的逻辑，
       不修改 `gameSettings.guiScale`。界面与预览裁剪按原版 `ScaledResolution` 读取当前比例。
-- [ ] 上游皮肤页的模型包分页、搜索框、详情页、图标缓存
+- [x] P5 模型浏览：每页最多七个模型包，网格 11×5 并逐行滚动，跨包搜索匹配模型名、
+      描述及 ID。选中模型通过现有服务端消息生效，模型配置了已知的语音包时一并切换。
+      按 Shift 点击进入独立预览，可旋转、平移、缩放及试穿装备、切换行走和坐姿。
+      返回保留浏览状态。验证见 `TESTING.md` 第 21 节。
+- [ ] P5 缩略图生成与缓存、详情页的乞求与骑乘姿态，以及上游地板预览。
 
 发现（P4）：
 

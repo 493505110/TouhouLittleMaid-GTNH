@@ -1,5 +1,6 @@
 package com.github.tartaricacid.touhoulittlemaid.client.resource;
 
+import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileInputStream;
@@ -8,14 +9,19 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
+import javax.imageio.ImageIO;
+
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.texture.TextureUtil;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.StatCollector;
 
@@ -25,6 +31,7 @@ import com.github.tartaricacid.touhoulittlemaid.client.model.geo.MaidGeoModel;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.texture.ByteArrayTexture;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.texture.FilePackTexture;
 import com.github.tartaricacid.touhoulittlemaid.model.MaidSkins;
+import com.google.common.hash.Hashing;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -38,9 +45,7 @@ import com.google.gson.JsonParser;
  * Scans {@code <gameDir>/tlm_custom_pack} for folder and zip packs, reads each
  * {@code assets/<domain>/maid_model.json}, loads the Gecko geometry, merges
  * the animation list (the built-in clips fill the gaps) and uploads the
- * texture. The model selection GUI lists these entries next to the built-in
- * skins; GUI details such as pack paging and search remain a later
- * milestone.
+ * texture. Descriptors also provide model groups, metadata and icons for the chooser.
  * </p>
  */
 public final class MaidModelPacks {
@@ -51,6 +56,7 @@ public final class MaidModelPacks {
     private static final String TEXTURE_FOLDER = "textures/entity/";
 
     private static final Map<String, MaidModelEntry> ENTRIES = new LinkedHashMap<>();
+    private static final List<MaidModelPack> PACKS = new ArrayList<>();
     private static boolean loaded;
 
     private MaidModelPacks() {}
@@ -74,6 +80,7 @@ public final class MaidModelPacks {
         if (children == null) {
             return;
         }
+        Arrays.sort(children, Comparator.comparing(File::getName));
         for (File child : children) {
             if (child.isDirectory()) {
                 loadFolder(child);
@@ -103,12 +110,20 @@ public final class MaidModelPacks {
 
     public static String getDisplayName(String id) {
         MaidModelEntry entry = get(id);
-        String name = entry.name();
-        if (name.startsWith("{") && name.endsWith("}")) {
-            String key = name.substring(1, name.length() - 1);
-            return StatCollector.canTranslate(key) ? StatCollector.translateToLocal(key) : entry.id();
+        return translate(entry.name(), entry.id());
+    }
+
+    public static String translate(String text, String fallback) {
+        if (text.startsWith("{") && text.endsWith("}")) {
+            String key = text.substring(1, text.length() - 1);
+            return StatCollector.canTranslate(key) ? StatCollector.translateToLocal(key) : fallback;
         }
-        return name;
+        return text;
+    }
+
+    public static List<MaidModelPack> packs() {
+        registerBuiltins();
+        return List.copyOf(PACKS);
     }
 
     public static Collection<String> ids() {
@@ -120,6 +135,9 @@ public final class MaidModelPacks {
     }
 
     private static void registerBuiltins() {
+        if (!PACKS.isEmpty()) {
+            return;
+        }
         for (String id : MaidSkins.builtinIds()) {
             MaidGeoModel.Builtin builtin = MaidGeoModel.builtin(id);
             String nameId = "winefox_blue".equals(id) ? MaidSkins.DEFAULT : id;
@@ -132,8 +150,21 @@ public final class MaidModelPacks {
                     "{model.geckolib." + nameId + ".name}",
                     MaidSkins.get(id),
                     -1,
-                    builtin.entityScale()));
+                    builtin.entityScale(),
+                    1.0F,
+                    List.of(),
+                    ""));
         }
+        PACKS.add(
+            new MaidModelPack(
+                "{gui.touhou_little_maid.skin.built_in}",
+                TouhouLittleMaid.MOD_ID,
+                List.of(),
+                List.of(),
+                "",
+                "",
+                null,
+                List.copyOf(ENTRIES.values())));
     }
 
     private static void loadFolder(File root) {
@@ -142,13 +173,15 @@ public final class MaidModelPacks {
         if (domains == null) {
             return;
         }
+        Arrays.sort(domains, Comparator.comparing(File::getName));
+        FolderSource source = new FolderSource(root);
         for (File domain : domains) {
             File json = new File(domain, PACK_FILE);
             if (!json.isFile()) {
                 continue;
             }
             try (InputStream stream = new FileInputStream(json)) {
-                loadPack(new FolderSource(root), stream, json.getName());
+                loadPack(source, stream, root.getName() + "/" + domain.getName());
             } catch (Exception e) {
                 TouhouLittleMaid.LOGGER.warn("Failed to load maid model pack {}", json, e);
             }
@@ -158,13 +191,16 @@ public final class MaidModelPacks {
     private static void loadZip(File zipFile) {
         try (ZipFile zip = new ZipFile(zipFile)) {
             List<? extends ZipEntry> entries = java.util.Collections.list(zip.entries());
+            entries.sort(Comparator.comparing(ZipEntry::getName));
+            ZipSource source = new ZipSource(zip);
             for (ZipEntry entry : entries) {
                 String path = entry.getName();
                 if (!path.startsWith("assets/") || !path.endsWith("/" + PACK_FILE)) {
                     continue;
                 }
                 try (InputStream stream = zip.getInputStream(entry)) {
-                    loadPack(new ZipSource(zip), stream, zipFile.getName() + ":" + path);
+                    int descriptor = path.length() - PACK_FILE.length() - 1;
+                    loadPack(source, stream, zipFile.getName() + "/" + path.substring("assets/".length(), descriptor));
                 } catch (Exception e) {
                     TouhouLittleMaid.LOGGER.warn("Failed to load maid model pack {}", path, e);
                 }
@@ -181,31 +217,92 @@ public final class MaidModelPacks {
         if (modelList == null) {
             return;
         }
+        List<MaidModelEntry> models = new ArrayList<>();
         for (JsonElement element : modelList) {
             if (!element.isJsonObject()) {
                 continue;
             }
             try {
-                loadModel(source, element.getAsJsonObject());
+                JsonObject descriptor = element.getAsJsonObject();
+                MaidModelEntry model = loadModel(source, descriptor);
+                if (model != null) {
+                    models.add(model);
+                    loadVariants(source, descriptor, model, models);
+                }
             } catch (Exception e) {
                 TouhouLittleMaid.LOGGER.warn("Failed to load maid model in {}", sourceName, e);
             }
         }
+        if (!models.isEmpty()) {
+            PACKS.add(
+                new MaidModelPack(
+                    textOr(root, "pack_name", sourceName),
+                    sourceName,
+                    textList(root, "author"),
+                    textList(root, "description"),
+                    textOr(root, "version", ""),
+                    textOr(root, "date", ""),
+                    loadIcon(source, root, sourceName),
+                    List.copyOf(models)));
+        }
     }
 
-    private static void loadModel(PackSource source, JsonObject json) throws Exception {
+    private static void loadVariants(PackSource source, JsonObject json, MaidModelEntry model,
+        List<MaidModelEntry> models) {
+        JsonElement alternatives = json.get("extra_textures");
+        if (alternatives == null || !alternatives.isJsonArray()) {
+            return;
+        }
+        for (JsonElement element : alternatives.getAsJsonArray()) {
+            if (!element.isJsonPrimitive() || !element.getAsJsonPrimitive()
+                .isString()) {
+                continue;
+            }
+            String texture = element.getAsString();
+            try {
+                ResourceLocation location = new ResourceLocation(texture);
+                // PORT: upstream CustomModelPack#decorate — keep IDs stable across the two versions.
+                String id = model.id() + "_"
+                    + Hashing.md5()
+                        .hashString(location.getResourcePath(), StandardCharsets.UTF_8);
+                if (ENTRIES.containsKey(id)) {
+                    continue;
+                }
+                int textureId = source.texture(location);
+                if (textureId > 0) {
+                    MaidModelEntry variant = new MaidModelEntry(
+                        id,
+                        model.model(),
+                        model.animation(),
+                        model.name(),
+                        model.texture(),
+                        textureId,
+                        model.entityScale(),
+                        model.itemScale(),
+                        model.description(),
+                        model.soundPack());
+                    ENTRIES.put(id, variant);
+                    models.add(variant);
+                }
+            } catch (IOException | RuntimeException e) {
+                TouhouLittleMaid.LOGGER.warn("Failed to load maid texture variant {}", texture, e);
+            }
+        }
+    }
+
+    private static MaidModelEntry loadModel(PackSource source, JsonObject json) throws Exception {
         if (!json.has("is_gecko") || !json.get("is_gecko")
             .getAsBoolean()) {
             // PORT: legacy (non-Gecko / JS) models are out of scope.
-            return;
+            return null;
         }
         String modelIdString = getString(json, "model_id");
         if (modelIdString == null) {
-            return;
+            return null;
         }
         ResourceLocation modelId = new ResourceLocation(modelIdString);
         if (ENTRIES.containsKey(modelIdString)) {
-            return;
+            return null;
         }
         ResourceLocation model = getLocation(
             json,
@@ -215,17 +312,17 @@ public final class MaidModelPacks {
             json,
             "texture",
             new ResourceLocation(modelId.getResourceDomain(), TEXTURE_FOLDER + modelId.getResourcePath() + ".png"));
-        String name = getString(json, "name");
-        if (name == null || name.isEmpty()) {
-            name = modelIdString;
-        }
-        float scale = json.has("render_entity_scale") ? json.get("render_entity_scale")
-            .getAsFloat() : 1.0F;
+        String name = textOr(
+            json,
+            "name",
+            "{model." + modelId.getResourceDomain() + "." + modelId.getResourcePath() + ".name}");
+        float scale = readScale(json, "render_entity_scale");
+        float itemScale = readScale(json, "render_item_scale");
 
         byte[] modelData = source.read(model);
         if (modelData == null) {
             TouhouLittleMaid.LOGGER.warn("Missing maid model {}", model);
-            return;
+            return null;
         }
         MaidAssetLoader.registerGeo(modelId, new ByteArrayInputStream(modelData));
 
@@ -247,16 +344,96 @@ public final class MaidModelPacks {
         MaidAssetLoader.registerMaidAnimations(modelId, animations);
 
         int textureId = source.texture(texture);
-        ENTRIES.put(
+        MaidModelEntry entry = new MaidModelEntry(
             modelIdString,
-            new MaidModelEntry(
-                modelIdString,
-                modelId,
-                modelId,
-                name,
-                MaidSkins.get(MaidSkins.DEFAULT),
-                textureId,
-                scale));
+            modelId,
+            modelId,
+            name,
+            MaidSkins.get(MaidSkins.DEFAULT),
+            textureId,
+            scale,
+            itemScale,
+            textList(json, "description"),
+            textOr(json, "use_sound_pack_id", ""));
+        ENTRIES.put(modelIdString, entry);
+        return entry;
+    }
+
+    private static MaidModelPack.Icon loadIcon(PackSource source, JsonObject root, String sourceName) {
+        try {
+            ResourceLocation location = getLocation(root, "icon", null);
+            if (location == null) {
+                return null;
+            }
+            byte[] bytes = source.read(location);
+            if (bytes == null) {
+                return null;
+            }
+            BufferedImage image = ImageIO.read(new ByteArrayInputStream(bytes));
+            if (image == null) {
+                return null;
+            }
+            int delay = root.has("icon_delay") ? Math.max(
+                1,
+                root.get("icon_delay")
+                    .getAsInt())
+                : 2;
+            int frames = image.getHeight() % image.getWidth() == 0 ? image.getHeight() / image.getWidth() : 1;
+            int id = TextureUtil.glGenTextures();
+            try {
+                TextureUtil.uploadTextureImageAllocate(id, image, false, true);
+            } catch (RuntimeException failure) {
+                TextureUtil.deleteTexture(id);
+                throw failure;
+            }
+            return new MaidModelPack.Icon(id, frames, delay);
+        } catch (IOException | RuntimeException e) {
+            TouhouLittleMaid.LOGGER.warn("Failed to load model pack icon from {}", sourceName, e);
+            return null;
+        }
+    }
+
+    private static float readScale(JsonObject json, String key) {
+        JsonElement value = json.get(key);
+        if (value == null || !value.isJsonPrimitive()
+            || !value.getAsJsonPrimitive()
+                .isNumber()) {
+            return 1.0F;
+        }
+        float scale = value.getAsFloat();
+        return Float.isFinite(scale) && scale > 0.0F ? scale : 1.0F;
+    }
+
+    private static String textOr(JsonObject json, String key, String fallback) {
+        JsonElement element = json.get(key);
+        if (element != null && element.isJsonPrimitive()
+            && element.getAsJsonPrimitive()
+                .isString()) {
+            String value = element.getAsString();
+            return value.isEmpty() ? fallback : value;
+        }
+        return fallback;
+    }
+
+    private static List<String> textList(JsonObject json, String key) {
+        JsonElement element = json.get(key);
+        if (element == null) {
+            return List.of();
+        }
+        if (element.isJsonPrimitive() && element.getAsJsonPrimitive()
+            .isString()) {
+            return List.of(element.getAsString());
+        }
+        List<String> list = new ArrayList<>();
+        if (element.isJsonArray()) {
+            for (JsonElement line : element.getAsJsonArray()) {
+                if (line.isJsonPrimitive() && line.getAsJsonPrimitive()
+                    .isString()) {
+                    list.add(line.getAsString());
+                }
+            }
+        }
+        return List.copyOf(list);
     }
 
     private static String getString(JsonObject json, String key) {

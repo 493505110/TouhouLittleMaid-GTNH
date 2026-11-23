@@ -1,5 +1,7 @@
 package com.github.tartaricacid.touhoulittlemaid.client.resource;
 
+import java.util.List;
+
 import net.minecraft.util.ResourceLocation;
 
 /**
@@ -13,7 +15,8 @@ import net.minecraft.util.ResourceLocation;
  * </p>
  */
 public record MaidModelEntry(String id, ResourceLocation model, ResourceLocation animation, String name,
-    ResourceLocation texture, int textureGlId, float entityScale) {
+    ResourceLocation texture, int textureGlId, float entityScale, float itemScale, List<String> description,
+    String soundPack) {
 
     public boolean hasCustomTexture() {
         return this.textureGlId > 0;
