@@ -3,6 +3,8 @@ package com.github.tartaricacid.touhoulittlemaid.gui;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.GuiScreen;
@@ -12,6 +14,7 @@ import net.minecraft.client.gui.inventory.GuiInventory;
 import net.minecraft.util.MathHelper;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.StatCollector;
+import net.minecraft.world.World;
 
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
@@ -55,9 +58,11 @@ public final class GuiMaidSkin extends GuiScreen {
     private static final int PREVIOUS_PAGE = -1;
     private static final int NEXT_PAGE = -2;
 
-    private final EntityMaid maid;
     private final EntityMaid preview;
     private final EntityMaid thumbnailPreview;
+    private final Supplier<String> selectedModel;
+    private final Consumer<MaidModelEntry> selectModel;
+    private final Runnable returnToParent;
     private final List<MaidModelPack> packs = MaidModelPacks.packs();
     private final List<MaidModelEntry> allModels = this.packs.stream()
         .flatMap(
@@ -77,18 +82,30 @@ public final class GuiMaidSkin extends GuiScreen {
     private int ticks;
 
     public GuiMaidSkin(EntityMaid maid) {
-        this.maid = maid;
-        this.preview = new EntityMaid(maid.worldObj);
+        this(
+            maid.worldObj,
+            maid::getSkinId,
+            model -> selectMaidModel(maid, model),
+            () -> CommonProxy.NETWORK.sendToServer(new MaidToggleTabMessage(maid.getEntityId(), MaidGuiHandler.MAIN)));
+    }
+
+    public GuiMaidSkin(World world, Supplier<String> selectedModel, Consumer<MaidModelEntry> selectModel,
+        Runnable returnToParent) {
+        this.selectedModel = selectedModel;
+        this.selectModel = selectModel;
+        this.returnToParent = returnToParent;
+        this.preview = new EntityMaid(world);
         this.preview.onGround = true;
-        this.thumbnailPreview = new EntityMaid(maid.worldObj);
+        this.thumbnailPreview = new EntityMaid(world);
         this.thumbnailPreview.onGround = true;
+        String selected = selectedModel.get();
         for (int index = 0; index < this.packs.size(); index++) {
             if (this.packs.get(index)
                 .models()
                 .stream()
                 .anyMatch(
                     model -> model.id()
-                        .equals(maid.getSkinId()))) {
+                        .equals(selected))) {
                 this.packIndex = index;
                 break;
             }
@@ -272,18 +289,22 @@ public final class GuiMaidSkin extends GuiScreen {
 
     private void clickModel(MaidModelEntry model) {
         if (isShiftKeyDown()) {
-            this.mc.displayGuiScreen(new GuiMaidModelDetails(this, this.maid, model));
+            this.mc.displayGuiScreen(new GuiMaidModelDetails(this, this.preview.worldObj, model));
         } else {
-            CommonProxy.NETWORK.sendToServer(new MaidSkinMessage(this.maid.getEntityId(), model.id()));
-            if (!model.soundPack()
-                .isEmpty() && MaidSoundPacks.exists(model.soundPack())) {
-                CommonProxy.NETWORK.sendToServer(new MaidSoundPackMessage(this.maid.getEntityId(), model.soundPack()));
-            }
+            this.selectModel.accept(model);
+        }
+    }
+
+    private static void selectMaidModel(EntityMaid maid, MaidModelEntry model) {
+        CommonProxy.NETWORK.sendToServer(new MaidSkinMessage(maid.getEntityId(), model.id()));
+        if (!model.soundPack()
+            .isEmpty() && MaidSoundPacks.exists(model.soundPack())) {
+            CommonProxy.NETWORK.sendToServer(new MaidSoundPackMessage(maid.getEntityId(), model.soundPack()));
         }
     }
 
     private void close() {
-        CommonProxy.NETWORK.sendToServer(new MaidToggleTabMessage(this.maid.getEntityId(), MaidGuiHandler.MAIN));
+        this.returnToParent.run();
     }
 
     @Override
@@ -360,14 +381,15 @@ public final class GuiMaidSkin extends GuiScreen {
             this.startX - 118,
             this.startY - 71,
             0xE0E0E0);
-        drawPreview(mouseX, mouseY);
+        String selected = this.selectedModel.get();
+        drawPreview(mouseX, mouseY, selected);
         MaidThumbnailCache.prepare(this.visibleModels, this.thumbnailPreview);
         for (int index = 0; index < this.visibleModels.size(); index++) {
             MaidModelEntry entry = this.visibleModels.get(index);
             int x = modelX(index);
             int y = modelY(index);
             if (entry.id()
-                .equals(this.maid.getSkinId())) {
+                .equals(selected)) {
                 drawHorizontalLine(x, x + 14, y, 0xFFDEBC62);
                 drawHorizontalLine(x, x + 14, y + 23, 0xFFDEBC62);
                 drawVerticalLine(x, y, y + 23, 0xFFDEBC62);
@@ -394,7 +416,7 @@ public final class GuiMaidSkin extends GuiScreen {
         drawTooltips(mouseX, mouseY);
     }
 
-    private void drawPreview(int mouseX, int mouseY) {
+    private void drawPreview(int mouseX, int mouseY, String selected) {
         int paneWidth = this.startX - 128;
         if (paneWidth <= 0) {
             return;
@@ -404,7 +426,7 @@ public final class GuiMaidSkin extends GuiScreen {
         try {
             GL11.glEnable(GL11.GL_SCISSOR_TEST);
             GL11.glScissor(0, 0, paneWidth * scale, this.mc.displayHeight);
-            MaidModelEntry entry = MaidModelPacks.get(this.maid.getSkinId());
+            MaidModelEntry entry = MaidModelPacks.get(selected);
             this.preview.setSkinId(entry.id());
             GuiInventory.func_147046_a(
                 paneWidth / 2,

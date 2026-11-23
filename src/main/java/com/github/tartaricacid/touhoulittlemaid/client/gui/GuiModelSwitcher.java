@@ -5,14 +5,17 @@ import net.minecraft.client.gui.GuiTextField;
 import net.minecraft.client.gui.inventory.GuiContainer;
 import net.minecraft.util.StatCollector;
 
+import com.github.tartaricacid.touhoulittlemaid.gui.GuiMaidSkin;
 import com.github.tartaricacid.touhoulittlemaid.gui.ModelSwitcherContainer;
 import com.github.tartaricacid.touhoulittlemaid.model.MaidSkins;
 import com.github.tartaricacid.touhoulittlemaid.network.ModelSwitcherMessage;
 import com.github.tartaricacid.touhoulittlemaid.proxy.CommonProxy;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityModelSwitcher;
 
+// PORT: upstream client/gui/block/ModelSwitcherModelGui.java — edit a preset draft through the shared model browser.
 public class GuiModelSwitcher extends GuiContainer {
 
+    private static final int BROWSE_MODELS = 7;
     private final TileEntityModelSwitcher tile;
     private GuiTextField model;
     private GuiTextField name;
@@ -30,10 +33,14 @@ public class GuiModelSwitcher extends GuiContainer {
     @SuppressWarnings("unchecked")
     public void initGui() {
         super.initGui();
+        String draftModel = this.model == null ? "" : this.model.getText();
+        String draftName = this.name == null ? "" : this.name.getText();
         model = new GuiTextField(fontRendererObj, guiLeft + 10, guiTop + 42, 240, 20);
         model.setMaxStringLength(128);
+        model.setText(draftModel);
         name = new GuiTextField(fontRendererObj, guiLeft + 10, guiTop + 86, 240, 20);
         name.setMaxStringLength(64);
+        name.setText(draftName);
         String[] keys = { "save", "capture", "delete", "apply", "previous", "next", "facing" };
         for (int i = 0; i < keys.length; i++) {
             buttonList.add(
@@ -45,7 +52,14 @@ public class GuiModelSwitcher extends GuiContainer {
                     20,
                     StatCollector.translateToLocal("gui.touhou_little_maid.switcher." + keys[i])));
         }
-        signature = "";
+        buttonList.add(
+            new GuiButton(
+                BROWSE_MODELS,
+                guiLeft + 166,
+                guiTop + 18,
+                84,
+                20,
+                StatCollector.translateToLocal("gui.touhou_little_maid.switcher.browse_models")));
         loadFields();
     }
 
@@ -74,6 +88,11 @@ public class GuiModelSwitcher extends GuiContainer {
     protected void actionPerformed(GuiButton button) {
         if (button.id == 6) {
             facing = (facing + 1) & 3;
+        } else if (button.id == BROWSE_MODELS) {
+            this.mc.displayGuiScreen(new GuiMaidSkin(this.tile.getWorldObj(), () -> this.model.getText(), entry -> {
+                this.model.setText(entry.id());
+                this.mc.displayGuiScreen(this);
+            }, () -> this.mc.displayGuiScreen(this)));
         } else {
             CommonProxy.NETWORK
                 .sendToServer(new ModelSwitcherMessage(button.id, model.getText(), name.getText(), facing));

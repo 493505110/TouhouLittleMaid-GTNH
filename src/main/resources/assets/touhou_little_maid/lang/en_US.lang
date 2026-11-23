@@ -412,6 +412,7 @@ gui.touhou_little_maid.switcher.previous=Previous
 gui.touhou_little_maid.switcher.next=Next
 gui.touhou_little_maid.switcher.facing=Facing
 gui.touhou_little_maid.switcher.model=Model ID
+gui.touhou_little_maid.switcher.browse_models=Choose Model
 gui.touhou_little_maid.switcher.name=Custom name
 tooltips.touhou_little_maid.shrine.usage=Insert maid film, then use with an empty hand to revive her
 tooltips.touhou_little_maid.shrine.health=Requires at least half health; leaves you at 0.25 HP

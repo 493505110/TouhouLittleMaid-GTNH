@@ -12,6 +12,7 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.MathHelper;
 import net.minecraft.util.ResourceLocation;
+import net.minecraft.world.World;
 
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
@@ -68,13 +69,13 @@ public final class GuiMaidModelDetails extends GuiScreen {
     private float yaw;
     private float pitch = DEFAULT_PITCH;
 
-    public GuiMaidModelDetails(GuiMaidSkin parent, EntityMaid maid, MaidModelEntry entry) {
+    public GuiMaidModelDetails(GuiMaidSkin parent, World world, MaidModelEntry entry) {
         this.parent = parent;
         this.entry = entry;
-        this.preview = new EntityMaid(maid.worldObj);
+        this.preview = new EntityMaid(world);
         this.preview.onGround = true;
         this.preview.setSkinId(entry.id());
-        this.stool = new EntityChair(maid.worldObj);
+        this.stool = new EntityChair(world);
         this.stool.setModelId(STOOL_MODEL);
         this.stool.setMountedHeight(
             ChairModelLoader.getInfo(STOOL_MODEL)
