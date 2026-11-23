@@ -12,6 +12,7 @@ import net.minecraft.entity.ai.EntityAILookIdle;
 import net.minecraft.entity.ai.EntityAISwimming;
 import net.minecraft.entity.ai.EntityAIWander;
 import net.minecraft.entity.ai.EntityAIWatchClosest;
+import net.minecraft.entity.effect.EntityLightningBolt;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.passive.EntityTameable;
 import net.minecraft.entity.player.EntityPlayer;
@@ -137,6 +138,7 @@ public class EntityMaid extends EntityTameable {
     private static final byte FLAG_SNOWBALL_OFF = 16;
     private static final byte FLAG_SNOWBALL_PICKUP = 32;
     private static final int SNOWBALL_FLAGS = FLAG_SNOWBALL_MAIN | FLAG_SNOWBALL_OFF | FLAG_SNOWBALL_PICKUP;
+    private static final byte FLAG_LIGHTNING = 64;
     private final ItemStack snowballForRender = new ItemStack(Items.snowball);
     private static final String TASK_NBT = "MaidTask";
     private static final String FLAGS_NBT = "MaidFlags";
@@ -144,6 +146,9 @@ public class EntityMaid extends EntityTameable {
     private static final String INVENTORY_NBT = "MaidInventory";
     private static final String EXPERIENCE_NBT = "MaidExperience";
     private static final String FAVORABILITY_NBT = "MaidFavorability";
+    private static final String FAVORABILITY_ATTRIBUTES_NBT = "MaidFavorabilityAttributes";
+    private static final String DEATH_FAVORABILITY_NBT = "MaidDeathFavorabilityCooldown";
+    private static final String LIGHTNING_NBT = "StruckByLightning";
     private static final String SCHEDULE_NBT = "MaidScheduleMode";
     private static final String CONFIG_NBT = "MaidSubConfig";
     private static final String SOUND_PACK_NBT = "MaidSoundPack";
@@ -189,7 +194,10 @@ public class EntityMaid extends EntityTameable {
     /** Upstream {@code FavorabilityManager} level thresholds. */
     private static final int FAVORABILITY_LEVEL_1 = 64;
     private static final int FAVORABILITY_LEVEL_2 = 192;
-    private static final int FAVORABILITY_LEVEL_3 = 384;
+    public static final int MAX_FAVORABILITY = 384;
+    private static final int DEATH_FAVORABILITY_COOLDOWN = 12000;
+    private static final int LIGHTNING_HEALTH_BONUS = 20;
+    private int deathFavorabilityCooldown;
 
     private final MaidInventory maidInventory = new MaidInventory(this);
     private final BaubleInventory baubleInventory = new BaubleInventory(this);
@@ -284,10 +292,66 @@ public class EntityMaid extends EntityTameable {
     }
 
     public void setFavorability(int favorability) {
-        int unlocked = this.baubleInventory.getUnlockedSlots();
-        this.dataWatcher.updateObject(DATA_FAVORABILITY, Math.max(0, favorability));
-        if (!this.worldObj.isRemote && this.baubleInventory.getUnlockedSlots() < unlocked) {
-            this.baubleInventory.dropLockedSlots();
+        int previousLevel = getFavorabilityLevel();
+        this.dataWatcher.updateObject(DATA_FAVORABILITY, MathHelper.clamp_int(favorability, 0, MAX_FAVORABILITY));
+        int level = getFavorabilityLevel();
+        if (!this.worldObj.isRemote && level != previousLevel) {
+            updateFavorabilityAttributes();
+            if (level < previousLevel && previousLevel >= 2) {
+                this.baubleInventory.dropLockedSlots();
+            }
+        }
+    }
+
+    /** PORT: upstream FavorabilityManager — base attributes follow the current level. */
+    private void updateFavorabilityAttributes() {
+        int level = getFavorabilityLevel();
+        int maxHealth = switch (level) {
+            case 1 -> 30;
+            case 2 -> 40;
+            case 3 -> 80;
+            default -> 20;
+        };
+        int attack = switch (level) {
+            case 1 -> 3;
+            case 2 -> 4;
+            case 3 -> 6;
+            default -> 2;
+        };
+        getEntityAttribute(SharedMonsterAttributes.maxHealth)
+            .setBaseValue(maxHealth + (isStruckByLightning() ? LIGHTNING_HEALTH_BONUS : 0));
+        getEntityAttribute(SharedMonsterAttributes.attackDamage).setBaseValue(attack);
+        if (getHealth() > getMaxHealth()) {
+            setHealth(getMaxHealth());
+        }
+    }
+
+    private void reduceFavorabilityOnDeath() {
+        if (this.deathFavorabilityCooldown > 0) {
+            return;
+        }
+        int floor = switch (getFavorabilityLevel()) {
+            case 1 -> FAVORABILITY_LEVEL_1;
+            case 2 -> FAVORABILITY_LEVEL_2;
+            case 3 -> MAX_FAVORABILITY;
+            default -> 0;
+        };
+        setFavorability(Math.max(floor, getFavorability() - 2));
+        this.deathFavorabilityCooldown = DEATH_FAVORABILITY_COOLDOWN;
+    }
+
+    public boolean isStruckByLightning() {
+        return hasFlag(FLAG_LIGHTNING);
+    }
+
+    /** PORT: upstream EntityMaid#thunderHit — keep the one-time bonus in 1.7.10's lightning callback. */
+    @Override
+    public void onStruckByLightning(EntityLightningBolt bolt) {
+        super.onStruckByLightning(bolt);
+        if (!this.worldObj.isRemote && isEntityAlive() && !isStruckByLightning()) {
+            var health = getEntityAttribute(SharedMonsterAttributes.maxHealth);
+            health.setBaseValue(health.getBaseValue() + LIGHTNING_HEALTH_BONUS);
+            setFlag(FLAG_LIGHTNING, true);
         }
     }
 
@@ -369,7 +433,7 @@ public class EntityMaid extends EntityTameable {
         if (favorability < FAVORABILITY_LEVEL_2) {
             return 1;
         }
-        return favorability < FAVORABILITY_LEVEL_3 ? 2 : 3;
+        return favorability < MAX_FAVORABILITY ? 2 : 3;
     }
 
     /** PORT: upstream {@code FavorabilityManager#getLevelPercent}. */
@@ -381,8 +445,8 @@ public class EntityMaid extends EntityTameable {
         if (favorability < FAVORABILITY_LEVEL_2) {
             return (favorability - FAVORABILITY_LEVEL_1) / (double) (FAVORABILITY_LEVEL_2 - FAVORABILITY_LEVEL_1);
         }
-        if (favorability < FAVORABILITY_LEVEL_3) {
-            return (favorability - FAVORABILITY_LEVEL_2) / (double) (FAVORABILITY_LEVEL_3 - FAVORABILITY_LEVEL_2);
+        if (favorability < MAX_FAVORABILITY) {
+            return (favorability - FAVORABILITY_LEVEL_2) / (double) (MAX_FAVORABILITY - FAVORABILITY_LEVEL_2);
         }
         return 0.0D;
     }
@@ -1225,6 +1289,9 @@ public class EntityMaid extends EntityTameable {
         tag.setBoolean(INVULNERABLE_NBT, this.maidInvulnerable);
         tag.setInteger(EXPERIENCE_NBT, getExperience());
         tag.setInteger(FAVORABILITY_NBT, getFavorability());
+        tag.setBoolean(FAVORABILITY_ATTRIBUTES_NBT, true);
+        tag.setInteger(DEATH_FAVORABILITY_NBT, this.deathFavorabilityCooldown);
+        tag.setBoolean(LIGHTNING_NBT, isStruckByLightning());
         tag.setInteger("GomokuWinCount", gomokuWinCount);
         tag.setString(SCHEDULE_NBT, getSchedule().name());
         tag.setInteger(CONFIG_NBT, getSubConfig());
@@ -1279,7 +1346,18 @@ public class EntityMaid extends EntityTameable {
         }
         this.maidInvulnerable = tag.getBoolean(INVULNERABLE_NBT);
         this.dataWatcher.updateObject(DATA_EXPERIENCE, Math.max(0, tag.getInteger(EXPERIENCE_NBT)));
-        this.dataWatcher.updateObject(DATA_FAVORABILITY, Math.max(0, tag.getInteger(FAVORABILITY_NBT)));
+        this.dataWatcher.updateObject(
+            DATA_FAVORABILITY,
+            MathHelper.clamp_int(tag.getInteger(FAVORABILITY_NBT), 0, MAX_FAVORABILITY));
+        setFlag(FLAG_LIGHTNING, tag.getBoolean(LIGHTNING_NBT));
+        this.deathFavorabilityCooldown = MathHelper
+            .clamp_int(tag.getInteger(DEATH_FAVORABILITY_NBT), 0, DEATH_FAVORABILITY_COOLDOWN);
+        if (this.worldObj.isRemote || !tag.getBoolean(FAVORABILITY_ATTRIBUTES_NBT)) {
+            updateFavorabilityAttributes();
+            if (!tag.hasKey("HealF", 99) && !tag.hasKey("Health", 99)) {
+                setHealth(getMaxHealth());
+            }
+        }
         gomokuWinCount = Math.max(0, tag.getInteger("GomokuWinCount"));
         String schedule = tag.getString(SCHEDULE_NBT);
         if (!schedule.isEmpty()) {
@@ -1325,6 +1403,7 @@ public class EntityMaid extends EntityTameable {
             if (MaidBaubleHelper.preventDeath(this, source)) {
                 return;
             }
+            reduceFavorabilityOnDeath();
             String ownerId = func_152113_b();
             if (isTamed() && ownerId != null && !ownerId.isEmpty()) {
                 // PORT: upstream collects the maid inventory, backpack and film
@@ -1474,6 +1553,9 @@ public class EntityMaid extends EntityTameable {
             --this.playerHurtSoundCooldown;
         }
         if (!this.worldObj.isRemote) {
+            if (this.deathFavorabilityCooldown > 0) {
+                --this.deathFavorabilityCooldown;
+            }
             if (!(this.ridingEntity instanceof EntitySit)) {
                 resetGameStatue();
             }

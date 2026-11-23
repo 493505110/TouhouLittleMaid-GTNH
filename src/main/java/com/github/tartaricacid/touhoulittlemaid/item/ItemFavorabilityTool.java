@@ -27,8 +27,6 @@ public class ItemFavorabilityTool extends Item {
         return EnumRarity.epic;
     }
 
-    private static final int FAVORABILITY_MAX = 384;
-
     private final String type;
 
     public ItemFavorabilityTool(String type) {
@@ -61,7 +59,7 @@ public class ItemFavorabilityTool extends Item {
         } else if ("reduce".equals(this.type)) {
             maid.setFavorability(favorability - point);
         } else if ("full".equals(this.type)) {
-            maid.setFavorability(FAVORABILITY_MAX);
+            maid.setFavorability(EntityMaid.MAX_FAVORABILITY);
         } else {
             return false;
         }

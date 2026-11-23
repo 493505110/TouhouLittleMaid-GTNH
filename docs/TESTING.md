@@ -359,3 +359,11 @@ Backhand 1.8.18；独立服务端使用现有 Java 8 开发启动配置且不安
 - 精简 Java 25 客户端和集成服通过真实世界 tick 验证拾雪状态和雪球实体同步、主副手选择、
   命中无伤害与惊慌、切换任务清理临时雪球、双手占用时不启动，以及临时状态不写入 NBT。
 - 本地冒烟脚本和结果见 `_work/snowball-smoke/verified.log` 所在目录。该实例关闭 Angelica。
+
+## 19. 好感度等级属性
+
+- Java 25 精简实例覆盖四级上限、基础攻击、降级血量截断、雷击一次性加成，以及旧 NBT 迁移。
+  客户端收到服务端的二级女仆 40 点生命上限。
+- 二级女仆可命中距离四格的可见敌人。死亡扣分保留等级下限，复活胶片保存扣分和冷却。
+- 回归饰品页槽位、绀珠之药和墓碑。日志 `_work/bauble-smoke/favorability.log`
+  包含 `FAVORABILITY_SMOKE_PASS` 与 `BAUBLE_SMOKE_PASS ALL CHECKS`。

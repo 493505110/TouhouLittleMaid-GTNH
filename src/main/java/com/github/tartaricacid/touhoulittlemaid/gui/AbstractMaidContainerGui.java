@@ -450,6 +450,9 @@ public abstract class AbstractMaidContainerGui extends GuiContainer {
     private List<String> maidInfoTooltip() {
         List<String> list = new ArrayList<>();
         String title = "§6§n" + StatCollector.translateToLocal("tooltips.touhou_little_maid.info.title");
+        if (this.maid.isStruckByLightning()) {
+            title += "§r §4❀";
+        }
         if (this.status != null && this.status.isInvulnerable()) {
             title += "§r §9✟";
         }

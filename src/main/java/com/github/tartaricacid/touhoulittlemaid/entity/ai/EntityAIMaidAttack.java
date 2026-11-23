@@ -19,7 +19,6 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 public class EntityAIMaidAttack extends EntityAIBase {
 
     private static final double SEARCH_RADIUS = 8.0D;
-    private static final double ATTACK_REACH_SQ = 4.0D;
     private static final double MAX_CHASE_DISTANCE_SQ = 24.0D * 24.0D;
     private static final int REPATH_INTERVAL = 10;
 
@@ -113,7 +112,7 @@ public class EntityAIMaidAttack extends EntityAIBase {
     }
 
     private boolean isWithinReach(EntityLivingBase candidate) {
-        return this.maid.getDistanceSqToEntity(candidate) <= ATTACK_REACH_SQ && this.maid.getEntitySenses()
+        return this.maid.getDistanceSqToEntity(candidate) <= attackReachSquared() && this.maid.getEntitySenses()
             .canSee(candidate);
     }
 
@@ -142,7 +141,18 @@ public class EntityAIMaidAttack extends EntityAIBase {
         // PathNavigate also returns partial paths. The last step has to bring
         // the maid within striking distance, including the vertical distance.
         Vec3 end = path.getVectorFromIndex(this.maid, path.getCurrentPathLength() - 1);
-        return candidate.getDistanceSq(end.xCoord, end.yCoord, end.zCoord) <= ATTACK_REACH_SQ;
+        return candidate.getDistanceSq(end.xCoord, end.yCoord, end.zCoord) <= attackReachSquared();
+    }
+
+    private double attackReachSquared() {
+        // PORT: upstream EntityMaid#getMeleeAttackRangeSqr. Keep the 1.7.10 base reach of 2.
+        double reach = switch (this.maid.getFavorabilityLevel()) {
+            case 1 -> 3.0D;
+            case 2 -> 5.0D;
+            case 3 -> 7.0D;
+            default -> 2.0D;
+        };
+        return reach * reach;
     }
 
     private boolean findTarget() {
@@ -150,6 +160,7 @@ public class EntityAIMaidAttack extends EntityAIBase {
             EntityLivingBase.class,
             this.maid.boundingBox.expand(SEARCH_RADIUS, 4.0D, SEARCH_RADIUS));
         double bestDistanceSq = SEARCH_RADIUS * SEARCH_RADIUS;
+        double reachSq = attackReachSquared();
         for (EntityLivingBase candidate : candidates) {
             double distanceSq = this.maid.getDistanceSqToEntity(candidate);
             if (distanceSq > bestDistanceSq || !isValidTarget(candidate)
@@ -158,7 +169,7 @@ public class EntityAIMaidAttack extends EntityAIBase {
                 continue;
             }
             PathEntity path = null;
-            if (distanceSq > ATTACK_REACH_SQ) {
+            if (distanceSq > reachSq) {
                 path = findPathTo(candidate);
                 if (path == null) {
                     continue;
