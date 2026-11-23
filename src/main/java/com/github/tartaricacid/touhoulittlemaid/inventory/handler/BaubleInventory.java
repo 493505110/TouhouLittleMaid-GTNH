@@ -1,0 +1,112 @@
+package com.github.tartaricacid.touhoulittlemaid.inventory.handler;
+
+import net.minecraft.entity.item.EntityItem;
+import net.minecraft.inventory.InventoryBasic;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
+
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
+import com.github.tartaricacid.touhoulittlemaid.item.ItemMaidBauble;
+import com.github.tartaricacid.touhoulittlemaid.item.ItemWirelessIO;
+
+/** PORT: upstream inventory/handler/BaubleItemHandler — 1.7.10 uses IInventory and nullable stacks. */
+public final class BaubleInventory extends InventoryBasic {
+
+    public static final String NBT_KEY = "MaidBaubleInventory";
+    public static final int SIZE = 30;
+
+    private final EntityMaid maid;
+
+    public BaubleInventory(EntityMaid maid) {
+        super("gui.touhou_little_maid.bauble_button.open.desc", false, SIZE);
+        this.maid = maid;
+    }
+
+    public int getUnlockedSlots() {
+        return Math.max(1, this.maid.getFavorabilityLevel()) * 10;
+    }
+
+    @Override
+    public int getInventoryStackLimit() {
+        return 1;
+    }
+
+    @Override
+    public boolean isItemValidForSlot(int slot, ItemStack stack) {
+        return slot >= 0 && slot < SIZE
+            && stack != null
+            && (stack.getItem() instanceof ItemMaidBauble || ItemWirelessIO.isWirelessIO(stack));
+    }
+
+    public int findEquipped(Item item) {
+        for (int slot = 0; item != null && slot < getUnlockedSlots(); slot++) {
+            ItemStack stack = getStackInSlot(slot);
+            if (stack != null && stack.stackSize > 0 && stack.getItem() == item) {
+                return slot;
+            }
+        }
+        return -1;
+    }
+
+    public void dropLockedSlots() {
+        for (int slot = getUnlockedSlots(); slot < SIZE; slot++) {
+            ItemStack stack = getStackInSlotOnClosing(slot);
+            if (stack == null) {
+                continue;
+            }
+            EntityItem drop = new EntityItem(this.maid.worldObj, this.maid.posX, this.maid.posY, this.maid.posZ, stack);
+            drop.delayBeforeCanPickup = 10;
+            if (!this.maid.worldObj.spawnEntityInWorld(drop)) {
+                setInventorySlotContents(slot, stack);
+            }
+        }
+    }
+
+    public void writeToNBT(NBTTagCompound tag) {
+        NBTTagList list = new NBTTagList();
+        for (int slot = 0; slot < SIZE; slot++) {
+            ItemStack stack = getStackInSlot(slot);
+            if (stack != null && stack.stackSize > 0) {
+                NBTTagCompound item = new NBTTagCompound();
+                item.setByte("Slot", (byte) slot);
+                stack.writeToNBT(item);
+                list.appendTag(item);
+            }
+        }
+        tag.setTag(NBT_KEY, list);
+    }
+
+    public void readFromNBT(NBTTagCompound tag) {
+        for (int slot = 0; slot < SIZE; slot++) {
+            setInventorySlotContents(slot, null);
+        }
+        NBTTagList list = tag.getTagList(NBT_KEY, 10);
+        for (int i = 0; i < list.tagCount(); i++) {
+            NBTTagCompound item = list.getCompoundTagAt(i);
+            int slot = item.getByte("Slot") & 255;
+            ItemStack stack = ItemStack.loadItemStackFromNBT(item);
+            if (slot < SIZE && stack != null && stack.stackSize > 0) {
+                setInventorySlotContents(slot, stack);
+            }
+        }
+        if (!this.maid.worldObj.isRemote && !tag.hasKey(NBT_KEY)) {
+            migrateBackpack();
+        }
+    }
+
+    private void migrateBackpack() {
+        MaidInventory backpack = this.maid.getMaidInventory();
+        int nextSlot = 0;
+        for (int slot = MaidInventory.EQUIPMENT_SLOTS; slot < backpack.getAvailableMaxIndex()
+            && nextSlot < getUnlockedSlots(); slot++) {
+            ItemStack stack = backpack.getStackInSlot(slot);
+            // Preserve the first active copy of each accessory. Spares stay in storage.
+            if (isItemValidForSlot(nextSlot, stack) && stack.stackSize > 0 && findEquipped(stack.getItem()) < 0) {
+                setInventorySlotContents(nextSlot++, backpack.decrStackSize(slot, 1));
+            }
+        }
+    }
+}

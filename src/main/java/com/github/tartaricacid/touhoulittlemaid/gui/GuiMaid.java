@@ -2,7 +2,6 @@ package com.github.tartaricacid.touhoulittlemaid.gui;
 
 import java.util.Collections;
 
-import net.minecraft.client.Minecraft;
 import net.minecraft.entity.player.InventoryPlayer;
 import net.minecraft.inventory.Slot;
 import net.minecraft.util.ResourceLocation;
@@ -36,6 +35,9 @@ public class GuiMaid extends AbstractMaidContainerGui {
     private static final ResourceLocation BAUBLE_BUTTON = new ResourceLocation(
         TouhouLittleMaid.MOD_ID,
         "textures/gui/bauble_button.png");
+    private static final ResourceLocation BAUBLE_BG = new ResourceLocation(
+        TouhouLittleMaid.MOD_ID,
+        "textures/gui/maid_gui_bauble.png");
     private static final ResourceLocation[] ARMOR_ICONS = {
         new ResourceLocation("textures/items/empty_armor_slot_helmet.png"),
         new ResourceLocation("textures/items/empty_armor_slot_chestplate.png"),
@@ -57,14 +59,22 @@ public class GuiMaid extends AbstractMaidContainerGui {
         super(new MaidBackpackContainer(playerInventory, maid, backpack), maid);
     }
 
+    public GuiMaid(InventoryPlayer playerInventory, EntityMaid maid, int unlockedSlots) {
+        super(new MaidBaubleContainer(playerInventory, maid, unlockedSlots), maid);
+    }
+
     @Override
     protected int getTabIndex() {
+        if (this.inventorySlots instanceof MaidBaubleContainer) {
+            return MaidGuiHandler.BAUBLE;
+        }
         return this.inventorySlots instanceof MaidBackpackContainer ? MaidGuiHandler.BACKPACK : MaidGuiHandler.MAIN;
     }
 
     @Override
     protected void initAdditionWidgets() {
-        // PORT: upstream client/gui/widget/button/BaubleButton — visual placeholder until accessory slots exist.
+        // PORT: upstream client/gui/widget/button/BaubleButton.
+        boolean open = getTabIndex() == MaidGuiHandler.BAUBLE;
         TextureButton bauble = new TextureButton(
             id(),
             this.guiLeft + 85,
@@ -72,24 +82,23 @@ public class GuiMaid extends AbstractMaidContainerGui {
             54,
             63,
             0,
-            0,
+            open ? 63 : 0,
             0,
             BAUBLE_BUTTON,
-            null) {
-
-            @Override
-            public boolean mousePressed(Minecraft minecraft, int mouseX, int mouseY) {
-                return false;
-            }
-        };
+            () -> sendTab(open ? MaidGuiHandler.MAIN : MaidGuiHandler.BAUBLE));
         bauble.tooltip(
-            Collections
-                .singletonList(StatCollector.translateToLocal("gui.touhou_little_maid.bauble_button.placeholder")));
+            Collections.singletonList(
+                StatCollector
+                    .translateToLocal("gui.touhou_little_maid.bauble_button." + (open ? "close" : "open") + ".desc")));
         addWidget(bauble);
     }
 
     @Override
     protected void renderAdditionBackground(float partialTicks, int mouseX, int mouseY) {
+        if (inventorySlots instanceof MaidBaubleContainer bauble) {
+            renderBaubleBackground(bauble.getUnlockedSlots());
+            return;
+        }
         this.mc.getTextureManager()
             .bindTexture(BACKPACK);
         GL11.glColor4f(1, 1, 1, 1);
@@ -102,6 +111,44 @@ public class GuiMaid extends AbstractMaidContainerGui {
             drawLockedRegion(58, 18, 62);
             drawLockedRegion(81, 36, 92);
             drawLockedRegion(122, 36, 133);
+        }
+    }
+
+    /** PORT: upstream client/gui/entity/maid/backpack/BaubleContainerScreen. */
+    private void renderBaubleBackground(int unlockedSlots) {
+        bindBaubleBackground();
+        drawTexturedModalRect(this.guiLeft + 85, this.guiTop + 36, 0, 0, 165, 128);
+        for (int level = unlockedSlots / 10 + 1; level <= 3; level++) {
+            int y = 81 + (level - 2) * 36;
+            drawRect(this.guiLeft + 152, this.guiTop + y, this.guiLeft + 240, this.guiTop + y + 34, 0xAA222222);
+            bindBaubleBackground();
+            drawTexturedModalRect(this.guiLeft + 190, this.guiTop + y + 10, 165, 0, 11, 11);
+        }
+    }
+
+    private void bindBaubleBackground() {
+        this.mc.getTextureManager()
+            .bindTexture(BAUBLE_BG);
+        GL11.glColor4f(1, 1, 1, 1);
+    }
+
+    @Override
+    public void drawScreen(int mouseX, int mouseY, float partialTicks) {
+        super.drawScreen(mouseX, mouseY, partialTicks);
+        int x = mouseX - this.guiLeft;
+        int y = mouseY - this.guiTop;
+        if (inventorySlots instanceof MaidBaubleContainer bauble && x >= 152 && x < 240 && y >= 81 && y < 151) {
+            int level = 2 + (y - 81) / 36;
+            if (bauble.getUnlockedSlots() < level * 10 && (y - 81) % 36 < 34) {
+                drawHoveringText(
+                    Collections.singletonList(
+                        StatCollector.translateToLocalFormatted(
+                            "gui.touhou_little_maid.bauble_button.need_favorability_level",
+                            level)),
+                    mouseX,
+                    mouseY,
+                    this.fontRendererObj);
+            }
         }
     }
 

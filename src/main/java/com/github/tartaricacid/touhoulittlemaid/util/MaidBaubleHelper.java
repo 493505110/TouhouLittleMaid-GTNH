@@ -3,18 +3,17 @@ package com.github.tartaricacid.touhoulittlemaid.util;
 import java.util.List;
 
 import net.minecraft.entity.item.EntityItem;
-import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.DamageSource;
+import net.minecraft.world.WorldServer;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
-import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
+import com.github.tartaricacid.touhoulittlemaid.inventory.handler.BaubleInventory;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 
 /**
  * PORT: upstream {@code item/bauble/*Bauble.java} and {@code BaubleManager}.
- * Upstream runs the bauble hooks from the accessory slots; the 1.7.10 port
- * scans the maid backpack instead.
+ * Applies the effects of equipped maid accessories.
  */
 public final class MaidBaubleHelper {
 
@@ -27,7 +26,7 @@ public final class MaidBaubleHelper {
      * Called before damage is applied. Returns {@code true} when a bauble
      * cancelled the hit (damage is not applied).
      */
-    public static boolean onInjured(EntityMaid maid, DamageSource source, float amount) {
+    public static boolean onInjured(EntityMaid maid, DamageSource source) {
         if (maid.isEntityInvulnerable()) {
             return false;
         }
@@ -36,28 +35,45 @@ public final class MaidBaubleHelper {
             damageBauble(maid, slot);
             return true;
         }
-        int nimble = find(maid, ModItems.NIMBLE_FABRIC);
+        int nimble = maid.getBaubleInventory()
+            .findEquipped(ModItems.NIMBLE_FABRIC);
         if (nimble >= 0 && source.isProjectile()) {
             damageBauble(maid, nimble);
             teleportRandomly(maid);
             return true;
         }
-        int extraLife = find(maid, ModItems.ULTRAMARINE_ORB_ELIXIR);
-        if (extraLife >= 0 && amount >= maid.getHealth() && !source.isDamageAbsolute()) {
-            damageBauble(maid, extraLife);
-            maid.setHealth(maid.getMaxHealth());
-            maid.worldObj.spawnParticle("heart", maid.posX, maid.posY + 1.0D, maid.posZ, 0, 0, 0);
-            maid.worldObj.playSoundEffect(maid.posX, maid.posY, maid.posZ, "random.glass", 1.0F, 1.0F);
-            return true;
-        }
         return false;
+    }
+
+    public static boolean canPreventDeath(EntityMaid maid, DamageSource source) {
+        return source != null && !source.canHarmInCreative()
+            && maid.getBaubleInventory()
+                .findEquipped(ModItems.ULTRAMARINE_ORB_ELIXIR) >= 0;
+    }
+
+    /** PORT: upstream item/bauble/ExtraLifeBauble — trigger after armor and potion reductions. */
+    public static boolean preventDeath(EntityMaid maid, DamageSource source) {
+        if (!canPreventDeath(maid, source)) {
+            return false;
+        }
+        damageBauble(
+            maid,
+            maid.getBaubleInventory()
+                .findEquipped(ModItems.ULTRAMARINE_ORB_ELIXIR));
+        maid.setHealth(maid.getMaxHealth());
+        if (maid.worldObj instanceof WorldServer server) {
+            server.func_147487_a("heart", maid.posX, maid.posY + 1.0D, maid.posZ, 5, 0.3D, 0.4D, 0.3D, 0.0D);
+        }
+        maid.worldObj.playSoundEffect(maid.posX, maid.posY, maid.posZ, "dig.glass", 1.0F, 1.0F);
+        return true;
     }
 
     public static void tick(EntityMaid maid) {
         if (maid.ticksExisted % MAGNET_INTERVAL != 0 || !maid.isPickupEnabled()) {
             return;
         }
-        if (find(maid, ModItems.ITEM_MAGNET_BAUBLE) < 0) {
+        if (maid.getBaubleInventory()
+            .findEquipped(ModItems.ITEM_MAGNET_BAUBLE) < 0) {
             return;
         }
         List<EntityItem> items = maid.worldObj
@@ -68,57 +84,43 @@ public final class MaidBaubleHelper {
     }
 
     public static boolean isMuted(EntityMaid maid) {
-        return find(maid, ModItems.MUTE_BAUBLE) >= 0;
+        return maid.getBaubleInventory()
+            .findEquipped(ModItems.MUTE_BAUBLE) >= 0;
     }
 
     private static int findProtectSlot(EntityMaid maid, DamageSource source) {
+        BaubleInventory inventory = maid.getBaubleInventory();
         if (source.isExplosion()) {
-            return find(maid, ModItems.EXPLOSION_PROTECT_BAUBLE);
+            return inventory.findEquipped(ModItems.EXPLOSION_PROTECT_BAUBLE);
         }
         if (source.isFireDamage()) {
-            return find(maid, ModItems.FIRE_PROTECT_BAUBLE);
+            return inventory.findEquipped(ModItems.FIRE_PROTECT_BAUBLE);
         }
         if (source.isProjectile()) {
-            return find(maid, ModItems.PROJECTILE_PROTECT_BAUBLE);
+            return inventory.findEquipped(ModItems.PROJECTILE_PROTECT_BAUBLE);
         }
         if (source.isMagicDamage()) {
-            return find(maid, ModItems.MAGIC_PROTECT_BAUBLE);
+            return inventory.findEquipped(ModItems.MAGIC_PROTECT_BAUBLE);
         }
         if (source == DamageSource.fall) {
-            return find(maid, ModItems.FALL_PROTECT_BAUBLE);
+            return inventory.findEquipped(ModItems.FALL_PROTECT_BAUBLE);
         }
         if (source == DamageSource.drown) {
-            return find(maid, ModItems.DROWN_PROTECT_BAUBLE);
-        }
-        return -1;
-    }
-
-    private static int find(EntityMaid maid, Item item) {
-        if (item == null) {
-            return -1;
-        }
-        MaidInventory inventory = maid.getMaidInventory();
-        int maxIndex = Math.min(inventory.getAvailableMaxIndex(), MaidInventory.SIZE);
-        for (int slot = MaidInventory.EQUIPMENT_SLOTS; slot < maxIndex; slot++) {
-            ItemStack stack = inventory.getStackInSlot(slot);
-            if (stack != null && stack.getItem() == item) {
-                return slot;
-            }
+            return inventory.findEquipped(ModItems.DROWN_PROTECT_BAUBLE);
         }
         return -1;
     }
 
     private static void damageBauble(EntityMaid maid, int slot) {
-        MaidInventory inventory = maid.getMaidInventory();
+        BaubleInventory inventory = maid.getBaubleInventory();
         ItemStack stack = inventory.getStackInSlot(slot);
         if (stack == null) {
             return;
         }
-        if (stack.getItem() instanceof com.github.tartaricacid.touhoulittlemaid.item.ItemMaidBauble
-            && ((com.github.tartaricacid.touhoulittlemaid.item.ItemMaidBauble) stack.getItem()).isDamageable()) {
-            stack.damageItem(1, maid);
-        }
-        if (stack.stackSize <= 0 || stack.getItemDamage() > stack.getMaxDamage()) {
+        stack.attemptDamageItem(1, maid.getRNG());
+        // Modern ItemStack breaks at max damage; 1.7.10 only breaks past it.
+        if (stack.getItemDamage() >= stack.getMaxDamage()) {
+            maid.renderBrokenItemStack(stack);
             inventory.setInventorySlotContents(slot, null);
         }
     }

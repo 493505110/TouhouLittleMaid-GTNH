@@ -11,6 +11,7 @@ import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.inventory.handler.BaubleInventory;
 
 /**
  * PORT: upstream {@code item/ItemFilm.java}. A film stores a stripped-down
@@ -52,6 +53,7 @@ public class ItemFilm extends AbstractStoreMaidItem {
         // The inventory is stored separately (tombstone or death drops); keeping
         // it in the film would duplicate the maid's items on rebirth.
         data.removeTag("MaidInventory");
+        data.removeTag(BaubleInventory.NBT_KEY);
         data.removeTag("MaidExperience");
         data.removeTag("MaidBackpack");
         data.removeTag("ActiveEffects");

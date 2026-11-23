@@ -668,7 +668,11 @@ public abstract class AbstractMaidContainerGui extends GuiContainer {
         this.mc.getTextureManager()
             .bindTexture(SLOT_BG);
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-        for (int i = firstMaidSlot; i < this.inventorySlots.inventorySlots.size(); i++) {
+        int slotEnd = this.inventorySlots.inventorySlots.size();
+        if (this.inventorySlots instanceof MaidBaubleContainer bauble) {
+            slotEnd -= bauble.getUnlockedSlots();
+        }
+        for (int i = firstMaidSlot; i < slotEnd; i++) {
             Slot slot = (Slot) this.inventorySlots.inventorySlots.get(i);
             drawTexturedModalRect(
                 this.guiLeft + slot.xDisplayPosition - 1,

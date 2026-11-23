@@ -12,9 +12,7 @@ import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 
 /**
  * PORT: upstream {@code ItemDamageableBauble} / {@code ItemNormalBauble}.
- * Upstream baubles live in the Curios/Baubles accessory slots; 1.7.10 has no
- * accessory API in this project yet, so a bauble is active while it sits
- * anywhere in the maid backpack.
+ * Equipped through the maid's dedicated inventory.
  */
 public class ItemMaidBauble extends Item {
 

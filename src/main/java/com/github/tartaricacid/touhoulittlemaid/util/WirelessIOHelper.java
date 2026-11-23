@@ -1,6 +1,7 @@
 package com.github.tartaricacid.touhoulittlemaid.util;
 
 import net.minecraft.block.BlockChest;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.inventory.InventoryLargeChest;
 import net.minecraft.item.ItemStack;
@@ -9,13 +10,13 @@ import net.minecraft.tileentity.TileEntityChest;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
+import com.github.tartaricacid.touhoulittlemaid.gui.AbstractMaidContainer;
+import com.github.tartaricacid.touhoulittlemaid.inventory.handler.BaubleInventory;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemWirelessIO;
 
 /**
  * PORT: upstream {@code item/bauble/WirelessIOBauble.java}. Upstream runs the
- * transfer from a maid bauble slot; the 1.7.10 port has no accessory system,
- * so a wireless IO anywhere in the maid backpack is used instead and the
- * transfer is triggered from {@link EntityMaid#onUpdate}.
+ * transfer from each equipped maid accessory. Containers use IInventory on 1.7.10.
  */
 public final class WirelessIOHelper {
 
@@ -28,10 +29,22 @@ public final class WirelessIOHelper {
         if (maid.worldObj.isRemote || maid.ticksExisted % INTERVAL != 0) {
             return;
         }
-        ItemStack wirelessIO = findWirelessIO(maid);
-        if (wirelessIO == null) {
-            return;
+        for (Object entry : maid.worldObj.playerEntities) {
+            EntityPlayer player = (EntityPlayer) entry;
+            if (player.openContainer instanceof AbstractMaidContainer container && container.getMaid() == maid) {
+                return;
+            }
         }
+        BaubleInventory inventory = maid.getBaubleInventory();
+        for (int slot = 0; slot < inventory.getUnlockedSlots(); slot++) {
+            ItemStack stack = inventory.getStackInSlot(slot);
+            if (ItemWirelessIO.isWirelessIO(stack)) {
+                transfer(maid, stack);
+            }
+        }
+    }
+
+    private static void transfer(EntityMaid maid, ItemStack wirelessIO) {
         int[] pos = ItemWirelessIO.getBindingPos(wirelessIO);
         if (pos == null || !maid.worldObj.blockExists(pos[0], pos[1], pos[2])
             || (wirelessIO.hasTagCompound() && wirelessIO.getTagCompound()
@@ -82,17 +95,6 @@ public final class WirelessIOHelper {
         } else {
             chestToMaid(chest, maid, blacklist, filter, wirelessIO, side);
         }
-    }
-
-    private static ItemStack findWirelessIO(EntityMaid maid) {
-        MaidInventory inventory = maid.getMaidInventory();
-        for (int slot = MaidInventory.EQUIPMENT_SLOTS; slot < inventory.getAvailableMaxIndex(); slot++) {
-            ItemStack stack = inventory.getStackInSlot(slot);
-            if (ItemWirelessIO.isWirelessIO(stack)) {
-                return stack;
-            }
-        }
-        return null;
     }
 
     private static void maidToChest(EntityMaid maid, IInventory chest, boolean blacklist, ItemStack[] filter,

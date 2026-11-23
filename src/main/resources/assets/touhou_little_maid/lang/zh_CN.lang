@@ -9,7 +9,9 @@ gui.touhou_little_maid.task_config.title=任务配置
 gui.touhou_little_maid.maid_config.title=女仆配置
 gui.touhou_little_maid.button.close=关闭
 gui.touhou_little_maid.backpack.title=背包
-gui.touhou_little_maid.bauble_button.placeholder=饰品（暂未开放）
+gui.touhou_little_maid.bauble_button.open.desc=打开女仆饰品栏
+gui.touhou_little_maid.bauble_button.close.desc=关闭女仆饰品栏
+gui.touhou_little_maid.bauble_button.need_favorability_level=需要 %d 级好感度来解锁
 gui.touhou_little_maid.skin.title=皮肤
 gui.touhou_little_maid.info.title=女仆信息
 gui.touhou_little_maid.sound.title=音效包
@@ -272,7 +274,7 @@ message.touhou_little_maid.photo.have_no_nbt_data=这该死的照片没有NBT数
 
 item.touhou_little_maid.wireless_io.name=§6隙间
 container.touhou_little_maid.wireless_io=隙间
-tooltips.touhou_little_maid.wireless_io.usage.1=背包中带有隙间的女仆能够存入/取出箱子里面物品
+tooltips.touhou_little_maid.wireless_io.usage.1=将隙间装备在女仆饰品栏，即可在女仆背包与箱子之间传送物品。
 tooltips.touhou_little_maid.wireless_io.usage.2=右击箱子绑定坐标，而后右击空气打开GUI
 tooltips.touhou_little_maid.wireless_io.io_mode.input=女仆→箱子
 tooltips.touhou_little_maid.wireless_io.io_mode.output=箱子→女仆
@@ -329,7 +331,7 @@ item.touhou_little_maid.drown_protect_bauble.name=§6溺水保护饰品
 item.touhou_little_maid.nimble_fabric.name=§6闪避布
 item.touhou_little_maid.item_magnet_bauble.name=§6物品磁铁
 item.touhou_little_maid.mute_bauble.name=§6禁言饰品
-tooltips.touhou_little_maid.bauble.desc=放在女仆背包中即可生效
+tooltips.touhou_little_maid.bauble.desc=装备在女仆饰品栏中生效
 
 item.touhou_little_maid.fairy_spawn_egg.name=女仆妖精刷怪蛋
 
@@ -642,7 +644,7 @@ patchouli.touhou_little_maid.book.entries.maid.maid_base.pages.1.text=$(li)Shift
 patchouli.touhou_little_maid.book.entries.maid.maid_base.pages.2.text=$(li)当玩家手持玻璃瓶右击女仆时，女仆先前拾取的经验会转换成附魔之瓶。$(li)女仆能够装备并渲染头颅。$(li)用空白的命名牌右击女仆，能够直接命名。$(li)当女仆手持动物的吸引物时，能够吸引周围的动物。
 patchouli.touhou_little_maid.book.entries.maid.maid_base.pages.3.text=$(li)使用鞍右击女仆将其抱在怀里。$(li)苦力怕会躲避女仆。
 patchouli.touhou_little_maid.book.entries.maid.maid_bauble.name=女仆饰品
-patchouli.touhou_little_maid.book.entries.maid.maid_bauble.pages.0.text=本模组添加了数个饰品，当女仆在特定情况下时会触发这些饰品来保护她。$(li)绀珠之药：能够避免6次女仆的死亡。
+patchouli.touhou_little_maid.book.entries.maid.maid_bauble.pages.0.text=将饰品装备在女仆饰品栏中，即可激活对应效果。$(li)绀珠之药：能够避免6次女仆的死亡。
 patchouli.touhou_little_maid.book.entries.maid.maid_bauble.pages.1.text=$(li)保护饰品：当女仆受到对应伤害时，能够触发对应的保护。$(li)闪避布：当女仆被弹射物攻击时，行为将会和末影人一致。
 patchouli.touhou_little_maid.book.entries.maid.maid_config.name=女仆配置
 patchouli.touhou_little_maid.book.entries.maid.maid_config.pages.0.text=本模组为女仆添加了大量的配置文件，你可以设定女仆的某些属性，也可以设置玩家可驯服的最大女仆数量。

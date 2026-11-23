@@ -9,7 +9,9 @@ gui.touhou_little_maid.task_config.title=Task Configuration
 gui.touhou_little_maid.maid_config.title=Maid Configuration
 gui.touhou_little_maid.button.close=Close
 gui.touhou_little_maid.backpack.title=Backpack
-gui.touhou_little_maid.bauble_button.placeholder=Accessories (Coming soon)
+gui.touhou_little_maid.bauble_button.open.desc=Open Maid Bauble Inventory
+gui.touhou_little_maid.bauble_button.close.desc=Close Maid Bauble Inventory
+gui.touhou_little_maid.bauble_button.need_favorability_level=Need favorability level %d to unlock
 gui.touhou_little_maid.skin.title=Skin
 gui.touhou_little_maid.info.title=Maid Info
 gui.touhou_little_maid.sound.title=Sound Pack
@@ -272,7 +274,7 @@ message.touhou_little_maid.photo.have_no_nbt_data=This damnable photo doesn't ha
 
 item.touhou_little_maid.wireless_io.name=§6Gap
 container.touhou_little_maid.wireless_io=Gap
-tooltips.touhou_little_maid.wireless_io.usage.1=A maid carrying this Gap in her backpack can take/store items from a chest.
+tooltips.touhou_little_maid.wireless_io.usage.1=Equip the Gap in a maid's bauble slot to transfer items between her inventory and a chest.
 tooltips.touhou_little_maid.wireless_io.usage.2=Right-click a chest to bind it, then right-click air to open the GUI.
 tooltips.touhou_little_maid.wireless_io.io_mode.input=Maid -> Chest
 tooltips.touhou_little_maid.wireless_io.io_mode.output=Chest -> Maid
@@ -329,7 +331,7 @@ item.touhou_little_maid.drown_protect_bauble.name=§6Drown Protect Bauble
 item.touhou_little_maid.nimble_fabric.name=§6Nimble Fabric
 item.touhou_little_maid.item_magnet_bauble.name=§6Item Magnet
 item.touhou_little_maid.mute_bauble.name=§6Mute Bauble
-tooltips.touhou_little_maid.bauble.desc=Active while in the maid backpack
+tooltips.touhou_little_maid.bauble.desc=Active when equipped in the maid's bauble inventory
 
 item.touhou_little_maid.fairy_spawn_egg.name=Fairy Maid Spawn Egg
 
@@ -644,7 +646,7 @@ patchouli.touhou_little_maid.book.entries.maid.maid_base.pages.1.text=$(li)Crouc
 patchouli.touhou_little_maid.book.entries.maid.maid_base.pages.2.text=$(li)The experience picked up by the maid can be converted into an Bottle o' Enchanting if the player right-clicks the maid while holding a bottle.$(li)The maid can equip the skull and render the model of it.$(li)Right-click the maid with an empty name tag, and you can name them directly.$(li)When the maid holds the temptation item for animals, she is able to attract surrounding animals.
 patchouli.touhou_little_maid.book.entries.maid.maid_base.pages.3.text=$(li)Use the saddle to right-click on the maid to carry the maid in yours arms.$(li)Creepers will avoid maids.
 patchouli.touhou_little_maid.book.entries.maid.maid_bauble.name=Maid Bauble
-patchouli.touhou_little_maid.book.entries.maid.maid_bauble.pages.0.text=This mod provides several baubles that can be triggered to protect maids under certain conditions. They need to be place in the bauble inventory.$(li)Ultramarine Orb Elixir: Can be used 6 times to avoid a maid's death.
+patchouli.touhou_little_maid.book.entries.maid.maid_bauble.pages.0.text=Equip baubles in the maid's bauble inventory to activate them.$(li)Ultramarine Orb Elixir: Can be used 6 times to avoid a maid's death.
 patchouli.touhou_little_maid.book.entries.maid.maid_bauble.pages.1.text=$(li)Protect Bauble: When the maid receives the corresponding damage, the damage event is canceled.$(li)Nimble Fabric: When a maid equipped with this bauble is hit by a projectile, she will teleport like an enderman.
 patchouli.touhou_little_maid.book.entries.maid.maid_config.name=Maid Config
 patchouli.touhou_little_maid.book.entries.maid.maid_config.pages.0.text=This mod adds a lot of configuration for maids. You can set some attributes of the maids, and limit the maximum number of maids that can be tamed by the player.

@@ -21,25 +21,34 @@ public class MaidToggleTabMessageHandler implements IMessageHandler<MaidToggleTa
         if (player == null) {
             return null;
         }
-        Entity entity = player.worldObj.getEntityByID(message.entityId);
-        if (!(entity instanceof EntityMaid)) {
-            return null;
+        ServerTasks.submit(() -> openTab(message, player));
+        return null;
+    }
+
+    private static void openTab(MaidToggleTabMessage message, EntityPlayerMP player) {
+        if (player.isDead || !player.worldObj.playerEntities.contains(player)) {
+            return;
         }
-        EntityMaid maid = (EntityMaid) entity;
+        Entity entity = player.worldObj.getEntityByID(message.entityId);
+        if (!(entity instanceof EntityMaid maid)) {
+            return;
+        }
         if (!maid.isEntityAlive() || !maid.isOwnedBy(player) || player.getDistanceSqToEntity(maid) > 64.0D) {
-            return null;
+            return;
         }
         int type = 0;
         if (message.tab == MaidGuiHandler.BACKPACK) {
             IMaidBackpack backpack = maid.getMaidBackpackType();
             if (backpack == null || backpack.getItem() == null) {
-                return null;
+                return;
             }
             type = Item.getIdFromItem(backpack.getItem());
+        } else if (message.tab == MaidGuiHandler.BAUBLE) {
+            type = maid.getBaubleInventory()
+                .getUnlockedSlots();
         } else if (message.tab < MaidGuiHandler.MAIN || message.tab > MaidGuiHandler.MAID_CONFIG) {
-            return null;
+            return;
         }
         player.openGui(TouhouLittleMaid.INSTANCE, message.tab, player.worldObj, maid.getEntityId(), type, 0);
-        return null;
     }
 }

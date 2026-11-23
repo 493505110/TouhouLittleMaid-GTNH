@@ -59,6 +59,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityTombstone;
 import com.github.tartaricacid.touhoulittlemaid.gui.MaidGuiHandler;
 import com.github.tartaricacid.touhoulittlemaid.init.InitSounds;
+import com.github.tartaricacid.touhoulittlemaid.inventory.handler.BaubleInventory;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemFilm;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemKappaCompass;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemOwnerConversionTool;
@@ -184,6 +185,7 @@ public class EntityMaid extends EntityTameable {
     private static final int FAVORABILITY_LEVEL_3 = 384;
 
     private final MaidInventory maidInventory = new MaidInventory(this);
+    private final BaubleInventory baubleInventory = new BaubleInventory(this);
     private final MaidBrain brain = new MaidBrain(this);
     private MaidAnimatable animatable;
     private EntityAIBase taskAI;
@@ -275,7 +277,15 @@ public class EntityMaid extends EntityTameable {
     }
 
     public void setFavorability(int favorability) {
+        int unlocked = this.baubleInventory.getUnlockedSlots();
         this.dataWatcher.updateObject(DATA_FAVORABILITY, Math.max(0, favorability));
+        if (!this.worldObj.isRemote && this.baubleInventory.getUnlockedSlots() < unlocked) {
+            this.baubleInventory.dropLockedSlots();
+        }
+    }
+
+    public BaubleInventory getBaubleInventory() {
+        return this.baubleInventory;
     }
 
     /** PORT: upstream joy favorability types share a persistent 20 minute cooldown per type. */
@@ -1202,6 +1212,7 @@ public class EntityMaid extends EntityTameable {
             }
         }
         tag.setTag(INVENTORY_NBT, items);
+        this.baubleInventory.writeToNBT(tag);
     }
 
     @Override
@@ -1266,6 +1277,7 @@ public class EntityMaid extends EntityTameable {
                 this.maidInventory.setInventorySlotContents(slot, ItemStack.loadItemStackFromNBT(item));
             }
         }
+        this.baubleInventory.readFromNBT(tag);
         // The constructor installed the default task; rebuild for the saved id.
         setupTaskAI();
         updateHomeRestriction();
@@ -1274,6 +1286,9 @@ public class EntityMaid extends EntityTameable {
     @Override
     public void onDeath(DamageSource source) {
         if (!this.worldObj.isRemote) {
+            if (MaidBaubleHelper.preventDeath(this, source)) {
+                return;
+            }
             String ownerId = func_152113_b();
             if (isTamed() && ownerId != null && !ownerId.isEmpty()) {
                 // PORT: upstream collects the maid inventory, backpack and film
@@ -1292,9 +1307,16 @@ public class EntityMaid extends EntityTameable {
                         this.maidInventory.setInventorySlotContents(slot, null);
                     }
                 }
+                collectBaubles(tombstone::insertItem);
                 removeBackpack(tombstone::insertItem);
                 tombstone.insertItem(ItemFilm.maidToFilm(this));
-                this.worldObj.spawnEntityInWorld(tombstone);
+                if (!this.worldObj.spawnEntityInWorld(tombstone)) {
+                    for (ItemStack stack : tombstone.getItems()) {
+                        if (stack != null) {
+                            entityDropItem(stack, 0.0F);
+                        }
+                    }
+                }
             } else {
                 for (int slot = 0; slot < MaidInventory.SIZE; slot++) {
                     ItemStack stack = this.maidInventory.getStackInSlot(slot);
@@ -1302,11 +1324,21 @@ public class EntityMaid extends EntityTameable {
                         entityDropItem(stack, 0.0F);
                     }
                 }
+                collectBaubles(stack -> entityDropItem(stack, 0.0F));
                 removeBackpack(stack -> entityDropItem(stack, 0.0F));
                 entityDropItem(ItemFilm.maidToFilm(this), 0.0F);
             }
         }
         super.onDeath(source);
+    }
+
+    private void collectBaubles(java.util.function.Consumer<ItemStack> collect) {
+        for (int slot = 0; slot < this.baubleInventory.getSizeInventory(); slot++) {
+            ItemStack stack = this.baubleInventory.getStackInSlotOnClosing(slot);
+            if (stack != null) {
+                collect.accept(stack);
+            }
+        }
     }
 
     /**
@@ -1379,7 +1411,7 @@ public class EntityMaid extends EntityTameable {
 
     @Override
     public boolean attackEntityFrom(DamageSource source, float amount) {
-        if (!this.worldObj.isRemote && MaidBaubleHelper.onInjured(this, source, amount)) {
+        if (!this.worldObj.isRemote && MaidBaubleHelper.onInjured(this, source)) {
             return false;
         }
         this.lastDamageSource = source;
@@ -1497,6 +1529,9 @@ public class EntityMaid extends EntityTameable {
 
     @Override
     protected String getDeathSound() {
+        if (!this.worldObj.isRemote && MaidBaubleHelper.canPreventDeath(this, this.lastDamageSource)) {
+            return null;
+        }
         return maidSound("ai", "death");
     }
 

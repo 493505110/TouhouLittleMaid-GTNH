@@ -44,6 +44,8 @@ public class MaidGuiHandler implements IGuiHandler {
     public static final int BACKPACK = 7;
     public static final int MAID_BEACON = 8;
     public static final int MODEL_SWITCHER = 9;
+    /** Maid GUI: x is the entity id, y is the server's unlocked accessory slot count. */
+    public static final int BAUBLE = 10;
     /** Kept for older call sites. */
     public static final int MAID_GUI = MAIN;
 
@@ -83,6 +85,13 @@ public class MaidGuiHandler implements IGuiHandler {
             return null;
         }
         switch (id) {
+            case BAUBLE:
+                if (y != maid.getBaubleInventory()
+                    .getUnlockedSlots()) {
+                    return null;
+                }
+                MaidBaubleContainer bauble = new MaidBaubleContainer(player.inventory, maid, y);
+                return bauble.canInteractWith(player) ? bauble : null;
             case MAIN:
                 return new MaidContainer(player.inventory, maid);
             case TASK_CONFIG:
@@ -141,6 +150,8 @@ public class MaidGuiHandler implements IGuiHandler {
             return null;
         }
         switch (id) {
+            case BAUBLE:
+                return y == 10 || y == 20 || y == 30 ? new GuiMaid(player.inventory, maid, y) : null;
             case MAIN:
                 return new GuiMaid(player.inventory, maid);
             case TASK_CONFIG:
