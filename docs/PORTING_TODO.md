@@ -53,7 +53,9 @@
       `task/MaidTaskManager`，任务 ID 存 NBT（`MaidTask`），通过 DataWatcher 18
       同步并在 GUI 中切换。早期 follow_owner / idle 跟随切换冒烟见测试记录，
       当前跟随为常驻 AI，旧 follow_owner 回退为待机。
-- [ ] 上游 `TaskManager` 的归属/等级/图标等元数据
+- [x] 上游 `TaskManager` 的任务索引入口：1.7.10 `MaidTaskManager` 提供
+      `getIdleTask`、`findTask`、`getTaskMap` 和有序 `getTaskIndex`；任务图标、
+      可用性与隐藏状态已由 `IMaidTask` 保留。当前上游版本没有独立的归属或等级字段。
 - [x] P3 待机模式雪球互动：用 `EntityAIBase` 适配上游 `TaskIdle` 的目标查找和掷雪球行为。
       WORK 日程内站在寒冷生物群系的雪层上，且至少一只手空着或握有雪球时，
       会向视线内的主人或同主女仆投掷。讨食优先于雪球互动，坐下或切出待机时清除动作。

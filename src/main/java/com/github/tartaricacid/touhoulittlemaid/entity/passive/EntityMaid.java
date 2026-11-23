@@ -1321,7 +1321,7 @@ public class EntityMaid extends EntityTameable {
     /** PORT: upstream {@code EntityMaid#getTask()}, falling back to idle. */
     public IMaidTask getTask() {
         IMaidTask task = MaidTaskManager.get(getTaskId());
-        return task == null || !task.isAvailable() ? MaidTaskManager.get(TaskIdle.ID) : task;
+        return task == null || !task.isAvailable() ? MaidTaskManager.getIdleTask() : task;
     }
 
     /**
