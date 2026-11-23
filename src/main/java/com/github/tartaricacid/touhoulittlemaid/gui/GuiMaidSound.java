@@ -26,7 +26,7 @@ public class GuiMaidSound extends GuiScreen {
     /** Voices offered on the preview side, as {category, event}. */
     private static final String[][] PREVIEWS = { { "mode", "idle" }, { "mode", "attack" }, { "mode", "farm" },
         { "ai", "hurt" }, { "ai", "tamed" }, { "ai", "death" }, { "ai", "find_target" }, { "environment", "morning" },
-        { "environment", "night" }, { "environment", "rain" }, { "mode", "torch" } };
+        { "environment", "night" }, { "environment", "rain" }, { "mode", "torch" }, { "other", "credit" } };
 
     private static final int PACK_ROW_HEIGHT = 40;
     private static final int PACK_ROW_GAP = 4;

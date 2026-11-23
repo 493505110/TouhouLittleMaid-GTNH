@@ -427,3 +427,5 @@ Backhand 1.8.18；独立服务端使用现有 Java 8 开发启动配置且不安
   取消 `MaidPickupEvent.ExperienceResult` 后经验球和女仆经验保持不变。
 - `MaidPickupEvent.ItemResultPre` / `ItemResultPost` 各收到一次。日志 `_work/pickup-smoke/run-4.log`
   包含 `PICKUP_SMOKE_PASS XP, arrows, pickup types, events and inventory`，客户端正常退出。
+
+声音页的预览列表另外包含“制作人员”，点击时播放当前语音包的 `other.credit` 音频。
