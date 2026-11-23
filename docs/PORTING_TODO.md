@@ -54,6 +54,14 @@
       同步并在 GUI 中切换。早期 follow_owner / idle 跟随切换冒烟见测试记录，
       当前跟随为常驻 AI，旧 follow_owner 回退为待机。
 - [ ] 上游 `TaskManager` 的归属/等级/图标等元数据
+- [x] P3 待机模式雪球互动：用 `EntityAIBase` 适配上游 `TaskIdle` 的目标查找和掷雪球行为。
+      WORK 日程内站在寒冷生物群系的雪层上，且至少一只手空着或握有雪球时，
+      会向视线内的主人或同主女仆投掷。讨食优先于雪球互动，坐下或切出待机时清除动作。
+      虚拟雪球仅用于手部渲染与动画，不写入装备槽或存档。雪球无归属且不调用实体的伤害处理，
+      避免 1.7.10 原版零伤害命中触发受击、逃跑或磨损防护饰品。
+      拾雪按 35 个游戏 tick 播放，投掷间隔为 50–99 tick；首发先播拾雪动画，
+      以游戏 tick 替代上游依赖系统时间的动画计时，并省去每 tick 的随机中断。
+      精简 Java 25 客户端和集成服冒烟见 `TESTING.md` 第 18 节。
 - [x] 拾取早期以 `touhou_little_maid:pickup` 实现（自动冒烟：苹果 x3 入包）。
       现为常驻行为，此 ID 保留读取旧存档。
 - [x] P3 拾取修复（2026-11-22）：上游 `MaidBrain#registerCoreGoals` 把拾取注册在 CORE，
@@ -293,8 +301,8 @@
       - **降级**：1.7.10 只有 `EntityPlayer` 有原生 item-in-use 状态；
         P6 已为女仆补充 DataWatcher 使用手/剩余时间及手别挥动实体状态，
         驱动 `use_mainhand` / `use_offhand` 和对应条件动画。
-        `beg` / `game_win` / `game_lost` /
-        `pick_up_snowball` 缺少 begging 标志、棋局记录与动画消息，未注册。
+        棋局状态已驱动 `game_win` / `game_lost`。雪球互动的客户端状态与挥手共用原有同步机制，
+        `pick_up_snowball` 由杂项控制器播放；模型缺少该片段时自动跳过。讨食动画仍待接入。
 - [x] 条件动画：`client/animation/gecko/condition/*` 复刻
       `ConditionManager` 与 swing/use/hold/armor/vehicle/passenger/chair。
       - **降级**：1.20 item tag → OreDictionary 名（`#` 后缀）；

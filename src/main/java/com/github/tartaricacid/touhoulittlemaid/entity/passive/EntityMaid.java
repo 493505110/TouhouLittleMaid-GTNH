@@ -47,6 +47,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidPanic;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidPickupItems;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidReturnHome;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidSit;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidSnowballFight;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidActivity;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidBrain;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.navigation.MaidNavigate;
@@ -131,6 +132,12 @@ public class EntityMaid extends EntityTameable {
     private static final byte FLAG_HOME = 1;
     private static final byte FLAG_PICKUP = 2;
     private static final byte FLAG_RIDEABLE = 4;
+    private static final int SAVED_FLAGS = FLAG_HOME | FLAG_PICKUP | FLAG_RIDEABLE;
+    private static final byte FLAG_SNOWBALL_MAIN = 8;
+    private static final byte FLAG_SNOWBALL_OFF = 16;
+    private static final byte FLAG_SNOWBALL_PICKUP = 32;
+    private static final int SNOWBALL_FLAGS = FLAG_SNOWBALL_MAIN | FLAG_SNOWBALL_OFF | FLAG_SNOWBALL_PICKUP;
+    private final ItemStack snowballForRender = new ItemStack(Items.snowball);
     private static final String TASK_NBT = "MaidTask";
     private static final String FLAGS_NBT = "MaidFlags";
     private static final String SKIN_NBT = "MaidSkin";
@@ -536,12 +543,14 @@ public class EntityMaid extends EntityTameable {
     }
 
     public byte getFlags() {
-        return this.dataWatcher.getWatchableObjectByte(DATA_FLAGS);
+        return (byte) (this.dataWatcher.getWatchableObjectByte(DATA_FLAGS) & SAVED_FLAGS);
     }
 
     public void setFlags(byte flags) {
         setHomeMode((flags & FLAG_HOME) != 0);
-        this.dataWatcher.updateObject(DATA_FLAGS, (byte) ((flags & ~FLAG_HOME) | (getFlags() & FLAG_HOME)));
+        byte current = this.dataWatcher.getWatchableObjectByte(DATA_FLAGS);
+        int toggles = FLAG_PICKUP | FLAG_RIDEABLE;
+        this.dataWatcher.updateObject(DATA_FLAGS, (byte) ((flags & toggles) | (current & ~toggles)));
         if (!worldObj.isRemote) {
             // The GUI predicts flags locally; rejected home activation must still correct that prediction.
             this.dataWatcher.setObjectWatched(DATA_FLAGS);
@@ -902,6 +911,31 @@ public class EntityMaid extends EntityTameable {
         return this.maidInventory.getStackInSlot(hand);
     }
 
+    /** Snowballs scooped from snow are visual equipment and never occupy a real slot. */
+    public ItemStack getRenderedHandItem(int hand) {
+        ItemStack held = getItemInHand(hand);
+        return held == null && hasFlag(hand == MaidInventory.MAIN_HAND ? FLAG_SNOWBALL_MAIN : FLAG_SNOWBALL_OFF)
+            ? this.snowballForRender
+            : held;
+    }
+
+    public boolean isPickingUpSnowball() {
+        return hasFlag(FLAG_SNOWBALL_PICKUP);
+    }
+
+    public void setSnowballFightPose(int hand, boolean pickingUp) {
+        int pose = switch (hand) {
+            case MaidInventory.MAIN_HAND -> FLAG_SNOWBALL_MAIN;
+            case MaidInventory.OFF_HAND -> FLAG_SNOWBALL_OFF;
+            default -> 0;
+        };
+        if (pose != 0 && pickingUp) {
+            pose |= FLAG_SNOWBALL_PICKUP;
+        }
+        byte flags = this.dataWatcher.getWatchableObjectByte(DATA_FLAGS);
+        this.dataWatcher.updateObject(DATA_FLAGS, (byte) ((flags & ~SNOWBALL_FLAGS) | pose));
+    }
+
     public int getSwingingHand() {
         return this.swingingHand;
     }
@@ -1104,7 +1138,9 @@ public class EntityMaid extends EntityTameable {
     private void addWorkTaskAI() {
         // Melee can interrupt ordinary following. Sitting, healing and
         // returning to the home boundary still take precedence.
-        this.tasks.addTask(this.taskAI instanceof EntityAIMaidAttack ? 3 : 5, this.taskAI);
+        int priority = this.taskAI instanceof EntityAIMaidAttack ? 3
+            : this.taskAI instanceof EntityAIMaidSnowballFight ? 6 : 5;
+        this.tasks.addTask(priority, this.taskAI);
     }
 
     /** PORT: upstream {@code EntityMaid#getBrain()}. */
@@ -1172,7 +1208,7 @@ public class EntityMaid extends EntityTameable {
     public void writeEntityToNBT(NBTTagCompound tag) {
         super.writeEntityToNBT(tag);
         tag.setString(TASK_NBT, getTaskId());
-        tag.setByte(FLAGS_NBT, this.dataWatcher.getWatchableObjectByte(DATA_FLAGS));
+        tag.setByte(FLAGS_NBT, getFlags());
         tag.setString(SKIN_NBT, getSkinId());
         tag.setString(SOUND_PACK_NBT, getSoundPackId());
         tag.setString(BACKPACK_NBT, getMaidBackpackId());
@@ -1221,7 +1257,7 @@ public class EntityMaid extends EntityTameable {
         String saved = tag.getString(TASK_NBT);
         IMaidTask savedTask = MaidTaskManager.get(saved);
         this.dataWatcher.updateObject(DATA_TASK_ID, savedTask != null && savedTask.isAvailable() ? saved : TaskIdle.ID);
-        this.dataWatcher.updateObject(DATA_FLAGS, tag.getByte(FLAGS_NBT));
+        this.dataWatcher.updateObject(DATA_FLAGS, (byte) (tag.getByte(FLAGS_NBT) & SAVED_FLAGS));
         String skin = tag.getString(SKIN_NBT);
         if (!skin.isEmpty()) {
             this.dataWatcher.updateObject(DATA_SKIN, skin);

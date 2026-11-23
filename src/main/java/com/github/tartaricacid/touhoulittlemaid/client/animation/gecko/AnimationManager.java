@@ -145,7 +145,7 @@ public final class AnimationManager {
         if (isHandBusy(maid, MaidInventory.MAIN_HAND)) {
             return PlayState.STOP;
         }
-        ItemStack mainHandItem = maid.getHeldItem();
+        ItemStack mainHandItem = maid.getRenderedHandItem(MaidInventory.MAIN_HAND);
         if (!isSameItem(event, mainHandItem, MaidInventory.MAIN_HAND)) {
             event.getAnimatableEntity()
                 .getHandItemsForAnimation()[MaidInventory.MAIN_HAND] = mainHandItem;
@@ -172,8 +172,7 @@ public final class AnimationManager {
         if (isHandBusy(maid, MaidInventory.OFF_HAND)) {
             return PlayState.STOP;
         }
-        ItemStack offHandItem = maid.getMaidInventory()
-            .getStackInSlot(MaidInventory.OFF_HAND);
+        ItemStack offHandItem = maid.getRenderedHandItem(MaidInventory.OFF_HAND);
         if (!isSameItem(event, offHandItem, MaidInventory.OFF_HAND)) {
             event.getAnimatableEntity()
                 .getHandItemsForAnimation()[MaidInventory.OFF_HAND] = offHandItem;
@@ -194,6 +193,9 @@ public final class AnimationManager {
     public PlayState predicateMisc(AnimationEvent<MaidAnimatable> event) {
         EntityMaid maid = event.getAnimatableEntity()
             .getEntity();
+        if (maid != null && maid.isPickingUpSnowball()) {
+            return playOrStop(event, "pick_up_snowball", ILoopType.EDefaultLoopTypes.PLAY_ONCE);
+        }
         if (maid != null && maid.ridingEntity instanceof EntitySit) {
             if (maid.isGameWin()) {
                 return playOrStop(event, "game_win", ILoopType.EDefaultLoopTypes.LOOP);
@@ -202,6 +204,9 @@ public final class AnimationManager {
                 return playOrStop(event, "game_lost", ILoopType.EDefaultLoopTypes.LOOP);
             }
         }
+        // Re-entering a one-shot pose must restart it even if the last clip had the same name.
+        event.getController()
+            .markNeedsReload();
         return PlayState.STOP;
     }
 
@@ -294,7 +299,8 @@ public final class AnimationManager {
 
     private static boolean isHandBusy(EntityMaid maid, int hand) {
         return (maid.isSwingInProgress && maid.getSwingingHand() == hand)
-            || (maid.isUsingItem() && maid.getUsedItemHand() == hand);
+            || (maid.isUsingItem() && maid.getUsedItemHand() == hand)
+            || maid.isPickingUpSnowball();
     }
 
     private boolean isSameItem(AnimationEvent<MaidAnimatable> event, ItemStack current, int slot) {

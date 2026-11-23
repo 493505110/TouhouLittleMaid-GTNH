@@ -5,12 +5,12 @@ import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
 
 import com.github.tartaricacid.touhoulittlemaid.api.task.IMaidTask;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidSnowballFight;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.util.SoundUtil;
 
 /**
- * PORT: upstream {@code TaskIdle}. The 1.7.10 version contributes no AI; the
- * default wander/look tasks already cover idle behaviour.
+ * PORT: upstream {@code TaskIdle}. Common wander/look behavior runs alongside snowball play.
  */
 public class TaskIdle implements IMaidTask {
 
@@ -33,6 +33,6 @@ public class TaskIdle implements IMaidTask {
 
     @Override
     public EntityAIBase createTask(EntityMaid maid) {
-        return null;
+        return new EntityAIMaidSnowballFight(maid);
     }
 }

@@ -24,8 +24,7 @@ public class ConditionalSwing extends ConditionalItem {
 
     @Override
     protected ItemStack getItem(EntityMaid maid) {
-        return this.offhand ? maid.getMaidInventory()
-            .getStackInSlot(MaidInventory.OFF_HAND) : maid.getHeldItem();
+        return maid.getRenderedHandItem(this.offhand ? MaidInventory.OFF_HAND : MaidInventory.MAIN_HAND);
     }
 
     @Override

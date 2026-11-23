@@ -21,6 +21,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.monster.EntityFairy;
 import com.github.tartaricacid.touhoulittlemaid.entity.monster.FairySpawnHandler;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.projectile.EntityDanmaku;
+import com.github.tartaricacid.touhoulittlemaid.entity.projectile.EntityMaidSnowball;
 import com.github.tartaricacid.touhoulittlemaid.entity.projectile.EntityThrowPowerPoint;
 import com.github.tartaricacid.touhoulittlemaid.event.GiveGuideBookEvent;
 import com.github.tartaricacid.touhoulittlemaid.event.PowerEvent;
@@ -167,6 +168,8 @@ public class CommonProxy {
             64,
             5,
             false);
+        EntityRegistry
+            .registerModEntity(EntityMaidSnowball.class, "maid_snowball", 12, TouhouLittleMaid.INSTANCE, 64, 1, true);
     }
 
     public void init(FMLInitializationEvent event) {}

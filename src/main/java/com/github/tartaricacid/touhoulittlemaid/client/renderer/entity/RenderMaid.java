@@ -222,14 +222,10 @@ public class RenderMaid extends RendererLivingEntity {
     private void renderBoneLayersAt(String name, EntityMaid maid, MaidModelEntry entry) {
         switch (name) {
             case "RightHandLocator":
-                renderHeldItem(maid, maid.getHeldItem(), false);
+                renderHeldItem(maid, maid.getRenderedHandItem(MaidInventory.MAIN_HAND), false);
                 break;
             case "LeftHandLocator":
-                renderHeldItem(
-                    maid,
-                    maid.getMaidInventory()
-                        .getStackInSlot(MaidInventory.OFF_HAND),
-                    true);
+                renderHeldItem(maid, maid.getRenderedHandItem(MaidInventory.OFF_HAND), true);
                 break;
             case "Head":
                 renderHeadItem(maid);
