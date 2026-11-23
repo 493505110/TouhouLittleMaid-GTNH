@@ -429,3 +429,11 @@ Backhand 1.8.18；独立服务端使用现有 Java 8 开发启动配置且不安
   包含 `PICKUP_SMOKE_PASS XP, arrows, pickup types, events and inventory`，客户端正常退出。
 
 声音页的预览列表另外包含“制作人员”，点击时播放当前语音包的 `other.credit` 音频。
+
+## 25. 任务启用事件
+
+- 精简 Java 25 集成客户端生成自家女仆，注册 `MaidTaskEnableEvent` 监听器。
+- 监听器取消攻击任务时，统一任务判定返回不可用；解除取消后追加 `event_gate` 条件提示，
+  任务自身启用结果和提示列表分别保持正确；待机任务跳过事件覆盖。
+- 日志 `_work/task-event-smoke/run-2.log` 包含
+  `TASK_EVENT_SMOKE_PASS cancellation, conditions and idle exception`，客户端正常退出。
