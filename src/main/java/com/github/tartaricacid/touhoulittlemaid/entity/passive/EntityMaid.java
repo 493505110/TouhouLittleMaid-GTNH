@@ -38,6 +38,7 @@ import net.minecraftforge.oredict.OreDictionary;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.api.backpack.IMaidBackpack;
+import com.github.tartaricacid.touhoulittlemaid.api.event.InteractMaidEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidPickupEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidPlaySoundEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidTamedEvent;
@@ -1832,6 +1833,9 @@ public class EntityMaid extends EntityTameable {
         if (isTamed() && player.getUniqueID()
             .toString()
             .equals(func_152113_b())) {
+            if (MinecraftForge.EVENT_BUS.post(new InteractMaidEvent(player, this, player.getHeldItem()))) {
+                return true;
+            }
             if (!worldObj.isRemote && handleBackpackInteraction(player)) {
                 return true;
             }
