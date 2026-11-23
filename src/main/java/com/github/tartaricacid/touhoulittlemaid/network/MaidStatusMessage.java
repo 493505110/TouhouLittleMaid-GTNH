@@ -39,12 +39,12 @@ public class MaidStatusMessage implements IMessage {
             this.effects.add(new Effect(effect.getPotionID(), effect.getAmplifier(), effect.getDuration()));
         }
         for (IMaidTask task : MaidTaskManager.getNotHiddenTaskList(maid)) {
-            boolean enabled = task.isEnable(maid);
+            MaidTaskManager.TaskEnableStatus status = MaidTaskManager.evaluateEnable(task, maid);
+            boolean enabled = status.enabled();
             List<Condition> conditions = task.getConditions(maid);
-            if (!enabled || !conditions.isEmpty()) {
-                this.tasks.put(
-                    task.getId(),
-                    new TaskStatus(enabled, enabled ? List.of() : task.getEnableConditions(maid), conditions));
+            if (!enabled || !status.conditions()
+                .isEmpty() || !conditions.isEmpty()) {
+                this.tasks.put(task.getId(), new TaskStatus(enabled, status.conditions(), conditions));
             }
         }
     }

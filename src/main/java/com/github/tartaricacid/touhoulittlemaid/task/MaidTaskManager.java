@@ -7,7 +7,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import net.minecraftforge.common.MinecraftForge;
+
+import com.github.tartaricacid.touhoulittlemaid.api.event.MaidTaskEnableEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.task.IMaidTask;
+import com.github.tartaricacid.touhoulittlemaid.api.task.IMaidTask.Condition;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 
 /**
@@ -47,6 +51,25 @@ public final class MaidTaskManager {
     public static List<IMaidTask> getTaskIndex() {
         return Collections.unmodifiableList(new ArrayList<>(TASKS.values()));
     }
+
+    /** Evaluates the event override and task conditions in upstream order. */
+    public static TaskEnableStatus evaluateEnable(IMaidTask task, EntityMaid maid) {
+        List<Condition> conditions = new ArrayList<>();
+        if (task == getIdleTask()) {
+            return new TaskEnableStatus(true, conditions);
+        }
+        MaidTaskEnableEvent event = new MaidTaskEnableEvent(task, maid, conditions);
+        if (MinecraftForge.EVENT_BUS.post(event)) {
+            return new TaskEnableStatus(false, conditions);
+        }
+        boolean enabled = task.isEnable(maid);
+        if (!enabled) {
+            conditions.addAll(task.getEnableConditions(maid));
+        }
+        return new TaskEnableStatus(enabled, conditions);
+    }
+
+    public record TaskEnableStatus(boolean enabled, List<Condition> conditions) {}
 
     public static Iterable<String> ids() {
         List<String> ids = new ArrayList<>();

@@ -228,6 +228,8 @@
       两条服务端路径中均携带女仆、玩家及转换标记触发。
 - [x] 主人交互扩展事件：新增可取消的 `InteractMaidEvent`，客户端和服务端在
       背包交互、坐下切换及打开 GUI 之前触发，并携带当前主手物品。
+- [x] 任务启用扩展事件：新增 `MaidTaskEnableEvent`，事件取消、任务自身条件、
+      条件提示和服务端切换校验使用同一顺序；状态包把事件追加的条件同步到 GUI。
 - [ ] 848 个 json：blockstates / item models / loot / recipes / tags 分类转换
 
 ## 实体 / AI
