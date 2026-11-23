@@ -6,6 +6,7 @@ import net.minecraft.entity.player.InventoryPlayer;
 import net.minecraft.inventory.Container;
 import net.minecraft.inventory.ICrafting;
 import net.minecraft.inventory.Slot;
+import net.minecraft.item.ItemStack;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidStatusMessage;
@@ -42,6 +43,34 @@ public abstract class AbstractMaidContainer extends Container {
 
     public EntityMaid getMaid() {
         return this.maid;
+    }
+
+    protected ItemStack transferWithinPlayerInventory(EntityPlayer player, int index) {
+        if (index < 0 || index >= PLAYER_INVENTORY_SIZE || !canInteractWith(player)) {
+            return null;
+        }
+        Slot slot = this.inventorySlots.get(index);
+        ItemStack stack = slot.getStack();
+        if (stack == null) {
+            return null;
+        }
+        int hotbarStart = PLAYER_INVENTORY_SIZE - 9;
+        boolean fromMain = index < hotbarStart;
+        ItemStack original = stack.copy();
+        if (!mergeItemStack(
+            stack,
+            fromMain ? hotbarStart : 0,
+            fromMain ? PLAYER_INVENTORY_SIZE : hotbarStart,
+            !fromMain)) {
+            return null;
+        }
+        if (stack.stackSize == 0) {
+            slot.putStack(null);
+        } else {
+            slot.onSlotChanged();
+        }
+        slot.onPickupFromSlot(player, stack);
+        return original;
     }
 
     @Override

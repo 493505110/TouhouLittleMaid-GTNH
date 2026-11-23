@@ -49,6 +49,7 @@ public class MaidToggleTabMessageHandler implements IMessageHandler<MaidToggleTa
         } else if (message.tab < MaidGuiHandler.MAIN || message.tab > MaidGuiHandler.MAID_CONFIG) {
             return;
         }
-        player.openGui(TouhouLittleMaid.INSTANCE, message.tab, player.worldObj, maid.getEntityId(), type, 0);
+        int guiId = message.tab == MaidGuiHandler.TASK_CONFIG ? MaidGuiHandler.taskConfigId(maid) : message.tab;
+        player.openGui(TouhouLittleMaid.INSTANCE, guiId, player.worldObj, maid.getEntityId(), type, 0);
     }
 }

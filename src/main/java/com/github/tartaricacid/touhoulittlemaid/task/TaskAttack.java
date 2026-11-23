@@ -7,7 +7,7 @@ import net.minecraft.entity.ai.EntityAIBase;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
 
-import com.github.tartaricacid.touhoulittlemaid.api.task.IMaidTask;
+import com.github.tartaricacid.touhoulittlemaid.api.task.IAttackTask;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidAttack;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.util.SoundUtil;
@@ -15,7 +15,7 @@ import com.github.tartaricacid.touhoulittlemaid.util.SoundUtil;
 /**
  * PORT: upstream {@code TaskAttack}.
  */
-public class TaskAttack implements IMaidTask {
+public class TaskAttack implements IAttackTask {
 
     public static final String ID = "touhou_little_maid:attack";
 
@@ -51,8 +51,4 @@ public class TaskAttack implements IMaidTask {
         return new EntityAIMaidAttack(maid);
     }
 
-    @Override
-    public boolean enablePanic(EntityMaid maid) {
-        return false;
-    }
 }

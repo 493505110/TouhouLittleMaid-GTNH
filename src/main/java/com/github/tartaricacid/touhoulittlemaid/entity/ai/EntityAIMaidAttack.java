@@ -4,12 +4,10 @@ import java.util.List;
 
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.ai.EntityAIBase;
-import net.minecraft.entity.monster.IMob;
 import net.minecraft.pathfinding.PathEntity;
 import net.minecraft.pathfinding.PathNavigate;
 import net.minecraft.util.Vec3;
 
-import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 
 /**
@@ -104,11 +102,8 @@ public class EntityAIMaidAttack extends EntityAIBase {
     }
 
     private boolean isValidTarget(EntityLivingBase candidate) {
-        return candidate instanceof IMob && candidate.isEntityAlive()
-            && candidate != this.maid.getOwner()
-            && !GeneralConfig.ignoresMaidTarget(candidate)
-            && this.maid.isWithinHome(candidate)
-            && staysNearOwner(candidate);
+        return this.maid.getAttackList()
+            .canAttack(this.maid, candidate) && this.maid.isWithinHome(candidate) && staysNearOwner(candidate);
     }
 
     private boolean isWithinReach(EntityLivingBase candidate) {

@@ -58,7 +58,9 @@ import com.github.tartaricacid.touhoulittlemaid.entity.projectile.EntityDanmaku;
 import com.github.tartaricacid.touhoulittlemaid.entity.projectile.EntityMaidSnowball;
 import com.github.tartaricacid.touhoulittlemaid.entity.projectile.EntityThrowPowerPoint;
 import com.github.tartaricacid.touhoulittlemaid.gui.AbstractMaidContainerGui;
+import com.github.tartaricacid.touhoulittlemaid.gui.GuiMaidAttackConfig;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
+import com.github.tartaricacid.touhoulittlemaid.network.MaidAttackListMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidEquipmentMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidStatusMessage;
 import com.github.tartaricacid.touhoulittlemaid.patchouli.client.book.gui.GuiBook;
@@ -122,6 +124,16 @@ public class ClientProxy extends CommonProxy {
         mc.func_152344_a(() -> {
             if (mc.currentScreen instanceof AbstractMaidContainerGui screen) {
                 screen.applyMaidStatus(message);
+            }
+        });
+    }
+
+    @Override
+    public void applyMaidAttackList(MaidAttackListMessage message) {
+        Minecraft mc = Minecraft.getMinecraft();
+        mc.func_152344_a(() -> {
+            if (mc.currentScreen instanceof GuiMaidAttackConfig screen) {
+                screen.applyAttackList(message);
             }
         });
     }

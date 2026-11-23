@@ -2,7 +2,6 @@ package com.github.tartaricacid.touhoulittlemaid.entity.projectile;
 
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
-import net.minecraft.entity.monster.IMob;
 import net.minecraft.entity.projectile.EntityThrowable;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
@@ -85,8 +84,8 @@ public class EntityDanmaku extends EntityThrowable {
             && part.entityDragonObj instanceof Entity dragon ? dragon : target;
         if (shooter != null && living instanceof EntityLivingBase victim
             && living != shooter
-            && (!(shooter instanceof EntityMaid) || living instanceof IMob
-                || living instanceof net.minecraft.entity.boss.EntityDragon)) {
+            && (!(shooter instanceof EntityMaid maid) || maid.getAttackList()
+                .canAttack(maid, victim))) {
             DamageSource source = DamageSource.causeThrownDamage(this, shooter);
             if (hurtEnder) {
                 if (living instanceof net.minecraft.entity.monster.EntityEnderman) {

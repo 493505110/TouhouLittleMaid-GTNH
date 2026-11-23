@@ -443,9 +443,14 @@
       模型包的 `{翻译键}` 通过 1.7.10 语言表解析，缺少译文时显示模型 ID。
 - [x] 任务配置页：上游 `DefaultMaidTaskConfigGui` 的 `default_task_config.png`
       + 提示文本；点击任务后服务端按上游行为切到该页
-- [ ] P4 战斗任务目标配置：上游 `AttackTaskConfigGui` 和 `AttackListData` 支持每名女仆
-      自定义物种的敌对、中立、友好状态。当前近战、弓箭和弹幕仍用全局黑名单和 `IMob` 判定。
-      上游 `ItemMonsterList` 已废弃，端口保留同 ID 的提示物品。
+- [x] P4 战斗任务目标配置：移植 `AttackTaskConfigGui` 和 `AttackListData`。近战、弓箭和弹幕
+      共用每名女仆的敌对 / 中立 / 友好名单。1.7.10 使用实际的实体注册名（如 `Zombie`），
+      保留上游每页七条、添加、删除和状态切换。女仆 NBT 保留已暂时卸载的模组条目。
+      服务端校验当前窗口、女仆、主人与距离，并在列表变化时同步。配置页 Shift 点击只在背包与快捷栏间转移。
+      默认敌对为 `IMob` 与末影龙，友好为驯服类生物和 NPC。中立判断使用 1.7.10 的复仇与最近命中目标，
+      玩家、有主宠物、`MaidNoAttack` 命名和全局忽略名单优先排除。女仆弹幕命中时重新判定，
+      弓箭仍使用原版 1.7.10 射弹碰撞。上游已废弃的 `ItemMonsterList` 保留提示物品。
+      精简 Java 25 客户端和集成服验证见 `TESTING.md` 第 20 节。
 - [x] 皮肤页：`skin_select.png` / `skin_select_side.png`，左侧鼠标跟随预览、
       15×24 皮肤格（20/30 间距）、关闭按钮；五套内置 winefox 皮肤可切换
       及外部 Gecko 模型包；模型包分页和搜索待做

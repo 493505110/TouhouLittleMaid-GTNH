@@ -36,6 +36,8 @@ import com.github.tartaricacid.touhoulittlemaid.network.BoardGameAiResponseHandl
 import com.github.tartaricacid.touhoulittlemaid.network.BoardGameAiResponseMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.ChairModelMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.ChairModelMessageHandler;
+import com.github.tartaricacid.touhoulittlemaid.network.EditMaidAttackListMessage;
+import com.github.tartaricacid.touhoulittlemaid.network.MaidAttackListMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidConfigMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidConfigMessageHandler;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidEquipmentMessage;
@@ -129,6 +131,9 @@ public class CommonProxy {
         NETWORK.registerMessage(MaidStatusMessage.Handler.class, MaidStatusMessage.class, 12, Side.CLIENT);
         NETWORK.registerMessage(BoardGameAiRequestHandler.class, BoardGameAiRequestMessage.class, 13, Side.CLIENT);
         NETWORK.registerMessage(BoardGameAiResponseHandler.class, BoardGameAiResponseMessage.class, 14, Side.SERVER);
+        NETWORK
+            .registerMessage(EditMaidAttackListMessage.Handler.class, EditMaidAttackListMessage.class, 15, Side.SERVER);
+        NETWORK.registerMessage(MaidAttackListMessage.Handler.class, MaidAttackListMessage.class, 16, Side.CLIENT);
         NetworkRegistry.INSTANCE.registerGuiHandler(TouhouLittleMaid.INSTANCE, new MaidGuiHandler());
         TouhouLittleMaid.LOGGER.info("Touhou Little Maid {} (GTNH 1.7.10 port) preInit", Tags.VERSION);
     }
@@ -187,6 +192,8 @@ public class CommonProxy {
     public void applyMaidEquipment(MaidEquipmentMessage message) {}
 
     public void applyMaidStatus(MaidStatusMessage message) {}
+
+    public void applyMaidAttackList(MaidAttackListMessage message) {}
 
     public void applyPlayerPower(float power) {}
 

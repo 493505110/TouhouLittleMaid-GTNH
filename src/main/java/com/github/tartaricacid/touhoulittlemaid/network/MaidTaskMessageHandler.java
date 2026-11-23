@@ -38,7 +38,7 @@ public class MaidTaskMessageHandler implements IMessageHandler<MaidTaskMessage, 
             // Upstream: after switching, the server opens the task config tab.
             player.openGui(
                 TouhouLittleMaid.INSTANCE,
-                MaidGuiHandler.TASK_CONFIG,
+                MaidGuiHandler.taskConfigId(maid),
                 player.worldObj,
                 maid.getEntityId(),
                 0,

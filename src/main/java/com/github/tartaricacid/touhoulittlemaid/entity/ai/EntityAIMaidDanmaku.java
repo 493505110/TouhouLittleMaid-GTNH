@@ -2,9 +2,7 @@ package com.github.tartaricacid.touhoulittlemaid.entity.ai;
 
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.ai.EntityAIBase;
-import net.minecraft.entity.monster.IMob;
 import net.minecraft.item.ItemStack;
-import net.minecraft.util.MathHelper;
 
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
@@ -49,13 +47,8 @@ public class EntityAIMaidDanmaku extends EntityAIBase {
     }
 
     private boolean validTarget(EntityLivingBase entity) {
-        return entity != null && (entity instanceof IMob || entity instanceof net.minecraft.entity.boss.EntityDragon)
-            && entity.isEntityAlive()
-            && !GeneralConfig.ignoresMaidTarget(entity)
-            && maid.isWithinHomeDistance(
-                MathHelper.floor_double(entity.posX),
-                MathHelper.floor_double(entity.posY),
-                MathHelper.floor_double(entity.posZ));
+        return maid.getAttackList()
+            .canAttack(maid, entity) && maid.isWithinHome(entity);
     }
 
     @Override

@@ -55,6 +55,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.ai.navigation.MaidNavigat
 import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackFurnace;
 import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackManager;
 import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackTank;
+import com.github.tartaricacid.touhoulittlemaid.entity.data.inner.AttackListData;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityBroomSeat;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityPowerPoint;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
@@ -200,6 +201,7 @@ public class EntityMaid extends EntityTameable {
     private int deathFavorabilityCooldown;
 
     private final MaidInventory maidInventory = new MaidInventory(this);
+    private final AttackListData attackList = new AttackListData();
     private final BaubleInventory baubleInventory = new BaubleInventory(this);
     private final MaidBrain brain = new MaidBrain(this);
     private MaidAnimatable animatable;
@@ -357,6 +359,10 @@ public class EntityMaid extends EntityTameable {
 
     public BaubleInventory getBaubleInventory() {
         return this.baubleInventory;
+    }
+
+    public AttackListData getAttackList() {
+        return this.attackList;
     }
 
     /** PORT: upstream joy favorability types share a persistent 20 minute cooldown per type. */
@@ -1316,6 +1322,7 @@ public class EntityMaid extends EntityTameable {
         }
         tag.setTag(INVENTORY_NBT, items);
         this.baubleInventory.writeToNBT(tag);
+        this.attackList.writeToNBT(tag);
     }
 
     @Override
@@ -1392,6 +1399,7 @@ public class EntityMaid extends EntityTameable {
             }
         }
         this.baubleInventory.readFromNBT(tag);
+        this.attackList.readFromNBT(tag);
         // The constructor installed the default task; rebuild for the saved id.
         setupTaskAI();
         updateHomeRestriction();

@@ -10,6 +10,7 @@ import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 
 import com.github.tartaricacid.touhoulittlemaid.api.backpack.IMaidBackpack;
+import com.github.tartaricacid.touhoulittlemaid.api.task.IAttackTask;
 import com.github.tartaricacid.touhoulittlemaid.client.gui.GuiChair;
 import com.github.tartaricacid.touhoulittlemaid.client.gui.GuiPicnicBasket;
 import com.github.tartaricacid.touhoulittlemaid.client.gui.GuiWirelessIO;
@@ -46,8 +47,13 @@ public class MaidGuiHandler implements IGuiHandler {
     public static final int MODEL_SWITCHER = 9;
     /** Maid GUI: x is the entity id, y is the server's unlocked accessory slot count. */
     public static final int BAUBLE = 10;
+    public static final int ATTACK_CONFIG = 11;
     /** Kept for older call sites. */
     public static final int MAID_GUI = MAIN;
+
+    public static int taskConfigId(EntityMaid maid) {
+        return maid.getTask() instanceof IAttackTask ? ATTACK_CONFIG : TASK_CONFIG;
+    }
 
     @Override
     public Object getServerGuiElement(int id, EntityPlayer player, World world, int x, int y, int z) {
@@ -85,6 +91,9 @@ public class MaidGuiHandler implements IGuiHandler {
             return null;
         }
         switch (id) {
+            case ATTACK_CONFIG:
+                AttackTaskConfigContainer attack = new AttackTaskConfigContainer(player.inventory, maid);
+                return attack.canInteractWith(player) ? attack : null;
             case BAUBLE:
                 if (y != maid.getBaubleInventory()
                     .getUnlockedSlots()) {
@@ -150,6 +159,8 @@ public class MaidGuiHandler implements IGuiHandler {
             return null;
         }
         switch (id) {
+            case ATTACK_CONFIG:
+                return new GuiMaidAttackConfig(player.inventory, maid);
             case BAUBLE:
                 return y == 10 || y == 20 || y == 30 ? new GuiMaid(player.inventory, maid, y) : null;
             case MAIN:
