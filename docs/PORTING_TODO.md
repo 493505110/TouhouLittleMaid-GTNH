@@ -237,7 +237,9 @@
       partial-tick 插值，消除 winefox 动画资源加载时的未注册查询错误。
 - [x] Gecko/MoLang 上游绑定：补齐 YSM 骨骼旋转、一阶/二阶平滑、食物值和第一人称
       隐藏变量，恢复 `tlm` / `ctrl` 命名空间，并移植头部旋转、潮湿/潜行和物品名查询。
-      50 女仆性能冒烟已不再出现这些绑定的解析错误。
+      50 女仆性能冒烟已不再出现这些绑定的解析错误。1.7.10 端没有上游的女仆饥饿
+      属性，因此 `ysm.food_level` 当前固定回退为 20；未安装 Immersive Melodies 时
+      `ctrl.im_*` 绑定按上游兼容层返回零值。
 - [x] 好感度等级扩展事件：新增 `MaidFavorabilityLevelChangeEvent`，在客户端和服务端
       的等级升降时携带旧等级与新等级发布，属性更新和降级饰品掉落仍只在服务端执行。
 - [ ] 848 个 json：blockstates / item models / loot / recipes / tags 分类转换
