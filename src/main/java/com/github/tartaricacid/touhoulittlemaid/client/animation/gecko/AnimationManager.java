@@ -16,6 +16,7 @@ import com.github.tartaricacid.touhoulittlemaid.client.animation.gecko.condition
 import com.github.tartaricacid.touhoulittlemaid.client.animation.gecko.condition.ConditionalUse;
 import com.github.tartaricacid.touhoulittlemaid.client.animation.gecko.condition.ConditionalVehicle;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityChair;
+import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.core.PlayState;
@@ -191,9 +192,16 @@ public final class AnimationManager {
     }
 
     public PlayState predicateMisc(AnimationEvent<MaidAnimatable> event) {
-        // PORT: upstream plays beg / game_win / game_lost / pick_up_snowball
-        // here. The port has no begging flag, game record manager or snowball
-        // animation packet yet, so the controller stays idle.
+        EntityMaid maid = event.getAnimatableEntity()
+            .getEntity();
+        if (maid != null && maid.ridingEntity instanceof EntitySit) {
+            if (maid.isGameWin()) {
+                return playOrStop(event, "game_win", ILoopType.EDefaultLoopTypes.LOOP);
+            }
+            if (maid.isGameLost()) {
+                return playOrStop(event, "game_lost", ILoopType.EDefaultLoopTypes.LOOP);
+            }
+        }
         return PlayState.STOP;
     }
 

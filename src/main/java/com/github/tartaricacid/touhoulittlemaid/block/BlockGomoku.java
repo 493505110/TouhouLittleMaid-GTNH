@@ -5,7 +5,6 @@ import net.minecraft.block.material.Material;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
-import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
 
@@ -15,20 +14,24 @@ import com.github.tartaricacid.touhoulittlemaid.api.game.gomoku.Point;
 import com.github.tartaricacid.touhoulittlemaid.api.game.gomoku.Statue;
 import com.github.tartaricacid.touhoulittlemaid.block.properties.GomokuPart;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.MaidGomokuAI;
+import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemBoardState;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
+import com.github.tartaricacid.touhoulittlemaid.network.BoardGameAiRequestMessage;
+import com.github.tartaricacid.touhoulittlemaid.network.BoardGameAiResponseMessage;
+import com.github.tartaricacid.touhoulittlemaid.proxy.CommonProxy;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityGomoku;
 
 /**
  * PORT: upstream {@code block/BlockGomoku}. The 3x3 board uses metadata for
- * {@link GomokuPart} (0-8). Horizontal facing is not modelled in metadata yet,
- * so the board always uses the upstream NORTH layout.
+ * {@link GomokuPart} (0-8). Facing is stored in the center tile entity and
+ * applied to both rendering and hit testing.
  *
  * <p>
- * Upstream requires a maid sitting next to the board and computes the AI move
- * on the client. This slice lets the player play black and runs a fixed NORMAL
- * AI on the server right after each move; the maid board-game task is not
- * ported yet.
+ * Upstream requires a maid sitting next to the board. The client computes the
+ * maid's move while the server validates it against the current board state.
  * </p>
  */
 public class BlockGomoku extends Block {
@@ -188,9 +191,12 @@ public class BlockGomoku extends Block {
             return false;
         }
 
-        // Shift right click: reset.
-        if (player.isSneaking()) {
+        if (isClickChessBox(hitX, hitZ, part, gomoku.getFacing())) {
             gomoku.reset();
+            EntitySit seat = EntitySit.findSeat(world, centerX, y, centerZ, EntitySit.BOARD_GAME);
+            if (seat != null && seat.riddenByEntity instanceof EntityMaid maid) {
+                maid.resetGameStatue();
+            }
             gomoku.playResetSound();
             gomoku.syncToClients();
             return true;
@@ -213,33 +219,86 @@ public class BlockGomoku extends Block {
         gomoku.setStatue(MaidGomokuAI.getStatue(chessData, playerPoint));
         gomoku.playMoveSound();
 
-        if (gomoku.getStatue() == Statue.IN_PROGRESS) {
-            // The AI mutates the board while searching; give it a copy.
-            int[][] searchBoard = new int[15][15];
-            for (int i = 0; i < 15; i++) {
-                System.arraycopy(chessData[i], 0, searchBoard[i], 0, 15);
-            }
-            Point aiPoint = MaidGomokuAI.NORMAL.getPoint(searchBoard, playerPoint);
-            if (aiPoint != null && aiPoint.x >= 0
-                && aiPoint.x < 15
-                && aiPoint.y >= 0
-                && aiPoint.y < 15
-                && chessData[aiPoint.x][aiPoint.y] == Point.EMPTY) {
-                gomoku.setChessData(aiPoint.x, aiPoint.y, Point.WHITE);
-                gomoku.setStatue(MaidGomokuAI.getStatue(chessData, new Point(aiPoint.x, aiPoint.y, Point.WHITE)));
-            }
-        }
-        gomoku.syncToClients();
-
         Statue statue = gomoku.getStatue();
-        if (statue == Statue.WIN) {
-            String result = gomoku.getLatestChessPoint().type == Point.BLACK ? "message.touhou_little_maid.gomoku.win"
-                : "message.touhou_little_maid.gomoku.lose";
-            player.addChatComponentMessage(new ChatComponentTranslation(result));
-        } else if (statue == Statue.DRAW) {
-            player.addChatComponentMessage(new ChatComponentTranslation("message.touhou_little_maid.gomoku.draw"));
+        if (statue == Statue.WIN && playerPoint.type == Point.BLACK) {
+            EntitySit seat = EntitySit.findSeat(world, centerX, y, centerZ, EntitySit.BOARD_GAME);
+            if (seat != null && seat.riddenByEntity instanceof EntityMaid maid && maid.isOwnedBy(player)) {
+                maid.addGomokuWinCount();
+                maid.applyGameWinFavorability("GomokuWin", 8, 12000);
+                maid.markGameStatue(false);
+            }
         }
+
+        if (statue == Statue.IN_PROGRESS) {
+            EntitySit seat = EntitySit.findSeat(world, centerX, y, centerZ, EntitySit.BOARD_GAME);
+            if (!(seat != null && seat.riddenByEntity instanceof EntityMaid maid)) {
+                return false;
+            }
+            gomoku.setPlayerTurn(false);
+            String position = GomokuCodec.encode(gomoku.getStateData());
+            gomoku.syncToClients();
+            CommonProxy.NETWORK.sendTo(
+                new BoardGameAiRequestMessage((byte) 0, centerX, y, centerZ, maid.getGomokuWinCount(), position),
+                (net.minecraft.entity.player.EntityPlayerMP) player);
+        } else {
+            gomoku.syncToClients();
+        }
+
         return true;
+    }
+
+    private static boolean isClickChessBox(double x, double z, GomokuPart part, int facing) {
+        if ((facing & 1) == 0) {
+            if (part == GomokuPart.RIGHT_UP) {
+                return 0.5625D <= x && x <= 0.875D && 0.6875D <= z && z <= 1.0D;
+            }
+            if (part == GomokuPart.LEFT_DOWN) {
+                return 0.125D <= x && x <= 0.4375D && 0.0D <= z && z <= 0.3125D;
+            }
+        } else {
+            if (part == GomokuPart.LEFT_UP) {
+                return 0.6875D <= x && x <= 1.0D && 0.125D <= z && z <= 0.4375D;
+            }
+            if (part == GomokuPart.RIGHT_DOWN) {
+                return 0.0D <= x && x <= 0.3125D && 0.5625D <= z && z <= 0.875D;
+            }
+        }
+        return false;
+    }
+
+    public static void applyAiMove(TileEntityGomoku gomoku, EntityPlayer player, BoardGameAiResponseMessage message) {
+        if (gomoku.isInvalid() || gomoku.isPlayerTurn()
+            || gomoku.getStatue() != Statue.IN_PROGRESS
+            || gomoku.getChessCounter() <= 0
+            || !GomokuCodec.encode(gomoku.getStateData())
+                .equals(message.position)
+            || !gomoku.canPlay(player)
+            || message.pointType != Point.WHITE
+            || message.pointX < 0
+            || message.pointX >= 15
+            || message.pointY < 0
+            || message.pointY >= 15) {
+            return;
+        }
+        int[][] board = gomoku.getChessData();
+        if (board[message.pointX][message.pointY] != Point.EMPTY) {
+            return;
+        }
+        Point maidPoint = new Point(message.pointX, message.pointY, message.pointType);
+        gomoku.setChessData(maidPoint.x, maidPoint.y, maidPoint.type);
+        gomoku.setStatue(MaidGomokuAI.getStatue(board, maidPoint));
+        if (gomoku.getStatue() == Statue.IN_PROGRESS) {
+            gomoku.setPlayerTurn(true);
+        } else if (gomoku.getStatue() == Statue.WIN) {
+            EntitySit seat = EntitySit
+                .findSeat(gomoku.getWorldObj(), gomoku.xCoord, gomoku.yCoord, gomoku.zCoord, EntitySit.BOARD_GAME);
+            if (seat != null && seat.riddenByEntity instanceof EntityMaid maid) {
+                maid.markGameStatue(true);
+                maid.swingHand(MaidInventory.MAIN_HAND);
+            }
+        }
+        gomoku.playMoveSound();
+        gomoku.syncToClients();
     }
 
     /** Upstream {@code getChessPos}: converts a local hit position to a board point. */

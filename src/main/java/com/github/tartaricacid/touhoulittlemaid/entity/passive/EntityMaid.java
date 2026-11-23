@@ -57,6 +57,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityPowerPoint;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityTombstone;
 import com.github.tartaricacid.touhoulittlemaid.gui.MaidGuiHandler;
+import com.github.tartaricacid.touhoulittlemaid.init.InitSounds;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemFilm;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemKappaCompass;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemOwnerConversionTool;
@@ -112,10 +113,15 @@ public class EntityMaid extends EntityTameable {
     private static final int BUBBLE_DURATION = 60;
     private static final byte STATUS_SWING_MAIN = 60;
     private static final byte STATUS_SWING_OFF = 61;
+    private static final byte STATUS_GAME_WIN = 62;
+    private static final byte STATUS_GAME_LOST = 63;
+    private static final byte STATUS_GAME_RESET = 64;
     private int swingingHand = MaidInventory.MAIN_HAND;
+    private byte gameStatue;
     private ItemStack itemInUse;
     private int ticksUsingItem;
     private int previousItemUseState;
+    private int gomokuWinCount;
     public static final String FURNACE_BACKPACK_NBT = "MaidBackpackFurnace";
     public static final String TANK_BACKPACK_NBT = "MaidBackpackTank";
     private final BackpackFurnace backpackFurnace = new BackpackFurnace();
@@ -286,6 +292,54 @@ public class EntityMaid extends EntityTameable {
         setFavorability(getFavorability() + ("OnHomeMeal".equals(type) ? 1 : 2));
         cooldowns.setLong(type, now + 24000L);
         data.setTag("MaidJoyCooldowns", cooldowns);
+    }
+
+    public void applyGameWinFavorability(String type, int points, int cooldownTicks) {
+        if (worldObj.isRemote || type == null || type.isEmpty()) {
+            return;
+        }
+        NBTTagCompound data = getEntityData();
+        NBTTagCompound cooldowns = data.getCompoundTag("MaidJoyCooldowns");
+        long now = worldObj.getTotalWorldTime();
+        long until = cooldowns.getLong(type);
+        if (until > now && until - now <= cooldownTicks) {
+            return;
+        }
+        setFavorability(getFavorability() + points);
+        cooldowns.setLong(type, now + cooldownTicks);
+        data.setTag("MaidJoyCooldowns", cooldowns);
+    }
+
+    public int getGomokuWinCount() {
+        return gomokuWinCount;
+    }
+
+    public void addGomokuWinCount() {
+        gomokuWinCount++;
+    }
+
+    public boolean isGameWin() {
+        return gameStatue == 1;
+    }
+
+    public boolean isGameLost() {
+        return gameStatue == 2;
+    }
+
+    public void markGameStatue(boolean win) {
+        if (worldObj.isRemote) {
+            return;
+        }
+        gameStatue = (byte) (win ? 1 : 2);
+        worldObj.setEntityState(this, win ? STATUS_GAME_WIN : STATUS_GAME_LOST);
+        playSound(win ? InitSounds.GAME_WIN : InitSounds.GAME_LOST, 1.0F, 1.0F);
+    }
+
+    public void resetGameStatue() {
+        if (!worldObj.isRemote && gameStatue != 0) {
+            gameStatue = 0;
+            worldObj.setEntityState(this, STATUS_GAME_RESET);
+        }
     }
 
     /** PORT: upstream {@code FavorabilityManager#getLevel}. */
@@ -878,6 +932,12 @@ public class EntityMaid extends EntityTameable {
     public void handleHealthUpdate(byte status) {
         if (status == STATUS_SWING_MAIN || status == STATUS_SWING_OFF) {
             beginHandSwing(status == STATUS_SWING_MAIN ? MaidInventory.MAIN_HAND : MaidInventory.OFF_HAND);
+        } else if (status == STATUS_GAME_WIN) {
+            gameStatue = 1;
+        } else if (status == STATUS_GAME_LOST) {
+            gameStatue = 2;
+        } else if (status == STATUS_GAME_RESET) {
+            gameStatue = 0;
         } else {
             super.handleHealthUpdate(status);
         }
@@ -1118,6 +1178,7 @@ public class EntityMaid extends EntityTameable {
         tag.setBoolean(INVULNERABLE_NBT, this.maidInvulnerable);
         tag.setInteger(EXPERIENCE_NBT, getExperience());
         tag.setInteger(FAVORABILITY_NBT, getFavorability());
+        tag.setInteger("GomokuWinCount", gomokuWinCount);
         tag.setString(SCHEDULE_NBT, getSchedule().name());
         tag.setInteger(CONFIG_NBT, getSubConfig());
         NBTTagCompound schedulePos = new NBTTagCompound();
@@ -1171,6 +1232,7 @@ public class EntityMaid extends EntityTameable {
         this.maidInvulnerable = tag.getBoolean(INVULNERABLE_NBT);
         this.dataWatcher.updateObject(DATA_EXPERIENCE, Math.max(0, tag.getInteger(EXPERIENCE_NBT)));
         this.dataWatcher.updateObject(DATA_FAVORABILITY, Math.max(0, tag.getInteger(FAVORABILITY_NBT)));
+        gomokuWinCount = Math.max(0, tag.getInteger("GomokuWinCount"));
         String schedule = tag.getString(SCHEDULE_NBT);
         if (!schedule.isEmpty()) {
             try {
@@ -1343,6 +1405,9 @@ public class EntityMaid extends EntityTameable {
             --this.playerHurtSoundCooldown;
         }
         if (!this.worldObj.isRemote) {
+            if (!(this.ridingEntity instanceof EntitySit)) {
+                resetGameStatue();
+            }
             if (ticksExisted % 20 == 0) {
                 var index = com.github.tartaricacid.touhoulittlemaid.world.data.MaidWorldData.get(worldObj);
                 if (index != null) {

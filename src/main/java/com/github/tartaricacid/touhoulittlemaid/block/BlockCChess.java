@@ -11,18 +11,22 @@ import net.minecraft.world.World;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.api.game.xqwlight.Position;
-import com.github.tartaricacid.touhoulittlemaid.api.game.xqwlight.Search;
 import com.github.tartaricacid.touhoulittlemaid.block.properties.GomokuPart;
+import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemBoardState;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
+import com.github.tartaricacid.touhoulittlemaid.network.BoardGameAiRequestMessage;
+import com.github.tartaricacid.touhoulittlemaid.network.BoardGameAiResponseMessage;
+import com.github.tartaricacid.touhoulittlemaid.proxy.CommonProxy;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityCChess;
 import com.github.tartaricacid.touhoulittlemaid.util.CChessUtil;
 
 /**
  * PORT: upstream {@code block/BlockCChess}. The 3x3 board uses
- * {@link GomokuPart} in metadata. Upstream computes the AI move on the client
- * and sends it back; this port runs the xqwlight search on the server after
- * the player's move (300 ms budget) and does not require a seated maid.
+ * {@link GomokuPart} in metadata. The client computes AI moves asynchronously
+ * and the server validates them against the board position.
  */
 public class BlockCChess extends Block {
 
@@ -146,18 +150,15 @@ public class BlockCChess extends Block {
             return false;
         }
         TileEntityCChess chess = (TileEntityCChess) tile;
+        if (!chess.isPlayerTurn() && !chess.isCheckmate()) {
+            return false;
+        }
         ItemStack held = player.getHeldItem();
         net.minecraft.util.Vec3 local = chess.localHit(hitX + part.getPosX() - 0.5D, hitZ + part.getPosY() - 0.5D);
         if (held != null && held.getItem() == ModItems.CCHESS_BOARD_STATE) {
             return ItemBoardState.apply(held, chess, player);
         }
 
-        if (player.isSneaking()) {
-            chess.reset();
-            chess.playResetSound();
-            chess.syncToClients();
-            return true;
-        }
         if (held != null) {
             return false;
         }
@@ -167,6 +168,10 @@ public class BlockCChess extends Block {
 
         if (CChessUtil.isClickResetArea(localX, localZ)) {
             chess.reset();
+            EntitySit seat = EntitySit.findSeat(world, centerX, y, centerZ, EntitySit.BOARD_GAME);
+            if (seat != null && seat.riddenByEntity instanceof EntityMaid maid) {
+                maid.resetGameStatue();
+            }
             chess.playResetSound();
             chess.syncToClients();
             return true;
@@ -225,48 +230,56 @@ public class BlockCChess extends Block {
         chess.setSelectChessPoint(nowClick);
         chess.playMoveSound();
 
-        if (finishIfNoLegalMove(chess, player)) {
-            return true;
-        }
-
-        // Server-side AI: search on a copy so the real position stays intact.
-        Position searchPosition = new Position();
-        searchPosition.fromFen(chessData.toFen());
-        int aiMove = new Search(searchPosition, 12).searchMain(300);
-        if (aiMove != 0 && chessData.legalMove(aiMove)) {
-            if (chessData.makeMove(aiMove)) {
-                if (chessData.captured()) {
-                    chessData.setIrrev();
-                }
-                chess.setSelectChessPoint(Position.DST(aiMove));
-            }
-        }
-
-        if (finishIfNoLegalMove(chess, player)) {
-            return true;
-        }
-        if (CChessUtil.reachMoveLimit(chessData)) {
-            chess.setMoveNumberLimit(true);
-            player.addChatComponentMessage(new ChatComponentTranslation("message.touhou_little_maid.gomoku.draw"));
-        } else if (CChessUtil.isRepeat(chessData)) {
-            chess.setRepeat(true);
-            player.addChatComponentMessage(new ChatComponentTranslation("message.touhou_little_maid.gomoku.draw"));
-        }
-
+        String position = chessData.toFen();
         chess.syncToClients();
+        CommonProxy.NETWORK.sendTo(
+            new BoardGameAiRequestMessage((byte) 1, chess.xCoord, chess.yCoord, chess.zCoord, 0, position),
+            (net.minecraft.entity.player.EntityPlayerMP) player);
         return true;
     }
 
-    private static boolean finishIfNoLegalMove(TileEntityCChess chess, EntityPlayer player) {
-        if (!chess.getChessData()
-            .isMate()) {
-            return false;
+    public static void applyAiMove(TileEntityCChess chess, EntityPlayer player, BoardGameAiResponseMessage message) {
+        if (chess.isInvalid() || chess.isPlayerTurn()
+            || !chess.getChessData()
+                .toFen()
+                .equals(message.position)
+            || !chess.canPlay(player)) {
+            return;
         }
-        chess.setCheckmate(true);
-        String result = chess.isPlayerTurn() ? "message.touhou_little_maid.cchess.lose"
-            : "message.touhou_little_maid.cchess.win";
-        player.addChatComponentMessage(new ChatComponentTranslation(result));
+        Position position = chess.getChessData();
+        if (message.maidLost) {
+            if (!CChessUtil.isMaid(position) || !position.isMate()) {
+                return;
+            }
+            chess.setCheckmate(true);
+            EntitySit seat = EntitySit
+                .findSeat(chess.getWorldObj(), chess.xCoord, chess.yCoord, chess.zCoord, EntitySit.BOARD_GAME);
+            if (seat != null && seat.riddenByEntity instanceof EntityMaid maid && maid.isOwnedBy(player)) {
+                maid.applyGameWinFavorability("CChessWin", 4, 18000);
+                maid.markGameStatue(false);
+            }
+        } else {
+            if (message.move == 0 || !position.legalMove(message.move) || !position.makeMove(message.move)) {
+                return;
+            }
+            if (position.captured()) {
+                position.setIrrev();
+            }
+            chess.setSelectChessPoint(Position.DST(message.move));
+            if (position.isMate() && CChessUtil.isPlayer(position)) {
+                chess.setCheckmate(true);
+                EntitySit seat = EntitySit
+                    .findSeat(chess.getWorldObj(), chess.xCoord, chess.yCoord, chess.zCoord, EntitySit.BOARD_GAME);
+                if (seat != null && seat.riddenByEntity instanceof EntityMaid maid) {
+                    maid.markGameStatue(true);
+                    maid.swingHand(MaidInventory.MAIN_HAND);
+                }
+            } else if (CChessUtil.reachMoveLimit(position) || CChessUtil.isRepeat(position)) {
+                chess.setMoveNumberLimit(CChessUtil.reachMoveLimit(position));
+                chess.setRepeat(CChessUtil.isRepeat(position));
+            }
+            chess.playMoveSound();
+        }
         chess.syncToClients();
-        return true;
     }
 }

@@ -26,6 +26,10 @@ import com.github.tartaricacid.touhoulittlemaid.init.PowerAchievements;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemBoardState;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemPowerPoint;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
+import com.github.tartaricacid.touhoulittlemaid.network.BoardGameAiRequestHandler;
+import com.github.tartaricacid.touhoulittlemaid.network.BoardGameAiRequestMessage;
+import com.github.tartaricacid.touhoulittlemaid.network.BoardGameAiResponseHandler;
+import com.github.tartaricacid.touhoulittlemaid.network.BoardGameAiResponseMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.ChairModelMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.ChairModelMessageHandler;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidConfigMessage;
@@ -118,6 +122,8 @@ public class CommonProxy {
             Side.SERVER);
         NETWORK.registerMessage(SyncPowerMessage.Handler.class, SyncPowerMessage.class, 11, Side.CLIENT);
         NETWORK.registerMessage(MaidStatusMessage.Handler.class, MaidStatusMessage.class, 12, Side.CLIENT);
+        NETWORK.registerMessage(BoardGameAiRequestHandler.class, BoardGameAiRequestMessage.class, 13, Side.CLIENT);
+        NETWORK.registerMessage(BoardGameAiResponseHandler.class, BoardGameAiResponseMessage.class, 14, Side.SERVER);
         NetworkRegistry.INSTANCE.registerGuiHandler(TouhouLittleMaid.INSTANCE, new MaidGuiHandler());
         TouhouLittleMaid.LOGGER.info("Touhou Little Maid {} (GTNH 1.7.10 port) preInit", Tags.VERSION);
     }

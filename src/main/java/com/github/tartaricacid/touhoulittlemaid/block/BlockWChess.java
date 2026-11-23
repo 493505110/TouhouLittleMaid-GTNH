@@ -11,17 +11,22 @@ import net.minecraft.world.World;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.api.game.chess.Position;
-import com.github.tartaricacid.touhoulittlemaid.api.game.chess.Search;
 import com.github.tartaricacid.touhoulittlemaid.block.properties.GomokuPart;
+import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemBoardState;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
+import com.github.tartaricacid.touhoulittlemaid.network.BoardGameAiRequestMessage;
+import com.github.tartaricacid.touhoulittlemaid.network.BoardGameAiResponseMessage;
+import com.github.tartaricacid.touhoulittlemaid.proxy.CommonProxy;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityWChess;
 import com.github.tartaricacid.touhoulittlemaid.util.WChessUtil;
 
 /**
  * PORT: upstream {@code block/BlockWChess}. Same 3x3 board pattern as the
- * gomoku/xiangqi boards; the chess engine runs on the server after the
- * player's move with a 300 ms budget.
+ * gomoku/xiangqi boards; the client computes maid moves asynchronously and
+ * the server validates each move against the board's FEN.
  */
 public class BlockWChess extends Block {
 
@@ -145,18 +150,15 @@ public class BlockWChess extends Block {
             return false;
         }
         TileEntityWChess chess = (TileEntityWChess) tile;
+        if (!chess.isPlayerTurn() && !chess.isCheckmate()) {
+            return false;
+        }
         ItemStack held = player.getHeldItem();
         net.minecraft.util.Vec3 local = chess.localHit(hitX + part.getPosX() - 0.5D, hitZ + part.getPosY() - 0.5D);
         if (held != null && held.getItem() == ModItems.WCHESS_BOARD_STATE) {
             return ItemBoardState.apply(held, chess, player);
         }
 
-        if (player.isSneaking()) {
-            chess.reset();
-            chess.playResetSound();
-            chess.syncToClients();
-            return true;
-        }
         if (held != null) {
             return false;
         }
@@ -166,6 +168,10 @@ public class BlockWChess extends Block {
 
         if (WChessUtil.isClickResetArea(localX, localZ)) {
             chess.reset();
+            EntitySit seat = EntitySit.findSeat(world, centerX, y, centerZ, EntitySit.BOARD_GAME);
+            if (seat != null && seat.riddenByEntity instanceof EntityMaid maid) {
+                maid.resetGameStatue();
+            }
             chess.playResetSound();
             chess.syncToClients();
             return true;
@@ -225,54 +231,65 @@ public class BlockWChess extends Block {
         chess.setSelectChessPoint(nowClick);
         chess.playMoveSound();
 
-        if (finishIfNoLegalMove(chess, player)) {
-            return true;
-        }
-
-        Position searchPosition = new Position();
-        searchPosition.fromFen(chessData.toFen());
-        int aiMove = new Search(searchPosition, 12).searchMain(300);
-        if (aiMove != 0 && chessData.legalMove(aiMove)) {
-            if (chessData.makeMove(aiMove)) {
-                int aiSrc = chessData.squares[Position.SRC(aiMove)];
-                if (chessData.captured() || Position.PIECE_TYPE(aiSrc) == Position.PIECE_PAWN) {
-                    chessData.setIrrev();
-                }
-                chess.setSelectChessPoint(Position.DST(aiMove));
-            }
-        }
-
-        if (finishIfNoLegalMove(chess, player)) {
-            return true;
-        }
-        if (WChessUtil.reachMoveLimit(chessData)) {
-            chess.setMoveNumberLimit(true);
-            player.addChatComponentMessage(new ChatComponentTranslation("message.touhou_little_maid.gomoku.draw"));
-        } else if (WChessUtil.isRepeat(chessData)) {
-            chess.setRepeat(true);
-            player.addChatComponentMessage(new ChatComponentTranslation("message.touhou_little_maid.gomoku.draw"));
-        }
-
+        String position = chessData.toFen();
         chess.syncToClients();
+        CommonProxy.NETWORK.sendTo(
+            new BoardGameAiRequestMessage((byte) 2, chess.xCoord, chess.yCoord, chess.zCoord, 0, position),
+            (net.minecraft.entity.player.EntityPlayerMP) player);
         return true;
     }
 
-    private static boolean finishIfNoLegalMove(TileEntityWChess chess, EntityPlayer player) {
+    public static void applyAiMove(TileEntityWChess chess, EntityPlayer player, BoardGameAiResponseMessage message) {
+        if (chess.isInvalid() || chess.isPlayerTurn()
+            || !chess.getChessData()
+                .toFen()
+                .equals(message.position)
+            || !chess.canPlay(player)) {
+            return;
+        }
         Position position = chess.getChessData();
-        if (!position.isMate()) {
-            return false;
-        }
-        String result;
-        if (position.inCheck()) {
-            chess.setCheckmate(true);
-            result = chess.isPlayerTurn() ? "message.touhou_little_maid.cchess.lose"
-                : "message.touhou_little_maid.cchess.win";
+        if (message.maidLost) {
+            if (!WChessUtil.isMaid(position) || !position.isMate()) {
+                return;
+            }
+            if (position.inCheck()) {
+                chess.setCheckmate(true);
+                EntitySit seat = EntitySit
+                    .findSeat(chess.getWorldObj(), chess.xCoord, chess.yCoord, chess.zCoord, EntitySit.BOARD_GAME);
+                if (seat != null && seat.riddenByEntity instanceof EntityMaid maid && maid.isOwnedBy(player)) {
+                    maid.applyGameWinFavorability("CChessWin", 4, 18000);
+                    maid.markGameStatue(false);
+                }
+            } else {
+                chess.setStalemate(true);
+            }
         } else {
-            chess.setStalemate(true);
-            result = "message.touhou_little_maid.gomoku.draw";
+            if (message.move == 0 || !position.legalMove(message.move) || !position.makeMove(message.move)) {
+                return;
+            }
+            int sourcePiece = position.squares[Position.SRC(message.move)];
+            if (position.captured() || Position.PIECE_TYPE(sourcePiece) == Position.PIECE_PAWN) {
+                position.setIrrev();
+            }
+            chess.setSelectChessPoint(Position.DST(message.move));
+            if (position.isMate()) {
+                if (position.inCheck() && WChessUtil.isPlayer(position)) {
+                    chess.setCheckmate(true);
+                    EntitySit seat = EntitySit
+                        .findSeat(chess.getWorldObj(), chess.xCoord, chess.yCoord, chess.zCoord, EntitySit.BOARD_GAME);
+                    if (seat != null && seat.riddenByEntity instanceof EntityMaid maid) {
+                        maid.markGameStatue(true);
+                        maid.swingHand(MaidInventory.MAIN_HAND);
+                    }
+                } else {
+                    chess.setStalemate(true);
+                }
+            } else if (WChessUtil.reachMoveLimit(position) || WChessUtil.isRepeat(position)) {
+                chess.setMoveNumberLimit(WChessUtil.reachMoveLimit(position));
+                chess.setRepeat(WChessUtil.isRepeat(position));
+            }
+            chess.playMoveSound();
         }
-        player.addChatComponentMessage(new ChatComponentTranslation(result));
         chess.syncToClients();
-        return true;
     }
 }

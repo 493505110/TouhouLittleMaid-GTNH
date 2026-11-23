@@ -7,8 +7,7 @@ import com.github.tartaricacid.touhoulittlemaid.api.game.gomoku.ZhiZhangAIServic
 
 /**
  * PORT: upstream {@code entity/ai/brain/MaidGomokuAI}. The difficulty
- * thresholds mirror upstream; win counts are not tracked yet, so callers pick
- * a service explicitly.
+ * difficulty thresholds and service selection mirror upstream win counts.
  */
 public final class MaidGomokuAI {
 
