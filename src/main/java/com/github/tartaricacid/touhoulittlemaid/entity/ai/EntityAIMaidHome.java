@@ -219,7 +219,8 @@ public class EntityAIMaidHome extends EntityAIBase {
         int x = cabinet.xCoord;
         int y = cabinet.yCoord + 1;
         int z = cabinet.zCoord;
-        return activity == MaidActivity.IDLE && world.getTotalWorldTime() >= nextCakeCheck
+        return (activity == MaidActivity.IDLE || activity == MaidActivity.WORK)
+            && world.getTotalWorldTime() >= nextCakeCheck
             && world.getGameRules()
                 .getGameRuleBooleanValue("mobGriefing")
             && maid.getDistanceSq(x + 0.5D, y, z + 0.5D) <= CAKE_RANGE * CAKE_RANGE

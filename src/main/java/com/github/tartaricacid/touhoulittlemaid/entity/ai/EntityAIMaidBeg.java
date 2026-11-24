@@ -52,11 +52,12 @@ public final class EntityAIMaidBeg extends EntityAIBase {
     }
 
     private boolean isInBegActivity() {
-        if (!riding) {
-            return !maid.isSitting() && maid.ridingEntity == null;
-        }
         MaidActivity activity = maid.getBrain()
             .getActivity();
+        if (!riding) {
+            return (activity == MaidActivity.IDLE || activity == MaidActivity.WORK) && !maid.isSitting()
+                && maid.ridingEntity == null;
+        }
         return activity == MaidActivity.RIDE_IDLE || activity == MaidActivity.RIDE_WORK;
     }
 

@@ -477,3 +477,14 @@ Backhand 1.8.18；独立服务端使用现有 Java 8 开发启动配置且不安
 - 零食柜场景验证关闭 `mobGriefing` 时蛋糕不变，开启后只食用一份并增加好感，
   女仆放置随身蛋糕后只消耗一件物品。
 - 最终日志位于 `_work/molang-model-smoke/run-stock-cake.log`。
+
+## 30. Brain 活动、工作餐和水下脱险
+
+- `_work/brain-smoke/BrainSmoke.java` 在精简 Java 25 客户端的集成服务端跑真实 tick。
+  可见苦力怕会触发 PANIC，切近战后停止逃跑，休息后停止讨食。CORE 扩展在切日程后继续运行，
+  WORK 扩展退出时重置，超出家园范围的旧路径清除。
+- 检查工作餐禁用开关、单份消耗、手持物恢复、退出工作中断进食，以及好感冷却的 NBT 往返。
+  检查女仆绕开顶板上浮、坐姿下饮用水下呼吸药水、返还空瓶及两条路径均未受到溺水伤害。
+- 运行命令为 `gradlew.bat -I _work/brain-smoke/init.gradle runClient --offline`，
+  日志位于 `_work/brain-smoke/run-verified-2.log`。骑乘与工作时段零食柜的复测日志位于
+  `_work/brain-smoke/run-ride-cake.log`。

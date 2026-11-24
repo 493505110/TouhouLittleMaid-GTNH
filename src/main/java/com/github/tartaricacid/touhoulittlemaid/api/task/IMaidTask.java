@@ -88,6 +88,16 @@ public interface IMaidTask {
         return true;
     }
 
+    /** PORT: upstream enableLookAndRandomWalk — controls supplemental work behaviours. */
+    default boolean enableLookAndRandomWalk(EntityMaid maid) {
+        return true;
+    }
+
+    /** PORT: upstream enableEating — controls scheduled work meals. */
+    default boolean enableEating(EntityMaid maid) {
+        return true;
+    }
+
     /** Whether the task AI can also work while the maid is a passenger. */
     default boolean canWorkWhileRiding() {
         return false;

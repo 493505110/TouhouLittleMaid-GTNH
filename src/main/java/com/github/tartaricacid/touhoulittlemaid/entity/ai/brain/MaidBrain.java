@@ -1,27 +1,34 @@
 package com.github.tartaricacid.touhoulittlemaid.entity.ai.brain;
 
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Objects;
+
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.ai.EntityAIBase;
+import net.minecraft.entity.monster.EntityCreeper;
+import net.minecraftforge.common.MinecraftForge;
+
+import com.github.tartaricacid.touhoulittlemaid.api.event.MaidBrainSetupEvent;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 
 /**
- * PORT: 1.7.10 stand-in for 1.20's {@code Brain}/{@code Schedule}.
- *
- * <p>
- * Upstream keeps a full memory/sensor/behaviour runtime. The port only needs
- * the part the existing {@code EntityAIBase} tasks can honour: pick the
- * activity from the maid's schedule (day shift / night shift / all day), let
- * PANIC pre-empt it after damage, and select the riding variants when seated.
- * Home activities (meals, beds, entertainment and schedule routing) use the
- * port's EntityAIMaidHome; remaining behaviours are listed in {@code PORTING_TODO.md}.
- * </p>
+ * PORT: upstream entity/ai/brain/MaidBrain. Schedule and shared targets live
+ * here while 1.7.10 EntityAITasks arbitrates movement and look behaviours.
  */
 public final class MaidBrain {
 
     /** Matches upstream {@code MaidRunAwayTask} panic window. */
     private static final int PANIC_TICKS = 100;
+    private static final int SENSOR_INTERVAL = 20;
+    private static final double CREEPER_RANGE = 8.0D;
 
     private final EntityMaid maid;
     private MaidActivity activity;
+    private EntityCreeper nearestHostile;
+    private EnumMap<MaidActivity, List<ExtraBehavior>> extraBehaviors;
 
     public MaidBrain(EntityMaid maid) {
         this.maid = maid;
@@ -29,6 +36,33 @@ public final class MaidBrain {
 
     public MaidActivity getActivity() {
         return this.activity;
+    }
+
+    public EntityCreeper getNearestHostile() {
+        return this.nearestHostile;
+    }
+
+    private void addBehavior(MaidActivity activity, int priority, EntityAIBase behavior) {
+        Objects.requireNonNull(activity, "activity");
+        Objects.requireNonNull(behavior, "behavior");
+        if (this.maid.worldObj.isRemote) {
+            return;
+        }
+        if (this.extraBehaviors == null) {
+            this.extraBehaviors = new EnumMap<>(MaidActivity.class);
+        }
+        for (List<ExtraBehavior> goals : this.extraBehaviors.values()) {
+            for (ExtraBehavior goal : goals) {
+                if (goal.behavior == behavior) {
+                    throw new IllegalArgumentException("A maid behavior instance can only be registered once");
+                }
+            }
+        }
+        this.extraBehaviors.computeIfAbsent(activity, ignored -> new ArrayList<>())
+            .add(new ExtraBehavior(priority, behavior));
+        if (activity == MaidActivity.CORE || activity == this.activity) {
+            this.maid.tasks.addTask(priority, behavior);
+        }
     }
 
     /** Base day phase used by seat lifecycles, with panic preserved. */
@@ -42,14 +76,34 @@ public final class MaidBrain {
             return;
         }
         tickPanic();
-        MaidActivity next = computeActivity();
+        boolean panicEnabled = this.maid.getTask()
+            .enablePanic(this.maid);
+        senseHostile(panicEnabled);
+        MaidActivity next = computeActivity(panicEnabled);
         if (next != this.activity) {
-            if (next != next.unmountedVariant()) {
+            MaidActivity previous = this.activity;
+            if (next == MaidActivity.PANIC || next != next.unmountedVariant()) {
                 this.maid.getNavigator()
                     .clearPathEntity();
             }
             this.activity = next;
             this.maid.onActivityChanged(next);
+            switchExtraBehaviors(previous, next);
+            if (previous == null) {
+                MinecraftForge.EVENT_BUS.post(new MaidBrainSetupEvent(this.maid, this::addBehavior));
+            }
+        }
+    }
+
+    private void switchExtraBehaviors(MaidActivity previous, MaidActivity next) {
+        if (this.extraBehaviors == null) {
+            return;
+        }
+        for (ExtraBehavior goal : this.extraBehaviors.getOrDefault(previous, List.of())) {
+            this.maid.tasks.removeTask(goal.behavior);
+        }
+        for (ExtraBehavior goal : this.extraBehaviors.getOrDefault(next, List.of())) {
+            this.maid.tasks.addTask(goal.priority, goal.behavior);
         }
     }
 
@@ -63,9 +117,8 @@ public final class MaidBrain {
         }
     }
 
-    private MaidActivity computeActivity() {
-        if (this.maid.isPanicActive() && this.maid.getTask()
-            .enablePanic(this.maid)) {
+    private MaidActivity computeActivity(boolean panicEnabled) {
+        if (panicEnabled && (this.maid.isPanicActive() || this.nearestHostile != null)) {
             return MaidActivity.PANIC;
         }
         MaidActivity scheduled = scheduledActivity();
@@ -80,14 +133,43 @@ public final class MaidBrain {
         return this.maid.isSitting() || this.maid.ridingEntity != null ? scheduled.rideVariant() : scheduled;
     }
 
+    // PORT: upstream entity/ai/brain/sensor/MaidHostilesSensor.
+    private void senseHostile(boolean panicEnabled) {
+        if (!panicEnabled) {
+            this.nearestHostile = null;
+            return;
+        }
+        if (this.nearestHostile != null
+            && (!this.nearestHostile.isEntityAlive() || this.nearestHostile.worldObj != this.maid.worldObj
+                || this.maid.getDistanceSqToEntity(this.nearestHostile) >= CREEPER_RANGE * CREEPER_RANGE)) {
+            this.nearestHostile = null;
+        }
+        if (Math.floorMod(this.maid.ticksExisted + this.maid.getEntityId(), SENSOR_INTERVAL) != 0) {
+            return;
+        }
+        this.nearestHostile = null;
+        double nearestSquared = CREEPER_RANGE * CREEPER_RANGE;
+        for (EntityCreeper creeper : this.maid.worldObj.getEntitiesWithinAABB(
+            EntityCreeper.class,
+            this.maid.boundingBox.expand(CREEPER_RANGE, CREEPER_RANGE, CREEPER_RANGE))) {
+            double distance = this.maid.getDistanceSqToEntity(creeper);
+            if (distance < nearestSquared && creeper.isEntityAlive() && this.maid.canEntityBeSeen(creeper)) {
+                nearestSquared = distance;
+                this.nearestHostile = creeper;
+            }
+        }
+    }
+
     private MaidActivity scheduledActivity() {
         return this.maid.getSchedule()
             .getActivityAt(this.maid.worldObj.getWorldTime());
     }
 
     /** Used by {@code attackEntityFrom} to start the panic window. */
-    public void startPanic(net.minecraft.entity.Entity source) {
+    public void startPanic(Entity source) {
         this.maid.setPanicSource(source);
         this.maid.setPanicTicks(PANIC_TICKS);
     }
+
+    private record ExtraBehavior(int priority, EntityAIBase behavior) {}
 }

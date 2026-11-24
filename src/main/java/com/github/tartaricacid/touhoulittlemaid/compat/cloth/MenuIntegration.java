@@ -135,11 +135,7 @@ public final class MenuIntegration {
                 "maid.maid_ranged_attack_ignore",
                 entries.startStrList(label("maid.maid_ranged_attack_ignore"), List.of())
                     .build()));
-        maid.addEntry(
-            placeholder(
-                "maid.maid_work_meals_block_list",
-                entries.startStrList(label("maid.maid_work_meals_block_list"), GeneralConfig.DEFAULT_MEAL_BLACKLIST)
-                    .build()));
+        maid.addEntry(live(entries, "maid.maid_work_meals_block_list", config.get("maidWorkMealsBlockList"), false));
         maid.addEntry(live(entries, "maid.maid_home_meals_block_list", config.get("maidHomeMealsBlockList"), false));
         maid.addEntry(live(entries, "maid.maid_heal_meals_block_list", config.get("maidHealMealsBlockList"), false));
         maid.addEntry(
@@ -328,7 +324,7 @@ public final class MenuIntegration {
             String adaptation = switch (property.getName()) {
                 case "fairySpawnDimensionBlacklist" -> "dimension_ids";
                 case "maidAttackIgnore" -> "legacy_entity_ids";
-                case "maidBackpackBlacklist", "maidHomeMealsBlockList", "maidHealMealsBlockList" -> "legacy_item_ids";
+                case "maidBackpackBlacklist", "maidWorkMealsBlockList", "maidHomeMealsBlockList", "maidHealMealsBlockList" -> "legacy_item_ids";
                 default -> null;
             };
             return entries.startStrList(label, Arrays.asList(property.getStringList()))

@@ -47,11 +47,7 @@ public class EntityAIMaidFollowOwner extends EntityAIBase {
     @Override
     public boolean shouldExecute() {
         EntityLivingBase candidate = maid.getOwner();
-        if (candidate == null || maid.isSitting()
-            || maid.ridingEntity != null
-            || maid.isHomeMode()
-            || !candidate.isEntityAlive()
-            || candidate.dimension != maid.dimension) {
+        if (!canFollow(candidate)) {
             return false;
         }
         double startDistance = GeneralConfig.maidNonHomeRange - 2.0D;
@@ -78,12 +74,18 @@ public class EntityAIMaidFollowOwner extends EntityAIBase {
         // running; continueExecuting has to see it too, otherwise the maid
         // keeps chasing the owner until it reaches STOP_DISTANCE.
         double stopDistance = Math.min(STOP_DISTANCE, GeneralConfig.maidNonHomeRange - 2.0D);
-        return this.owner != null && !maid.isSitting()
-            && maid.ridingEntity == null
-            && !maid.isHomeMode()
-            && this.owner.isEntityAlive()
-            && this.owner.dimension == maid.dimension
+        return canFollow(this.owner) && maid.isOwnedBy(this.owner)
             && maid.getDistanceSqToEntity(this.owner) > stopDistance * stopDistance;
+    }
+
+    private boolean canFollow(EntityLivingBase candidate) {
+        return candidate != null && candidate.worldObj == maid.worldObj
+            && candidate.isEntityAlive()
+            && !maid.isSitting()
+            && !maid.isHomeMode()
+            && !maid.isSleeping()
+            && maid.ridingEntity == null
+            && !maid.getLeashed();
     }
 
     @Override

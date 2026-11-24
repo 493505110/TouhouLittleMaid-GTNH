@@ -41,8 +41,8 @@
       不可用任务拒绝 / NBT 回退、旧 pickup 存档兼容，以及新增五种模式的实际行为和离座清理。
       本地日志 `_work/task-smoke/run4.log` 输出 `TASK_SMOKE_PASS ALL CHECKS`；
       复跑方式及整包验收边界见 `docs/TESTING.md` 的工作模式回归章节。
-- [ ] P3 条件隐藏的模式：弩、三叉戟、采蜜目前 `isAvailable=false`，需实际 AI / 内容适配后再开放，
-      不因探测到同名物品而直接启用。核对本机 `GT_New_Horizons_2.9.0_Java_17-26.zip`（242 个 jar）：
+- P3 范围外：弩、三叉戟、采蜜保留不可用任务 ID。核对本机
+      `GT_New_Horizons_2.9.0_Java_17-26.zip`（242 个 jar）：
       匠魂 `TConstruct-1.14.123-GTNH` 和 `adventurebackpack-1.4.28-GTNH` 都有弩，
       但射击接口依赖 `EntityPlayer`，不能直接给女仆套用原版弩 AI；242 个 jar 的类名和中英文语言资源
       未发现三叉戟。`etfuturum-2.6.65-GTNH` 有原版式蜂箱 / 蜂巢，但整包 `enableBees=false`，
@@ -262,13 +262,17 @@
       （或最近 `IMob`），结束自动回到日程 activity。`IMaidTask#enablePanic`
       默认 true。自动冒烟：PANIC 期间距离 4.71 → 13.21，结束后恢复 WORK
       并完成拾取。
-- [ ] 完整 Brain 运行时：上游的 Memory / Sensor / `BehaviorControl` 组合、
-      `MaidRunOne` 行为调度等仍未移植；
-      HomeMeal/Joy/Bed 已由 `EntityAIMaidHome` 按日程实现，CORE 使用
-      `EntityAIBase`（swim / sit / follow / panic / return-home）。
-- [x] P3 待机食用方块食物：女仆在附近零食柜上放置随身蛋糕或食用一份蛋糕，
+- [x] P3 Brain 行为移植：服务端先计算日程再运行当 tick 的目标。每 20 tick 感知
+      8 格内可见苦力怕，支持任务关闭恐慌。地面及骑乘按日程选择张望、走动或等待，
+      休息时停止讨食。扩展可通过 `MaidBrainSetupEvent` 为 CORE 或指定活动添加 1.7.10 AI。
+- [x] P3 脱险与工作餐：低氧时优先喝可用的水下呼吸药水或寻找附近可上浮的水柱；
+      工作及骑乘工作可消耗合适食物增加好感，完成或中断后归还原手持物品。
+- [x] P3 工作及待机食用方块食物：女仆在附近零食柜上放置随身蛋糕或食用一份蛋糕，
       播放动作并按上游冷却获得好感。1.7.10 通过蛋糕 metadata 计数，受
       `mobGriefing` 控制，支持原版蛋糕和零食柜组合，其他食物扩展仍待接入。
+- [ ] Brain 兼容差异：行为通过 1.7.10 `EntityAIBase`、导航和专用状态移植，
+      上游通用 MemoryModule/Sensor 接口、水下三维寻路和卸载前防掉队仍有差异。
+      1.7.10 没有鹦鹉和原版多乘客载具，张望支持玩家、女仆、狼和猫，扫帚使用专用副座。
 - [x] 骑乘日程：坐下或乘车进入 RIDE_IDLE / RIDE_WORK / RIDE_REST。钓鱼和三种战斗
       任务支持骑乘工作，战斗只在当前位置索敌，不主动寻路。钓鱼离开工作时段时解除
       工作坐骑，床、娱乐和棋局座位继续由 `EntitySit` 管理。骑乘待机和工作可朝向

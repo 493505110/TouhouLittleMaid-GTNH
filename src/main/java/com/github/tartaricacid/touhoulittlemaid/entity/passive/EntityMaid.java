@@ -3,15 +3,13 @@ package com.github.tartaricacid.touhoulittlemaid.entity.passive;
 import java.util.List;
 
 import net.minecraft.block.Block;
+import net.minecraft.block.material.Material;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityAgeable;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.ai.EntityAIBase;
-import net.minecraft.entity.ai.EntityAILookIdle;
 import net.minecraft.entity.ai.EntityAISwimming;
-import net.minecraft.entity.ai.EntityAIWander;
-import net.minecraft.entity.ai.EntityAIWatchClosest;
 import net.minecraft.entity.effect.EntityLightningBolt;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.item.EntityXPOrb;
@@ -23,12 +21,14 @@ import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemFood;
+import net.minecraft.item.ItemPotion;
 import net.minecraft.item.ItemShears;
 import net.minecraft.item.ItemSoup;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.potion.Potion;
+import net.minecraft.potion.PotionEffect;
 import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.DamageSource;
 import net.minecraft.util.MathHelper;
@@ -47,8 +47,10 @@ import com.github.tartaricacid.touhoulittlemaid.api.task.IMaidTask;
 import com.github.tartaricacid.touhoulittlemaid.capability.MaidNumCapability;
 import com.github.tartaricacid.touhoulittlemaid.client.animation.MaidAnimatable;
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidAmbient;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidAttack;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidBeg;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidBreath;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidFollowOwner;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidHealSelf;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidHome;
@@ -131,6 +133,7 @@ public class EntityMaid extends EntityTameable {
     private int swingingHand = MaidInventory.MAIN_HAND;
     private byte gameStatue;
     private ItemStack itemInUse;
+    private boolean workMealInUse;
     private int ticksUsingItem;
     private int previousItemUseState;
     private int gomokuWinCount;
@@ -403,6 +406,13 @@ public class EntityMaid extends EntityTameable {
         applyTimedFavorability("StealEdibleBlock", 1, 3 * 60 * 20);
     }
 
+    private static final int WORK_MEAL_COOLDOWN = 3 * 60 * 20;
+
+    public boolean canTakeWorkMeal() {
+        NBTTagCompound cooldowns = getEntityData().getCompoundTag("MaidJoyCooldowns");
+        return isFavorabilityReady(cooldowns, "WorkMeal", worldObj.getTotalWorldTime(), WORK_MEAL_COOLDOWN);
+    }
+
     private void applyTimedFavorability(String type, int points, int cooldownTicks) {
         if (worldObj.isRemote || type == null || type.isEmpty()) {
             return;
@@ -410,13 +420,17 @@ public class EntityMaid extends EntityTameable {
         NBTTagCompound data = getEntityData();
         NBTTagCompound cooldowns = data.getCompoundTag("MaidJoyCooldowns");
         long now = worldObj.getTotalWorldTime();
-        long until = cooldowns.getLong(type);
-        if (until > now && until - now <= cooldownTicks) {
+        if (!isFavorabilityReady(cooldowns, type, now, cooldownTicks)) {
             return;
         }
         setFavorability(getFavorability() + points);
         cooldowns.setLong(type, now + cooldownTicks);
         data.setTag("MaidJoyCooldowns", cooldowns);
+    }
+
+    private static boolean isFavorabilityReady(NBTTagCompound cooldowns, String type, long now, int cooldownTicks) {
+        long until = cooldowns.getLong(type);
+        return until <= now || until - now > cooldownTicks;
     }
 
     public int getGomokuWinCount() {
@@ -1192,6 +1206,14 @@ public class EntityMaid extends EntityTameable {
 
     /** PORT: upstream startUsingItem. Player-only onEaten hooks cannot be called on a maid. */
     public void startUsingItem(int hand) {
+        startUsingItem(hand, false);
+    }
+
+    public void startWorkMeal(int hand) {
+        startUsingItem(hand, true);
+    }
+
+    private void startUsingItem(int hand, boolean workMeal) {
         ItemStack stack = getItemInHand(hand);
         if (this.worldObj.isRemote || isUsingItem() || stack == null || stack.stackSize <= 0) {
             return;
@@ -1199,6 +1221,7 @@ public class EntityMaid extends EntityTameable {
         int duration = stack.getMaxItemUseDuration();
         if (duration > 0) {
             this.itemInUse = stack;
+            this.workMealInUse = workMeal;
             this.ticksUsingItem = 0;
             this.dataWatcher
                 .updateObject(DATA_ITEM_USE, (Math.min(duration, Integer.MAX_VALUE >>> 2) << 2) | (hand + 1));
@@ -1210,6 +1233,7 @@ public class EntityMaid extends EntityTameable {
             this.dataWatcher.updateObject(DATA_ITEM_USE, 0);
         }
         this.itemInUse = null;
+        this.workMealInUse = false;
         this.ticksUsingItem = 0;
         this.previousItemUseState = 0;
     }
@@ -1239,23 +1263,59 @@ public class EntityMaid extends EntityTameable {
         if (remaining > 0) {
             this.dataWatcher.updateObject(DATA_ITEM_USE, (remaining << 2) | (hand + 1));
         } else {
+            boolean workMeal = this.workMealInUse;
             stopUsingItem();
             if (stack.getItem() instanceof ItemFood food) {
-                // PORT: keep the port's nutrition-based healing; 1.7.10 food hooks require EntityPlayer.
-                ItemStack consumed = this.maidInventory.decrStackSize(hand, 1);
-                heal(food.func_150905_g(consumed));
-                this.worldObj.playSoundAtEntity(this, "random.burp", 0.5F, 1.0F);
-                ItemStack remainder = consumed.getItem()
-                    .getContainerItem(consumed);
-                if (remainder == null && consumed.getItem() instanceof ItemSoup) {
-                    remainder = new ItemStack(Items.bowl);
-                }
-                if (remainder != null) {
-                    ItemStack excess = this.maidInventory.addItemStackToInventory(remainder);
-                    if (excess != null) {
-                        entityDropItem(excess, 0.0F);
+                finishFood(hand, food, workMeal);
+            } else if (stack.getItem() instanceof ItemPotion potion && !ItemPotion.isSplash(stack.getItemDamage())) {
+                finishPotion(hand, potion);
+            }
+        }
+    }
+
+    private void finishFood(int hand, ItemFood food, boolean workMeal) {
+        // 1.7.10 food hooks require EntityPlayer.
+        ItemStack consumed = this.maidInventory.decrStackSize(hand, 1);
+        int nutrition = food.func_150905_g(consumed);
+        if (workMeal) {
+            float total = nutrition + nutrition * food.func_150906_h(consumed) * 2;
+            applyTimedFavorability("WorkMeal", getRNG().nextInt(100) < total ? 0 : 1, WORK_MEAL_COOLDOWN);
+        } else {
+            heal(nutrition);
+        }
+        this.worldObj.playSoundAtEntity(this, "random.burp", 0.5F, 1.0F);
+        returnUseContainer(consumed, food instanceof ItemSoup ? Items.bowl : null);
+    }
+
+    private void finishPotion(int hand, ItemPotion potion) {
+        ItemStack consumed = this.maidInventory.decrStackSize(hand, 1);
+        List<PotionEffect> effects = potion.getEffects(consumed);
+        if (effects != null) {
+            for (PotionEffect effect : effects) {
+                Potion type = Potion.potionTypes[effect.getPotionID()];
+                if (type != null) {
+                    if (type.isInstant()) {
+                        type.performEffect(this, effect.getAmplifier());
+                    } else {
+                        addPotionEffect(new PotionEffect(effect));
                     }
                 }
+            }
+        }
+        playSound("random.drink", 0.5F, 1.0F);
+        returnUseContainer(consumed, Items.glass_bottle);
+    }
+
+    private void returnUseContainer(ItemStack consumed, Item fallback) {
+        ItemStack remainder = consumed.getItem()
+            .getContainerItem(consumed);
+        if (remainder == null && fallback != null) {
+            remainder = new ItemStack(fallback);
+        }
+        if (remainder != null) {
+            ItemStack excess = this.maidInventory.addItemStackToInventory(remainder);
+            if (excess != null) {
+                entityDropItem(excess, 0.0F);
             }
         }
     }
@@ -1678,6 +1738,7 @@ public class EntityMaid extends EntityTameable {
     @Override
     public void onLivingUpdate() {
         updateHomeRestriction();
+        this.brain.tick();
         super.onLivingUpdate();
         tickUsingItem();
         if (this.playerHurtSoundCooldown > 0) {
@@ -1696,7 +1757,6 @@ public class EntityMaid extends EntityTameable {
                     index.track(this);
                 }
             }
-            this.brain.tick();
             pickupNearbyItems();
             syncEquipment();
             syncBackpackShowItem();
@@ -1795,7 +1855,15 @@ public class EntityMaid extends EntityTameable {
         setSize(0.6F, 1.8F);
         getNavigator().setAvoidsWater(true);
 
-        tasks.addTask(1, new EntityAISwimming(this));
+        tasks.addTask(0, new EntityAIMaidBreath(this));
+        tasks.addTask(1, new EntityAISwimming(this) {
+
+            @Override
+            public boolean shouldExecute() {
+                return handleLavaMovement()
+                    || isInWater() && !isInsideOfMaterial(Material.water) && getNavigator().noPath();
+            }
+        });
         // PORT: vanilla EntityAISit cannot be used here. Its private commanded
         // flag is write-only, it blocks follow through EntityAITasks.canUse,
         // and it cannot be toggled back off deterministically.
@@ -1810,15 +1878,14 @@ public class EntityMaid extends EntityTameable {
         // mode / sitting. Keep it always on instead of modelling follow as a
         // selectable task.
         tasks.addTask(4, new EntityAIMaidFollowOwner(this));
-        tasks.addTask(4, new EntityAIMaidHome(this));
+        tasks.addTask(4, new EntityAIMaidBeg(this));
+        tasks.addTask(5, new EntityAIMaidHome(this));
         setupTaskAI();
         // PORT: upstream MaidBrain#registerCoreGoals keeps pickup active in every task/activity.
-        tasks.addTask(5, new EntityAIMaidBeg(this));
         tasks.addTask(6, new EntityAIMaidBeg(this, true));
         tasks.addTask(6, new EntityAIMaidPickupItems(this));
-        tasks.addTask(7, new EntityAIWander(this, 1.0D));
-        tasks.addTask(8, new EntityAIWatchClosest(this, EntityPlayer.class, 8.0F));
-        tasks.addTask(9, new EntityAILookIdle(this));
+        tasks.addTask(7, new EntityAIMaidAmbient(this, false));
+        tasks.addTask(7, new EntityAIMaidAmbient(this, true));
     }
 
     @Override

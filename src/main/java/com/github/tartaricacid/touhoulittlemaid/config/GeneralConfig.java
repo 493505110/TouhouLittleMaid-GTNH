@@ -51,6 +51,7 @@ public final class GeneralConfig {
     public static boolean chairCanDestroyedByAnyone = true;
     public static Set<String> maidBackpackBlacklist = Set.of();
     public static Set<String> maidAttackIgnore = Set.of();
+    public static Set<String> maidWorkMealsBlockList = Set.copyOf(DEFAULT_MEAL_BLACKLIST);
     public static Set<String> maidHomeMealsBlockList = Set.copyOf(DEFAULT_MEAL_BLACKLIST);
     public static Set<String> maidHealMealsBlockList = Set.copyOf(DEFAULT_MEAL_BLACKLIST);
     public static int feedAnimalMaxNumber = 50;
@@ -131,6 +132,10 @@ public final class GeneralConfig {
             "maidAttackIgnore",
             "Entity IDs from the Entity ID Copy item to ignore as attack targets",
             List.of());
+        maidWorkMealsBlockList = readList(
+            "maidWorkMealsBlockList",
+            "Item registry names skipped when the maid takes a work meal",
+            DEFAULT_MEAL_BLACKLIST);
         maidHomeMealsBlockList = readList(
             "maidHomeMealsBlockList",
             "Item registry names skipped when the maid eats at home",

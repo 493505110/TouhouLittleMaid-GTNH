@@ -70,6 +70,13 @@ public final class MaidNavigate extends PathNavigate {
     public void onUpdateNavigation() {
         if (!noPath()) {
             PathEntity path = getPath();
+            PathPoint end = path.getFinalPathPoint();
+            // PORT: upstream MaidAwaitTask clears stale targets when the home bounds change.
+            if (end != null && !this.maid.isWithinHomeDistance(end.xCoord, end.yCoord, end.zCoord)) {
+                clearPathEntity();
+                closePassedDoors();
+                return;
+            }
             int index = path.getCurrentPathIndex();
             tryOpen(path.getPathPointFromIndex(index));
             if (index + 1 < path.getCurrentPathLength()) {

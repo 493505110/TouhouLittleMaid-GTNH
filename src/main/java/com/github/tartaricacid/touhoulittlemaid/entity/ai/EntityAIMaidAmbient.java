@@ -1,0 +1,158 @@
+package com.github.tartaricacid.touhoulittlemaid.entity.ai;
+
+import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.entity.ai.EntityAIBase;
+import net.minecraft.entity.ai.RandomPositionGenerator;
+import net.minecraft.entity.passive.EntityOcelot;
+import net.minecraft.entity.passive.EntityWolf;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.pathfinding.PathEntity;
+import net.minecraft.util.Vec3;
+
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidActivity;
+import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+
+// PORT: upstream entity/ai/brain/task/MaidRunOne and MaidBrain#getLookAndRandomWalk.
+public final class EntityAIMaidAmbient extends EntityAIBase {
+
+    private static final int LOOK_RANGE = 5;
+    private static final int LOOK_TYPES = 4;
+    private static final int WAIT_WEIGHT = 2;
+
+    private final EntityMaid maid;
+    private final boolean mounted;
+    private EntityLivingBase lookTarget;
+    private PathEntity walkPath;
+    private int remaining;
+
+    public EntityAIMaidAmbient(EntityMaid maid, boolean mounted) {
+        this.maid = maid;
+        this.mounted = mounted;
+        setMutexBits(mounted ? 2 : 3);
+    }
+
+    @Override
+    public boolean shouldExecute() {
+        if (!isActive()) {
+            return false;
+        }
+        EntityLivingBase[] nearby = findLookTargets();
+        int choices = WAIT_WEIGHT + (mounted ? 0 : 1);
+        for (EntityLivingBase target : nearby) {
+            if (target != null) {
+                choices++;
+            }
+        }
+        remaining = 30 + maid.getRNG()
+            .nextInt(31);
+        int choice = maid.getRNG()
+            .nextInt(choices);
+        if (choice < WAIT_WEIGHT) {
+            return true;
+        }
+        choice -= WAIT_WEIGHT;
+        if (!mounted && choice-- == 0) {
+            Vec3 destination = RandomPositionGenerator.findRandomTarget(maid, 5, 3);
+            if (destination != null) {
+                walkPath = maid.getNavigator()
+                    .getPathToXYZ(destination.xCoord, destination.yCoord, destination.zCoord);
+            }
+            return true;
+        }
+        for (EntityLivingBase target : nearby) {
+            if (target != null && choice-- == 0) {
+                lookTarget = target;
+                remaining = 45 + maid.getRNG()
+                    .nextInt(46);
+                break;
+            }
+        }
+        return true;
+    }
+
+    @Override
+    public void startExecuting() {
+        if (walkPath != null) {
+            maid.getNavigator()
+                .setPath(walkPath, 0.6D);
+        }
+    }
+
+    @Override
+    public boolean continueExecuting() {
+        return isActive() && --remaining > 0
+            && (walkPath == null || !maid.getNavigator()
+                .noPath())
+            && (lookTarget == null || canLookAt(lookTarget));
+    }
+
+    @Override
+    public void updateTask() {
+        if (lookTarget != null) {
+            maid.getLookHelper()
+                .setLookPositionWithEntity(lookTarget, 10.0F, maid.getVerticalFaceSpeed());
+        }
+    }
+
+    @Override
+    public void resetTask() {
+        if (walkPath != null) {
+            maid.getNavigator()
+                .clearPathEntity();
+        }
+        walkPath = null;
+        lookTarget = null;
+    }
+
+    private boolean isActive() {
+        if (maid.isBegging() || maid.isSleeping() || maid.ridingEntity instanceof EntitySit) {
+            return false;
+        }
+        MaidActivity activity = maid.getBrain()
+            .getActivity();
+        if (mounted) {
+            return activity == MaidActivity.RIDE_IDLE || activity == MaidActivity.RIDE_WORK && maid.getTask()
+                .enableLookAndRandomWalk(maid);
+        }
+        return activity == MaidActivity.IDLE || activity == MaidActivity.REST
+            || activity == MaidActivity.WORK && maid.getTask()
+                .enableLookAndRandomWalk(maid);
+    }
+
+    private EntityLivingBase[] findLookTargets() {
+        EntityLivingBase[] targets = new EntityLivingBase[LOOK_TYPES];
+        for (EntityLivingBase other : maid.worldObj.getEntitiesWithinAABB(
+            EntityLivingBase.class,
+            maid.boundingBox.expand(LOOK_RANGE, LOOK_RANGE, LOOK_RANGE))) {
+            int index = lookType(other);
+            if (index >= 0 && canLookAt(other)
+                && (targets[index] == null
+                    || maid.getDistanceSqToEntity(other) < maid.getDistanceSqToEntity(targets[index]))) {
+                targets[index] = other;
+            }
+        }
+        return targets;
+    }
+
+    private boolean canLookAt(EntityLivingBase other) {
+        return other != maid && other.isEntityAlive()
+            && other.worldObj == maid.worldObj
+            && maid.getDistanceSqToEntity(other) < LOOK_RANGE * LOOK_RANGE
+            && maid.getEntitySenses()
+                .canSee(other);
+    }
+
+    private static int lookType(EntityLivingBase other) {
+        if (other instanceof EntityPlayer) {
+            return 0;
+        }
+        if (other instanceof EntityMaid) {
+            return 1;
+        }
+        if (other instanceof EntityWolf) {
+            return 2;
+        }
+        return other instanceof EntityOcelot ? 3 : -1;
+    }
+}
