@@ -33,6 +33,7 @@ import net.minecraft.potion.PotionEffect;
 import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.DamageSource;
 import net.minecraft.util.MathHelper;
+import net.minecraft.util.Vec3;
 import net.minecraft.world.ChunkCoordIntPair;
 import net.minecraft.world.World;
 import net.minecraftforge.common.MinecraftForge;
@@ -143,16 +144,17 @@ public class EntityMaid extends EntityTameable {
     public static final String TANK_BACKPACK_NBT = "MaidBackpackTank";
     private final BackpackFurnace backpackFurnace = new BackpackFurnace();
     private final BackpackTank backpackTank = new BackpackTank();
-    private static final byte FLAG_HOME = 1;
-    private static final byte FLAG_PICKUP = 2;
-    private static final byte FLAG_RIDEABLE = 4;
+    private static final int FLAG_HOME = 1;
+    private static final int FLAG_PICKUP = 2;
+    private static final int FLAG_RIDEABLE = 4;
     private static final int SAVED_FLAGS = FLAG_HOME | FLAG_PICKUP | FLAG_RIDEABLE;
-    private static final byte FLAG_SNOWBALL_MAIN = 8;
-    private static final byte FLAG_SNOWBALL_OFF = 16;
-    private static final byte FLAG_SNOWBALL_PICKUP = 32;
+    private static final int FLAG_SNOWBALL_MAIN = 8;
+    private static final int FLAG_SNOWBALL_OFF = 16;
+    private static final int FLAG_SNOWBALL_PICKUP = 32;
     private static final int SNOWBALL_FLAGS = FLAG_SNOWBALL_MAIN | FLAG_SNOWBALL_OFF | FLAG_SNOWBALL_PICKUP;
-    private static final byte FLAG_LIGHTNING = 64;
-    private static final byte FLAG_BEGGING = (byte) 0x80;
+    private static final int FLAG_LIGHTNING = 64;
+    private static final int FLAG_BEGGING = 128;
+    private static final int FLAG_SWIMMING = 256;
     private final ItemStack snowballForRender = new ItemStack(Items.snowball);
     private static final String TASK_NBT = "MaidTask";
     private static final String FLAGS_NBT = "MaidFlags";
@@ -242,6 +244,9 @@ public class EntityMaid extends EntityTameable {
     private float clientHeadYawTarget;
     /** Whether a head-look value has been recorded for the client. */
     private boolean clientHeadYawTargetSet;
+    private Vec3 swimDirection;
+    private float swimAmount;
+    private float previousSwimAmount;
     private int chatBubbleTicks;
 
     /**
@@ -260,7 +265,7 @@ public class EntityMaid extends EntityTameable {
         super.entityInit();
         this.dataWatcher.addObject(DATA_TASK_ID, TaskIdle.ID);
         // Upstream defaults: pickup and riding enabled, home mode off.
-        this.dataWatcher.addObject(DATA_FLAGS, (byte) (FLAG_PICKUP | FLAG_RIDEABLE));
+        this.dataWatcher.addObject(DATA_FLAGS, FLAG_PICKUP | FLAG_RIDEABLE);
         this.dataWatcher.addObject(DATA_SKIN, MaidSkins.DEFAULT);
         this.dataWatcher.addObject(DATA_EXPERIENCE, 0);
         this.dataWatcher.addObject(DATA_FAVORABILITY, 0);
@@ -371,7 +376,7 @@ public class EntityMaid extends EntityTameable {
         if (!this.worldObj.isRemote && isEntityAlive() && !isStruckByLightning()) {
             var health = getEntityAttribute(SharedMonsterAttributes.maxHealth);
             health.setBaseValue(health.getBaseValue() + LIGHTNING_HEALTH_BONUS);
-            setFlag(FLAG_LIGHTNING, true);
+            setMaidFlag(FLAG_LIGHTNING, true);
         }
     }
 
@@ -639,8 +644,8 @@ public class EntityMaid extends EntityTameable {
         setSubConfig(config | (type.ordinal() << CONFIG_PICK_TYPE_SHIFT));
     }
 
-    private boolean hasFlag(byte flag) {
-        return (this.dataWatcher.getWatchableObjectByte(DATA_FLAGS) & flag) != 0;
+    private boolean hasFlag(int flag) {
+        return (this.dataWatcher.getWatchableObjectInt(DATA_FLAGS) & flag) != 0;
     }
 
     public boolean isBegging() {
@@ -648,24 +653,23 @@ public class EntityMaid extends EntityTameable {
     }
 
     public void setBegging(boolean begging) {
-        setFlag(FLAG_BEGGING, begging);
+        setMaidFlag(FLAG_BEGGING, begging);
     }
 
-    private void setFlag(byte flag, boolean value) {
-        byte flags = this.dataWatcher.getWatchableObjectByte(DATA_FLAGS);
-        flags = (byte) (value ? flags | flag : flags & ~flag);
-        this.dataWatcher.updateObject(DATA_FLAGS, flags);
+    private void setMaidFlag(int flag, boolean value) {
+        int flags = this.dataWatcher.getWatchableObjectInt(DATA_FLAGS);
+        this.dataWatcher.updateObject(DATA_FLAGS, value ? flags | flag : flags & ~flag);
     }
 
     public byte getFlags() {
-        return (byte) (this.dataWatcher.getWatchableObjectByte(DATA_FLAGS) & SAVED_FLAGS);
+        return (byte) (this.dataWatcher.getWatchableObjectInt(DATA_FLAGS) & SAVED_FLAGS);
     }
 
     public void setFlags(byte flags) {
         setHomeMode((flags & FLAG_HOME) != 0);
-        byte current = this.dataWatcher.getWatchableObjectByte(DATA_FLAGS);
+        int current = this.dataWatcher.getWatchableObjectInt(DATA_FLAGS);
         int toggles = FLAG_PICKUP | FLAG_RIDEABLE;
-        this.dataWatcher.updateObject(DATA_FLAGS, (byte) ((flags & toggles) | (current & ~toggles)));
+        this.dataWatcher.updateObject(DATA_FLAGS, (flags & toggles) | (current & ~toggles));
         if (!worldObj.isRemote) {
             // The GUI predicts flags locally; rejected home activation must still correct that prediction.
             this.dataWatcher.setObjectWatched(DATA_FLAGS);
@@ -686,7 +690,7 @@ public class EntityMaid extends EntityTameable {
                 resetHomePoints();
             }
         }
-        setFlag(FLAG_HOME, value);
+        setMaidFlag(FLAG_HOME, value);
         updateHomeRestriction();
         getNavigator().clearPathEntity();
     }
@@ -794,7 +798,7 @@ public class EntityMaid extends EntityTameable {
     }
 
     public void setPickupEnabled(boolean value) {
-        setFlag(FLAG_PICKUP, value);
+        setMaidFlag(FLAG_PICKUP, value);
     }
 
     /** PORT: upstream EntityMaid#canPickup, shared by collision, walking and the magnet. */
@@ -952,7 +956,7 @@ public class EntityMaid extends EntityTameable {
     }
 
     public void setRideable(boolean value) {
-        setFlag(FLAG_RIDEABLE, value);
+        setMaidFlag(FLAG_RIDEABLE, value);
     }
 
     /** PORT: upstream {@code isOwnedBy}; 1.7.10 exposes the mapped owner check. */
@@ -1133,8 +1137,8 @@ public class EntityMaid extends EntityTameable {
         if (pose != 0 && pickingUp) {
             pose |= FLAG_SNOWBALL_PICKUP;
         }
-        byte flags = this.dataWatcher.getWatchableObjectByte(DATA_FLAGS);
-        this.dataWatcher.updateObject(DATA_FLAGS, (byte) ((flags & ~SNOWBALL_FLAGS) | pose));
+        int flags = this.dataWatcher.getWatchableObjectInt(DATA_FLAGS);
+        this.dataWatcher.updateObject(DATA_FLAGS, (flags & ~SNOWBALL_FLAGS) | pose);
     }
 
     public int getSwingingHand() {
@@ -1504,7 +1508,7 @@ public class EntityMaid extends EntityTameable {
         String saved = tag.getString(TASK_NBT);
         IMaidTask savedTask = MaidTaskManager.get(saved);
         this.dataWatcher.updateObject(DATA_TASK_ID, savedTask != null && savedTask.isAvailable() ? saved : TaskIdle.ID);
-        this.dataWatcher.updateObject(DATA_FLAGS, (byte) (tag.getByte(FLAGS_NBT) & SAVED_FLAGS));
+        this.dataWatcher.updateObject(DATA_FLAGS, tag.getByte(FLAGS_NBT) & SAVED_FLAGS);
         String skin = tag.getString(SKIN_NBT);
         if (!skin.isEmpty()) {
             this.dataWatcher.updateObject(DATA_SKIN, skin);
@@ -1529,7 +1533,7 @@ public class EntityMaid extends EntityTameable {
         this.dataWatcher.updateObject(
             DATA_FAVORABILITY,
             MathHelper.clamp_int(tag.getInteger(FAVORABILITY_NBT), 0, MAX_FAVORABILITY));
-        setFlag(FLAG_LIGHTNING, tag.getBoolean(LIGHTNING_NBT));
+        setMaidFlag(FLAG_LIGHTNING, tag.getBoolean(LIGHTNING_NBT));
         this.deathFavorabilityCooldown = MathHelper
             .clamp_int(tag.getInteger(DEATH_FAVORABILITY_NBT), 0, DEATH_FAVORABILITY_COOLDOWN);
         if (this.worldObj.isRemote || !tag.getBoolean(FAVORABILITY_ATTRIBUTES_NBT)) {
@@ -1739,6 +1743,7 @@ public class EntityMaid extends EntityTameable {
 
     @Override
     public void onLivingUpdate() {
+        this.swimDirection = null;
         updateHomeRestriction();
         this.brain.tick();
         super.onLivingUpdate();
@@ -1747,6 +1752,7 @@ public class EntityMaid extends EntityTameable {
             --this.playerHurtSoundCooldown;
         }
         if (!this.worldObj.isRemote) {
+            updateSwimmingPose();
             if (this.deathFavorabilityCooldown > 0) {
                 --this.deathFavorabilityCooldown;
             }
@@ -1771,9 +1777,52 @@ public class EntityMaid extends EntityTameable {
                 backpackTank.tick();
                 syncBackpackFluid();
             }
-        } else if (this.clientHeadYawTargetSet) {
-            this.rotationYawHead = approachRotation(this.rotationYawHead, this.clientHeadYawTarget, HEAD_LOOK_SPEED);
+        } else {
+            this.previousSwimAmount = this.swimAmount;
+            this.swimAmount = MathHelper.clamp_float(this.swimAmount + (isMaidSwimming() ? 0.15F : -0.15F), 0, 1);
+            if (this.clientHeadYawTargetSet) {
+                this.rotationYawHead = approachRotation(
+                    this.rotationYawHead,
+                    this.clientHeadYawTarget,
+                    HEAD_LOOK_SPEED);
+            }
         }
+    }
+
+    public boolean isMaidSwimming() {
+        return hasFlag(FLAG_SWIMMING);
+    }
+
+    public float getSwimAmount(float partialTicks) {
+        return this.previousSwimAmount + (this.swimAmount - this.previousSwimAmount) * partialTicks;
+    }
+
+    /** Called by the server's swimming and breathing goals before vanilla movement. */
+    public void swimTowards(double x, double y, double z) {
+        setAIMoveSpeed(0.0F);
+        this.motionX = x;
+        this.motionY = y;
+        this.motionZ = z;
+        if (isInWater()) {
+            this.swimDirection = Vec3.createVectorHelper(x, y, z);
+        }
+    }
+
+    // PORT: upstream MaidSwimManager. Sync the pose through DataWatcher using the 1.7.10 entity bounds.
+    private void updateSwimmingPose() {
+        Vec3 direction = this.swimDirection;
+        boolean swimming = direction != null && !this.onGround && !isSitting() && this.ridingEntity == null;
+        setMaidFlag(FLAG_SWIMMING, swimming);
+        if (!swimming) {
+            return;
+        }
+        double horizontal = Math.hypot(direction.xCoord, direction.zCoord);
+        if (horizontal > 1.0E-4D) {
+            float yaw = (float) Math.toDegrees(Math.atan2(direction.zCoord, direction.xCoord)) - 90.0F;
+            this.rotationYaw = approachRotation(this.rotationYaw, yaw, 45.0F);
+        }
+        float pitch = (float) -Math.toDegrees(Math.atan2(direction.yCoord, horizontal));
+        this.rotationPitch = pitch;
     }
 
     /**

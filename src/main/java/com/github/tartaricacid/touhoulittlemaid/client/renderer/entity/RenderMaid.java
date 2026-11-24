@@ -117,12 +117,12 @@ public class RenderMaid extends RendererLivingEntity {
         try {
             GL11.glTranslated(x, y, z);
             GL11.glRotatef(180.0F - bodyYaw, 0.0F, 1.0F, 0.0F);
-            // PORT: upstream SwimAnimation, applied by the entity renderer as
-            // a PoseStack rotation. 1.7.10 has no swim amount, so the tilt is
-            // binary while the maid is sprint-swimming.
-            if (maid.isInWater() && maid.isSprinting()) {
-                GL11.glRotatef(-(90.0F + maid.rotationPitch), 1.0F, 0.0F, 0.0F);
-                GL11.glTranslatef(0.0F, -1.0F, 0.3F);
+            // PORT: upstream SwimAnimation, with the pose and pitch supplied by the maid's navigation.
+            float swimAmount = maid.getSwimAmount(partialTicks);
+            if (swimAmount > 0.0F) {
+                float swimPitch = maid.isInWater() ? -data.headPitch : 0.0F;
+                GL11.glRotatef(-(90.0F + swimPitch) * swimAmount, 1.0F, 0.0F, 0.0F);
+                GL11.glTranslatef(0.0F, -swimAmount, 0.3F * swimAmount);
             }
             float renderScale = entry.entityScale();
             GL11.glScalef(renderScale, renderScale, renderScale);

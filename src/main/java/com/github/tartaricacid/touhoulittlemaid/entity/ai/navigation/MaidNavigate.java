@@ -197,10 +197,7 @@ public final class MaidNavigate extends PathNavigate {
                 break;
             }
             double scale = Math.min(1.0D, MathHelper.clamp_double(requestedSpeed * 0.20D, 0.10D, 0.30D) / distance);
-            maid.setAIMoveSpeed(0.0F);
-            maid.motionX = dx * scale;
-            maid.motionY = dy * scale;
-            maid.motionZ = dz * scale;
+            double verticalSpeed = dy * scale;
             if (!maid.isInWater() && Math.abs(dy) < 0.06D
                 && World.doesBlockHaveSolidTopSurface(
                     world,
@@ -208,8 +205,9 @@ public final class MaidNavigate extends PathNavigate {
                     MathHelper.floor_double(maid.boundingBox.minY - 0.06D),
                     MathHelper.floor_double(maid.posZ))) {
                 // A downward move lets 1.7.10 set onGround even on an exactly level shore.
-                maid.motionY = Math.min(-0.08D, maid.motionY);
+                verticalSpeed = Math.min(-0.08D, verticalSpeed);
             }
+            maid.swimTowards(dx * scale, verticalSpeed, dz * scale);
             return;
         }
         maid.setAIMoveSpeed(0.0F);

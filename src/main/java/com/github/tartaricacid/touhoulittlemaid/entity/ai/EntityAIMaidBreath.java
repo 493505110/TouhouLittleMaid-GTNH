@@ -76,9 +76,7 @@ public final class EntityAIMaidBreath extends EntityAIBase {
             double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
             if (distance > 0.06D) {
                 double scale = Math.min(1.0D, SWIM_SPEED / distance);
-                maid.motionX = dx * scale;
-                maid.motionY = dy * scale;
-                maid.motionZ = dz * scale;
+                maid.swimTowards(dx * scale, dy * scale, dz * scale);
                 return;
             }
             route.removeFirst();

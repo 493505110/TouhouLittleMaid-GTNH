@@ -14,7 +14,7 @@ import com.github.tartaricacid.touhoulittlemaid.geckolib4.core.event.predicate.A
  * <p>
  * Registers the named maid states and their priorities. 1.20 predicates use
  * {@code getPose()} / {@code isVisuallySwimming()}; 1.7.10 has neither, so
- * sleep uses the bed seat and swim uses the in-water sprint state.
+ * sleep uses the bed seat and swim uses the synchronized maid swimming pose.
  * </p>
  */
 public final class AnimationRegister {
@@ -44,9 +44,7 @@ public final class AnimationRegister {
             (maid, event) -> maid.deathTime > 0 || maid.isDead);
 
         register("sleep", Priority.HIGHEST, (maid, event) -> sitInJoy(maid, EntitySit.MAID_BED));
-        // PORT: upstream isVisuallySwimming(); approximated by sprinting in
-        // water, which is what vanilla 1.7.10 shows for swimming players.
-        register("swim", Priority.HIGHEST, (maid, event) -> maid.isInWater() && maid.isSprinting());
+        register("swim", Priority.HIGHEST, (maid, event) -> maid.isMaidSwimming());
 
         register("ladder_up", Priority.HIGHEST, (maid, event) -> maid.isOnLadder() && maid.motionY > 0.001D);
         register(
