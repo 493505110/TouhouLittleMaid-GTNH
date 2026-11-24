@@ -24,11 +24,15 @@ import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemArmor;
+import net.minecraft.item.ItemAxe;
 import net.minecraft.item.ItemFood;
+import net.minecraft.item.ItemPickaxe;
 import net.minecraft.item.ItemPotion;
 import net.minecraft.item.ItemShears;
 import net.minecraft.item.ItemSoup;
+import net.minecraft.item.ItemSpade;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.ItemSword;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.potion.Potion;
@@ -1442,6 +1446,50 @@ public class EntityMaid extends EntityTameable {
         }
         Collection<AttributeModifier> modifiers = held.getAttributeModifiers()
             .get(SharedMonsterAttributes.attackDamage.getAttributeUnlocalizedName());
+        return applyAttributeModifiers(baseDamage, modifiers);
+    }
+
+    /** PORT: vanilla 1.20 weapon attack speeds, since 1.7.10 has no built-in attack-speed attribute. */
+    public int getMeleeAttackCooldownTicks() {
+        ItemStack held = getHeldItem();
+        Collection<AttributeModifier> speedModifiers = held == null ? List.of()
+            : held.getAttributeModifiers()
+                .get("generic.attackSpeed");
+        double baseSpeed = speedModifiers.isEmpty() ? legacyMeleeAttackSpeed(held) : 4.0D;
+        double attackSpeed = applyAttributeModifiers(baseSpeed, speedModifiers);
+        return attackSpeed > 0.0D ? Math.max(1, (int) (20.0D / attackSpeed)) : 20;
+    }
+
+    private static double legacyMeleeAttackSpeed(ItemStack held) {
+        if (held == null) {
+            return 4.0D;
+        }
+        Item item = held.getItem();
+        if (item instanceof ItemSword) {
+            return 1.6D;
+        }
+        if (item instanceof ItemAxe) {
+            return 0.8D;
+        }
+        if (item instanceof ItemPickaxe) {
+            return 1.2D;
+        }
+        if (item instanceof ItemSpade) {
+            return 1.0D;
+        }
+        if (item == Items.wooden_hoe || item == Items.golden_hoe) {
+            return 1.0D;
+        }
+        if (item == Items.stone_hoe) {
+            return 2.0D;
+        }
+        if (item == Items.iron_hoe) {
+            return 3.0D;
+        }
+        return 4.0D;
+    }
+
+    private static double applyAttributeModifiers(double baseValue, Collection<AttributeModifier> modifiers) {
         double additive = 0.0D;
         double addToBase = 0.0D;
         double multiplyTotal = 1.0D;
@@ -1453,7 +1501,7 @@ public class EntityMaid extends EntityTameable {
                 default -> throw new IllegalArgumentException("Unknown attack modifier operation");
             }
         }
-        return (baseDamage + additive + baseDamage * addToBase) * multiplyTotal;
+        return (baseValue + additive + baseValue * addToBase) * multiplyTotal;
     }
 
     public String getTaskId() {

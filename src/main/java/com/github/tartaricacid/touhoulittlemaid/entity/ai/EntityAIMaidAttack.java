@@ -74,7 +74,7 @@ public class EntityAIMaidAttack extends EntityAIBase {
             this.repathCooldown = 0;
             if (this.attackCooldown == 0) {
                 this.maid.attackEntityAsMob(this.target);
-                this.attackCooldown = 20;
+                this.attackCooldown = this.maid.getMeleeAttackCooldownTicks();
             }
         } else if (this.maid.ridingEntity == null && --this.repathCooldown <= 0) {
             this.repathCooldown = REPATH_INTERVAL;

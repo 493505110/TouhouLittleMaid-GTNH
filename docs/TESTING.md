@@ -525,8 +525,9 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
   选中目标；同时复跑 Brain 全流程与主人救援。日志
   `_work/brain-smoke/run-melee-shared-memory.log` 含远程目标感知、家园边沿索敌及全部 Brain 流程通过标记，
   且无 `MAID_BRAIN_SMOKE_FAIL`。
-- 主手铁剑近战伤害回归验证基础攻击值和武器 `attackDamage` 修饰符叠加，日志
-  `run/client/logs/fml-client-latest.log` 含 `MAID_MELEE_WEAPON_DAMAGE_PASS`。
+- 主手铁剑近战回归验证 `attackDamage` 修饰符叠加及上游 `20 / attackSpeed` 冷却换算，日志
+  `run/client/logs/fml-client-latest.log` 含 `MAID_MELEE_WEAPON_SPEED_PASS` 和
+  `MAID_MELEE_WEAPON_DAMAGE_PASS`。
 - 弹幕共享记忆后的 Brain 全流程复测通过，日志 `_work/brain-smoke/run-danmaku-memory-alignment.log`
   含远程目标感知、活动切换、工作餐、水下脱险、主人救援和区块卸载通过标记，且无
   `MAID_BRAIN_SMOKE_FAIL`。
