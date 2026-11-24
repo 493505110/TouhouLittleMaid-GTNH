@@ -548,3 +548,11 @@ Backhand 1.8.18；独立服务端使用现有 Java 8 开发启动配置且不安
 - 书架、野餐席和野餐进食冷却各自独立。等级属性、雷击、死亡降分、胶片复活、
   饰品解锁和降级回归通过。日志 `_work/bauble-smoke/favorability-ticks.log` 含
   `FAVORABILITY_TICK_COOLDOWNS_PASS` 和 `BAUBLE_SMOKE_PASS ALL CHECKS`。
+
+## 36. 旧版实体基础动作
+
+- 精简 Java 25 客户端验证旧版动作的下界骨骼、第二天的昼夜切换、游戏和系统时钟、
+  X/Y/Z 旋转以及同一女仆的随机骨骼选择。没有候选骨骼的模型也可加载。
+- 同一进程注册并核对上游全部 234 个模型 ID，回归默认姿势、显式动作、JS、任务饰件、
+  骑乘、零食柜和野餐。日志 `_work/molang-model-smoke/run-entity-actions.log` 含
+  `LEGACY_ENTITY_ACTIONS_PASS`，完整构建通过。

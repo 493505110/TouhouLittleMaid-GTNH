@@ -27,6 +27,7 @@ import net.minecraft.util.ResourceLocation;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.client.animation.legacy.LegacyAnimation;
+import com.github.tartaricacid.touhoulittlemaid.client.animation.legacy.LegacyEntityAnimation;
 import com.github.tartaricacid.touhoulittlemaid.client.animation.legacy.LegacyMaidAnimation;
 import com.github.tartaricacid.touhoulittlemaid.client.animation.legacy.LegacyMaidPose;
 import com.github.tartaricacid.touhoulittlemaid.client.animation.legacy.LegacyScriptAnimation;
@@ -415,7 +416,11 @@ public final class MaidModelPacks {
     }
 
     private static LegacyAnimation loadLegacyAnimation(PackSource pack, ResourceLocation id) {
-        LegacyAnimation builtin = LegacyMaidAnimation.fromResource(id);
+        LegacyAnimation builtin = LegacyEntityAnimation.fromResource(id);
+        if (builtin != null) {
+            return builtin;
+        }
+        builtin = LegacyMaidAnimation.fromResource(id);
         if (builtin != null) {
             return builtin;
         }
