@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -74,7 +75,7 @@ public final class MaidModelPacks {
             MaidGeoModel.Builtin builtin = MaidGeoModel.builtin(id);
             MaidAssetLoader.load(builtin.model(), builtin.animation(), builtin.animationFiles());
         }
-        File folder = new File(Minecraft.getMinecraft().mcDataDir, PACK_FOLDER);
+        File folder = packDirectory().toFile();
         if (!folder.isDirectory()) {
             TouhouLittleMaid.LOGGER.info("No {} folder, using built-in maid models", PACK_FOLDER);
             return;
@@ -93,6 +94,18 @@ public final class MaidModelPacks {
                     loadZip(child);
                 }
         }
+    }
+
+    public static Path packDirectory() {
+        return Minecraft.getMinecraft().mcDataDir.toPath()
+            .resolve(PACK_FOLDER);
+    }
+
+    /** Called on the client render thread after installing an archive. */
+    public static boolean registerDownloadedPack(Path archive) {
+        int before = PACKS.size();
+        loadZip(archive.toFile());
+        return PACKS.size() > before;
     }
 
     public static MaidModelEntry get(String id) {
