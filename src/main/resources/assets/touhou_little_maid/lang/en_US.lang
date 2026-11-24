@@ -570,7 +570,7 @@ config.touhou_little_maid.maid.maid_home_meals_block_list_regex.tooltip=These it
 config.touhou_little_maid.maid.maid_heal_meals_block_list_regex=Maid Heal Meals Block List RegEx
 config.touhou_little_maid.maid.maid_heal_meals_block_list_regex.tooltip=These items cannot be used as a maid's heal meals which match the regex, all words have to match
 config.touhou_little_maid.maid.maid_eaten_return_container_list=Maid Eaten Return Container List
-config.touhou_little_maid.maid.maid_eaten_return_container_list.tooltip=These entries configure the container returned after a maid has eaten
+config.touhou_little_maid.maid.maid_eaten_return_container_list.tooltip=Enter the food and returned container registry names separated by a comma, for example minecraft:beetroot_soup,minecraft:bowl
 Eg: §eminecraft:beetroot_soup§c,§eminecraft:bowl
 config.touhou_little_maid.maid.maid_gun_long_distance=Maid Gun Long Distance
 config.touhou_little_maid.maid.maid_gun_long_distance.tooltip=Recognition distance of a maid under the gun task, Suitable for sniper rifles

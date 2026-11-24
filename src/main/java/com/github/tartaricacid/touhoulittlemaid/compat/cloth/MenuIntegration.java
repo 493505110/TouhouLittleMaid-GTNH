@@ -154,10 +154,7 @@ public final class MenuIntegration {
                 entries.startStrList(label("maid.maid_heal_meals_block_list_regex"), List.of())
                     .build()));
         maid.addEntry(
-            placeholder(
-                "maid.maid_eaten_return_container_list",
-                entries.startStrList(label("maid.maid_eaten_return_container_list"), List.of())
-                    .build()));
+            live(entries, "maid.maid_eaten_return_container_list", config.get("maidEatenReturnContainerList"), false));
         maid.addEntry(
             placeholder(
                 "maid.maid_gun_long_distance",

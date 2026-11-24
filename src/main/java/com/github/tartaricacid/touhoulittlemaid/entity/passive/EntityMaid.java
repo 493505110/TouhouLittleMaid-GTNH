@@ -1377,6 +1377,12 @@ public class EntityMaid extends EntityTameable {
     private void returnUseContainer(ItemStack consumed, Item fallback) {
         ItemStack remainder = consumed.getItem()
             .getContainerItem(consumed);
+        if (remainder == null) {
+            Item configuredContainer = GeneralConfig.findConfiguredEatenReturnContainer(consumed);
+            if (configuredContainer != null) {
+                remainder = new ItemStack(configuredContainer);
+            }
+        }
         if (remainder == null && fallback != null) {
             remainder = new ItemStack(fallback);
         }

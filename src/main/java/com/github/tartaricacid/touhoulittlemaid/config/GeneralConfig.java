@@ -54,6 +54,7 @@ public final class GeneralConfig {
     public static Set<String> maidWorkMealsBlockList = Set.copyOf(DEFAULT_MEAL_BLACKLIST);
     public static Set<String> maidHomeMealsBlockList = Set.copyOf(DEFAULT_MEAL_BLACKLIST);
     public static Set<String> maidHealMealsBlockList = Set.copyOf(DEFAULT_MEAL_BLACKLIST);
+    public static List<String> maidEatenReturnContainerList = List.of();
     public static int feedAnimalMaxNumber = 50;
     public static final Set<String> snackCabinetFullBlocks = new HashSet<>();
     public static final Set<String> snackCabinetHalfBlocks = new HashSet<>();
@@ -144,6 +145,12 @@ public final class GeneralConfig {
             "maidHealMealsBlockList",
             "Item registry names skipped when the maid heals with food",
             DEFAULT_MEAL_BLACKLIST);
+        maidEatenReturnContainerList = List.of(
+            configuration.getStringList(
+                "maidEatenReturnContainerList",
+                CATEGORY_GENERAL,
+                new String[0],
+                "Food and returned container item registry names, separated by a comma"));
         snackCabinetFullBlocks.clear();
         maidWorkRange = configuration.getInt("maidWorkRange", CATEGORY_GENERAL, 12, 3, 64, "Home work radius");
         maidIdleRange = configuration.getInt("maidIdleRange", CATEGORY_GENERAL, 6, 3, 32, "Home leisure radius");
@@ -306,6 +313,24 @@ public final class GeneralConfig {
         }
         String id = Item.itemRegistry.getNameForObject(stack.getItem());
         return id != null && names.contains(id);
+    }
+
+    public static Item findConfiguredEatenReturnContainer(ItemStack food) {
+        if (food == null) {
+            return null;
+        }
+        String foodId = Item.itemRegistry.getNameForObject(food.getItem());
+        if (foodId == null) {
+            return null;
+        }
+        for (String entry : maidEatenReturnContainerList) {
+            String[] itemIds = entry.split(",", -1);
+            if (itemIds.length == 2 && foodId.equals(itemIds[0].trim())) {
+                Object item = Item.itemRegistry.getObject(itemIds[1].trim());
+                return item instanceof Item ? (Item) item : null;
+            }
+        }
+        return null;
     }
 
     public static boolean ignoresMaidTarget(Entity target) {
