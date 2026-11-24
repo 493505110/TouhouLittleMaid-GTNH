@@ -507,12 +507,13 @@ Backhand 1.8.18；独立服务端使用现有 Java 8 开发启动配置且不安
   含 `MAID_BRAIN_CHUNK_RESCUE_PASS`。
 
 - Et Futurum 2.6.65 的 `EntityNewBoat` API 已通过 `javap` 核对 `getPassengers`、
-  `getPassengers`、`hasSeat`、`addToBoat`，以及 `EntityNewBoatSeat#getBoat`。兼容适配和
+  `hasSeat`、`addToBoat` 和 `EntityNewBoatSeat#getBoat`。兼容适配和
   `_work/brain-smoke/EtFuturumBoatSmoke.java` 均可编译，普通无 Et Futurum 的 Brain 集成冒烟通过。
 - 独立去混淆客户端加载该官方 JAR 时，Et Futurum 在自身 `ModSounds$CustomSound` 预初始化因
-  `Block.field_149769_e` 映射触发 `NoSuchFieldError`，测试未进入女仆登船代码。完整客户端的
-  Mesa OpenGL agent 在当前进程中也因 `opengl32.dll` 依赖加载失败而未启动。因此实际主 / 副座登船、
-  满座拒绝和主人下船后的脱座仍待官方整包运行时验收。
+  `Block.field_149769_e` 映射触发 `NoSuchFieldError`，测试未进入女仆登船代码。官方整包实例加载
+  324 个 mod 后，当前无 Mesa agent 的 headless 窗口在主菜单渲染阶段反复触发 Angelica FFP shader
+  链接错误（`u_MVPMatrix` invariant qualifier 不匹配）；自动测试未进入集成世界。因此实际主 / 副座登船、
+  满座拒绝和主人下船后的脱座仍待可用渲染环境下的整包验收。
 
 ## 31. 水下导航、传感器和旧版模型
 
