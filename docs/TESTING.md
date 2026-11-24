@@ -490,8 +490,11 @@ Backhand 1.8.18；独立服务端使用现有 Java 8 开发启动配置且不安
 - 运行命令为 `gradlew.bat -I _work/brain-smoke/init.gradle runClient --offline`，
   日志位于 `_work/brain-smoke/run-verified-2.log`。骑乘与工作时段零食柜的复测日志位于
   `_work/brain-smoke/run-ride-cake.log`。
-- 2026-11-25 复跑中断工作餐和面包→木棍容器映射断言均通过，确认冷却已启动、食物未消耗且容器进入背包；
-  之后在 tick 536 的水下上浮断言失败（气泡值 292，位置 y=9）。因此本次 Brain 全流程未通过。
+- 2026-11-25 Brain 全流程复测通过。合并场景的脱险女仆设 32 格跟随半径并切换专注任务，
+  避免主人跟随和随机走动争用水下路线；PlayerManager 场景按真实移除 / 重新加入顺序更新追踪。
+  工作餐中断、容器映射、上浮、呼吸药水及区块卸载均通过。日志 `_work/brain-smoke/run-alignment-2026-11-25.log`
+  含 `MAID_BRAIN_SCHEDULE_MEAL_PASS`、`MAID_BRAIN_SWIM_ROUTE_PASS`、`MAID_BRAIN_BREATH_PASS`
+  和 `MAID_BRAIN_CHUNK_RESCUE_PASS`，无 `MAID_BRAIN_SMOKE_FAIL`。
 - 水下脱险复测将女仆放在有顶板、隔墙和偏移出口的水池内。确认她沿拐角绕墙、
   从东侧出口抵达空气，恢复氧气且生命值无损。日志 `_work/brain-smoke/run-swim-route.log`
   含 `MAID_BRAIN_SWIM_ROUTE_PASS` 和原有 Brain/呼吸回归标记。
