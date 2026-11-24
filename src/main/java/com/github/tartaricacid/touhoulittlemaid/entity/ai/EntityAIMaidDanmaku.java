@@ -90,15 +90,7 @@ public class EntityAIMaidDanmaku extends EntityAIBase {
         if (shotCooldown > 0) {
             return;
         }
-        int enemies = 0;
-        for (Object entry : maid.worldObj
-            .getEntitiesWithinAABB(target.getClass(), target.boundingBox.expand(5.0D, 3.0D, 5.0D))) {
-            EntityLivingBase entity = (EntityLivingBase) entry;
-            if (validTarget(entity) && maid.getEntitySenses()
-                .canSee(entity)) {
-                enemies++;
-            }
-        }
+        int enemies = countNearbyTargets();
         int count = enemies > 5 ? 32 : enemies > 1 ? 8 : 1;
         double spread = enemies > 5 ? 2.0D * Math.PI / 3.0D : Math.PI / 3.0D;
         int hand = findGoheiHand();
@@ -115,6 +107,19 @@ public class EntityAIMaidDanmaku extends EntityAIBase {
             maid.worldObj.playSoundAtEntity(maid, "random.bow", 0.6F, 1.25F);
         }
         shotCooldown = 20;
+    }
+
+    private int countNearbyTargets() {
+        return (int) maid.getBrain()
+            .getMemory(MaidBrain.NEARBY_LIVING)
+            .orElse(List.of())
+            .stream()
+            .filter(entity -> entity.getClass() == target.getClass())
+            .filter(this::validTarget)
+            .filter(
+                entity -> maid.getEntitySenses()
+                    .canSee(entity))
+            .count();
     }
 
     private int findGoheiHand() {
