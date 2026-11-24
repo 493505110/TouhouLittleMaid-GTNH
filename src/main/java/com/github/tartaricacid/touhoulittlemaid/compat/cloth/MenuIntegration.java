@@ -139,20 +139,11 @@ public final class MenuIntegration {
         maid.addEntry(live(entries, "maid.maid_home_meals_block_list", config.get("maidHomeMealsBlockList"), false));
         maid.addEntry(live(entries, "maid.maid_heal_meals_block_list", config.get("maidHealMealsBlockList"), false));
         maid.addEntry(
-            placeholder(
-                "maid.maid_work_meals_block_list_regex",
-                entries.startStrList(label("maid.maid_work_meals_block_list_regex"), List.of())
-                    .build()));
+            live(entries, "maid.maid_work_meals_block_list_regex", config.get("maidWorkMealsBlockListRegEx"), false));
         maid.addEntry(
-            placeholder(
-                "maid.maid_home_meals_block_list_regex",
-                entries.startStrList(label("maid.maid_home_meals_block_list_regex"), List.of())
-                    .build()));
+            live(entries, "maid.maid_home_meals_block_list_regex", config.get("maidHomeMealsBlockListRegEx"), false));
         maid.addEntry(
-            placeholder(
-                "maid.maid_heal_meals_block_list_regex",
-                entries.startStrList(label("maid.maid_heal_meals_block_list_regex"), List.of())
-                    .build()));
+            live(entries, "maid.maid_heal_meals_block_list_regex", config.get("maidHealMealsBlockListRegEx"), false));
         maid.addEntry(
             live(entries, "maid.maid_eaten_return_container_list", config.get("maidEatenReturnContainerList"), false));
         maid.addEntry(

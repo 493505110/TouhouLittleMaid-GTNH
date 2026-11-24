@@ -5,6 +5,7 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityList;
@@ -54,6 +55,9 @@ public final class GeneralConfig {
     public static Set<String> maidWorkMealsBlockList = Set.copyOf(DEFAULT_MEAL_BLACKLIST);
     public static Set<String> maidHomeMealsBlockList = Set.copyOf(DEFAULT_MEAL_BLACKLIST);
     public static Set<String> maidHealMealsBlockList = Set.copyOf(DEFAULT_MEAL_BLACKLIST);
+    public static List<Pattern> maidWorkMealsBlockListRegex = List.of();
+    public static List<Pattern> maidHomeMealsBlockListRegex = List.of();
+    public static List<Pattern> maidHealMealsBlockListRegex = List.of();
     public static List<String> maidEatenReturnContainerList = List.of();
     public static int feedAnimalMaxNumber = 50;
     public static final Set<String> snackCabinetFullBlocks = new HashSet<>();
@@ -145,6 +149,15 @@ public final class GeneralConfig {
             "maidHealMealsBlockList",
             "Item registry names skipped when the maid heals with food",
             DEFAULT_MEAL_BLACKLIST);
+        maidWorkMealsBlockListRegex = readRegexList(
+            "maidWorkMealsBlockListRegEx",
+            "Full-match regular expressions for item registry names blocked as work meals");
+        maidHomeMealsBlockListRegex = readRegexList(
+            "maidHomeMealsBlockListRegEx",
+            "Full-match regular expressions for item registry names blocked as home meals");
+        maidHealMealsBlockListRegex = readRegexList(
+            "maidHealMealsBlockListRegEx",
+            "Full-match regular expressions for item registry names blocked as healing meals");
         maidEatenReturnContainerList = List.of(
             configuration.getStringList(
                 "maidEatenReturnContainerList",
@@ -305,6 +318,29 @@ public final class GeneralConfig {
         return Set.copyOf(
             Arrays
                 .asList(configuration.getStringList(name, CATEGORY_GENERAL, defaults.toArray(String[]::new), comment)));
+    }
+
+    private static List<Pattern> readRegexList(String name, String comment) {
+        return Arrays.stream(configuration.getStringList(name, CATEGORY_GENERAL, new String[0], comment))
+            .map(Pattern::compile)
+            .toList();
+    }
+
+    public static boolean matchesMealBlacklist(ItemStack stack, Set<String> itemIds, List<Pattern> patterns) {
+        if (stack == null) {
+            return true;
+        }
+        String itemId = Item.itemRegistry.getNameForObject(stack.getItem());
+        if (itemId == null || itemIds.contains(itemId)) {
+            return true;
+        }
+        for (Pattern pattern : patterns) {
+            if (pattern.matcher(itemId)
+                .matches()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public static boolean containsItem(Set<String> names, ItemStack stack) {

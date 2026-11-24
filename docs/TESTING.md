@@ -485,6 +485,7 @@ Backhand 1.8.18；独立服务端使用现有 Java 8 开发启动配置且不安
   WORK 扩展退出时重置，超出家园范围的旧路径清除。
 - 检查工作餐禁用开关、单份消耗、手持物恢复、退出工作中断进食，以及好感冷却的 NBT 往返。
   工作餐好感和冷却在开始食用时记录；中断场景断言食物未消耗且冷却仍生效。
+  餐点正则黑名单检查完整注册名匹配和不匹配结果。
   返还容器场景把面包映射到木棍，验证进食后木棍进入可用背包。
   检查女仆绕开顶板上浮、坐姿下饮用水下呼吸药水、返还空瓶及两条路径均未受到溺水伤害。
 - 运行命令为 `gradlew.bat -I _work/brain-smoke/init.gradle runClient --offline`，
@@ -495,6 +496,8 @@ Backhand 1.8.18；独立服务端使用现有 Java 8 开发启动配置且不安
   工作餐中断、容器映射、上浮、呼吸药水及区块卸载均通过。日志 `_work/brain-smoke/run-alignment-2026-11-25.log`
   含 `MAID_BRAIN_SCHEDULE_MEAL_PASS`、`MAID_BRAIN_SWIM_ROUTE_PASS`、`MAID_BRAIN_BREATH_PASS`
   和 `MAID_BRAIN_CHUNK_RESCUE_PASS`，无 `MAID_BRAIN_SMOKE_FAIL`。
+- 正则黑名单接入后的复跑使用 `^minecraft:bread$` 与 `^minecraft:rotten_flesh$`，
+  验证匹配和非匹配结果；同一 Brain 全流程再次通过。日志 `_work/brain-smoke/run-meal-regex-2026-11-25.log`。
 - 水下脱险复测将女仆放在有顶板、隔墙和偏移出口的水池内。确认她沿拐角绕墙、
   从东侧出口抵达空气，恢复氧气且生命值无损。日志 `_work/brain-smoke/run-swim-route.log`
   含 `MAID_BRAIN_SWIM_ROUTE_PASS` 和原有 Brain/呼吸回归标记。

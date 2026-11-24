@@ -275,7 +275,10 @@ public class EntityAIMaidHome extends EntityAIBase {
             if (stack != null && stack.stackSize > 0
                 && stack.getItem() instanceof ItemFood food
                 && food.func_150905_g(stack) > 0
-                && !GeneralConfig.containsItem(GeneralConfig.maidHomeMealsBlockList, stack)) {
+                && !GeneralConfig.matchesMealBlacklist(
+                    stack,
+                    GeneralConfig.maidHomeMealsBlockList,
+                    GeneralConfig.maidHomeMealsBlockListRegex)) {
                 return i;
             }
         }
