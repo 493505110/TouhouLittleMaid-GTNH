@@ -1,11 +1,17 @@
 package com.github.tartaricacid.touhoulittlemaid.entity.ai.brain;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.function.Consumer;
 
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.ai.EntityAIBase;
 import net.minecraft.entity.monster.EntityCreeper;
 import net.minecraftforge.common.MinecraftForge;
@@ -20,15 +26,19 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
  */
 public final class MaidBrain {
 
+    public static final MemoryKey<List<EntityLivingBase>> NEARBY_LIVING = new MemoryKey<>();
+    public static final MemoryKey<EntityCreeper> NEAREST_HOSTILE = new MemoryKey<>();
+
     /** Matches upstream {@code MaidRunAwayTask} panic window. */
     private static final int PANIC_TICKS = 100;
     private static final int SENSOR_INTERVAL = 20;
     private static final double CREEPER_RANGE = 8.0D;
 
     private final EntityMaid maid;
+    private final Map<MemoryKey<?>, Object> memories = new HashMap<>();
     private MaidActivity activity;
-    private EntityCreeper nearestHostile;
     private EnumMap<MaidActivity, List<ExtraBehavior>> extraBehaviors;
+    private List<ExtraSensor> extraSensors;
 
     public MaidBrain(EntityMaid maid) {
         this.maid = maid;
@@ -39,7 +49,36 @@ public final class MaidBrain {
     }
 
     public EntityCreeper getNearestHostile() {
-        return this.nearestHostile;
+        return getMemory(NEAREST_HOSTILE).orElse(null);
+    }
+
+    /** In-memory state belongs to this maid and is rebuilt after loading a save. */
+    @SuppressWarnings("unchecked")
+    public <T> Optional<T> getMemory(MemoryKey<T> key) {
+        return Optional.ofNullable((T) this.memories.get(Objects.requireNonNull(key, "key")));
+    }
+
+    public <T> void setMemory(MemoryKey<T> key, T value) {
+        this.memories.put(Objects.requireNonNull(key, "key"), Objects.requireNonNull(value, "value"));
+    }
+
+    public void eraseMemory(MemoryKey<?> key) {
+        this.memories.remove(Objects.requireNonNull(key, "key"));
+    }
+
+    /** Register a sensor on the server. It first runs on the next Brain tick. */
+    public void addSensor(int interval, Consumer<EntityMaid> sensor) {
+        Objects.requireNonNull(sensor, "sensor");
+        if (interval < 1) {
+            throw new IllegalArgumentException("Sensor interval must be positive");
+        }
+        if (this.maid.worldObj.isRemote) {
+            return;
+        }
+        if (this.extraSensors == null) {
+            this.extraSensors = new ArrayList<>();
+        }
+        this.extraSensors.add(new ExtraSensor(interval, sensor, this.maid.ticksExisted));
     }
 
     private void addBehavior(MaidActivity activity, int priority, EntityAIBase behavior) {
@@ -78,6 +117,9 @@ public final class MaidBrain {
         tickPanic();
         boolean panicEnabled = this.maid.getTask()
             .enablePanic(this.maid);
+        if (this.activity == null || sensorTick(SENSOR_INTERVAL)) {
+            senseLiving();
+        }
         senseHostile(panicEnabled);
         MaidActivity next = computeActivity(panicEnabled);
         if (next != this.activity) {
@@ -91,6 +133,13 @@ public final class MaidBrain {
             switchExtraBehaviors(previous, next);
             if (previous == null) {
                 MinecraftForge.EVENT_BUS.post(new MaidBrainSetupEvent(this.maid, this::addBehavior));
+            }
+        }
+        if (this.extraSensors != null) {
+            int count = this.extraSensors.size();
+            for (int i = 0; i < count; i++) {
+                this.extraSensors.get(i)
+                    .tick(this.maid);
             }
         }
     }
@@ -118,7 +167,7 @@ public final class MaidBrain {
     }
 
     private MaidActivity computeActivity(boolean panicEnabled) {
-        if (panicEnabled && (this.maid.isPanicActive() || this.nearestHostile != null)) {
+        if (panicEnabled && (this.maid.isPanicActive() || getNearestHostile() != null)) {
             return MaidActivity.PANIC;
         }
         MaidActivity scheduled = scheduledActivity();
@@ -133,31 +182,44 @@ public final class MaidBrain {
         return this.maid.isSitting() || this.maid.ridingEntity != null ? scheduled.rideVariant() : scheduled;
     }
 
+    // PORT: upstream MaidNearestLivingEntitySensor. Keep visibility checks lazy through EntitySenses.
+    private void senseLiving() {
+        List<EntityLivingBase> nearby = this.maid.worldObj.getEntitiesWithinAABB(
+            EntityLivingBase.class,
+            this.maid.boundingBox.expand(CREEPER_RANGE, CREEPER_RANGE, CREEPER_RANGE));
+        nearby.removeIf(entity -> entity == this.maid || !entity.isEntityAlive());
+        nearby.sort(Comparator.comparingDouble(this.maid::getDistanceSqToEntity));
+        setMemory(NEARBY_LIVING, List.copyOf(nearby));
+    }
+
     // PORT: upstream entity/ai/brain/sensor/MaidHostilesSensor.
     private void senseHostile(boolean panicEnabled) {
         if (!panicEnabled) {
-            this.nearestHostile = null;
+            eraseMemory(NEAREST_HOSTILE);
             return;
         }
-        if (this.nearestHostile != null
-            && (!this.nearestHostile.isEntityAlive() || this.nearestHostile.worldObj != this.maid.worldObj
-                || this.maid.getDistanceSqToEntity(this.nearestHostile) >= CREEPER_RANGE * CREEPER_RANGE)) {
-            this.nearestHostile = null;
+        EntityCreeper previous = getNearestHostile();
+        if (previous != null && (!previous.isEntityAlive() || previous.worldObj != this.maid.worldObj
+            || this.maid.getDistanceSqToEntity(previous) >= CREEPER_RANGE * CREEPER_RANGE)) {
+            eraseMemory(NEAREST_HOSTILE);
         }
-        if (Math.floorMod(this.maid.ticksExisted + this.maid.getEntityId(), SENSOR_INTERVAL) != 0) {
+        if (this.activity != null && !sensorTick(SENSOR_INTERVAL)) {
             return;
         }
-        this.nearestHostile = null;
-        double nearestSquared = CREEPER_RANGE * CREEPER_RANGE;
-        for (EntityCreeper creeper : this.maid.worldObj.getEntitiesWithinAABB(
-            EntityCreeper.class,
-            this.maid.boundingBox.expand(CREEPER_RANGE, CREEPER_RANGE, CREEPER_RANGE))) {
-            double distance = this.maid.getDistanceSqToEntity(creeper);
-            if (distance < nearestSquared && creeper.isEntityAlive() && this.maid.canEntityBeSeen(creeper)) {
-                nearestSquared = distance;
-                this.nearestHostile = creeper;
+        for (EntityLivingBase entity : getMemory(NEARBY_LIVING).orElse(List.of())) {
+            if (this.maid.getDistanceSqToEntity(entity) >= CREEPER_RANGE * CREEPER_RANGE) {
+                break;
+            }
+            if (entity instanceof EntityCreeper creeper && this.maid.canEntityBeSeen(creeper)) {
+                setMemory(NEAREST_HOSTILE, creeper);
+                return;
             }
         }
+        eraseMemory(NEAREST_HOSTILE);
+    }
+
+    private boolean sensorTick(int interval) {
+        return Math.floorMod(this.maid.ticksExisted + this.maid.getEntityId(), interval) == 0;
     }
 
     private MaidActivity scheduledActivity() {
@@ -172,4 +234,28 @@ public final class MaidBrain {
     }
 
     private record ExtraBehavior(int priority, EntityAIBase behavior) {}
+
+    private static final class ExtraSensor {
+
+        private final int interval;
+        private final Consumer<EntityMaid> sensor;
+        private int nextTick;
+
+        private ExtraSensor(int interval, Consumer<EntityMaid> sensor, int nextTick) {
+            this.interval = interval;
+            this.sensor = sensor;
+            this.nextTick = nextTick;
+        }
+
+        private void tick(EntityMaid maid) {
+            if (maid.ticksExisted - this.nextTick >= 0) {
+                this.nextTick = maid.ticksExisted + this.interval;
+                this.sensor.accept(maid);
+            }
+        }
+    }
+
+    /** Create one key per memory type and share it between the sensor and its consumers. */
+    public static final class MemoryKey<T> {
+    }
 }

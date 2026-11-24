@@ -1,5 +1,7 @@
 package com.github.tartaricacid.touhoulittlemaid.entity.ai;
 
+import java.util.List;
+
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.ai.EntityAIBase;
 import net.minecraft.entity.ai.RandomPositionGenerator;
@@ -10,6 +12,7 @@ import net.minecraft.pathfinding.PathEntity;
 import net.minecraft.util.Vec3;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidActivity;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidBrain;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 
@@ -122,9 +125,9 @@ public final class EntityAIMaidAmbient extends EntityAIBase {
 
     private EntityLivingBase[] findLookTargets() {
         EntityLivingBase[] targets = new EntityLivingBase[LOOK_TYPES];
-        for (EntityLivingBase other : maid.worldObj.getEntitiesWithinAABB(
-            EntityLivingBase.class,
-            maid.boundingBox.expand(LOOK_RANGE, LOOK_RANGE, LOOK_RANGE))) {
+        for (EntityLivingBase other : maid.getBrain()
+            .getMemory(MaidBrain.NEARBY_LIVING)
+            .orElse(List.of())) {
             int index = lookType(other);
             if (index >= 0 && canLookAt(other)
                 && (targets[index] == null

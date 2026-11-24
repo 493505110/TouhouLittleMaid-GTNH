@@ -1,5 +1,7 @@
 package com.github.tartaricacid.touhoulittlemaid.api.event;
 
+import java.util.function.Consumer;
+
 import net.minecraft.entity.ai.EntityAIBase;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidActivity;
@@ -28,6 +30,12 @@ public final class MaidBrainSetupEvent extends Event {
     /** Register a fresh goal for this maid and activity. CORE goals stay registered. */
     public void addBehavior(MaidActivity activity, int priority, EntityAIBase behavior) {
         this.registration.add(activity, priority, behavior);
+    }
+
+    /** Register a sensor that publishes to this maid's Brain before goals run. */
+    public void addSensor(int interval, Consumer<EntityMaid> sensor) {
+        this.maid.getBrain()
+            .addSensor(interval, sensor);
     }
 
     @FunctionalInterface
