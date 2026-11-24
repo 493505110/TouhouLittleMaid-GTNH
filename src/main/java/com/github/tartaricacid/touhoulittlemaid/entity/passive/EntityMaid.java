@@ -58,6 +58,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidAttack;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidBeg;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidBreath;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidFollowOwner;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidFollowOwnerVehicle;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidHealSelf;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidHome;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidPanic;
@@ -2003,6 +2004,7 @@ public class EntityMaid extends EntityTameable {
         tasks.addTask(2, new EntityAIMaidPanic(this));
         tasks.addTask(2, new EntityAIMaidHealSelf(this));
         tasks.addTask(3, new EntityAIMaidReturnHome(this));
+        tasks.addTask(3, new EntityAIMaidFollowOwnerVehicle(this));
         // PORT: upstream registers MaidFollowOwnerTask in Activity.CORE, where
         // it runs alongside the task activity and is only suppressed by home
         // mode / sitting. Keep it always on instead of modelling follow as a

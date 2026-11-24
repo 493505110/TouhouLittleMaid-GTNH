@@ -506,6 +506,14 @@ Backhand 1.8.18；独立服务端使用现有 Java 8 开发启动配置且不安
   坐下的女仆仍保存在源区块。日志 `_work/brain-smoke/run-chunk-rescue-watch.log`
   含 `MAID_BRAIN_CHUNK_RESCUE_PASS`。
 
+- Et Futurum 2.6.65 的 `EntityNewBoat` API 已通过 `javap` 核对 `getPassengers`、
+  `getPassengers`、`hasSeat`、`addToBoat`，以及 `EntityNewBoatSeat#getBoat`。兼容适配和
+  `_work/brain-smoke/EtFuturumBoatSmoke.java` 均可编译，普通无 Et Futurum 的 Brain 集成冒烟通过。
+- 独立去混淆客户端加载该官方 JAR 时，Et Futurum 在自身 `ModSounds$CustomSound` 预初始化因
+  `Block.field_149769_e` 映射触发 `NoSuchFieldError`，测试未进入女仆登船代码。完整客户端的
+  Mesa OpenGL agent 在当前进程中也因 `opengl32.dll` 依赖加载失败而未启动。因此实际主 / 副座登船、
+  满座拒绝和主人下船后的脱座仍待官方整包运行时验收。
+
 ## 31. 水下导航、传感器和旧版模型
 
 - `_work/brain-smoke/run-swim-pose-3.log` 验证完整三维水下路径、终点停止横向漂移、上岸切回陆地
