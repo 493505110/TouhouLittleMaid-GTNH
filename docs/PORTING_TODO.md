@@ -106,6 +106,8 @@
       精简 Java 25 客户端与集成服验证见 `TESTING.md` 第 19 节。
 - [x] P3 野餐好感：按上游 `DefaultMaidHomeMeal` 的饱食量与饱和度计算加分，60 秒独立冷却随女仆 NBT 保存。
       保留 1.7.10 野餐席的即时消耗和回血。实机验证消耗一份熟牛肉、增加好感以及冷却的 NBT 往返。
+- [x] P3 自愈餐：采用 `DefaultMaidHealSelfMeal` 的饱食量与饱和度公式，遵守任务的进食许可。
+      以实体 tick 计算 50 tick 检查间隔。实机验证禁食时保留原食物，恢复进食后消耗一份熟牛肉并回复 4.16 点生命。
 - [x] 剪羊毛任务 `touhou_little_maid:shears`：8 格内未剪的羊，消耗
       主手/背包剪刀（自动冒烟：羊毛 x2、剪刀耐久 1）
 - [x] 挤奶任务 `touhou_little_maid:milk`：8 格内的牛，消耗空桶产出
@@ -184,7 +186,7 @@
 ## P0 — 脚手架
 
 - [x] 构建通过：`gradlew.bat build`（本轮离线构建通过，见 `docs/TESTING.md`）。
-- [ ] GTNH 2.9.0 加载测试：日志出现 preInit，无 ClassNotFound / NoSuchMethod
+- [x] GTNH 2.9.0 定向加载：发布包在隔离副本中执行 `preInit`。本次启动后的世界验收见 P6。
 - [x] GTNHLib 0.11.54 提供 `com.gtnewhorizon.gtnhlib.blockpos.BlockPos`
 - [x] 检查 JvmDowngrader 产物：主类为 Java 8 字节码，包含 MR 21 覆盖类。
       Gradle 的目标级别默认包括 21 和 25，当前产物没有 MR 25 覆盖类
@@ -198,7 +200,8 @@
       Iron Chests、Immersive Melodies、Simple Hats、Domestication Innovation、
       Farmer's Delight、Inventory Profiles Next、Ponder）
 - [ ] 25 个上游 Mixin：确认目标类，在 1.7.10 是否仍需 mixin；不需要则删除
-- [ ] 上游两个 `.js`（datagen/资源）处理
+- [x] 上游资源中的两个模型 JS（`authors_and_credits/animation/arm.js` 与 `float.js`）实机通过。
+      脚本随原版资源包加载，移植端提供执行引擎和动画桥接。
 - [x] P5 共享音效接入（2026-11-22）：445 个 ogg 全部入包并由
       `scripts/gen-sounds-json.py` 生成 1.7.10 `sounds.json`。
       两个语音包保留原 57 个事件、2111 个变体及 `reuseSounds` 回退；
@@ -608,7 +611,7 @@
       女仆独立槽不依赖玩家的 BaublesExpanded。1.7.10 没有原版不死图腾，
       上游 Curios 页和面向其他模组的饰品挂钩仍待适配。
       Java 25 精简开发客户端与集成服务器验证见 `TESTING.md` 第 17 节。
-      任务书和模型下载按钮仍待对应系统实现。全局配置按钮已接入内置 Cloth Config。
+      任务书按钮待移植。模型下载入口位于模型浏览器，全局配置按钮已接入内置 Cloth Config。
 - [x] P4 状态数值修复：`drawGuiContainerBackgroundLayer` 使用屏幕绝对坐标，
       原有数值却使用相对坐标，导致显示在界面之外。移到 foreground 绘制，
       与原版容器的坐标平移及深度一致。任务列表首尾翻页按钮禁用并变暗，长任务名按行宽裁剪。

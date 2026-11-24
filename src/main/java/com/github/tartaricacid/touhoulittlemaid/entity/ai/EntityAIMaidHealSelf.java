@@ -13,7 +13,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 public class EntityAIMaidHealSelf extends EntityAIBase {
 
     private final EntityMaid maid;
-    private int cooldown;
+    private int nextFoodCheck;
     private final MaidItemUse itemUse;
     private int foodSlot = -1;
     private boolean workMeal;
@@ -26,11 +26,15 @@ public class EntityAIMaidHealSelf extends EntityAIBase {
 
     @Override
     public boolean shouldExecute() {
-        if (--this.cooldown > 0) {
+        if (this.maid.ticksExisted - this.nextFoodCheck < 0) {
             return false;
         }
-        this.cooldown = 50;
-        if (!this.maid.isTamed() || !this.maid.isEntityAlive() || this.maid.isSleeping() || this.maid.isUsingItem()) {
+        this.nextFoodCheck = this.maid.ticksExisted + 50;
+        if (!this.maid.isTamed() || !this.maid.isEntityAlive()
+            || this.maid.isSleeping()
+            || this.maid.isUsingItem()
+            || !this.maid.getTask()
+                .enableEating(this.maid)) {
             return false;
         }
         MaidInventory inventory = this.maid.getMaidInventory();
@@ -62,6 +66,8 @@ public class EntityAIMaidHealSelf extends EntityAIBase {
     public boolean continueExecuting() {
         return this.maid.isEntityAlive() && !this.maid.isSleeping()
             && this.itemUse.isActive()
+            && this.maid.getTask()
+                .enableEating(this.maid)
             && (!this.workMeal || canEatAtWork());
     }
 
@@ -75,8 +81,7 @@ public class EntityAIMaidHealSelf extends EntityAIBase {
     private boolean canEatAtWork() {
         MaidActivity activity = this.maid.getBrain()
             .getActivity();
-        return (activity == MaidActivity.WORK || activity == MaidActivity.RIDE_WORK) && this.maid.getTask()
-            .enableEating(this.maid);
+        return activity == MaidActivity.WORK || activity == MaidActivity.RIDE_WORK;
     }
 
     private static boolean isFood(ItemStack stack) {

@@ -416,6 +416,7 @@ public class EntityMaid extends EntityTameable {
     private static final int WORK_MEAL_COOLDOWN = 3 * 60 * 20;
     private static final int PICNIC_MEAL_COOLDOWN = 60 * 20;
     private static final int PICNIC_NUTRITION_PER_POINT = 15;
+    private static final int HEAL_MEAL_NUTRITION = 5;
 
     public boolean canTakeWorkMeal() {
         NBTTagCompound cooldowns = getEntityData().getCompoundTag("MaidJoyCooldowns");
@@ -429,13 +430,17 @@ public class EntityMaid extends EntityTameable {
 
     // PORT: upstream DefaultMaidHomeMeal. One point per 15 food/saturation with a random remainder.
     public void recordPicnicMeal(ItemStack meal, ItemFood food) {
-        int nutrition = food.func_150905_g(meal);
-        float total = nutrition + nutrition * food.func_150906_h(meal) * 2.0F;
+        float total = mealNutrition(meal, food);
         int points = Math.round(total) / PICNIC_NUTRITION_PER_POINT;
         if (getRNG().nextInt(PICNIC_NUTRITION_PER_POINT) < total - points * PICNIC_NUTRITION_PER_POINT) {
             points++;
         }
         applyTimedFavorability("HomeMeal", points, PICNIC_MEAL_COOLDOWN);
+    }
+
+    private static float mealNutrition(ItemStack meal, ItemFood food) {
+        int nutrition = food.func_150905_g(meal);
+        return nutrition + nutrition * food.func_150906_h(meal) * 2.0F;
     }
 
     private void applyTimedFavorability(String type, int points, int cooldownTicks) {
@@ -1300,12 +1305,12 @@ public class EntityMaid extends EntityTameable {
     private void finishFood(int hand, ItemFood food, boolean workMeal) {
         // 1.7.10 food hooks require EntityPlayer.
         ItemStack consumed = this.maidInventory.decrStackSize(hand, 1);
-        int nutrition = food.func_150905_g(consumed);
+        float total = mealNutrition(consumed, food);
         if (workMeal) {
-            float total = nutrition + nutrition * food.func_150906_h(consumed) * 2;
             applyTimedFavorability("WorkMeal", getRNG().nextInt(100) < total ? 0 : 1, WORK_MEAL_COOLDOWN);
-        } else {
-            heal(nutrition);
+        } else if (getRNG().nextInt(HEAL_MEAL_NUTRITION) < total) {
+            // PORT: upstream DefaultMaidHealSelfMeal.
+            heal(Math.max(1.0F, total / HEAL_MEAL_NUTRITION));
         }
         this.worldObj.playSoundAtEntity(this, "random.burp", 0.5F, 1.0F);
         returnUseContainer(consumed, food instanceof ItemSoup ? Items.bowl : null);
