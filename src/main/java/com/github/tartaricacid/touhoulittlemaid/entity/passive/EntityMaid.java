@@ -141,7 +141,6 @@ public class EntityMaid extends EntityTameable {
     private int swingingHand = MaidInventory.MAIN_HAND;
     private byte gameStatue;
     private ItemStack itemInUse;
-    private boolean workMealInUse;
     private int ticksUsingItem;
     private int previousItemUseState;
     private int gomokuWinCount;
@@ -1274,26 +1273,31 @@ public class EntityMaid extends EntityTameable {
 
     /** PORT: upstream startUsingItem. Player-only onEaten hooks cannot be called on a maid. */
     public void startUsingItem(int hand) {
-        startUsingItem(hand, false);
+        beginUsingItem(hand);
     }
 
     public void startWorkMeal(int hand) {
-        startUsingItem(hand, true);
+        ItemStack meal = getItemInHand(hand);
+        if (beginUsingItem(hand) && meal != null && meal.getItem() instanceof ItemFood food) {
+            float total = mealNutrition(meal, food);
+            applyTimedFavorability("WorkMeal", getRNG().nextInt(100) < total ? 0 : 1, WORK_MEAL_COOLDOWN);
+        }
     }
 
-    private void startUsingItem(int hand, boolean workMeal) {
+    private boolean beginUsingItem(int hand) {
         ItemStack stack = getItemInHand(hand);
         if (this.worldObj.isRemote || isUsingItem() || stack == null || stack.stackSize <= 0) {
-            return;
+            return false;
         }
         int duration = stack.getMaxItemUseDuration();
         if (duration > 0) {
             this.itemInUse = stack;
-            this.workMealInUse = workMeal;
             this.ticksUsingItem = 0;
             this.dataWatcher
                 .updateObject(DATA_ITEM_USE, (Math.min(duration, Integer.MAX_VALUE >>> 2) << 2) | (hand + 1));
+            return true;
         }
+        return false;
     }
 
     public void stopUsingItem() {
@@ -1301,7 +1305,6 @@ public class EntityMaid extends EntityTameable {
             this.dataWatcher.updateObject(DATA_ITEM_USE, 0);
         }
         this.itemInUse = null;
-        this.workMealInUse = false;
         this.ticksUsingItem = 0;
         this.previousItemUseState = 0;
     }
@@ -1331,23 +1334,20 @@ public class EntityMaid extends EntityTameable {
         if (remaining > 0) {
             this.dataWatcher.updateObject(DATA_ITEM_USE, (remaining << 2) | (hand + 1));
         } else {
-            boolean workMeal = this.workMealInUse;
             stopUsingItem();
             if (stack.getItem() instanceof ItemFood food) {
-                finishFood(hand, food, workMeal);
+                finishFood(hand, food);
             } else if (stack.getItem() instanceof ItemPotion potion && !ItemPotion.isSplash(stack.getItemDamage())) {
                 finishPotion(hand, potion);
             }
         }
     }
 
-    private void finishFood(int hand, ItemFood food, boolean workMeal) {
+    private void finishFood(int hand, ItemFood food) {
         // 1.7.10 food hooks require EntityPlayer.
         ItemStack consumed = this.maidInventory.decrStackSize(hand, 1);
         float total = mealNutrition(consumed, food);
-        if (workMeal) {
-            applyTimedFavorability("WorkMeal", getRNG().nextInt(100) < total ? 0 : 1, WORK_MEAL_COOLDOWN);
-        } else if (getRNG().nextInt(HEAL_MEAL_NUTRITION) < total) {
+        if (getRNG().nextInt(HEAL_MEAL_NUTRITION) < total) {
             // PORT: upstream DefaultMaidHealSelfMeal.
             heal(Math.max(1.0F, total / HEAL_MEAL_NUTRITION));
         }
