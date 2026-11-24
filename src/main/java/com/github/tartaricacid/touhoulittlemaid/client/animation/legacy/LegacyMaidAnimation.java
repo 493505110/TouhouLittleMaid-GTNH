@@ -37,8 +37,22 @@ public enum LegacyMaidAnimation implements LegacyAnimation {
         "chestPlateRight" };
     private static final String[] LEGGING_BONES = { "leggings", "leggingsLeft", "leggingsMiddle", "leggingsRight" };
     private static final String[] BOOT_BONES = { "bootsLeft", "bootsRight" };
-    public static final List<LegacyMaidAnimation> DEFAULT_ACTIONS = List
-        .of(BLINK, BEG, ARMOR, ARMOR_REVERSE, WINGS, TAIL, SKIRT_ROTATION);
+    public static final List<LegacyAnimation> DEFAULT_ACTIONS = List.of(
+        LegacyMaidPose.HEAD,
+        BLINK,
+        BEG,
+        LegacyMaidPose.HEAD_MUSIC,
+        LegacyMaidPose.LEGS,
+        LegacyMaidPose.ARMS,
+        LegacyMaidPose.ARM_SWING,
+        LegacyMaidPose.ARM_VERTICAL,
+        LegacyMaidPose.SIT,
+        ARMOR,
+        ARMOR_REVERSE,
+        WINGS,
+        TAIL,
+        SKIRT_ROTATION,
+        BOB);
 
     public static LegacyMaidAnimation fromResource(ResourceLocation id) {
         if (!TouhouLittleMaid.MOD_ID.equals(id.getResourceDomain())) {

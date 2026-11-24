@@ -28,6 +28,7 @@ import net.minecraft.util.ResourceLocation;
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.client.animation.legacy.LegacyAnimation;
 import com.github.tartaricacid.touhoulittlemaid.client.animation.legacy.LegacyMaidAnimation;
+import com.github.tartaricacid.touhoulittlemaid.client.animation.legacy.LegacyMaidPose;
 import com.github.tartaricacid.touhoulittlemaid.client.animation.legacy.LegacyScriptAnimation;
 import com.github.tartaricacid.touhoulittlemaid.client.model.geo.MaidAssetLoader;
 import com.github.tartaricacid.touhoulittlemaid.client.model.geo.MaidGeoModel;
@@ -377,9 +378,13 @@ public final class MaidModelPacks {
                     .endsWith(".json")) {
                     if (legacyMaid && animation.getResourcePath()
                         .endsWith(".js")) {
-                        LegacyAnimation action = loadLegacyAnimation(source, animation);
-                        if (action != null) {
-                            legacyAnimations.add(action);
+                        if (LegacyMaidPose.DEFAULT.equals(animation)) {
+                            legacyAnimations.addAll(LegacyMaidAnimation.DEFAULT_ACTIONS);
+                        } else {
+                            LegacyAnimation action = loadLegacyAnimation(source, animation);
+                            if (action != null) {
+                                legacyAnimations.add(action);
+                            }
                         }
                     }
                     continue;
@@ -413,6 +418,10 @@ public final class MaidModelPacks {
         LegacyAnimation builtin = LegacyMaidAnimation.fromResource(id);
         if (builtin != null) {
             return builtin;
+        }
+        LegacyMaidPose pose = LegacyMaidPose.fromResource(id);
+        if (pose != null) {
+            return pose;
         }
         LegacyAnimation task = LegacyMaidAnimation.taskAction(id);
         if (task != null) {
