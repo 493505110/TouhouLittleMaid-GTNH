@@ -1,6 +1,7 @@
 package com.github.tartaricacid.touhoulittlemaid.entity.passive;
 
 import java.util.List;
+import java.util.function.Predicate;
 
 import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
@@ -32,6 +33,7 @@ import net.minecraft.potion.PotionEffect;
 import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.DamageSource;
 import net.minecraft.util.MathHelper;
+import net.minecraft.world.ChunkCoordIntPair;
 import net.minecraft.world.World;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.oredict.OreDictionary;
@@ -2132,6 +2134,11 @@ public class EntityMaid extends EntityTameable {
      * blocks horizontally and positions that cannot be stood on.
      */
     public boolean teleportToOwner(EntityLivingBase owner) {
+        return teleportToOwner(owner, null);
+    }
+
+    /** A chunk filter may restrict rescue destinations to loaded, watched chunks. */
+    public boolean teleportToOwner(EntityLivingBase owner, Predicate<ChunkCoordIntPair> destinationAllowed) {
         int ownerX = MathHelper.floor_double(owner.posX);
         int ownerY = MathHelper.floor_double(owner.posY);
         int ownerZ = MathHelper.floor_double(owner.posZ);
@@ -2139,6 +2146,9 @@ public class EntityMaid extends EntityTameable {
             int x = ownerX + this.rand.nextInt(7) - 3;
             int y = ownerY + this.rand.nextInt(3) - 1;
             int z = ownerZ + this.rand.nextInt(7) - 3;
+            if (destinationAllowed != null && !destinationAllowed.test(new ChunkCoordIntPair(x >> 4, z >> 4))) {
+                continue;
+            }
             if (maybeTeleportTo(owner, x, y, z)) {
                 return true;
             }

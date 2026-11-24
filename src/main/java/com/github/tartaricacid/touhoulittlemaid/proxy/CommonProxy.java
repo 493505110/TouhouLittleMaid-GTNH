@@ -24,6 +24,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.projectile.EntityDanmaku;
 import com.github.tartaricacid.touhoulittlemaid.entity.projectile.EntityMaidSnowball;
 import com.github.tartaricacid.touhoulittlemaid.entity.projectile.EntityThrowPowerPoint;
 import com.github.tartaricacid.touhoulittlemaid.event.GiveGuideBookEvent;
+import com.github.tartaricacid.touhoulittlemaid.event.MaidFollowChunkEvent;
 import com.github.tartaricacid.touhoulittlemaid.event.PowerEvent;
 import com.github.tartaricacid.touhoulittlemaid.gui.MaidGuiHandler;
 import com.github.tartaricacid.touhoulittlemaid.init.PowerAchievements;
@@ -90,6 +91,7 @@ public class CommonProxy {
             .register(new com.github.tartaricacid.touhoulittlemaid.network.ServerTasks());
         net.minecraftforge.common.MinecraftForge.EVENT_BUS
             .register(new com.github.tartaricacid.touhoulittlemaid.world.data.MaidWorldData.Tracker());
+        MinecraftForge.EVENT_BUS.register(new MaidFollowChunkEvent());
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(new MaidEquipmentMessage.Tracker());
         registerEntities();
         com.github.tartaricacid.touhoulittlemaid.item.enchantment.ModEnchantments.register();

@@ -491,3 +491,7 @@ Backhand 1.8.18；独立服务端使用现有 Java 8 开发启动配置且不安
 - 水下脱险复测将女仆放在有顶板、隔墙和偏移出口的水池内。确认她沿拐角绕墙、
   从东侧出口抵达空气，恢复氧气且生命值无损。日志 `_work/brain-smoke/run-swim-route.log`
   含 `MAID_BRAIN_SWIM_ROUTE_PASS` 和原有 Brain/呼吸回归标记。
+- 区块防掉队复测通过原版 PlayerManager 移除并重新建立玩家追踪。源区块实际卸载后，
+  跟随女仆仍以同一实体 ID 和实例进入主人附近的区块。重新加载源区块确认女仆未复制，
+  坐下的女仆仍保存在源区块。日志 `_work/brain-smoke/run-chunk-rescue-watch.log`
+  含 `MAID_BRAIN_CHUNK_RESCUE_PASS`。
