@@ -538,3 +538,13 @@ Backhand 1.8.18；独立服务端使用现有 Java 8 开发启动配置且不安
 - 精简实例额外加载 GTNH 包中 IC2 的 API 类，以供 CraftTweaker 初始化其原版物品和矿辞
   括号处理器。复跑命令为
   `gradlew.bat -I _work/crafttweaker-smoke/init.gradle -PwithCraftTweaker runServer --offline --no-configuration-cache`。
+- 去掉 CraftTweaker 后用同一精简独立服务端启动，43 条内置配方顺序一致。
+  日志 `_work/crafttweaker-smoke/server-without-ct-2.log` 含 `TLM_WITHOUT_CRAFTTWEAKER_PASS`。
+
+## 35. 好感冷却与旧存档
+
+- Java 25 精简客户端的集成服务端读取含旧工作餐和死亡冷却的 NBT。推进世界时间
+  48,000 tick 后重新读入女仆，工作餐冷却仍在，并在第 3 个女仆 tick 到期。
+- 书架、野餐席和野餐进食冷却各自独立。等级属性、雷击、死亡降分、胶片复活、
+  饰品解锁和降级回归通过。日志 `_work/bauble-smoke/favorability-ticks.log` 含
+  `FAVORABILITY_TICK_COOLDOWNS_PASS` 和 `BAUBLE_SMOKE_PASS ALL CHECKS`。

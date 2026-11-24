@@ -69,6 +69,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackFurnace;
 import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackManager;
 import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackTank;
 import com.github.tartaricacid.touhoulittlemaid.entity.data.inner.AttackListData;
+import com.github.tartaricacid.touhoulittlemaid.entity.favorability.FavorabilityCooldowns;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityBroomSeat;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityPowerPoint;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
@@ -128,6 +129,7 @@ public class EntityMaid extends EntityTameable {
     private static final int DATA_BACK_ITEM = 31;
     private static final int BUBBLE_CHECK_INTERVAL = 1200;
     private static final int BUBBLE_DURATION = 60;
+    private static final byte STATUS_HEARTS = 7;
     private static final byte STATUS_SWING_MAIN = 60;
     private static final byte STATUS_SWING_OFF = 61;
     private static final byte STATUS_GAME_WIN = 62;
@@ -163,7 +165,6 @@ public class EntityMaid extends EntityTameable {
     private static final String EXPERIENCE_NBT = "MaidExperience";
     private static final String FAVORABILITY_NBT = "MaidFavorability";
     private static final String FAVORABILITY_ATTRIBUTES_NBT = "MaidFavorabilityAttributes";
-    private static final String DEATH_FAVORABILITY_NBT = "MaidDeathFavorabilityCooldown";
     private static final String LIGHTNING_NBT = "StruckByLightning";
     private static final String SCHEDULE_NBT = "MaidScheduleMode";
     private static final String CONFIG_NBT = "MaidSubConfig";
@@ -213,7 +214,7 @@ public class EntityMaid extends EntityTameable {
     public static final int MAX_FAVORABILITY = 384;
     private static final int DEATH_FAVORABILITY_COOLDOWN = 12000;
     private static final int LIGHTNING_HEALTH_BONUS = 20;
-    private int deathFavorabilityCooldown;
+    private final FavorabilityCooldowns favorabilityCooldowns = new FavorabilityCooldowns();
 
     private final MaidInventory maidInventory = new MaidInventory(this);
     private final AttackListData attackList = new AttackListData();
@@ -318,13 +319,20 @@ public class EntityMaid extends EntityTameable {
         this.dataWatcher.updateObject(DATA_FAVORABILITY, MathHelper.clamp_int(favorability, 0, MAX_FAVORABILITY));
         int level = getFavorabilityLevel();
         if (level != previousLevel) {
-            MinecraftForge.EVENT_BUS.post(new MaidFavorabilityLevelChangeEvent(this, previousLevel, level));
             if (!this.worldObj.isRemote) {
                 updateFavorabilityAttributes();
                 if (level < previousLevel && previousLevel >= 2) {
                     this.baubleInventory.dropLockedSlots();
                 }
             }
+            MinecraftForge.EVENT_BUS.post(new MaidFavorabilityLevelChangeEvent(this, previousLevel, level));
+        }
+    }
+
+    public void addFavorability(int points) {
+        if (!this.worldObj.isRemote) {
+            setFavorability(getFavorability() + MathHelper.clamp_int(points, 0, MAX_FAVORABILITY));
+            this.worldObj.setEntityState(this, STATUS_HEARTS);
         }
     }
 
@@ -352,7 +360,7 @@ public class EntityMaid extends EntityTameable {
     }
 
     private void reduceFavorabilityOnDeath() {
-        if (this.deathFavorabilityCooldown > 0) {
+        if (!this.favorabilityCooldowns.isReady(FavorabilityCooldowns.DEATH, DEATH_FAVORABILITY_COOLDOWN)) {
             return;
         }
         int floor = switch (getFavorabilityLevel()) {
@@ -362,7 +370,7 @@ public class EntityMaid extends EntityTameable {
             default -> 0;
         };
         setFavorability(Math.max(floor, getFavorability() - 2));
-        this.deathFavorabilityCooldown = DEATH_FAVORABILITY_COOLDOWN;
+        this.favorabilityCooldowns.start(FavorabilityCooldowns.DEATH, DEATH_FAVORABILITY_COOLDOWN);
     }
 
     public boolean isStruckByLightning() {
@@ -390,19 +398,7 @@ public class EntityMaid extends EntityTameable {
 
     /** PORT: upstream joy favorability types share a persistent 20 minute cooldown per type. */
     public void applyJoyFavorability(String type) {
-        if (worldObj.isRemote || type == null || type.isEmpty()) {
-            return;
-        }
-        NBTTagCompound data = getEntityData();
-        NBTTagCompound cooldowns = data.getCompoundTag("MaidJoyCooldowns");
-        long now = worldObj.getTotalWorldTime();
-        long until = cooldowns.getLong(type);
-        if (until > now && until - now <= 24000L) {
-            return;
-        }
-        setFavorability(getFavorability() + ("OnHomeMeal".equals(type) ? 1 : 2));
-        cooldowns.setLong(type, now + 24000L);
-        data.setTag("MaidJoyCooldowns", cooldowns);
+        applyTimedFavorability(type, "OnHomeMeal".equals(type) ? 1 : 2, 24000);
     }
 
     public void applyGameWinFavorability(String type, int points, int cooldownTicks) {
@@ -419,13 +415,11 @@ public class EntityMaid extends EntityTameable {
     private static final int HEAL_MEAL_NUTRITION = 5;
 
     public boolean canTakeWorkMeal() {
-        NBTTagCompound cooldowns = getEntityData().getCompoundTag("MaidJoyCooldowns");
-        return isFavorabilityReady(cooldowns, "WorkMeal", worldObj.getTotalWorldTime(), WORK_MEAL_COOLDOWN);
+        return this.favorabilityCooldowns.isReady("WorkMeal", WORK_MEAL_COOLDOWN);
     }
 
     public boolean canTakePicnicMeal() {
-        NBTTagCompound cooldowns = getEntityData().getCompoundTag("MaidJoyCooldowns");
-        return isFavorabilityReady(cooldowns, "HomeMeal", worldObj.getTotalWorldTime(), PICNIC_MEAL_COOLDOWN);
+        return this.favorabilityCooldowns.isReady("HomeMeal", PICNIC_MEAL_COOLDOWN);
     }
 
     // PORT: upstream DefaultMaidHomeMeal. One point per 15 food/saturation with a random remainder.
@@ -447,20 +441,11 @@ public class EntityMaid extends EntityTameable {
         if (worldObj.isRemote || type == null || type.isEmpty()) {
             return;
         }
-        NBTTagCompound data = getEntityData();
-        NBTTagCompound cooldowns = data.getCompoundTag("MaidJoyCooldowns");
-        long now = worldObj.getTotalWorldTime();
-        if (!isFavorabilityReady(cooldowns, type, now, cooldownTicks)) {
+        if (!this.favorabilityCooldowns.isReady(type, cooldownTicks)) {
             return;
         }
-        setFavorability(getFavorability() + points);
-        cooldowns.setLong(type, now + cooldownTicks);
-        data.setTag("MaidJoyCooldowns", cooldowns);
-    }
-
-    private static boolean isFavorabilityReady(NBTTagCompound cooldowns, String type, long now, int cooldownTicks) {
-        long until = cooldowns.getLong(type);
-        return until <= now || until - now > cooldownTicks;
+        this.favorabilityCooldowns.start(type, cooldownTicks);
+        addFavorability(points);
     }
 
     public int getGomokuWinCount() {
@@ -1496,7 +1481,7 @@ public class EntityMaid extends EntityTameable {
         tag.setInteger(EXPERIENCE_NBT, getExperience());
         tag.setInteger(FAVORABILITY_NBT, getFavorability());
         tag.setBoolean(FAVORABILITY_ATTRIBUTES_NBT, true);
-        tag.setInteger(DEATH_FAVORABILITY_NBT, this.deathFavorabilityCooldown);
+        this.favorabilityCooldowns.write(tag);
         tag.setBoolean(LIGHTNING_NBT, isStruckByLightning());
         tag.setInteger("GomokuWinCount", gomokuWinCount);
         tag.setString(SCHEDULE_NBT, getSchedule().name());
@@ -1557,8 +1542,7 @@ public class EntityMaid extends EntityTameable {
             DATA_FAVORABILITY,
             MathHelper.clamp_int(tag.getInteger(FAVORABILITY_NBT), 0, MAX_FAVORABILITY));
         setMaidFlag(FLAG_LIGHTNING, tag.getBoolean(LIGHTNING_NBT));
-        this.deathFavorabilityCooldown = MathHelper
-            .clamp_int(tag.getInteger(DEATH_FAVORABILITY_NBT), 0, DEATH_FAVORABILITY_COOLDOWN);
+        this.favorabilityCooldowns.read(tag, this.worldObj.getTotalWorldTime());
         if (this.worldObj.isRemote || !tag.getBoolean(FAVORABILITY_ATTRIBUTES_NBT)) {
             updateFavorabilityAttributes();
             if (!tag.hasKey("HealF", 99) && !tag.hasKey("Health", 99)) {
@@ -1776,9 +1760,7 @@ public class EntityMaid extends EntityTameable {
         }
         if (!this.worldObj.isRemote) {
             updateSwimmingPose();
-            if (this.deathFavorabilityCooldown > 0) {
-                --this.deathFavorabilityCooldown;
-            }
+            this.favorabilityCooldowns.tick();
             if (!(this.ridingEntity instanceof EntitySit)) {
                 resetGameStatue();
             }
@@ -2035,7 +2017,7 @@ public class EntityMaid extends EntityTameable {
             MaidNumCapability.recordAcquisition(player);
             getNavigator().clearPathEntity();
             setAttackTarget(null);
-            worldObj.setEntityState(this, (byte) 7);
+            worldObj.setEntityState(this, STATUS_HEARTS);
             worldObj.playSoundAtEntity(player, maidSound("ai", "tamed"), 1.0F, 1.0F);
             if (conversion) {
                 player.addChatMessage(

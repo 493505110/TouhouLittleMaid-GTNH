@@ -55,11 +55,11 @@ public class ItemFavorabilityTool extends Item {
         int point = player.isSneaking() ? 1 : 64;
         int favorability = maid.getFavorability();
         if ("add".equals(this.type)) {
-            maid.setFavorability(favorability + point);
+            maid.addFavorability(point);
         } else if ("reduce".equals(this.type)) {
             maid.setFavorability(favorability - point);
         } else if ("full".equals(this.type)) {
-            maid.setFavorability(EntityMaid.MAX_FAVORABILITY);
+            maid.addFavorability(EntityMaid.MAX_FAVORABILITY);
         } else {
             return false;
         }
