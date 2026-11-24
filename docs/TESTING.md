@@ -505,6 +505,10 @@ Backhand 1.8.18；独立服务端使用现有 Java 8 开发启动配置且不安
   跟随女仆仍以同一实体 ID 和实例进入主人附近的区块。重新加载源区块确认女仆未复制，
   坐下的女仆仍保存在源区块。日志 `_work/brain-smoke/run-chunk-rescue-watch.log`
   含 `MAID_BRAIN_CHUNK_RESCUE_PASS`。
+- 2026-11-25 脱险救援复测：低氧女仆在水下找到空气路径后，主人位于同维度干地时会优先
+  尝试传送到主人附近；传送失败仍沿原水下路径上浮。复合场景和独立低氧场景均通过，日志
+  `_work/brain-smoke/run-breath-rescue.log` 含 `MAID_BRAIN_DRY_OWNER_BREATH_RESCUE_PASS`，
+  且全流程无 `MAID_BRAIN_SMOKE_FAIL`。
 
 - Et Futurum 2.6.65 的 `EntityNewBoat` API 已通过 `javap` 核对 `getPassengers`、
   `hasSeat`、`addToBoat` 和 `EntityNewBoatSeat#getBoat`。兼容适配和

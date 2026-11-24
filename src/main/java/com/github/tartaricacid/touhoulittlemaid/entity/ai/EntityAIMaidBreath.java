@@ -67,6 +67,10 @@ public final class EntityAIMaidBreath extends EntityAIBase {
         if (--recheckTicks <= 0) {
             route = new MaidSwimPathFinder(maid).findAir();
             recheckTicks = REPATH_TICKS;
+            if (!route.isEmpty() && tryRescueToOwner()) {
+                route.clear();
+                return;
+            }
         }
         while (!route.isEmpty()) {
             Vec3 next = route.getFirst();
@@ -101,6 +105,14 @@ public final class EntityAIMaidBreath extends EntityAIBase {
 
     private boolean canSurface() {
         return !maid.isSitting() && maid.ridingEntity == null && !maid.isSleeping() && !maid.getLeashed();
+    }
+
+    private boolean tryRescueToOwner() {
+        var owner = maid.getOwner();
+        return owner != null && owner.isEntityAlive()
+            && owner.worldObj == maid.worldObj
+            && !owner.isInsideOfMaterial(Material.water)
+            && maid.teleportToOwner(owner);
     }
 
     private static boolean isBreathingPotion(ItemStack stack) {
