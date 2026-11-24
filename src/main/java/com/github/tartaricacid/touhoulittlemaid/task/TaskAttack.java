@@ -39,7 +39,7 @@ public class TaskAttack implements IAttackTask {
         return List.of(new Condition("assault_weapon", hasAssaultWeapon(maid)));
     }
 
-    static boolean hasAssaultWeapon(EntityMaid maid) {
+    public static boolean hasAssaultWeapon(EntityMaid maid) {
         ItemStack held = maid.getHeldItem();
         return held != null && held.stackSize > 0
             && held.getAttributeModifiers()

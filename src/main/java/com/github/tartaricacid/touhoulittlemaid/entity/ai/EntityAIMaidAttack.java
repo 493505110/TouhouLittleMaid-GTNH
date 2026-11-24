@@ -10,6 +10,7 @@ import net.minecraft.util.Vec3;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidBrain;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.task.TaskAttack;
 
 /**
  * PORT: upstream {@code TaskAttack} / {@code MaidMeleeAttack}. Uses 1.7.10
@@ -91,7 +92,9 @@ public class EntityAIMaidAttack extends EntityAIBase {
     }
 
     private boolean canFight() {
-        return !this.maid.isSitting() && this.maid.isWithinHomeDistanceCurrentPosition() && staysNearOwner(this.maid);
+        return TaskAttack.hasAssaultWeapon(this.maid) && !this.maid.isSitting()
+            && this.maid.isWithinHomeDistanceCurrentPosition()
+            && staysNearOwner(this.maid);
     }
 
     private boolean staysNearOwner(EntityLivingBase entity) {
