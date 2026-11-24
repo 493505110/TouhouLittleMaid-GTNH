@@ -21,26 +21,24 @@ public class RawGeometryTree {
         MinecraftGeometry geometry = model.getMinecraftGeometry()[0];
         hierarchy.properties = geometry.getProperties();
         List<Bone> bones = new ObjectArrayList<>(geometry.getBones());
-        int index = bones.size() - 1;
-        while (true) {
-            Bone bone = bones.get(index);
-            if (!hasParent(bone)) {
-                hierarchy.topLevelBones.put(bone.getName(), new RawBoneGroup(bone));
-                bones.remove(bone);
-            } else {
-                RawBoneGroup groupFromHierarchy = getGroupFromHierarchy(hierarchy, bone.getParent());
-                if (groupFromHierarchy != null) {
-                    groupFromHierarchy.children.put(bone.getName(), new RawBoneGroup(bone));
-                    bones.remove(bone);
+        while (!bones.isEmpty()) {
+            int remaining = bones.size();
+            for (int index = remaining - 1; index >= 0; index--) {
+                Bone bone = bones.get(index);
+                if (!hasParent(bone)) {
+                    hierarchy.topLevelBones.put(bone.getName(), new RawBoneGroup(bone));
+                    bones.remove(index);
+                } else {
+                    RawBoneGroup parent = getGroupFromHierarchy(hierarchy, bone.getParent());
+                    if (parent != null) {
+                        parent.children.put(bone.getName(), new RawBoneGroup(bone));
+                        bones.remove(index);
+                    }
                 }
             }
-            if (index == 0) {
-                index = bones.size() - 1;
-                if (index == -1) {
-                    break;
-                }
-            } else {
-                index--;
+            if (bones.size() == remaining) {
+                Bone bone = bones.get(0);
+                throw new IllegalArgumentException("Unresolved parent " + bone.getParent() + " for bone " + bone.getName());
             }
         }
         return hierarchy;

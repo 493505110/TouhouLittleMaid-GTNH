@@ -315,11 +315,8 @@ public final class MaidModelPacks {
     }
 
     private static MaidModelEntry loadModel(PackSource source, JsonObject json) throws Exception {
-        if (!json.has("is_gecko") || !json.get("is_gecko")
-            .getAsBoolean()) {
-            // PORT: legacy (non-Gecko / JS) models are out of scope.
-            return null;
-        }
+        boolean legacyMaid = !json.has("is_gecko") || !json.get("is_gecko")
+            .getAsBoolean();
         String modelIdString = getString(json, "model_id");
         if (modelIdString == null) {
             return null;
@@ -348,7 +345,7 @@ public final class MaidModelPacks {
             TouhouLittleMaid.LOGGER.warn("Missing maid model {}", model);
             return null;
         }
-        MaidAssetLoader.registerGeo(modelId, new ByteArrayInputStream(modelData));
+        MaidAssetLoader.registerGeo(modelId, new ByteArrayInputStream(modelData), legacyMaid);
 
         List<InputStream> animations = new ArrayList<>();
         JsonArray animationList = json.has("animation") ? json.getAsJsonArray("animation") : null;

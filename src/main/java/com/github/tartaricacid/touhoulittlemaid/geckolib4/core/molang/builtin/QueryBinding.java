@@ -6,6 +6,7 @@ import net.minecraft.util.MathHelper;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.core.molang.binding.ContextBinding;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.core.molang.builtin.query.EmptyFunction;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.core.molang.builtin.query.ItemNameAny;
+import com.github.tartaricacid.touhoulittlemaid.geckolib4.core.molang.builtin.query.Position;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.core.molang.builtin.query.PositionDelta;
 
 /** Minimal Bedrock query set used by the bundled winefox model. */
@@ -15,6 +16,7 @@ public class QueryBinding extends ContextBinding {
     private QueryBinding() {
         function("debug_output", new EmptyFunction());
         function("is_item_name_any", new ItemNameAny());
+        function("position", new Position());
         function("position_delta", new PositionDelta());
 
         var("anim_time", ctx -> ctx.animationControllerContext().animTime());

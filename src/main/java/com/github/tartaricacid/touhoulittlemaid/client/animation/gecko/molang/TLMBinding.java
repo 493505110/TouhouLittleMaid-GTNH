@@ -1,6 +1,6 @@
 package com.github.tartaricacid.touhoulittlemaid.client.animation.gecko.molang;
 
-import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
+import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackManager;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.core.molang.binding.ContextBinding;
 
 public final class TLMBinding extends ContextBinding {
@@ -19,6 +19,6 @@ public final class TLMBinding extends ContextBinding {
         maidEntityVar(
             "has_backpack",
             ctx -> ctx.entity()
-                .getAvailableBackpackIndex() > MaidInventory.EQUIPMENT_SLOTS);
+                .getMaidBackpackType() != BackpackManager.getEmptyBackpack());
     }
 }

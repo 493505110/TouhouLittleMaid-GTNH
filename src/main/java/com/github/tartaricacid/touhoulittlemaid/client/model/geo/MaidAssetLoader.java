@@ -1,9 +1,11 @@
 package com.github.tartaricacid.touhoulittlemaid.client.model.geo;
 
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -12,10 +14,13 @@ import net.minecraft.util.ResourceLocation;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.client.animation.gecko.condition.ConditionManager;
+import com.github.tartaricacid.touhoulittlemaid.client.model.bedrock.LegacyGeoConverter;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.core.molang.MolangParser;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.file.AnimationFile;
+import com.github.tartaricacid.touhoulittlemaid.geckolib4.geo.raw.pojo.Bone;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.geo.raw.pojo.Converter;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.geo.raw.pojo.FormatVersion;
+import com.github.tartaricacid.touhoulittlemaid.geckolib4.geo.raw.pojo.MinecraftGeometry;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.geo.raw.pojo.RawGeoModel;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.geo.raw.tree.RawGeometryTree;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.geo.render.GeoBuilder;
@@ -46,6 +51,21 @@ public final class MaidAssetLoader {
         new ResourceLocation(TouhouLittleMaid.MOD_ID, "animation/im.animation.json") };
 
     private static final Map<ResourceLocation, AnimationFile> DEFAULT_FILES = new HashMap<>();
+    private static final Map<String, String> LEGACY_MAID_BONES = Map.of(
+        "head",
+        "Head",
+        "hat",
+        "Hat",
+        "body",
+        "Body",
+        "armLeft",
+        "LeftArm",
+        "armRight",
+        "RightArm",
+        "legLeft",
+        "LeftLeg",
+        "legRight",
+        "RightLeg");
 
     private MaidAssetLoader() {}
 
@@ -102,9 +122,19 @@ public final class MaidAssetLoader {
      * custom pack loader which reads models from disk / zip streams.
      */
     public static void registerGeo(ResourceLocation modelId, InputStream stream) throws Exception {
-        RawGeoModel raw = Converter.fromInputStream(stream);
-        if (raw.getFormatVersion() != FormatVersion.NEW) {
-            return;
+        registerGeo(modelId, stream, false);
+    }
+
+    public static void registerGeo(ResourceLocation modelId, InputStream stream, boolean legacyMaid) throws Exception {
+        RawGeoModel raw = legacyMaid
+            ? Converter.fromJsonString(
+                LegacyGeoConverter.convertIfLegacy(new String(stream.readAllBytes(), StandardCharsets.UTF_8)))
+            : Converter.fromInputStream(stream);
+        if (raw == null || raw.getFormatVersion() != FormatVersion.NEW) {
+            throw new IOException("Unsupported geometry format for " + modelId);
+        }
+        if (legacyMaid) {
+            normalizeLegacyMaidBones(raw.getMinecraftGeometry()[0]);
         }
         RawGeometryTree tree = RawGeometryTree.parseHierarchy(raw);
         GeoModel model = GeoBuilder.getGeoBuilder()
@@ -112,6 +142,27 @@ public final class MaidAssetLoader {
         GeckoLibCache.getInstance()
             .getGeoModels()
             .put(modelId, model);
+    }
+
+    // PORT: upstream client/model/bedrock/BedrockModel and animation/inner/MaidBaseAnimation.
+    // Legacy maid packs can use the existing Gecko clips with their standard bones mapped.
+    private static void normalizeLegacyMaidBones(MinecraftGeometry geometry) {
+        // Legacy packs can repeat a name, such as Kisume's body. Keep the
+        // last definition so there is only one parent for each name.
+        Map<String, Bone> bones = new LinkedHashMap<>();
+        for (Bone bone : geometry.getBones()) {
+            bones.put(bone.getName(), bone);
+        }
+        Map<String, String> aliases = new HashMap<>(LEGACY_MAID_BONES);
+        aliases.values()
+            .removeAll(bones.keySet());
+        for (Bone bone : bones.values()) {
+            bone.setName(aliases.getOrDefault(bone.getName(), bone.getName()));
+            bone.setParent(aliases.getOrDefault(bone.getParent(), bone.getParent()));
+        }
+        geometry.setBones(
+            bones.values()
+                .toArray(Bone[]::new));
     }
 
     /**
