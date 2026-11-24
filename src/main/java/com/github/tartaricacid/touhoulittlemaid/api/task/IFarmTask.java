@@ -13,8 +13,8 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
  * Upstream variants receive a {@code BlockPos} and {@code BlockState}; 1.7.10
  * passes raw coordinates instead, and the position always denotes the crop
  * block itself (the block that gets harvested or planted), not the soil below
- * it. {@code ISpecialCropHandler} and {@code SpecialCropManager} are not
- * ported: {@code TaskNormalFarm} only handles vanilla {@code BlockCrops}.
+ * it. {@code TaskNormalFarm} delegates registered seed and crop overrides to
+ * {@link ISpecialCropHandler}.
  * </p>
  */
 public interface IFarmTask extends IMaidTask {

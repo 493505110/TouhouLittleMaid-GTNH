@@ -146,6 +146,8 @@
       - [x] 花草 `grass`（`TaskGrass`）：`tallgrass`（排除 meta 0 枯灌木）、
             `BlockFlower`、`double_plant` 下半；双格同时移除上下两格。
             自动冒烟：三类植物全部清空
+      `ISpecialCropHandler` / `SpecialCropManager` 已接入普通耕作，包含上游默认下界疣规则，
+      并允许扩展覆盖种子识别、成熟判定、收获和种植。
       上述 8 个阶段在同一次自动冒烟中全部通过（小背包 + 高空平台场景）。
 - [x] home/pick/ride 状态按钮渲染：上游
       `StateSwitchingButton.initTextureValues(u, v, pressedUOffset,

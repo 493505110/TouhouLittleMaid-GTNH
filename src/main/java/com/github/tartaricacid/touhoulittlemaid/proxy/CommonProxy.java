@@ -111,6 +111,7 @@ public class CommonProxy {
         }
         BackpackManager.init();
         com.github.tartaricacid.touhoulittlemaid.entity.ai.edible.MaidEdibleBlockManager.init();
+        com.github.tartaricacid.touhoulittlemaid.entity.task.crop.SpecialCropManager.init();
         MaidTasks.register();
         NETWORK.registerMessage(MaidTaskMessageHandler.class, MaidTaskMessage.class, 0, Side.SERVER);
         NETWORK.registerMessage(MaidConfigMessageHandler.class, MaidConfigMessage.class, 1, Side.SERVER);

@@ -305,6 +305,8 @@ Backhand 1.8.18；独立服务端使用现有 Java 8 开发启动配置且不安
 作物数量。覆盖小麦再生与毁灭模式、胡萝卜再生、马铃薯毁灭。再生保留植株并重置到
 生长阶段 0，毁灭移除植株。四项检查通过，临时测试的本地日志为
 `_work/crop-drops-doc-audit/run.log`，通过标记为 `CROP_DROPS_SMOKE_PASS`。
+Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和再种，以及扩展 handler 覆盖成熟规则与收获回调，
+通过标记为 `MAID_FARM_SPECIAL_CROP_PASS`。
 
 ## 14. 内置《记忆中的幻想乡》
 

@@ -12,8 +12,10 @@ import net.minecraftforge.common.IPlantable;
 import net.minecraftforge.common.util.ForgeDirection;
 
 import com.github.tartaricacid.touhoulittlemaid.api.task.IFarmTask;
+import com.github.tartaricacid.touhoulittlemaid.api.task.ISpecialCropHandler;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidFarm;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.entity.task.crop.SpecialCropManager;
 import com.github.tartaricacid.touhoulittlemaid.util.SoundUtil;
 
 /**
@@ -25,7 +27,8 @@ import com.github.tartaricacid.touhoulittlemaid.util.SoundUtil;
  * item's {@link IPlantable} contract. Harvesting mirrors upstream's non-destroy
  * mode: drops go straight into the maid backpack and the crop is reset to age
  * 0 so it regrows. With a hoe in the main hand the maid destroys the crop
- * instead. {@code ISpecialCropHandler} is not ported.
+ * instead. {@code ISpecialCropHandler} handles registered seed and crop
+ * overrides before the vanilla {@code BlockCrops} rules.
  * </p>
  */
 public class TaskNormalFarm implements IFarmTask {
@@ -49,6 +52,10 @@ public class TaskNormalFarm implements IFarmTask {
 
     @Override
     public boolean isSeed(EntityMaid maid, ItemStack stack) {
+        ISpecialCropHandler handler = stack == null ? null : SpecialCropManager.getItemSeedHandler(stack.getItem());
+        if (handler != null) {
+            return handler.isSeed(maid, stack);
+        }
         return stack != null && stack.stackSize > 0 && getPlant(maid, stack, 0, 0, 0) instanceof BlockCrops;
     }
 
@@ -56,6 +63,10 @@ public class TaskNormalFarm implements IFarmTask {
     public boolean canHarvest(EntityMaid maid, int x, int y, int z) {
         World world = maid.worldObj;
         Block block = world.getBlock(x, y, z);
+        ISpecialCropHandler handler = SpecialCropManager.getBlockCropHandler(block);
+        if (handler != null) {
+            return handler.canHarvest(maid, x, y, z, block, world.getBlockMetadata(x, y, z));
+        }
         // 1.7.10 crops: wheat/carrots/potatoes all extend BlockCrops and use
         // metadata 0..7, where 7 is fully grown.
         return block instanceof BlockCrops && world.getBlockMetadata(x, y, z) >= 7;
@@ -66,6 +77,11 @@ public class TaskNormalFarm implements IFarmTask {
         World world = maid.worldObj;
         Block block = world.getBlock(x, y, z);
         int meta = world.getBlockMetadata(x, y, z);
+        ISpecialCropHandler handler = SpecialCropManager.getBlockCropHandler(block);
+        if (handler != null) {
+            handler.harvest(maid, x, y, z, block, meta, isDestroyMode(maid));
+            return;
+        }
         List<ItemStack> drops = block.getDrops(world, x, y, z, meta, 0);
         world.playAuxSFX(2001, x, y, z, Block.getIdFromBlock(block) | (meta << 12));
         if (isDestroyMode(maid)) {
@@ -79,6 +95,10 @@ public class TaskNormalFarm implements IFarmTask {
 
     @Override
     public boolean canPlant(EntityMaid maid, int x, int y, int z, ItemStack seed) {
+        ISpecialCropHandler handler = seed == null ? null : SpecialCropManager.getItemSeedHandler(seed.getItem());
+        if (handler != null) {
+            return handler.canPlant(maid, x, y, z, seed);
+        }
         World world = maid.worldObj;
         if (!world.isAirBlock(x, y, z)) {
             return false;
@@ -93,6 +113,11 @@ public class TaskNormalFarm implements IFarmTask {
 
     @Override
     public void plant(EntityMaid maid, int x, int y, int z, ItemStack seed) {
+        ISpecialCropHandler handler = seed == null ? null : SpecialCropManager.getItemSeedHandler(seed.getItem());
+        if (handler != null) {
+            handler.plant(maid, x, y, z, seed);
+            return;
+        }
         Block plant = getPlant(maid, seed, x, y, z);
         if (plant instanceof BlockCrops) {
             maid.worldObj.setBlock(x, y, z, plant, 0, 3);
