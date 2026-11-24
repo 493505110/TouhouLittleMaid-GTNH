@@ -476,8 +476,9 @@
       - **降级**：1.7.10 的 `renderYawOffset` 会朝移动方向漂移且不同步，
         用它当身体朝向会让站着的女仆整个转身；改用 `rotationYaw`（身体）
         与 `rotationYawHead`（头）代替上游的 `yBodyRot`/`yHeadRot`。
-      - **降级**：未移植上游 `shouldRiderSit` 的载具分支（1.7.10 的
-        `EntitySit` 每 tick 把女仆 `rotationYawHead` 固定为座位朝向）。
+      - 载具坐姿：渲染坐姿合并女仆命令坐下状态与 `ridingEntity.shouldRiderSit()`；
+        1.7.10 `Entity#shouldRiderSit` 默认为 true，载具可覆写。扫帚等座位实体维持的
+        `rotationYawHead` 仍作为头部朝向输入。
       - **降级**：1.7.10 客户端不跑 AI（`EntityLivingBase.isClientWorld()`
         在服务端才为 true），头部朝向只靠 `S19PacketEntityHeadLook` 同步；
         `EntityTrackerEntry` 仅在服务端值变化 ≥ 4/256 圈（约 5.6°）时发包，

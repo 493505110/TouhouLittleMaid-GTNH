@@ -530,6 +530,11 @@ Backhand 1.8.18；独立服务端使用现有 Java 8 开发启动配置且不安
 
 ## 31. 水下导航、传感器和旧版模型
 
+- `RenderMaid` 载具坐姿复测使用 `_work/broom-model-smoke/BroomModelSmoke.java`，
+  覆盖服务端双乘客扫帚座位、客户端同步和五种几何物品渲染。坐姿数据按载具
+  `shouldRiderSit()` 生成。禁用 Angelica 后通过，日志 `_work/broom-model-smoke/run-rider-sit-alignment.log`
+  含 `BROOM_MODEL_SMOKE_PASS ALL`；默认 Angelica FFP 在 llvmpipe 上仍有已记录的
+  `u_MVPMatrix` invariant qualifier shader 链接错误。
 - `_work/brain-smoke/run-swim-pose-3.log` 验证完整三维水下路径、终点停止横向漂移、上岸切回陆地
   导航以及低氧绕障。客户端收到游泳姿势，播放 `swim`，上岸后恢复 `walk` 与 `idle`。
   同一场景检查扩展传感器和目标运行顺序，以及不同女仆之间的记忆隔离。

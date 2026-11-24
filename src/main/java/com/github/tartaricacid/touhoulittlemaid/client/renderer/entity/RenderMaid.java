@@ -72,7 +72,7 @@ public class RenderMaid extends RendererLivingEntity {
         MaidAnimatable animatable = maid.getAnimatable();
 
         EntityModelData data = new EntityModelData();
-        data.isSitting = maid.isSitting();
+        data.isSitting = maid.isSitting() || maid.ridingEntity != null && maid.ridingEntity.shouldRiderSit();
         data.isChild = maid.isChild();
         // PORT: 1.7.10's renderYawOffset drifts toward the movement direction
         // and is not synced, which made a standing maid turn its whole body to
