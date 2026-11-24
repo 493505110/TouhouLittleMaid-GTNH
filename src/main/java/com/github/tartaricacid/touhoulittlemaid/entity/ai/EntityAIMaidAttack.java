@@ -6,8 +6,11 @@ import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.ai.EntityAIBase;
 import net.minecraft.pathfinding.PathEntity;
 import net.minecraft.pathfinding.PathNavigate;
+import net.minecraft.util.AxisAlignedBB;
+import net.minecraft.util.ChunkCoordinates;
 import net.minecraft.util.Vec3;
 
+import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 
 /**
@@ -16,7 +19,6 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
  */
 public class EntityAIMaidAttack extends EntityAIBase {
 
-    private static final double SEARCH_RADIUS = 8.0D;
     private static final double MAX_CHASE_DISTANCE_SQ = 24.0D * 24.0D;
     private static final int REPATH_INTERVAL = 10;
 
@@ -152,10 +154,16 @@ public class EntityAIMaidAttack extends EntityAIBase {
     }
 
     private boolean findTarget() {
-        List<EntityLivingBase> candidates = this.maid.worldObj.getEntitiesWithinAABB(
-            EntityLivingBase.class,
-            this.maid.boundingBox.expand(SEARCH_RADIUS, 4.0D, SEARCH_RADIUS));
-        double bestDistanceSq = SEARCH_RADIUS * SEARCH_RADIUS;
+        double searchRadius = this.maid.hasHome() ? this.maid.func_110174_bM() : GeneralConfig.maidNonHomeRange;
+        AxisAlignedBB searchBounds = this.maid.boundingBox;
+        if (this.maid.hasHome()) {
+            ChunkCoordinates home = this.maid.getHomePosition();
+            searchBounds = AxisAlignedBB
+                .getBoundingBox(home.posX, home.posY, home.posZ, home.posX + 1, home.posY + 1, home.posZ + 1);
+        }
+        List<EntityLivingBase> candidates = this.maid.worldObj
+            .getEntitiesWithinAABB(EntityLivingBase.class, searchBounds.expand(searchRadius, 4.0D, searchRadius));
+        double bestDistanceSq = Double.MAX_VALUE;
         double reachSq = attackReachSquared();
         for (EntityLivingBase candidate : candidates) {
             double distanceSq = this.maid.getDistanceSqToEntity(candidate);

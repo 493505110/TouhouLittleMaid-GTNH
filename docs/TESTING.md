@@ -509,6 +509,10 @@ Backhand 1.8.18；独立服务端使用现有 Java 8 开发启动配置且不安
   尝试传送到主人附近；传送失败仍沿原水下路径上浮。复合场景和独立低氧场景均通过，日志
   `_work/brain-smoke/run-breath-rescue.log` 含 `MAID_BRAIN_DRY_OWNER_BREATH_RESCUE_PASS`，
   且全流程无 `MAID_BRAIN_SMOKE_FAIL`。
+- 家园近战索敌范围复测：工作半径 12 格的家园模式中，女仆与可见目标相距 10 格，
+  确认索敌覆盖家园范围边沿；原有 Panic、工作餐、水下脱险和区块卸载场景也通过。
+  日志 `_work/brain-smoke/run-melee-home-range.log` 含全部 Brain 流程通过标记，
+  且无 `MAID_BRAIN_SMOKE_FAIL`。
 
 - Et Futurum 2.6.65 的 `EntityNewBoat` API 已通过 `javap` 核对 `getPassengers`、
   `hasSeat`、`addToBoat` 和 `EntityNewBoatSeat#getBoat`。兼容适配和
