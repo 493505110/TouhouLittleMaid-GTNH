@@ -15,6 +15,7 @@ import com.github.tartaricacid.touhoulittlemaid.block.properties.GomokuPart;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
+import com.github.tartaricacid.touhoulittlemaid.init.MaidAchievements;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemBoardState;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 import com.github.tartaricacid.touhoulittlemaid.network.BoardGameAiRequestMessage;
@@ -257,6 +258,7 @@ public class BlockCChess extends Block {
             if (seat != null && seat.riddenByEntity instanceof EntityMaid maid && maid.isOwnedBy(player)) {
                 maid.applyGameWinFavorability("CChessWin", 4, 18000);
                 maid.markGameStatue(false);
+                MaidAchievements.WIN_CCHESS.award(player);
             }
         } else {
             if (message.move == 0 || !position.legalMove(message.move) || !position.makeMove(message.move)) {

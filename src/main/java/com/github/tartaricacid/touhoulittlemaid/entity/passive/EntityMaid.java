@@ -77,6 +77,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityPowerPoint;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityTombstone;
 import com.github.tartaricacid.touhoulittlemaid.gui.MaidGuiHandler;
+import com.github.tartaricacid.touhoulittlemaid.init.MaidAchievements;
 import com.github.tartaricacid.touhoulittlemaid.inventory.handler.BaubleInventory;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemFilm;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemKappaCompass;
@@ -323,6 +324,16 @@ public class EntityMaid extends EntityTameable {
         if (level != previousLevel) {
             if (!this.worldObj.isRemote) {
                 updateFavorabilityAttributes();
+                if (level > previousLevel) {
+                    EntityLivingBase owner = getOwner();
+                    MaidAchievements.FAVORABILITY_INCREASED.award(owner);
+                    if (level == 3) {
+                        MaidAchievements.FAVORABILITY_INCREASED_MAX.award(owner);
+                    }
+                    if (getMaxHealth() >= 100.0F) {
+                        MaidAchievements.MAID_100_HEALTHY.award(owner);
+                    }
+                }
                 if (level < previousLevel && previousLevel >= 2) {
                     this.baubleInventory.dropLockedSlots();
                 }
@@ -387,6 +398,11 @@ public class EntityMaid extends EntityTameable {
             var health = getEntityAttribute(SharedMonsterAttributes.maxHealth);
             health.setBaseValue(health.getBaseValue() + LIGHTNING_HEALTH_BONUS);
             setMaidFlag(FLAG_LIGHTNING, true);
+            EntityLivingBase owner = getOwner();
+            MaidAchievements.LIGHTNING_BOLT.award(owner);
+            if (getMaxHealth() >= 100.0F) {
+                MaidAchievements.MAID_100_HEALTHY.award(owner);
+            }
         }
     }
 
@@ -405,6 +421,12 @@ public class EntityMaid extends EntityTameable {
 
     public void applyGameWinFavorability(String type, int points, int cooldownTicks) {
         applyTimedFavorability(type, points, cooldownTicks);
+    }
+
+    public void onMaidBedEntered() {
+        this.setHealth(this.getMaxHealth());
+        applyJoyFavorability("Sleep");
+        MaidAchievements.MAID_SLEEP.award(getOwner());
     }
 
     public void recordCakeBite() {
@@ -432,6 +454,7 @@ public class EntityMaid extends EntityTameable {
             points++;
         }
         applyTimedFavorability("HomeMeal", points, PICNIC_MEAL_COOLDOWN);
+        MaidAchievements.MAID_PICNIC_EAT.award(getOwner());
     }
 
     private static float mealNutrition(ItemStack meal, ItemFood food) {

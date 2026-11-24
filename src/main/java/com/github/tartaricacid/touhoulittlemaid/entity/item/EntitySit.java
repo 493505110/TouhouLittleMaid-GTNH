@@ -127,9 +127,6 @@ public class EntitySit extends Entity {
                 || !maid.isEntityAlive()
                 || (!bed && maidSeatTicks >= 100)) {
                 maid.mountEntity(null);
-                if (bed && !missing && maidSeatTicks >= 200 && maid.isEntityAlive()) {
-                    maid.applyJoyFavorability("Sleep");
-                }
                 setDead();
                 return;
             }

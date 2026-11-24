@@ -17,6 +17,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.ai.MaidGomokuAI;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
+import com.github.tartaricacid.touhoulittlemaid.init.MaidAchievements;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemBoardState;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 import com.github.tartaricacid.touhoulittlemaid.network.BoardGameAiRequestMessage;
@@ -226,6 +227,7 @@ public class BlockGomoku extends Block {
                 maid.addGomokuWinCount();
                 maid.applyGameWinFavorability("GomokuWin", 8, 12000);
                 maid.markGameStatue(false);
+                MaidAchievements.WIN_GOMOKU.award(player);
             }
         }
 

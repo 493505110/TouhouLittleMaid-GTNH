@@ -1,5 +1,8 @@
 package com.github.tartaricacid.touhoulittlemaid.init;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
 import net.minecraft.stats.Achievement;
@@ -30,8 +33,12 @@ public final class PowerAchievements {
             0,
             ModItems.POWER_POINT,
             null).registerStat();
+        List<Achievement> page = new ArrayList<>();
+        page.add(buildAltar);
+        page.add(pickupPowerPoint);
+        MaidAchievements.registerAll(page);
         AchievementPage
-            .registerAchievementPage(new AchievementPage("Touhou Little Maid", buildAltar, pickupPowerPoint));
+            .registerAchievementPage(new AchievementPage("Touhou Little Maid", page.toArray(new Achievement[0])));
     }
 
     public static void onBuildAltar(EntityPlayerMP player) {

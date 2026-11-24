@@ -583,3 +583,12 @@ Backhand 1.8.18；独立服务端使用现有 Java 8 开发启动配置且不安
 - 集成服以仙人掌伤害验证整套钻石护甲减伤 80%，只扣所穿装备耐久，护甲损坏后清空对应槽。
   日志 `_work/molang-model-smoke/run-legacy-appearance-final.log` 含
   `LEGACY_APPEARANCE_PASS` 和 `MAID_WORN_ARMOR_PASS`。同一轮回归全部 234 个女仆模型 ID。
+
+## 40. 好感、睡眠、野餐与棋局成就
+
+- 精简 Java 25 集成服验证好感升一级、满级、雷击及 100 点最大生命成就。上床恢复生命，
+  重复调起时受独立好感冷却限制。日志为 `_work/bauble-smoke/favorability-achievements-final.log`。
+- 真正的五子棋胜局使玩家解锁成就，三类棋盘的原有交互继续通过。
+  日志 `_work/board-smoke/achievements.log` 含 `BOARD_SMOKE_PASS ALL CHECKS`。
+- 女仆在野餐垫消耗一份食物后，主人获得野餐成就。
+  日志 `_work/molang-model-smoke/run-picnic-achievement.log` 含 `MAID_PICNIC_FAVORABILITY_PASS`。

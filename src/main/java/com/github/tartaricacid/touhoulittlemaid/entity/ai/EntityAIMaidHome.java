@@ -353,6 +353,9 @@ public class EntityAIMaidHome extends EntityAIBase {
         maid.mountEntity(seat);
         if (EntitySit.MAID_BED.equals(kind)) {
             BlockMaidBed.setOccupied(world, target.xCoord, target.yCoord, target.zCoord, true);
+            if (maid.ridingEntity == seat) {
+                maid.onMaidBedEntered();
+            }
         }
         return true;
     }
