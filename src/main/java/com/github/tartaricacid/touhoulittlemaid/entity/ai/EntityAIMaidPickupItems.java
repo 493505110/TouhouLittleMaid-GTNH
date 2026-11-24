@@ -1,10 +1,17 @@
 package com.github.tartaricacid.touhoulittlemaid.entity.ai;
 
+import java.util.List;
+
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.ai.EntityAIBase;
 import net.minecraft.entity.item.EntityItem;
+import net.minecraft.entity.item.EntityXPOrb;
+import net.minecraft.entity.projectile.EntityArrow;
+import net.minecraft.pathfinding.PathEntity;
+import net.minecraft.util.Vec3;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidActivity;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.sensor.MaidPickupEntitiesSensor;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityPowerPoint;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 
@@ -14,13 +21,13 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
  */
 public class EntityAIMaidPickupItems extends EntityAIBase {
 
-    private static final double SEARCH_RADIUS = 8.0D;
+    private static final int ROUTE_CHECK_INTERVAL = 10;
     private static final double PICKUP_DISTANCE_SQ = 2.25D;
-    private static final double MAX_CHASE_DISTANCE_SQ = 16.0D * 16.0D;
 
     private final EntityMaid maid;
     private Entity target;
-    private int scanCooldown;
+    private PathEntity initialRoute;
+    private int nextRouteCheck;
 
     public EntityAIMaidPickupItems(EntityMaid maid) {
         this.maid = maid;
@@ -29,19 +36,43 @@ public class EntityAIMaidPickupItems extends EntityAIBase {
 
     @Override
     public boolean shouldExecute() {
-        if (!canMove() || --this.scanCooldown > 0) {
+        if (!canMove() || this.maid.ticksExisted - this.nextRouteCheck < 0) {
             return false;
         }
-        this.scanCooldown = 10;
-        this.target = findNearest();
-        return this.target != null;
+        this.nextRouteCheck = this.maid.ticksExisted + ROUTE_CHECK_INTERVAL;
+        for (Entity candidate : this.maid.getBrain()
+            .getMemory(MaidPickupEntitiesSensor.VISIBLE_PICKUP_ENTITIES)
+            .orElse(List.of())) {
+            if (!MaidPickupEntitiesSensor.canTarget(this.maid, candidate) || !this.maid.canEntityBeSeen(candidate)) {
+                continue;
+            }
+            if (this.maid.getDistanceSqToEntity(candidate) <= PICKUP_DISTANCE_SQ) {
+                this.target = candidate;
+                return true;
+            }
+            PathEntity route = this.maid.getNavigator()
+                .getPathToEntityLiving(candidate);
+            if (reachesPickupRange(route, candidate)) {
+                this.target = candidate;
+                this.initialRoute = route;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Override
+    public void startExecuting() {
+        if (this.initialRoute != null) {
+            this.maid.getNavigator()
+                .setPath(this.initialRoute, EntityMaid.FOLLOW_SPEED);
+            this.initialRoute = null;
+        }
     }
 
     @Override
     public boolean continueExecuting() {
-        return canMove() && canPickup(this.target)
-            && this.maid.isWithinHome(this.target)
-            && this.maid.getDistanceSqToEntity(this.target) <= MAX_CHASE_DISTANCE_SQ;
+        return canMove() && MaidPickupEntitiesSensor.canTarget(this.maid, this.target);
     }
 
     private boolean canMove() {
@@ -59,14 +90,17 @@ public class EntityAIMaidPickupItems extends EntityAIBase {
             return;
         }
         if (this.maid.getDistanceSqToEntity(this.target) > PICKUP_DISTANCE_SQ) {
-            this.maid.getNavigator()
-                .tryMoveToEntityLiving(this.target, EntityMaid.FOLLOW_SPEED);
+            updateRoute();
             return;
         }
-        if (this.target instanceof EntityItem item) {
-            this.maid.pickupItem(item);
-        } else if (this.target instanceof EntityPowerPoint point) {
-            this.maid.pickupPowerPoint(point);
+        if (this.maid.canEntityBeSeen(this.target)) {
+            switch (this.target) {
+                case EntityItem item -> this.maid.pickupItem(item);
+                case EntityPowerPoint point -> this.maid.pickupPowerPoint(point);
+                case EntityXPOrb orb -> this.maid.pickupExperience(orb);
+                case EntityArrow arrow -> this.maid.pickupArrow(arrow);
+                default -> {}
+            }
         }
         this.target = null;
     }
@@ -74,30 +108,31 @@ public class EntityAIMaidPickupItems extends EntityAIBase {
     @Override
     public void resetTask() {
         this.target = null;
+        this.initialRoute = null;
         this.maid.getNavigator()
             .clearPathEntity();
     }
 
-    private boolean canPickup(Entity entity) {
-        return (entity instanceof EntityItem item && this.maid.canPickupItem(item))
-            || (entity instanceof EntityPowerPoint point && this.maid.canPickupPowerPoint(point));
+    private void updateRoute() {
+        if (this.maid.ticksExisted - this.nextRouteCheck < 0) {
+            return;
+        }
+        this.nextRouteCheck = this.maid.ticksExisted + ROUTE_CHECK_INTERVAL;
+        var navigator = this.maid.getNavigator();
+        if (!navigator.noPath() && reachesPickupRange(navigator.getPath(), this.target)) {
+            return;
+        }
+        PathEntity route = navigator.getPathToEntityLiving(this.target);
+        if (!reachesPickupRange(route, this.target) || !navigator.setPath(route, EntityMaid.FOLLOW_SPEED)) {
+            this.target = null;
+        }
     }
 
-    private Entity findNearest() {
-        var range = this.maid.boundingBox.expand(SEARCH_RADIUS, 4.0D, SEARCH_RADIUS);
-        Entity best = null;
-        double bestDistanceSq = Double.MAX_VALUE;
-        for (Object candidate : this.maid.worldObj.getEntitiesWithinAABBExcludingEntity(this.maid, range)) {
-            Entity entity = (Entity) candidate;
-            if (!canPickup(entity) || !this.maid.isWithinHome(entity)) {
-                continue;
-            }
-            double distanceSq = this.maid.getDistanceSqToEntity(entity);
-            if (distanceSq < bestDistanceSq) {
-                bestDistanceSq = distanceSq;
-                best = entity;
-            }
+    private boolean reachesPickupRange(PathEntity route, Entity candidate) {
+        if (route == null || route.isFinished()) {
+            return false;
         }
-        return best;
+        Vec3 end = route.getVectorFromIndex(this.maid, route.getCurrentPathLength() - 1);
+        return candidate.getDistanceSq(end.xCoord, end.yCoord, end.zCoord) <= PICKUP_DISTANCE_SQ;
     }
 }

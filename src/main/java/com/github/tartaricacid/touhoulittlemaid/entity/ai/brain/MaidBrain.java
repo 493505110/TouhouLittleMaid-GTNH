@@ -17,6 +17,7 @@ import net.minecraft.entity.monster.EntityCreeper;
 import net.minecraftforge.common.MinecraftForge;
 
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidBrainSetupEvent;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.sensor.MaidPickupEntitiesSensor;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 
@@ -32,6 +33,7 @@ public final class MaidBrain {
     /** Matches upstream {@code MaidRunAwayTask} panic window. */
     private static final int PANIC_TICKS = 100;
     private static final int SENSOR_INTERVAL = 20;
+    private static final int PICKUP_SENSOR_INTERVAL = 30;
     private static final double CREEPER_RANGE = 8.0D;
 
     private final EntityMaid maid;
@@ -119,6 +121,9 @@ public final class MaidBrain {
             .enablePanic(this.maid);
         if (this.activity == null || sensorTick(SENSOR_INTERVAL)) {
             senseLiving();
+        }
+        if (this.activity == null || sensorTick(PICKUP_SENSOR_INTERVAL)) {
+            MaidPickupEntitiesSensor.update(this.maid);
         }
         senseHostile(panicEnabled);
         MaidActivity next = computeActivity(panicEnabled);
