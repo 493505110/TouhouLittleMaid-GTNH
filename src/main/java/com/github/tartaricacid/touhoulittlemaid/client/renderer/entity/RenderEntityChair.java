@@ -12,6 +12,7 @@ import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.client.model.bedrock.StaticGeoModelRenderer;
 import com.github.tartaricacid.touhoulittlemaid.client.model.chair.ChairModelLoader;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityChair;
+import com.github.tartaricacid.touhoulittlemaid.geckolib4.geo.animated.AnimatedGeoModel;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.geo.render.built.GeoModel;
 
 /**
@@ -40,6 +41,7 @@ public class RenderEntityChair extends Render {
         GeoModel model = ChairModelLoader.getModel(chair.getModelId());
         if (model != null) {
             ChairModelLoader.Info info = ChairModelLoader.getInfo(chair.getModelId());
+            AnimatedGeoModel pose = info.poseFor(chair, model, partialTicks);
             GL11.glPushMatrix();
             GL11.glTranslated(x, y, z);
             GL11.glRotatef(180.0F - yaw, 0.0F, 1.0F, 0.0F);
@@ -49,7 +51,11 @@ public class RenderEntityChair extends Render {
             GL11.glEnable(GL11.GL_ALPHA_TEST);
             GL11.glAlphaFunc(GL11.GL_GREATER, 0.1F);
             GL11.glDisable(GL11.GL_CULL_FACE);
-            StaticGeoModelRenderer.render(model, info.getTexture());
+            if (pose == null) {
+                StaticGeoModelRenderer.render(model, info.getTexture());
+            } else {
+                StaticGeoModelRenderer.renderAnimated(model, info.getTexture(), pose);
+            }
             GL11.glEnable(GL11.GL_CULL_FACE);
             GL11.glEnable(GL11.GL_LIGHTING);
             GL11.glPopMatrix();

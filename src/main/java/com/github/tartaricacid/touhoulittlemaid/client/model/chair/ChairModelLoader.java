@@ -3,15 +3,20 @@ package com.github.tartaricacid.touhoulittlemaid.client.model.chair;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.ResourceLocation;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
+import com.github.tartaricacid.touhoulittlemaid.client.animation.legacy.LegacyChairAnimation;
 import com.github.tartaricacid.touhoulittlemaid.client.model.bedrock.StaticGeoModelLoader;
+import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityChair;
+import com.github.tartaricacid.touhoulittlemaid.geckolib4.geo.animated.AnimatedGeoModel;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.geo.render.built.GeoModel;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -21,8 +26,7 @@ import com.google.gson.JsonParser;
 /**
  * PORT: minimal replacement for upstream {@code ChairModels} +
  * {@code CustomPackLoader}. Reads the bundled {@code maid_chair.json}
- * manifest and loads each chair model on demand through the vendored GeckoLib
- * parser. Upstream animation and icon caching are not ported.
+ * manifest and loads chair geometry and built-in legacy actions on demand.
  */
 public final class ChairModelLoader {
 
@@ -43,9 +47,13 @@ public final class ChairModelLoader {
         private final float renderItemScale;
         private final boolean canRide;
         private final boolean noGravity;
+        private final List<LegacyChairAnimation> animations;
+        private GeoModel poseSource;
+        private AnimatedGeoModel pose;
 
         private Info(String modelId, ResourceLocation model, ResourceLocation texture, float mountedHeight,
-            float renderScale, float renderItemScale, boolean canRide, boolean noGravity) {
+            float renderScale, float renderItemScale, boolean canRide, boolean noGravity,
+            List<LegacyChairAnimation> animations) {
             this.modelId = modelId;
             this.model = model;
             this.texture = texture;
@@ -54,6 +62,7 @@ public final class ChairModelLoader {
             this.renderItemScale = renderItemScale;
             this.canRide = canRide;
             this.noGravity = noGravity;
+            this.animations = animations;
         }
 
         public String getModelId() {
@@ -82,6 +91,21 @@ public final class ChairModelLoader {
 
         public boolean isNoGravity() {
             return this.noGravity;
+        }
+
+        public AnimatedGeoModel poseFor(EntityChair chair, GeoModel geometry, float partialTicks) {
+            if (this.animations.isEmpty()) {
+                return null;
+            }
+            if (this.poseSource != geometry) {
+                this.poseSource = geometry;
+                this.pose = new AnimatedGeoModel(geometry);
+            }
+            // Each built-in action sets its pose from the chair state and the rest pose every frame.
+            for (LegacyChairAnimation animation : this.animations) {
+                animation.apply(chair, this.pose, partialTicks);
+            }
+            return this.pose;
         }
     }
 
@@ -129,7 +153,16 @@ public final class ChairModelLoader {
                     .getAsBoolean();
                 INFOS.put(
                     modelId,
-                    new Info(modelId, model, texture, mounted, renderScale, renderItemScale, canRide, noGravity));
+                    new Info(
+                        modelId,
+                        model,
+                        texture,
+                        mounted,
+                        renderScale,
+                        renderItemScale,
+                        canRide,
+                        noGravity,
+                        readAnimations(modelEntry)));
             }
         } catch (Exception e) {
             TouhouLittleMaid.LOGGER.error("Failed to load chair model manifest {}", manifest, e);
@@ -145,8 +178,23 @@ public final class ChairModelLoader {
                     1.0F,
                     1.0F,
                     true,
-                    false));
+                    false,
+                    List.of()));
         }
+    }
+
+    private static List<LegacyChairAnimation> readAnimations(JsonObject entry) {
+        List<LegacyChairAnimation> actions = new ArrayList<>();
+        if (entry.has("animation")) {
+            for (JsonElement value : entry.getAsJsonArray("animation")) {
+                LegacyChairAnimation action = LegacyChairAnimation
+                    .fromResource(new ResourceLocation(value.getAsString()));
+                if (action != null) {
+                    actions.add(action);
+                }
+            }
+        }
+        return List.copyOf(actions);
     }
 
     public static Info getInfo(String modelId) {

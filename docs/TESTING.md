@@ -556,3 +556,10 @@ Backhand 1.8.18；独立服务端使用现有 Java 8 开发启动配置且不安
 - 同一进程注册并核对上游全部 234 个模型 ID，回归默认姿势、显式动作、JS、任务饰件、
   骑乘、零食柜和野餐。日志 `_work/molang-model-smoke/run-entity-actions.log` 含
   `LEGACY_ENTITY_ACTIONS_PASS`，完整构建通过。
+
+## 37. 旧版坐垫模型动作
+
+- Java 25 精简客户端读取内置清单并绘制水车、大型招财猫。断言覆盖水轮旋转和原始
+  骨骼朝向、招财猫摆动及秒针。另用测试骨骼验证空座与有乘客时的显隐、相对偏航及俯仰插值。
+- 日志 `_work/molang-model-smoke/run-chair-actions.log` 含 `LEGACY_CHAIR_ANIMATIONS_PASS`。
+  234 个女仆模型 ID、骑乘、零食柜和野餐继续通过。

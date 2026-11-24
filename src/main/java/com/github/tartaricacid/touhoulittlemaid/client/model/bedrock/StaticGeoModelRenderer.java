@@ -1,5 +1,10 @@
 package com.github.tartaricacid.touhoulittlemaid.client.model.bedrock;
 
+import java.util.Collections;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Consumer;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.util.ResourceLocation;
@@ -7,6 +12,8 @@ import net.minecraft.util.ResourceLocation;
 import org.joml.Vector3f;
 import org.lwjgl.opengl.GL11;
 
+import com.github.tartaricacid.touhoulittlemaid.geckolib4.geo.animated.AnimatedGeoBone;
+import com.github.tartaricacid.touhoulittlemaid.geckolib4.geo.animated.AnimatedGeoModel;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.geo.render.built.GeoBone;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.geo.render.built.GeoMesh;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.geo.render.built.GeoModel;
@@ -23,7 +30,7 @@ public final class StaticGeoModelRenderer {
     private StaticGeoModelRenderer() {}
 
     public static void render(GeoModel model, ResourceLocation texture) {
-        render(model, texture, java.util.Collections.<String>emptySet());
+        render(model, texture, Collections.emptySet());
     }
 
     /**
@@ -32,7 +39,7 @@ public final class StaticGeoModelRenderer {
      * {@link GeoBone} has an immutable visibility flag, so the renderer takes
      * a skip set instead.
      */
-    public static void render(GeoModel model, ResourceLocation texture, java.util.Set<String> hiddenBones) {
+    public static void render(GeoModel model, ResourceLocation texture, Set<String> hiddenBones) {
         if (model == null) {
             return;
         }
@@ -40,15 +47,20 @@ public final class StaticGeoModelRenderer {
         renderBound(model, hiddenBones);
     }
 
+    public static void renderAnimated(GeoModel model, ResourceLocation texture, AnimatedGeoModel pose) {
+        bind(texture);
+        renderBound(model, Collections.emptySet(), bone -> {}, pose.bones());
+    }
+
     /**
      * Adapts Gecko's Y-up geometry to the legacy ModelPart origin used by upstream block render poses.
      * Callers retain their translate(0, 1.5, 0)/180-degree Z rotation; entity previews use renderBound.
      */
     public static void renderBedrock(GeoModel model, ResourceLocation texture) {
-        renderBedrock(model, texture, java.util.Collections.emptySet());
+        renderBedrock(model, texture, Collections.emptySet());
     }
 
-    public static void renderBedrock(GeoModel model, ResourceLocation texture, java.util.Set<String> hiddenBones) {
+    public static void renderBedrock(GeoModel model, ResourceLocation texture, Set<String> hiddenBones) {
         GL11.glPushMatrix();
         try {
             GL11.glTranslatef(0, 1.5F, 0);
@@ -59,15 +71,19 @@ public final class StaticGeoModelRenderer {
         }
     }
 
-    public static void renderBound(GeoModel model, java.util.Set<String> hiddenBones) {
+    public static void renderBound(GeoModel model, Set<String> hiddenBones) {
         renderBound(model, hiddenBones, bone -> {});
     }
 
-    public static void renderBound(GeoModel model, java.util.Set<String> hiddenBones,
-        java.util.function.Consumer<GeoBone> transform) {
+    public static void renderBound(GeoModel model, Set<String> hiddenBones, Consumer<GeoBone> transform) {
+        renderBound(model, hiddenBones, transform, Collections.emptyMap());
+    }
+
+    private static void renderBound(GeoModel model, Set<String> hiddenBones, Consumer<GeoBone> transform,
+        Map<String, AnimatedGeoBone> pose) {
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
         for (GeoBone bone : model.topLevelBones()) {
-            renderBone(bone, hiddenBones, transform);
+            renderBone(bone, hiddenBones, transform, pose);
         }
     }
 
@@ -80,15 +96,22 @@ public final class StaticGeoModelRenderer {
             if (boneName.equals(bone.name())) {
                 bind(texture);
                 GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-                renderBone(bone, java.util.Collections.<String>emptySet(), part -> {});
+                renderBone(bone, Collections.emptySet(), part -> {}, Collections.emptyMap());
                 return;
             }
         }
     }
 
-    private static void renderBone(GeoBone bone, java.util.Set<String> hiddenBones,
-        java.util.function.Consumer<GeoBone> transform) {
+    private static void renderBone(GeoBone bone, Set<String> hiddenBones, Consumer<GeoBone> transform,
+        Map<String, AnimatedGeoBone> pose) {
         if (Boolean.TRUE.equals(bone.dontRender()) || hiddenBones.contains(bone.name())) {
+            return;
+        }
+        AnimatedGeoBone animated = pose.get(bone.name());
+        if (animated != null && animated.geoBone() != bone) {
+            animated = null;
+        }
+        if (animated != null && animated.isHidden()) {
             return;
         }
         Vector3f pivot = bone.pivot();
@@ -100,18 +123,31 @@ public final class StaticGeoModelRenderer {
         try {
             GL11.glTranslatef(px, py, pz);
             // GeoBuilder stores bone rotations in radians; GL11 takes degrees.
-            GL11.glRotatef((float) Math.toDegrees(rotation.z), 0.0F, 0.0F, 1.0F);
-            GL11.glRotatef((float) Math.toDegrees(rotation.y), 0.0F, 1.0F, 0.0F);
-            GL11.glRotatef((float) Math.toDegrees(rotation.x), 1.0F, 0.0F, 0.0F);
+            if (animated != null) {
+                GL11.glTranslatef(
+                    animated.getPositionX() * PIXEL,
+                    animated.getPositionY() * PIXEL,
+                    animated.getPositionZ() * PIXEL);
+                GL11.glScalef(animated.getScaleX(), animated.getScaleY(), animated.getScaleZ());
+                rotate(animated.getRotationX(), animated.getRotationY(), animated.getRotationZ());
+            } else {
+                rotate(rotation.x, rotation.y, rotation.z);
+            }
             transform.accept(bone);
             GL11.glTranslatef(-px, -py, -pz);
             renderMesh(bone.cubes());
             for (GeoBone child : bone.children()) {
-                renderBone(child, hiddenBones, transform);
+                renderBone(child, hiddenBones, transform, pose);
             }
         } finally {
             GL11.glPopMatrix();
         }
+    }
+
+    private static void rotate(float x, float y, float z) {
+        GL11.glRotatef((float) Math.toDegrees(z), 0.0F, 0.0F, 1.0F);
+        GL11.glRotatef((float) Math.toDegrees(y), 0.0F, 1.0F, 0.0F);
+        GL11.glRotatef((float) Math.toDegrees(x), 1.0F, 0.0F, 0.0F);
     }
 
     private static void renderMesh(GeoMesh mesh) {
