@@ -525,7 +525,7 @@ Backhand 1.8.18；独立服务端使用现有 Java 8 开发启动配置且不安
   未观察到进入世界的验收标记。日志 `_work/full-pack-smoke/upstream-alignment-retry.stdout.log`。
 - 恢复 Opis 后以 242 个 JAR 启动，运行环境无法提供 AWT 屏幕设备，启动失败。
   日志 `_work/full-pack-smoke/upstream-alignment-242.stderr.log` 含 `java.awt.AWTError: no screen devices`。
-  完整客户端验收仍待完成。官方独立服务端的后续验收见第 38 节。
+  当时的完整客户端尝试未通过。后续通过记录见第 38 节和第 41 节。
 
 ## 34. CraftTweaker 祭坛配方
 
@@ -575,6 +575,9 @@ Backhand 1.8.18；独立服务端使用现有 Java 8 开发启动配置且不安
   `_work/full-pack-smoke/official-server-driver.log` 含
   `TLM_GT_NH_OFFICIAL_SERVER_PASS`，完整引擎日志为
   `_work/full-pack-smoke/official-server.stdout.log`。
+- 使用签名提交 `41f620f` 构建的发布 JAR 再次加载同一存档。
+  `_work/full-pack-smoke/official-server-final-driver.log` 确认启动、召唤、保存、脚本注册
+  及正常退出。Anvil 区块中原女仆和新召唤女仆各保留一份。
 
 ## 39. 旧版外观条件与女仆护甲
 
@@ -592,3 +595,15 @@ Backhand 1.8.18；独立服务端使用现有 Java 8 开发启动配置且不安
   日志 `_work/board-smoke/achievements.log` 含 `BOARD_SMOKE_PASS ALL CHECKS`。
 - 女仆在野餐垫消耗一份食物后，主人获得野餐成就。
   日志 `_work/molang-model-smoke/run-picnic-achievement.log` 含 `MAID_PICNIC_FAVORABILITY_PASS`。
+
+## 41. 官方 GTNH 2.9.0 完整客户端
+
+- 从官方 `GT_New_Horizons_2.9.0.mrpack` 核对全部 241 个模组 JAR 的 SHA-256，文件与归档
+  逐一一致，包含 Opis。附加签名提交 `41f620f` 构建的发布 JAR，共 242 个 JAR。
+- 使用 Java 25、lwjgl3ify 3.0.42 和 Mesa llvmpipe。预先缓存整合包库文件并使用
+  `-Djava.awt.headless=true`。Forge 加载 323 个 mod 容器并到达主菜单。
+- 集成服务端加载新世界，`/tlm spawn` 生成的女仆同步到客户端。模型浏览器渲染并缓存五张
+  缩略图，客户端保存并正常退出。日志
+  `_work/full-pack-smoke/alignment-final-242-headless.stdout.log` 含三个不同的
+  `TLM_FULL_PACK_PASS` 标记，缩略图标记重复输出一次。
+- 本轮覆盖本模组整包启动和玩法入口。Opis 的 Swing 工具窗及硬件 OpenGL 性能未测量。

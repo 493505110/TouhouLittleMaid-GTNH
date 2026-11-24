@@ -16,13 +16,13 @@ DataWatcher 同步，NBT 保存主人/坐姿/任务/背包。路线与验收标�
 
 | 里程碑 | 内容 | 状态 |
 |---|---|---|
-| P0 | 构建链、依赖、主类、文档、CI | 完成（GTNH 完整包加载待验） |
+| P0 | 构建链、依赖、主类、文档、CI | 已通过官方 GTNH 2.9.0 客户端和独立服务端加载 |
 | P1 | 垂直切片：女仆实体 + Gecko 渲染 + 主 GUI + 跟随/坐下 | 精简实例已通过基础玩法和双客户端回归 |
-| P2 | 物品、方块、祭坛、背包、墓碑 | 43 条内置祭坛配方，可用 CraftTweaker 增删或替换。整包内容待验收 |
+| P2 | 物品、方块、祭坛、背包、墓碑 | 43 条内置祭坛配方，可用 CraftTweaker 增删或替换。官方独立服务端验证脚本注册 |
 | P3 | AI、日程与工作模式 | 18 个可选模式，含耕作、战斗、钓鱼等。支持地面、骑乘、逃险和自愈日程 |
 | P4 | GUI 与网络同步 | 女仆配置、模型和语音选择、Cloth Config 全局设置。精简双客户端验证重连和跨维度 |
 | P5 | 模型包、皮肤、音效包 | 支持 Gecko 和旧版女仆模型、内置坐垫动画、上游模型目录下载及两套内置语音 |
-| P6 | 兼容层、性能、多人、回归 | 接入 NEI、CraftTweaker、Backhand、Waila 和 BaublesExpanded。官方 2.9.0 独立服务端通过，完整客户端待验收 |
+| P6 | 兼容层、性能、多人、回归 | 接入 NEI、CraftTweaker、Backhand、Waila 和 BaublesExpanded。官方 2.9.0 客户端和独立服务端已通过定向回归 |
 
 已验证的场景和测试范围见 [docs/TESTING.md](docs/TESTING.md)，1.7.10 API 差异记录在
 [docs/PORTING_TODO.md](docs/PORTING_TODO.md)。安装范围和本轮改动见 [发布说明](docs/RELEASE_NOTES.md)。
