@@ -521,8 +521,8 @@ Backhand 1.8.18；独立服务端使用现有 Java 8 开发启动配置且不安
 - 弹幕共享记忆后的 Brain 全流程复测通过，日志 `_work/brain-smoke/run-danmaku-memory-alignment.log`
   含远程目标感知、活动切换、工作餐、水下脱险、主人救援和区块卸载通过标记，且无
   `MAID_BRAIN_SMOKE_FAIL`。
-- 呼吸导航协调复测覆盖日常环境 AI 在 `GOING_TO_BREATH` 记忆存在时让出导航；低氧上浮、
-  水下呼吸药水、干地主人救援及区块卸载回归均通过。日志
+- 呼吸导航协调复测验证 IDLE/WORK 环境 AI 在 `GOING_TO_BREATH` 记忆存在时让出导航，
+  REST 环境行为仍可运行；低氧上浮、水下呼吸药水、干地主人救援及区块卸载回归均通过。日志
   `_work/brain-smoke/run-breath-ambient-coordination.log` 含完整 Brain 通过标记，
   且无 `MAID_BRAIN_SMOKE_FAIL`。
 
