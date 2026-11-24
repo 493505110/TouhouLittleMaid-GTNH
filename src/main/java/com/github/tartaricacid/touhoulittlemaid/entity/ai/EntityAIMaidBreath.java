@@ -10,6 +10,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.potion.Potion;
 import net.minecraft.util.Vec3;
 
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidBrain;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.navigation.MaidSwimPathFinder;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
@@ -45,6 +46,8 @@ public final class EntityAIMaidBreath extends EntityAIBase {
 
     @Override
     public void startExecuting() {
+        maid.getBrain()
+            .eraseMemory(MaidBrain.GOING_TO_BREATH);
         maid.getNavigator()
             .clearPathEntity();
         recheckTicks = 0;
@@ -69,7 +72,16 @@ public final class EntityAIMaidBreath extends EntityAIBase {
             recheckTicks = REPATH_TICKS;
             if (!route.isEmpty() && tryRescueToOwner()) {
                 route.clear();
+                maid.getBrain()
+                    .eraseMemory(MaidBrain.GOING_TO_BREATH);
                 return;
+            }
+            if (route.isEmpty()) {
+                maid.getBrain()
+                    .eraseMemory(MaidBrain.GOING_TO_BREATH);
+            } else {
+                maid.getBrain()
+                    .setMemory(MaidBrain.GOING_TO_BREATH, Boolean.TRUE);
             }
         }
         while (!route.isEmpty()) {
@@ -93,6 +105,8 @@ public final class EntityAIMaidBreath extends EntityAIBase {
     public void resetTask() {
         itemUse.reset();
         route.clear();
+        maid.getBrain()
+            .eraseMemory(MaidBrain.GOING_TO_BREATH);
     }
 
     private boolean isAtRisk() {

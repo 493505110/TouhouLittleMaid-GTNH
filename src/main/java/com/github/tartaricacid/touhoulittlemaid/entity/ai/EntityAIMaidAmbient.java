@@ -112,6 +112,11 @@ public final class EntityAIMaidAmbient extends EntityAIBase {
         if (maid.isBegging() || maid.isSleeping() || maid.ridingEntity instanceof EntitySit) {
             return false;
         }
+        if (maid.getBrain()
+            .getMemory(MaidBrain.GOING_TO_BREATH)
+            .orElse(false)) {
+            return false;
+        }
         MaidActivity activity = maid.getBrain()
             .getActivity();
         if (mounted) {

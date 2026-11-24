@@ -31,6 +31,7 @@ public final class MaidBrain {
 
     public static final MemoryKey<List<EntityLivingBase>> NEARBY_LIVING = new MemoryKey<>();
     public static final MemoryKey<EntityCreeper> NEAREST_HOSTILE = new MemoryKey<>();
+    public static final MemoryKey<Boolean> GOING_TO_BREATH = new MemoryKey<>();
 
     /** Matches upstream {@code MaidRunAwayTask} panic window. */
     private static final int PANIC_TICKS = 100;
