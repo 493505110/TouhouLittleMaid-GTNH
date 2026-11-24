@@ -205,7 +205,8 @@ public class EntityAIMaidHome extends EntityAIBase {
             return false;
         }
         if (tile instanceof TileEntityPicnicMat mat) {
-            return activity == MaidActivity.IDLE && mat.isCenter()
+            return activity == MaidActivity.IDLE && maid.canTakePicnicMeal()
+                && mat.isCenter()
                 && foodSlot(mat, TileEntityPicnicMat.FIRST_FOOD_SLOT) >= 0
                 && mat.findFreeSeat() != null;
         }
@@ -365,6 +366,9 @@ public class EntityAIMaidHome extends EntityAIBase {
         if (meal != null && meal.getItem() instanceof ItemFood food) {
             maid.heal(food.func_150905_g(meal));
             maid.recordHomeMeal();
+            if (inventory instanceof TileEntityPicnicMat) {
+                maid.recordPicnicMeal(meal, food);
+            }
             maid.worldObj.playSoundAtEntity(maid, "random.eat", 0.6F, 1.0F);
             ItemStack remainder = meal.getItem()
                 .getContainerItem(meal);

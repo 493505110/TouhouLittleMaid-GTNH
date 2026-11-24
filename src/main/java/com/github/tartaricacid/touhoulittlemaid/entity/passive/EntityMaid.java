@@ -414,10 +414,28 @@ public class EntityMaid extends EntityTameable {
     }
 
     private static final int WORK_MEAL_COOLDOWN = 3 * 60 * 20;
+    private static final int PICNIC_MEAL_COOLDOWN = 60 * 20;
+    private static final int PICNIC_NUTRITION_PER_POINT = 15;
 
     public boolean canTakeWorkMeal() {
         NBTTagCompound cooldowns = getEntityData().getCompoundTag("MaidJoyCooldowns");
         return isFavorabilityReady(cooldowns, "WorkMeal", worldObj.getTotalWorldTime(), WORK_MEAL_COOLDOWN);
+    }
+
+    public boolean canTakePicnicMeal() {
+        NBTTagCompound cooldowns = getEntityData().getCompoundTag("MaidJoyCooldowns");
+        return isFavorabilityReady(cooldowns, "HomeMeal", worldObj.getTotalWorldTime(), PICNIC_MEAL_COOLDOWN);
+    }
+
+    // PORT: upstream DefaultMaidHomeMeal. One point per 15 food/saturation with a random remainder.
+    public void recordPicnicMeal(ItemStack meal, ItemFood food) {
+        int nutrition = food.func_150905_g(meal);
+        float total = nutrition + nutrition * food.func_150906_h(meal) * 2.0F;
+        int points = Math.round(total) / PICNIC_NUTRITION_PER_POINT;
+        if (getRNG().nextInt(PICNIC_NUTRITION_PER_POINT) < total - points * PICNIC_NUTRITION_PER_POINT) {
+            points++;
+        }
+        applyTimedFavorability("HomeMeal", points, PICNIC_MEAL_COOLDOWN);
     }
 
     private void applyTimedFavorability(String type, int points, int cooldownTicks) {

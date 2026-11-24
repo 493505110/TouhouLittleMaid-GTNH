@@ -5,6 +5,7 @@ import java.util.Set;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.entity.RenderItem;
+import net.minecraft.client.renderer.entity.RenderManager;
 import net.minecraft.client.renderer.tileentity.TileEntitySpecialRenderer;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.item.ItemStack;
@@ -127,13 +128,13 @@ public class TileEntityPicnicMatRenderer extends TileEntitySpecialRenderer {
         }
         ItemStack single = stack.copy();
         single.stackSize = 1;
-        if (this.dummy == null) {
+        if (this.dummy == null || this.dummy.worldObj != Minecraft.getMinecraft().theWorld) {
             this.dummy = new EntityItem(Minecraft.getMinecraft().theWorld, 0.0D, 0.0D, 0.0D, single);
         }
         this.dummy.setEntityItemStack(single);
         this.dummy.hoverStart = variant * 0.7F;
         this.dummy.age = variant * 9;
-        RenderItem.getInstance()
+        RenderManager.instance.getEntityRenderObject(this.dummy)
             .doRender(this.dummy, 0.0D, 0.0D, 0.0D, 0.0F, 0.0F);
     }
 }
