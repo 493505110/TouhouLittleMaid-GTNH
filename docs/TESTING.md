@@ -488,3 +488,6 @@ Backhand 1.8.18；独立服务端使用现有 Java 8 开发启动配置且不安
 - 运行命令为 `gradlew.bat -I _work/brain-smoke/init.gradle runClient --offline`，
   日志位于 `_work/brain-smoke/run-verified-2.log`。骑乘与工作时段零食柜的复测日志位于
   `_work/brain-smoke/run-ride-cake.log`。
+- 水下脱险复测将女仆放在有顶板、隔墙和偏移出口的水池内。确认她沿拐角绕墙、
+  从东侧出口抵达空气，恢复氧气且生命值无损。日志 `_work/brain-smoke/run-swim-route.log`
+  含 `MAID_BRAIN_SWIM_ROUTE_PASS` 和原有 Brain/呼吸回归标记。

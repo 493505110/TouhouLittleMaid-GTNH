@@ -1,14 +1,16 @@
 package com.github.tartaricacid.touhoulittlemaid.entity.ai;
 
+import java.util.ArrayDeque;
+import java.util.Deque;
+
 import net.minecraft.block.material.Material;
 import net.minecraft.entity.ai.EntityAIBase;
 import net.minecraft.item.ItemPotion;
 import net.minecraft.item.ItemStack;
 import net.minecraft.potion.Potion;
-import net.minecraft.util.MathHelper;
 import net.minecraft.util.Vec3;
-import net.minecraft.world.World;
 
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.navigation.MaidSwimPathFinder;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 
@@ -16,14 +18,14 @@ import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 public final class EntityAIMaidBreath extends EntityAIBase {
 
     private static final int LOW_AIR = 100;
-    private static final int COLUMN_HEIGHT = 16;
-    private static final int COLUMN_RANGE = 2;
+    private static final int REPATH_TICKS = 16;
+    private static final double SWIM_SPEED = 0.20D;
 
     private final EntityMaid maid;
     private final MaidItemUse itemUse;
     private int potionSlot;
     private int recheckTicks;
-    private Vec3 surfaceColumn;
+    private Deque<Vec3> route = new ArrayDeque<>();
 
     public EntityAIMaidBreath(EntityMaid maid) {
         this.maid = maid;
@@ -63,19 +65,24 @@ public final class EntityAIMaidBreath extends EntityAIBase {
             return;
         }
         if (--recheckTicks <= 0) {
-            surfaceColumn = findSurfaceColumn();
-            recheckTicks = 10;
+            route = new MaidSwimPathFinder(maid).findAir();
+            recheckTicks = REPATH_TICKS;
         }
-        if (surfaceColumn != null) {
-            double dx = surfaceColumn.xCoord - maid.posX;
-            double dz = surfaceColumn.zCoord - maid.posZ;
-            double distance = Math.sqrt(dx * dx + dz * dz);
-            if (distance > 0.3D) {
-                maid.motionX = dx * 0.16D / distance;
-                maid.motionZ = dz * 0.16D / distance;
-                maid.motionY = Math.max(0, maid.motionY);
+        while (!route.isEmpty()) {
+            Vec3 next = route.getFirst();
+            double dx = next.xCoord - maid.posX;
+            double dy = next.yCoord - maid.boundingBox.minY;
+            double dz = next.zCoord - maid.posZ;
+            double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
+            if (distance > 0.06D) {
+                double scale = Math.min(1.0D, SWIM_SPEED / distance);
+                maid.motionX = dx * scale;
+                maid.motionY = dy * scale;
+                maid.motionZ = dz * scale;
                 return;
             }
+            route.removeFirst();
+            recheckTicks = REPATH_TICKS;
         }
         maid.motionY = Math.max(0.18D, maid.motionY);
     }
@@ -83,7 +90,7 @@ public final class EntityAIMaidBreath extends EntityAIBase {
     @Override
     public void resetTask() {
         itemUse.reset();
-        surfaceColumn = null;
+        route.clear();
     }
 
     private boolean isAtRisk() {
@@ -107,39 +114,4 @@ public final class EntityAIMaidBreath extends EntityAIBase {
             .anyMatch(effect -> effect.getPotionID() == Potion.waterBreathing.id);
     }
 
-    private Vec3 findSurfaceColumn() {
-        World world = maid.worldObj;
-        int centerX = MathHelper.floor_double(maid.posX);
-        int centerY = MathHelper.floor_double(maid.posY + maid.getEyeHeight());
-        int centerZ = MathHelper.floor_double(maid.posZ);
-        double closest = Double.MAX_VALUE;
-        Vec3 best = null;
-        for (int x = centerX - COLUMN_RANGE; x <= centerX + COLUMN_RANGE; x++) {
-            for (int z = centerZ - COLUMN_RANGE; z <= centerZ + COLUMN_RANGE; z++) {
-                double dx = x + 0.5D - maid.posX;
-                double dz = z + 0.5D - maid.posZ;
-                double distance = dx * dx + dz * dz;
-                if (distance < closest && hasSurface(world, x, centerY, z)
-                    && world.getCollidingBoundingBoxes(maid, maid.boundingBox.addCoord(dx, 0, dz))
-                        .isEmpty()) {
-                    closest = distance;
-                    best = Vec3.createVectorHelper(x + 0.5D, centerY, z + 0.5D);
-                }
-            }
-        }
-        return best;
-    }
-
-    private static boolean hasSurface(World world, int x, int baseY, int z) {
-        if (!world.blockExists(x, baseY, z)) {
-            return false;
-        }
-        for (int y = baseY; y <= baseY + COLUMN_HEIGHT && y < world.getActualHeight(); y++) {
-            if (world.getBlock(x, y, z)
-                .getMaterial() != Material.water) {
-                return world.isAirBlock(x, y, z);
-            }
-        }
-        return false;
-    }
 }
