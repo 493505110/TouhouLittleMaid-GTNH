@@ -1,5 +1,6 @@
 package com.github.tartaricacid.touhoulittlemaid.entity.passive;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.function.Predicate;
 
@@ -11,6 +12,7 @@ import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.ai.EntityAIBase;
 import net.minecraft.entity.ai.EntityAISwimming;
+import net.minecraft.entity.ai.attributes.AttributeModifier;
 import net.minecraft.entity.effect.EntityLightningBolt;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.item.EntityXPOrb;
@@ -1428,8 +1430,30 @@ public class EntityMaid extends EntityTameable {
         // PORT: EntityMob does this for mobs; the maid is not a mob, so the
         // arm swing (and therefore the swing animation state) needs it here.
         swingItem();
-        float damage = (float) getEntityAttribute(SharedMonsterAttributes.attackDamage).getAttributeValue();
+        float damage = (float) getMeleeAttackDamage();
         return target.attackEntityFrom(DamageSource.causeMobDamage(this), damage);
+    }
+
+    private double getMeleeAttackDamage() {
+        double baseDamage = getEntityAttribute(SharedMonsterAttributes.attackDamage).getAttributeValue();
+        ItemStack held = getHeldItem();
+        if (held == null) {
+            return baseDamage;
+        }
+        Collection<AttributeModifier> modifiers = held.getAttributeModifiers()
+            .get(SharedMonsterAttributes.attackDamage.getAttributeUnlocalizedName());
+        double additive = 0.0D;
+        double addToBase = 0.0D;
+        double multiplyTotal = 1.0D;
+        for (AttributeModifier modifier : modifiers) {
+            switch (modifier.getOperation()) {
+                case 0 -> additive += modifier.getAmount();
+                case 1 -> addToBase += modifier.getAmount();
+                case 2 -> multiplyTotal *= 1.0D + modifier.getAmount();
+                default -> throw new IllegalArgumentException("Unknown attack modifier operation");
+            }
+        }
+        return (baseDamage + additive + baseDamage * addToBase) * multiplyTotal;
     }
 
     public String getTaskId() {
