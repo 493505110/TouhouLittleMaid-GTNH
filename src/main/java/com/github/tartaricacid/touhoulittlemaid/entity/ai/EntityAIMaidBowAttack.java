@@ -12,6 +12,7 @@ import net.minecraft.item.ItemBow;
 import net.minecraft.item.ItemStack;
 
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidBrain;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 
@@ -58,9 +59,9 @@ public class EntityAIMaidBowAttack extends EntityAIBase {
         if (!maid.isTamed() || !hasBow(maid) || findArrowSlot(maid) < 0) {
             return false;
         }
-        List<EntityLivingBase> mobs = maid.worldObj.getEntitiesWithinAABB(
-            EntityLivingBase.class,
-            maid.boundingBox.expand(GeneralConfig.bowRange, GeneralConfig.bowRange, GeneralConfig.bowRange));
+        List<EntityLivingBase> mobs = maid.getBrain()
+            .getMemory(MaidBrain.NEARBY_LIVING)
+            .orElse(List.of());
         target = null;
         double distance = GeneralConfig.bowRange * GeneralConfig.bowRange;
         for (EntityLivingBase candidate : mobs) {

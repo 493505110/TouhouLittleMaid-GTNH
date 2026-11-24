@@ -1,10 +1,13 @@
 package com.github.tartaricacid.touhoulittlemaid.entity.ai;
 
+import java.util.List;
+
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.ai.EntityAIBase;
 import net.minecraft.item.ItemStack;
 
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidBrain;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.projectile.EntityDanmaku;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemGohei;
@@ -32,9 +35,10 @@ public class EntityAIMaidDanmaku extends EntityAIBase {
         int range = GeneralConfig.maidDanmakuRange;
         double bestDistance = range * range;
         target = null;
-        for (Object entry : maid.worldObj
-            .getEntitiesWithinAABB(EntityLivingBase.class, maid.boundingBox.expand(range, range, range))) {
-            EntityLivingBase entity = (EntityLivingBase) entry;
+        List<EntityLivingBase> nearby = maid.getBrain()
+            .getMemory(MaidBrain.NEARBY_LIVING)
+            .orElse(List.of());
+        for (EntityLivingBase entity : nearby) {
             double distance = maid.getDistanceSqToEntity(entity);
             if (distance < bestDistance && validTarget(entity)
                 && maid.getEntitySenses()
