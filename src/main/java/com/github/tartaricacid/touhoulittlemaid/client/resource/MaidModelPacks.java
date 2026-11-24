@@ -401,6 +401,10 @@ public final class MaidModelPacks {
         if (builtin != null) {
             return builtin;
         }
+        LegacyAnimation task = LegacyMaidAnimation.taskAction(id);
+        if (task != null) {
+            return task;
+        }
         if (id.getResourcePath()
             .contains("..")
             || id.getResourcePath()

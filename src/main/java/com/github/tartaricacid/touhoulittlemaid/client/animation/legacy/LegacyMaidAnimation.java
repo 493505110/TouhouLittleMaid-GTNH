@@ -68,6 +68,38 @@ public enum LegacyMaidAnimation implements LegacyAnimation {
         };
     }
 
+    // PORT: upstream MaidTaskAnimation. Task IDs are resource names, while bone names use camel case.
+    public static LegacyAnimation taskAction(ResourceLocation id) {
+        String prefix = "animation/maid/default/task/";
+        String path = id.getResourcePath();
+        if (!TouhouLittleMaid.MOD_ID.equals(id.getResourceDomain()) || !path.startsWith(prefix)
+            || !path.endsWith(".js")) {
+            return null;
+        }
+        String name = path.substring(prefix.length(), path.length() - 3);
+        String bonePrefix = switch (name) {
+            case "danmaku_attack" -> "danmakuAttack";
+            case "feed_animal" -> "feedAnimal";
+            case "sugar_cane" -> "sugarCane";
+            case "ranged_attack" -> "rangedAttack";
+            case "attack", "farm", "idle", "milk", "shears", "cocoa", "extinguishing", "feed", "grass", "melon", "snow", "torch" -> name;
+            default -> null;
+        };
+        if (bonePrefix == null) {
+            return null;
+        }
+        String task = "feed".equals(name) ? "feed_owner" : name;
+        String show = bonePrefix + "Show";
+        String hidden = bonePrefix + "Hidden";
+        return (maid, model, age) -> {
+            String taskId = maid.getTaskId();
+            int pathStart = taskId.indexOf(':') + 1;
+            boolean selected = taskId.length() - pathStart == task.length() && taskId.startsWith(task, pathStart);
+            setHidden(model, show, !selected);
+            setHidden(model, hidden, selected);
+        };
+    }
+
     @Override
     public void apply(EntityMaid maid, AnimatedGeoModel model, float age) {
         switch (this) {
