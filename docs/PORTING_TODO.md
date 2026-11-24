@@ -302,8 +302,15 @@
 - [x] P3 拾取传感器：每 30 tick 按活动范围、视线和拾取设置更新候选；沿用 1.7.10
       寻路检查终点能否进入拾取距离，再追踪物品、箭、经验球或灵力点。冒烟验证跳过
       可见但走不到的物品，拾取更远的可达物品，以及原有拾取事件和类型过滤。
-- [ ] Brain 兼容差异：其余上游 MemoryModule 专用状态由 1.7.10 AI 和导航持有。
-      1.7.10 没有鹦鹉和原版多乘客载具，张望支持玩家、女仆、狼和猫，扫帚使用专用副座。
+- [ ] Brain 兼容差异：上游 `NEAREST_LIVING_ENTITIES` / `NEAREST_VISIBLE_LIVING_ENTITIES` 在移植中由
+      `MaidBrain.NEARBY_LIVING` 和 `EntitySenses` 判定，`NEAREST_HOSTILE` 保留为类型化运行时记忆；
+      `PATH` / `WALK_TARGET` / `CANT_REACH_WALK_TARGET_SINCE` 由 `MaidNavigate` 与目标 AI 的
+      `PathEntity`、重试计数持有，`DOORS_TO_CLOSE` 由导航记录已打开门，`LOOK_TARGET` 使用
+      `EntityLookHelper`；受伤由 `lastDamageSource` / `panicSource` 保存，攻击目标和冷却由战斗 AI
+      与原版攻击目标字段持有，`TARGET_POS` 由耕作、火把等任务的坐标字段持有，蛋糕动作由
+      `EntityAIMaidHome` 冷却和蛋糕 metadata 表示。扩展传感器和自定义记忆由 `MaidBrainSetupEvent`
+      提供。剩余功能差异：上游可注视鹦鹉，但 1.7.10 没有原版鹦鹉实体；上游可跟随通用多乘客载具，
+      1.7.10 `Entity` 仅维护一个乘客。当前张望目标为玩家、女仆、狼和猫，扫帚仍使用专用 `EntitySit` 副座。
 - [x] P3 区块卸载前防掉队：最后一名玩家停止追踪区块后，服务端在原区块
       卸载前把可跟随的女仆移到同维度在线主人身边，并更新同一实体的区块归属。
       只使用已加载且仍被追踪的目的区块。覆盖玩家追踪触发的卸载，
