@@ -16,9 +16,13 @@ import com.mojang.blaze3d.vertex.PoseStack;
 public enum LegacyMaidPose implements LegacyAnimation {
 
     HEAD,
+    HEAD_EXTRA,
     HEAD_MUSIC,
     LEGS,
+    LEGS_EXTRA,
+    LEGS_VERTICAL,
     ARMS,
+    ARMS_EXTRA,
     ARM_SWING,
     ARM_VERTICAL,
     SIT,
@@ -34,10 +38,14 @@ public enum LegacyMaidPose implements LegacyAnimation {
         }
         return switch (id.getResourcePath()) {
             case "animation/maid/default/head/default.js" -> HEAD;
+            case "animation/maid/default/head/extra.js" -> HEAD_EXTRA;
             // The portable audio predicate always returns false in upstream 1.20.
             case "animation/maid/default/head/music_shake.js" -> HEAD_MUSIC;
             case "animation/maid/default/leg/default.js" -> LEGS;
+            case "animation/maid/default/leg/extra.js" -> LEGS_EXTRA;
+            case "animation/maid/default/leg/vertical.js" -> LEGS_VERTICAL;
             case "animation/maid/default/arm/default.js" -> ARMS;
+            case "animation/maid/default/arm/extra.js" -> ARMS_EXTRA;
             case "animation/maid/default/arm/swing.js" -> ARM_SWING;
             case "animation/maid/default/arm/vertical.js" -> ARM_VERTICAL;
             case "animation/maid/default/sit/default.js" -> SIT;
@@ -55,7 +63,7 @@ public enum LegacyMaidPose implements LegacyAnimation {
     public void apply(EntityMaid maid, AnimatedGeoModel model, float age, float partialTicks, PoseStack transform) {
         float limb = (float) Math.cos(maid.limbSwing * 0.67D) * maid.limbSwingAmount;
         switch (this) {
-            case HEAD -> look(maid, model, partialTicks);
+            case HEAD, HEAD_EXTRA -> look(maid, model, partialTicks, this == HEAD_EXTRA);
             case HEAD_MUSIC -> {}
             case LEGS -> {
                 boolean farming = "touhou_little_maid:farm".equals(maid.getTaskId()) && maid.swingProgressInt > 0;
@@ -73,12 +81,29 @@ public enum LegacyMaidPose implements LegacyAnimation {
                         .get("RightLeg"),
                     bend + limb * 0.3F);
             }
-            case ARMS -> {
-                float sway = (float) Math.cos(age * 0.05D) * 0.05F;
-                float swing = maid.getSwingProgress(partialTicks);
-                poseArm(maid, model.leftArm(), MaidInventory.OFF_HAND, limb * 0.7F, sway, swing);
-                poseArm(maid, model.rightArm(), MaidInventory.MAIN_HAND, -limb * 0.7F, -sway, swing);
+            case LEGS_EXTRA -> {
+                poseExtraLeg(
+                    model.bones()
+                        .get("legLeftExtraA"),
+                    -limb * 0.3F);
+                poseExtraLeg(
+                    model.bones()
+                        .get("legRightExtraA"),
+                    limb * 0.3F);
             }
+            case LEGS_VERTICAL -> {
+                mirrorBone(
+                    model.bones()
+                        .get("legLeftVertical"),
+                    model.bones()
+                        .get("LeftLeg"));
+                mirrorBone(
+                    model.bones()
+                        .get("legRightVertical"),
+                    model.bones()
+                        .get("RightLeg"));
+            }
+            case ARMS, ARMS_EXTRA -> poseArms(maid, model, limb, age, partialTicks, this == ARMS_EXTRA);
             case ARM_SWING -> {
                 if (maid.isSwingInProgress && maid.getHeldItem() != null) {
                     rotateXY(model.leftArm(), 1.396F, -0.785F);
@@ -86,11 +111,11 @@ public enum LegacyMaidPose implements LegacyAnimation {
                 }
             }
             case ARM_VERTICAL -> {
-                mirrorArm(
+                mirrorBone(
                     model.bones()
                         .get("armLeftVertical"),
                     model.leftArm());
-                mirrorArm(
+                mirrorBone(
                     model.bones()
                         .get("armRightVertical"),
                     model.rightArm());
@@ -99,12 +124,25 @@ public enum LegacyMaidPose implements LegacyAnimation {
         }
     }
 
-    private static void look(EntityMaid maid, AnimatedGeoModel model, float partialTicks) {
+    private static void look(EntityMaid maid, AnimatedGeoModel model, float partialTicks, boolean extra) {
         float body = interpolate(maid.prevRotationYaw, maid.rotationYaw, partialTicks);
         float head = interpolate(maid.prevRotationYawHead, maid.rotationYawHead, partialTicks);
-        float pitch = maid.isSleeping() ? 15.0F : interpolate(maid.prevRotationPitch, maid.rotationPitch, partialTicks);
+        float pitch = !extra && maid.isSleeping() ? 15.0F
+            : interpolate(maid.prevRotationPitch, maid.rotationPitch, partialTicks);
         float yaw = MathHelper.clamp_float(MathHelper.wrapAngleTo180_float(head - body), -85.0F, 85.0F);
-        rotateXY(model.head(), (float) Math.toRadians(-pitch), (float) Math.toRadians(-yaw));
+        float pitchRadians = (float) Math.toRadians(-pitch);
+        float yawRadians = (float) Math.toRadians(-yaw);
+        if (extra) {
+            for (char suffix = 'A'; suffix <= 'C'; suffix++) {
+                rotateXY(
+                    model.bones()
+                        .get("headExtra" + suffix),
+                    pitchRadians,
+                    yawRadians);
+            }
+            return;
+        }
+        rotateXY(model.head(), pitchRadians, yawRadians);
         if (model.hat() != null) {
             model.hat()
                 .setHidden(maid.isSleeping());
@@ -123,12 +161,33 @@ public enum LegacyMaidPose implements LegacyAnimation {
         }
     }
 
-    private static void poseArm(EntityMaid maid, AnimatedGeoBone bone, int hand, float pitch, float roll, float swing) {
+    private static void poseExtraLeg(AnimatedGeoBone bone, float pitch) {
+        if (bone != null) {
+            rotateXY(bone, pitch, 0.0F);
+            bone.setRotationZ(0.0F);
+        }
+    }
+
+    private static void poseArms(EntityMaid maid, AnimatedGeoModel model, float limb, float age, float partialTicks,
+        boolean extra) {
+        float sway = (float) Math.cos(age * 0.05D) * 0.05F;
+        float swing = maid.getSwingProgress(partialTicks);
+        AnimatedGeoBone left = extra ? model.bones()
+            .get("armLeftExtraA") : model.leftArm();
+        AnimatedGeoBone right = extra ? model.bones()
+            .get("armRightExtraA") : model.rightArm();
+        float roll = extra ? sway - 0.4F : sway;
+        poseArm(maid, left, MaidInventory.OFF_HAND, limb * 0.7F, roll, swing, extra);
+        poseArm(maid, right, MaidInventory.MAIN_HAND, -limb * 0.7F, -roll, swing, extra);
+    }
+
+    private static void poseArm(EntityMaid maid, AnimatedGeoBone bone, int hand, float pitch, float roll, float swing,
+        boolean extra) {
         if (bone == null) {
             return;
         }
         var rest = bone.getInitialSnapshot();
-        float yaw = rest.rotationValueY;
+        float yaw = extra ? 0.0F : rest.rotationValueY;
         if (swing > 0.0F && maid.getSwingingHand() == hand) {
             double swingAngle = (1.0D - Math.pow(1.0D - swing, 4.0D)) * Math.PI;
             pitch += (float) (Math.sin(swingAngle) * 1.2D - Math.sin(swing * Math.PI) * 0.525D);
@@ -136,10 +195,10 @@ public enum LegacyMaidPose implements LegacyAnimation {
         }
         if (maid.isUsingItem() && maid.getUsedItemHand() == hand) {
             pitch = rest.rotationValueX + (float) Math.toRadians(80.0D);
-            yaw += (float) Math.toRadians(hand == MaidInventory.OFF_HAND ? -25.0D : 20.0D);
+            yaw = rest.rotationValueY + (float) Math.toRadians(hand == MaidInventory.OFF_HAND ? -25.0D : 20.0D);
         }
         rotateXY(bone, pitch, yaw);
-        bone.setRotationZ(rest.rotationValueZ + roll);
+        bone.setRotationZ(extra ? roll : rest.rotationValueZ + roll);
     }
 
     private static void sit(EntityMaid maid, AnimatedGeoModel model, PoseStack transform, boolean poseLegs) {
@@ -169,9 +228,9 @@ public enum LegacyMaidPose implements LegacyAnimation {
         }
     }
 
-    private static void mirrorArm(AnimatedGeoBone mirror, AnimatedGeoBone arm) {
-        if (mirror != null && arm != null) {
-            rotateXZ(mirror, -arm.getRotationX(), -arm.getRotationZ());
+    private static void mirrorBone(AnimatedGeoBone mirror, AnimatedGeoBone source) {
+        if (mirror != null && source != null) {
+            rotateXZ(mirror, -source.getRotationX(), -source.getRotationZ());
         }
     }
 

@@ -145,5 +145,8 @@ accompany the binary and source jars under `META-INF/licenses/`.
 - Jankson 1.2.3 (MIT, Falkreon), toml4j 0.7.2 (MIT, Moandji Ezana), and
   SnakeYAML 2.6 (Apache-2.0) are relocated in the mod jar. Their license
   texts are bundled in `META-INF/licenses/`.
+- [lunar-java 1.7.7](https://github.com/6tail/lunar-java/tree/v1.7.7)
+  (MIT, copyright (c) 2018 6tail) is relocated in the mod jar for lunar festival
+  animations. Its license is bundled as `META-INF/licenses/lunar-java-MIT.txt`.
 - The animation code in `client/animation`, `client/model/geo` and
   `client/resource` is a downgrade of upstream Touhou Little Maid (MIT).

@@ -46,6 +46,8 @@ dependencies {
 
     // Legacy model packs use JavaScript animations on runtimes without Nashorn.
     shadowImplementation("org.mozilla:rhino:1.9.2")
+    // The 1.7.10 ICU subset omits lunar-calendar locale resources.
+    shadowImplementation("cn.6tail:lunar:1.7.7")
 
     // Cloth Config v11 AutoConfig serializers are bundled and relocated with the port.
     shadowImplementation("blue.endless:jankson:1.2.3")

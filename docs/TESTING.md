@@ -525,7 +525,7 @@ Backhand 1.8.18；独立服务端使用现有 Java 8 开发启动配置且不安
   未观察到进入世界的验收标记。日志 `_work/full-pack-smoke/upstream-alignment-retry.stdout.log`。
 - 恢复 Opis 后以 242 个 JAR 启动，运行环境无法提供 AWT 屏幕设备，启动失败。
   日志 `_work/full-pack-smoke/upstream-alignment-242.stderr.log` 含 `java.awt.AWTError: no screen devices`。
-  完整包客户端和独立服务端验收仍待完成。
+  完整客户端验收仍待完成。官方独立服务端的后续验收见第 38 节。
 
 ## 34. CraftTweaker 祭坛配方
 
@@ -563,3 +563,23 @@ Backhand 1.8.18；独立服务端使用现有 Java 8 开发启动配置且不安
   骨骼朝向、招财猫摆动及秒针。另用测试骨骼验证空座与有乘客时的显隐、相对偏航及俯仰插值。
 - 日志 `_work/molang-model-smoke/run-chair-actions.log` 含 `LEGACY_CHAIR_ANIMATIONS_PASS`。
   234 个女仆模型 ID、骑乘、零食柜和野餐继续通过。
+
+## 38. 官方 GTNH 2.9.0 独立服务端包
+
+- 使用官方下载站的 `GT_New_Horizons_2.9.0_Server_Java_17-26.zip`。
+  保留包内 216 个 JAR，附加本分支发布形态的 JAR。使用 Java 25 和包内 `java9args.txt`，
+  通过本机回环启动并生成默认 RWG 世界。
+- 服务端到达 `Done`。从控制台召唤一名女仆、执行保存并正常关闭。
+  从原版 Anvil 区块读到预期的女仆实体 ID 和自定义名称。
+- 完整包中的 CraftTweaker 3.4.8 应用 `tlm_smoke:gold_wool`。
+  `_work/full-pack-smoke/official-server-driver.log` 含
+  `TLM_GT_NH_OFFICIAL_SERVER_PASS`，完整引擎日志为
+  `_work/full-pack-smoke/official-server.stdout.log`。
+
+## 39. 旧版外观条件与女仆护甲
+
+- Java 25 精简客户端验证额外骨骼姿势、反向眨眼、头发、讨食耳朵、生命刻度、
+  背包显隐、护甲值与雨天变体、阳历和农历节日。
+- 集成服以仙人掌伤害验证整套钻石护甲减伤 80%，只扣所穿装备耐久，护甲损坏后清空对应槽。
+  日志 `_work/molang-model-smoke/run-legacy-appearance-final.log` 含
+  `LEGACY_APPEARANCE_PASS` 和 `MAID_WORN_ARMOR_PASS`。同一轮回归全部 234 个女仆模型 ID。

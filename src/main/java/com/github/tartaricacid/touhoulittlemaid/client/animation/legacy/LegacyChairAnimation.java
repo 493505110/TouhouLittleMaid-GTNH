@@ -19,6 +19,10 @@ public interface LegacyChairAnimation {
         if (common != null) {
             return (chair, model, partialTicks) -> common.applyTo(chair, model, chair.ticksExisted + partialTicks);
         }
+        LegacyFestivalAnimation festival = LegacyFestivalAnimation.fromResource(id);
+        if (festival != null) {
+            return (chair, model, partialTicks) -> festival.applyTo(model);
+        }
         if (!TouhouLittleMaid.MOD_ID.equals(id.getResourceDomain())) {
             return null;
         }

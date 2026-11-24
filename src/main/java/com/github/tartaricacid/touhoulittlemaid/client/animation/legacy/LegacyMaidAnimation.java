@@ -1,6 +1,8 @@
 package com.github.tartaricacid.touhoulittlemaid.client.animation.legacy;
 
+import static com.github.tartaricacid.touhoulittlemaid.client.animation.legacy.LegacyEntityAnimation.rotate;
 import static com.github.tartaricacid.touhoulittlemaid.client.animation.legacy.LegacyEntityAnimation.setHidden;
+import static com.github.tartaricacid.touhoulittlemaid.client.animation.legacy.LegacyEntityAnimation.setVisiblePair;
 
 import java.util.List;
 
@@ -18,9 +20,13 @@ public enum LegacyMaidAnimation implements LegacyAnimation {
     HECATIA_DIMENSION,
     WAKASAGIHIME_SIT,
     BLINK,
+    REVERSE_BLINK,
     BEG,
     HURT,
     EARS,
+    BEGGING_EARS,
+    HAIR,
+    PONYTAIL,
     TAIL,
     WINGS,
     SKIRT_HIDDEN,
@@ -29,7 +35,12 @@ public enum LegacyMaidAnimation implements LegacyAnimation {
     SLEEP,
     ARMOR,
     ARMOR_REVERSE,
-    HEALTH_LESS;
+    HEALTH_LESS,
+    HEALTH_MORE,
+    HEALTH_ROTATION,
+    BACKPACK,
+    BACKPACK_LEVEL,
+    SASIMONO;
 
     private static final String[] CHEST_BONES = { "chestPlate", "chestPlateLeft", "chestPlateMiddle",
         "chestPlateRight" };
@@ -60,9 +71,13 @@ public enum LegacyMaidAnimation implements LegacyAnimation {
             case "animation/special/hecatia_dimension.js" -> HECATIA_DIMENSION;
             case "animation/special/wakasagihime_sit.js" -> WAKASAGIHIME_SIT;
             case "animation/maid/default/head/blink.js" -> BLINK;
+            case "animation/maid/default/head/reverse_blink.js" -> REVERSE_BLINK;
             case "animation/maid/default/head/beg.js" -> BEG;
             case "animation/maid/default/head/hurt.js" -> HURT;
             case "animation/maid/default/head/ear_shake.js" -> EARS;
+            case "animation/maid/default/head/ear_beg_shake.js" -> BEGGING_EARS;
+            case "animation/maid/default/head/hair_swing.js" -> HAIR;
+            case "animation/maid/default/head/hair_ponytail_swing.js" -> PONYTAIL;
             case "animation/maid/default/tail/default.js" -> TAIL;
             case "animation/maid/default/wing/default.js" -> WINGS;
             case "animation/maid/default/sit/skirt_hidden.js" -> SKIRT_HIDDEN;
@@ -72,6 +87,11 @@ public enum LegacyMaidAnimation implements LegacyAnimation {
             case "animation/maid/default/armor/default.js" -> ARMOR;
             case "animation/maid/default/armor/reverse.js" -> ARMOR_REVERSE;
             case "animation/maid/default/health/less_show.js" -> HEALTH_LESS;
+            case "animation/maid/default/health/more_show.js" -> HEALTH_MORE;
+            case "animation/maid/default/health/rotation.js" -> HEALTH_ROTATION;
+            case "animation/maid/default/status/backpack.js" -> BACKPACK;
+            case "animation/maid/default/status/backpack_level.js" -> BACKPACK_LEVEL;
+            case "animation/maid/default/status/sasimono.js" -> SASIMONO;
             default -> null;
         };
     }
@@ -124,6 +144,11 @@ public enum LegacyMaidAnimation implements LegacyAnimation {
                 setHidden(model, "blink", hide);
                 setHidden(model, "blink2", hide);
             }
+            case REVERSE_BLINK -> {
+                boolean blink = animationPhase(maid, age, 60) > 55.0F;
+                setHidden(model, "_bink", blink);
+                setHidden(model, "_blink", blink);
+            }
             case BEG -> {
                 boolean begging = maid.isBegging();
                 AnimatedGeoBone head = model.head();
@@ -135,12 +160,21 @@ public enum LegacyMaidAnimation implements LegacyAnimation {
                 setHidden(model, "begShow", !begging);
             }
             case HURT -> setHidden(model, "hurtBlink", maid.hurtTime <= 0);
-            case EARS -> {
+            case EARS, BEGGING_EARS -> {
+                boolean begging = this == BEGGING_EARS;
                 float cycle = animationPhase(maid, age, 40);
-                float roll = cycle < Math.PI * 4 ? (float) Math.abs(Math.sin(cycle * 0.25D)) * 0.4F : 0.0F;
-                rotateFromRest(model, "earLeftShake", 'z', roll);
-                rotateFromRest(model, "earRightShake", 'z', -roll);
+                float roll = cycle < Math.PI * 4 && (!begging || maid.isBegging())
+                    ? (float) Math.abs(Math.sin(cycle * 0.25D)) * 0.4F
+                    : 0.0F;
+                rotateFromRest(model, begging ? "earLeftBegShake" : "earLeftShake", 'z', roll);
+                rotateFromRest(model, begging ? "earRightBegShake" : "earRightShake", 'z', -roll);
             }
+            case HAIR -> {
+                float roll = (float) Math.sin(age * 0.05D) * 0.04F;
+                rotateFromRest(model, "hairLeftSwing", 'z', roll);
+                rotateFromRest(model, "hairRightSwing", 'z', -roll);
+            }
+            case PONYTAIL -> rotateFromRest(model, "hairPonytailSwing", 'z', (float) Math.sin(age * 0.05D) * 0.06F);
             case TAIL -> {
                 rotateFromRest(model, "tail", 'x', (float) Math.sin(age * 0.2D) * 0.05F);
                 rotateFromRest(model, "tail", 'z', (float) Math.cos(age * 0.2D) * 0.1F);
@@ -176,12 +210,26 @@ public enum LegacyMaidAnimation implements LegacyAnimation {
                 setHidden(model, "sleepShow", !maid.isSleeping());
             }
             case ARMOR, ARMOR_REVERSE -> applyArmor(maid, model, this == ARMOR_REVERSE);
-            case HEALTH_LESS -> {
+            case HEALTH_LESS, HEALTH_MORE -> {
                 float ratio = maid.getHealth() / maid.getMaxHealth();
-                setHidden(model, "healthLessQuarterShow", ratio > 0.25F);
-                setHidden(model, "healthLessHalfShow", ratio > 0.5F);
-                setHidden(model, "healthLessThreeQuartersShow", ratio > 0.75F);
+                boolean more = this == HEALTH_MORE;
+                String prefix = more ? "healthMore" : "healthLess";
+                setHidden(model, prefix + "QuarterShow", (ratio > 0.25F) != more);
+                setHidden(model, prefix + "HalfShow", (ratio > 0.5F) != more);
+                setHidden(model, prefix + "ThreeQuartersShow", (ratio > 0.75F) != more);
             }
+            case HEALTH_ROTATION -> {
+                float ratio = maid.getHealth() / maid.getMaxHealth();
+                rotate(model, "healthRotationX90", 'x', (float) (Math.PI / 4.0D - Math.PI / 2.0D * ratio));
+            }
+            case BACKPACK -> setVisiblePair(
+                model,
+                "backpack",
+                !maid.getMaidBackpackId()
+                    .isEmpty());
+            // The upstream backpack-level action is empty, and sasimono is always absent.
+            case BACKPACK_LEVEL -> {}
+            case SASIMONO -> setVisiblePair(model, "sasimono", false);
         }
     }
 

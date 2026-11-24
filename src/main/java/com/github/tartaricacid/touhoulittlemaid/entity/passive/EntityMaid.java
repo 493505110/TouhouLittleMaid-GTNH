@@ -21,6 +21,7 @@ import net.minecraft.entity.projectile.EntityArrow;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.item.Item;
+import net.minecraft.item.ItemArmor;
 import net.minecraft.item.ItemFood;
 import net.minecraft.item.ItemPotion;
 import net.minecraft.item.ItemShears;
@@ -36,6 +37,7 @@ import net.minecraft.util.MathHelper;
 import net.minecraft.util.Vec3;
 import net.minecraft.world.ChunkCoordIntPair;
 import net.minecraft.world.World;
+import net.minecraftforge.common.ISpecialArmor.ArmorProperties;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.oredict.OreDictionary;
 
@@ -1116,6 +1118,35 @@ public class EntityMaid extends EntityTameable {
     @Override
     public ItemStack getHeldItem() {
         return this.maidInventory.getStackInSlot(MaidInventory.MAIN_HAND);
+    }
+
+    @Override
+    public int getTotalArmorValue() {
+        int armor = 0;
+        for (int slot = MaidInventory.HEAD; slot <= MaidInventory.FEET; slot++) {
+            ItemStack stack = this.maidInventory.getStackInSlot(slot);
+            if (stack != null && stack.stackSize > 0 && stack.getItem() instanceof ItemArmor worn) {
+                armor += worn.damageReduceAmount;
+            }
+        }
+        return armor;
+    }
+
+    /** PORT: upstream worn armor reduction and durability use the 1.7.10 Forge armor API. */
+    @Override
+    protected float applyArmorCalculations(DamageSource source, float damage) {
+        ItemStack[] armor = new ItemStack[MaidInventory.FEET - MaidInventory.HEAD + 1];
+        for (int i = 0; i < armor.length; i++) {
+            armor[i] = this.maidInventory.getStackInSlot(MaidInventory.FEET - i);
+        }
+        float reduced = ArmorProperties.ApplyArmor(this, armor, source, damage);
+        for (int slot = MaidInventory.HEAD; slot <= MaidInventory.FEET; slot++) {
+            ItemStack stack = this.maidInventory.getStackInSlot(slot);
+            if (stack != null && stack.stackSize <= 0) {
+                this.maidInventory.setInventorySlotContents(slot, null);
+            }
+        }
+        return reduced;
     }
 
     /** PORT: upstream EntityMaid#getItemInHand; hands are the port's equipment indices. */

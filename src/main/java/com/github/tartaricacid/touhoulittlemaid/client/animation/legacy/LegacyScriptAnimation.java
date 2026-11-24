@@ -177,6 +177,11 @@ public final class LegacyScriptAnimation implements LegacyAnimation {
                 MathHelper.floor_double(maid.posX),
                 MathHelper.floor_double(maid.posZ)).biomeName);
         value(data, "isOnGround", () -> maid.onGround);
+        value(
+            data,
+            "getAtBiomeTemp",
+            () -> LegacyArmorAnimation.biomeTemperature(maid)
+                .name());
         value(data, "getHealth", maid::getHealth);
         value(data, "getMaxHealth", maid::getMaxHealth);
         value(data, "getArmorValue", maid::getTotalArmorValue);
