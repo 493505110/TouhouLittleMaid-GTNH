@@ -106,7 +106,7 @@ public class MaidFishingHook extends Entity {
             && maid.ridingEntity != null
             && !maid.isSitting()
             && maid.getBrain()
-                .getActivity() == MaidActivity.WORK
+                .getBaseActivity() == MaidActivity.WORK
             && TaskFishing.ID.equals(maid.getTaskId())
             && maid.getHeldItem() == castRod
             && castRod != null

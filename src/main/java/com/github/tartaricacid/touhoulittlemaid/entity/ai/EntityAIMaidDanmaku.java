@@ -74,7 +74,7 @@ public class EntityAIMaidDanmaku extends EntityAIBase {
         }
         if (!maid.getEntitySenses()
             .canSee(target) || maid.getDistanceSqToEntity(target) > 100.0D) {
-            if (--pathCooldown <= 0) {
+            if (maid.ridingEntity == null && --pathCooldown <= 0) {
                 maid.getNavigator()
                     .tryMoveToEntityLiving(target, EntityMaid.FOLLOW_SPEED);
                 pathCooldown = 10;

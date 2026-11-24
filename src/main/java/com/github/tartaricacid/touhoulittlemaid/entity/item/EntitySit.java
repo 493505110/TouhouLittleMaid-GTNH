@@ -94,7 +94,10 @@ public class EntitySit extends Entity {
         boolean generalJoy = !MAID_BED.equals(getJoyType()) && !HOME_MEAL.equals(getJoyType())
             && !BOARD_GAME.equals(getJoyType());
         if (generalJoy && (!joy || maid.getBrain()
-            .getActivity() != MaidActivity.IDLE || maid.hurtTime > 0 || maid.isSitting() || !maid.isEntityAlive())) {
+            .getBaseActivity() != MaidActivity.IDLE
+            || maid.hurtTime > 0
+            || maid.isSitting()
+            || !maid.isEntityAlive())) {
             maid.mountEntity(null);
             setDead();
             return;
@@ -102,7 +105,7 @@ public class EntitySit extends Entity {
         if (BOARD_GAME.equals(getJoyType()) && (maidSeatTicks++ > 6000 || maid.hurtTime > 0
             || !com.github.tartaricacid.touhoulittlemaid.task.TaskBoardGames.ID.equals(maid.getTaskId())
             || maid.getBrain()
-                .getActivity() != MaidActivity.WORK
+                .getBaseActivity() != MaidActivity.WORK
             || !(worldObj.getTileEntity(
                 associatedX,
                 associatedY,
@@ -114,8 +117,8 @@ public class EntitySit extends Entity {
         boolean bed = MAID_BED.equals(getJoyType());
         if (bed || HOME_MEAL.equals(getJoyType())) {
             MaidActivity activity = maid.getBrain()
-                .getActivity();
-            boolean wrongActivity = activity != null && activity != (bed ? MaidActivity.REST : MaidActivity.IDLE);
+                .getBaseActivity();
+            boolean wrongActivity = activity != (bed ? MaidActivity.REST : MaidActivity.IDLE);
             boolean missing = !worldObj.blockExists(associatedX, associatedY, associatedZ)
                 || worldObj.getBlock(associatedX, associatedY, associatedZ)
                     != (bed ? ModBlocks.MAID_BED : ModBlocks.PICNIC_MAT);

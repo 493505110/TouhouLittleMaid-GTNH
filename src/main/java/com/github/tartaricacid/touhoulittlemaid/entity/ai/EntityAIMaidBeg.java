@@ -3,18 +3,26 @@ package com.github.tartaricacid.touhoulittlemaid.entity.ai;
 import net.minecraft.entity.ai.EntityAIBase;
 import net.minecraft.entity.player.EntityPlayer;
 
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidActivity;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 
 // PORT: upstream entity/ai/brain/task/MaidBegTask.java — follow the tempting owner through the 1.7.10 navigator.
 public final class EntityAIMaidBeg extends EntityAIBase {
 
     private final EntityMaid maid;
+    private final boolean riding;
     private EntityPlayer owner;
     private int repathCooldown;
 
     public EntityAIMaidBeg(EntityMaid maid) {
+        this(maid, false);
+    }
+
+    // PORT: upstream entity/ai/brain/ride/MaidRideBegTask — looking is the only mounted action.
+    public EntityAIMaidBeg(EntityMaid maid, boolean riding) {
         this.maid = maid;
-        setMutexBits(3);
+        this.riding = riding;
+        setMutexBits(riding ? 2 : 3);
     }
 
     @Override
@@ -34,14 +42,22 @@ public final class EntityAIMaidBeg extends EntityAIBase {
     private boolean canBeg(EntityPlayer player) {
         return player.isEntityAlive() && maid.isOwnedBy(player)
             && maid.isEntityAlive()
-            && !maid.isSitting()
+            && isInBegActivity()
             && !maid.isSleeping()
-            && maid.ridingEntity == null
             && maid.isWithinHome(player)
             && maid.getDistanceSqToEntity(player) <= 36
             && maid.getEntitySenses()
                 .canSee(player)
             && EntityMaid.isTemptationItem(player.getHeldItem());
+    }
+
+    private boolean isInBegActivity() {
+        if (!riding) {
+            return !maid.isSitting() && maid.ridingEntity == null;
+        }
+        MaidActivity activity = maid.getBrain()
+            .getActivity();
+        return activity == MaidActivity.RIDE_IDLE || activity == MaidActivity.RIDE_WORK;
     }
 
     @Override
@@ -54,6 +70,9 @@ public final class EntityAIMaidBeg extends EntityAIBase {
     public void updateTask() {
         maid.getLookHelper()
             .setLookPositionWithEntity(owner, 10.0F, maid.getVerticalFaceSpeed());
+        if (riding) {
+            return;
+        }
         if (maid.getDistanceSqToEntity(owner) <= 4) {
             maid.getNavigator()
                 .clearPathEntity();
@@ -68,7 +87,9 @@ public final class EntityAIMaidBeg extends EntityAIBase {
     public void resetTask() {
         owner = null;
         maid.setBegging(false);
-        maid.getNavigator()
-            .clearPathEntity();
+        if (!riding) {
+            maid.getNavigator()
+                .clearPathEntity();
+        }
     }
 }

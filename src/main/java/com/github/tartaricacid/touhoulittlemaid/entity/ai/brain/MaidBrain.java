@@ -1,5 +1,6 @@
 package com.github.tartaricacid.touhoulittlemaid.entity.ai.brain;
 
+import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 
 /**
@@ -9,7 +10,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
  * Upstream keeps a full memory/sensor/behaviour runtime. The port only needs
  * the part the existing {@code EntityAIBase} tasks can honour: pick the
  * activity from the maid's schedule (day shift / night shift / all day), let
- * PANIC pre-empt it after damage, and add or remove the work task accordingly.
+ * PANIC pre-empt it after damage, and select the riding variants when seated.
  * Home activities (meals, beds, entertainment and schedule routing) use the
  * port's EntityAIMaidHome; remaining behaviours are listed in {@code PORTING_TODO.md}.
  * </p>
@@ -30,6 +31,11 @@ public final class MaidBrain {
         return this.activity;
     }
 
+    /** Base day phase used by seat lifecycles, with panic preserved. */
+    public MaidActivity getBaseActivity() {
+        return this.activity == null ? scheduledActivity() : this.activity.unmountedVariant();
+    }
+
     /** Server-side only; called once per living tick. */
     public void tick() {
         if (this.maid.worldObj.isRemote) {
@@ -38,6 +44,10 @@ public final class MaidBrain {
         tickPanic();
         MaidActivity next = computeActivity();
         if (next != this.activity) {
+            if (next != next.unmountedVariant()) {
+                this.maid.getNavigator()
+                    .clearPathEntity();
+            }
             this.activity = next;
             this.maid.onActivityChanged(next);
         }
@@ -58,6 +68,19 @@ public final class MaidBrain {
             .enablePanic(this.maid)) {
             return MaidActivity.PANIC;
         }
+        MaidActivity scheduled = scheduledActivity();
+        // PORT: entity/ai/brain/task/MaidUpdateActivityFromSchedule. Work-point
+        // seats are released outside work; beds and other activity seats own their lifecycle.
+        if (scheduled != MaidActivity.WORK && this.maid.ridingEntity != null
+            && !(this.maid.ridingEntity instanceof EntitySit)
+            && this.maid.getTask()
+                .workPointTask(this.maid)) {
+            this.maid.mountEntity(null);
+        }
+        return this.maid.isSitting() || this.maid.ridingEntity != null ? scheduled.rideVariant() : scheduled;
+    }
+
+    private MaidActivity scheduledActivity() {
         return this.maid.getSchedule()
             .getActivityAt(this.maid.worldObj.getWorldTime());
     }

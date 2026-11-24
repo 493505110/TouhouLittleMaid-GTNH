@@ -90,8 +90,10 @@ public class EntityAIMaidBowAttack extends EntityAIBase {
         if (!maid.getEntitySenses()
             .canSee(target)) {
             charge = 0;
-            maid.getNavigator()
-                .tryMoveToEntityLiving(target, EntityMaid.FOLLOW_SPEED);
+            if (maid.ridingEntity == null) {
+                maid.getNavigator()
+                    .tryMoveToEntityLiving(target, EntityMaid.FOLLOW_SPEED);
+            }
             return;
         }
         maid.getNavigator()

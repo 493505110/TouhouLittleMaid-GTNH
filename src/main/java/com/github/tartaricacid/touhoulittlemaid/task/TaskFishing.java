@@ -36,6 +36,16 @@ public class TaskFishing implements IMaidTask {
     }
 
     @Override
+    public boolean canWorkWhileRiding() {
+        return true;
+    }
+
+    @Override
+    public boolean workPointTask(EntityMaid maid) {
+        return true;
+    }
+
+    @Override
     public EntityAIBase createTask(EntityMaid maid) {
         return new EntityAIMaidFishing(maid);
     }

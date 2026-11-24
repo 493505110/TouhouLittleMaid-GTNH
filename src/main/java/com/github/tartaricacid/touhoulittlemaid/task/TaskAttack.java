@@ -47,6 +47,11 @@ public class TaskAttack implements IAttackTask {
     }
 
     @Override
+    public boolean canWorkWhileRiding() {
+        return true;
+    }
+
+    @Override
     public EntityAIBase createTask(EntityMaid maid) {
         return new EntityAIMaidAttack(maid);
     }

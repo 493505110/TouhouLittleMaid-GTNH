@@ -6,6 +6,8 @@ import java.util.Comparator;
 import java.util.List;
 
 import net.minecraft.entity.ai.EntityAIBase;
+import net.minecraft.init.Blocks;
+import net.minecraft.init.Items;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemFood;
 import net.minecraft.item.ItemStack;
@@ -31,6 +33,9 @@ public class EntityAIMaidHome extends EntityAIBase {
 
     private static final int SEARCH_RANGE = 12;
     private static final double REACH_SQ = 2.25D;
+    private static final int CAKE_RANGE = 5;
+    private static final int CAKE_COOLDOWN = 45 * 20;
+    private static final int CAKE_SERVINGS = 6;
     private static final int[][] ADJACENT = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } };
 
     private final EntityMaid maid;
@@ -42,6 +47,7 @@ public class EntityAIMaidHome extends EntityAIBase {
     private int y;
     private int z;
     private int cooldown;
+    private long nextCakeCheck;
     private boolean finished;
 
     public EntityAIMaidHome(EntityMaid maid) {
@@ -191,6 +197,10 @@ public class EntityAIMaidHome extends EntityAIBase {
             return activity == MaidActivity.IDLE && tile.getBlockType() instanceof BlockJoy joy
                 && !EntitySit.hasSeat(maid.worldObj, tile.xCoord, tile.yCoord, tile.zCoord, joy.joyType());
         }
+        if (tile instanceof TileEntitySnackCabinet cabinet) {
+            return canUseCake(cabinet)
+                || maid.canTakeHomeMeal() && maid.getHealth() < maid.getMaxHealth() && foodSlot(cabinet, 0) >= 0;
+        }
         if (!maid.canTakeHomeMeal()) {
             return false;
         }
@@ -199,8 +209,62 @@ public class EntityAIMaidHome extends EntityAIBase {
                 && foodSlot(mat, TileEntityPicnicMat.FIRST_FOOD_SLOT) >= 0
                 && mat.findFreeSeat() != null;
         }
-        return tile instanceof TileEntitySnackCabinet cabinet && maid.getHealth() < maid.getMaxHealth()
-            && foodSlot(cabinet, 0) >= 0;
+        return false;
+    }
+
+    // PORT: upstream entity/ai/edible/CakeEdible — the snack cabinet stands in
+    // for the snack stand tag, and vanilla 1.7.10 stores bites in metadata.
+    private boolean canUseCake(TileEntitySnackCabinet cabinet) {
+        World world = maid.worldObj;
+        int x = cabinet.xCoord;
+        int y = cabinet.yCoord + 1;
+        int z = cabinet.zCoord;
+        return activity == MaidActivity.IDLE && world.getTotalWorldTime() >= nextCakeCheck
+            && world.getGameRules()
+                .getGameRuleBooleanValue("mobGriefing")
+            && maid.getDistanceSq(x + 0.5D, y, z + 0.5D) <= CAKE_RANGE * CAKE_RANGE
+            && (world.getBlock(x, y, z) == Blocks.cake || canPlaceCake(x, y, z) && cakeSlot() >= 0);
+    }
+
+    private boolean canPlaceCake(int x, int y, int z) {
+        return maid.worldObj.isAirBlock(x, y, z) && Blocks.cake.canPlaceBlockAt(maid.worldObj, x, y, z)
+            && (x != MathHelper.floor_double(maid.posX) || y != MathHelper.floor_double(maid.posY)
+                || z != MathHelper.floor_double(maid.posZ));
+    }
+
+    private int cakeSlot() {
+        return maid.getMaidInventory()
+            .findItem(stack -> stack.getItem() == Items.cake);
+    }
+
+    private boolean useCake(TileEntitySnackCabinet cabinet) {
+        if (!canUseCake(cabinet)) {
+            return false;
+        }
+        World world = maid.worldObj;
+        int x = cabinet.xCoord;
+        int y = cabinet.yCoord + 1;
+        int z = cabinet.zCoord;
+        if (world.getBlock(x, y, z) == Blocks.cake) {
+            int bites = world.getBlockMetadata(x, y, z) + 1;
+            boolean consumed = bites >= CAKE_SERVINGS ? world.setBlockToAir(x, y, z)
+                : world.setBlockMetadataWithNotify(x, y, z, bites, 2);
+            if (!consumed) {
+                return false;
+            }
+            maid.recordCakeBite();
+            world.playSoundAtEntity(maid, "random.eat", 0.6F, 1.0F);
+        } else {
+            int slot = cakeSlot();
+            if (slot < 0 || !world.setBlock(x, y, z, Blocks.cake)) {
+                return false;
+            }
+            maid.getMaidInventory()
+                .decrStackSize(slot, 1);
+        }
+        nextCakeCheck = world.getTotalWorldTime() + CAKE_COOLDOWN;
+        maid.swingItem();
+        return true;
     }
 
     private static int foodSlot(IInventory inventory, int start) {
@@ -261,7 +325,9 @@ public class EntityAIMaidHome extends EntityAIBase {
                 eat(mat, TileEntityPicnicMat.FIRST_FOOD_SLOT);
             }
         } else if (target instanceof TileEntitySnackCabinet cabinet) {
-            eat(cabinet, 0);
+            if (!useCake(cabinet) && maid.canTakeHomeMeal() && maid.getHealth() < maid.getMaxHealth()) {
+                eat(cabinet, 0);
+            }
         }
     }
 

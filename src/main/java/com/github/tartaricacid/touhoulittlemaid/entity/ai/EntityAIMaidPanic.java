@@ -37,7 +37,7 @@ public class EntityAIMaidPanic extends EntityAIBase {
 
     @Override
     public boolean shouldExecute() {
-        if (!this.maid.isPanicActive() || this.maid.isSitting()) {
+        if (!this.maid.isPanicActive() || this.maid.isSitting() || this.maid.ridingEntity != null) {
             return false;
         }
         this.threat = findThreat();
@@ -47,6 +47,7 @@ public class EntityAIMaidPanic extends EntityAIBase {
     @Override
     public boolean continueExecuting() {
         return this.maid.isPanicActive() && !this.maid.isSitting()
+            && this.maid.ridingEntity == null
             && this.threat != null
             && this.threat.isEntityAlive();
     }

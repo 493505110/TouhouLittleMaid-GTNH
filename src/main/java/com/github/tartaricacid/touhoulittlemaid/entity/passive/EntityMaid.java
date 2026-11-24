@@ -214,6 +214,7 @@ public class EntityMaid extends EntityTameable {
     private final MaidBrain brain = new MaidBrain(this);
     private MaidAnimatable animatable;
     private EntityAIBase taskAI;
+    private boolean taskAIRegistered;
     /** Remaining ticks of the PANIC activity; see {@link MaidBrain}. */
     private int panicTicks;
     private Entity panicSource;
@@ -395,6 +396,14 @@ public class EntityMaid extends EntityTameable {
     }
 
     public void applyGameWinFavorability(String type, int points, int cooldownTicks) {
+        applyTimedFavorability(type, points, cooldownTicks);
+    }
+
+    public void recordCakeBite() {
+        applyTimedFavorability("StealEdibleBlock", 1, 3 * 60 * 20);
+    }
+
+    private void applyTimedFavorability(String type, int points, int cooldownTicks) {
         if (worldObj.isRemote || type == null || type.isEmpty()) {
             return;
         }
@@ -1296,19 +1305,13 @@ public class EntityMaid extends EntityTameable {
     }
 
     private void setupTaskAI() {
-        if (this.taskAI != null) {
+        if (this.taskAIRegistered) {
             this.tasks.removeTask(this.taskAI);
-            this.taskAI = null;
+            this.taskAIRegistered = false;
         }
         IMaidTask task = getTask();
-        if (task != null) {
-            this.taskAI = task.createTask(this);
-        }
-        // PORT: upstream only runs task behaviours inside Activity.WORK, so the
-        // work AI is attached only while the brain is in that activity.
-        if (this.taskAI != null && this.brain.getActivity() == MaidActivity.WORK) {
-            addWorkTaskAI();
-        }
+        this.taskAI = task == null ? null : task.createTask(this);
+        onActivityChanged(this.brain.getActivity());
     }
 
     private void addWorkTaskAI() {
@@ -1331,19 +1334,21 @@ public class EntityMaid extends EntityTameable {
     }
 
     /**
-     * Called by {@link MaidBrain} when the scheduled activity changes. The
-     * work AI is the only activity-scoped AI so far; CORE
-     * follow/sit/swim/wander stay permanently registered.
+     * Switches the work AI on or off. Keeping the same task instance across
+     * WORK and RIDE_WORK allows fishing to keep its seat and hook state.
      */
     public void onActivityChanged(MaidActivity activity) {
-        if (this.taskAI == null) {
+        boolean shouldWork = this.taskAI != null
+            && (activity == MaidActivity.WORK || activity == MaidActivity.RIDE_WORK && getTask().canWorkWhileRiding());
+        if (shouldWork == this.taskAIRegistered) {
             return;
         }
-        if (activity == MaidActivity.WORK) {
+        if (shouldWork) {
             addWorkTaskAI();
         } else {
             this.tasks.removeTask(this.taskAI);
         }
+        this.taskAIRegistered = shouldWork;
     }
 
     public boolean isPanicActive() {
@@ -1809,6 +1814,7 @@ public class EntityMaid extends EntityTameable {
         setupTaskAI();
         // PORT: upstream MaidBrain#registerCoreGoals keeps pickup active in every task/activity.
         tasks.addTask(5, new EntityAIMaidBeg(this));
+        tasks.addTask(6, new EntityAIMaidBeg(this, true));
         tasks.addTask(6, new EntityAIMaidPickupItems(this));
         tasks.addTask(7, new EntityAIWander(this, 1.0D));
         tasks.addTask(8, new EntityAIWatchClosest(this, EntityPlayer.class, 8.0F));

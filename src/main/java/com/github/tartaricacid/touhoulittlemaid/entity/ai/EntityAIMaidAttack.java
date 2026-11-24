@@ -56,6 +56,7 @@ public class EntityAIMaidAttack extends EntityAIBase {
     public boolean continueExecuting() {
         return this.target != null && canFight()
             && isValidTarget(this.target)
+            && (this.maid.ridingEntity == null || isWithinReach(this.target))
             && this.maid.getDistanceSqToEntity(this.target) <= MAX_CHASE_DISTANCE_SQ;
     }
 
@@ -74,7 +75,7 @@ public class EntityAIMaidAttack extends EntityAIBase {
                 this.maid.attackEntityAsMob(this.target);
                 this.attackCooldown = 20;
             }
-        } else if (--this.repathCooldown <= 0) {
+        } else if (this.maid.ridingEntity == null && --this.repathCooldown <= 0) {
             this.repathCooldown = REPATH_INTERVAL;
             refreshPath();
         }
@@ -165,6 +166,9 @@ public class EntityAIMaidAttack extends EntityAIBase {
             }
             PathEntity path = null;
             if (distanceSq > reachSq) {
+                if (this.maid.ridingEntity != null) {
+                    continue;
+                }
                 path = findPathTo(candidate);
                 if (path == null) {
                     continue;

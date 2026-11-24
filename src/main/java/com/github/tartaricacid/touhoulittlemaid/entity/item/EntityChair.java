@@ -84,7 +84,7 @@ public class EntityChair extends AbstractEntityFromItem {
             if (!isTameableCanRide() || maid.isSitting()
                 || maid.hurtTime > 0
                 || maid.getBrain()
-                    .getActivity() != MaidActivity.IDLE && !isFishingWorkPoint(maid)) {
+                    .getBaseActivity() != MaidActivity.IDLE && !isFishingWorkPoint(maid)) {
                 maid.mountEntity(null);
             } else {
                 maid.rotationYaw = rotationYaw;
@@ -101,7 +101,7 @@ public class EntityChair extends AbstractEntityFromItem {
                 || !pet.isEntityAlive()
                 || (!getOwner().isEmpty() && !getOwner().equals(pet.func_152113_b()))
                 || (pet instanceof EntityMaid maid && (maid.hurtTime > 0 || maid.getBrain()
-                    .getActivity() != MaidActivity.IDLE))) {
+                    .getBaseActivity() != MaidActivity.IDLE))) {
                 continue;
             }
             pet.mountEntity(this);
@@ -137,7 +137,7 @@ public class EntityChair extends AbstractEntityFromItem {
 
     private boolean isFishingWorkPoint(EntityMaid maid) {
         return com.github.tartaricacid.touhoulittlemaid.task.TaskFishing.ID.equals(maid.getTaskId()) && maid.getBrain()
-            .getActivity() == MaidActivity.WORK;
+            .getBaseActivity() == MaidActivity.WORK;
     }
 
     @Override

@@ -240,6 +240,9 @@
       50 女仆性能冒烟已不再出现这些绑定的解析错误。1.7.10 端没有上游的女仆饥饿
       属性，因此 `ysm.food_level` 当前固定回退为 20；未安装 Immersive Melodies 时
       `ctrl.im_*` 绑定按上游兼容层返回零值。
+- [x] P5 Gecko 模型包：骨骼旋转、位置和缩放返回可读取 `.x/.y/.z` 的运行时结构。
+      补齐世界位置插值、相对移动方向和护甲查询，`tlm.has_backpack` 按背包类型判定，
+      空背包自带的储物格不算已装备。1.7.10 没有原版鞘翅，`ysm.has_elytra` 返回 false。
 - [x] 好感度等级扩展事件：新增 `MaidFavorabilityLevelChangeEvent`，在客户端和服务端
       的等级升降时携带旧等级与新等级发布，属性更新和降级饰品掉落仍只在服务端执行。
 - [ ] 848 个 json：blockstates / item models / loot / recipes / tags 分类转换
@@ -260,16 +263,21 @@
       默认 true。自动冒烟：PANIC 期间距离 4.71 → 13.21，结束后恢复 WORK
       并完成拾取。
 - [ ] 完整 Brain 运行时：上游的 Memory / Sensor / `BehaviorControl` 组合、
-      `MaidRunOne` 的 Beg/StealEdible、`MaidInteractWithDoor` 等行为仍未移植；
+      `MaidRunOne` 行为调度等仍未移植；
       HomeMeal/Joy/Bed 已由 `EntityAIMaidHome` 按日程实现，CORE 使用
       `EntityAIBase`（swim / sit / follow / panic / return-home）。
-- [ ] RIDE_IDLE / RIDE_WORK / RIDE_REST activity 已建模但未激活。
-      现有骑乘与座位交互由专用实体和 AI 处理。
+- [x] P3 待机食用方块食物：女仆在附近零食柜上放置随身蛋糕或食用一份蛋糕，
+      播放动作并按上游冷却获得好感。1.7.10 通过蛋糕 metadata 计数，受
+      `mobGriefing` 控制，支持原版蛋糕和零食柜组合，其他食物扩展仍待接入。
+- [x] 骑乘日程：坐下或乘车进入 RIDE_IDLE / RIDE_WORK / RIDE_REST。钓鱼和三种战斗
+      任务支持骑乘工作，战斗只在当前位置索敌，不主动寻路。钓鱼离开工作时段时解除
+      工作坐骑，床、娱乐和棋局座位继续由 `EntitySit` 管理。骑乘待机和工作可朝向
+      持诱导物的主人讨食。1.7.10 的命令坐下仍由坐下 AI 阻止工作移动。
 - [x] P3 `MaidSchedule` 家园位置与活动范围限制（见任务系统条目）。
 - [x] P3 女仆导航接入木门、栅栏门和主动爬梯开关。1.7.10 使用
       `PathNavigate` 的原版路径，原版未到达目标时使用有界的地面／梯子搜索。
       女仆只开启路径上可手动开启的门，经过后在门口无生物且未被红石供电时关门。
-- [ ] 寻路：跨维度跟随
+- [x] 日常跟随限于同一维度，与上游 `MaidFollowOwnerTask` 和区块卸载跟随规则一致。
 - [x] 女仆背包数据层：`MaidInventory implements IInventory`，6 装备槽
       （主手/副手/头/胸/腿/脚）+ 27 背包格，NBT 往返，死亡掉落
 - [x] 背包 GUI 槽位通过原版 `Container` 与 `Slot` 接入女仆及玩家库存。
@@ -433,8 +441,10 @@
 - [x] 常量 clip（winefox sit / head:default 无 `animation_length`）在 4.x
       下能正常循环；自动冒烟确认 sit 与 head:default 持续生效。
 - [x] P5 皮肤格实时预览、模型包图标及纵向序列帧动画
-- [ ] `inner/` 旧版 `ModelRenderer` 动画与 `CustomJsAnimationManger`
-      未移植（1.7.10 只渲染 Gecko 模型；JS 动画需 Rhino，不在依赖内）
+- [x] P5 旧版 Bedrock 模型：模型浏览器可加载旧包，复用 Bedrock 几何转换器
+      和默认 Gecko 动画。标准头、躯干和四肢映射到动画骨骼。旧模型重复骨名以
+      最后一个定义为准，适配钓瓶落等内置模型；无法解析父骨时跳过该模型。
+- [ ] `inner/` 旧版专用动作与 `CustomJsAnimationManger` 尚未移植。
 
 ## GUI / 网络
 

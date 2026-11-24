@@ -88,6 +88,16 @@ public interface IMaidTask {
         return true;
     }
 
+    /** Whether the task AI can also work while the maid is a passenger. */
+    default boolean canWorkWhileRiding() {
+        return false;
+    }
+
+    /** PORT: upstream workPointTask — release the work mount when the shift ends. */
+    default boolean workPointTask(EntityMaid maid) {
+        return false;
+    }
+
     /**
      * Task instance for this maid. Called again whenever the task changes or
      * the entity is loaded from NBT, so implementations must create a fresh AI.
