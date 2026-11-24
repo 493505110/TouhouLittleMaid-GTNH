@@ -301,9 +301,11 @@
       上岸姿势之间插值。女仆继续使用站姿碰撞箱。`MaidFlags` 仍以原有 NBT 字节格式保存，
       DataWatcher 的运行时字段改为整型以容纳游泳标志。精简实例验证客户端播放 swim，
       上岸后恢复 walk 与 idle。
-- [x] P3 工作及待机食用方块食物：女仆在附近零食柜上放置随身蛋糕或食用一份蛋糕，
-      播放动作并按上游冷却获得好感。1.7.10 通过蛋糕 metadata 计数，受
-      `mobGriefing` 控制，支持原版蛋糕和零食柜组合，其他食物扩展仍待接入。
+- [x] P3 工作及待机食用方块食物：`IMaidEdibleBlock` 和 `MaidEdibleBlockManager`
+      对齐上游的可扩展方块食物注册能力，默认蛋糕实现用 1.7.10 metadata 记录六口，
+      并保留原有 `mobGriefing` 限制。`EntityAIMaidEdible` 在 IDLE/WORK 搜索家园内目标，
+      支持放置背包食物、接续食用、寻路和好感冷却；集成冒烟验证自定义实现注册、寻路、消费回调、
+      冷却及蛋糕放置后食用。
 - [x] P3 Brain 记忆和扩展传感器：每只女仆有独立的类型化运行时记忆，扩展通过
       `MaidBrainSetupEvent` 注册定期传感器，先更新记忆再运行 AI。附近生物快照供恐慌和张望共用，
       视线沿用 1.7.10 的判定。冒烟覆盖传感器周期、目标读取、女仆间隔离和清除记忆。
@@ -320,8 +322,8 @@
       `PATH` / `WALK_TARGET` / `CANT_REACH_WALK_TARGET_SINCE` 由 `MaidNavigate` 与目标 AI 的
       `PathEntity`、重试计数持有，`DOORS_TO_CLOSE` 由导航记录已打开门，`LOOK_TARGET` 使用
       `EntityLookHelper`；受伤由 `lastDamageSource` / `panicSource` 保存，攻击目标和冷却由战斗 AI
-      与原版攻击目标字段持有，`TARGET_POS` 由耕作、火把等任务的坐标字段持有，蛋糕动作由
-      `EntityAIMaidHome` 冷却和蛋糕 metadata 表示。扩展传感器和自定义记忆由 `MaidBrainSetupEvent`
+      与原版攻击目标字段持有，`TARGET_POS` 由耕作、火把等任务的坐标字段持有，方块食物行为由
+      `EntityAIMaidEdible` 状态、注册扩展和蛋糕 metadata 表示。扩展传感器和自定义记忆由 `MaidBrainSetupEvent`
       提供。上游 `GOING_TO_BREATH` 由寻路期间存在的布尔记忆表示，并用于阻止日常活动争用导航。
       上游鹦鹉注视在 1.7.10 无原版实体可映射，当前注视目标为玩家、女仆、狼和猫。
       P3 可选 Et Futurum 2.6.65 适配支持主人与女仆同乘 `EntityNewBoat` 主 / 副座，

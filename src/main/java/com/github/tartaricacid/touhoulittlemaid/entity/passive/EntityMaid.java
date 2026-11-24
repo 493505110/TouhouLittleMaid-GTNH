@@ -57,6 +57,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidAmbient;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidAttack;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidBeg;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidBreath;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidEdible;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidFollowOwner;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidFollowOwnerVehicle;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidHealSelf;
@@ -432,7 +433,15 @@ public class EntityMaid extends EntityTameable {
     }
 
     public void recordCakeBite() {
-        applyTimedFavorability("StealEdibleBlock", 1, 3 * 60 * 20);
+        recordEdibleBlock(1);
+    }
+
+    public boolean canTakeEdibleBlock() {
+        return this.favorabilityCooldowns.isReady("StealEdibleBlock", 3 * 60 * 20);
+    }
+
+    public void recordEdibleBlock(int points) {
+        applyTimedFavorability("StealEdibleBlock", points, 3 * 60 * 20);
     }
 
     private static final int WORK_MEAL_COOLDOWN = 3 * 60 * 20;
@@ -2012,6 +2021,7 @@ public class EntityMaid extends EntityTameable {
         tasks.addTask(4, new EntityAIMaidFollowOwner(this));
         tasks.addTask(4, new EntityAIMaidBeg(this));
         tasks.addTask(5, new EntityAIMaidHome(this));
+        tasks.addTask(6, new EntityAIMaidEdible(this));
         setupTaskAI();
         // PORT: upstream MaidBrain#registerCoreGoals keeps pickup active in every task/activity.
         tasks.addTask(6, new EntityAIMaidBeg(this, true));

@@ -491,6 +491,10 @@ Backhand 1.8.18；独立服务端使用现有 Java 8 开发启动配置且不安
 - 运行命令为 `gradlew.bat -I _work/brain-smoke/init.gradle runClient --offline`，
   日志位于 `_work/brain-smoke/run-verified-2.log`。骑乘与工作时段零食柜的复测日志位于
   `_work/brain-smoke/run-ride-cake.log`。
+- 方块食物扩展冒烟注册自定义 melon edible 实现，验证女仆在 WORK 活动寻路、调用消费逻辑、
+  移除目标方块并记录好感冷却；另验证从背包放置蛋糕后立即食用一口。2026-11-25 通过，日志
+  `run/client/logs/fml-client-latest.log` 含 `MAID_BRAIN_EDIBLE_BLOCK_EXTENSION_PASS`、
+  `MAID_BRAIN_EDIBLE_CAKE_PLACE_EAT_PASS` 且无 `MAID_BRAIN_SMOKE_FAIL`。
 - 2026-11-25 Brain 全流程复测通过。合并场景的脱险女仆设 32 格跟随半径并切换专注任务，
   避免主人跟随和随机走动争用水下路线；PlayerManager 场景按真实移除 / 重新加入顺序更新追踪。
   工作餐中断、容器映射、上浮、呼吸药水及区块卸载均通过。日志 `_work/brain-smoke/run-alignment-2026-11-25.log`
