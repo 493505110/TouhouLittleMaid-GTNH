@@ -514,9 +514,9 @@ Backhand 1.8.18；独立服务端使用现有 Java 8 开发启动配置且不安
   日志 `_work/brain-smoke/run-melee-home-range.log` 含全部 Brain 流程通过标记，
   且无 `MAID_BRAIN_SMOKE_FAIL`。
 - 任务搜索区域复测：`MaidBrain.NEARBY_LIVING` 在家园近战模式包含 10 格外目标，
-  `TaskBowAttack.searchDimension` 扩展到配置射程。弓箭 AI 在候选记忆为空时不索敌，恢复记忆后
+  `TaskBowAttack.searchDimension` 扩展到配置射程。近战和弓箭 AI 在候选记忆为空时不索敌，恢复记忆后
   选中目标；同时复跑 Brain 全流程与主人救援。日志
-  `_work/brain-smoke/run-ranged-brain-memory.log` 含 `MAID_BRAIN_RANGED_MEMORY_PASS` 及全部流程通过标记，
+  `_work/brain-smoke/run-melee-shared-memory.log` 含远程目标感知、家园边沿索敌及全部 Brain 流程通过标记，
   且无 `MAID_BRAIN_SMOKE_FAIL`。
 - 弹幕共享记忆后的 Brain 全流程复测通过，日志 `_work/brain-smoke/run-danmaku-memory-alignment.log`
   含远程目标感知、活动切换、工作餐、水下脱险、主人救援和区块卸载通过标记，且无

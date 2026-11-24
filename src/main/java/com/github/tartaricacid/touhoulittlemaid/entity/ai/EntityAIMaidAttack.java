@@ -8,6 +8,7 @@ import net.minecraft.pathfinding.PathEntity;
 import net.minecraft.pathfinding.PathNavigate;
 import net.minecraft.util.Vec3;
 
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidBrain;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 
 /**
@@ -151,10 +152,9 @@ public class EntityAIMaidAttack extends EntityAIBase {
     }
 
     private boolean findTarget() {
-        List<EntityLivingBase> candidates = this.maid.worldObj.getEntitiesWithinAABB(
-            EntityLivingBase.class,
-            this.maid.getTask()
-                .searchDimension(this.maid));
+        List<EntityLivingBase> candidates = this.maid.getBrain()
+            .getMemory(MaidBrain.NEARBY_LIVING)
+            .orElse(List.of());
         double bestDistanceSq = Double.MAX_VALUE;
         double reachSq = attackReachSquared();
         for (EntityLivingBase candidate : candidates) {
