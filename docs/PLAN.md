@@ -63,7 +63,7 @@
 - [x] 任务切换骨架：`IMaidTask` + `MaidTaskManager`，内置
       `touhou_little_maid:idle`，支持 `/tlm task <id>`，持久化到 NBT。
       早期 `follow_owner` 存档 ID 回退为待机，由常驻 AI 负责跟随
-- [ ] 客户端/服务端同步（DataWatcher 已同步 sitting/owner，待多人验证）
+- [x] 精简实例双客户端验证女仆坐姿、驯服状态、任务和模型同步
 
 **验收：** 全新存档召唤女仆 → 可跟随 → 可坐下 → 退出重进状态保留；
 服务端无异常；F3 下模型动画无闪烁。
@@ -142,7 +142,7 @@
 - [x] 内置 Cloth Config v11，接入 Mods 菜单和女仆全局配置，保留 Forge .cfg 存储
 - [x] FML SimpleNetworkWrapper 和已移植功能的 13 条消息
 - [x] 独立饰品页、好感度解锁、装备生效和存档迁移
-- [ ] 断线重连、维度切换
+- [x] 精简实例验证观察客户端断线重连及主人跨维度往返，保留女仆所有权及状态
 
 **验收：** GUI 所有页签可用；双人客户端同步一致。
 

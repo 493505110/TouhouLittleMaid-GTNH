@@ -495,3 +495,34 @@ Backhand 1.8.18；独立服务端使用现有 Java 8 开发启动配置且不安
   跟随女仆仍以同一实体 ID 和实例进入主人附近的区块。重新加载源区块确认女仆未复制，
   坐下的女仆仍保存在源区块。日志 `_work/brain-smoke/run-chunk-rescue-watch.log`
   含 `MAID_BRAIN_CHUNK_RESCUE_PASS`。
+
+## 31. 水下导航、传感器和旧版模型
+
+- `_work/brain-smoke/run-swim-pose-3.log` 验证完整三维水下路径、终点停止横向漂移、上岸切回陆地
+  导航以及低氧绕障。客户端收到游泳姿势，播放 `swim`，上岸后恢复 `walk` 与 `idle`。
+  同一场景检查扩展传感器和目标运行顺序，以及不同女仆之间的记忆隔离。
+- `_work/brain-smoke/run-heal-meal-2.log` 回归上述 Brain 场景，并验证任务禁食时不消耗食物，
+  恢复进食后用一份熟牛肉回复 4.16 点生命。
+- `_work/pickup-smoke/run-sensor-route-5.log` 验证可见但不可达的高柱物品被跳过，女仆拾取更远的
+  可达物品。经验球、箭、类型过滤和取消事件一并回归。
+- `_work/legacy-rhino/run-picnic-render.log` 验证 234 个上游模型 ID、专用动作、两段原版 JS、
+  通用造型和随任务切换的饰件。野餐场景同时验证食物渲染、单份消耗、好感及冷却的 NBT 往返。
+- `_work/legacy-rhino/run-download.log` 验证从模型浏览器进入上游目录，下载并校验 6309 字节的
+  `inu_sakuya-1.0.0.zip`，返回浏览器后可见新增模型组。
+
+## 32. 双客户端、断线重连和维度切换
+
+- 精简 Java 25 实例用主人客户端的集成服务器及一个通过本机回环连接的观察客户端。
+  两个客户端均收到女仆的驯服状态、坐姿、近战任务和 `winefox_blue` 模型。
+- 主人跨维度到下界时，女仆留在主世界。返回后客户端重新收到女仆和站立状态。
+  观察客户端主动断线并重启客户端进程，重连后收到最新状态。服务端检查所有权和实体唯一性。
+- 日志 `_work/legacy-rhino/mp-owner.log` 与 `_work/legacy-rhino/mp-watcher-rejoined.log`
+  包含 `TLM_MULTIPLAYER_SERVER_PASS` 及两个客户端的 `TLM_MULTIPLAYER_CLIENT_PASS`。
+
+## 33. 对齐分支的 GTNH 2.9.0 回归
+
+- `f7d92ca` 发布包在 241 JAR 隔离副本中输出模组 `preInit`。客户端完成资源加载后退出，
+  未观察到进入世界的验收标记。日志 `_work/full-pack-smoke/upstream-alignment-retry.stdout.log`。
+- 恢复 Opis 后以 242 个 JAR 启动，运行环境无法提供 AWT 屏幕设备，启动失败。
+  日志 `_work/full-pack-smoke/upstream-alignment-242.stderr.log` 含 `java.awt.AWTError: no screen devices`。
+  完整包客户端和独立服务端验收仍待完成。
