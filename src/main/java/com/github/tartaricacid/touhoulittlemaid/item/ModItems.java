@@ -30,8 +30,7 @@ public final class ModItems {
 
     /**
      * PORT: upstream {@code InitCreativeTabs} registers three tabs — main,
-     * chair and garage kit. 1.7.10 shows them on the second creative tab page
-     * (indices 12-14), which is the same grouping upstream uses.
+     * chair and garage kit. Indices 12-14 put them on 1.7.10's second tab page.
      */
     public static final CreativeTabs TAB = new CreativeTabs(TouhouLittleMaid.MOD_ID) {
 
