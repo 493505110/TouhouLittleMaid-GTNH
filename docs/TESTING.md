@@ -526,3 +526,15 @@ Backhand 1.8.18；独立服务端使用现有 Java 8 开发启动配置且不安
 - 恢复 Opis 后以 242 个 JAR 启动，运行环境无法提供 AWT 屏幕设备，启动失败。
   日志 `_work/full-pack-smoke/upstream-alignment-242.stderr.log` 含 `java.awt.AWTError: no screen devices`。
   完整包客户端和独立服务端验收仍待完成。
+
+## 34. CraftTweaker 祭坛配方
+
+- 精简独立服务端使用 CraftTweaker 3.4.8。启动时加载 ZenScript，验证新增物品配方、
+  替换并保留匹配优先顺序，以及删除内置雷击配方。验证红羊毛元数据、金锭矿辞、
+  原料顺序不限、配方输出数量、P 点消耗配置和矿辞显示项。
+- 两次重载仍只有一份脚本配方。第二次重载在 CraftTweaker 撤销阶段确认 43 条内置配方
+  恢复原样且顺序一致。日志 `_work/crafttweaker-smoke/server-ct-3.log` 含
+  `TLM_CRAFTTWEAKER_ROLLBACK_PASS` 和 `TLM_CRAFTTWEAKER_PASS`。
+- 精简实例额外加载 GTNH 包中 IC2 的 API 类，以供 CraftTweaker 初始化其原版物品和矿辞
+  括号处理器。复跑命令为
+  `gradlew.bat -I _work/crafttweaker-smoke/init.gradle -PwithCraftTweaker runServer --offline --no-configuration-cache`。

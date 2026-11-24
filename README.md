@@ -18,7 +18,7 @@ DataWatcher 同步，NBT 保存主人/坐姿/任务/背包。路线与验收标�
 |---|---|---|
 | P0 | 构建链、依赖、主类、文档、CI | 完成（GTNH 完整包加载待验） |
 | P1 | 垂直切片：女仆实体 + Gecko 渲染 + 主 GUI + 跟随/坐下 | 完成（多人同步待验） |
-| P2 | 物品、方块、祭坛、背包、墓碑 | 主要内容已实现，含 43 条祭坛配方。整包内容验收与 CraftTweaker 对接待做 |
+| P2 | 物品、方块、祭坛、背包、墓碑 | 43 条内置祭坛配方，可用 CraftTweaker 增删或替换。整包内容待验收 |
 | P3 | AI、日程与工作模式 | 18 个可选模式，含耕作、战斗、钓鱼等。跟随和拾取为常驻行为，弩、三叉戟、采蜜待适配 |
 | P4 | GUI 与网络同步 | 女仆容器、任务与单女仆配置、模型/语音选择、Cloth Config 全局设置已接入。双客户端同步待验 |
 | P5 | 模型包、皮肤、音效包 | 五套内置皮肤、外部 Gecko 模型包和两套内置语音已接入。模型包浏览功能待补齐 |
@@ -46,6 +46,22 @@ DataWatcher 同步，NBT 保存主人/坐姿/任务/背包。路线与验收标�
 ```powershell
 $env:GRADLE_OPTS = "-Dhttp.proxyHost=127.0.0.1 -Dhttp.proxyPort=10808 -Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=10808"
 ```
+
+## CraftTweaker 祭坛配方
+
+安装 CraftTweaker 3.4.8 后，在整合包的 `scripts/` 目录放入 `.zs` 文件。
+每个祭坛柱顶消耗一件物品，原料顺序不限。P 点消耗范围为 0–5。
+
+```zenscript
+import mods.touhoulittlemaid.Altar;
+
+Altar.addRecipe("pack:gold_wool", <minecraft:golden_apple>, 0.5, [<minecraft:wool:14>, <ore:ingotGold>]);
+Altar.removeRecipe("spawn_lightning_bolt");
+```
+
+用同一个 ID 调用 `addRecipe` 会替换原配方。内置 ID 见
+[`AltarRecipes`](src/main/java/com/github/tartaricacid/touhoulittlemaid/crafting/AltarRecipes.java)。
+运行 `/mt reload` 时，CraftTweaker 先撤销旧脚本的编辑，再应用新脚本。
 
 ## 上游参考源码
 

@@ -1,5 +1,9 @@
 package com.github.tartaricacid.touhoulittlemaid.crafting;
 
+import java.util.List;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
+
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraftforge.oredict.OreDictionary;
@@ -16,12 +20,25 @@ public final class AltarIngredient {
     private final int meta;
     private final boolean anyMeta;
     private final String oreName;
+    private final Predicate<ItemStack> predicate;
+    private final Supplier<List<ItemStack>> displayStacks;
 
     private AltarIngredient(Item item, int meta, boolean anyMeta, String oreName) {
+        this(item, meta, anyMeta, oreName, null, null);
+    }
+
+    private AltarIngredient(Item item, int meta, boolean anyMeta, String oreName, Predicate<ItemStack> predicate,
+        Supplier<List<ItemStack>> displayStacks) {
         this.item = item;
         this.meta = meta;
         this.anyMeta = anyMeta;
         this.oreName = oreName;
+        this.predicate = predicate;
+        this.displayStacks = displayStacks;
+    }
+
+    public static AltarIngredient matching(Predicate<ItemStack> predicate, Supplier<List<ItemStack>> displayStacks) {
+        return new AltarIngredient(null, 0, false, null, predicate, displayStacks);
     }
 
     /** Matches the item regardless of damage value. */
@@ -42,6 +59,9 @@ public final class AltarIngredient {
     }
 
     public java.util.List<ItemStack> getDisplayStacks() {
+        if (displayStacks != null) {
+            return displayStacks.get();
+        }
         if (oreName != null) {
             java.util.List<ItemStack> ores = new java.util.ArrayList<>();
             for (ItemStack stack : OreDictionary.getOres(oreName)) {
@@ -60,6 +80,9 @@ public final class AltarIngredient {
     public boolean matches(ItemStack stack) {
         if (stack == null) {
             return false;
+        }
+        if (predicate != null) {
+            return predicate.test(stack);
         }
         if (this.oreName != null) {
             for (ItemStack oreStack : OreDictionary.getOres(this.oreName)) {

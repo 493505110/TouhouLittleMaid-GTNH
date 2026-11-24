@@ -54,6 +54,8 @@ dependencies {
 
     // Optional GTNH NEI integration.
     compileOnly("com.github.GTNewHorizons:NotEnoughItems:2.8.143-GTNH:dev") { transitive = false }
+    // Optional ZenScript altar recipe API.
+    compileOnly("com.github.GTNewHorizons:CraftTweaker:3.4.8:dev") { transitive = false }
 
     // Keep NEI and Baubles Expanded available in the development runtime.
     runtimeOnlyNonPublishable("com.github.GTNewHorizons:NotEnoughItems:2.8.143-GTNH:dev")

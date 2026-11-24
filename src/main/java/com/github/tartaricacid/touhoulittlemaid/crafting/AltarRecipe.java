@@ -12,10 +12,9 @@ import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityBox;
 import com.github.tartaricacid.touhoulittlemaid.item.AbstractStoreMaidItem;
 
 /**
- * PORT: upstream {@code crafting/AltarRecipe}. Recipes are defined in Java
- * ({@link AltarRecipes}) instead of being loaded from the upstream JSON
- * datapack: 1.7.10 has no datapack or recipe registry, and the 1.20 item ids
- * need a hand-written mapping to 1.7.10 items anyway.
+ * PORT: upstream {@code crafting/AltarRecipe}. The built-in recipes map 1.20
+ * item IDs to 1.7.10 items in {@link AltarRecipes}. CraftTweaker scripts can
+ * edit that registry in place of upstream's JSON datapacks.
  */
 public final class AltarRecipe {
 

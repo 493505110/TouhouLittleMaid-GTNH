@@ -112,7 +112,7 @@
 - [x] 祭坛多方块与结构（`MultiBlockStructure` 取代 1.7.10 不存在的 Template）
 - [x] 墓碑：女仆死亡生成 `EntityTombstone`，主人/转换工具可打开取回物品
 - [x] 原版工作台配方通过 `GameRegistry` 注册
-- [ ] CraftTweaker 对接
+- [x] CraftTweaker 可选对接，支持祭坛配方增删、替换和重载
 
 **验收：** 生存模式可从祭坛仪式获得女仆；所有方块可放置/破坏/存档。
 

@@ -1,7 +1,8 @@
 package com.github.tartaricacid.touhoulittlemaid.crafting;
 
-import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import net.minecraft.block.Block;
 import net.minecraft.init.Blocks;
@@ -20,7 +21,8 @@ import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
  */
 public final class AltarRecipes {
 
-    private static final List<AltarRecipe> RECIPES = new ArrayList<>();
+    private static final List<AltarRecipe> RECIPES = new CopyOnWriteArrayList<>();
+    private static final List<AltarRecipe> RECIPE_VIEW = Collections.unmodifiableList(RECIPES);
 
     private AltarRecipes() {}
 
@@ -494,7 +496,29 @@ public final class AltarRecipes {
     }
 
     public static List<AltarRecipe> getRecipes() {
-        return RECIPES;
+        return RECIPE_VIEW;
+    }
+
+    /** Replace or remove a recipe and return the inverse for script reload, which undoes edits in reverse order. */
+    public static synchronized Runnable editRecipe(String id, AltarRecipe replacement) {
+        for (int i = 0; i < RECIPES.size(); i++) {
+            AltarRecipe previous = RECIPES.get(i);
+            if (previous.getId()
+                .equals(id)) {
+                int index = i;
+                if (replacement == null) {
+                    RECIPES.remove(index);
+                    return () -> RECIPES.add(index, previous);
+                }
+                RECIPES.set(index, replacement);
+                return () -> RECIPES.set(index, previous);
+            }
+        }
+        if (replacement != null) {
+            add(replacement);
+            return () -> RECIPES.remove(replacement);
+        }
+        return () -> {};
     }
 
     private static void add(AltarRecipe recipe) {

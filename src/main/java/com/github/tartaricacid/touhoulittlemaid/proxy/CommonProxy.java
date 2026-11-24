@@ -7,6 +7,7 @@ import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.block.ModBlocks;
 import com.github.tartaricacid.touhoulittlemaid.block.multiblock.MultiBlockManager;
 import com.github.tartaricacid.touhoulittlemaid.command.CommandTLM;
+import com.github.tartaricacid.touhoulittlemaid.compat.crafttweaker.AltarTweaker;
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.crafting.AltarRecipes;
 import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackManager;
@@ -58,6 +59,7 @@ import com.github.tartaricacid.touhoulittlemaid.network.WirelessIOModeMessageHan
 import com.github.tartaricacid.touhoulittlemaid.task.MaidTasks;
 
 import cpw.mods.fml.common.FMLCommonHandler;
+import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.common.event.FMLInitializationEvent;
 import cpw.mods.fml.common.event.FMLPostInitializationEvent;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
@@ -104,6 +106,9 @@ public class CommonProxy {
         PowerAchievements.register();
         MultiBlockManager.init();
         AltarRecipes.init();
+        if (Loader.isModLoaded("MineTweaker3")) {
+            AltarTweaker.register();
+        }
         BackpackManager.init();
         MaidTasks.register();
         NETWORK.registerMessage(MaidTaskMessageHandler.class, MaidTaskMessage.class, 0, Side.SERVER);
