@@ -17,9 +17,11 @@ import net.minecraft.entity.monster.EntityCreeper;
 import net.minecraftforge.common.MinecraftForge;
 
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidBrainSetupEvent;
+import com.github.tartaricacid.touhoulittlemaid.api.task.IMaidTask;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.sensor.MaidPickupEntitiesSensor;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.task.MaidTaskManager;
 
 /**
  * PORT: upstream entity/ai/brain/MaidBrain. Schedule and shared targets live
@@ -189,9 +191,10 @@ public final class MaidBrain {
 
     // PORT: upstream MaidNearestLivingEntitySensor. Keep visibility checks lazy through EntitySenses.
     private void senseLiving() {
-        List<EntityLivingBase> nearby = this.maid.worldObj.getEntitiesWithinAABB(
-            EntityLivingBase.class,
-            this.maid.boundingBox.expand(CREEPER_RANGE, CREEPER_RANGE, CREEPER_RANGE));
+        IMaidTask searchTask = scheduledActivity() == MaidActivity.WORK ? this.maid.getTask()
+            : MaidTaskManager.getIdleTask();
+        List<EntityLivingBase> nearby = this.maid.worldObj
+            .getEntitiesWithinAABB(EntityLivingBase.class, searchTask.searchDimension(this.maid));
         nearby.removeIf(entity -> entity == this.maid || !entity.isEntityAlive());
         nearby.sort(Comparator.comparingDouble(this.maid::getDistanceSqToEntity));
         setMemory(NEARBY_LIVING, List.copyOf(nearby));

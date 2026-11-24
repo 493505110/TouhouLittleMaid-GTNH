@@ -6,11 +6,8 @@ import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.ai.EntityAIBase;
 import net.minecraft.pathfinding.PathEntity;
 import net.minecraft.pathfinding.PathNavigate;
-import net.minecraft.util.AxisAlignedBB;
-import net.minecraft.util.ChunkCoordinates;
 import net.minecraft.util.Vec3;
 
-import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 
 /**
@@ -154,15 +151,10 @@ public class EntityAIMaidAttack extends EntityAIBase {
     }
 
     private boolean findTarget() {
-        double searchRadius = this.maid.hasHome() ? this.maid.func_110174_bM() : GeneralConfig.maidNonHomeRange;
-        AxisAlignedBB searchBounds = this.maid.boundingBox;
-        if (this.maid.hasHome()) {
-            ChunkCoordinates home = this.maid.getHomePosition();
-            searchBounds = AxisAlignedBB
-                .getBoundingBox(home.posX, home.posY, home.posZ, home.posX + 1, home.posY + 1, home.posZ + 1);
-        }
-        List<EntityLivingBase> candidates = this.maid.worldObj
-            .getEntitiesWithinAABB(EntityLivingBase.class, searchBounds.expand(searchRadius, 4.0D, searchRadius));
+        List<EntityLivingBase> candidates = this.maid.worldObj.getEntitiesWithinAABB(
+            EntityLivingBase.class,
+            this.maid.getTask()
+                .searchDimension(this.maid));
         double bestDistanceSq = Double.MAX_VALUE;
         double reachSq = attackReachSquared();
         for (EntityLivingBase candidate : candidates) {

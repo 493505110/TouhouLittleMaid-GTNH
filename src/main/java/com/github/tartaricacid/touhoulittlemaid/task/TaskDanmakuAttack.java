@@ -4,8 +4,11 @@ import java.util.List;
 
 import net.minecraft.entity.ai.EntityAIBase;
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.AxisAlignedBB;
+import net.minecraft.util.ChunkCoordinates;
 
 import com.github.tartaricacid.touhoulittlemaid.api.task.IAttackTask;
+import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidDanmaku;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemGohei;
@@ -30,6 +33,27 @@ public class TaskDanmakuAttack implements IAttackTask {
                 "has_gohei",
                 maid.getMaidInventory()
                     .findHand(ItemGohei::isGohei) >= 0));
+    }
+
+    @Override
+    public float searchRadius(EntityMaid maid) {
+        return GeneralConfig.maidDanmakuRange;
+    }
+
+    @Override
+    public AxisAlignedBB searchDimension(EntityMaid maid) {
+        if (maid.getMaidInventory()
+            .findHand(ItemGohei::isGohei) < 0) {
+            return IAttackTask.super.searchDimension(maid);
+        }
+        double radius = searchRadius(maid);
+        AxisAlignedBB bounds = maid.boundingBox;
+        if (maid.hasHome()) {
+            ChunkCoordinates home = maid.getHomePosition();
+            bounds = AxisAlignedBB
+                .getBoundingBox(home.posX, home.posY, home.posZ, home.posX + 1, home.posY + 1, home.posZ + 1);
+        }
+        return bounds.expand(radius, radius, radius);
     }
 
     @Override

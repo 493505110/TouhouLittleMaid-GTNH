@@ -4,8 +4,11 @@ import java.util.List;
 
 import net.minecraft.entity.ai.EntityAIBase;
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.AxisAlignedBB;
+import net.minecraft.util.ChunkCoordinates;
 import net.minecraft.util.StatCollector;
 
+import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 
 /**
@@ -18,6 +21,8 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
  * </p>
  */
 public interface IMaidTask {
+
+    int VERTICAL_SEARCH_RANGE = 4;
 
     /** Stable id, e.g. {@code touhou_little_maid:idle}. */
     String getId();
@@ -96,6 +101,23 @@ public interface IMaidTask {
     /** PORT: upstream enableEating — controls scheduled work meals. */
     default boolean enableEating(EntityMaid maid) {
         return true;
+    }
+
+    /** PORT: upstream searchRadius — use the active restriction or follow radius. */
+    default float searchRadius(EntityMaid maid) {
+        return maid.hasHome() ? maid.func_110174_bM() : GeneralConfig.maidNonHomeRange;
+    }
+
+    /** PORT: upstream searchDimension — bound nearby-entity sensing to this task's search area. */
+    default AxisAlignedBB searchDimension(EntityMaid maid) {
+        float radius = searchRadius(maid);
+        if (maid.hasHome()) {
+            ChunkCoordinates home = maid.getHomePosition();
+            return AxisAlignedBB
+                .getBoundingBox(home.posX, home.posY, home.posZ, home.posX + 1, home.posY + 1, home.posZ + 1)
+                .expand(radius, VERTICAL_SEARCH_RANGE, radius);
+        }
+        return maid.boundingBox.expand(radius, VERTICAL_SEARCH_RANGE, radius);
     }
 
     /** Whether the task AI can also work while the maid is a passenger. */

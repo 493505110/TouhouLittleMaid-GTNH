@@ -304,11 +304,15 @@
 - [x] P3 Brain 记忆和扩展传感器：每只女仆有独立的类型化运行时记忆，扩展通过
       `MaidBrainSetupEvent` 注册定期传感器，先更新记忆再运行 AI。附近生物快照供恐慌和张望共用，
       视线沿用 1.7.10 的判定。冒烟覆盖传感器周期、目标读取、女仆间隔离和清除记忆。
+- [x] P3 Brain 任务搜索区域：`IMaidTask.searchRadius/searchDimension` 对齐上游任务搜索范围，
+      附近生物记忆按当前 WORK 任务或 IDLE 默认任务生成；弓箭与弹幕武器可用时使用各自配置射程，
+      无武器时回退到默认限制范围。近战 AI 复用同一搜索区域。
 - [x] P3 拾取传感器：每 30 tick 按活动范围、视线和拾取设置更新候选；沿用 1.7.10
       寻路检查终点能否进入拾取距离，再追踪物品、箭、经验球或灵力点。冒烟验证跳过
       可见但走不到的物品，拾取更远的可达物品，以及原有拾取事件和类型过滤。
 - [ ] Brain 兼容差异：上游 `NEAREST_LIVING_ENTITIES` / `NEAREST_VISIBLE_LIVING_ENTITIES` 在移植中由
-      `MaidBrain.NEARBY_LIVING` 和 `EntitySenses` 判定，`NEAREST_HOSTILE` 保留为类型化运行时记忆；
+      `MaidBrain.NEARBY_LIVING` 和 `EntitySenses` 判定，并按 WORK 任务的 `searchDimension` 或
+      IDLE 默认任务限制候选区域；`NEAREST_HOSTILE` 保留为类型化运行时记忆；
       `PATH` / `WALK_TARGET` / `CANT_REACH_WALK_TARGET_SINCE` 由 `MaidNavigate` 与目标 AI 的
       `PathEntity`、重试计数持有，`DOORS_TO_CLOSE` 由导航记录已打开门，`LOOK_TARGET` 使用
       `EntityLookHelper`；受伤由 `lastDamageSource` / `panicSource` 保存，攻击目标和冷却由战斗 AI
