@@ -20,6 +20,9 @@ endorsed by, affiliated with, or maintained by the upstream authors or the
 GTNH team. Bugs introduced by the port are the port's own.
 
 Files copied or adapted from upstream remain under their original licenses.
+The bundled Rhino JavaScript engine is distributed under the Mozilla Public License 2.0.
+Its corresponding source is published at
+https://repo.maven.apache.org/maven2/org/mozilla/rhino/1.9.2/rhino-1.9.2-sources.jar.
 Upstream art and audio keep the CC BY-NC-SA 4.0 terms, attribution and
 share-alike requirements. Upstream asset copyright (c) 2019–2025 tartaric_acid.
 The port's asset adaptations include 1.7.10 resource paths, sound event

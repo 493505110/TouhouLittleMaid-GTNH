@@ -7,6 +7,7 @@ import org.joml.Vector2f;
 
 import com.github.tartaricacid.touhoulittlemaid.client.animation.gecko.AnimationManager;
 import com.github.tartaricacid.touhoulittlemaid.client.animation.gecko.AnimationRegister;
+import com.github.tartaricacid.touhoulittlemaid.client.animation.legacy.LegacyAnimation;
 import com.github.tartaricacid.touhoulittlemaid.client.resource.MaidModelEntry;
 import com.github.tartaricacid.touhoulittlemaid.client.resource.MaidModelPacks;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
@@ -18,6 +19,7 @@ import com.github.tartaricacid.touhoulittlemaid.geckolib4.core.event.predicate.A
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.geo.animated.AnimatedGeoBone;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.geo.animated.AnimatedGeoModel;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.model.provider.data.EntityModelData;
+import com.mojang.blaze3d.vertex.PoseStack;
 
 /**
  * PORT: upstream {@code GeckoMaidEntity} / {@code AnimationManager}.
@@ -35,6 +37,7 @@ public class MaidAnimatable extends AnimatableEntity<EntityMaid> {
     /** Animation rotation of the head bone, before the look rotation. */
     private final Vector2f headRot = new Vector2f();
     private ResourceLocation lastAnimation;
+    private PoseStack legacyTransform;
 
     public MaidAnimatable(EntityMaid maid) {
         super(maid, 20);
@@ -179,5 +182,23 @@ public class MaidAnimatable extends AnimatableEntity<EntityMaid> {
         // the GL bone transform and the 1.20 PoseStack share a handedness.
         head.setRotationX(this.headRot.x + (float) Math.toRadians(data.headPitch));
         head.setRotationY(this.headRot.y + (float) Math.toRadians(data.netHeadYaw));
+    }
+
+    public PoseStack updateLegacyAnimations(MaidModelEntry entry, float partialTicks, boolean updated) {
+        if (entry.legacyAnimations()
+            .isEmpty()) {
+            this.legacyTransform = null;
+        } else if (updated) {
+            this.legacyTransform = new PoseStack();
+            for (LegacyAnimation animation : entry.legacyAnimations()) {
+                animation.apply(
+                    this.entity,
+                    getCurrentModel(),
+                    this.entity.ticksExisted + partialTicks,
+                    partialTicks,
+                    this.legacyTransform);
+            }
+        }
+        return this.legacyTransform;
     }
 }

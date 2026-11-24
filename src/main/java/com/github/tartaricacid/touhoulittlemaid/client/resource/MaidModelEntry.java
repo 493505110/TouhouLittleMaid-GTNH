@@ -4,7 +4,7 @@ import java.util.List;
 
 import net.minecraft.util.ResourceLocation;
 
-import com.github.tartaricacid.touhoulittlemaid.client.animation.legacy.LegacyMaidAnimation;
+import com.github.tartaricacid.touhoulittlemaid.client.animation.legacy.LegacyAnimation;
 
 /**
  * One selectable maid model: a built-in skin or an entry from a
@@ -18,7 +18,7 @@ import com.github.tartaricacid.touhoulittlemaid.client.animation.legacy.LegacyMa
  */
 public record MaidModelEntry(String id, ResourceLocation model, ResourceLocation animation, String name,
     ResourceLocation texture, int textureGlId, float entityScale, float itemScale, List<String> description,
-    String soundPack, List<LegacyMaidAnimation> legacyAnimations) {
+    String soundPack, List<LegacyAnimation> legacyAnimations) {
 
     public MaidModelEntry(String id, ResourceLocation model, ResourceLocation animation, String name,
         ResourceLocation texture, int textureGlId, float entityScale, float itemScale, List<String> description,

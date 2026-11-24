@@ -1,5 +1,6 @@
 package com.github.tartaricacid.touhoulittlemaid.client.renderer.entity;
 
+import java.nio.FloatBuffer;
 import java.util.Collections;
 
 import net.minecraft.block.Block;
@@ -23,10 +24,10 @@ import net.minecraftforge.client.IItemRenderer;
 import net.minecraftforge.client.MinecraftForgeClient;
 
 import org.joml.Vector3f;
+import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
 
 import com.github.tartaricacid.touhoulittlemaid.client.animation.MaidAnimatable;
-import com.github.tartaricacid.touhoulittlemaid.client.animation.legacy.LegacyMaidAnimation;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.item.HeldModelItemRenderer;
 import com.github.tartaricacid.touhoulittlemaid.client.resource.MaidModelEntry;
 import com.github.tartaricacid.touhoulittlemaid.client.resource.MaidModelPacks;
@@ -39,6 +40,7 @@ import com.github.tartaricacid.touhoulittlemaid.geckolib4.geo.animated.AnimatedG
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.geo.render.built.GeoBone;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.geo.render.built.GeoMesh;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.model.provider.data.EntityModelData;
+import com.mojang.blaze3d.vertex.PoseStack;
 
 /**
  * 1.7.10 renderer for the vendored Geckolib 4 runtime. The 1.20 renderer
@@ -46,6 +48,8 @@ import com.github.tartaricacid.touhoulittlemaid.geckolib4.model.provider.data.En
  * GL11 and the Tessellator.
  */
 public class RenderMaid extends RendererLivingEntity {
+
+    private final FloatBuffer legacyMatrix = BufferUtils.createFloatBuffer(16);
 
     public RenderMaid() {
         super(new ModelBase() {}, 0.35F);
@@ -100,11 +104,7 @@ public class RenderMaid extends RendererLivingEntity {
         }
         animatable.updateHead(data, updated);
         MaidModelEntry entry = MaidModelPacks.get(maid.getSkinId());
-        if (updated) {
-            for (LegacyMaidAnimation animation : entry.legacyAnimations()) {
-                animation.apply(maid, model, maid.ticksExisted + partialTicks);
-            }
-        }
+        PoseStack legacyTransform = animatable.updateLegacyAnimations(entry, partialTicks, updated);
 
         // GeckoLib 4 in 1.20 shades the model with the packed light map only;
         // its render types never apply directional lighting. 1.7.10 leaves the
@@ -126,6 +126,12 @@ public class RenderMaid extends RendererLivingEntity {
             }
             float renderScale = entry.entityScale();
             GL11.glScalef(renderScale, renderScale, renderScale);
+            if (legacyTransform != null) {
+                GL11.glMultMatrix(
+                    legacyTransform.last()
+                        .pose()
+                        .get(this.legacyMatrix));
+            }
             GL11.glDisable(GL11.GL_CULL_FACE);
             GL11.glDisable(GL11.GL_LIGHTING);
             GL11.glEnable(GL11.GL_ALPHA_TEST);

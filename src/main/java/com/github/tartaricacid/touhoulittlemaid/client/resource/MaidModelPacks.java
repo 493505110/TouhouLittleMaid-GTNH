@@ -25,7 +25,9 @@ import net.minecraft.client.renderer.texture.TextureUtil;
 import net.minecraft.util.ResourceLocation;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
+import com.github.tartaricacid.touhoulittlemaid.client.animation.legacy.LegacyAnimation;
 import com.github.tartaricacid.touhoulittlemaid.client.animation.legacy.LegacyMaidAnimation;
+import com.github.tartaricacid.touhoulittlemaid.client.animation.legacy.LegacyScriptAnimation;
 import com.github.tartaricacid.touhoulittlemaid.client.model.geo.MaidAssetLoader;
 import com.github.tartaricacid.touhoulittlemaid.client.model.geo.MaidGeoModel;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.texture.ByteArrayTexture;
@@ -350,15 +352,16 @@ public final class MaidModelPacks {
         MaidAssetLoader.registerGeo(modelId, new ByteArrayInputStream(modelData), legacyMaid);
 
         List<InputStream> animations = new ArrayList<>();
-        List<LegacyMaidAnimation> legacyAnimations = new ArrayList<>();
+        List<LegacyAnimation> legacyAnimations = new ArrayList<>();
         JsonArray animationList = json.has("animation") ? json.getAsJsonArray("animation") : null;
         if (animationList != null) {
             for (JsonElement animationElement : animationList) {
                 ResourceLocation animation = new ResourceLocation(animationElement.getAsString());
                 if (!animation.getResourcePath()
                     .endsWith(".json")) {
-                    if (legacyMaid) {
-                        LegacyMaidAnimation action = LegacyMaidAnimation.fromResource(animation);
+                    if (legacyMaid && animation.getResourcePath()
+                        .endsWith(".js")) {
+                        LegacyAnimation action = loadLegacyAnimation(source, animation);
                         if (action != null) {
                             legacyAnimations.add(action);
                         }
@@ -388,6 +391,33 @@ public final class MaidModelPacks {
             List.copyOf(legacyAnimations));
         ENTRIES.put(modelIdString, entry);
         return entry;
+    }
+
+    private static LegacyAnimation loadLegacyAnimation(PackSource pack, ResourceLocation id) {
+        LegacyAnimation builtin = LegacyMaidAnimation.fromResource(id);
+        if (builtin != null) {
+            return builtin;
+        }
+        if (id.getResourcePath()
+            .contains("..")
+            || id.getResourcePath()
+                .contains("\\")
+            || id.getResourceDomain()
+                .contains("/")
+            || id.getResourceDomain()
+                .contains("\\")
+            || id.getResourceDomain()
+                .contains("..")) {
+            return null;
+        }
+        try {
+            byte[] contents = pack.read(id);
+            return contents == null ? null
+                : LegacyScriptAnimation.load(id, new String(contents, StandardCharsets.UTF_8));
+        } catch (IOException | RuntimeException failure) {
+            TouhouLittleMaid.LOGGER.warn("Failed to load legacy maid animation {}", id, failure);
+            return null;
+        }
     }
 
     private static MaidModelPack.Icon loadIcon(PackSource source, JsonObject root, String sourceName) {

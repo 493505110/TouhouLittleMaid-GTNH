@@ -9,7 +9,7 @@ import com.github.tartaricacid.touhoulittlemaid.geckolib4.geo.animated.AnimatedG
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.geo.animated.AnimatedGeoModel;
 
 // PORT: upstream client/animation/inner/SpecialAnimation and EntityBaseAnimation.
-public enum LegacyMaidAnimation {
+public enum LegacyMaidAnimation implements LegacyAnimation {
 
     HECATIA_DIMENSION,
     WAKASAGIHIME_SIT,
@@ -33,6 +33,7 @@ public enum LegacyMaidAnimation {
         };
     }
 
+    @Override
     public void apply(EntityMaid maid, AnimatedGeoModel model, float age) {
         switch (this) {
             case HECATIA_DIMENSION -> applyHecatia(maid, model);

@@ -44,6 +44,9 @@ dependencies {
     shadowImplementation("com.fasterxml.jackson.core:jackson-databind:2.9.0")
     shadowImplementation("com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.9.0")
 
+    // Legacy model packs use JavaScript animations on runtimes without Nashorn.
+    shadowImplementation("org.mozilla:rhino:1.9.2")
+
     // Cloth Config v11 AutoConfig serializers are bundled and relocated with the port.
     shadowImplementation("blue.endless:jankson:1.2.3")
     shadowImplementation("com.moandjiezana.toml:toml4j:0.7.2") { exclude group: "com.google.code.gson", module: "gson" }

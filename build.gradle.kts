@@ -5,7 +5,7 @@ plugins {
     id("com.gtnewhorizons.gtnhconvention")
 }
 
-val projectNotices = files("NOTICE.md", "LICENSE-MIT", "LICENSE-CC", "LICENSE-PATCHOULI")
+val projectNotices = files("NOTICE.md", "LICENSE-MIT", "LICENSE-CC", "LICENSE-PATCHOULI", "LICENSE-RHINO")
 tasks.named<ProcessResources>("processResources") {
     from(projectNotices) {
         into("META-INF/licenses")
