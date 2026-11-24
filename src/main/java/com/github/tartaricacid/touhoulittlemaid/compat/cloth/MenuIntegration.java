@@ -2,6 +2,9 @@ package com.github.tartaricacid.touhoulittlemaid.compat.cloth;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
+import java.util.regex.Pattern;
+import java.util.regex.PatternSyntaxException;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiScreen;
@@ -139,11 +142,11 @@ public final class MenuIntegration {
         maid.addEntry(live(entries, "maid.maid_home_meals_block_list", config.get("maidHomeMealsBlockList"), false));
         maid.addEntry(live(entries, "maid.maid_heal_meals_block_list", config.get("maidHealMealsBlockList"), false));
         maid.addEntry(
-            live(entries, "maid.maid_work_meals_block_list_regex", config.get("maidWorkMealsBlockListRegEx"), false));
+            mealRegexList(entries, "maid.maid_work_meals_block_list_regex", config.get("maidWorkMealsBlockListRegEx")));
         maid.addEntry(
-            live(entries, "maid.maid_home_meals_block_list_regex", config.get("maidHomeMealsBlockListRegEx"), false));
+            mealRegexList(entries, "maid.maid_home_meals_block_list_regex", config.get("maidHomeMealsBlockListRegEx")));
         maid.addEntry(
-            live(entries, "maid.maid_heal_meals_block_list_regex", config.get("maidHealMealsBlockListRegEx"), false));
+            mealRegexList(entries, "maid.maid_heal_meals_block_list_regex", config.get("maidHealMealsBlockListRegEx")));
         maid.addEntry(
             live(entries, "maid.maid_eaten_return_container_list", config.get("maidEatenReturnContainerList"), false));
         maid.addEntry(
@@ -368,5 +371,26 @@ public final class MenuIntegration {
                 .setSaveConsumer(property::set)
                 .build();
         };
+    }
+
+    private static AbstractConfigListEntry<?> mealRegexList(ConfigEntryBuilder entries, String key, Property property) {
+        IChatComponent tooltip = StatCollector.canTranslate(KEY + key + ".tooltip") ? label(key + ".tooltip")
+            : new ChatComponentText(property.comment == null ? "" : property.comment);
+        return entries.startStrList(label(key), Arrays.asList(property.getStringList()))
+            .setDefaultValue(Arrays.asList(property.getDefaults()))
+            .setTooltip(tooltip)
+            .setCellErrorSupplier(value -> {
+                try {
+                    Pattern.compile(value);
+                    return Optional.empty();
+                } catch (PatternSyntaxException exception) {
+                    return Optional.of(new ChatComponentText(exception.getDescription()));
+                }
+            })
+            .setSaveConsumer(values -> {
+                property.set(values.toArray(String[]::new));
+                GeneralConfig.reloadMealRegexBlocklists();
+            })
+            .build();
     }
 }

@@ -149,15 +149,7 @@ public final class GeneralConfig {
             "maidHealMealsBlockList",
             "Item registry names skipped when the maid heals with food",
             DEFAULT_MEAL_BLACKLIST);
-        maidWorkMealsBlockListRegex = readRegexList(
-            "maidWorkMealsBlockListRegEx",
-            "Full-match regular expressions for item registry names blocked as work meals");
-        maidHomeMealsBlockListRegex = readRegexList(
-            "maidHomeMealsBlockListRegEx",
-            "Full-match regular expressions for item registry names blocked as home meals");
-        maidHealMealsBlockListRegex = readRegexList(
-            "maidHealMealsBlockListRegEx",
-            "Full-match regular expressions for item registry names blocked as healing meals");
+        reloadMealRegexBlocklists();
         maidEatenReturnContainerList = List.of(
             configuration.getStringList(
                 "maidEatenReturnContainerList",
@@ -324,6 +316,21 @@ public final class GeneralConfig {
         return Arrays.stream(configuration.getStringList(name, CATEGORY_GENERAL, new String[0], comment))
             .map(Pattern::compile)
             .toList();
+    }
+
+    public static void reloadMealRegexBlocklists() {
+        List<Pattern> work = readRegexList(
+            "maidWorkMealsBlockListRegEx",
+            "Full-match regular expressions for item registry names blocked as work meals");
+        List<Pattern> home = readRegexList(
+            "maidHomeMealsBlockListRegEx",
+            "Full-match regular expressions for item registry names blocked as home meals");
+        List<Pattern> heal = readRegexList(
+            "maidHealMealsBlockListRegEx",
+            "Full-match regular expressions for item registry names blocked as healing meals");
+        maidWorkMealsBlockListRegex = work;
+        maidHomeMealsBlockListRegex = home;
+        maidHealMealsBlockListRegex = heal;
     }
 
     public static boolean matchesMealBlacklist(ItemStack stack, Set<String> itemIds, List<Pattern> patterns) {
