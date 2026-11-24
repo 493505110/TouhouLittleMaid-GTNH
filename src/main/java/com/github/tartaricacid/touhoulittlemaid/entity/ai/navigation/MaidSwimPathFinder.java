@@ -1,11 +1,17 @@
 package com.github.tartaricacid.touhoulittlemaid.entity.ai.navigation;
 
 import java.util.ArrayDeque;
+import java.util.Comparator;
 import java.util.Deque;
-import java.util.HashSet;
-import java.util.Set;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.PriorityQueue;
+import java.util.Queue;
+import java.util.function.Predicate;
 
 import net.minecraft.block.material.Material;
+import net.minecraft.entity.Entity;
+import net.minecraft.pathfinding.PathEntity;
 import net.minecraft.pathfinding.PathPoint;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.MathHelper;
@@ -46,14 +52,44 @@ public final class MaidSwimPathFinder {
         if (surface != null) {
             return routeTo(surface);
         }
-        Deque<Node> pending = new ArrayDeque<>();
-        Set<PathPoint> visited = new HashSet<>();
+        Node end = search(new ArrayDeque<>(), node -> eyeMaterial(node) == Material.air);
+        return end == null ? new ArrayDeque<>() : routeTo(end);
+    }
+
+    /** Finds an exact destination in water, or a place to stand at its edge. */
+    PathEntity findPath(PathPoint goal) {
+        if (this.start.cell.distanceToSquared(goal) > RANGE * RANGE) {
+            return null;
+        }
+        Queue<Node> pending = new PriorityQueue<>(
+            Comparator.comparingInt(
+                node -> node.steps + Math.abs(node.cell.xCoord - goal.xCoord)
+                    + Math.abs(node.cell.yCoord - goal.yCoord)
+                    + Math.abs(node.cell.zCoord - goal.zCoord)));
+        Node end = search(pending, node -> node.cell.equals(goal));
+        if (end == null) {
+            return null;
+        }
+        PathPoint[] points = new PathPoint[end.steps];
+        Vec3[] positions = new Vec3[end.steps];
+        for (Node node = end; node.previous != null; node = node.previous) {
+            points[node.steps - 1] = node.cell;
+            positions[node.steps - 1] = Vec3.createVectorHelper(node.x, node.y, node.z);
+        }
+        return new SwimPath(points, positions);
+    }
+
+    private Node search(Queue<Node> pending, Predicate<Node> goal) {
+        Map<PathPoint, Node> visited = new HashMap<>();
         pending.add(this.start);
-        visited.add(this.start.cell);
-        while (!pending.isEmpty()) {
-            Node node = pending.removeFirst();
-            if (node.previous != null && eyeMaterial(node) == Material.air) {
-                return routeTo(node);
+        visited.put(this.start.cell, this.start);
+        for (int visits = 0; visits < MAX_VISITS && !pending.isEmpty(); visits++) {
+            Node node = pending.remove();
+            if (visited.get(node.cell) != node) {
+                continue;
+            }
+            if (node.previous != null && goal.test(node)) {
+                return node;
             }
             if (node.steps >= MAX_STEPS) {
                 continue;
@@ -63,18 +99,19 @@ public final class MaidSwimPathFinder {
                     node.cell.xCoord + direction.offsetX,
                     node.cell.yCoord + direction.offsetY,
                     node.cell.zCoord + direction.offsetZ);
-                if (visited.size() >= MAX_VISITS || visited.contains(cell)
+                Node previous = visited.get(cell);
+                if (previous != null && previous.steps <= node.steps + 1
                     || this.start.cell.distanceToSquared(cell) > RANGE * RANGE) {
                     continue;
                 }
                 Node next = step(node, direction, cell);
                 if (canEnter(next)) {
-                    visited.add(cell);
-                    pending.addLast(next);
+                    visited.put(cell, next);
+                    pending.add(next);
                 }
             }
         }
-        return new ArrayDeque<>();
+        return null;
     }
 
     private Node findStraightSurface() {
@@ -108,10 +145,9 @@ public final class MaidSwimPathFinder {
         if (eye != Material.water && eye != Material.air) {
             return false;
         }
-
         Node from = next.previous;
-        AxisAlignedBB swept = bounds.getOffsetBoundingBox(from.x - start.x, from.y - start.y, from.z - start.z)
-            .addCoord(next.x - from.x, next.y - from.y, next.z - from.z);
+        AxisAlignedBB destination = bounds.getOffsetBoundingBox(next.x - start.x, next.y - start.y, next.z - start.z);
+        AxisAlignedBB swept = destination.addCoord(from.x - next.x, from.y - next.y, from.z - next.z);
         return world.checkChunksExist(
             MathHelper.floor_double(swept.minX),
             eyeY,
@@ -121,7 +157,11 @@ public final class MaidSwimPathFinder {
             MathHelper.floor_double(swept.maxZ))
             && world.func_147461_a(swept)
                 .isEmpty()
-            && !world.isMaterialInBB(swept, Material.lava);
+            && !world.isMaterialInBB(swept, Material.lava)
+            && (eye == Material.water || world.isMaterialInBB(destination, Material.water)
+                || world.getBlock(next.cell.xCoord, next.cell.yCoord - 1, next.cell.zCoord)
+                    .getMaterial() == Material.water
+                || World.doesBlockHaveSolidTopSurface(world, next.cell.xCoord, next.cell.yCoord - 1, next.cell.zCoord));
     }
 
     private Material eyeMaterial(Node node) {
@@ -138,4 +178,19 @@ public final class MaidSwimPathFinder {
     }
 
     private record Node(PathPoint cell, Node previous, double x, double y, double z, int steps) {}
+
+    static final class SwimPath extends PathEntity {
+
+        private final Vec3[] positions;
+
+        SwimPath(PathPoint[] points, Vec3[] positions) {
+            super(points);
+            this.positions = positions;
+        }
+
+        @Override
+        public Vec3 getVectorFromIndex(Entity entity, int index) {
+            return this.positions[index];
+        }
+    }
 }

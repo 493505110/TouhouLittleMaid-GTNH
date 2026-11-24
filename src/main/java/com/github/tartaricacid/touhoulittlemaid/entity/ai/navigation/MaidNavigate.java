@@ -15,6 +15,7 @@ import net.minecraft.pathfinding.PathNavigate;
 import net.minecraft.pathfinding.PathPoint;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.MathHelper;
+import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
@@ -23,9 +24,14 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 // and handle openable blocks and vertical ladder segments before the 1.7.10 move helper ticks.
 public final class MaidNavigate extends PathNavigate {
 
+    private static final int WATER_LOOKAHEAD = 5;
+    private static final int SWIM_RETRY_TICKS = 10;
     private final EntityMaid maid;
     private final World world;
     private final Map<PathPoint, Block> opened = new HashMap<>();
+    private double requestedSpeed;
+    private int swimTicksOnNode;
+    private int nextSwimAttempt;
 
     public MaidNavigate(EntityMaid maid) {
         super(maid, maid.worldObj);
@@ -36,6 +42,10 @@ public final class MaidNavigate extends PathNavigate {
     @Override
     public PathEntity getPathToXYZ(double x, double y, double z) {
         setBreakDoors(this.maid.isOpenDoor());
+        PathEntity swimming = findSwimPath(x, y, z);
+        if (swimming != null) {
+            return swimming;
+        }
         PathEntity path = super.getPathToXYZ(x, y, z);
         return completePath(path, x, y, z);
     }
@@ -43,8 +53,47 @@ public final class MaidNavigate extends PathNavigate {
     @Override
     public PathEntity getPathToEntityLiving(Entity target) {
         setBreakDoors(this.maid.isOpenDoor());
+        PathEntity swimming = findSwimPath(target.posX, target.boundingBox.minY, target.posZ);
+        if (swimming != null) {
+            return swimming;
+        }
         PathEntity path = super.getPathToEntityLiving(target);
         return completePath(path, target.posX, target.boundingBox.minY, target.posZ);
+    }
+
+    // PORT: upstream MaidNavigationManager / MaidUnderWaterPathNavigation.
+    private PathEntity findSwimPath(double x, double y, double z) {
+        if (world.isRemote || maid.ridingEntity != null || !maid.isInWater()) {
+            return null;
+        }
+        PathPoint goal = new PathPoint(
+            MathHelper.floor_double(x),
+            MathHelper.floor_double(y),
+            MathHelper.floor_double(z));
+        PathEntity active = getPath();
+        if (active instanceof MaidSwimPathFinder.SwimPath && !active.isFinished()
+            && goal.equals(active.getFinalPathPoint())) {
+            return active;
+        }
+        return new MaidSwimPathFinder(maid).findPath(goal);
+    }
+
+    @Override
+    public boolean setPath(PathEntity path, double speed) {
+        PathEntity previous = getPath();
+        if (previous != null && path != null
+            && (previous.isFinished() || (previous instanceof MaidSwimPathFinder.SwimPath)
+                != (path instanceof MaidSwimPathFinder.SwimPath))) {
+            clearPathEntity();
+        }
+        if (!super.setPath(path, speed)) {
+            return false;
+        }
+        requestedSpeed = speed;
+        if (previous != getPath()) {
+            swimTicksOnNode = 0;
+        }
+        return true;
     }
 
     private PathEntity completePath(PathEntity path, double x, double y, double z) {
@@ -77,6 +126,26 @@ public final class MaidNavigate extends PathNavigate {
                 closePassedDoors();
                 return;
             }
+            if (path instanceof MaidSwimPathFinder.SwimPath && end != null) {
+                closePassedDoors();
+                if (!maid.isInWater() && maid.onGround && turnToLand(end)) {
+                    super.onUpdateNavigation();
+                    return;
+                }
+                swimAlong(path);
+                return;
+            }
+            if (maid.isInWater() && end != null
+                && maid.ticksExisted >= nextSwimAttempt
+                && (maid.isInsideOfMaterial(Material.water) || upcomingWater(path))) {
+                nextSwimAttempt = maid.ticksExisted + SWIM_RETRY_TICKS;
+                PathEntity swimming = findSwimPath(end.xCoord, end.yCoord, end.zCoord);
+                if (swimming != null && setPath(swimming, requestedSpeed)) {
+                    closePassedDoors();
+                    swimAlong(getPath());
+                    return;
+                }
+            }
             int index = path.getCurrentPathIndex();
             tryOpen(path.getPathPointFromIndex(index));
             if (index + 1 < path.getCurrentPathLength()) {
@@ -87,6 +156,66 @@ public final class MaidNavigate extends PathNavigate {
         if (noPath() || !this.maid.isActiveClimbing() || !climb(getPath())) {
             super.onUpdateNavigation();
         }
+    }
+
+    private boolean turnToLand(PathPoint end) {
+        PathEntity land = super.getPathToXYZ(end.xCoord, end.yCoord, end.zCoord);
+        PathEntity route = completePath(land, end.xCoord, end.yCoord, end.zCoord);
+        return route != null && end.equals(route.getFinalPathPoint()) && setPath(route, requestedSpeed);
+    }
+
+    private boolean upcomingWater(PathEntity path) {
+        int start = path.getCurrentPathIndex();
+        if (path.getCurrentPathLength() - start < WATER_LOOKAHEAD) {
+            return false;
+        }
+        for (int i = start; i < start + WATER_LOOKAHEAD; i++) {
+            PathPoint point = path.getPathPointFromIndex(i);
+            if (!world.blockExists(point.xCoord, point.yCoord, point.zCoord)
+                || world.getBlock(point.xCoord, point.yCoord, point.zCoord)
+                    .getMaterial() != Material.water) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private void swimAlong(PathEntity path) {
+        while (!path.isFinished()) {
+            Vec3 next = path.getPosition(maid);
+            double dx = next.xCoord - maid.posX;
+            double dy = next.yCoord - maid.boundingBox.minY;
+            double dz = next.zCoord - maid.posZ;
+            double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
+            if (distance < 0.06D) {
+                path.incrementPathIndex();
+                swimTicksOnNode = 0;
+                continue;
+            }
+            if (++swimTicksOnNode > 35) {
+                clearPathEntity();
+                break;
+            }
+            double scale = Math.min(1.0D, MathHelper.clamp_double(requestedSpeed * 0.20D, 0.10D, 0.30D) / distance);
+            maid.setAIMoveSpeed(0.0F);
+            maid.motionX = dx * scale;
+            maid.motionY = dy * scale;
+            maid.motionZ = dz * scale;
+            if (!maid.isInWater() && Math.abs(dy) < 0.06D
+                && World.doesBlockHaveSolidTopSurface(
+                    world,
+                    MathHelper.floor_double(maid.posX),
+                    MathHelper.floor_double(maid.boundingBox.minY - 0.06D),
+                    MathHelper.floor_double(maid.posZ))) {
+                // A downward move lets 1.7.10 set onGround even on an exactly level shore.
+                maid.motionY = Math.min(-0.08D, maid.motionY);
+            }
+            return;
+        }
+        maid.setAIMoveSpeed(0.0F);
+        maid.motionX = 0.0D;
+        maid.motionY = 0.0D;
+        maid.motionZ = 0.0D;
     }
 
     private void tryOpen(PathPoint point) {
