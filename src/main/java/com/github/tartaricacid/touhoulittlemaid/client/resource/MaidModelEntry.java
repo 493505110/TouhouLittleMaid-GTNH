@@ -4,6 +4,8 @@ import java.util.List;
 
 import net.minecraft.util.ResourceLocation;
 
+import com.github.tartaricacid.touhoulittlemaid.client.animation.legacy.LegacyMaidAnimation;
+
 /**
  * One selectable maid model: a built-in skin or an entry from a
  * {@code tlm_custom_pack} model pack.
@@ -16,7 +18,24 @@ import net.minecraft.util.ResourceLocation;
  */
 public record MaidModelEntry(String id, ResourceLocation model, ResourceLocation animation, String name,
     ResourceLocation texture, int textureGlId, float entityScale, float itemScale, List<String> description,
-    String soundPack) {
+    String soundPack, List<LegacyMaidAnimation> legacyAnimations) {
+
+    public MaidModelEntry(String id, ResourceLocation model, ResourceLocation animation, String name,
+        ResourceLocation texture, int textureGlId, float entityScale, float itemScale, List<String> description,
+        String soundPack) {
+        this(
+            id,
+            model,
+            animation,
+            name,
+            texture,
+            textureGlId,
+            entityScale,
+            itemScale,
+            description,
+            soundPack,
+            List.of());
+    }
 
     public boolean hasCustomTexture() {
         return this.textureGlId > 0;

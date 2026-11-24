@@ -26,6 +26,7 @@ import org.joml.Vector3f;
 import org.lwjgl.opengl.GL11;
 
 import com.github.tartaricacid.touhoulittlemaid.client.animation.MaidAnimatable;
+import com.github.tartaricacid.touhoulittlemaid.client.animation.legacy.LegacyMaidAnimation;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.item.HeldModelItemRenderer;
 import com.github.tartaricacid.touhoulittlemaid.client.resource.MaidModelEntry;
 import com.github.tartaricacid.touhoulittlemaid.client.resource.MaidModelPacks;
@@ -98,6 +99,12 @@ public class RenderMaid extends RendererLivingEntity {
             return;
         }
         animatable.updateHead(data, updated);
+        MaidModelEntry entry = MaidModelPacks.get(maid.getSkinId());
+        if (updated) {
+            for (LegacyMaidAnimation animation : entry.legacyAnimations()) {
+                animation.apply(maid, model, maid.ticksExisted + partialTicks);
+            }
+        }
 
         // GeckoLib 4 in 1.20 shades the model with the packed light map only;
         // its render types never apply directional lighting. 1.7.10 leaves the
@@ -117,7 +124,6 @@ public class RenderMaid extends RendererLivingEntity {
                 GL11.glRotatef(-(90.0F + maid.rotationPitch), 1.0F, 0.0F, 0.0F);
                 GL11.glTranslatef(0.0F, -1.0F, 0.3F);
             }
-            MaidModelEntry entry = MaidModelPacks.get(maid.getSkinId());
             float renderScale = entry.entityScale();
             GL11.glScalef(renderScale, renderScale, renderScale);
             GL11.glDisable(GL11.GL_CULL_FACE);

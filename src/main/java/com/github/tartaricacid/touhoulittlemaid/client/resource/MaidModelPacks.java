@@ -25,6 +25,7 @@ import net.minecraft.client.renderer.texture.TextureUtil;
 import net.minecraft.util.ResourceLocation;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
+import com.github.tartaricacid.touhoulittlemaid.client.animation.legacy.LegacyMaidAnimation;
 import com.github.tartaricacid.touhoulittlemaid.client.model.geo.MaidAssetLoader;
 import com.github.tartaricacid.touhoulittlemaid.client.model.geo.MaidGeoModel;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.texture.ByteArrayTexture;
@@ -304,7 +305,8 @@ public final class MaidModelPacks {
                         model.entityScale(),
                         model.itemScale(),
                         model.description(),
-                        model.soundPack());
+                        model.soundPack(),
+                        model.legacyAnimations());
                     ENTRIES.put(id, variant);
                     models.add(variant);
                 }
@@ -348,12 +350,19 @@ public final class MaidModelPacks {
         MaidAssetLoader.registerGeo(modelId, new ByteArrayInputStream(modelData), legacyMaid);
 
         List<InputStream> animations = new ArrayList<>();
+        List<LegacyMaidAnimation> legacyAnimations = new ArrayList<>();
         JsonArray animationList = json.has("animation") ? json.getAsJsonArray("animation") : null;
         if (animationList != null) {
             for (JsonElement animationElement : animationList) {
                 ResourceLocation animation = new ResourceLocation(animationElement.getAsString());
                 if (!animation.getResourcePath()
                     .endsWith(".json")) {
+                    if (legacyMaid) {
+                        LegacyMaidAnimation action = LegacyMaidAnimation.fromResource(animation);
+                        if (action != null) {
+                            legacyAnimations.add(action);
+                        }
+                    }
                     continue;
                 }
                 byte[] data = source.read(animation);
@@ -375,7 +384,8 @@ public final class MaidModelPacks {
             scale,
             itemScale,
             textList(json, "description"),
-            textOr(json, "use_sound_pack_id", ""));
+            textOr(json, "use_sound_pack_id", ""),
+            List.copyOf(legacyAnimations));
         ENTRIES.put(modelIdString, entry);
         return entry;
     }
