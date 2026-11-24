@@ -37,6 +37,7 @@ import net.minecraft.util.MathHelper;
 import net.minecraft.util.Vec3;
 import net.minecraft.world.ChunkCoordIntPair;
 import net.minecraft.world.World;
+import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.ISpecialArmor.ArmorProperties;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.oredict.OreDictionary;
@@ -141,6 +142,7 @@ public class EntityMaid extends EntityTameable {
     private int swingingHand = MaidInventory.MAIN_HAND;
     private byte gameStatue;
     private ItemStack itemInUse;
+    private int workMealHeartDelay;
     private int ticksUsingItem;
     private int previousItemUseState;
     private int gomokuWinCount;
@@ -1280,7 +1282,11 @@ public class EntityMaid extends EntityTameable {
         ItemStack meal = getItemInHand(hand);
         if (beginUsingItem(hand) && meal != null && meal.getItem() instanceof ItemFood food) {
             float total = mealNutrition(meal, food);
-            applyTimedFavorability("WorkMeal", getRNG().nextInt(100) < total ? 0 : 1, WORK_MEAL_COOLDOWN);
+            int points = getRNG().nextInt(100) < total ? 0 : 1;
+            applyTimedFavorability("WorkMeal", points, WORK_MEAL_COOLDOWN);
+            if (points > 0) {
+                this.workMealHeartDelay = meal.getMaxItemUseDuration();
+            }
         }
     }
 
@@ -1819,6 +1825,7 @@ public class EntityMaid extends EntityTameable {
             --this.playerHurtSoundCooldown;
         }
         if (!this.worldObj.isRemote) {
+            tickWorkMealHeart();
             updateSwimmingPose();
             this.favorabilityCooldowns.tick();
             if (!(this.ridingEntity instanceof EntitySit)) {
@@ -1851,6 +1858,13 @@ public class EntityMaid extends EntityTameable {
                     this.clientHeadYawTarget,
                     HEAD_LOOK_SPEED);
             }
+        }
+    }
+
+    private void tickWorkMealHeart() {
+        if (this.workMealHeartDelay > 0 && --this.workMealHeartDelay == 0
+            && this.worldObj instanceof WorldServer server) {
+            server.func_147487_a("heart", this.posX, this.posY + 1.0D, this.posZ, 8, 0.3D, 0.4D, 0.3D, 0.02D);
         }
     }
 
