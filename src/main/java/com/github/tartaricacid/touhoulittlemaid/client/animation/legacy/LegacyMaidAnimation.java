@@ -1,5 +1,7 @@
 package com.github.tartaricacid.touhoulittlemaid.client.animation.legacy;
 
+import java.util.List;
+
 import net.minecraft.util.ResourceLocation;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
@@ -16,7 +18,27 @@ public enum LegacyMaidAnimation implements LegacyAnimation {
     BOB,
     ROTATE_Y_FAST,
     ROTATE_Z,
-    RECIPROCATE;
+    RECIPROCATE,
+    BLINK,
+    BEG,
+    HURT,
+    EARS,
+    TAIL,
+    WINGS,
+    SKIRT_HIDDEN,
+    SKIRT_ROTATION,
+    SKIRT_SWING,
+    SLEEP,
+    ARMOR,
+    ARMOR_REVERSE,
+    HEALTH_LESS;
+
+    private static final String[] CHEST_BONES = { "chestPlate", "chestPlateLeft", "chestPlateMiddle",
+        "chestPlateRight" };
+    private static final String[] LEGGING_BONES = { "leggings", "leggingsLeft", "leggingsMiddle", "leggingsRight" };
+    private static final String[] BOOT_BONES = { "bootsLeft", "bootsRight" };
+    public static final List<LegacyMaidAnimation> DEFAULT_ACTIONS = List
+        .of(BLINK, BEG, ARMOR, ARMOR_REVERSE, WINGS, TAIL, SKIRT_ROTATION);
 
     public static LegacyMaidAnimation fromResource(ResourceLocation id) {
         if (!TouhouLittleMaid.MOD_ID.equals(id.getResourceDomain())) {
@@ -29,6 +51,19 @@ public enum LegacyMaidAnimation implements LegacyAnimation {
             case "animation/base/rotation/y_high_speed.js" -> ROTATE_Y_FAST;
             case "animation/base/rotation/z_normal_speed.js" -> ROTATE_Z;
             case "animation/base/rotation/reciprocate.js" -> RECIPROCATE;
+            case "animation/maid/default/head/blink.js" -> BLINK;
+            case "animation/maid/default/head/beg.js" -> BEG;
+            case "animation/maid/default/head/hurt.js" -> HURT;
+            case "animation/maid/default/head/ear_shake.js" -> EARS;
+            case "animation/maid/default/tail/default.js" -> TAIL;
+            case "animation/maid/default/wing/default.js" -> WINGS;
+            case "animation/maid/default/sit/skirt_hidden.js" -> SKIRT_HIDDEN;
+            case "animation/maid/default/sit/skirt_rotation.js" -> SKIRT_ROTATION;
+            case "animation/maid/default/sit/skirt_rotation_swing.js" -> SKIRT_SWING;
+            case "animation/maid/default/sleep/default.js" -> SLEEP;
+            case "animation/maid/default/armor/default.js" -> ARMOR;
+            case "animation/maid/default/armor/reverse.js" -> ARMOR_REVERSE;
+            case "animation/maid/default/health/less_show.js" -> HEALTH_LESS;
             default -> null;
         };
     }
@@ -59,6 +94,118 @@ public enum LegacyMaidAnimation implements LegacyAnimation {
                 rotate(model, "yReciprocate", 'y', angle);
                 rotate(model, "zReciprocate", 'z', angle);
             }
+            case BLINK -> {
+                float cycle = animationPhase(maid, age, 60);
+                boolean hide = !maid.isSleeping() && cycle <= 55.0F;
+                setHidden(model, "blink", hide);
+                setHidden(model, "blink2", hide);
+            }
+            case BEG -> {
+                boolean begging = maid.isBegging();
+                AnimatedGeoBone head = model.head();
+                if (head != null && begging) {
+                    head.setRotationZ(0.139F);
+                }
+                rotateFromRest(model, "ahoge", 'x', begging ? (float) Math.cos(age) * 0.05F : 0.0F);
+                rotateFromRest(model, "ahoge", 'z', begging ? (float) Math.sin(age) * 0.05F : 0.0F);
+                setHidden(model, "begShow", !begging);
+            }
+            case HURT -> setHidden(model, "hurtBlink", maid.hurtTime <= 0);
+            case EARS -> {
+                float cycle = animationPhase(maid, age, 40);
+                float roll = cycle < Math.PI * 4 ? (float) Math.abs(Math.sin(cycle * 0.25D)) * 0.4F : 0.0F;
+                rotateFromRest(model, "earLeftShake", 'z', roll);
+                rotateFromRest(model, "earRightShake", 'z', -roll);
+            }
+            case TAIL -> {
+                rotateFromRest(model, "tail", 'x', (float) Math.sin(age * 0.2D) * 0.05F);
+                rotateFromRest(model, "tail", 'z', (float) Math.cos(age * 0.2D) * 0.1F);
+                setHidden(model, "tail", maid.isSleeping());
+            }
+            case WINGS -> {
+                float yaw = (float) Math.cos(age * 0.3D) * 0.2F;
+                rotateFromRest(model, "wingLeft", 'y', -yaw);
+                rotateFromRest(model, "wingRight", 'y', yaw);
+                setHidden(model, "wingLeft", maid.isSleeping());
+                setHidden(model, "wingRight", maid.isSleeping());
+            }
+            case SKIRT_HIDDEN -> {
+                boolean sitting = maid.isSitting() || maid.ridingEntity != null;
+                setHidden(model, "sittingHiddenSkirt", sitting);
+                setHidden(model, "_sittingHiddenSkirt", !sitting);
+            }
+            case SKIRT_ROTATION -> poseSkirt(
+                model,
+                "sittingRotationSkirt",
+                maid.isSitting() || maid.ridingEntity != null);
+            case SKIRT_SWING -> {
+                boolean sitting = maid.isSitting() || maid.ridingEntity != null;
+                poseSkirt(model, "sittingRotationSwingSkirt", sitting);
+                rotateFromRest(
+                    model,
+                    "sittingRotationSwingSkirt",
+                    'z',
+                    sitting ? 0.0F : (float) Math.sin(age * 0.05D) * 0.03F);
+            }
+            case SLEEP -> {
+                setHidden(model, "sleepHide", maid.isSleeping());
+                setHidden(model, "sleepShow", !maid.isSleeping());
+            }
+            case ARMOR, ARMOR_REVERSE -> applyArmor(maid, model, this == ARMOR_REVERSE);
+            case HEALTH_LESS -> {
+                float ratio = maid.getHealth() / maid.getMaxHealth();
+                setHidden(model, "healthLessQuarterShow", ratio > 0.25F);
+                setHidden(model, "healthLessHalfShow", ratio > 0.5F);
+                setHidden(model, "healthLessThreeQuartersShow", ratio > 0.75F);
+            }
+        }
+    }
+
+    private static float animationPhase(EntityMaid maid, float age, int period) {
+        return (age + Math.abs(
+            maid.getUniqueID()
+                .getLeastSignificantBits() % 10L))
+            % period;
+    }
+
+    private static void poseSkirt(AnimatedGeoModel model, String name, boolean sitting) {
+        AnimatedGeoBone bone = model.bones()
+            .get(name);
+        if (bone != null) {
+            bone.setRotationX(sitting ? 0.567F : bone.getInitialSnapshot().rotationValueX);
+        }
+    }
+
+    private static void applyArmor(EntityMaid maid, AnimatedGeoModel model, boolean reverse) {
+        setHidden(model, reverse ? "_helmet" : "helmet", equipmentHidden(maid, MaidInventory.HEAD, reverse));
+        hideArmorBones(maid, model, reverse, MaidInventory.CHEST, CHEST_BONES);
+        hideArmorBones(maid, model, reverse, MaidInventory.LEGS, LEGGING_BONES);
+        hideArmorBones(maid, model, reverse, MaidInventory.FEET, BOOT_BONES);
+    }
+
+    private static void hideArmorBones(EntityMaid maid, AnimatedGeoModel model, boolean reverse, int slot,
+        String[] names) {
+        boolean hidden = equipmentHidden(maid, slot, reverse);
+        for (String name : names) {
+            setHidden(model, reverse ? "_" + name : name, hidden);
+        }
+    }
+
+    private static boolean equipmentHidden(EntityMaid maid, int slot, boolean reverse) {
+        return (maid.getMaidInventory()
+            .getStackInSlot(slot) == null) != reverse;
+    }
+
+    private static void rotateFromRest(AnimatedGeoModel model, String name, char axis, float angle) {
+        AnimatedGeoBone bone = model.bones()
+            .get(name);
+        if (bone == null) {
+            return;
+        }
+        switch (axis) {
+            case 'x' -> bone.setRotationX(bone.getInitialSnapshot().rotationValueX - angle);
+            case 'y' -> bone.setRotationY(bone.getInitialSnapshot().rotationValueY - angle);
+            case 'z' -> bone.setRotationZ(bone.getInitialSnapshot().rotationValueZ + angle);
         }
     }
 

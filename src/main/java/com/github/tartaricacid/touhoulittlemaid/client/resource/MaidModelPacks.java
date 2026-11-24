@@ -354,6 +354,9 @@ public final class MaidModelPacks {
         List<InputStream> animations = new ArrayList<>();
         List<LegacyAnimation> legacyAnimations = new ArrayList<>();
         JsonArray animationList = json.has("animation") ? json.getAsJsonArray("animation") : null;
+        if (legacyMaid && (animationList == null || animationList.size() == 0)) {
+            legacyAnimations.addAll(LegacyMaidAnimation.DEFAULT_ACTIONS);
+        }
         if (animationList != null) {
             for (JsonElement animationElement : animationList) {
                 ResourceLocation animation = new ResourceLocation(animationElement.getAsString());
