@@ -16,6 +16,20 @@ public class MaidTaskConfigContainer extends AbstractMaidContainer {
         super(playerInventory, maid);
     }
 
+    // PORT: upstream MaidTaskConfigGui#onClose and RefreshMaidBrainMessage.
+    // The server already receives a close event for this container.
+    @Override
+    public void onContainerClosed(EntityPlayer player) {
+        super.onContainerClosed(player);
+        if (this.maid.worldObj.isRemote || player.openContainer != this
+            || player.worldObj != this.maid.worldObj
+            || !this.maid.isEntityAlive()
+            || !this.maid.isOwnedBy(player)) {
+            return;
+        }
+        this.maid.refreshTaskAI();
+    }
+
     @Override
     public ItemStack transferStackInSlot(EntityPlayer player, int index) {
         return transferWithinPlayerInventory(player, index);

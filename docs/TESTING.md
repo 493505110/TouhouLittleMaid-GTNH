@@ -734,3 +734,11 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
 - 默认不公开的饰品和锁定槽均未进入显示槽，客户端容器槽保持独立。
   日志 `_work/bauble-smoke/run-display-sync.log` 含
   `MAID_BAUBLE_DISPLAY_SYNC_PASS`。完整构建通过。
+
+## 44. 关闭任务设置后的 AI 刷新
+
+- Java 25 精简客户端验证任务设置页切换和直接关闭。新目标读到刚保存的攻击分类，
+  正在执行的旧目标只清理一次，Brain 记忆保留。
+- 同一运行回归攻击分类选择、界面编辑、网络同步、重新打开、旧 NBT 和快速移动。
+  日志 `_work/attack-list-smoke/run-task-refresh-final.log` 含
+  `MAID_TASK_CONFIG_REFRESH_PASS` 和 `ATTACK_LIST_SMOKE_PASS ALL CHECKS`。完整构建通过。

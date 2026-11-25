@@ -1582,11 +1582,12 @@ public class EntityMaid extends EntityTameable {
             return true;
         }
         this.dataWatcher.updateObject(DATA_TASK_ID, id);
-        setupTaskAI();
+        refreshTaskAI();
         return true;
     }
 
-    private void setupTaskAI() {
+    /** Rebuild the active task goal using the current configuration. */
+    public void refreshTaskAI() {
         if (this.taskAIRegistered) {
             this.tasks.removeTask(this.taskAI);
             this.taskAIRegistered = false;
@@ -1793,7 +1794,7 @@ public class EntityMaid extends EntityTameable {
         this.baubleInventory.readFromNBT(tag);
         this.attackList.readFromNBT(tag);
         // The constructor installed the default task; rebuild for the saved id.
-        setupTaskAI();
+        refreshTaskAI();
         updateHomeRestriction();
     }
 
@@ -2205,7 +2206,7 @@ public class EntityMaid extends EntityTameable {
         tasks.addTask(4, new EntityAIMaidBeg(this));
         tasks.addTask(5, new EntityAIMaidHome(this));
         tasks.addTask(6, new EntityAIMaidEdible(this));
-        setupTaskAI();
+        refreshTaskAI();
         // PORT: upstream MaidBrain#registerCoreGoals keeps pickup active in every task/activity.
         tasks.addTask(6, new EntityAIMaidBeg(this, true));
         tasks.addTask(6, new EntityAIMaidPickupItems(this));
