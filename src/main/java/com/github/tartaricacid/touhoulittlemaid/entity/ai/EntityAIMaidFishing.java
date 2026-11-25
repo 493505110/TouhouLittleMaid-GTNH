@@ -97,7 +97,7 @@ public class EntityAIMaidFishing extends EntityAIBase {
                 cooldown = 5;
             } else {
                 maid.getNavigator()
-                    .tryMoveToEntityLiving(seat, EntityMaid.FOLLOW_SPEED);
+                    .tryMoveToEntityLiving(seat, EntityMaid.TASK_SPEED);
             }
             return;
         }

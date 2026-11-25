@@ -25,7 +25,7 @@ public class EntityAIMaidPanic extends EntityAIBase {
     private static final double SEARCH_RADIUS = 8.0D;
     private static final double FLEE_DISTANCE = 8.0D;
     private static final int REPATH_INTERVAL = 10;
-    private static final double PANIC_SPEED = 0.7D;
+    private static final double PANIC_SPEED = 1.4D;
 
     private final EntityMaid maid;
     private Entity threat;

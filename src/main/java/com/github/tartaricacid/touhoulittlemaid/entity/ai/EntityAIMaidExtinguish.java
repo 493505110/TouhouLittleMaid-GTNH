@@ -83,7 +83,7 @@ public class EntityAIMaidExtinguish extends EntityAIBase {
             if (--pathCooldown <= 0) {
                 pathCooldown = 10;
                 maid.getNavigator()
-                    .tryMoveToEntityLiving(target, EntityMaid.FOLLOW_SPEED);
+                    .tryMoveToEntityLiving(target, EntityMaid.TASK_SPEED);
             }
             maid.getLookHelper()
                 .setLookPositionWithEntity(target, 30.0F, maid.getVerticalFaceSpeed());

@@ -112,7 +112,7 @@ public class EntityAIMaidFeedAnimal extends EntityAIBase {
     public void startExecuting() {
         if (initialPath != null) {
             maid.getNavigator()
-                .setPath(initialPath, EntityMaid.FOLLOW_SPEED);
+                .setPath(initialPath, EntityMaid.TASK_SPEED);
         }
     }
 
@@ -130,7 +130,7 @@ public class EntityAIMaidFeedAnimal extends EntityAIBase {
             .setLookPositionWithEntity(target, 10.0F, maid.getVerticalFaceSpeed());
         if (maid.getDistanceSqToEntity(target) > 4.0D) {
             maid.getNavigator()
-                .tryMoveToEntityLiving(target, EntityMaid.FOLLOW_SPEED);
+                .tryMoveToEntityLiving(target, EntityMaid.TASK_SPEED);
             return;
         }
         maid.getNavigator()

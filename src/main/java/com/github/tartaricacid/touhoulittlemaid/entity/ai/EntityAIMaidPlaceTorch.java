@@ -60,7 +60,7 @@ public class EntityAIMaidPlaceTorch extends EntityAIBase {
         double dz = this.targetZ + 0.5D - this.maid.posZ;
         if (dx * dx + dy * dy + dz * dz > REACH_SQ) {
             this.maid.getNavigator()
-                .tryMoveToXYZ(this.targetX + 0.5D, this.targetY, this.targetZ + 0.5D, EntityMaid.FOLLOW_SPEED);
+                .tryMoveToXYZ(this.targetX + 0.5D, this.targetY, this.targetZ + 0.5D, EntityMaid.TASK_SPEED);
             return;
         }
         if (hasTorch() && this.maid.worldObj.setBlock(this.targetX, this.targetY, this.targetZ, Blocks.torch, 0, 3)) {

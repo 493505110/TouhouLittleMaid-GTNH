@@ -28,7 +28,7 @@ final class MaidRangedWalkToTarget {
         }
         if (--pathCooldown <= 0) {
             maid.getNavigator()
-                .tryMoveToEntityLiving(target, 0.6D);
+                .tryMoveToEntityLiving(target, EntityMaid.TASK_SPEED);
             pathCooldown = 10;
         }
         return false;

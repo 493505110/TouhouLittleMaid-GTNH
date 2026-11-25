@@ -75,7 +75,7 @@ public class EntityAIMaidBoardGame extends EntityAIBase {
         } else if (maid.getNavigator()
             .noPath()) {
                 maid.getNavigator()
-                    .tryMoveToXYZ(seat.xCoord, seat.yCoord, seat.zCoord, EntityMaid.FOLLOW_SPEED);
+                    .tryMoveToXYZ(seat.xCoord, seat.yCoord, seat.zCoord, EntityMaid.TASK_SPEED);
             }
     }
 

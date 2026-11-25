@@ -136,6 +136,8 @@ public class EntityMaid extends EntityTameable {
 
     /** Upstream {@code MaidFollowOwnerTask(0.5f, 2)} on a 0.7 base speed. */
     public static final double FOLLOW_SPEED = 1.0D;
+    /** Upstream activity speed 0.6f maps to 1.2 on the port's 0.35 movement attribute. */
+    public static final double TASK_SPEED = 1.2D;
     /** Upstream restrict radius default (MaidNonHomeRange = 8). */
     public static final int RESTRICT_RADIUS = 8;
     public static final IAttribute MAID_SHOOT_COOLDOWN = new RangedAttribute(

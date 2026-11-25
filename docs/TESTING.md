@@ -995,6 +995,7 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
 
 ## 71. Brain 随机闲逛回归
 
-- Java 25 精简 Brain 集成回归验证随机闲逛、活动切换及水下脱险正常。
-  `_work/brain-smoke/run-brain-ambient-speed.log` 含
+- Java 25 完整构建及精简 Brain 集成回归验证随机闲逛、活动切换及水下脱险正常。
+  `_work/brain-smoke/run-brain-speed-ratio.log` 含
   `MAID_BRAIN_SCHEDULE_MEAL_PASS` 与 `MAID_BRAIN_SWIM_ROUTE_PASS`。
+- 导航速度按基础移速比例换算：上游 0.7、移植 0.35 时，任务路径 modifier 使用两倍值。

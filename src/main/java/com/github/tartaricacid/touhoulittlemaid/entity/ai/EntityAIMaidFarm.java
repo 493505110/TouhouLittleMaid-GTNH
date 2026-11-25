@@ -98,7 +98,7 @@ public class EntityAIMaidFarm extends EntityAIBase {
                 double approachX = targetCenterX - dx / length * 1.2D;
                 double approachZ = targetCenterZ - dz / length * 1.2D;
                 this.maid.getNavigator()
-                    .tryMoveToXYZ(approachX, this.targetY, approachZ, EntityMaid.FOLLOW_SPEED);
+                    .tryMoveToXYZ(approachX, this.targetY, approachZ, EntityMaid.TASK_SPEED);
             }
             return;
         }

@@ -65,7 +65,7 @@ public class EntityAIMaidPickupItems extends EntityAIBase {
     public void startExecuting() {
         if (this.initialRoute != null) {
             this.maid.getNavigator()
-                .setPath(this.initialRoute, EntityMaid.FOLLOW_SPEED);
+                .setPath(this.initialRoute, EntityMaid.TASK_SPEED);
             this.initialRoute = null;
         }
     }
@@ -123,7 +123,7 @@ public class EntityAIMaidPickupItems extends EntityAIBase {
             return;
         }
         PathEntity route = navigator.getPathToEntityLiving(this.target);
-        if (!reachesPickupRange(route, this.target) || !navigator.setPath(route, EntityMaid.FOLLOW_SPEED)) {
+        if (!reachesPickupRange(route, this.target) || !navigator.setPath(route, EntityMaid.TASK_SPEED)) {
             this.target = null;
         }
     }

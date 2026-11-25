@@ -56,7 +56,7 @@ public class EntityAIMaidMilk extends EntityAIBase {
         }
         if (this.maid.getDistanceSqToEntity(this.target) > REACH_SQ) {
             this.maid.getNavigator()
-                .tryMoveToEntityLiving(this.target, EntityMaid.FOLLOW_SPEED);
+                .tryMoveToEntityLiving(this.target, EntityMaid.TASK_SPEED);
             return;
         }
         if (consumeBucket()) {

@@ -48,7 +48,7 @@ public class EntityAIMaidAttack extends EntityAIBase {
         this.maid.setAttackTarget(this.target);
         if (this.initialPath != null) {
             this.maid.getNavigator()
-                .setPath(this.initialPath, EntityMaid.FOLLOW_SPEED);
+                .setPath(this.initialPath, EntityMaid.TASK_SPEED);
         }
         this.initialPath = null;
         this.repathCooldown = REPATH_INTERVAL;
@@ -136,7 +136,7 @@ public class EntityAIMaidAttack extends EntityAIBase {
         }
         PathEntity path = this.maid.getEntitySenses()
             .canSee(this.target) ? findPathTo(this.target) : null;
-        if (path == null || !navigator.setPath(path, EntityMaid.FOLLOW_SPEED)) {
+        if (path == null || !navigator.setPath(path, EntityMaid.TASK_SPEED)) {
             this.target = null;
         }
     }

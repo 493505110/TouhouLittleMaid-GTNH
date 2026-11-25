@@ -80,7 +80,7 @@ public final class EntityAIMaidBeg extends EntityAIBase {
         } else if (--repathCooldown <= 0) {
             repathCooldown = 10;
             maid.getNavigator()
-                .tryMoveToEntityLiving(owner, EntityMaid.FOLLOW_SPEED);
+                .tryMoveToEntityLiving(owner, EntityMaid.TASK_SPEED);
         }
     }
 

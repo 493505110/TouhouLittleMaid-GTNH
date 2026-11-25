@@ -33,7 +33,7 @@ public class EntityAIMaidHome extends EntityAIBase {
 
     private static final int SEARCH_RANGE = 12;
     private static final int CHECK_INTERVAL = 5;
-    private static final double HOME_ACTIVITY_SPEED = 0.6D;
+    private static final double HOME_ACTIVITY_SPEED = EntityMaid.TASK_SPEED;
     private static final double REACH_SQ = 2.25D;
     private static final double CENTER_REACH_SQ = 4.0D;
     private static final double PICNIC_REACH_SQ = 8.0D;

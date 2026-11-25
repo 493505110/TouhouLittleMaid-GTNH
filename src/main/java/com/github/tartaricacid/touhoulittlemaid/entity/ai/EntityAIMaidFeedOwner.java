@@ -65,7 +65,7 @@ public class EntityAIMaidFeedOwner extends EntityAIBase {
         }
         if (this.maid.getDistanceSqToEntity(this.owner) > REACH_SQ) {
             this.maid.getNavigator()
-                .tryMoveToEntityLiving(this.owner, EntityMaid.FOLLOW_SPEED);
+                .tryMoveToEntityLiving(this.owner, EntityMaid.TASK_SPEED);
             return;
         }
         feed();

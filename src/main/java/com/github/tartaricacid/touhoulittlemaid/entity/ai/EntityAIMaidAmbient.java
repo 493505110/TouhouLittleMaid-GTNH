@@ -78,7 +78,7 @@ public final class EntityAIMaidAmbient extends EntityAIBase {
     public void startExecuting() {
         if (walkPath != null) {
             maid.getNavigator()
-                .setPath(walkPath, 0.3D);
+                .setPath(walkPath, 0.6D);
         }
     }
 

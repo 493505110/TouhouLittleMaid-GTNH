@@ -16,7 +16,7 @@ public class EntityAIMaidReturnHome extends EntityAIBase {
 
     private static final int REPATH_INTERVAL = 20;
     private static final int SCHEDULE_REACH = 3;
-    private static final double SCHEDULE_SPEED = 0.7D;
+    private static final double SCHEDULE_SPEED = 1.4D;
 
     private final EntityMaid maid;
     private int repath;
@@ -139,7 +139,7 @@ public class EntityAIMaidReturnHome extends EntityAIBase {
             return;
         }
         maid.getNavigator()
-            .tryMoveToXYZ(center.posX + 0.5D, center.posY, center.posZ + 0.5D, EntityMaid.FOLLOW_SPEED);
+            .tryMoveToXYZ(center.posX + 0.5D, center.posY, center.posZ + 0.5D, SCHEDULE_SPEED);
     }
 
     @Override

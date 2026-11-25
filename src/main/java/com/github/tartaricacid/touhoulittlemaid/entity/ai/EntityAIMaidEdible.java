@@ -51,7 +51,7 @@ public final class EntityAIMaidEdible extends EntityAIBase {
     public void startExecuting() {
         if (this.path != null) {
             this.maid.getNavigator()
-                .setPath(this.path, EntityMaid.FOLLOW_SPEED);
+                .setPath(this.path, EntityMaid.TASK_SPEED);
         }
     }
 
