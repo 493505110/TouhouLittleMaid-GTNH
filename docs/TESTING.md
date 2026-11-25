@@ -1003,3 +1003,7 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
   `_work/brain-smoke/run-brain-look-weight-recheck.log` 含 `MAID_BRAIN_PARROT_LOOK_ID_PASS`、
   `MAID_BRAIN_SCHEDULE_MEAL_PASS` 与 `MAID_BRAIN_SWIM_ROUTE_PASS`。注视行为按附近可用目标类型
   加权，并识别 `Parrot` / `EntityParrot` 和常见命名空间格式。
+- PANIC 从坐姿状态触发时会清除坐下命令，Brain 进入 PANIC 后逃跑 AI 可启动；通过
+  `MAID_BRAIN_PANIC_UNSIT_PASS`，见 `_work/brain-smoke/run-brain-panic-unseat.log`。
+  Et Futurum 共乘分支的新增运行时断言尚未通过验证：开发实例启动该可选 jar 时因
+  `Block.field_149769_e` 缺失而在 Et Futurum 预初始化失败。

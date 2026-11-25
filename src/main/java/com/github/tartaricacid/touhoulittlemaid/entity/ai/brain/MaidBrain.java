@@ -14,11 +14,15 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.ai.EntityAIBase;
 import net.minecraft.entity.monster.EntityCreeper;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraftforge.common.MinecraftForge;
 
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidBrainSetupEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.task.IMaidTask;
+import com.github.tartaricacid.touhoulittlemaid.compat.etfuturum.EtFuturumBoatCompat;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.sensor.MaidPickupEntitiesSensor;
+import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityBroom;
+import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityBroomSeat;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.task.MaidTaskManager;
@@ -136,6 +140,9 @@ public final class MaidBrain {
         MaidActivity next = computeActivity(panicEnabled, scheduled);
         if (next != this.activity) {
             MaidActivity previous = this.activity;
+            if (next == MaidActivity.PANIC) {
+                leaveMountOrSitForDanger();
+            }
             if (next == MaidActivity.PANIC || next != next.unmountedVariant()) {
                 this.maid.getNavigator()
                     .clearPathEntity();
@@ -154,6 +161,31 @@ public final class MaidBrain {
                     .tick(this.maid);
             }
         }
+    }
+
+    private void leaveMountOrSitForDanger() {
+        if (!shouldLeaveMountForDanger()) {
+            return;
+        }
+        this.maid.setSitting(false);
+        if (this.maid.ridingEntity != null) {
+            this.maid.mountEntity(null);
+        }
+    }
+
+    private boolean shouldLeaveMountForDanger() {
+        Entity vehicle = this.maid.ridingEntity;
+        if (vehicle == null) {
+            return true;
+        }
+        if (vehicle instanceof EntityBroomSeat seat) {
+            EntityBroom broom = seat.getBroom();
+            return broom == null || !(broom.riddenByEntity instanceof EntityPlayer);
+        }
+        if (EtFuturumBoatCompat.hasPlayerPassenger(vehicle)) {
+            return false;
+        }
+        return !(vehicle.riddenByEntity instanceof EntityPlayer);
     }
 
     private void switchExtraBehaviors(MaidActivity previous, MaidActivity next) {

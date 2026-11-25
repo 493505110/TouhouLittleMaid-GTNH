@@ -4,6 +4,7 @@ import java.lang.reflect.Method;
 import java.util.List;
 
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.player.EntityPlayer;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
@@ -50,6 +51,23 @@ public final class EtFuturumBoatCompat {
         }
         Object passengers = invoke(getPassengers, boat);
         return passengers instanceof List<?>list && list.size() < 2;
+    }
+
+    public static boolean hasPlayerPassenger(Entity vehicleOrSeat) {
+        Entity boat = getBoat(vehicleOrSeat);
+        if (boat == null) {
+            return false;
+        }
+        Object passengers = invoke(getPassengers, boat);
+        if (!(passengers instanceof List<?>passengerList)) {
+            return false;
+        }
+        for (Object passenger : passengerList) {
+            if (passenger instanceof EntityPlayer) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public static boolean addMaid(Entity boat, EntityMaid maid) {
