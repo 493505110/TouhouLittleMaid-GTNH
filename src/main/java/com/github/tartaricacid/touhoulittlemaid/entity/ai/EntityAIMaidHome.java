@@ -226,7 +226,9 @@ public class EntityAIMaidHome extends EntityAIBase {
             return false;
         }
         if (tile instanceof TileEntityMaidBed) {
-            return activity == MaidActivity.REST && !occupied(tile, EntitySit.MAID_BED);
+            return activity == MaidActivity.REST
+                && !BlockMaidBed.isOccupied(maid.worldObj.getBlockMetadata(tile.xCoord, tile.yCoord, tile.zCoord))
+                && !occupied(tile, EntitySit.MAID_BED);
         }
         if (tile instanceof TileEntityJoy) {
             return activity == MaidActivity.IDLE && tile.getBlockType() instanceof BlockJoy joy
