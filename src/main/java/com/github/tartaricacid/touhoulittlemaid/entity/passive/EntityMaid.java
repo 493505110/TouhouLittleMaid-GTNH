@@ -357,6 +357,7 @@ public class EntityMaid extends EntityTameable {
                 if (level < previousLevel && previousLevel >= 2) {
                     this.baubleInventory.dropLockedSlots();
                 }
+                MaidBaubleHelper.onFavorabilityLevelChange(this, previousLevel, level);
             }
             MinecraftForge.EVENT_BUS.post(new MaidFavorabilityLevelChangeEvent(this, previousLevel, level));
         }
@@ -1447,6 +1448,9 @@ public class EntityMaid extends EntityTameable {
      */
     @Override
     public boolean attackEntityAsMob(Entity target) {
+        if (!worldObj.isRemote) {
+            MaidBaubleHelper.onMeleeAttack(this, target);
+        }
         setLastAttacker(target);
         // PORT: EntityMob does this for mobs; the maid is not a mob, so the
         // arm swing (and therefore the swing animation state) needs it here.

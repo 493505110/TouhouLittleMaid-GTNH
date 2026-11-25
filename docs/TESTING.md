@@ -537,6 +537,9 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
 - 饰品射击冒烟检查注册物品通过饰品槽校验并可存档，弓箭与副手御币在发射前通知已解锁槽位，
   背包、锁定槽位和已卸下的饰品不会触发回调。通过标记 `MAID_RANGED_BAUBLES_PASS`，
   见 `_work/brain-smoke/run-ranged-bauble.log`。
+- 饰品行为冒烟确认关闭拾取也会逐 tick 更新已装备饰品，卸下后停止更新。
+  近战回调可在伤害计算前修改属性。好感回调读取更新后的属性和槽位，先于 Forge 事件触发。
+  通过标记 `MAID_BAUBLE_BEHAVIOR_PASS`，见 `_work/brain-smoke/run-bauble-behavior.log`。
 - 运行命令为 `gradlew.bat -I _work/brain-smoke/init.gradle runClient --offline`，
   日志位于 `_work/brain-smoke/run-verified-2.log`。骑乘与工作时段零食柜的复测日志位于
   `_work/brain-smoke/run-ride-cake.log`。

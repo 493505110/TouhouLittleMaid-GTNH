@@ -22,4 +22,8 @@ public final class BaubleManager {
     public static IMaidBauble getBauble(ItemStack stack) {
         return stack == null || stack.stackSize <= 0 ? null : BAUBLES.get(stack.getItem());
     }
+
+    public static boolean hasBindings() {
+        return !BAUBLES.isEmpty();
+    }
 }

@@ -1,7 +1,9 @@
 package com.github.tartaricacid.touhoulittlemaid.util;
 
 import java.util.List;
+import java.util.function.BiConsumer;
 
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.DamageSource;
@@ -25,13 +27,29 @@ public final class MaidBaubleHelper {
 
     private MaidBaubleHelper() {}
 
+    public static void onMeleeAttack(EntityMaid maid, Entity target) {
+        forEachEquipped(maid, (bauble, stack) -> bauble.onMeleeAttack(maid, stack, target));
+    }
+
     public static void onRangedAttack(EntityMaid maid, IRangedAttackTask task) {
+        forEachEquipped(maid, (bauble, stack) -> bauble.onRangedAttack(maid, stack, task));
+    }
+
+    public static void onFavorabilityLevelChange(EntityMaid maid, int oldLevel, int newLevel) {
+        forEachEquipped(maid, (bauble, stack) -> bauble.onFavorabilityLevelChange(maid, stack, oldLevel, newLevel));
+    }
+
+    private static void forEachEquipped(EntityMaid maid, BiConsumer<IMaidBauble, ItemStack> callback) {
+        if (!BaubleManager.hasBindings()) {
+            return;
+        }
         BaubleInventory inventory = maid.getBaubleInventory();
-        for (int slot = 0; slot < inventory.getUnlockedSlots(); slot++) {
+        int slots = inventory.getUnlockedSlots();
+        for (int slot = 0; slot < slots; slot++) {
             ItemStack stack = inventory.getStackInSlot(slot);
             IMaidBauble bauble = BaubleManager.getBauble(stack);
             if (bauble != null) {
-                bauble.onRangedAttack(maid, stack, task);
+                callback.accept(bauble, stack);
             }
         }
     }
@@ -83,6 +101,7 @@ public final class MaidBaubleHelper {
     }
 
     public static void tick(EntityMaid maid) {
+        forEachEquipped(maid, (bauble, stack) -> bauble.onTick(maid, stack));
         if (maid.ticksExisted % MAGNET_INTERVAL != 0 || !maid.isPickupEnabled()) {
             return;
         }

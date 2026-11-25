@@ -1,5 +1,6 @@
 package com.github.tartaricacid.touhoulittlemaid.api.bauble;
 
+import net.minecraft.entity.Entity;
 import net.minecraft.item.ItemStack;
 
 import com.github.tartaricacid.touhoulittlemaid.api.task.IRangedAttackTask;
@@ -8,6 +9,15 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 /** PORT: upstream api/bauble/IMaidBauble. */
 public interface IMaidBauble {
 
+    /** Invoked for each equipped stack on the server during the maid's living update. */
+    default void onTick(EntityMaid maid, ItemStack baubleItem) {}
+
+    /** Invoked on the server before the maid deals melee damage. */
+    default void onMeleeAttack(EntityMaid maid, ItemStack baubleItem, Entity target) {}
+
     /** Invoked on the server for an equipped stack before the active ranged task fires. */
     default void onRangedAttack(EntityMaid maid, ItemStack baubleItem, IRangedAttackTask task) {}
+
+    /** Invoked on the server after a favorability level change updates equipment slots and attributes. */
+    default void onFavorabilityLevelChange(EntityMaid maid, ItemStack baubleItem, int oldLevel, int newLevel) {}
 }
