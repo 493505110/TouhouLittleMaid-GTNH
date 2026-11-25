@@ -492,6 +492,9 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
   检查女仆绕开顶板上浮、坐姿下饮用水下呼吸药水、返还空瓶及两条路径均未受到溺水伤害。
 - 喂主人优先级冒烟覆盖满饥饿时低血量使用金苹果、负面效果时使用牛奶并返还空桶、
   饥饿时使用面包，以及拒绝腐肉；通过标记 `MAID_FEED_OWNER_PRIORITY_PASS`。
+- 繁殖动物回归验证女仆选择近距离可达奶牛、消耗一份小麦并进入求偶状态；
+  通过标记 `MAID_FEED_ANIMAL_BREEDING_PASS`。远程路径终点判定由 `build` 编译覆盖，当前场景未直接
+  构造被阻挡目标验证跳过行为。
 - 运行命令为 `gradlew.bat -I _work/brain-smoke/init.gradle runClient --offline`，
   日志位于 `_work/brain-smoke/run-verified-2.log`。骑乘与工作时段零食柜的复测日志位于
   `_work/brain-smoke/run-ride-cake.log`。

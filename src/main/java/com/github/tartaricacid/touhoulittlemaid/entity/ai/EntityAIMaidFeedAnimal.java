@@ -6,16 +6,19 @@ import net.minecraft.entity.ai.EntityAIBase;
 import net.minecraft.entity.passive.EntityAnimal;
 import net.minecraft.entity.passive.EntityTameable;
 import net.minecraft.item.ItemStack;
+import net.minecraft.pathfinding.PathEntity;
+import net.minecraft.util.Vec3;
 
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 
-// PORT: upstream MaidFeedAnimalTask / TaskFeedAnimal — isBreedingItem and func_146082_f are the 1.7.10 APIs.
+// PORT: upstream MaidFeedAnimalTask / TaskFeedAnimal — verify path reachability before choosing a breeding target.
 public class EntityAIMaidFeedAnimal extends EntityAIBase {
 
     private final EntityMaid maid;
     private EntityAnimal target;
+    private PathEntity initialPath;
     private int scanCooldown;
     private int actionCooldown;
     private int targetTicks;
@@ -74,20 +77,44 @@ public class EntityAIMaidFeedAnimal extends EntityAIBase {
             return false;
         }
         target = null;
+        initialPath = null;
         double distance = Double.MAX_VALUE;
         for (EntityAnimal animal : animals) {
             if (!eligible(animal) || (culling && animal instanceof EntityTameable)) {
                 continue;
             }
             double nextDistance = maid.getDistanceSqToEntity(animal);
-            if (nextDistance < distance && maid.getEntitySenses()
+            if (nextDistance >= distance || !maid.getEntitySenses()
                 .canSee(animal)) {
+                continue;
+            }
+            PathEntity path = nextDistance <= 4.0D ? null
+                : maid.getNavigator()
+                    .getPathToEntityLiving(animal);
+            if (nextDistance <= 4.0D || pathEndsWithinFeedReach(path, animal)) {
                 target = animal;
+                initialPath = path;
                 distance = nextDistance;
             }
         }
         targetTicks = 0;
         return target != null;
+    }
+
+    private boolean pathEndsWithinFeedReach(PathEntity path, EntityAnimal animal) {
+        if (path == null || path.getCurrentPathLength() == 0 || path.getFinalPathPoint() == null) {
+            return false;
+        }
+        Vec3 endPosition = path.getVectorFromIndex(maid, path.getCurrentPathLength() - 1);
+        return animal.getDistanceSq(endPosition.xCoord, endPosition.yCoord, endPosition.zCoord) <= 4.0D;
+    }
+
+    @Override
+    public void startExecuting() {
+        if (initialPath != null) {
+            maid.getNavigator()
+                .setPath(initialPath, EntityMaid.FOLLOW_SPEED);
+        }
     }
 
     @Override
@@ -131,6 +158,7 @@ public class EntityAIMaidFeedAnimal extends EntityAIBase {
     @Override
     public void resetTask() {
         target = null;
+        initialPath = null;
         targetTicks = 0;
         maid.getNavigator()
             .clearPathEntity();
