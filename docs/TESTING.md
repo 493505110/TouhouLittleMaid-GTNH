@@ -992,3 +992,9 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
   约 13 格外但仍处于家园半径内。居家目标搜索能发现并验证该柜可用。
 - `_work/brain-smoke/run-brain-home-wide-search.log` 含
   `MAID_BRAIN_SCHEDULE_MEAL_PASS` 与 `MAID_BRAIN_SWIM_ROUTE_PASS`。
+
+## 71. Brain 随机闲逛回归
+
+- Java 25 精简 Brain 集成回归验证随机闲逛、活动切换及水下脱险正常。
+  `_work/brain-smoke/run-brain-ambient-speed.log` 含
+  `MAID_BRAIN_SCHEDULE_MEAL_PASS` 与 `MAID_BRAIN_SWIM_ROUTE_PASS`。
