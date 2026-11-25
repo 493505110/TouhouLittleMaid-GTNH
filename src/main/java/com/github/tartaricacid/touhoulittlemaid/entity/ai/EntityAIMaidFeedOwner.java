@@ -5,14 +5,16 @@ import net.minecraft.entity.ai.EntityAIBase;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemFood;
 import net.minecraft.item.ItemStack;
+import net.minecraft.potion.Potion;
+import net.minecraft.potion.PotionEffect;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 
 /**
- * PORT: upstream {@code TaskFeedOwner}. The maid walks to a hungry owner and
- * feeds one food item from the backpack. 1.7.10 has no component-based food
- * data, so the vanilla {@code ItemFood#onEaten} hook is reused.
+ * PORT: upstream {@code TaskFeedOwner}. The maid can feed a hungry or low-health
+ * owner and use milk to clear harmful effects. Vanilla eating hooks preserve
+ * item containers and effects.
  */
 public class EntityAIMaidFeedOwner extends EntityAIBase {
 
@@ -40,19 +42,17 @@ public class EntityAIMaidFeedOwner extends EntityAIBase {
             return false;
         }
         this.owner = (EntityPlayer) ownerBase;
-        if (!this.owner.getFoodStats()
-            .needFood()) {
+        if (!needsFood(this.owner)) {
             return false;
         }
-        return findFoodSlot() >= 0;
+        return findFoodSlot(this.owner) >= 0;
     }
 
     @Override
     public boolean continueExecuting() {
         return this.owner != null && this.maid.isWithinHome(this.owner)
             && this.owner.isEntityAlive()
-            && this.owner.getFoodStats()
-                .needFood()
+            && needsFood(this.owner)
             && this.maid.getDistanceSqToEntity(this.owner) <= 16.0D * 16.0D;
     }
 
@@ -77,23 +77,83 @@ public class EntityAIMaidFeedOwner extends EntityAIBase {
     }
 
     private void feed() {
-        int slot = findFoodSlot();
+        int slot = findFoodSlot(this.owner);
         if (slot < 0) {
             return;
         }
         ItemStack food = this.maid.getMaidInventory()
             .getStackInSlot(slot);
-        if (food == null || !(food.getItem() instanceof ItemFood)) {
+        if (food == null || !isUsefulFood(food, this.owner)) {
             return;
         }
         this.maid.swingHand(slot == MaidInventory.OFF_HAND ? MaidInventory.OFF_HAND : MaidInventory.MAIN_HAND);
-        ItemStack result = ((ItemFood) food.getItem()).onEaten(food, this.maid.worldObj, this.owner);
+        ItemStack result = food.getItem()
+            .onEaten(food, this.maid.worldObj, this.owner);
         this.maid.getMaidInventory()
             .setInventorySlotContents(slot, result == null || result.stackSize <= 0 ? null : result);
     }
 
-    private int findFoodSlot() {
-        return this.maid.getMaidInventory()
-            .findItem(stack -> stack.getItem() instanceof ItemFood);
+    private boolean needsFood(EntityPlayer player) {
+        return player.getFoodStats()
+            .needFood() || player.getHealth() * 2.0F < player.getMaxHealth()
+            || hasHarmfulEffect(player);
+    }
+
+    private int findFoodSlot(EntityPlayer player) {
+        int regularFoodSlot = -1;
+        for (int slot = 0; slot < this.maid.getAvailableBackpackIndex(); slot++) {
+            ItemStack stack = this.maid.getMaidInventory()
+                .getStackInSlot(slot);
+            if (!isUsefulFood(stack, player)) {
+                continue;
+            }
+            if (isHighPriority(stack, player)) {
+                return slot;
+            }
+            if (stack.getItem() instanceof ItemFood && regularFoodSlot < 0) {
+                regularFoodSlot = slot;
+            }
+        }
+        return regularFoodSlot >= 0 && player.getFoodStats()
+            .needFood() ? regularFoodSlot : -1;
+    }
+
+    private boolean isUsefulFood(ItemStack stack, EntityPlayer player) {
+        if (stack == null || stack.stackSize <= 0) {
+            return false;
+        }
+        if (stack.getItem() == net.minecraft.init.Items.milk_bucket) {
+            return hasHarmfulEffect(player);
+        }
+        if (stack.getItem() == net.minecraft.init.Items.golden_apple) {
+            return player.getHealth() * 2.0F < player.getMaxHealth();
+        }
+        if (!(stack.getItem() instanceof ItemFood)) {
+            return false;
+        }
+        return stack.getItem() != net.minecraft.init.Items.rotten_flesh
+            && stack.getItem() != net.minecraft.init.Items.poisonous_potato
+            && stack.getItem() != net.minecraft.init.Items.spider_eye;
+    }
+
+    private boolean isHighPriority(ItemStack stack, EntityPlayer player) {
+        if (stack.getItem() == net.minecraft.init.Items.milk_bucket) {
+            return hasHarmfulEffect(player);
+        }
+        if (stack.getItem() == net.minecraft.init.Items.golden_apple) {
+            return player.getHealth() * 2.0F < player.getMaxHealth();
+        }
+        return false;
+    }
+
+    private boolean hasHarmfulEffect(EntityPlayer player) {
+        for (Object effectObject : player.getActivePotionEffects()) {
+            PotionEffect effect = (PotionEffect) effectObject;
+            Potion potion = Potion.potionTypes[effect.getPotionID()];
+            if (potion != null && potion.isBadEffect()) {
+                return true;
+            }
+        }
+        return false;
     }
 }

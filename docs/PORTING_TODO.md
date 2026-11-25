@@ -129,8 +129,10 @@
       主手/背包剪刀（自动冒烟：羊毛 x2、剪刀耐久 1）
 - [x] 挤奶任务 `touhou_little_maid:milk`：8 格内的牛，消耗空桶产出
       牛奶桶（自动冒烟：2 桶牛奶）
-- [x] 喂食任务 `touhou_little_maid:feed_owner`：主人饥饿时走到身边，
-      消耗背包食物（自动冒烟：饥饿 6→16，面包 2→0）
+- [x] 喂食任务 `touhou_little_maid:feed_owner`：主人饥饿或低血量时走到身边，
+      按需选择背包食物、低血量优先金苹果，负面效果时优先牛奶；使用 vanilla 食用逻辑返还容器，
+      并拒绝原版腐肉、毒马铃薯和蜘蛛眼。1.7.10 无通用食物效果元数据，额外模组食物的负面效果
+      暂无法像上游 `FoodProperties` 一样统一检查。
 - [x] P3 农场任务族：`api/task/IFarmTask`（1.7.10 用原始坐标替代上游
       `BlockPos`/`BlockState`，位置始终指作物方块本身）+ 通用
       `EntityAIMaidFarm`（8 格水平 / ±2 垂直扫描、寻路、产物入背包）：
