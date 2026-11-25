@@ -399,8 +399,9 @@
 - [x] P3 拾取传感器：每 30 tick 按活动范围、视线和拾取设置更新候选；沿用 1.7.10
       寻路检查终点能否进入拾取距离，再追踪物品、箭、经验球或灵力点。冒烟验证跳过
       可见但走不到的物品，拾取更远的可达物品，以及原有拾取事件和类型过滤。
-- [ ] P3 拾取范围属性：上游 `maid_pickup_range` 控制女仆碰撞箱各轴的就地拾取范围，
-      默认 0.5 格。当前移植固定扩大 0.5 格，尚未接入可修改的实体属性。
+- [x] P3 拾取范围属性：移植上游 `maid_pickup_range`，按属性值扩大女仆碰撞箱各轴的
+      就地拾取范围，默认 0.5 格。属性随存档保存并同步客户端。超过 64 格时遍历当前已加载实体，
+      规避 1.7.10 的空区块坐标枚举，仍按实际碰撞箱过滤。寻路拾取和磁铁保留各自的规则。
 - [ ] Brain 兼容差异：上游 `NEAREST_LIVING_ENTITIES` / `NEAREST_VISIBLE_LIVING_ENTITIES` 在移植中由
       `MaidBrain.NEARBY_LIVING` 和 `EntitySenses` 判定，并按 WORK 任务的 `searchDimension` 或
       IDLE 默认任务限制候选区域；`NEAREST_HOSTILE` 保留为类型化运行时记忆；
@@ -558,6 +559,8 @@
         日志 `_work/held-block-smoke/items-client.log`。
       - **降级**：背包和背部物品已由移植版渲染器实现。横幅 layer 和 locator 的
         额外手部偏移待移植，不同模型的头部高度仍需逐包微调。
+        GTNH 2.9.0 已启用 Et Futurum 2.6.65 的横幅，模组提供图案及染料数据，
+        可作为 1.7.10 横幅层的可选来源。
 - [x] 硬编码动画：`SwimAnimation` 的游泳倾斜在 `RenderMaid` 中实现；
       `TridentAnimation` 不适用（1.7.10 无三叉戟）。
 - [x] 头部跟踪：与上游一致。`RenderMaid` 按

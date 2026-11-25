@@ -1,5 +1,6 @@
 package com.github.tartaricacid.touhoulittlemaid.entity.passive;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.function.Predicate;
@@ -39,6 +40,7 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.potion.Potion;
 import net.minecraft.potion.PotionEffect;
+import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.DamageSource;
 import net.minecraft.util.MathHelper;
@@ -141,6 +143,12 @@ public class EntityMaid extends EntityTameable {
         1.0D,
         Integer.MIN_VALUE,
         Integer.MAX_VALUE).setShouldWatch(true);
+    public static final IAttribute MAID_PICKUP_RANGE = new RangedAttribute(
+        "attribute." + TouhouLittleMaid.MOD_ID + ".maid_pickup_range",
+        0.5D,
+        0.0D,
+        Double.MAX_VALUE).setShouldWatch(true);
+    private static final double MAX_LOCAL_PICKUP_QUERY_RANGE = 64.0D;
     /** EntityTameable uses 16 (flags) and 17 (owner uuid). */
     private static final int DATA_TASK_ID = 18;
     private static final int DATA_FLAGS = 19;
@@ -1018,29 +1026,46 @@ public class EntityMaid extends EntityTameable {
         if (!isTamed() || !isEntityAlive() || !isPickupEnabled()) {
             return;
         }
-        var pickupBox = this.boundingBox.expand(0.5D, 0.5D, 0.5D);
+        double range = getEntityAttribute(MAID_PICKUP_RANGE).getAttributeValue();
+        AxisAlignedBB pickupBox = this.boundingBox.expand(range, range, range);
+        boolean scanLoadedEntities = range > MAX_LOCAL_PICKUP_QUERY_RANGE;
         if (getPickupType().canPickItem()) {
-            List<EntityItem> items = this.worldObj.getEntitiesWithinAABB(EntityItem.class, pickupBox);
+            List<EntityItem> items = findNearbyPickups(EntityItem.class, pickupBox, scanLoadedEntities);
             for (EntityItem item : items) {
                 pickupItem(item);
             }
         }
         if (getPickupType().canPickXp()) {
-            List<EntityXPOrb> experienceOrbs = this.worldObj.getEntitiesWithinAABB(EntityXPOrb.class, pickupBox);
+            List<EntityXPOrb> experienceOrbs = findNearbyPickups(EntityXPOrb.class, pickupBox, scanLoadedEntities);
             for (EntityXPOrb orb : experienceOrbs) {
                 pickupExperience(orb);
             }
-            List<EntityPowerPoint> points = this.worldObj.getEntitiesWithinAABB(EntityPowerPoint.class, pickupBox);
+            List<EntityPowerPoint> points = findNearbyPickups(EntityPowerPoint.class, pickupBox, scanLoadedEntities);
             for (EntityPowerPoint point : points) {
                 pickupPowerPoint(point);
             }
         }
         if (getPickupType().canPickItem()) {
-            List<EntityArrow> arrows = this.worldObj.getEntitiesWithinAABB(EntityArrow.class, pickupBox);
+            List<EntityArrow> arrows = findNearbyPickups(EntityArrow.class, pickupBox, scanLoadedEntities);
             for (EntityArrow arrow : arrows) {
                 pickupArrow(arrow);
             }
         }
+    }
+
+    private <T extends Entity> List<T> findNearbyPickups(Class<T> type, AxisAlignedBB bounds,
+        boolean scanLoadedEntities) {
+        if (!scanLoadedEntities) {
+            return this.worldObj.getEntitiesWithinAABB(type, bounds);
+        }
+        // 1.7.10 searches every chunk coordinate covered by the box, even when no chunk is loaded there.
+        List<T> matches = new ArrayList<>();
+        for (Entity entity : this.worldObj.loadedEntityList) {
+            if (type.isInstance(entity) && bounds.intersectsWith(entity.boundingBox)) {
+                matches.add(type.cast(entity));
+            }
+        }
+        return matches;
     }
 
     public boolean isRideable() {
@@ -2303,6 +2328,7 @@ public class EntityMaid extends EntityTameable {
         getAttributeMap().registerAttribute(SharedMonsterAttributes.attackDamage);
         getAttributeMap().registerAttribute(MAID_SHOOT_COOLDOWN);
         getAttributeMap().registerAttribute(MAID_USE_ITEM_SPEED);
+        getAttributeMap().registerAttribute(MAID_PICKUP_RANGE);
         getEntityAttribute(SharedMonsterAttributes.attackDamage).setBaseValue(2.0D);
     }
 
