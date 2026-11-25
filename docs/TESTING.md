@@ -982,3 +982,6 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
   AI 先选择并食用家庭餐。
 - `_work/brain-smoke/run-brain-home-meal-priority.log` 含
   `MAID_BRAIN_SCHEDULE_MEAL_PASS`。
+- 同一 Brain 集成回归覆盖居家床、娱乐、家庭餐和水下脱险行为，完整日志均通过。
+  `_work/brain-smoke/run-brain-home-retry-cadence.log` 含
+  `MAID_BRAIN_SCHEDULE_MEAL_PASS` 与 `MAID_BRAIN_SWIM_ROUTE_PASS`。
