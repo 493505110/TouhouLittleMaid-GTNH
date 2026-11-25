@@ -8,6 +8,7 @@ import net.minecraft.pathfinding.PathEntity;
 import net.minecraft.pathfinding.PathNavigate;
 import net.minecraft.util.Vec3;
 
+import com.github.tartaricacid.touhoulittlemaid.api.task.IAttackTask;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidBrain;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.task.TaskAttack;
@@ -92,7 +93,10 @@ public class EntityAIMaidAttack extends EntityAIBase {
     }
 
     private boolean canFight() {
-        return TaskAttack.hasAssaultWeapon(this.maid) && !this.maid.isSitting()
+        boolean armed = this.maid.getTask() instanceof IAttackTask attackTask
+            ? attackTask.isWeapon(this.maid, this.maid.getHeldItem())
+            : TaskAttack.hasAssaultWeapon(this.maid);
+        return armed && !this.maid.isSitting()
             && this.maid.isWithinHomeDistanceCurrentPosition()
             && staysNearOwner(this.maid);
     }
@@ -106,8 +110,7 @@ public class EntityAIMaidAttack extends EntityAIBase {
     }
 
     private boolean isValidTarget(EntityLivingBase candidate) {
-        return this.maid.getAttackList()
-            .canAttack(this.maid, candidate) && this.maid.isWithinHome(candidate) && staysNearOwner(candidate);
+        return this.maid.canAttackTarget(candidate) && this.maid.isWithinHome(candidate) && staysNearOwner(candidate);
     }
 
     private boolean isWithinReach(EntityLivingBase candidate) {

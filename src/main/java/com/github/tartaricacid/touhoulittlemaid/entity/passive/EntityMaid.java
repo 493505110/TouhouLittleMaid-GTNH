@@ -55,6 +55,7 @@ import com.github.tartaricacid.touhoulittlemaid.api.event.MaidFavorabilityLevelC
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidPickupEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidPlaySoundEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidTamedEvent;
+import com.github.tartaricacid.touhoulittlemaid.api.task.IAttackTask;
 import com.github.tartaricacid.touhoulittlemaid.api.task.IMaidTask;
 import com.github.tartaricacid.touhoulittlemaid.capability.MaidNumCapability;
 import com.github.tartaricacid.touhoulittlemaid.client.animation.MaidAnimatable;
@@ -1429,13 +1430,25 @@ public class EntityMaid extends EntityTameable {
      * damage application has to be reimplemented here.
      */
     @Override
-    public boolean attackEntityAsMob(net.minecraft.entity.Entity target) {
+    public boolean attackEntityAsMob(Entity target) {
         setLastAttacker(target);
         // PORT: EntityMob does this for mobs; the maid is not a mob, so the
         // arm swing (and therefore the swing animation state) needs it here.
         swingItem();
         float damage = (float) getMeleeAttackDamage();
-        return target.attackEntityFrom(DamageSource.causeMobDamage(this), damage);
+        boolean hit = target.attackEntityFrom(DamageSource.causeMobDamage(this), damage);
+        if (getTask() instanceof IAttackTask attackTask && attackTask.hasExtraAttack(this, target)) {
+            return attackTask.doExtraAttack(this, target) && hit;
+        }
+        return hit;
+    }
+
+    public boolean canAttackTarget(EntityLivingBase target) {
+        return target != null && target != this
+            && target.isEntityAlive()
+            && target.worldObj == worldObj
+            && (getTask() instanceof IAttackTask attackTask ? attackTask.canAttack(this, target)
+                : getAttackList().canAttack(this, target));
     }
 
     private double getMeleeAttackDamage() {

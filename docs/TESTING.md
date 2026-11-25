@@ -500,6 +500,8 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
   通过标记 `MAID_FEED_ANIMAL_TAMEABLE_CULL_PASS`。
 - 灭火任务检查发射耐久消耗，启动后燃烧状态未立即改变，到延迟效果 tick 后女仆、附近燃烧实体和火方块被清除，
   且灭火剂仍在生命周期内；通过标记 `MAID_EXTINGUISHING_AGENT_DELAYED_EFFECT_PASS`。
+- 近战扩展冒烟检查自定义任务筛选目标、副手灭火器对烈焰人投放灭火剂并消耗一格耐久，
+  以及已有灭火剂时跳过重复投放。通过标记 `MAID_ATTACK_TASK_EXTRA_ATTACK_PASS`。
 - 运行命令为 `gradlew.bat -I _work/brain-smoke/init.gradle runClient --offline`，
   日志位于 `_work/brain-smoke/run-verified-2.log`。骑乘与工作时段零食柜的复测日志位于
   `_work/brain-smoke/run-ride-cake.log`。

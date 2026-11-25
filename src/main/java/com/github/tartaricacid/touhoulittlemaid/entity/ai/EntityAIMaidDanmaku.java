@@ -51,8 +51,7 @@ public class EntityAIMaidDanmaku extends EntityAIBase {
     }
 
     private boolean validTarget(EntityLivingBase entity) {
-        return maid.getAttackList()
-            .canAttack(maid, entity) && maid.isWithinHome(entity);
+        return maid.canAttackTarget(entity) && maid.isWithinHome(entity);
     }
 
     @Override

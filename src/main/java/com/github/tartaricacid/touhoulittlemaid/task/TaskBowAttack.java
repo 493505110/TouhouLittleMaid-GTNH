@@ -4,6 +4,7 @@ import java.util.List;
 
 import net.minecraft.entity.ai.EntityAIBase;
 import net.minecraft.init.Items;
+import net.minecraft.item.ItemBow;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.ChunkCoordinates;
@@ -25,6 +26,11 @@ public class TaskBowAttack implements IAttackTask {
     @Override
     public ItemStack getIcon() {
         return new ItemStack(Items.bow);
+    }
+
+    @Override
+    public boolean isWeapon(EntityMaid maid, ItemStack stack) {
+        return stack != null && stack.stackSize > 0 && stack.getItem() instanceof ItemBow;
     }
 
     @Override

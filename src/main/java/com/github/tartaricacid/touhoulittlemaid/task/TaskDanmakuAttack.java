@@ -27,6 +27,11 @@ public class TaskDanmakuAttack implements IAttackTask {
     }
 
     @Override
+    public boolean isWeapon(EntityMaid maid, ItemStack stack) {
+        return stack != null && stack.stackSize > 0 && ItemGohei.isGohei(stack);
+    }
+
+    @Override
     public List<Condition> getConditions(EntityMaid maid) {
         return List.of(
             new Condition(

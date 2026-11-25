@@ -155,6 +155,7 @@ task.touhou_little_maid.desc.condition=[Extra Condition]
 task.touhou_little_maid.desc.enable_condition=[Enable Condition]
 task.touhou_little_maid.advanced.id=Task ID: %s
 task.touhou_little_maid.attack.condition.assault_weapon=Main hand holds an assault weapon
+task.touhou_little_maid.attack.condition.extinguisher=Off hand holds an extinguisher for extra attacks against fire-immune targets
 task.touhou_little_maid.ranged_attack.condition.has_bow=Main hand holds a bow
 task.touhou_little_maid.ranged_attack.condition.has_arrow=Have an arrow in the backpack or offhand
 task.touhou_little_maid.danmaku_attack.condition.has_gohei=Either hand holds a Hakurei gohei
