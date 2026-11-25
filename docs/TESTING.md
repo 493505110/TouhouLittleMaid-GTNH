@@ -531,6 +531,9 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
   以及越过草和撞石消失。客户端确认全局设置的命中名单可以编辑。
   通过标记 `MAID_DANMAKU_HIT_RULES_PASS`、`MAID_DANMAKU_HIT_CONFIG_MENU_PASS`，
   见 `_work/brain-smoke/run-danmaku-hit-verified.log`。
+- 弹幕扫描冒烟先复现草丛截断实体检测，再验证同一 tick 穿过草丛命中最近实体，
+  且前方石方块仍能保护墙后实体。通过标记 `MAID_DANMAKU_SWEEP_PASS`，
+  见 `_work/brain-smoke/reproduce-danmaku-sweep.log` 和 `_work/brain-smoke/run-danmaku-sweep.log`。
 - 饰品射击冒烟检查注册物品通过饰品槽校验并可存档，弓箭与副手御币在发射前通知已解锁槽位，
   背包、锁定槽位和已卸下的饰品不会触发回调。通过标记 `MAID_RANGED_BAUBLES_PASS`，
   见 `_work/brain-smoke/run-ranged-bauble.log`。

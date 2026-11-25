@@ -15,6 +15,7 @@ import net.minecraft.potion.PotionEffect;
 import net.minecraft.util.DamageSource;
 import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.util.MovingObjectPosition.MovingObjectType;
+import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
 
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
@@ -116,11 +117,15 @@ public class EntityDanmaku extends EntityThrowable {
         if (worldObj.isRemote) {
             return;
         }
-        if (hit.typeOfHit == MovingObjectType.BLOCK) {
-            if (worldObj.getBlock(hit.blockX, hit.blockY, hit.blockZ)
-                .getCollisionBoundingBoxFromPool(worldObj, hit.blockX, hit.blockY, hit.blockZ) != null) {
-                setDead();
+        if (hit.typeOfHit == MovingObjectType.BLOCK && worldObj.getBlock(hit.blockX, hit.blockY, hit.blockZ)
+            .getCollisionBoundingBoxFromPool(worldObj, hit.blockX, hit.blockY, hit.blockZ) == null) {
+            hit = sweepPastPassableBlock();
+            if (hit == null) {
+                return;
             }
+        }
+        if (hit.typeOfHit == MovingObjectType.BLOCK) {
+            setDead();
             return;
         }
         EntityLivingBase shooter = getThrower();
@@ -138,6 +143,35 @@ public class EntityDanmaku extends EntityThrowable {
             }
         }
         setDead();
+    }
+
+    // EntityThrowable clipped its entity ray at the passable block. Sweep again to the first solid collision.
+    private MovingObjectPosition sweepPastPassableBlock() {
+        Vec3 end = Vec3.createVectorHelper(posX + motionX, posY + motionY, posZ + motionZ);
+        MovingObjectPosition nearestHit = worldObj
+            .func_147447_a(Vec3.createVectorHelper(posX, posY, posZ), end, false, true, false);
+        Vec3 start = Vec3.createVectorHelper(posX, posY, posZ);
+        Vec3 limit = nearestHit == null ? end : nearestHit.hitVec;
+        EntityLivingBase shooter = getThrower();
+        double nearestDistance = Double.POSITIVE_INFINITY;
+        for (Entity entity : worldObj.getEntitiesWithinAABBExcludingEntity(
+            this,
+            boundingBox.addCoord(motionX, motionY, motionZ)
+                .expand(1.0D, 1.0D, 1.0D))) {
+            if (!entity.canBeCollidedWith() || (entity == shooter && age < 4)) {
+                continue;
+            }
+            MovingObjectPosition intercept = entity.boundingBox.expand(0.3F, 0.3F, 0.3F)
+                .calculateIntercept(start, limit);
+            if (intercept != null) {
+                double distance = start.squareDistanceTo(intercept.hitVec);
+                if (distance < nearestDistance) {
+                    nearestDistance = distance;
+                    nearestHit = new MovingObjectPosition(entity);
+                }
+            }
+        }
+        return nearestHit;
     }
 
     private boolean ignoresImpact(EntityTameable shooter, Entity victim) {
