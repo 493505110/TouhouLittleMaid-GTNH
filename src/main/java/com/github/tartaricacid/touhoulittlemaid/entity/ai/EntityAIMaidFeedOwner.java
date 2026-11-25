@@ -17,12 +17,15 @@ import com.github.tartaricacid.touhoulittlemaid.task.TaskFeedOwner;
  */
 public class EntityAIMaidFeedOwner extends EntityAIBase {
 
-    private static final double REACH_SQ = 6.25D;
+    private static final double FEED_DISTANCE_SQ = 4.0D;
+    private static final int REPATH_INTERVAL = 5;
 
     private final EntityMaid maid;
     private final IFeedTask task;
     private EntityPlayer owner;
     private int scanCooldown;
+    private int repathCooldown;
+    private boolean finished;
 
     public EntityAIMaidFeedOwner(EntityMaid maid) {
         this(maid, new TaskFeedOwner());
@@ -40,40 +43,52 @@ public class EntityAIMaidFeedOwner extends EntityAIBase {
         if (--this.scanCooldown > 0) {
             return false;
         }
-        this.scanCooldown = 20;
+        this.scanCooldown = 20 + this.maid.getRNG()
+            .nextInt(20);
         if (!(ownerBase instanceof EntityPlayer) || !ownerBase.isEntityAlive()
             || ownerBase.dimension != this.maid.dimension
             || !this.maid.isWithinHome(ownerBase)) {
             return false;
         }
         this.owner = (EntityPlayer) ownerBase;
-        return findFoodSlot(this.owner) >= 0 || requestFood(this.owner);
+        this.repathCooldown = 0;
+        this.finished = false;
+        return true;
     }
 
     @Override
     public boolean continueExecuting() {
-        return this.owner != null && this.maid.isWithinHome(this.owner)
+        return !this.finished && this.owner != null
+            && this.maid.isWithinHome(this.owner)
             && this.owner.isEntityAlive()
-            && findFoodSlot(this.owner) >= 0
-            && this.maid.getDistanceSqToEntity(this.owner) <= 16.0D * 16.0D;
+            && this.owner.dimension == this.maid.dimension;
     }
 
     @Override
     public void updateTask() {
-        if (this.owner == null) {
+        if (this.owner == null || this.finished) {
             return;
         }
-        if (this.maid.getDistanceSqToEntity(this.owner) > REACH_SQ) {
-            this.maid.getNavigator()
-                .tryMoveToEntityLiving(this.owner, EntityMaid.TASK_SPEED);
+        if (this.maid.getDistanceSqToEntity(this.owner) >= FEED_DISTANCE_SQ) {
+            if (--this.repathCooldown <= 0 || this.maid.getNavigator()
+                .noPath()) {
+                this.repathCooldown = REPATH_INTERVAL;
+                this.maid.getNavigator()
+                    .tryMoveToEntityLiving(this.owner, EntityMaid.TASK_SPEED);
+            }
             return;
+        }
+        if (findFoodSlot(this.owner) < 0) {
+            requestFood(this.owner);
         }
         feed();
+        this.finished = true;
     }
 
     @Override
     public void resetTask() {
         this.owner = null;
+        this.finished = false;
         this.maid.getNavigator()
             .clearPathEntity();
     }
@@ -92,6 +107,7 @@ public class EntityAIMaidFeedOwner extends EntityAIBase {
         ItemStack result = this.task.feed(food, this.owner);
         this.maid.getMaidInventory()
             .setInventorySlotContents(slot, result == null || result.stackSize <= 0 ? null : result);
+        this.scanCooldown = 5;
     }
 
     private boolean requestFood(EntityPlayer player) {
