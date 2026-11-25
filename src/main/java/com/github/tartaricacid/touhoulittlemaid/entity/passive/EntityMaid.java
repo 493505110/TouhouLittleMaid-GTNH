@@ -285,7 +285,6 @@ public class EntityMaid extends EntityTameable {
     private boolean taskAIRegistered;
     /** Remaining ticks of the PANIC activity; see {@link MaidBrain}. */
     private int panicTicks;
-    private Entity panicSource;
     /** Set only while {@link #attackEntityFrom} runs, so {@code getHurtSound} can see it. */
     private DamageSource lastDamageSource;
     private int playerHurtSoundCooldown;
@@ -1797,14 +1796,6 @@ public class EntityMaid extends EntityTameable {
         this.panicTicks = ticks;
     }
 
-    public Entity getPanicSource() {
-        return this.panicSource;
-    }
-
-    public void setPanicSource(Entity source) {
-        this.panicSource = source;
-    }
-
     private static void writeSchedulePoint(NBTTagCompound tag, String key, int[] pos) {
         if (pos != null) {
             tag.setIntArray(key, pos);
@@ -2136,8 +2127,7 @@ public class EntityMaid extends EntityTameable {
             this.lastDamageSource = previousSource;
         }
         if (hurt && !this.worldObj.isRemote) {
-            Entity attacker = source.getEntity() != null ? source.getEntity() : source.getSourceOfDamage();
-            this.brain.startPanic(attacker);
+            this.brain.startPanic();
             showChatBubble("(>_<)");
         }
         return hurt;

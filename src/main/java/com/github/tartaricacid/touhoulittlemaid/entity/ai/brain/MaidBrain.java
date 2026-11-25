@@ -205,9 +205,6 @@ public final class MaidBrain {
             return;
         }
         this.maid.setPanicTicks(this.maid.getPanicTicks() - 1);
-        if (!this.maid.isPanicActive()) {
-            this.maid.setPanicSource(null);
-        }
     }
 
     // PORT: upstream MaidUpdateActivityFromSchedule queues a walk to the new restriction center.
@@ -282,8 +279,7 @@ public final class MaidBrain {
     }
 
     /** Used by {@code attackEntityFrom} to start the panic window. */
-    public void startPanic(Entity source) {
-        this.maid.setPanicSource(source);
+    public void startPanic() {
         this.maid.setPanicTicks(PANIC_TICKS);
     }
 

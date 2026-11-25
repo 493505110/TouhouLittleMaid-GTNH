@@ -1,11 +1,8 @@
 package com.github.tartaricacid.touhoulittlemaid.entity.ai;
 
-import java.util.List;
-
-import net.minecraft.entity.Entity;
 import net.minecraft.entity.ai.EntityAIBase;
 import net.minecraft.entity.ai.RandomPositionGenerator;
-import net.minecraft.entity.monster.IMob;
+import net.minecraft.entity.monster.EntityCreeper;
 import net.minecraft.util.Vec3;
 
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
@@ -19,18 +16,17 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
  * <p>
  * 1.7.10 has no brain memory, so {@link com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidBrain}
  * tracks visible creepers and recent damage. This goal flees the sensed creeper
- * or attacker, with the nearest {@link IMob} as a fallback after damage.
+ * creeper stored in the equivalent of {@code NEAREST_HOSTILE}.
  * </p>
  */
 public class EntityAIMaidPanic extends EntityAIBase {
 
-    private static final double HOSTILE_SEARCH_RADIUS = 8.0D;
     private static final int REPATH_INTERVAL = 10;
     private static final double PANIC_SPEED = 1.4D;
     private static final int FLEE_VERTICAL_RANGE = 7;
 
     private final EntityMaid maid;
-    private Entity threat;
+    private EntityCreeper threat;
     private int repathCooldown;
 
     public EntityAIMaidPanic(EntityMaid maid) {
@@ -52,8 +48,9 @@ public class EntityAIMaidPanic extends EntityAIBase {
         return canFlee() && this.threat != null
             && this.threat.isEntityAlive()
             && this.threat.worldObj == this.maid.worldObj
-            && (this.maid.isPanicActive() || this.threat == this.maid.getBrain()
-                .getNearestHostile());
+            && this.threat == this.maid.getBrain()
+                .getNearestHostile()
+            && this.maid.getDistanceSqToEntity(this.threat) < (double) fleeRadius() * fleeRadius();
     }
 
     private boolean canFlee() {
@@ -97,32 +94,13 @@ public class EntityAIMaidPanic extends EntityAIBase {
             .clearPathEntity();
     }
 
-    private Entity findThreat() {
-        Entity creeper = this.maid.getBrain()
+    private EntityCreeper findThreat() {
+        EntityCreeper creeper = this.maid.getBrain()
             .getNearestHostile();
-        if (creeper != null) {
-            return creeper;
+        if (creeper == null || this.maid.getDistanceSqToEntity(creeper) >= (double) fleeRadius() * fleeRadius()) {
+            return null;
         }
-        Entity source = this.maid.getPanicSource();
-        if (source != null && source != this.maid && source.isEntityAlive() && source.worldObj == this.maid.worldObj) {
-            return source;
-        }
-        List<Entity> entities = this.maid.worldObj.getEntitiesWithinAABBExcludingEntity(
-            this.maid,
-            this.maid.boundingBox.expand(HOSTILE_SEARCH_RADIUS, 4.0D, HOSTILE_SEARCH_RADIUS));
-        Entity nearest = null;
-        double nearestSq = Double.MAX_VALUE;
-        for (Entity entity : entities) {
-            if (!(entity instanceof IMob) || !entity.isEntityAlive()) {
-                continue;
-            }
-            double distanceSq = this.maid.getDistanceSqToEntity(entity);
-            if (distanceSq < nearestSq) {
-                nearestSq = distanceSq;
-                nearest = entity;
-            }
-        }
-        return nearest;
+        return creeper;
     }
 
     private int fleeRadius() {

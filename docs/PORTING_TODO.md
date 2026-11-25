@@ -375,10 +375,10 @@
       只在 WORK activity 注册，切出时 `removeTask`。自动冒烟通过：
       WORK 捡苹果 → REST 不捡 → 回 WORK 继续捡（历史行为；2026-11-22 拾取移入 CORE 后，
       REST 也能拾取，工作任务本身仍仅在 WORK 注册）。
-- [x] PANIC：受伤后 100 tick 内切 `PANIC`，`EntityAIMaidPanic` 远离攻击者
-      （或最近 `IMob`），结束自动回到日程 activity。`IMaidTask#enablePanic`
-      默认 true。自动冒烟：PANIC 期间距离 4.71 → 13.21，结束后恢复 WORK
-      并完成拾取。
+- [x] PANIC：受伤后 100 tick 内切 `PANIC`，只有 `NEAREST_HOSTILE`（当前为近处可见苦力怕）
+      记忆存在时才启动远离目标的行为；受伤来源本身不作为 `NEAREST_HOSTILE` 的替代目标。
+      `IMaidTask#enablePanic` 默认 true。自动冒烟覆盖可见苦力怕逃离，以及无 hostile 记忆时
+      保持 PANIC activity 但不启动逃跑行为。
 - [x] P3 Brain 行为移植：服务端先计算日程再运行当 tick 的目标。每 20 tick 感知
       8 格内可见苦力怕，支持任务关闭恐慌。地面及骑乘按日程选择张望、走动或等待，
       随机闲逛、PANIC、工作目标与跟随均换算实际有效移速，休息时停止讨食；低氧脱险设置 `GOING_TO_BREATH` 记忆期间暂停 IDLE/WORK 的日常张望/随机走动，
@@ -445,8 +445,9 @@
       IDLE 默认任务限制候选区域；`NEAREST_HOSTILE` 保留为类型化运行时记忆；
       `PATH` / `WALK_TARGET` / `CANT_REACH_WALK_TARGET_SINCE` 由 `MaidNavigate` 与目标 AI 的
       `PathEntity`、重试计数持有，`DOORS_TO_CLOSE` 由导航记录已打开门，`LOOK_TARGET` 使用
-      `EntityLookHelper`；受伤由 `lastDamageSource` / `panicSource` 保存，攻击目标和冷却由战斗 AI
-      与原版攻击目标字段持有，`TARGET_POS` 由耕作、火把等任务的坐标字段持有，方块食物行为由
+      `EntityLookHelper`；伤害音效读取 `lastDamageSource`，攻击目标和冷却由战斗 AI 与原版攻击目标字段持有，
+      受伤触发的 PANIC 窗口由 `panicTicks` 表示，逃跑目标只来自 `NEAREST_HOSTILE`；
+      `TARGET_POS` 由耕作、火把等任务的坐标字段持有，方块食物行为由
       `EntityAIMaidEdible` 状态、注册扩展和蛋糕 metadata 表示。扩展传感器和自定义记忆由 `MaidBrainSetupEvent`
       提供。上游 `GOING_TO_BREATH` 由寻路期间存在的布尔记忆表示，并用于阻止日常活动争用导航。
       原版 1.7.10 没有鹦鹉；注视行为也通过 `EntityList` 注册名识别兼容模组的鹦鹉实体。
