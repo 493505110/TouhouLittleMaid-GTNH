@@ -40,6 +40,7 @@ import com.github.tartaricacid.touhoulittlemaid.network.BoardGameAiRequestHandle
 import com.github.tartaricacid.touhoulittlemaid.network.BoardGameAiRequestMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.BoardGameAiResponseHandler;
 import com.github.tartaricacid.touhoulittlemaid.network.BoardGameAiResponseMessage;
+import com.github.tartaricacid.touhoulittlemaid.network.BroomInventoryMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.ChairModelMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.ChairModelMessageHandler;
 import com.github.tartaricacid.touhoulittlemaid.network.EditMaidAttackListMessage;
@@ -58,6 +59,7 @@ import com.github.tartaricacid.touhoulittlemaid.network.MaidTaskMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidTaskMessageHandler;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidToggleTabMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidToggleTabMessageHandler;
+import com.github.tartaricacid.touhoulittlemaid.network.OpenBroomRiderInventoryMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.SyncPowerMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.WirelessIOModeMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.WirelessIOModeMessageHandler;
@@ -149,11 +151,19 @@ public class CommonProxy {
             .registerMessage(EditMaidAttackListMessage.Handler.class, EditMaidAttackListMessage.class, 15, Side.SERVER);
         NETWORK.registerMessage(MaidAttackListMessage.Handler.class, MaidAttackListMessage.class, 16, Side.CLIENT);
         NETWORK.registerMessage(MaidBaubleMessage.Handler.class, MaidBaubleMessage.class, 17, Side.CLIENT);
+        NETWORK.registerMessage(BroomInventoryMessage.Handler.class, BroomInventoryMessage.class, 18, Side.SERVER);
+        NETWORK.registerMessage(
+            OpenBroomRiderInventoryMessage.Handler.class,
+            OpenBroomRiderInventoryMessage.class,
+            19,
+            Side.CLIENT);
         NetworkRegistry.INSTANCE.registerGuiHandler(TouhouLittleMaid.INSTANCE, new MaidGuiHandler());
         TouhouLittleMaid.LOGGER.info("Touhou Little Maid {} (GTNH 1.7.10 port) preInit", Tags.VERSION);
     }
 
     public void copyToClipboard(String text) {}
+
+    public void openBroomRiderInventory(int broomId) {}
 
     public List<ItemChair.Data> customChairItems() {
         return List.of();

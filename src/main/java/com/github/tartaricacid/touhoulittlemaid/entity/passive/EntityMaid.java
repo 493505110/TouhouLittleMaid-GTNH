@@ -1081,6 +1081,10 @@ public class EntityMaid extends EntityTameable {
         return func_152114_e(player);
     }
 
+    public void openMaidGui(EntityPlayer player) {
+        player.openGui(TouhouLittleMaid.INSTANCE, MaidGuiHandler.MAIN, worldObj, getEntityId(), 0, 0);
+    }
+
     public MaidInventory getMaidInventory() {
         return this.maidInventory;
     }
@@ -2369,7 +2373,7 @@ public class EntityMaid extends EntityTameable {
                 return true;
             }
             if (!worldObj.isRemote) {
-                player.openGui(TouhouLittleMaid.INSTANCE, MaidGuiHandler.MAIN, worldObj, getEntityId(), 0, 0);
+                openMaidGui(player);
                 return true;
             }
         }

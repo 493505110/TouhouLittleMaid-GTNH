@@ -865,3 +865,11 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
   Esc 返回保留搜索结果，应用外部模型后客户端收到服务端同步的 1.5 格座高、禁骑和无重力设置。
 - 完整构建通过。`_work/full-pack-smoke/run-chair-browser-final.log` 含 `TLM_CHAIR_BROWSER_PASS`，
   `screenshots/chair-browser-*.png` 记录模型列表、外部包、详情和乘客预览。
+
+## 57. 扫帚物品栏快捷键
+
+- Java 25 精简发布客户端通过 lwjgl3ify 的键盘和鼠标输入队列触发物品栏绑定。
+  驾驶扫帚时用鼠标绑定打开自己的后座女仆，服务端创建女仆容器，客户端窗口编号一致。
+- 步行、后座为空或同乘女仆属于他人时，键盘绑定打开玩家物品栏。错误扫帚 ID 或
+  已经下车时的请求保持当前窗口。JDK 25 完整构建通过，
+  `_work/full-pack-smoke/run-broom-inventory-raw-input.log` 含 `TLM_BROOM_INVENTORY_PASS`。

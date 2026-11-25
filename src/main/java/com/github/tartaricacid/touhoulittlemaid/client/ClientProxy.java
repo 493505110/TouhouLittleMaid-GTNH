@@ -4,12 +4,14 @@ import java.util.List;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiScreen;
+import net.minecraft.client.gui.inventory.GuiInventory;
 import net.minecraft.client.renderer.entity.RenderArrow;
 import net.minecraft.client.renderer.entity.RenderSnowball;
 import net.minecraft.client.resources.IReloadableResourceManager;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Items;
 import net.minecraft.item.Item;
+import net.minecraft.network.play.client.C16PacketClientStatus;
 import net.minecraftforge.client.MinecraftForgeClient;
 import net.minecraftforge.common.MinecraftForge;
 
@@ -19,6 +21,7 @@ import com.github.tartaricacid.touhoulittlemaid.block.BlockScarecrow;
 import com.github.tartaricacid.touhoulittlemaid.block.ModBlocks;
 import com.github.tartaricacid.touhoulittlemaid.capability.PowerCapability;
 import com.github.tartaricacid.touhoulittlemaid.client.event.BoardStateTooltip;
+import com.github.tartaricacid.touhoulittlemaid.client.event.BroomInventoryKey;
 import com.github.tartaricacid.touhoulittlemaid.client.event.ShowPowerEvent;
 import com.github.tartaricacid.touhoulittlemaid.client.gui.entity.cache.MaidThumbnailCache;
 import com.github.tartaricacid.touhoulittlemaid.client.model.chair.ChairModelLoader;
@@ -91,6 +94,7 @@ import com.gtnewhorizon.gtnhlib.client.model.loading.ModelRegistry;
 
 import cpw.mods.fml.client.registry.ClientRegistry;
 import cpw.mods.fml.client.registry.RenderingRegistry;
+import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.event.FMLInitializationEvent;
 import cpw.mods.fml.common.event.FMLPostInitializationEvent;
 
@@ -188,6 +192,9 @@ public class ClientProxy extends CommonProxy {
         super.init(event);
         MinecraftForge.EVENT_BUS.register(new ShowPowerEvent());
         MinecraftForge.EVENT_BUS.register(new BoardStateTooltip());
+        FMLCommonHandler.instance()
+            .bus()
+            .register(new BroomInventoryKey());
         ModelRegistry.registerModid(TouhouLittleMaid.MOD_ID);
         // Position 4 exists only for items since the two world metadata bits give positions 0 through 3.
         BlockPropertyRegistry.registerBlockItemProperty(ModBlocks.MAID_BEACON, BlockMaidBeacon.MODEL_POSITION, 4);
@@ -278,6 +285,26 @@ public class ClientProxy extends CommonProxy {
     @Override
     public void copyToClipboard(String text) {
         GuiScreen.setClipboardString(text);
+    }
+
+    @Override
+    public void openBroomRiderInventory(int broomId) {
+        Minecraft client = Minecraft.getMinecraft();
+        var connection = client.getNetHandler();
+        client.func_152344_a(() -> {
+            EntityPlayer player = client.thePlayer;
+            if (client.currentScreen == null && player != null
+                && player.isEntityAlive()
+                && connection != null
+                && client.getNetHandler() == connection
+                && player.ridingEntity instanceof EntityBroom broom
+                && !broom.isDead
+                && broom.getEntityId() == broomId) {
+                connection.addToSendQueue(
+                    new C16PacketClientStatus(C16PacketClientStatus.EnumState.OPEN_INVENTORY_ACHIEVEMENT));
+                client.displayGuiScreen(new GuiInventory(player));
+            }
+        });
     }
 
     private static void registerBlockItemIcon(net.minecraft.block.Block block, String name) {
