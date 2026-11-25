@@ -1,14 +1,16 @@
 package com.github.tartaricacid.touhoulittlemaid.entity.item;
 
+import java.util.List;
+
 import net.minecraft.entity.Entity;
-import net.minecraft.entity.SharedMonsterAttributes;
-import net.minecraft.entity.ai.attributes.IAttributeInstance;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
 
+import com.github.tartaricacid.touhoulittlemaid.api.entity.IBroomControl;
+import com.github.tartaricacid.touhoulittlemaid.entity.item.control.BroomControlManager;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 
@@ -33,19 +35,20 @@ public class EntityBroom extends AbstractEntityFromItem {
     private static final int DATA_SEAT = 21;
     private static final String OWNER_TAG = "OwnerUUID";
 
-    private static final float INPUT_EPSILON = 1e-4F;
-
+    private final List<IBroomControl> broomControls;
     private EntityBroomSeat passengerSeat;
     private int clientMoveTicks;
     private double clientX;
     private double clientY;
     private double clientZ;
+    private int clientRotationTicks;
     private float clientYaw;
     private float clientPitch;
 
     public EntityBroom(World world) {
         super(world);
         setSize(1.375F, 0.5625F);
+        broomControls = BroomControlManager.onBroomInit(this);
     }
 
     public EntityBroom(World world, double x, double y, double z) {
@@ -75,18 +78,16 @@ public class EntityBroom extends AbstractEntityFromItem {
             if (clientMoveTicks > 0) {
                 interpolateClientPosition();
             }
+            if (clientRotationTicks > 0) {
+                clientYaw = getVisualYaw(1.0F);
+                clientPitch = getVisualPitch(1.0F);
+                clientRotationTicks--;
+            }
         } else if (!isDead) {
             tickPassenger();
-            boolean hasMaid = getMaidPassenger() != null;
-            if (riddenByEntity instanceof EntityPlayer player) {
-                setRotation(player.rotationYaw, player.rotationPitch);
-            }
-            if (hasMaid && riddenByEntity instanceof EntityPlayer player) {
-                updateFlight(player);
-            } else {
-                updateFalling();
-            }
-            if (hasMaid) {
+            EntityMaid maid = getMaidPassenger();
+            updateMovement(maid);
+            if (maid != null) {
                 // The upper section must clear ceilings when carrying a maid.
                 boundingBox.maxY += 1.0D;
                 try {
@@ -102,19 +103,33 @@ public class EntityBroom extends AbstractEntityFromItem {
     }
 
     @Override
+    public void setRotation(float yaw, float pitch) {
+        super.setRotation(yaw, pitch);
+    }
+
+    @Override
     @SideOnly(Side.CLIENT)
     public void setPositionAndRotation2(double x, double y, double z, float yaw, float pitch, int ticks) {
         if (ticks <= 0 || getDistanceSq(x, y, z) > 64.0D) {
             clientMoveTicks = 0;
+            clientRotationTicks = 0;
             super.setPositionAndRotation2(x, y, z, yaw, pitch, ticks);
             return;
         }
         clientX = x;
         clientY = y;
         clientZ = z;
-        clientYaw = yaw;
-        clientPitch = pitch;
         clientMoveTicks = ticks;
+        // Vanilla also reads these angles to fill in position-only packets.
+        // Keep the last network angles here and smooth the visible rotation separately.
+        if (yaw != rotationYaw || pitch != rotationPitch) {
+            if (clientRotationTicks == 0) {
+                clientYaw = rotationYaw;
+                clientPitch = rotationPitch;
+            }
+            setRotation(yaw, pitch);
+            clientRotationTicks = ticks;
+        }
     }
 
     private void interpolateClientPosition() {
@@ -123,9 +138,16 @@ public class EntityBroom extends AbstractEntityFromItem {
             posX + (clientX - posX) * fraction,
             posY + (clientY - posY) * fraction,
             posZ + (clientZ - posZ) * fraction);
-        setRotation(
-            rotationYaw + MathHelper.wrapAngleTo180_float(clientYaw - rotationYaw) * (float) fraction,
-            rotationPitch + (clientPitch - rotationPitch) * (float) fraction);
+    }
+
+    public float getVisualYaw(float partialTicks) {
+        return clientRotationTicks == 0 ? rotationYaw
+            : clientYaw + MathHelper.wrapAngleTo180_float(rotationYaw - clientYaw) * partialTicks / clientRotationTicks;
+    }
+
+    public float getVisualPitch(float partialTicks) {
+        return clientRotationTicks == 0 ? rotationPitch
+            : clientPitch + (rotationPitch - clientPitch) * partialTicks / clientRotationTicks;
     }
 
     public EntityMaid getMaidPassenger() {
@@ -197,50 +219,30 @@ public class EntityBroom extends AbstractEntityFromItem {
         super.setDead();
     }
 
-    /**
-     * PORT: upstream {@code PlayerBroomControl#travel}. WASD steer, mouse
-     * pitch climbs/dives and jump rises. Vanilla 1.7.10 uses sneak to dismount. Velocity is interpolated
-     * at 25% per tick and decays to 75% with no input.
-     */
-    private void updateFlight(EntityPlayer player) {
-        float forwardInput = player.moveForward;
-        float strafeInput = player.moveStrafing;
-        boolean jump = player.isJumping;
-        boolean hasInput = Math.abs(forwardInput) > INPUT_EPSILON || Math.abs(strafeInput) > INPUT_EPSILON || jump;
-
-        if (hasInput) {
-            float strafe = strafeInput * 0.2F;
-            float vertical = 0.0F;
-            if (jump) {
-                vertical = 0.25F;
-            } else if (forwardInput > INPUT_EPSILON) {
-                vertical = -(player.rotationPitch - 10.0F) / 360.0F;
+    // PORT: upstream EntityBroom#tickRidden and #travel execute on the server in 1.7.10.
+    private void updateMovement(EntityMaid maid) {
+        if (riddenByEntity instanceof EntityPlayer player) {
+            fallDistance = 0.0F;
+            if (!onGround) {
+                motionY += 0.003D * Math.sin(ticksExisted * Math.PI / 18.0D);
             }
-            float forward = forwardInput > INPUT_EPSILON ? forwardInput * 0.375F : forwardInput * 0.2F;
-
-            double playerSpeed = playerSpeed(player);
-            double speed = Math.max(playerSpeed - 0.1D, 0.0D) * 2.5D + 0.1D;
-            float yawRad = (float) (-this.rotationYaw * Math.PI / 180.0D);
-            double cos = MathHelper.cos(yawRad);
-            double sin = MathHelper.sin(yawRad);
-            double targetX = (strafe * cos + forward * sin) * speed * 20.0D;
-            double targetY = vertical * speed * 20.0D;
-            double targetZ = (-strafe * sin + forward * cos) * speed * 20.0D;
-
-            this.motionX += (targetX - this.motionX) * 0.25D;
-            this.motionY += (targetY - this.motionY) * 0.25D;
-            this.motionZ += (targetZ - this.motionZ) * 0.25D;
-        } else {
-            this.motionX *= 0.75D;
-            this.motionY *= 0.75D;
-            this.motionZ *= 0.75D;
+            if (maid != null) {
+                findControl(player, maid).tickRot(player, maid);
+                findControl(player, maid).travel(player, maid);
+                return;
+            }
+            setRotation(player.rotationYaw, player.rotationPitch);
         }
+        updateFalling();
+    }
 
-        // Same gentle hover bob as upstream.
-        if (!this.onGround) {
-            this.motionY += 0.003D * Math.sin(this.ticksExisted * Math.PI / 18.0D);
+    private IBroomControl findControl(EntityPlayer player, EntityMaid maid) {
+        for (IBroomControl control : broomControls) {
+            if (control.inControl(player, maid)) {
+                return control;
+            }
         }
-
+        throw new IllegalStateException("No default broom controller");
     }
 
     /** PORT: upstream {@code travel} gravity branch for an unridden broom. */
@@ -255,11 +257,6 @@ public class EntityBroom extends AbstractEntityFromItem {
         }
     }
 
-    private static double playerSpeed(EntityPlayer player) {
-        IAttributeInstance attribute = player.getEntityAttribute(SharedMonsterAttributes.movementSpeed);
-        return attribute == null ? 0.1D : attribute.getAttributeValue();
-    }
-
     @Override
     public void updateRiderPosition() {
         EntityBroomSeat seat = getPassengerSeat();
@@ -272,14 +269,15 @@ public class EntityBroom extends AbstractEntityFromItem {
     }
 
     void positionPassenger(Entity passenger, double forward) {
-        float yaw = rotationYaw * (float) Math.PI / 180.0F;
+        float heading = getVisualYaw(0.0F);
+        float yaw = heading * (float) Math.PI / 180.0F;
         passenger.setPosition(
             posX - MathHelper.sin(yaw) * forward,
             posY + getMountedYOffset() + passenger.getYOffset(),
             posZ + MathHelper.cos(yaw) * forward);
         passenger.fallDistance = 0.0F;
         if (passenger instanceof EntityMaid maid) {
-            maid.rotationYaw = rotationYaw;
+            maid.rotationYaw = heading;
         }
     }
 

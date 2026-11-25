@@ -29,20 +29,19 @@ public class RenderEntityBroom extends Render {
 
     @Override
     public void doRender(Entity entity, double x, double y, double z, float yaw, float partialTicks) {
-        if (!(entity instanceof EntityBroom)) {
+        if (!(entity instanceof EntityBroom broom)) {
             return;
         }
         GeoModel model = StaticGeoModelLoader.get(MODEL);
         if (model == null) {
             return;
         }
-        EntityBroom broom = (EntityBroom) entity;
         GL11.glPushMatrix();
         try {
             GL11.glTranslated(x, y, z);
-            GL11.glRotatef(180.0F - yaw, 0.0F, 1.0F, 0.0F);
+            GL11.glRotatef(180.0F - broom.getVisualYaw(partialTicks), 0.0F, 1.0F, 0.0F);
             if (broom.riddenByEntity != null) {
-                GL11.glRotatef(broom.rotationPitch / 10.0F, 1.0F, 0.0F, 0.0F);
+                GL11.glRotatef(broom.getVisualPitch(partialTicks) / 10.0F, 1.0F, 0.0F, 0.0F);
             }
             GL11.glDisable(GL11.GL_LIGHTING);
             GL11.glEnable(GL11.GL_ALPHA_TEST);
