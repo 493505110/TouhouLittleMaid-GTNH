@@ -33,7 +33,7 @@ public class EntityAIMaidHome extends EntityAIBase {
 
     private static final int SEARCH_RANGE = 12;
     private static final double REACH_SQ = 2.25D;
-    private static final double ACTIVITY_REACH_SQ = 4.0D;
+    private static final double CENTER_REACH_SQ = 4.0D;
     private static final double PICNIC_REACH_SQ = 8.0D;
     private static final int[][] ADJACENT = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } };
 
@@ -89,7 +89,11 @@ public class EntityAIMaidHome extends EntityAIBase {
                 if (choose(tile, tile.xCoord, tile.yCoord, tile.zCoord)) {
                     return true;
                 }
-            } else if (tile instanceof TileEntityMaidBed || tile instanceof TileEntitySnackCabinet) {
+            } else if (tile instanceof TileEntityMaidBed) {
+                if (choose(tile, tile.xCoord, tile.yCoord, tile.zCoord)) {
+                    return true;
+                }
+            } else if (tile instanceof TileEntitySnackCabinet) {
                 for (int[] offset : ADJACENT) {
                     if (choose(tile, tile.xCoord + offset[0], tile.yCoord, tile.zCoord + offset[1])) {
                         return true;
@@ -147,11 +151,12 @@ public class EntityAIMaidHome extends EntityAIBase {
         }
         boolean picnic = tile instanceof TileEntityPicnicMat;
         boolean joy = tile instanceof TileEntityJoy;
-        boolean centerApproach = picnic || joy;
+        boolean bed = tile instanceof TileEntityMaidBed;
+        boolean centerApproach = picnic || joy || bed;
         double goalX = centerApproach ? tile.xCoord + 0.5D : x + 0.5D;
         double goalY = centerApproach ? tile.yCoord : y;
         double goalZ = centerApproach ? tile.zCoord + 0.5D : z + 0.5D;
-        double goalReachSq = picnic ? PICNIC_REACH_SQ : joy ? ACTIVITY_REACH_SQ : REACH_SQ;
+        double goalReachSq = picnic ? PICNIC_REACH_SQ : centerApproach ? CENTER_REACH_SQ : REACH_SQ;
         double distance = maid.getDistanceSq(goalX, goalY, goalZ);
         int pathX = centerApproach ? tile.xCoord : x;
         int pathY = centerApproach ? tile.yCoord : y;

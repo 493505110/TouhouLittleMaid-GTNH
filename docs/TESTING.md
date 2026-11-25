@@ -969,3 +969,9 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
   日程为 IDLE 时启动居家 AI、抵达目标后入座。
 - `_work/brain-smoke/run-brain-joy-radius-verified.log` 含
   `MAID_BRAIN_SCHEDULE_MEAL_PASS`，JDK 25 完整构建通过。
+
+## 68. 女仆床入睡距离
+
+- Java 25 精简客户端 Brain 集成场景将休息日程女仆放在床中心外 1.8 格，验证寻床 AI
+  识别中心到达范围并触发睡眠座位。
+- `_work/brain-smoke/run-brain-bed-radius.log` 含 `MAID_BRAIN_SCHEDULE_MEAL_PASS`。
