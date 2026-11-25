@@ -32,6 +32,7 @@ import com.github.tartaricacid.touhoulittlemaid.util.MaidBaubleHelper;
 public class EntityAIMaidHome extends EntityAIBase {
 
     private static final int SEARCH_RANGE = 12;
+    private static final double HOME_ACTIVITY_SPEED = 0.6D;
     private static final double REACH_SQ = 2.25D;
     private static final double CENTER_REACH_SQ = 4.0D;
     private static final double PICNIC_REACH_SQ = 8.0D;
@@ -255,7 +256,7 @@ public class EntityAIMaidHome extends EntityAIBase {
     public void startExecuting() {
         if (path != null) {
             maid.getNavigator()
-                .setPath(path, EntityMaid.FOLLOW_SPEED);
+                .setPath(path, HOME_ACTIVITY_SPEED);
         }
     }
 
