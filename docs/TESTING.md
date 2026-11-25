@@ -917,3 +917,13 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
   `_work/full-pack-smoke/run-maid-combat-lifecycle-retry.log` 含 `TLM_MAID_COMBAT_LIFECYCLE_PASS`。
   同一发布包通过受伤事件回归，见 `_work/full-pack-smoke/run-maid-combat-lifecycle-damage-regression.log`。
   JDK 25 完整构建通过。
+
+## 62. 女仆击杀记录与成就
+
+- Java 25 精简发布客户端验证近战和女仆箭的击杀归属、不同女仆独立计数及离线主人。
+  玩家直接击杀和被 Forge 取消的死亡均不计入。验证上游旧 NBT 字段、存档读写和胶片恢复。
+- 对原版末影龙头部调用实际弹幕命中逻辑。普通弹幕被阻挡，穿末影弹幕可击杀并归属女仆。
+  死亡被取消时不计数，仅掉落被取消时仍计数。
+- 主人解锁全部五项成就。总击杀和史莱姆挑战分别首次给予 50 经验，后续击杀无重复奖励。
+  JDK 25 完整构建通过，`_work/full-pack-smoke/run-maid-kill-record.log` 含
+  `TLM_MAID_KILL_RECORD_PASS`。

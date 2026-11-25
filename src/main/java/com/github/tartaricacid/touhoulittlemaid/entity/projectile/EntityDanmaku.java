@@ -13,6 +13,7 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.potion.Potion;
 import net.minecraft.potion.PotionEffect;
 import net.minecraft.util.DamageSource;
+import net.minecraft.util.EntityDamageSourceIndirect;
 import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.util.MovingObjectPosition.MovingObjectType;
 import net.minecraft.util.Vec3;
@@ -195,7 +196,8 @@ public class EntityDanmaku extends EntityThrowable {
         if (hurtEnder && victim instanceof EntityDragon
             && shooter instanceof EntityMaid maid
             && maid.getOwner() instanceof EntityPlayer owner) {
-            return DamageSource.causePlayerDamage(owner);
+            // Vanilla dragon parts only accept player damage or explosions. Retain the bullet for kill credit.
+            return new EntityDamageSourceIndirect("player", this, owner);
         }
         return DamageSource.causeThrownDamage(this, shooter);
     }

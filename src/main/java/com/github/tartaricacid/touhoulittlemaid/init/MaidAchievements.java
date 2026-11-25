@@ -6,6 +6,7 @@ import java.util.function.Supplier;
 
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
 import net.minecraft.stats.Achievement;
 
@@ -24,17 +25,28 @@ public enum MaidAchievements {
     MAID_SLEEP(4, 2, () -> new ItemStack(ModBlocks.MAID_BED)),
     WIN_GOMOKU(6, 0, () -> new ItemStack(ModBlocks.GOMOKU)),
     WIN_CCHESS(6, 2, () -> new ItemStack(ModBlocks.CCHESS)),
-    WIN_WCHESS(6, 4, () -> new ItemStack(ModBlocks.WCHESS));
+    WIN_WCHESS(6, 4, () -> new ItemStack(ModBlocks.WCHESS)),
+    MAID_KILL_MOB(8, 0, () -> new ItemStack(Items.diamond_sword)),
+    KILL_100(10, 0, () -> new ItemStack(ModItems.KILL_100), 50),
+    KILL_SLIME_300(10, 2, () -> new ItemStack(ModItems.KILL_SLIME_300), 50),
+    KILL_WITHER(12, 0, () -> new ItemStack(ModItems.KILL_WITHER)),
+    KILL_DRAGON(12, 2, () -> new ItemStack(ModItems.KILL_DRAGON));
 
     private final int column;
     private final int row;
     private final Supplier<ItemStack> icon;
+    private final int experienceReward;
     private Achievement achievement;
 
     MaidAchievements(int column, int row, Supplier<ItemStack> icon) {
+        this(column, row, icon, 0);
+    }
+
+    MaidAchievements(int column, int row, Supplier<ItemStack> icon, int experienceReward) {
         this.column = column;
         this.row = row;
         this.icon = icon;
+        this.experienceReward = experienceReward;
     }
 
     static void registerAll(List<Achievement> page) {
@@ -58,6 +70,10 @@ public enum MaidAchievements {
             && !player.func_147099_x()
                 .hasAchievementUnlocked(this.achievement)) {
             player.triggerAchievement(this.achievement);
+            if (experienceReward > 0 && player.func_147099_x()
+                .hasAchievementUnlocked(this.achievement)) {
+                player.addExperience(experienceReward);
+            }
         }
     }
 

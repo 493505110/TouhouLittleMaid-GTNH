@@ -275,6 +275,7 @@ public class EntityMaid extends EntityTameable {
 
     private final MaidInventory maidInventory = new MaidInventory(this);
     private final AttackListData attackList = new AttackListData();
+    private final MaidKillRecordManager killRecord = new MaidKillRecordManager();
     private final BaubleInventory baubleInventory = new BaubleInventory(this);
     private final MaidBrain brain = new MaidBrain(this);
     private MaidAnimatable animatable;
@@ -1633,6 +1634,15 @@ public class EntityMaid extends EntityTameable {
         }
     }
 
+    @Override
+    public void onKillEntity(EntityLivingBase target) {
+        super.onKillEntity(target);
+        if (!worldObj.isRemote) {
+            // The 1.7.10 callback runs after Forge has accepted the victim's death.
+            this.killRecord.onTargetDeath(this, target);
+        }
+    }
+
     private double getMeleeAttackDamage() {
         double baseDamage = getEntityAttribute(SharedMonsterAttributes.attackDamage).getAttributeValue();
         ItemStack held = getHeldItem();
@@ -1856,11 +1866,13 @@ public class EntityMaid extends EntityTameable {
         tag.setTag(INVENTORY_NBT, items);
         this.baubleInventory.writeToNBT(tag);
         this.attackList.writeToNBT(tag);
+        this.killRecord.write(tag);
     }
 
     @Override
     public void readEntityFromNBT(NBTTagCompound tag) {
         super.readEntityFromNBT(tag);
+        this.killRecord.read(tag);
         String saved = tag.getString(TASK_NBT);
         IMaidTask savedTask = MaidTaskManager.get(saved);
         this.dataWatcher.updateObject(DATA_TASK_ID, savedTask != null && savedTask.isAvailable() ? saved : TaskIdle.ID);
