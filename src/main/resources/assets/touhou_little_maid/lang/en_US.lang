@@ -456,6 +456,8 @@ enchantment.touhou_little_maid.speedy=Speedy
 enchantment.touhou_little_maid.impeding=Impeding
 
 enchantment.touhou_little_maid.enders_ender=Ender's Ender
+enchantment.touhou_little_maid.multishot=Multishot
+enchantment.touhou_little_maid.quick_charge=Quick Charge
 
 gui.touhou_little_maid.wireless_io.slots=Slots
 
@@ -488,6 +490,8 @@ config.touhou_little_maid.general.fairySpawnDimensionBlacklist=Fairy spawn dimen
 config.touhou_little_maid.enchantments.speedyId=Speedy Danmaku ID
 config.touhou_little_maid.enchantments.impedingId=Impeding Danmaku ID
 config.touhou_little_maid.enchantments.endersEnderId=Ender's Ender ID
+config.touhou_little_maid.enchantments.multishotId=Gohei Multishot ID
+config.touhou_little_maid.enchantments.quickChargeId=Gohei Quick Charge ID
 config.touhou_little_maid.enchantments.id_in_use=Enchantment ID %s is already in use.
 config.touhou_little_maid.category.chair=Chair
 config.touhou_little_maid.general.maidTemptationItem=Item that attracts the maid
@@ -795,7 +799,7 @@ patchouli.touhou_little_maid.book.entries.overview.download_custom_model.pages.2
 patchouli.touhou_little_maid.book.entries.overview.favorability.name=Favorability
 patchouli.touhou_little_maid.book.entries.overview.favorability.pages.0.text=Higher favorability will increase the maid's health and attack.$(br2)improving maid favorability:$(li)When the maid is in idle schedule, she will play with the keyboard, computer, bookshelf or gomoku.$(li)Maid sleeping.$(br2)Reducing maid favorability:$(li)Death of the maid.
 patchouli.touhou_little_maid.book.entries.overview.gohei_and_danmaku.name=Gohei And Danmaku
-patchouli.touhou_little_maid.book.entries.overview.gohei_and_danmaku.pages.0.text=The gohei is a melee weapon. Give one to a maid in danmaku mode to let her shoot danmaku.$(br2)Gohei enchantments include Speedy, Impeding and Ender’s Ender.
+patchouli.touhou_little_maid.book.entries.overview.gohei_and_danmaku.pages.0.text=The gohei is a melee weapon. Give one to a maid in danmaku mode to let her shoot danmaku.$(br2)Gohei enchantments include Speedy, Impeding, Ender’s Ender, Multishot and Quick Charge.
 patchouli.touhou_little_maid.book.entries.overview.gohei_and_danmaku.pages.1.text=The gohei also is an important tool for building a multi-block altar.
 patchouli.touhou_little_maid.book.entries.overview.make_custom_model.name=Make Custom Model
 patchouli.touhou_little_maid.book.entries.overview.make_custom_model.pages.0.text=Making a custom model pack is very simple. All you need is Blockbench, which is a free and open source software that is easy to use. $(br2)The custom model also supports Bedrock Edition animations, as well as a rich set of molang variables.

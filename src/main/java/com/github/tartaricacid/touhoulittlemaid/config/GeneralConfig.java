@@ -73,6 +73,8 @@ public final class GeneralConfig {
     public static int speedyEnchantmentId = 240;
     public static int impedingEnchantmentId = 241;
     public static int endersEnderEnchantmentId = 242;
+    public static int multishotEnchantmentId = 243;
+    public static int quickChargeEnchantmentId = 244;
     public static final Set<Integer> fairySpawnDimensionBlacklist = new HashSet<>();
 
     private static boolean blockFairySpawnsInTwilightForest;
@@ -247,6 +249,20 @@ public final class GeneralConfig {
             0,
             255,
             "Enchantment ID for Ender's Ender; must be unique across mods");
+        multishotEnchantmentId = configuration.getInt(
+            "multishotId",
+            "enchantments",
+            243,
+            0,
+            255,
+            "Enchantment ID for Gohei Multishot; must be unique across mods");
+        quickChargeEnchantmentId = configuration.getInt(
+            "quickChargeId",
+            "enchantments",
+            244,
+            0,
+            255,
+            "Enchantment ID for Gohei Quick Charge; must be unique across mods");
         if (configuration.hasChanged()) {
             configuration.save();
         }

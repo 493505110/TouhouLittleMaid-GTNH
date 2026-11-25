@@ -524,6 +524,9 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
   在 Java 25、Angelica 2.2.43 和 Mesa 26.2.6 下检查四种图集形状的游戏截图。
   通过标记 `MAID_DANMAKU_APPEARANCE_PASS`、`MAID_DANMAKU_CLIENT_APPEARANCE_PASS`，
   见 `_work/brain-smoke/run-danmaku-appearance-angelica-verified.log`。
+- 御币附魔冒烟检查附魔台候选、生存铁砧、副手快速装填 I–III 分别在 15、10、5 tick 满蓄力释放，
+  多重射击产生 15 度扇形三发，六个同类目标仍触发三十二发。
+  通过标记 `MAID_GOHEI_ENCHANTMENTS_PASS`，见 `_work/brain-smoke/run-gohei-enchantments.log`。
 - 运行命令为 `gradlew.bat -I _work/brain-smoke/init.gradle runClient --offline`，
   日志位于 `_work/brain-smoke/run-verified-2.log`。骑乘与工作时段零食柜的复测日志位于
   `_work/brain-smoke/run-ride-cake.log`。

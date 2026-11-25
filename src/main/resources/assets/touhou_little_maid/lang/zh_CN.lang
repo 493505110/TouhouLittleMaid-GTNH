@@ -456,6 +456,8 @@ enchantment.touhou_little_maid.speedy=急速
 enchantment.touhou_little_maid.impeding=阻滞
 
 enchantment.touhou_little_maid.enders_ender=末影终结者
+enchantment.touhou_little_maid.multishot=多重射击
+enchantment.touhou_little_maid.quick_charge=快速装填
 
 gui.touhou_little_maid.wireless_io.slots=槽位
 
@@ -488,6 +490,8 @@ config.touhou_little_maid.general.fairySpawnDimensionBlacklist=妖精女仆生�
 config.touhou_little_maid.enchantments.speedyId=弹幕加速附魔 ID
 config.touhou_little_maid.enchantments.impedingId=弹幕阻滞附魔 ID
 config.touhou_little_maid.enchantments.endersEnderId=末影杀手附魔 ID
+config.touhou_little_maid.enchantments.multishotId=御币多重射击附魔 ID
+config.touhou_little_maid.enchantments.quickChargeId=御币快速装填附魔 ID
 config.touhou_little_maid.enchantments.id_in_use=附魔 ID %s 已被占用。
 config.touhou_little_maid.category.chair=坐垫
 config.touhou_little_maid.general.maidTemptationItem=吸引女仆的物品
@@ -793,7 +797,7 @@ patchouli.touhou_little_maid.book.entries.overview.download_custom_model.pages.2
 patchouli.touhou_little_maid.book.entries.overview.favorability.name=好感度
 patchouli.touhou_little_maid.book.entries.overview.favorability.pages.0.text=好感度能够增加女仆的生命值和攻击力。$(br2)提升女仆好感度：$(li)女仆在空闲日程，玩耍电子琴、电脑、书架和五子棋。$(li)女仆睡觉。$(br2)减少女仆好感度：$(li)女仆死亡。
 patchouli.touhou_little_maid.book.entries.overview.gohei_and_danmaku.name=御币与弹幕
-patchouli.touhou_little_maid.book.entries.overview.gohei_and_danmaku.pages.0.text=御币可以近战攻击。让弹幕模式的女仆拿着御币，她就会发射弹幕。$(br2)御币可使用本模组的三种附魔。
+patchouli.touhou_little_maid.book.entries.overview.gohei_and_danmaku.pages.0.text=御币可以近战攻击。让弹幕模式的女仆拿着御币，她就会发射弹幕。$(br2)御币可附加急速、阻滞、末影终结者、多重射击和快速装填。
 patchouli.touhou_little_maid.book.entries.overview.gohei_and_danmaku.pages.1.text=御币还是构建多方块祭坛的重要工具。
 patchouli.touhou_little_maid.book.entries.overview.make_custom_model.name=制作自定义模型
 patchouli.touhou_little_maid.book.entries.overview.make_custom_model.pages.0.text=制作一个自定义模型包非常简单，你只需要Blockbech。Blockbench是一个免费开源的软件，而且非常易于上手。$(br2)自定义模型也支持基岩版动画，并且提供了大量molang参数可用。

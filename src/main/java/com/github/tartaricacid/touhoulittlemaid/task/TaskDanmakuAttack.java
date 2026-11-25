@@ -59,13 +59,17 @@ public class TaskDanmakuAttack implements IRangedAttackTask {
         float distance = maid.getDistanceToEntity(target);
         float speed = 0.3F * (distanceFactor + 1.0F) * (speedy + 1)
             + MathHelper.clamp_float(distance / 40.0F - 0.4F, 0.0F, 2.4F);
-        float inaccuracy = (1.0F - MathHelper.clamp_float(distance / 100.0F, 0.0F, 0.8F)) / 5.0F;
+        float inaccuracy = 1.0F - MathHelper.clamp_float(distance / 100.0F, 0.0F, 0.8F);
         float attackDamage = (float) maid.getEntityAttribute(SharedMonsterAttributes.attackDamage)
             .getBaseValue();
         long enemies = countNearbyTargets(maid, target);
-        int count = enemies > 5 ? 32 : enemies > 1 ? 8 : 1;
-        double spread = enemies > 5 ? 2.0D * Math.PI / 3.0D : Math.PI / 3.0D;
-        float damage = attackDamage * (distanceFactor + (enemies > 5 ? 1.5F : enemies > 1 ? 1.2F : 1.0F));
+        boolean multishot = enemies <= 1 && ModEnchantments.level(gohei, ModEnchantments.MULTISHOT) > 0;
+        int count = enemies > 5 ? 32 : enemies > 1 ? 8 : multishot ? 3 : 1;
+        double spread = enemies > 5 ? 2.0D * Math.PI / 3.0D : multishot ? Math.PI / 12.0D : Math.PI / 3.0D;
+        float damage = attackDamage * (distanceFactor + (enemies > 5 ? 1.5F : count > 1 ? 1.2F : 1.0F));
+        if (!multishot) {
+            inaccuracy /= 5.0F;
+        }
         if (!EntityDanmaku.fire(maid, target, count, spread, speed, damage, inaccuracy, gohei)) {
             return;
         }
