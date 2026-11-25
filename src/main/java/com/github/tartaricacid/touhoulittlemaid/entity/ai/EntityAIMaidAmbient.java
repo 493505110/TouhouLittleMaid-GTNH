@@ -2,6 +2,7 @@ package com.github.tartaricacid.touhoulittlemaid.entity.ai;
 
 import java.util.List;
 
+import net.minecraft.entity.EntityList;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.ai.EntityAIBase;
 import net.minecraft.entity.ai.RandomPositionGenerator;
@@ -20,8 +21,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 public final class EntityAIMaidAmbient extends EntityAIBase {
 
     private static final int LOOK_RANGE = 5;
-    private static final int LOOK_TYPES = 4;
-    private static final int UNMAPPED_PARROT_WEIGHT = 1;
+    private static final int LOOK_TYPES = 5;
     private static final int WAIT_WEIGHT = 2;
 
     private final EntityMaid maid;
@@ -42,7 +42,7 @@ public final class EntityAIMaidAmbient extends EntityAIBase {
             return false;
         }
         EntityLivingBase[] nearby = findLookTargets();
-        int choices = WAIT_WEIGHT + (mounted ? 0 : 1) + LOOK_TYPES + UNMAPPED_PARROT_WEIGHT;
+        int choices = WAIT_WEIGHT + (mounted ? 0 : 1) + LOOK_TYPES;
         remaining = 30 + maid.getRNG()
             .nextInt(31);
         int choice = maid.getRNG()
@@ -156,6 +156,18 @@ public final class EntityAIMaidAmbient extends EntityAIBase {
         if (other instanceof EntityWolf) {
             return 2;
         }
-        return other instanceof EntityOcelot ? 3 : -1;
+        if (other instanceof EntityOcelot) {
+            return 3;
+        }
+        return isParrotEntityName(EntityList.getEntityString(other)) ? 4 : -1;
+    }
+
+    private static boolean isParrotEntityName(String registeredName) {
+        if (registeredName == null) {
+            return false;
+        }
+        int separator = Math.max(registeredName.lastIndexOf(':'), registeredName.lastIndexOf('.'));
+        String entityName = registeredName.substring(separator + 1);
+        return "parrot".equalsIgnoreCase(entityName) || "entityparrot".equalsIgnoreCase(entityName);
     }
 }
