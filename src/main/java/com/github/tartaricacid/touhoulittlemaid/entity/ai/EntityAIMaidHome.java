@@ -208,7 +208,7 @@ public class EntityAIMaidHome extends EntityAIBase {
     }
 
     private int preference(TileEntity tile) {
-        return tile instanceof TileEntitySnackCabinet ? 1 : 0;
+        return tile instanceof TileEntityJoy ? 1 : 0;
     }
 
     private boolean usable(TileEntity tile) {
