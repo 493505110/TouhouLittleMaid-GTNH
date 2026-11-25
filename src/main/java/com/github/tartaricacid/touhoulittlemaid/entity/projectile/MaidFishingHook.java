@@ -1,11 +1,9 @@
 package com.github.tartaricacid.touhoulittlemaid.entity.projectile;
 
-import net.minecraft.block.material.Material;
 import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.item.EntityXPOrb;
-import net.minecraft.item.ItemFishingRod;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.MathHelper;
@@ -13,7 +11,9 @@ import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
 import net.minecraftforge.common.FishingHooks;
 
+import com.github.tartaricacid.touhoulittlemaid.api.entity.fishing.IFishingType;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidActivity;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.fishing.FishingTypeManager;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 import com.github.tartaricacid.touhoulittlemaid.task.TaskFishing;
@@ -29,6 +29,7 @@ public class MaidFishingHook extends Entity {
     private int lure;
     private int luck;
     private ItemStack castRod;
+    private IFishingType fishingType;
 
     public MaidFishingHook(World world) {
         super(world);
@@ -41,6 +42,7 @@ public class MaidFishingHook extends Entity {
         dataWatcher.updateObject(DATA_OWNER, maid.getEntityId());
         setPosition(water.xCoord, water.yCoord, water.zCoord);
         castRod = maid.getHeldItem();
+        fishingType = FishingTypeManager.getFishingType(castRod);
         lure = EnchantmentHelper.func_151387_h(maid);
         luck = EnchantmentHelper.func_151386_g(maid);
         waitTicks = Math.max(20, 100 + rand.nextInt(501) - lure * 100);
@@ -74,8 +76,7 @@ public class MaidFishingHook extends Entity {
         int x = MathHelper.floor_double(posX);
         int y = MathHelper.floor_double(posY);
         int z = MathHelper.floor_double(posZ);
-        if (!worldObj.blockExists(x, y, z) || worldObj.getBlock(x, y, z)
-            .getMaterial() != Material.water) {
+        if (!worldObj.blockExists(x, y, z) || !fishingType.suitableFishingHook(maid, worldObj, castRod, x, y, z)) {
             setDead();
             return;
         }
@@ -111,7 +112,8 @@ public class MaidFishingHook extends Entity {
             && maid.getHeldItem() == castRod
             && castRod != null
             && castRod.stackSize > 0
-            && castRod.getItem() instanceof ItemFishingRod
+            && fishingType != null
+            && fishingType.isFishingRod(castRod)
             && getDistanceSqToEntity(maid) < 256.0D;
     }
 

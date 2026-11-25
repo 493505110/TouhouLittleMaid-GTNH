@@ -600,7 +600,10 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
   `Block.field_149769_e` 映射触发 `NoSuchFieldError`，测试未进入女仆登船代码。官方整包实例加载
   324 个 mod 后，当前无 Mesa agent 的 headless 窗口在主菜单渲染阶段反复触发 Angelica FFP shader
   链接错误（`u_MVPMatrix` invariant qualifier 不匹配）；自动测试未进入集成世界。因此实际主 / 副座登船、
-  满座拒绝和主人下船后的脱座仍待可用渲染环境下的整包验收。
+  满座拒绝和主人下船后的脱座未在该环境验收。
+- 使用同版本 Et Futurum 的 Java 25 精简发布客户端与 Mesa llvmpipe 复测，实际生成主船及副座，
+  主人和女仆同乘后拒绝额外乘客，主人近距离下船后女仆自动离座。日志
+  `_work/full-pack-smoke/run-etfuturum-boat-retest.log` 含 `TLM_ETFUTURUM_BOAT_PASS`。
 
 ## 31. 水下导航、传感器和旧版模型
 
@@ -812,3 +815,11 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
   `_work/full-pack-smoke/run-maid-banner-optional.log` 含 `TLM_MAID_BANNER_OPTIONAL_PASS`。
 - JDK 25 完整构建通过。旧的本地 Minecraft 参考 JAR 曾导致发布包遗漏继承方法的 SRG 映射；
   重新生成参考 JAR 后，确认 `BlockSnackCabinet` 调用 `func_149711_c`，两组发布客户端均进入世界。
+
+## 51. 自定义钓鱼类型
+
+- Java 25 精简发布客户端在集成世界注册两种匹配同一物品的钓鱼类型。首个类型生效，
+  任务条件认出自定义钓具，Brain 骑乘钓鱼使用其工厂在指定玻璃方块下钩，鱼钩在水外保持有效。
+- 换成原版钓竿后旧钩清理且原钓具耐久不变。原版钓竿随后在水面下钩；探针推进咬钩计时后，
+  由正常收杆逻辑消耗一点耐久。完整构建通过，`_work/full-pack-smoke/run-fishing-types-retest.log`
+  含 `TLM_MAID_FISHING_TYPES_PASS`。

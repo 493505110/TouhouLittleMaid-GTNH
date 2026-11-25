@@ -4,11 +4,11 @@ import java.util.List;
 
 import net.minecraft.entity.ai.EntityAIBase;
 import net.minecraft.init.Items;
-import net.minecraft.item.ItemFishingRod;
 import net.minecraft.item.ItemStack;
 
 import com.github.tartaricacid.touhoulittlemaid.api.task.IMaidTask;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidFishing;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.fishing.FishingTypeManager;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 
 // PORT: upstream entity/task/TaskFishing — a chair or boat supplies the work point.
@@ -28,11 +28,7 @@ public class TaskFishing implements IMaidTask {
 
     @Override
     public List<Condition> getConditions(EntityMaid maid) {
-        ItemStack rod = maid.getHeldItem();
-        return List.of(
-            new Condition(
-                "has_fishing_rod",
-                rod != null && rod.stackSize > 0 && rod.getItem() instanceof ItemFishingRod));
+        return List.of(new Condition("has_fishing_rod", FishingTypeManager.getFishingType(maid.getHeldItem()) != null));
     }
 
     @Override

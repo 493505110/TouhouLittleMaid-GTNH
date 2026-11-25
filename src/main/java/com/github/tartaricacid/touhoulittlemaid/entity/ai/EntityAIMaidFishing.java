@@ -2,15 +2,15 @@ package com.github.tartaricacid.touhoulittlemaid.entity.ai;
 
 import java.util.List;
 
-import net.minecraft.block.material.Material;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.ai.EntityAIBase;
 import net.minecraft.entity.item.EntityBoat;
-import net.minecraft.item.ItemFishingRod;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.MathHelper;
 import net.minecraft.util.Vec3;
 
+import com.github.tartaricacid.touhoulittlemaid.api.entity.fishing.IFishingType;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.fishing.FishingTypeManager;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityChair;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.projectile.MaidFishingHook;
@@ -29,11 +29,6 @@ public class EntityAIMaidFishing extends EntityAIBase {
         setMutexBits(3);
     }
 
-    private boolean hasRod() {
-        ItemStack rod = maid.getHeldItem();
-        return rod != null && rod.stackSize > 0 && rod.getItem() instanceof ItemFishingRod;
-    }
-
     private boolean usableSeat(Entity candidate) {
         if (!candidate.isEntityAlive() || !maid.isWithinHome(candidate)) {
             return false;
@@ -49,7 +44,12 @@ public class EntityAIMaidFishing extends EntityAIBase {
 
     @Override
     public boolean shouldExecute() {
-        if (!maid.isTamed() || maid.isSitting() || !hasRod()) {
+        if (!maid.isTamed() || maid.isSitting()) {
+            return false;
+        }
+        ItemStack rod = maid.getHeldItem();
+        IFishingType type = FishingTypeManager.getFishingType(rod);
+        if (type == null) {
             return false;
         }
         if (maid.ridingEntity != null) {
@@ -68,7 +68,7 @@ public class EntityAIMaidFishing extends EntityAIBase {
             double nextDistance = maid.getDistanceSqToEntity(candidate);
             if (candidate.riddenByEntity == null && usableSeat(candidate)
                 && nextDistance < distance
-                && findWater(candidate) != null
+                && findFishingSpot(candidate, rod, type) != null
                 && (nextDistance <= 4 || maid.getNavigator()
                     .getPathToEntityLiving(candidate) != null)) {
                 seat = candidate;
@@ -81,7 +81,7 @@ public class EntityAIMaidFishing extends EntityAIBase {
 
     @Override
     public boolean continueExecuting() {
-        return hasRod() && seat != null
+        return FishingTypeManager.getFishingType(maid.getHeldItem()) != null && seat != null
             && usableSeat(seat)
             && !maid.isSitting()
             && (seat.riddenByEntity == maid || (seat.riddenByEntity == null && ++targetTicks < 300));
@@ -112,9 +112,14 @@ public class EntityAIMaidFishing extends EntityAIBase {
             return;
         }
         cooldown = 100;
-        Vec3 water = findWater(maid);
-        if (water != null) {
-            hook = new MaidFishingHook(maid, water);
+        ItemStack rod = maid.getHeldItem();
+        IFishingType type = FishingTypeManager.getFishingType(rod);
+        if (type == null) {
+            return;
+        }
+        Vec3 position = findFishingSpot(maid, rod, type);
+        if (position != null) {
+            hook = type.getFishingHook(maid, maid.worldObj, rod, position);
             if (maid.worldObj.spawnEntityInWorld(hook)) {
                 maid.swingItem();
                 maid.playSound("random.bow", 0.5F, 0.5F);
@@ -124,7 +129,7 @@ public class EntityAIMaidFishing extends EntityAIBase {
         }
     }
 
-    private Vec3 findWater(Entity center) {
+    private Vec3 findFishingSpot(Entity center, ItemStack rod, IFishingType type) {
         int x = MathHelper.floor_double(center.posX);
         int y = MathHelper.floor_double(center.posY);
         int z = MathHelper.floor_double(center.posZ);
@@ -137,9 +142,7 @@ public class EntityAIMaidFishing extends EntityAIBase {
                     int wy = y + dy;
                     int wz = z + dz;
                     if (!maid.worldObj.blockExists(wx, wy, wz) || !maid.isWithinHomeDistance(wx, wy, wz)
-                        || maid.worldObj.getBlock(wx, wy, wz)
-                            .getMaterial() != Material.water
-                        || !maid.worldObj.isAirBlock(wx, wy + 1, wz)) {
+                        || !type.suitableFishingHook(maid, maid.worldObj, rod, wx, wy, wz)) {
                         continue;
                     }
                     double nextDistance = center.getDistanceSq(wx + 0.5D, wy + 0.85D, wz + 0.5D);
