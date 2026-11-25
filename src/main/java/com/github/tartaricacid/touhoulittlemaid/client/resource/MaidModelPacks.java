@@ -217,7 +217,13 @@ public final class MaidModelPacks {
     private static void loadManifest(PackSource source, InputStream stream, String pack, String domain, String manifest)
         throws IOException {
         if (ChairModelLoader.MANIFEST.equals(manifest)) {
-            ChairModelLoader.loadPack(stream, domain, source::read);
+            JsonObject root = new JsonParser().parse(new InputStreamReader(stream, StandardCharsets.UTF_8))
+                .getAsJsonObject();
+            List<ChairModelLoader.Info> models = ChairModelLoader.loadPack(root, domain, source::read);
+            if (!models.isEmpty()) {
+                String name = pack + "/" + domain;
+                ChairModelLoader.addPack(ChairModelPack.fromManifest(root, name, loadIcon(source, root, name), models));
+            }
         } else {
             loadPack(source, stream, pack + "/" + domain);
         }
@@ -546,7 +552,7 @@ public final class MaidModelPacks {
         return Float.isFinite(scale) && scale > 0.0F ? scale : 1.0F;
     }
 
-    private static String textOr(JsonObject json, String key, String fallback) {
+    public static String textOr(JsonObject json, String key, String fallback) {
         JsonElement element = json.get(key);
         if (element != null && element.isJsonPrimitive()
             && element.getAsJsonPrimitive()
@@ -557,7 +563,7 @@ public final class MaidModelPacks {
         return fallback;
     }
 
-    private static List<String> textList(JsonObject json, String key) {
+    public static List<String> textList(JsonObject json, String key) {
         JsonElement element = json.get(key);
         if (element == null) {
             return List.of();

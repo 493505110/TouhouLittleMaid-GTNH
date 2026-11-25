@@ -46,6 +46,14 @@ public class RenderEntityChair extends Render {
                 .getItem() == com.github.tartaricacid.touhoulittlemaid.item.ModItems.CHAIR_SHOW) {
             renderSeatMarker(chair, x, y, z);
         }
+        renderModel(chair, x, y, z, yaw, partialTicks);
+    }
+
+    public void renderPreview(EntityChair chair, float partialTicks) {
+        renderModel(chair, 0, 0, 0, 0, partialTicks);
+    }
+
+    private void renderModel(EntityChair chair, double x, double y, double z, float yaw, float partialTicks) {
         GeoModel model = ChairModelLoader.getModel(chair.getModelId());
         if (model != null) {
             ChairModelLoader.Info info = ChairModelLoader.getInfo(chair.getModelId());
@@ -80,7 +88,7 @@ public class RenderEntityChair extends Render {
             GL11.glPopMatrix();
             return;
         }
-        renderPlaceholder(entity, x, y, z);
+        renderPlaceholder(chair, x, y, z);
     }
 
     private static void renderSeatMarker(EntityChair chair, double x, double y, double z) {

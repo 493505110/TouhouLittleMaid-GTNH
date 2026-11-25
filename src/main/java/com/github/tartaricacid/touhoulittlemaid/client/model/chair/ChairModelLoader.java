@@ -19,6 +19,8 @@ import com.github.tartaricacid.touhoulittlemaid.client.animation.legacy.LegacySc
 import com.github.tartaricacid.touhoulittlemaid.client.model.bedrock.StaticGeoModelLoader;
 import com.github.tartaricacid.touhoulittlemaid.client.model.geo.MaidAssetLoader;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.texture.ByteArrayTexture;
+import com.github.tartaricacid.touhoulittlemaid.client.resource.ChairModelPack;
+import com.github.tartaricacid.touhoulittlemaid.client.resource.MaidModelPacks;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityChair;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.core.snapshot.BoneSnapshot;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.file.AnimationFile;
@@ -43,6 +45,7 @@ public final class ChairModelLoader {
     public static final String MANIFEST = "maid_chair.json";
 
     private static final Map<String, Info> INFOS = new LinkedHashMap<>();
+    private static final List<ChairModelPack> PACKS = new ArrayList<>();
     private static boolean loaded;
 
     private ChairModelLoader() {}
@@ -50,6 +53,8 @@ public final class ChairModelLoader {
     public static final class Info {
 
         private final String modelId;
+        private final String name;
+        private final List<String> description;
         private final ResourceLocation model;
         private final ResourceLocation texture;
         private final float mountedHeight;
@@ -65,8 +70,11 @@ public final class ChairModelLoader {
 
         private Info(String modelId, ResourceLocation model, ResourceLocation texture, float mountedHeight,
             float renderScale, float renderItemScale, boolean canRide, boolean noGravity,
-            List<LegacyChairAnimation> animations, GeoModel packGeometry, boolean gecko) {
+            List<LegacyChairAnimation> animations, GeoModel packGeometry, boolean gecko, String name,
+            List<String> description) {
             this.modelId = modelId;
+            this.name = name;
+            this.description = description;
             this.model = model;
             this.texture = texture;
             this.mountedHeight = mountedHeight;
@@ -81,6 +89,16 @@ public final class ChairModelLoader {
 
         public String getModelId() {
             return this.modelId;
+        }
+
+        public String displayName() {
+            String fallback = this.modelId.substring(this.modelId.indexOf(':') + 1)
+                .replace('_', ' ');
+            return MaidModelPacks.translate(this.name, fallback);
+        }
+
+        public List<String> description() {
+            return this.description;
         }
 
         public ResourceLocation getTexture() {
@@ -151,11 +169,12 @@ public final class ChairModelLoader {
         }
         loaded = true;
         ResourceLocation manifest = new ResourceLocation(TouhouLittleMaid.MOD_ID, MANIFEST);
+        JsonObject root = new JsonObject();
         try (InputStream stream = Minecraft.getMinecraft()
             .getResourceManager()
             .getResource(manifest)
             .getInputStream()) {
-            JsonObject root = new JsonParser().parse(new InputStreamReader(stream, StandardCharsets.UTF_8))
+            root = new JsonParser().parse(new InputStreamReader(stream, StandardCharsets.UTF_8))
                 .getAsJsonObject();
             JsonArray list = root.getAsJsonArray("model_list");
             for (JsonElement element : list) {
@@ -189,8 +208,13 @@ public final class ChairModelLoader {
                     false,
                     List.of(),
                     null,
-                    false));
+                    false,
+                    "{model.touhou_little_maid.cushion.name}",
+                    List.of()));
         }
+        PACKS.add(
+            ChairModelPack
+                .fromManifest(root, "{gui.touhou_little_maid.chair.built_in}", null, List.copyOf(INFOS.values())));
     }
 
     @FunctionalInterface
@@ -199,10 +223,9 @@ public final class ChairModelLoader {
         byte[] read(ResourceLocation location) throws IOException;
     }
 
-    public static void loadPack(InputStream input, String domain, PackReader reader) {
+    public static List<Info> loadPack(JsonObject root, String domain, PackReader reader) {
         ensureLoaded();
-        JsonObject root = new JsonParser().parse(new InputStreamReader(input, StandardCharsets.UTF_8))
-            .getAsJsonObject();
+        int first = INFOS.size();
         for (JsonElement element : root.getAsJsonArray("model_list")) {
             try {
                 JsonObject entry = element.getAsJsonObject();
@@ -214,6 +237,19 @@ public final class ChairModelLoader {
                 TouhouLittleMaid.LOGGER.warn("Failed to load chair model in {}", domain, e);
             }
         }
+        return INFOS.values()
+            .stream()
+            .skip(first)
+            .toList();
+    }
+
+    public static void addPack(ChairModelPack pack) {
+        PACKS.add(pack);
+    }
+
+    public static List<ChairModelPack> packs() {
+        ensureLoaded();
+        return List.copyOf(PACKS);
     }
 
     private static void loadPackModel(PackReader reader, ResourceLocation id, JsonObject entry) throws IOException {
@@ -313,6 +349,7 @@ public final class ChairModelLoader {
 
     private static Info readInfo(ResourceLocation id, JsonObject entry, ResourceLocation model,
         ResourceLocation texture, List<LegacyChairAnimation> animations, GeoModel geometry, boolean gecko) {
+        ResourceLocation original = modelId(id.getResourceDomain(), entry);
         return new Info(
             id.toString(),
             model,
@@ -324,7 +361,12 @@ public final class ChairModelLoader {
             flag(entry, "no_gravity", false),
             animations,
             geometry,
-            gecko);
+            gecko,
+            MaidModelPacks.textOr(
+                entry,
+                "name",
+                "{model." + original.getResourceDomain() + "." + original.getResourcePath() + ".name}"),
+            MaidModelPacks.textList(entry, "description"));
     }
 
     private static float number(JsonObject entry, String field, float fallback) {

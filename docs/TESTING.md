@@ -856,3 +856,12 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
   同一清单中的后续脚本继续执行。回归内置水车和上游 `pajinyi` 女仆模型的 `arm.js`、`float.js`。
   完整构建通过，`_work/full-pack-smoke/run-chair-legacy-scripts-production.log` 含
   `TLM_CHAIR_LEGACY_SCRIPT_PASS`。
+
+## 56. 坐垫模型浏览与详情
+
+- Java 25 精简发布客户端从服务端的潜行右键交互打开坐垫窗口。验证内置与外部包各有独立页签，
+  切包后模型列表随之刷新，使用 lwjgl3ify 文本事件输入模型名称可跨包搜索。
+- 详情在同一 Forge 窗口打开。验证乘客只挂到预览实体，支持拖动旋转、右键平移和地面开关。
+  Esc 返回保留搜索结果，应用外部模型后客户端收到服务端同步的 1.5 格座高、禁骑和无重力设置。
+- 完整构建通过。`_work/full-pack-smoke/run-chair-browser-final.log` 含 `TLM_CHAIR_BROWSER_PASS`，
+  `screenshots/chair-browser-*.png` 记录模型列表、外部包、详情和乘客预览。

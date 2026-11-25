@@ -76,6 +76,7 @@ read-only development reference.
 - `assets/touhou_little_maid/textures/gui/attack_task_config.png` (unchanged upstream attack list interface)
 - `assets/touhou_little_maid/textures/gui/{empty_model_pack_icon,maid_model_pack_icon}.png`
   (upstream fallback and Gecko pack icons, the latter from `assets/geckolib/textures/maid_icon.png` in the built-in pack)
+- `assets/touhou_little_maid/textures/chair_icon.png` (unchanged icon from the upstream bundled chair pack)
 - `assets/touhou_little_maid/textures/gui/maid_gui_bauble.png` (unchanged upstream maid accessory inventory artwork)
 - `assets/touhou_little_maid/textures/gui/maid_beacon.png` (unchanged Shrine Lamp artwork from upstream `src/main/resources/assets/`)
 - `assets/touhou_little_maid/{blockstates/maid_beacon,models/block/maid_beacon_{down,up},models/item/maid_beacon_in_hand}.json`

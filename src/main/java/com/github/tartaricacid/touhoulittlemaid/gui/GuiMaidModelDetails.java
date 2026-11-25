@@ -285,7 +285,7 @@ public final class GuiMaidModelDetails extends GuiScreen {
             GL11.glEnable(GL11.GL_COLOR_MATERIAL);
             OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, 240, 240);
             if (this.showFloor) {
-                drawFloor();
+                drawPreviewFloor(this.mc);
             }
             RenderHelper.enableStandardItemLighting();
             if (this.preview.ridingEntity == this.stool) {
@@ -302,12 +302,12 @@ public final class GuiMaidModelDetails extends GuiScreen {
         }
     }
 
-    private void drawFloor() {
+    public static void drawPreviewFloor(net.minecraft.client.Minecraft minecraft) {
         // PORT: upstream client/model/DebugFloorModel.java — upper face of its 16 × 19 plane.
         GL11.glDisable(GL11.GL_LIGHTING);
         GL11.glDisable(GL11.GL_CULL_FACE);
         GL11.glColor4f(1, 1, 1, 1);
-        this.mc.getTextureManager()
+        minecraft.getTextureManager()
             .bindTexture(FLOOR_TEXTURE);
         Tessellator floor = Tessellator.instance;
         floor.startDrawingQuads();

@@ -76,7 +76,7 @@ public class MaidGuiHandler implements IGuiHandler {
         }
         if (id == CHAIR) {
             Entity entity = world.getEntityByID(x);
-            return entity instanceof EntityChair ? new ChairContainer(player.inventory, (EntityChair) entity) : null;
+            return entity instanceof EntityChair chair ? new ChairContainer(chair) : null;
         }
         if (id == PICNIC_BASKET) {
             ItemStack basket = basketAt(player, x);
@@ -144,7 +144,7 @@ public class MaidGuiHandler implements IGuiHandler {
         }
         if (id == CHAIR) {
             Entity entity = world.getEntityByID(x);
-            return entity instanceof EntityChair ? new GuiChair(player.inventory, (EntityChair) entity) : null;
+            return entity instanceof EntityChair chair ? new GuiChair(chair) : null;
         }
         if (id == PICNIC_BASKET) {
             ItemStack basket = basketAt(player, x);
