@@ -41,6 +41,7 @@ import com.github.tartaricacid.touhoulittlemaid.network.ChairModelMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.ChairModelMessageHandler;
 import com.github.tartaricacid.touhoulittlemaid.network.EditMaidAttackListMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidAttackListMessage;
+import com.github.tartaricacid.touhoulittlemaid.network.MaidBaubleMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidConfigMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidConfigMessageHandler;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidEquipmentMessage;
@@ -144,6 +145,7 @@ public class CommonProxy {
         NETWORK
             .registerMessage(EditMaidAttackListMessage.Handler.class, EditMaidAttackListMessage.class, 15, Side.SERVER);
         NETWORK.registerMessage(MaidAttackListMessage.Handler.class, MaidAttackListMessage.class, 16, Side.CLIENT);
+        NETWORK.registerMessage(MaidBaubleMessage.Handler.class, MaidBaubleMessage.class, 17, Side.CLIENT);
         NetworkRegistry.INSTANCE.registerGuiHandler(TouhouLittleMaid.INSTANCE, new MaidGuiHandler());
         TouhouLittleMaid.LOGGER.info("Touhou Little Maid {} (GTNH 1.7.10 port) preInit", Tags.VERSION);
     }
@@ -211,6 +213,8 @@ public class CommonProxy {
     public void showFoxScroll(com.github.tartaricacid.touhoulittlemaid.network.FoxScrollListMessage message) {}
 
     public void applyMaidEquipment(MaidEquipmentMessage message) {}
+
+    public void applyMaidBaubles(MaidBaubleMessage message) {}
 
     public void applyMaidStatus(MaidStatusMessage message) {}
 

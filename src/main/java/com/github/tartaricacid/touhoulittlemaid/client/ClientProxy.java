@@ -64,6 +64,7 @@ import com.github.tartaricacid.touhoulittlemaid.gui.AbstractMaidContainerGui;
 import com.github.tartaricacid.touhoulittlemaid.gui.GuiMaidAttackConfig;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidAttackListMessage;
+import com.github.tartaricacid.touhoulittlemaid.network.MaidBaubleMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidEquipmentMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidStatusMessage;
 import com.github.tartaricacid.touhoulittlemaid.patchouli.client.book.gui.GuiBook;
@@ -119,6 +120,17 @@ public class ClientProxy extends CommonProxy {
     public void applyMaidEquipment(MaidEquipmentMessage message) {
         Minecraft.getMinecraft()
             .func_152344_a(() -> applyMaidEquipmentOnClient(message));
+    }
+
+    @Override
+    public void applyMaidBaubles(MaidBaubleMessage message) {
+        Minecraft mc = Minecraft.getMinecraft();
+        mc.func_152344_a(() -> {
+            if (mc.theWorld != null && mc.theWorld.getEntityByID(message.entityId) instanceof EntityMaid maid) {
+                maid.getBaubleInventory()
+                    .applyDisplayStacks(message.stacks);
+            }
+        });
     }
 
     @Override

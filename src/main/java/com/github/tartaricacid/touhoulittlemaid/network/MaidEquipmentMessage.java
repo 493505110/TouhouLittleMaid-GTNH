@@ -61,6 +61,8 @@ public class MaidEquipmentMessage implements IMessage {
         public void onStartTracking(PlayerEvent.StartTracking event) {
             if (event.target instanceof EntityMaid maid && event.entityPlayer instanceof EntityPlayerMP player) {
                 CommonProxy.NETWORK.sendTo(MaidEquipmentMessage.of(maid), player);
+                maid.getBaubleInventory()
+                    .sendDisplayTo(player);
             }
         }
     }

@@ -43,4 +43,9 @@ public interface IMaidBauble {
 
     /** Invoked on the server after a favorability level change updates equipment slots and attributes. */
     default void onFavorabilityLevelChange(EntityMaid maid, ItemStack baubleItem, int oldLevel, int newLevel) {}
+
+    /** Return true on the server to publish this stack to players tracking the maid. */
+    default boolean syncClient(EntityMaid maid, ItemStack baubleItem) {
+        return false;
+    }
 }

@@ -2013,6 +2013,9 @@ public class EntityMaid extends EntityTameable {
             tickChatBubble();
             WirelessIOHelper.tick(this);
             MaidBaubleHelper.tick(this);
+            if (this.worldObj instanceof WorldServer world) {
+                this.baubleInventory.syncDisplay(world);
+            }
             if ("furnace_backpack".equals(getMaidBackpackId())) {
                 backpackFurnace.updateEntity();
             } else if ("tank_backpack".equals(getMaidBackpackId())) {

@@ -1,17 +1,25 @@
 package com.github.tartaricacid.touhoulittlemaid.inventory.handler;
 
+import java.util.Set;
+
 import net.minecraft.entity.item.EntityItem;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.inventory.InventoryBasic;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
+import net.minecraft.world.WorldServer;
 
 import com.github.tartaricacid.touhoulittlemaid.api.bauble.BaubleManager;
+import com.github.tartaricacid.touhoulittlemaid.api.bauble.IMaidBauble;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemMaidBauble;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemWirelessIO;
+import com.github.tartaricacid.touhoulittlemaid.network.MaidBaubleMessage;
+import com.github.tartaricacid.touhoulittlemaid.proxy.CommonProxy;
 
 /** PORT: upstream inventory/handler/BaubleItemHandler — 1.7.10 uses IInventory and nullable stacks. */
 public final class BaubleInventory extends InventoryBasic {
@@ -20,6 +28,7 @@ public final class BaubleInventory extends InventoryBasic {
     public static final int SIZE = 30;
 
     private final EntityMaid maid;
+    private final ItemStack[] displayStacks = new ItemStack[SIZE];
 
     public BaubleInventory(EntityMaid maid) {
         super("gui.touhou_little_maid.bauble_button.open.desc", false, SIZE);
@@ -28,6 +37,59 @@ public final class BaubleInventory extends InventoryBasic {
 
     public int getUnlockedSlots() {
         return Math.max(1, this.maid.getFavorabilityLevel()) * 10;
+    }
+
+    /** Returns the published stack for client rendering. Treat the result as read-only. */
+    public ItemStack getDisplayStackInSlot(int slot) {
+        return slot >= 0 && slot < SIZE ? this.displayStacks[slot] : null;
+    }
+
+    public void applyDisplayStacks(ItemStack[] stacks) {
+        System.arraycopy(stacks, 0, this.displayStacks, 0, SIZE);
+    }
+
+    public void syncDisplay(WorldServer world) {
+        Set<EntityPlayer> viewers = world.getEntityTracker()
+            .getTrackingPlayers(this.maid);
+        if (!viewers.isEmpty() && updateDisplayStacks()) {
+            broadcastDisplay(viewers);
+        }
+    }
+
+    public void sendDisplayTo(EntityPlayerMP player) {
+        Set<EntityPlayer> viewers = player.getServerForPlayer()
+            .getEntityTracker()
+            .getTrackingPlayers(this.maid);
+        // StartTracking runs after the new viewer was added and sent the spawn packet.
+        if (updateDisplayStacks()) {
+            broadcastDisplay(viewers);
+        } else {
+            CommonProxy.NETWORK.sendTo(new MaidBaubleMessage(this.maid.getEntityId(), this.displayStacks), player);
+        }
+    }
+
+    private void broadcastDisplay(Set<EntityPlayer> viewers) {
+        MaidBaubleMessage message = new MaidBaubleMessage(this.maid.getEntityId(), this.displayStacks);
+        for (EntityPlayer viewer : viewers) {
+            if (viewer instanceof EntityPlayerMP player) {
+                CommonProxy.NETWORK.sendTo(message, player);
+            }
+        }
+    }
+
+    private boolean updateDisplayStacks() {
+        boolean changed = false;
+        int unlockedSlots = getUnlockedSlots();
+        for (int slot = 0; slot < SIZE; slot++) {
+            ItemStack stack = slot < unlockedSlots ? getStackInSlot(slot) : null;
+            IMaidBauble bauble = BaubleManager.getBauble(stack);
+            ItemStack display = bauble != null && bauble.syncClient(this.maid, stack) ? stack : null;
+            if (!ItemStack.areItemStacksEqual(this.displayStacks[slot], display)) {
+                this.displayStacks[slot] = display == null ? null : display.copy();
+                changed = true;
+            }
+        }
+        return changed;
     }
 
     @Override

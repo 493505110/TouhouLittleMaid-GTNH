@@ -726,3 +726,11 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
 - 专项日志 `_work/brain-smoke/run-bauble-meals-focused.log` 含
   `MAID_BAUBLE_MEAL_HOOKS_PASS`。首次综合冒烟在游泳脱困的空气值断言处结束，
   专项运行验证完进食与药水即退出。完整构建通过。
+
+## 43. 饰品客户端显示同步
+
+- Java 25 精简客户端以非主人身份追踪女仆，未打开容器。验证初次追踪、原地修改
+  NBT、更换物品、撤回公开、好感降级、卸下以及离开范围后重新追踪。
+- 默认不公开的饰品和锁定槽均未进入显示槽，客户端容器槽保持独立。
+  日志 `_work/bauble-smoke/run-display-sync.log` 含
+  `MAID_BAUBLE_DISPLAY_SYNC_PASS`。完整构建通过。
