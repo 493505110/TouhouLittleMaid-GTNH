@@ -985,3 +985,10 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
 - 同一 Brain 集成回归覆盖居家床、娱乐、家庭餐和水下脱险行为，完整日志均通过。
   `_work/brain-smoke/run-brain-home-retry-cadence.log` 含
   `MAID_BRAIN_SCHEDULE_MEAL_PASS` 与 `MAID_BRAIN_SWIM_ROUTE_PASS`。
+
+## 70. 大半径家园目标搜索
+
+- Java 25 精简 Brain 集成场景将 IDLE 家园半径设为 24 格，把女仆放在中心，零食柜放在
+  约 13 格外但仍处于家园半径内。居家目标搜索能发现并验证该柜可用。
+- `_work/brain-smoke/run-brain-home-wide-search.log` 含
+  `MAID_BRAIN_SCHEDULE_MEAL_PASS` 与 `MAID_BRAIN_SWIM_ROUTE_PASS`。

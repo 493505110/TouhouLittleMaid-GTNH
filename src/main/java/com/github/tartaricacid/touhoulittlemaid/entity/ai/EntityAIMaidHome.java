@@ -189,24 +189,32 @@ public class EntityAIMaidHome extends EntityAIBase {
 
     private List<TileEntity> nearbyTiles() {
         World world = maid.worldObj;
-        int sx = MathHelper.floor_double(maid.posX);
-        int sz = MathHelper.floor_double(maid.posZ);
+        int range = maid.isHomeMode() && maid.hasHome() ? (int) maid.func_110174_bM() : SEARCH_RANGE;
+        int sx = maid.isHomeMode() && maid.hasHome() ? maid.getHomePosition().posX : MathHelper.floor_double(maid.posX);
+        int sz = maid.isHomeMode() && maid.hasHome() ? maid.getHomePosition().posZ : MathHelper.floor_double(maid.posZ);
+        int rangeSq = range * range;
         List<TileEntity> nearby = new ArrayList<>();
-        for (int cx = (sx - SEARCH_RANGE) >> 4; cx <= (sx + SEARCH_RANGE) >> 4; cx++) {
-            for (int cz = (sz - SEARCH_RANGE) >> 4; cz <= (sz + SEARCH_RANGE) >> 4; cz++) {
+        for (int cx = (sx - range) >> 4; cx <= (sx + range) >> 4; cx++) {
+            for (int cz = (sz - range) >> 4; cz <= (sz + range) >> 4; cz++) {
                 if (!world.getChunkProvider()
                     .chunkExists(cx, cz)) {
                     continue;
                 }
                 for (TileEntity tile : world.getChunkFromChunkCoords(cx, cz).chunkTileEntityMap.values()) {
-                    if (maid.getDistanceSq(tile.xCoord + 0.5D, tile.yCoord + 0.5D, tile.zCoord + 0.5D)
-                        <= SEARCH_RANGE * SEARCH_RANGE && usable(tile)) {
+                    if (distanceSq(sx + 0.5D, sz + 0.5D, tile.xCoord + 0.5D, tile.zCoord + 0.5D) <= rangeSq
+                        && usable(tile)) {
                         nearby.add(tile);
                     }
                 }
             }
         }
         return nearby;
+    }
+
+    private static double distanceSq(double fromX, double fromZ, double toX, double toZ) {
+        double dx = fromX - toX;
+        double dz = fromZ - toZ;
+        return dx * dx + dz * dz;
     }
 
     private int preference(TileEntity tile) {
