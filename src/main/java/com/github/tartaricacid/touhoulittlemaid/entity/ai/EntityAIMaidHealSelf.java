@@ -28,7 +28,9 @@ public class EntityAIMaidHealSelf extends EntityAIBase {
         if (this.maid.ticksExisted - this.nextFoodCheck < 0) {
             return false;
         }
-        this.nextFoodCheck = this.maid.ticksExisted + 50;
+        this.nextFoodCheck = this.maid.ticksExisted + 50
+            + this.maid.getRNG()
+                .nextInt(50);
         if (!this.maid.isTamed() || !this.maid.isEntityAlive()
             || this.maid.isSleeping()
             || this.maid.isUsingItem()
