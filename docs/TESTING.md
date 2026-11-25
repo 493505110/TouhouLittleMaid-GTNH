@@ -962,3 +962,10 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
   女仆仍然入座并取走一份食物。
 - 同一轮 Brain 回归通过，`_work/brain-smoke/run-brain-picnic-radius-pass.log` 含
   `MAID_BRAIN_SCHEDULE_MEAL_PASS`。
+
+## 67. 娱乐点入座距离
+
+- Java 25 精简客户端 Brain 集成场景将女仆放在键盘娱乐点中心外 1.8 格处，并验证
+  日程为 IDLE 时启动居家 AI、抵达目标后入座。
+- `_work/brain-smoke/run-brain-joy-radius-verified.log` 含
+  `MAID_BRAIN_SCHEDULE_MEAL_PASS`，JDK 25 完整构建通过。

@@ -33,6 +33,7 @@ public class EntityAIMaidHome extends EntityAIBase {
 
     private static final int SEARCH_RANGE = 12;
     private static final double REACH_SQ = 2.25D;
+    private static final double ACTIVITY_REACH_SQ = 4.0D;
     private static final double PICNIC_REACH_SQ = 8.0D;
     private static final int[][] ADJACENT = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } };
 
@@ -84,8 +85,11 @@ public class EntityAIMaidHome extends EntityAIBase {
                 .thenComparingDouble(
                     tile -> maid.getDistanceSq(tile.xCoord + 0.5D, tile.yCoord + 0.5D, tile.zCoord + 0.5D)));
         for (TileEntity tile : candidates) {
-            if (tile instanceof TileEntityMaidBed || tile instanceof TileEntitySnackCabinet
-                || tile instanceof TileEntityJoy) {
+            if (tile instanceof TileEntityJoy) {
+                if (choose(tile, tile.xCoord, tile.yCoord, tile.zCoord)) {
+                    return true;
+                }
+            } else if (tile instanceof TileEntityMaidBed || tile instanceof TileEntitySnackCabinet) {
                 for (int[] offset : ADJACENT) {
                     if (choose(tile, tile.xCoord + offset[0], tile.yCoord, tile.zCoord + offset[1])) {
                         return true;
@@ -142,14 +146,16 @@ public class EntityAIMaidHome extends EntityAIBase {
             return false;
         }
         boolean picnic = tile instanceof TileEntityPicnicMat;
-        double goalX = picnic ? tile.xCoord + 0.5D : x + 0.5D;
-        double goalY = picnic ? tile.yCoord : y;
-        double goalZ = picnic ? tile.zCoord + 0.5D : z + 0.5D;
-        double goalReachSq = picnic ? PICNIC_REACH_SQ : REACH_SQ;
+        boolean joy = tile instanceof TileEntityJoy;
+        boolean centerApproach = picnic || joy;
+        double goalX = centerApproach ? tile.xCoord + 0.5D : x + 0.5D;
+        double goalY = centerApproach ? tile.yCoord : y;
+        double goalZ = centerApproach ? tile.zCoord + 0.5D : z + 0.5D;
+        double goalReachSq = picnic ? PICNIC_REACH_SQ : joy ? ACTIVITY_REACH_SQ : REACH_SQ;
         double distance = maid.getDistanceSq(goalX, goalY, goalZ);
-        int pathX = picnic ? tile.xCoord : x;
-        int pathY = picnic ? tile.yCoord : y;
-        int pathZ = picnic ? tile.zCoord : z;
+        int pathX = centerApproach ? tile.xCoord : x;
+        int pathY = centerApproach ? tile.yCoord : y;
+        int pathZ = centerApproach ? tile.zCoord : z;
         PathEntity trial = distance <= goalReachSq ? null
             : maid.getNavigator()
                 .getPathToXYZ(pathX + 0.5D, pathY, pathZ + 0.5D);
