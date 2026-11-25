@@ -7,6 +7,9 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.util.DamageSource;
 import net.minecraft.world.WorldServer;
 
+import com.github.tartaricacid.touhoulittlemaid.api.bauble.BaubleManager;
+import com.github.tartaricacid.touhoulittlemaid.api.bauble.IMaidBauble;
+import com.github.tartaricacid.touhoulittlemaid.api.task.IRangedAttackTask;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.inventory.handler.BaubleInventory;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
@@ -21,6 +24,17 @@ public final class MaidBaubleHelper {
     private static final double MAGNET_RANGE = 6.0D;
 
     private MaidBaubleHelper() {}
+
+    public static void onRangedAttack(EntityMaid maid, IRangedAttackTask task) {
+        BaubleInventory inventory = maid.getBaubleInventory();
+        for (int slot = 0; slot < inventory.getUnlockedSlots(); slot++) {
+            ItemStack stack = inventory.getStackInSlot(slot);
+            IMaidBauble bauble = BaubleManager.getBauble(stack);
+            if (bauble != null) {
+                bauble.onRangedAttack(maid, stack, task);
+            }
+        }
+    }
 
     /**
      * Called before damage is applied. Returns {@code true} when a bauble

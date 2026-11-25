@@ -1474,6 +1474,7 @@ public class EntityMaid extends EntityTameable {
 
     public void performRangedAttack(EntityLivingBase target, float distanceFactor) {
         if (!worldObj.isRemote && getTask() instanceof IRangedAttackTask rangedTask) {
+            MaidBaubleHelper.onRangedAttack(this, rangedTask);
             rangedTask.performRangedAttack(this, target, distanceFactor);
         }
     }

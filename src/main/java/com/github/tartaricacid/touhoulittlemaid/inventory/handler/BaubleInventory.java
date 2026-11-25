@@ -7,6 +7,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 
+import com.github.tartaricacid.touhoulittlemaid.api.bauble.BaubleManager;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemMaidBauble;
@@ -38,7 +39,8 @@ public final class BaubleInventory extends InventoryBasic {
     public boolean isItemValidForSlot(int slot, ItemStack stack) {
         return slot >= 0 && slot < SIZE
             && stack != null
-            && (stack.getItem() instanceof ItemMaidBauble || ItemWirelessIO.isWirelessIO(stack));
+            && (stack.getItem() instanceof ItemMaidBauble || ItemWirelessIO.isWirelessIO(stack)
+                || BaubleManager.getBauble(stack) != null);
     }
 
     public int findEquipped(Item item) {
