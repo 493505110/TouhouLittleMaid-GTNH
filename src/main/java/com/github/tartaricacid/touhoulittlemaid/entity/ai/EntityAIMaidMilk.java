@@ -2,11 +2,13 @@ package com.github.tartaricacid.touhoulittlemaid.entity.ai;
 
 import java.util.List;
 
+import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.ai.EntityAIBase;
 import net.minecraft.entity.passive.EntityCow;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
 
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidBrain;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 
@@ -17,7 +19,6 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
  */
 public class EntityAIMaidMilk extends EntityAIBase {
 
-    private static final double SEARCH_RADIUS = 8.0D;
     private static final double REACH_SQ = 6.25D;
 
     private final EntityMaid maid;
@@ -35,7 +36,7 @@ public class EntityAIMaidMilk extends EntityAIBase {
             return false;
         }
         this.scanCooldown = 10;
-        if (findBucket() == null) {
+        if (findBucket() == null || !hasEmptyAvailableSlot()) {
             return false;
         }
         this.target = findCow();
@@ -79,12 +80,17 @@ public class EntityAIMaidMilk extends EntityAIBase {
     }
 
     private EntityCow findCow() {
-        List<EntityCow> cows = this.maid.worldObj
-            .getEntitiesWithinAABB(EntityCow.class, this.maid.boundingBox.expand(SEARCH_RADIUS, 4.0D, SEARCH_RADIUS));
+        List<EntityLivingBase> nearby = this.maid.getBrain()
+            .getMemory(MaidBrain.NEARBY_LIVING)
+            .orElse(List.of());
         EntityCow best = null;
         double bestDistanceSq = Double.MAX_VALUE;
-        for (EntityCow cow : cows) {
-            if (cow.isDead || !this.maid.isWithinHome(cow)) {
+        for (EntityLivingBase entity : nearby) {
+            if (!(entity instanceof EntityCow cow) || cow.isDead
+                || cow.isChild()
+                || !this.maid.isWithinHome(cow)
+                || !this.maid.getEntitySenses()
+                    .canSee(cow)) {
                 continue;
             }
             double distanceSq = this.maid.getDistanceSqToEntity(cow);
@@ -94,6 +100,20 @@ public class EntityAIMaidMilk extends EntityAIBase {
             }
         }
         return best;
+    }
+
+    private boolean hasEmptyAvailableSlot() {
+        MaidInventory inventory = this.maid.getMaidInventory();
+        if (inventory.getStackInSlot(MaidInventory.MAIN_HAND) == null
+            || inventory.getStackInSlot(MaidInventory.OFF_HAND) == null) {
+            return true;
+        }
+        for (int slot = MaidInventory.EQUIPMENT_SLOTS; slot < this.maid.getAvailableBackpackIndex(); slot++) {
+            if (inventory.getStackInSlot(slot) == null) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private ItemStack findBucket() {
