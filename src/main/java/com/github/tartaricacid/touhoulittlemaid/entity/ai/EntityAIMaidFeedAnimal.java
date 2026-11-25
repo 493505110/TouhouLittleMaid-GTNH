@@ -4,7 +4,6 @@ import java.util.List;
 
 import net.minecraft.entity.ai.EntityAIBase;
 import net.minecraft.entity.passive.EntityAnimal;
-import net.minecraft.entity.passive.EntityTameable;
 import net.minecraft.item.ItemStack;
 import net.minecraft.pathfinding.PathEntity;
 import net.minecraft.util.Vec3;
@@ -80,7 +79,7 @@ public class EntityAIMaidFeedAnimal extends EntityAIBase {
         initialPath = null;
         double distance = Double.MAX_VALUE;
         for (EntityAnimal animal : animals) {
-            if (!eligible(animal) || (culling && animal instanceof EntityTameable)) {
+            if (!eligible(animal)) {
                 continue;
             }
             double nextDistance = maid.getDistanceSqToEntity(animal);

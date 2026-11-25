@@ -495,6 +495,8 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
 - 繁殖动物回归验证女仆选择近距离可达奶牛、消耗一份小麦并进入求偶状态；
   通过标记 `MAID_FEED_ANIMAL_BREEDING_PASS`。远程路径终点判定由 `build` 编译覆盖，当前场景未直接
   构造被阻挡目标验证跳过行为。
+- 人口超量控制冒烟令持铁剑女仆攻击已驯服狼，验证可驯服动物仍进入上游同款超量攻击候选；
+  通过标记 `MAID_FEED_ANIMAL_TAMEABLE_CULL_PASS`。
 - 灭火任务检查发射耐久消耗，启动后燃烧状态未立即改变，到延迟效果 tick 后女仆、附近燃烧实体和火方块被清除，
   且灭火剂仍在生命周期内；通过标记 `MAID_EXTINGUISHING_AGENT_DELAYED_EFFECT_PASS`。
 - 运行命令为 `gradlew.bat -I _work/brain-smoke/init.gradle runClient --offline`，
