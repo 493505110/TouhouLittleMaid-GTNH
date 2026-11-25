@@ -8,17 +8,14 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.model.ModelBase;
-import net.minecraft.client.renderer.ItemRenderer;
 import net.minecraft.client.renderer.RenderBlocks;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.entity.RendererLivingEntity;
-import net.minecraft.client.renderer.texture.TextureMap;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.init.Items;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemBlock;
 import net.minecraft.item.ItemStack;
-import net.minecraft.util.IIcon;
 import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.client.IItemRenderer;
 import net.minecraftforge.client.MinecraftForgeClient;
@@ -28,6 +25,7 @@ import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
 
 import com.github.tartaricacid.touhoulittlemaid.client.animation.MaidAnimatable;
+import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.geckolayer.GeckoLayerMaidBackpack;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.geckolayer.GeckoLayerMaidBanner;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.item.HeldModelItemRenderer;
 import com.github.tartaricacid.touhoulittlemaid.client.resource.MaidModelEntry;
@@ -247,7 +245,7 @@ public class RenderMaid extends RendererLivingEntity {
                 if (!entry.showBackpack()) {
                     return;
                 }
-                renderBackpack(maid);
+                GeckoLayerMaidBackpack.render(maid);
                 renderBackItem(maid, true);
                 break;
             default:
@@ -262,36 +260,6 @@ public class RenderMaid extends RendererLivingEntity {
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
         GL11.glDisable(GL11.GL_LIGHTING);
         GL11.glEnable(GL11.GL_ALPHA_TEST);
-    }
-
-    // PORT: upstream GeckoLayerMaidBackpack — render the installed item's icon at the animated locator.
-    private void renderBackpack(EntityMaid maid) {
-        if (!maid.isShowBackpack()) {
-            return;
-        }
-        Item item = maid.getMaidBackpackType()
-            .getItem();
-        IIcon icon = item == null ? null : item.getIconFromDamage(0);
-        if (icon == null) {
-            return;
-        }
-        GL11.glPushMatrix();
-        try {
-            GL11.glTranslatef(-0.19F, -0.38F, 0.16F);
-            GL11.glScalef(0.38F, 0.38F, 0.8F);
-            bindTexture(TextureMap.locationItemsTexture);
-            ItemRenderer.renderItemIn2D(
-                Tessellator.instance,
-                icon.getMaxU(),
-                icon.getMinV(),
-                icon.getMinU(),
-                icon.getMaxV(),
-                icon.getIconWidth(),
-                icon.getIconHeight(),
-                0.075F);
-        } finally {
-            GL11.glPopMatrix();
-        }
     }
 
     private void renderHeldItem(EntityMaid maid, ItemStack stack, boolean leftHand) {

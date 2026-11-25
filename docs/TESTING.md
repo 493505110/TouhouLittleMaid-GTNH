@@ -823,3 +823,11 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
 - 换成原版钓竿后旧钩清理且原钓具耐久不变。原版钓竿随后在水面下钩；探针推进咬钩计时后，
   由正常收杆逻辑消耗一点耐久。完整构建通过，`_work/full-pack-smoke/run-fishing-types-retest.log`
   含 `TLM_MAID_FISHING_TYPES_PASS`。
+
+## 52. 女仆佩戴的 3D 背包
+
+- Java 25 精简发布客户端逐一渲染小、中、大、工作台、末影箱、熔炉及储液背包。
+  七种截图均与空背包及其余模型不同，检查了背部挂点、模型方向和贴图。
+  背包显示开关、隐身、床上睡姿和 `geckolib:sta` 模型清单均通过隐藏断言。
+- 完整构建通过。`_work/full-pack-smoke/run-backpack-models-production.log` 含
+  `TLM_MAID_BACKPACK_PASS`，该目录的 `backpack-*.png` 为渲染截图。

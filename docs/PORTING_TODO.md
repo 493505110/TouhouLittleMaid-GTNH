@@ -818,7 +818,8 @@
         合成配方、末影箱和熔炉槽。炉内物品与进度存入女仆 NBT，取下时返还炉内物品。
       - 储罐容量 10000 mB，通过 Forge 1.7.10 流体容器在两个槽内收放流体。
         取下后液体存入背包物品，装备后恢复。死亡时背包及内容归入墓碑或掉落。
-      - `BackpackLocator` 上以已有物品图标绘制有厚度的背包，受女仆的显示背包设置控制。
+      - P5：`BackpackLocator` 使用上游七种独立 Bedrock 背包模型和贴图。空背包、睡眠、隐身、
+        女仆关闭背包显示或模型清单关闭 `show_backpack` 时隐藏。
 - [x] 物品 B 组（纯物品）：`chair_show`、`substitute_jizo`、`trumpet`
       - 1.7.10 `Entity` 没有 `setEntityInvulnerable`；`EntityMaid` 增加
         `maidInvulnerable` 标志并覆盖 `isEntityInvulnerable`

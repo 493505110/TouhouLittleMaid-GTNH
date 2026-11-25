@@ -89,6 +89,8 @@ read-only development reference.
 - `assets/touhou_little_maid/textures/entity/debug_floor.png` (unchanged upstream model preview grid)
 - `assets/touhou_little_maid/{models,textures}/bedrock/entity/maid_banner.{json,png}`
   (unchanged upstream maid banner geometry and pole texture under CC BY-NC-SA 4.0).
+- `assets/touhou_little_maid/{models,textures}/bedrock/entity/backpack/`
+  (seven unchanged upstream wearable models and textures under CC BY-NC-SA 4.0).
 - Furniture, tombstone, broom, fairy, altar and chessboard art from upstream
   `src/main/resources/assets/touhou_little_maid/`, under `models/bedrock/`
   and `textures/` in the port. This also covers the upstream block, item,
