@@ -21,6 +21,7 @@ public final class EntityAIMaidAmbient extends EntityAIBase {
 
     private static final int LOOK_RANGE = 5;
     private static final int LOOK_TYPES = 4;
+    private static final int UNMAPPED_PARROT_WEIGHT = 1;
     private static final int WAIT_WEIGHT = 2;
 
     private final EntityMaid maid;
@@ -41,12 +42,7 @@ public final class EntityAIMaidAmbient extends EntityAIBase {
             return false;
         }
         EntityLivingBase[] nearby = findLookTargets();
-        int choices = WAIT_WEIGHT + (mounted ? 0 : 1);
-        for (EntityLivingBase target : nearby) {
-            if (target != null) {
-                choices++;
-            }
-        }
+        int choices = WAIT_WEIGHT + (mounted ? 0 : 1) + LOOK_TYPES + UNMAPPED_PARROT_WEIGHT;
         remaining = 30 + maid.getRNG()
             .nextInt(31);
         int choice = maid.getRNG()
@@ -63,12 +59,11 @@ public final class EntityAIMaidAmbient extends EntityAIBase {
             }
             return true;
         }
-        for (EntityLivingBase target : nearby) {
-            if (target != null && choice-- == 0) {
-                lookTarget = target;
+        if (choice < LOOK_TYPES) {
+            lookTarget = nearby[choice];
+            if (lookTarget != null) {
                 remaining = 45 + maid.getRNG()
                     .nextInt(46);
-                break;
             }
         }
         return true;

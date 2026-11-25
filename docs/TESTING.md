@@ -999,3 +999,6 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
   `_work/brain-smoke/run-brain-speed-ratio.log` 含
   `MAID_BRAIN_SCHEDULE_MEAL_PASS` 与 `MAID_BRAIN_SWIM_ROUTE_PASS`。
 - 导航速度按基础移速比例换算：上游 0.7、移植 0.35 时，任务路径 modifier 使用两倍值。
+- 随机闲逛复测通过。Brain 集成客户端日志
+  `run/client/logs/fml-client-latest.log` 含既有 Brain 活动与水下脱险通过标记。
+  注视抽签固定保留上游五类实体槽位，避免目标缺席时放大其他行为权重。
