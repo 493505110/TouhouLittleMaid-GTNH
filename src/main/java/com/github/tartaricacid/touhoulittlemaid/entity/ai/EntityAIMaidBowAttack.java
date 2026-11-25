@@ -15,11 +15,13 @@ public class EntityAIMaidBowAttack extends EntityAIBase {
 
     private final EntityMaid maid;
     private final MaidRangedShot shot;
+    private final MaidRangedWalkToTarget walk;
     private EntityLivingBase target;
 
     public EntityAIMaidBowAttack(EntityMaid maid) {
         this.maid = maid;
         this.shot = new MaidRangedShot(maid);
+        this.walk = new MaidRangedWalkToTarget(maid);
         setMutexBits(3);
     }
 
@@ -73,16 +75,8 @@ public class EntityAIMaidBowAttack extends EntityAIBase {
         maid.getLookHelper()
             .setLookPositionWithEntity(target, 30.0F, maid.getVerticalFaceSpeed());
         boolean visible = maid.canSee(target);
+        walk.tick(target, visible);
         shot.tick(target, MaidInventory.MAIN_HAND, visible);
-        if (!visible) {
-            if (maid.ridingEntity == null) {
-                maid.getNavigator()
-                    .tryMoveToEntityLiving(target, EntityMaid.FOLLOW_SPEED);
-            }
-            return;
-        }
-        maid.getNavigator()
-            .clearPathEntity();
     }
 
     @Override
@@ -90,7 +84,6 @@ public class EntityAIMaidBowAttack extends EntityAIBase {
         target = null;
         shot.reset();
         maid.setAttackTarget(null);
-        maid.getNavigator()
-            .clearPathEntity();
+        walk.stop();
     }
 }

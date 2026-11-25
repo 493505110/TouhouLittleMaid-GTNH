@@ -12,13 +12,14 @@ public class EntityAIMaidDanmaku extends EntityAIBase {
 
     private final EntityMaid maid;
     private final MaidRangedShot shot;
+    private final MaidRangedWalkToTarget walk;
     private EntityLivingBase target;
     private int scanCooldown;
-    private int pathCooldown;
 
     public EntityAIMaidDanmaku(EntityMaid maid) {
         this.maid = maid;
         this.shot = new MaidRangedShot(maid);
+        this.walk = new MaidRangedWalkToTarget(maid);
         setMutexBits(3);
     }
 
@@ -54,18 +55,9 @@ public class EntityAIMaidDanmaku extends EntityAIBase {
         }
         maid.getLookHelper()
             .setLookPositionWithEntity(target, 30.0F, maid.getVerticalFaceSpeed());
-        boolean canShoot = maid.canSee(target) && maid.getDistanceSqToEntity(target) <= 100.0D;
-        shot.tick(target, findGoheiHand(), canShoot);
-        if (!canShoot) {
-            if (maid.ridingEntity == null && --pathCooldown <= 0) {
-                maid.getNavigator()
-                    .tryMoveToEntityLiving(target, EntityMaid.FOLLOW_SPEED);
-                pathCooldown = 10;
-            }
-            return;
-        }
-        maid.getNavigator()
-            .clearPathEntity();
+        boolean visible = maid.canSee(target);
+        walk.tick(target, visible);
+        shot.tick(target, findGoheiHand(), visible);
     }
 
     private int findGoheiHand() {
@@ -78,8 +70,6 @@ public class EntityAIMaidDanmaku extends EntityAIBase {
         target = null;
         shot.reset();
         maid.setAttackTarget(null);
-        maid.getNavigator()
-            .clearPathEntity();
-        pathCooldown = 0;
+        walk.stop();
     }
 }
