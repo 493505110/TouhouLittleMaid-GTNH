@@ -1,5 +1,6 @@
 package com.github.tartaricacid.touhoulittlemaid.entity.passive;
 
+import java.util.function.IntSupplier;
 import java.util.function.Predicate;
 
 import net.minecraft.entity.player.EntityPlayer;
@@ -76,6 +77,10 @@ public class MaidInventory implements IInventory {
         if (hand >= 0) {
             return hand;
         }
+        return findBackpackItem(predicate);
+    }
+
+    private int findBackpackItem(Predicate<ItemStack> predicate) {
         for (int slot = EQUIPMENT_SLOTS; slot < getAvailableMaxIndex(); slot++) {
             ItemStack stack = this.stacks[slot];
             if (stack != null && stack.stackSize > 0 && predicate.test(stack)) {
@@ -91,7 +96,15 @@ public class MaidInventory implements IInventory {
 
     // PORT: upstream ItemsUtil#findStackSlot for a maid's inventory.
     public int findItemOrRequest(Predicate<ItemStack> predicate, int maxCount) {
-        int slot = findItem(predicate);
+        return findOrRequest(predicate, maxCount, () -> findItem(predicate));
+    }
+
+    public int findBackpackItemOrRequest(Predicate<ItemStack> predicate) {
+        return findOrRequest(predicate, -1, () -> findBackpackItem(predicate));
+    }
+
+    private int findOrRequest(Predicate<ItemStack> predicate, int maxCount, IntSupplier search) {
+        int slot = search.getAsInt();
         if (slot >= 0 || this.maid.worldObj.isRemote || this.requestingItem) {
             return slot;
         }
@@ -102,7 +115,7 @@ public class MaidInventory implements IInventory {
         } finally {
             this.requestingItem = false;
         }
-        return event.hasRequestedItem() ? findItem(predicate) : -1;
+        return event.hasRequestedItem() ? search.getAsInt() : -1;
     }
 
     @Override

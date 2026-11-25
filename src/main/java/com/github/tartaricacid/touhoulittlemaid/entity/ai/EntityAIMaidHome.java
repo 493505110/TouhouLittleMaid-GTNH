@@ -7,7 +7,6 @@ import java.util.List;
 
 import net.minecraft.entity.ai.EntityAIBase;
 import net.minecraft.inventory.IInventory;
-import net.minecraft.item.ItemFood;
 import net.minecraft.item.ItemStack;
 import net.minecraft.pathfinding.PathEntity;
 import net.minecraft.pathfinding.PathPoint;
@@ -15,13 +14,14 @@ import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
 
+import com.github.tartaricacid.touhoulittlemaid.api.task.meal.IMaidMeal;
 import com.github.tartaricacid.touhoulittlemaid.api.task.meal.MaidMealType;
 import com.github.tartaricacid.touhoulittlemaid.block.BlockJoy;
 import com.github.tartaricacid.touhoulittlemaid.block.BlockMaidBed;
-import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidActivity;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.entity.task.meal.MaidMealManager;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityJoy;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityMaidBed;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityPicnicMat;
@@ -208,16 +208,10 @@ public class EntityAIMaidHome extends EntityAIBase {
         return false;
     }
 
-    private static int foodSlot(IInventory inventory, int start) {
+    private int foodSlot(IInventory inventory, int start) {
         for (int i = start; i < inventory.getSizeInventory(); i++) {
             ItemStack stack = inventory.getStackInSlot(i);
-            if (stack != null && stack.stackSize > 0
-                && stack.getItem() instanceof ItemFood food
-                && food.func_150905_g(stack) > 0
-                && !GeneralConfig.matchesMealBlacklist(
-                    stack,
-                    GeneralConfig.maidHomeMealsBlockList,
-                    GeneralConfig.maidHomeMealsBlockListRegex)) {
+            if (MaidMealManager.findMeal(MaidMealType.HOME_MEAL, maid, stack, IMaidMeal.NO_HAND) != null) {
                 return i;
             }
         }
@@ -307,23 +301,18 @@ public class EntityAIMaidHome extends EntityAIBase {
         if (slot < 0) {
             return;
         }
+        IMaidMeal rule = MaidMealManager
+            .findMeal(MaidMealType.HOME_MEAL, maid, inventory.getStackInSlot(slot), IMaidMeal.NO_HAND);
+        if (rule == null) {
+            return;
+        }
         ItemStack meal = inventory.decrStackSize(slot, 1);
-        if (meal != null && meal.getItem() instanceof ItemFood food) {
+        if (meal != null) {
             MaidBaubleHelper.onMaidEat(maid, meal, MaidMealType.HOME_MEAL);
-            maid.heal(food.func_150905_g(meal));
+            rule.onMaidEat(maid, meal, IMaidMeal.NO_HAND);
             maid.recordHomeMeal();
-            if (inventory instanceof TileEntityPicnicMat) {
-                maid.recordPicnicMeal(meal, food);
-            }
-            maid.worldObj.playSoundAtEntity(maid, "random.eat", 0.6F, 1.0F);
-            ItemStack remainder = meal.getItem()
-                .getContainerItem(meal);
-            if (remainder != null) {
-                ItemStack excess = maid.getMaidInventory()
-                    .addItemStackToInventory(remainder);
-                if (excess != null && excess.stackSize > 0) {
-                    maid.entityDropItem(excess, 0.0F);
-                }
+            if (inventory instanceof TileEntityPicnicMat && maid.canTakePicnicMeal()) {
+                maid.recordPicnicMeal(0);
             }
         }
     }

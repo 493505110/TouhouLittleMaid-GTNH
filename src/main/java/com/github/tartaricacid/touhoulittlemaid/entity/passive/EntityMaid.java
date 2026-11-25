@@ -61,6 +61,7 @@ import com.github.tartaricacid.touhoulittlemaid.api.event.MaidTamedEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.task.IAttackTask;
 import com.github.tartaricacid.touhoulittlemaid.api.task.IMaidTask;
 import com.github.tartaricacid.touhoulittlemaid.api.task.IRangedAttackTask;
+import com.github.tartaricacid.touhoulittlemaid.api.task.meal.IMaidMeal;
 import com.github.tartaricacid.touhoulittlemaid.api.task.meal.MaidMealType;
 import com.github.tartaricacid.touhoulittlemaid.capability.MaidNumCapability;
 import com.github.tartaricacid.touhoulittlemaid.client.animation.MaidAnimatable;
@@ -91,6 +92,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityBroomSeat;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityPowerPoint;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityTombstone;
+import com.github.tartaricacid.touhoulittlemaid.entity.task.meal.MaidMealManager;
 import com.github.tartaricacid.touhoulittlemaid.gui.MaidGuiHandler;
 import com.github.tartaricacid.touhoulittlemaid.init.MaidAchievements;
 import com.github.tartaricacid.touhoulittlemaid.inventory.handler.BaubleInventory;
@@ -162,6 +164,7 @@ public class EntityMaid extends EntityTameable {
     private int swingingHand = MaidInventory.MAIN_HAND;
     private byte gameStatue;
     private ItemStack itemInUse;
+    private IMaidMeal mealInUse;
     private int workMealHeartDelay;
     private int healMealParticleDelay;
     private int ticksUsingItem;
@@ -486,8 +489,21 @@ public class EntityMaid extends EntityTameable {
         if (getRNG().nextInt(PICNIC_NUTRITION_PER_POINT) < total - points * PICNIC_NUTRITION_PER_POINT) {
             points++;
         }
+        recordPicnicMeal(points);
+    }
+
+    public void recordPicnicMeal(int points) {
         applyTimedFavorability("HomeMeal", points, PICNIC_MEAL_COOLDOWN);
         MaidAchievements.MAID_PICNIC_EAT.award(getOwner());
+    }
+
+    public void consumeDefaultHomeMeal(ItemStack meal, ItemFood food) {
+        heal(food.func_150905_g(meal));
+        if (this.ridingEntity instanceof EntitySit seat && EntitySit.HOME_MEAL.equals(seat.getJoyType())) {
+            recordPicnicMeal(meal, food);
+        }
+        playSound("random.eat", 0.6F, 1.0F);
+        returnUseContainer(meal, food instanceof ItemSoup ? Items.bowl : null);
     }
 
     private static float mealNutrition(ItemStack meal, ItemFood food) {
@@ -1328,16 +1344,27 @@ public class EntityMaid extends EntityTameable {
     }
 
     public void startMeal(int hand, MaidMealType mealType) {
+        if (worldObj.isRemote || isUsingItem() || mealType == MaidMealType.HOME_MEAL) {
+            return;
+        }
         ItemStack meal = getItemInHand(hand);
-        if (worldObj.isRemote || isUsingItem()
-            || meal == null
-            || meal.stackSize <= 0
-            || !(meal.getItem() instanceof ItemFood food)
-            || meal.getMaxItemUseDuration() <= 0) {
+        IMaidMeal rule = MaidMealManager.findMeal(mealType, this, meal, hand);
+        if (rule == null) {
             return;
         }
         MaidBaubleHelper.onMaidEat(this, meal, mealType);
-        if (getItemInHand(hand) != meal || !startUsingItem(hand, 0)) {
+        if (getItemInHand(hand) != meal || meal.stackSize <= 0 || isUsingItem()) {
+            return;
+        }
+        rule.onMaidEat(this, meal, hand);
+        if (isUsingItem(meal) && getUsedItemHand() == hand) {
+            this.mealInUse = rule;
+        }
+    }
+
+    public void startDefaultMeal(int hand, MaidMealType mealType) {
+        ItemStack meal = getItemInHand(hand);
+        if (meal == null || !(meal.getItem() instanceof ItemFood food) || !startUsingItem(hand, 0)) {
             return;
         }
         float total = mealNutrition(meal, food);
@@ -1376,6 +1403,7 @@ public class EntityMaid extends EntityTameable {
             this.dataWatcher.updateObject(DATA_ITEM_USE, 0);
         }
         this.itemInUse = null;
+        this.mealInUse = null;
         this.ticksUsingItem = 0;
         this.previousItemUseState = 0;
     }
@@ -1405,7 +1433,12 @@ public class EntityMaid extends EntityTameable {
         if (remaining > 0) {
             this.dataWatcher.updateObject(DATA_ITEM_USE, (remaining << 2) | (hand + 1));
         } else {
+            IMaidMeal meal = this.mealInUse;
             stopUsingItem();
+            if (meal != null && (meal.onMaidFinishEating(this, stack, hand) || getItemInHand(hand) != stack
+                || stack.stackSize <= 0)) {
+                return;
+            }
             if (stack.getItem() instanceof ItemFood food) {
                 finishFood(hand, food);
             } else if (stack.getItem() instanceof ItemPotion potion && !ItemPotion.isSplash(stack.getItemDamage())) {

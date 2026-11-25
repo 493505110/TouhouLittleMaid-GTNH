@@ -1,8 +1,9 @@
 package com.github.tartaricacid.touhoulittlemaid.entity.ai;
 
+import java.util.function.IntConsumer;
+
 import net.minecraft.item.ItemStack;
 
-import com.github.tartaricacid.touhoulittlemaid.api.task.meal.MaidMealType;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 
@@ -19,25 +20,27 @@ final class MaidItemUse {
         this.maid = maid;
     }
 
-    void start(int slot, MaidMealType mealType) {
+    int getAvailableHand() {
+        return maid.getHeldItem() == null ? MaidInventory.MAIN_HAND : MaidInventory.OFF_HAND;
+    }
+
+    void start(int slot, IntConsumer use) {
         MaidInventory inventory = maid.getMaidInventory();
         ItemStack stack = inventory.getStackInSlot(slot);
-        if (maid.isUsingItem() || stack == null || stack.stackSize <= 0 || stack.getMaxItemUseDuration() <= 0) {
+        if (maid.isUsingItem() || stack == null || stack.stackSize <= 0) {
             return;
         }
         source = slot;
         borrowed = stack;
-        hand = slot <= MaidInventory.OFF_HAND ? slot
-            : maid.getHeldItem() == null ? MaidInventory.MAIN_HAND : MaidInventory.OFF_HAND;
+        hand = slot <= MaidInventory.OFF_HAND ? slot : getAvailableHand();
         if (source != hand) {
             displaced = maid.getItemInHand(hand);
             inventory.setInventorySlotContents(source, displaced);
             inventory.setInventorySlotContents(hand, borrowed);
         }
-        if (mealType != null) {
-            maid.startMeal(hand, mealType);
-        } else {
-            maid.startUsingItem(hand);
+        use.accept(hand);
+        if (!isActive()) {
+            reset();
         }
     }
 
@@ -55,7 +58,8 @@ final class MaidItemUse {
         if (source >= MaidInventory.EQUIPMENT_SLOTS && source < inventory.getAvailableMaxIndex()
             && inventory.getStackInSlot(source) == displaced
             && (maid.getItemInHand(hand) == borrowed || maid.getItemInHand(hand) == null)) {
-            inventory.setInventorySlotContents(source, maid.getItemInHand(hand));
+            ItemStack remaining = maid.getItemInHand(hand);
+            inventory.setInventorySlotContents(source, remaining != null && remaining.stackSize > 0 ? remaining : null);
             inventory.setInventorySlotContents(hand, displaced);
         }
         hand = -1;

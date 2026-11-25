@@ -1,14 +1,12 @@
 package com.github.tartaricacid.touhoulittlemaid.entity.ai;
 
 import net.minecraft.entity.ai.EntityAIBase;
-import net.minecraft.item.ItemFood;
-import net.minecraft.item.ItemStack;
 
 import com.github.tartaricacid.touhoulittlemaid.api.task.meal.MaidMealType;
-import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidActivity;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
+import com.github.tartaricacid.touhoulittlemaid.entity.task.meal.MaidMealManager;
 
 /** PORT: upstream MaidHealSelfTask and MaidWorkMealTask — timed food use on either hand. */
 public class EntityAIMaidHealSelf extends EntityAIBase {
@@ -38,13 +36,8 @@ public class EntityAIMaidHealSelf extends EntityAIBase {
                 .enableEating(this.maid)) {
             return false;
         }
-        MaidInventory inventory = this.maid.getMaidInventory();
         if (this.maid.getMaxHealth() - this.maid.getHealth() >= 2.0F) {
-            this.foodSlot = inventory.findItemOrRequest(
-                stack -> isFood(stack) && !GeneralConfig.matchesMealBlacklist(
-                    stack,
-                    GeneralConfig.maidHealMealsBlockList,
-                    GeneralConfig.maidHealMealsBlockListRegex));
+            this.foodSlot = findMeal(MaidMealType.HEAL_MEAL);
             if (this.foodSlot >= 0) {
                 this.workMeal = false;
                 return true;
@@ -53,11 +46,7 @@ public class EntityAIMaidHealSelf extends EntityAIBase {
         if (!canEatAtWork() || !this.maid.canTakeWorkMeal()) {
             return false;
         }
-        this.foodSlot = inventory.findItemOrRequest(
-            stack -> isFood(stack) && !GeneralConfig.matchesMealBlacklist(
-                stack,
-                GeneralConfig.maidWorkMealsBlockList,
-                GeneralConfig.maidWorkMealsBlockListRegex));
+        this.foodSlot = findMeal(MaidMealType.WORK_MEAL);
         this.workMeal = this.foodSlot >= 0;
         return this.workMeal;
     }
@@ -66,7 +55,8 @@ public class EntityAIMaidHealSelf extends EntityAIBase {
     public void startExecuting() {
         this.maid.getNavigator()
             .clearPathEntity();
-        this.itemUse.start(this.foodSlot, this.workMeal ? MaidMealType.WORK_MEAL : MaidMealType.HEAL_MEAL);
+        MaidMealType type = this.workMeal ? MaidMealType.WORK_MEAL : MaidMealType.HEAL_MEAL;
+        this.itemUse.start(this.foodSlot, hand -> this.maid.startMeal(hand, type));
     }
 
     @Override
@@ -91,7 +81,15 @@ public class EntityAIMaidHealSelf extends EntityAIBase {
         return activity == MaidActivity.WORK || activity == MaidActivity.RIDE_WORK;
     }
 
-    private static boolean isFood(ItemStack stack) {
-        return stack.getItem() instanceof ItemFood food && food.func_150905_g(stack) > 0;
+    private int findMeal(MaidMealType type) {
+        MaidInventory inventory = this.maid.getMaidInventory();
+        for (int hand = MaidInventory.MAIN_HAND; hand <= MaidInventory.OFF_HAND; hand++) {
+            if (MaidMealManager.findMeal(type, this.maid, inventory.getStackInSlot(hand), hand) != null) {
+                return hand;
+            }
+        }
+        int hand = this.itemUse.getAvailableHand();
+        return inventory
+            .findBackpackItemOrRequest(stack -> MaidMealManager.findMeal(type, this.maid, stack, hand) != null);
     }
 }

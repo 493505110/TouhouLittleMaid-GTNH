@@ -766,3 +766,14 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
   `_work/brain-smoke/run-meal-effects-brain-final.log` 含 `MAID_BAUBLE_MEAL_HOOKS_PASS`、
   `MAID_BRAIN_SWIM_ROUTE_PASS`、`MAID_BRAIN_DRY_OWNER_BREATH_RESCUE_PASS` 和最后的近战通过标记。
   完整构建通过。
+
+## 47. 自定义用餐规则
+
+- Java 25 精简集成服注册三种餐型。工作餐验证默认规则和扩展注册顺序、副手条件、
+  从背包借用、即时消费和装备归位。自愈餐验证定时完成回调、原食物引用及中断后归还。
+- 零食柜和野餐垫各给自定义规则提供一份食物并写入冷却。同一场景验证了普通熟牛肉野餐
+  仍回复生命、增加好感并消耗一份。完整构建通过，日志
+  `_work/brain-smoke/run-custom-meals-final.log` 含 `MAID_CUSTOM_MEALS_PASS`。
+- Brain 综合复跑固定区块救援探针的随机种子，覆盖饰品进食回调、外部补给、区块救援、
+  放置和食用蛋糕，并执行到最后的近战断言。日志
+  `_work/brain-smoke/run-custom-meals-brain-final.log`。
