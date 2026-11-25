@@ -64,7 +64,8 @@ public class EntityAIMaidFeedAnimal extends EntityAIBase {
         if (--scanCooldown > 0 || !maid.isTamed()) {
             return false;
         }
-        scanCooldown = 12;
+        scanCooldown = 12 + maid.getRNG()
+            .nextInt(12);
         List<EntityAnimal> animals = maid.getBrain()
             .getMemory(MaidBrain.NEARBY_LIVING)
             .orElse(List.of())

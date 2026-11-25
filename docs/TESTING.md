@@ -502,7 +502,8 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
   另验证无库存时先寻路到主人、抵达后才触发补给，以及单次行为只消耗一份食物；
   通过标记 `MAID_FEED_OWNER_PRIORITY_PASS`。
 - 繁殖动物回归验证女仆复用 Brain 可见实体记忆，在 12 格家园半径中找到相距 10 格的奶牛，
-  寻路后消耗一份小麦并进入求偶状态；通过标记 `MAID_FEED_ANIMAL_BREEDING_PASS`。
+  检查率为 12–23 tick；寻路后消耗一份小麦并进入求偶状态；通过标记
+  `MAID_FEED_ANIMAL_BREEDING_PASS`。
   被阻挡路径的跳过行为由 `build` 编译覆盖，当前场景未直接构造该情况。
 - 人口超量控制冒烟令持铁剑女仆攻击已驯服狼，验证可驯服动物仍进入上游同款超量攻击候选；
   通过标记 `MAID_FEED_ANIMAL_TAMEABLE_CULL_PASS`。
