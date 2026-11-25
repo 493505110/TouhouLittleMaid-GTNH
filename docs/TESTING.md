@@ -742,3 +742,8 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
 - 同一运行回归攻击分类选择、界面编辑、网络同步、重新打开、旧 NBT 和快速移动。
   日志 `_work/attack-list-smoke/run-task-refresh-final.log` 含
   `MAID_TASK_CONFIG_REFRESH_PASS` 和 `ATTACK_LIST_SMOKE_PASS ALL CHECKS`。完整构建通过。
+- 同分支复跑游泳专项和 Brain 综合冒烟，均通过水下脱险断言。专项同时验证水下导航、
+  上岸切回陆地导航、客户端游泳动画、自愈餐和扩展传感器。综合冒烟继续覆盖水肺药水、
+  主人救援、区块救援和方块食物，执行到最后一项近战属性断言。日志为
+  `_work/brain-smoke/run-swim-after-task-refresh.log` 和
+  `_work/brain-smoke/run-brain-after-task-refresh.log`。

@@ -377,6 +377,11 @@
 - [x] P3 关闭任务设置时重新读取任务配置：上游 `RefreshMaidBrainMessage` 由
       1.7.10 服务端容器关闭回调替代。旧工作目标执行清理，新目标读取当前配置并按日程注册；
       CORE 行为及运行时记忆继续使用原 Brain。关闭页面和切换页签均走同一入口。
+- [ ] P3 Brain 外部补给扩展：上游 `ItemsUtil.findStackSlot` 在女仆库存无匹配物品时发布
+      `MaidRequestItemEvent`，允许扩展先转移物品到女仆背包再重新查找。当前移植直接查询库存，
+      工作餐、自愈、水下药水、主人喂食和弓箭弹药待接入服务端请求。
+- [ ] P3 自定义用餐规则：上游 `IMaidMeal` / `MaidMealManager` 允许扩展按餐型提供食物筛选
+      和进食行为。当前移植已实现内置食物规则及饰品通知，餐型注册入口待适配。
 - [x] P3 Brain 任务搜索区域：`IMaidTask.searchRadius/searchDimension` 对齐上游任务搜索范围，
       附近生物记忆按当前 WORK 任务或 IDLE 默认任务生成；弓箭与弹幕武器可用时使用各自配置射程，
       无武器时回退到默认限制范围。近战、弓箭和弹幕 AI 均从附近实体记忆选取目标，弹幕齐射计数也按
@@ -605,7 +610,7 @@
 
 ## GUI / 网络
 
-- [x] 使用 Forge 1.7.10 自带 `SimpleNetworkWrapper`，在 `CommonProxy` 注册 13 条消息
+- [x] 使用 Forge 1.7.10 自带 `SimpleNetworkWrapper`，在 `CommonProxy` 注册消息
 - [ ] 尚未移植的功能所需上游消息
 - [x] `MenuProvider` → `IGuiHandler` + `Container`
 - [x] **GUI 改用 1.7.10 原版 `GuiContainer` + `Container` + `IGuiHandler`**：
