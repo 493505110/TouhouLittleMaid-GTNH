@@ -15,6 +15,8 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 public class EntityDanmaku extends EntityThrowable {
 
     private static final int MAX_TICKS_EXISTED = 200;
+    private static final int DATA_TYPE = 16;
+    private static final int DATA_COLOR = 17;
 
     private float damage = 2.0F;
     private int age;
@@ -40,10 +42,13 @@ public class EntityDanmaku extends EntityThrowable {
         double dx = target.posX - shooter.posX;
         double dz = target.posZ - shooter.posZ;
         double dy = target.posY + target.height * 0.55D - (shooter.posY + shooter.getEyeHeight() - 0.1D);
+        DanmakuType type = DanmakuType.random(shooter.getRNG());
+        DanmakuColor color = DanmakuColor.random(shooter.getRNG());
         boolean fired = false;
         for (int i = 0; i < count; i++) {
             double angle = count > 1 ? spread * (i / (count - 1.0D) - 0.5D) : 0.0D;
             EntityDanmaku shot = new EntityDanmaku(shooter.worldObj, shooter, damage, weapon);
+            shot.setAppearance(type, color);
             shot.setThrowableHeading(
                 dx * Math.cos(angle) - dz * Math.sin(angle),
                 dy,
@@ -65,7 +70,24 @@ public class EntityDanmaku extends EntityThrowable {
     }
 
     @Override
-    protected void entityInit() {}
+    protected void entityInit() {
+        super.entityInit();
+        dataWatcher.addObject(DATA_TYPE, (byte) DanmakuType.PELLET.ordinal());
+        dataWatcher.addObject(DATA_COLOR, (byte) DanmakuColor.RED.ordinal());
+    }
+
+    private void setAppearance(DanmakuType type, DanmakuColor color) {
+        dataWatcher.updateObject(DATA_TYPE, (byte) type.ordinal());
+        dataWatcher.updateObject(DATA_COLOR, (byte) color.ordinal());
+    }
+
+    public DanmakuType getDanmakuType() {
+        return DanmakuType.getType(dataWatcher.getWatchableObjectByte(DATA_TYPE));
+    }
+
+    public DanmakuColor getColor() {
+        return DanmakuColor.getColor(dataWatcher.getWatchableObjectByte(DATA_COLOR));
+    }
 
     @Override
     protected float getGravityVelocity() {
@@ -122,6 +144,8 @@ public class EntityDanmaku extends EntityThrowable {
         tag.setInteger("DanmakuAge", age);
         tag.setInteger("Impeding", impeding);
         tag.setBoolean("HurtEnder", hurtEnder);
+        tag.setByte("DanmakuType", (byte) getDanmakuType().ordinal());
+        tag.setByte("DanmakuColor", (byte) getColor().ordinal());
     }
 
     @Override
@@ -131,5 +155,8 @@ public class EntityDanmaku extends EntityThrowable {
         age = tag.getInteger("DanmakuAge");
         impeding = Math.max(0, Math.min(4, tag.getInteger("Impeding")));
         hurtEnder = tag.getBoolean("HurtEnder");
+        setAppearance(
+            DanmakuType.getType(tag.getByte("DanmakuType")),
+            DanmakuColor.getColor(tag.getByte("DanmakuColor")));
     }
 }

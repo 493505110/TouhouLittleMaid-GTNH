@@ -7,36 +7,46 @@ import net.minecraft.util.ResourceLocation;
 
 import org.lwjgl.opengl.GL11;
 
-/** Small, bright pellet for the 1.7.10 danmaku projectile. */
+import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
+import com.github.tartaricacid.touhoulittlemaid.entity.projectile.EntityDanmaku;
+
+// PORT: upstream client/renderer/entity/EntityDanmakuRenderer — draw the atlas frame with a 1.7.10 billboard.
 public class RenderDanmaku extends Render {
 
-    private static final double RADIUS = 0.11D;
-    private static final double[] X = { RADIUS, 0, -RADIUS, 0 };
-    private static final double[] Z = { 0, RADIUS, 0, -RADIUS };
+    private static final ResourceLocation TEXTURE = new ResourceLocation(
+        TouhouLittleMaid.MOD_ID,
+        "textures/entity/danmaku.png");
+    private static final double TILE_WIDTH = 32.0D / 416.0D;
+    private static final double TILE_HEIGHT = 32.0D / 128.0D;
 
     @Override
     public void doRender(Entity entity, double x, double y, double z, float yaw, float partialTicks) {
-        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT);
+        EntityDanmaku shot = (EntityDanmaku) entity;
+        double size = shot.getDanmakuType()
+            .getSize();
+        double u = shot.getColor()
+            .ordinal() * TILE_WIDTH;
+        double v = shot.getDanmakuType()
+            .ordinal() * TILE_HEIGHT;
+
+        bindEntityTexture(shot);
+        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_COLOR_BUFFER_BIT);
         GL11.glPushMatrix();
         try {
-            GL11.glTranslated(x, y, z);
+            GL11.glTranslated(x, y + 0.1D, z);
+            GL11.glRotatef(180.0F - renderManager.playerViewY, 0.0F, 1.0F, 0.0F);
+            GL11.glRotatef(-renderManager.playerViewX, 1.0F, 0.0F, 0.0F);
             GL11.glDisable(GL11.GL_LIGHTING);
-            GL11.glDisable(GL11.GL_TEXTURE_2D);
             GL11.glDisable(GL11.GL_CULL_FACE);
+            GL11.glEnable(GL11.GL_BLEND);
+            GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
             Tessellator tessellator = Tessellator.instance;
-            tessellator.startDrawing(GL11.GL_TRIANGLES);
-            for (int i = 0; i < X.length; i++) {
-                int next = (i + 1) % X.length;
-                tessellator.setColorOpaque(255, 221, 251);
-                tessellator.addVertex(0.0D, RADIUS, 0.0D);
-                tessellator.setColorOpaque(216, 78, 199);
-                tessellator.addVertex(X[i], 0.0D, Z[i]);
-                tessellator.addVertex(X[next], 0.0D, Z[next]);
-                tessellator.setColorOpaque(255, 124, 216);
-                tessellator.addVertex(0.0D, -RADIUS, 0.0D);
-                tessellator.addVertex(X[i], 0.0D, Z[i]);
-                tessellator.addVertex(X[next], 0.0D, Z[next]);
-            }
+            tessellator.startDrawingQuads();
+            tessellator.setColorOpaque(255, 255, 255);
+            tessellator.addVertexWithUV(-size, size, 0.0D, u, v);
+            tessellator.addVertexWithUV(-size, -size, 0.0D, u, v + TILE_HEIGHT);
+            tessellator.addVertexWithUV(size, -size, 0.0D, u + TILE_WIDTH, v + TILE_HEIGHT);
+            tessellator.addVertexWithUV(size, size, 0.0D, u + TILE_WIDTH, v);
             tessellator.draw();
         } finally {
             GL11.glPopMatrix();
@@ -46,6 +56,6 @@ public class RenderDanmaku extends Render {
 
     @Override
     protected ResourceLocation getEntityTexture(Entity entity) {
-        return null;
+        return TEXTURE;
     }
 }

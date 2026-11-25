@@ -520,6 +520,10 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
 - 弓箭冒烟检查 40 格初速与瞄准、蓄力及力量附魔伤害、无重力飞行、落箭存档与拾取、
   无限附魔和客户端发射者及速度同步。通过标记 `MAID_BOW_BALLISTICS_PASS`、
   `MAID_BOW_CLIENT_PROJECTILE_PASS`，日志位于 `_work/brain-smoke/run-bow-ballistics-final.log`。
+- 弹幕外观冒烟检查同一齐射共享外观、旧存档默认外观、四种样本的存档和客户端同步。
+  在 Java 25、Angelica 2.2.43 和 Mesa 26.2.6 下检查四种图集形状的游戏截图。
+  通过标记 `MAID_DANMAKU_APPEARANCE_PASS`、`MAID_DANMAKU_CLIENT_APPEARANCE_PASS`，
+  见 `_work/brain-smoke/run-danmaku-appearance-angelica-verified.log`。
 - 运行命令为 `gradlew.bat -I _work/brain-smoke/init.gradle runClient --offline`，
   日志位于 `_work/brain-smoke/run-verified-2.log`。骑乘与工作时段零食柜的复测日志位于
   `_work/brain-smoke/run-ride-cake.log`。

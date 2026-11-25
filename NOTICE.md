@@ -34,6 +34,9 @@ read-only development reference.
 
 ## Bundled assets
 
+- `assets/touhou_little_maid/textures/entity/danmaku.png` (unchanged upstream danmaku sprite atlas,
+  [source](https://github.com/TartaricAcid/TouhouLittleMaid/blob/8a3ac5e/src/main/resources/assets/touhou_little_maid/textures/entity/danmaku.png),
+  CC BY-NC-SA 4.0)
 - `assets/touhou_little_maid/geo/entity/winefox.json`
 - `assets/touhou_little_maid/geo/entity/winefox_{matured,jk,hanfu}.json`
 - `assets/touhou_little_maid/animations/entity/winefox.animation.json`
