@@ -58,7 +58,9 @@ import com.github.tartaricacid.touhoulittlemaid.api.backpack.IMaidBackpack;
 import com.github.tartaricacid.touhoulittlemaid.api.event.InteractMaidEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidAttackEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidDamageEvent;
+import com.github.tartaricacid.touhoulittlemaid.api.event.MaidDeathEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidFavorabilityLevelChangeEvent;
+import com.github.tartaricacid.touhoulittlemaid.api.event.MaidHurtTarget;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidPickupEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidPlaySoundEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidTamedEvent;
@@ -1582,6 +1584,9 @@ public class EntityMaid extends EntityTameable {
     @Override
     public boolean attackEntityAsMob(Entity target) {
         if (!worldObj.isRemote) {
+            if (MinecraftForge.EVENT_BUS.post(new MaidHurtTarget.Pre(this, target))) {
+                return true;
+            }
             MaidBaubleHelper.onMeleeAttack(this, target);
         }
         setLastAttacker(target);
@@ -1590,6 +1595,18 @@ public class EntityMaid extends EntityTameable {
         swingItem();
         float damage = (float) getMeleeAttackDamage();
         boolean hit = target.attackEntityFrom(DamageSource.causeMobDamage(this), damage);
+        if (!worldObj.isRemote) {
+            ItemStack weapon = getHeldItem();
+            if (hit && weapon != null && target instanceof EntityLivingBase living) {
+                // PORT: upstream hurtEnemy is Item#hitEntity in 1.7.10.
+                weapon.getItem()
+                    .hitEntity(weapon, living, this);
+                if (weapon.stackSize <= 0 && getHeldItem() == weapon) {
+                    this.maidInventory.setInventorySlotContents(MaidInventory.MAIN_HAND, null);
+                }
+            }
+            MinecraftForge.EVENT_BUS.post(new MaidHurtTarget.Post(this, target, hit));
+        }
         if (getTask() instanceof IAttackTask attackTask && attackTask.hasExtraAttack(this, target)) {
             return attackTask.doExtraAttack(this, target) && hit;
         }
@@ -1922,58 +1939,77 @@ public class EntityMaid extends EntityTameable {
 
     @Override
     public void onDeath(DamageSource source) {
-        if (!this.worldObj.isRemote) {
-            if (MaidBaubleHelper.onDeath(this, source)) {
-                if (getHealth() <= 0.0F) {
-                    setHealth(1.0F);
+        if (this.dead) {
+            return;
+        }
+        if (this.worldObj.isRemote) {
+            super.onDeath(source);
+            return;
+        }
+        if (MaidBaubleHelper.onDeath(this, source) || MaidBaubleHelper.preventDeath(this, source)
+            || MinecraftForge.EVENT_BUS.post(new MaidDeathEvent(this, source))) {
+            restoreHealthAfterCancelledDeath();
+            return;
+        }
+        super.onDeath(source);
+        // Forge 1.7.10 invokes its own cancellable death event at the start of super.onDeath.
+        if (!this.dead) {
+            restoreHealthAfterCancelledDeath();
+            return;
+        }
+        extinguish();
+        setFlag(0, false);
+        clearActivePotions();
+        reduceFavorabilityOnDeath();
+        dropMaidInventory();
+    }
+
+    private void restoreHealthAfterCancelledDeath() {
+        if (getHealth() <= 0.0F) {
+            setHealth(1.0F);
+        }
+    }
+
+    @Override
+    protected void dropEquipment(boolean recentlyHit, int looting) {
+        // Equipment is collected with the rest of the maid inventory after death is accepted.
+    }
+
+    private void dropMaidInventory() {
+        String ownerId = func_152113_b();
+        if (isTamed() && ownerId != null && !ownerId.isEmpty()) {
+            // PORT: upstream collects the maid inventory, backpack and film
+            // in an EntityTombstone, including when the owner is offline.
+            EntityTombstone tombstone = new EntityTombstone(this.worldObj, ownerId, this.posX, this.posY, this.posZ);
+            tombstone.setMaidName(getCommandSenderName());
+            for (int slot = 0; slot < MaidInventory.SIZE; slot++) {
+                ItemStack stack = this.maidInventory.getStackInSlot(slot);
+                if (stack != null) {
+                    tombstone.insertItem(stack);
+                    this.maidInventory.setInventorySlotContents(slot, null);
                 }
-                return;
             }
-            if (MaidBaubleHelper.preventDeath(this, source)) {
-                return;
-            }
-            reduceFavorabilityOnDeath();
-            String ownerId = func_152113_b();
-            if (isTamed() && ownerId != null && !ownerId.isEmpty()) {
-                // PORT: upstream collects the maid inventory, backpack and film
-                // in an EntityTombstone, including when the owner is offline.
-                EntityTombstone tombstone = new EntityTombstone(
-                    this.worldObj,
-                    ownerId,
-                    this.posX,
-                    this.posY,
-                    this.posZ);
-                tombstone.setMaidName(getCommandSenderName());
-                for (int slot = 0; slot < MaidInventory.SIZE; slot++) {
-                    ItemStack stack = this.maidInventory.getStackInSlot(slot);
-                    if (stack != null) {
-                        tombstone.insertItem(stack);
-                        this.maidInventory.setInventorySlotContents(slot, null);
-                    }
-                }
-                collectBaubles(tombstone::insertItem);
-                removeBackpack(tombstone::insertItem);
-                tombstone.insertItem(ItemFilm.maidToFilm(this));
-                if (!this.worldObj.spawnEntityInWorld(tombstone)) {
-                    for (ItemStack stack : tombstone.getItems()) {
-                        if (stack != null) {
-                            entityDropItem(stack, 0.0F);
-                        }
-                    }
-                }
-            } else {
-                for (int slot = 0; slot < MaidInventory.SIZE; slot++) {
-                    ItemStack stack = this.maidInventory.getStackInSlot(slot);
+            collectBaubles(tombstone::insertItem);
+            removeBackpack(tombstone::insertItem);
+            tombstone.insertItem(ItemFilm.maidToFilm(this));
+            if (!this.worldObj.spawnEntityInWorld(tombstone)) {
+                for (ItemStack stack : tombstone.getItems()) {
                     if (stack != null) {
                         entityDropItem(stack, 0.0F);
                     }
                 }
-                collectBaubles(stack -> entityDropItem(stack, 0.0F));
-                removeBackpack(stack -> entityDropItem(stack, 0.0F));
-                entityDropItem(ItemFilm.maidToFilm(this), 0.0F);
             }
+        } else {
+            for (int slot = 0; slot < MaidInventory.SIZE; slot++) {
+                ItemStack stack = this.maidInventory.getStackInSlot(slot);
+                if (stack != null) {
+                    entityDropItem(stack, 0.0F);
+                }
+            }
+            collectBaubles(stack -> entityDropItem(stack, 0.0F));
+            removeBackpack(stack -> entityDropItem(stack, 0.0F));
+            entityDropItem(ItemFilm.maidToFilm(this), 0.0F);
         }
-        super.onDeath(source);
     }
 
     private void collectBaubles(java.util.function.Consumer<ItemStack> collect) {

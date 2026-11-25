@@ -906,3 +906,14 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
   含 `TLM_MAID_DAMAGE_EVENTS_PASS`。
 - 同一发布包复测 Battlegear 2 的女仆举盾。给测试僵尸装备头盔，避免日晒干扰近战距离断言。
   `_work/full-pack-smoke/run-maid-damage-events-shield-helmet.log` 含 `TLM_MAID_SHIELD_PASS`。
+
+## 61. 女仆近战命中与死亡事件
+
+- Java 25 精简发布客户端验证取消近战前置事件、目标拒绝伤害、正常命中和武器破损。
+  确认后置事件在武器耐久结算后触发，并在任务追加攻击前报告主攻击结果。
+- 分别由饰品、女仆死亡事件和 Forge 死亡事件拦截致死伤害，验证生命、好感和装备。
+  确认正常死亡清除火焰及药水，只生成一座墓碑。剑、饰品和胶片各一件，重复调用不再掉落。
+- 首次启动在原版集成服握手阶段失败，重启后全部断言通过。
+  `_work/full-pack-smoke/run-maid-combat-lifecycle-retry.log` 含 `TLM_MAID_COMBAT_LIFECYCLE_PASS`。
+  同一发布包通过受伤事件回归，见 `_work/full-pack-smoke/run-maid-combat-lifecycle-damage-regression.log`。
+  JDK 25 完整构建通过。
