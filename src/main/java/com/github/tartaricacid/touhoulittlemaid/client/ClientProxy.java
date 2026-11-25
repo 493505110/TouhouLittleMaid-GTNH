@@ -2,6 +2,7 @@ package com.github.tartaricacid.touhoulittlemaid.client;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiScreen;
+import net.minecraft.client.renderer.entity.RenderArrow;
 import net.minecraft.client.renderer.entity.RenderSnowball;
 import net.minecraft.client.resources.IReloadableResourceManager;
 import net.minecraft.entity.player.EntityPlayer;
@@ -56,6 +57,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.monster.EntityFairy;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 import com.github.tartaricacid.touhoulittlemaid.entity.projectile.EntityDanmaku;
+import com.github.tartaricacid.touhoulittlemaid.entity.projectile.EntityMaidArrow;
 import com.github.tartaricacid.touhoulittlemaid.entity.projectile.EntityMaidSnowball;
 import com.github.tartaricacid.touhoulittlemaid.entity.projectile.EntityThrowPowerPoint;
 import com.github.tartaricacid.touhoulittlemaid.gui.AbstractMaidContainerGui;
@@ -183,6 +185,7 @@ public class ClientProxy extends CommonProxy {
         RenderingRegistry.registerEntityRenderingHandler(EntityBroomSeat.class, new RenderEntitySit());
         RenderingRegistry.registerEntityRenderingHandler(EntityBox.class, new RenderEntityBox());
         RenderingRegistry.registerEntityRenderingHandler(EntityDanmaku.class, new RenderDanmaku());
+        RenderingRegistry.registerEntityRenderingHandler(EntityMaidArrow.class, new RenderArrow());
         RenderingRegistry.registerEntityRenderingHandler(EntityMaidSnowball.class, new RenderSnowball(Items.snowball));
         RenderingRegistry.registerEntityRenderingHandler(
             com.github.tartaricacid.touhoulittlemaid.entity.projectile.MaidFishingHook.class,

@@ -5,6 +5,7 @@ import java.util.List;
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.ai.EntityAIBase;
 import net.minecraft.entity.projectile.EntityArrow;
 import net.minecraft.init.Items;
@@ -12,12 +13,15 @@ import net.minecraft.item.ItemBow;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.ChunkCoordinates;
+import net.minecraft.util.MathHelper;
+import net.minecraft.util.Vec3;
 
 import com.github.tartaricacid.touhoulittlemaid.api.task.IRangedAttackTask;
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidBowAttack;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
+import com.github.tartaricacid.touhoulittlemaid.entity.projectile.EntityMaidArrow;
 import com.github.tartaricacid.touhoulittlemaid.util.SoundUtil;
 
 // PORT: upstream entity/task/TaskBowAttack — use the 1.7.10 EntityArrow implementation.
@@ -57,17 +61,39 @@ public class TaskBowAttack implements IRangedAttackTask {
         if (!isWeapon(maid, bow) || slot < 0) {
             return;
         }
-        EntityArrow arrow = new EntityArrow(maid.worldObj, maid, target, 1.6F, 4.0F);
+        EntityArrow arrow = new EntityMaidArrow(maid.worldObj);
+        arrow.shootingEntity = maid;
+        double shooterEyeY = maid.posY + maid.getEyeHeight();
+        arrow.setPosition(maid.posX, shooterEyeY - 0.1D, maid.posZ);
+        double x = target.posX - maid.posX;
+        double y = target.posY + target.getEyeHeight() - shooterEyeY;
+        double z = target.posZ - maid.posZ;
+        if (x == 0.0D && y == 0.0D && z == 0.0D) {
+            Vec3 direction = maid.getLookVec();
+            x = direction.xCoord;
+            y = direction.yCoord;
+            z = direction.zCoord;
+        }
+        float distance = maid.getDistanceToEntity(target);
+        float velocity = MathHelper.clamp_float(distance / 10.0F, 1.6F, 3.2F);
+        float inaccuracy = 1.0F - MathHelper.clamp_float(distance / 100.0F, 0.0F, 0.9F);
+        arrow.setThrowableHeading(x, y, z, velocity, inaccuracy);
+
+        double damage = distanceFactor * 2.0F + maid.getRNG()
+            .nextGaussian() * 0.25D + maid.worldObj.difficultySetting.getDifficultyId() * 0.11F;
         int power = EnchantmentHelper.getEnchantmentLevel(Enchantment.power.effectId, bow);
         if (power > 0) {
-            arrow.setDamage(arrow.getDamage() + power * 0.5D + 0.5D);
+            damage += power * 0.5D + 0.5D;
         }
+        double attackDamage = maid.getEntityAttribute(SharedMonsterAttributes.attackDamage)
+            .getBaseValue();
+        arrow.setDamage(Math.max(0.0D, damage * (attackDamage / 2.0D)));
         arrow.setKnockbackStrength(EnchantmentHelper.getEnchantmentLevel(Enchantment.punch.effectId, bow));
         if (EnchantmentHelper.getEnchantmentLevel(Enchantment.flame.effectId, bow) > 0) {
             arrow.setFire(100);
         }
         boolean infinite = EnchantmentHelper.getEnchantmentLevel(Enchantment.infinity.effectId, bow) > 0;
-        arrow.canBePickedUp = infinite ? 2 : 1;
+        arrow.canBePickedUp = infinite ? 0 : 1;
         if (!maid.worldObj.spawnEntityInWorld(arrow)) {
             return;
         }

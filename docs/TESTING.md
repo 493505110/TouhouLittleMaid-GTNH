@@ -517,6 +517,9 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
 - 御币弹道冒烟检查单发、八发和三十二发的初速与伤害，覆盖 40 格、半蓄力和急速 I，
   并确认弹幕在第 201 tick 消失。通过标记 `MAID_DANMAKU_BALLISTICS_PASS`，
   日志位于 `_work/brain-smoke/run-danmaku-ballistics-verified.log`。
+- 弓箭冒烟检查 40 格初速与瞄准、蓄力及力量附魔伤害、无重力飞行、落箭存档与拾取、
+  无限附魔和客户端发射者及速度同步。通过标记 `MAID_BOW_BALLISTICS_PASS`、
+  `MAID_BOW_CLIENT_PROJECTILE_PASS`，日志位于 `_work/brain-smoke/run-bow-ballistics-final.log`。
 - 运行命令为 `gradlew.bat -I _work/brain-smoke/init.gradle runClient --offline`，
   日志位于 `_work/brain-smoke/run-verified-2.log`。骑乘与工作时段零食柜的复测日志位于
   `_work/brain-smoke/run-ride-cake.log`。
