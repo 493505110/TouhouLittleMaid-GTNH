@@ -999,7 +999,7 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
   `_work/brain-smoke/run-brain-speed-ratio.log` 含
   `MAID_BRAIN_SCHEDULE_MEAL_PASS` 与 `MAID_BRAIN_SWIM_ROUTE_PASS`。
 - 导航速度按基础移速比例换算：上游 0.7、移植 0.35 时，任务路径 modifier 使用两倍值。
-- Brain 随机闲逛及鹦鹉注册名兼容复测通过。精简客户端日志
-  `_work/brain-smoke/run-brain-parrot-look.log` 含 `MAID_BRAIN_PARROT_LOOK_ID_PASS`、
-  `MAID_BRAIN_SCHEDULE_MEAL_PASS` 与 `MAID_BRAIN_SWIM_ROUTE_PASS`。注视抽签固定保留
-  上游五类实体槽位，并识别 `Parrot` / `EntityParrot` 和常见命名空间格式。
+- Brain 随机闲逛、可用目标权重及鹦鹉注册名兼容复测通过。精简客户端日志
+  `_work/brain-smoke/run-brain-look-weight-recheck.log` 含 `MAID_BRAIN_PARROT_LOOK_ID_PASS`、
+  `MAID_BRAIN_SCHEDULE_MEAL_PASS` 与 `MAID_BRAIN_SWIM_ROUTE_PASS`。注视行为按附近可用目标类型
+  加权，并识别 `Parrot` / `EntityParrot` 和常见命名空间格式。
