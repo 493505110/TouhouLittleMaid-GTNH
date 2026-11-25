@@ -356,6 +356,9 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
 - 装备回调冒烟覆盖普通点击、替换、Shift 装卸、空槽操作与 NBT 恢复，检查每次装备变化仅触发一次，
   并确认收到非空卸下副本、实际装备堆和按序发布的 Forge 事件。
   通过标记 `MAID_BAUBLE_EQUIPMENT_HOOKS_PASS`，见 `_work/bauble-smoke/run-equipment-hooks-verified.log`。
+- 伤害回调冒烟检查护甲、抗性和吸收结算后的数值、饰品按槽序修改数值、取消时停止后续回调，
+  以及取消死亡后的生命保底、好感和绀珠之药。未取消的伤害仍进入正常死亡流程。
+  通过标记 `MAID_BAUBLE_DAMAGE_HOOKS_PASS`，见 `_work/bauble-smoke/run-damage-hooks.log`。
 
 本地冒烟脚本和日志见 `_work/bauble-smoke/`。该实例关闭 Angelica，完整 GTNH 验收见第 3 节。
 

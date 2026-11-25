@@ -46,6 +46,7 @@ import net.minecraft.util.Vec3;
 import net.minecraft.world.ChunkCoordIntPair;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
+import net.minecraftforge.common.ForgeHooks;
 import net.minecraftforge.common.ISpecialArmor.ArmorProperties;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.oredict.OreDictionary;
@@ -1785,6 +1786,12 @@ public class EntityMaid extends EntityTameable {
     @Override
     public void onDeath(DamageSource source) {
         if (!this.worldObj.isRemote) {
+            if (MaidBaubleHelper.onDeath(this, source)) {
+                if (getHealth() <= 0.0F) {
+                    setHealth(1.0F);
+                }
+                return;
+            }
             if (MaidBaubleHelper.preventDeath(this, source)) {
                 return;
             }
@@ -1939,6 +1946,27 @@ public class EntityMaid extends EntityTameable {
             showChatBubble("(>_<)");
         }
         return hurt;
+    }
+
+    // PORT: upstream MaidLivingEntityEvent uses LivingDamageEvent, which 1.7.10 does not expose.
+    @Override
+    protected void damageEntity(DamageSource source, float amount) {
+        if (this.worldObj.isRemote || isEntityInvulnerable()) {
+            return;
+        }
+        amount = ForgeHooks.onLivingHurt(this, source, amount);
+        if (amount <= 0.0F) {
+            return;
+        }
+        amount = applyPotionDamageCalculations(source, applyArmorCalculations(source, amount));
+        float healthDamage = Math.max(amount - getAbsorptionAmount(), 0.0F);
+        setAbsorptionAmount(getAbsorptionAmount() - (amount - healthDamage));
+        healthDamage = MaidBaubleHelper.modifyInjury(this, source, healthDamage);
+        if (healthDamage > 0.0F) {
+            float previousHealth = getHealth();
+            setHealth(previousHealth - healthDamage);
+            func_110142_aN().func_94547_a(source, previousHealth, healthDamage);
+        }
     }
 
     @Override

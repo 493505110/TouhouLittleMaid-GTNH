@@ -2,12 +2,15 @@ package com.github.tartaricacid.touhoulittlemaid.util;
 
 import java.util.List;
 import java.util.function.BiConsumer;
+import java.util.function.BiPredicate;
 
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.DamageSource;
 import net.minecraft.world.WorldServer;
+
+import org.apache.commons.lang3.mutable.MutableFloat;
 
 import com.github.tartaricacid.touhoulittlemaid.api.bauble.BaubleManager;
 import com.github.tartaricacid.touhoulittlemaid.api.bauble.IMaidBauble;
@@ -40,18 +43,39 @@ public final class MaidBaubleHelper {
     }
 
     private static void forEachEquipped(EntityMaid maid, BiConsumer<IMaidBauble, ItemStack> callback) {
+        anyEquipped(maid, (bauble, stack) -> {
+            callback.accept(bauble, stack);
+            return false;
+        });
+    }
+
+    private static boolean anyEquipped(EntityMaid maid, BiPredicate<IMaidBauble, ItemStack> callback) {
         if (!BaubleManager.hasBindings()) {
-            return;
+            return false;
         }
         BaubleInventory inventory = maid.getBaubleInventory();
         int slots = inventory.getUnlockedSlots();
         for (int slot = 0; slot < slots; slot++) {
             ItemStack stack = inventory.getStackInSlot(slot);
             IMaidBauble bauble = BaubleManager.getBauble(stack);
-            if (bauble != null) {
-                callback.accept(bauble, stack);
+            if (bauble != null && callback.test(bauble, stack)) {
+                return true;
             }
         }
+        return false;
+    }
+
+    public static float modifyInjury(EntityMaid maid, DamageSource source, float amount) {
+        if (!BaubleManager.hasBindings()) {
+            return amount;
+        }
+        MutableFloat damage = new MutableFloat(amount);
+        boolean cancelled = anyEquipped(maid, (bauble, stack) -> bauble.onInjured(maid, stack, source, damage));
+        return cancelled ? 0.0F : damage.floatValue();
+    }
+
+    public static boolean onDeath(EntityMaid maid, DamageSource source) {
+        return anyEquipped(maid, (bauble, stack) -> bauble.onDeath(maid, stack, source));
     }
 
     /**
