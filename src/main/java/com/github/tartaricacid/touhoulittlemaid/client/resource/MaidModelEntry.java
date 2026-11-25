@@ -18,7 +18,7 @@ import com.github.tartaricacid.touhoulittlemaid.client.animation.legacy.LegacyAn
  */
 public record MaidModelEntry(String id, ResourceLocation model, ResourceLocation animation, String name,
     ResourceLocation texture, int textureGlId, float entityScale, float itemScale, List<String> description,
-    String soundPack, List<LegacyAnimation> legacyAnimations) {
+    String soundPack, List<LegacyAnimation> legacyAnimations, boolean showBackpack) {
 
     public MaidModelEntry(String id, ResourceLocation model, ResourceLocation animation, String name,
         ResourceLocation texture, int textureGlId, float entityScale, float itemScale, List<String> description,
@@ -34,7 +34,8 @@ public record MaidModelEntry(String id, ResourceLocation model, ResourceLocation
             itemScale,
             description,
             soundPack,
-            List.of());
+            List.of(),
+            true);
     }
 
     public boolean hasCustomTexture() {

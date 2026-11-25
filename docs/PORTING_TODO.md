@@ -557,10 +557,11 @@
         对照草方块、花、铁剑、铁镐、弓、苹果、木棍及坐姿持剑，31 帧无 OpenGL 错误。
         截图 `_work/held-block-smoke/client/screenshots/held-items.png`，
         日志 `_work/held-block-smoke/items-client.log`。
-      - **降级**：背包和背部物品已由移植版渲染器实现。横幅 layer 和 locator 的
-        额外手部偏移待移植，不同模型的头部高度仍需逐包微调。
-        GTNH 2.9.0 已启用 Et Futurum 2.6.65 的横幅，模组提供图案及染料数据，
-        可作为 1.7.10 横幅层的可选来源。
+      - P5：背部横幅复用上游 `maid_banner` 网格、贴图和 `BackpackLocator`。
+        在 GTNH 2.9.0 通过 Et Futurum 2.6.65 现有的横幅纹理缓存取得底色和叠加图案，
+        以反射隔离可选客户端依赖。模型清单的 `show_backpack` 对背包、背部物品和横幅生效，
+        换色变体继承该设置。女仆睡眠、隐身、关闭背部物品或模型缺少横幅所需定位骨骼时隐藏横幅。
+      - **降级**：不同模型的头部高度仍需逐包微调，额外手部定位骨骼的行为继续核对。
 - [x] 硬编码动画：`SwimAnimation` 的游泳倾斜在 `RenderMaid` 中实现；
       `TridentAnimation` 不适用（1.7.10 无三叉戟）。
 - [x] 头部跟踪：与上游一致。`RenderMaid` 按

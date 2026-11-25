@@ -28,6 +28,7 @@ import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
 
 import com.github.tartaricacid.touhoulittlemaid.client.animation.MaidAnimatable;
+import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.geckolayer.GeckoLayerMaidBanner;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.item.HeldModelItemRenderer;
 import com.github.tartaricacid.touhoulittlemaid.client.resource.MaidModelEntry;
 import com.github.tartaricacid.touhoulittlemaid.client.resource.MaidModelPacks;
@@ -146,9 +147,9 @@ public class RenderMaid extends RendererLivingEntity {
             for (AnimatedGeoBone bone : model.topLevelBones()) {
                 renderBone(bone, maid, entry);
             }
-            if (model.backpackBones()
+            if (entry.showBackpack() && model.backpackBones()
                 .isEmpty()) {
-                renderBackItem(maid);
+                renderBackItem(maid, false);
             }
         } finally {
             if (lightingEnabled) {
@@ -243,8 +244,11 @@ public class RenderMaid extends RendererLivingEntity {
                 renderHeadItem(maid);
                 break;
             case "BackpackLocator":
+                if (!entry.showBackpack()) {
+                    return;
+                }
                 renderBackpack(maid);
-                renderBackItem(maid);
+                renderBackItem(maid, true);
                 break;
             default:
                 return;
@@ -329,9 +333,12 @@ public class RenderMaid extends RendererLivingEntity {
     }
 
     // PORT: upstream GeckoLayerMaidBackItem, using the 1.7.10 equipped item renderer.
-    private void renderBackItem(EntityMaid maid) {
+    private void renderBackItem(EntityMaid maid, boolean hasLocator) {
         ItemStack stack = maid.getBackpackShowItem();
         if (stack == null || !maid.isShowBackItem() || maid.isInvisible() || maid.isSleeping()) {
+            return;
+        }
+        if (GeckoLayerMaidBanner.isBanner(stack) && (!hasLocator || GeckoLayerMaidBanner.render(stack))) {
             return;
         }
         boolean wearingBackpack = maid.isShowBackpack() && maid.getMaidBackpackType()

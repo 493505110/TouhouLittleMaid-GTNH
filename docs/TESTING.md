@@ -800,3 +800,15 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
   物品位置变化使边界断言不稳定，最终将边界与客户端追踪验证放入独立专项。
   完整构建通过，`_work/pickup-smoke/run-pickup-range-dedicated.log` 含
   `PICKUP_RANGE_SERVER_PASS` 和 `PICKUP_RANGE_ATTRIBUTE_PASS`。
+
+## 50. 女仆背部横幅
+
+- Java 25 的精简发布客户端使用 Et Futurum 2.6.65，在集成世界实测同一横幅的纯色与叠加图案，
+  检查旗杆和旗面截图。背部物品开关、隐身、床上睡姿及上游 `geckolib:sta` 的
+  `show_backpack: false` 均通过隐藏断言。`_work/full-pack-smoke/run-maid-banner-fixture.log`
+  含 `TLM_MAID_BANNER_PASS`，同目录有 `maid-banner.png`、`maid-banner-plain.png` 和
+  `maid-banner-hidden.png`。
+- 未安装 Et Futurum 的发布客户端仍渲染背部铁剑，并遵循显示开关。
+  `_work/full-pack-smoke/run-maid-banner-optional.log` 含 `TLM_MAID_BANNER_OPTIONAL_PASS`。
+- JDK 25 完整构建通过。旧的本地 Minecraft 参考 JAR 曾导致发布包遗漏继承方法的 SRG 映射；
+  重新生成参考 JAR 后，确认 `BlockSnackCabinet` 调用 `func_149711_c`，两组发布客户端均进入世界。

@@ -325,7 +325,8 @@ public final class MaidModelPacks {
                         model.itemScale(),
                         model.description(),
                         model.soundPack(),
-                        model.legacyAnimations());
+                        model.legacyAnimations(),
+                        model.showBackpack());
                     ENTRIES.put(id, variant);
                     models.add(variant);
                 }
@@ -360,6 +361,8 @@ public final class MaidModelPacks {
             "{model." + modelId.getResourceDomain() + "." + modelId.getResourcePath() + ".name}");
         float scale = readScale(json, "render_entity_scale");
         float itemScale = readScale(json, "render_item_scale");
+        boolean showBackpack = !json.has("show_backpack") || json.get("show_backpack")
+            .getAsBoolean();
 
         byte[] modelData = source.read(model);
         if (modelData == null) {
@@ -412,7 +415,8 @@ public final class MaidModelPacks {
             itemScale,
             textList(json, "description"),
             textOr(json, "use_sound_pack_id", ""),
-            List.copyOf(legacyAnimations));
+            List.copyOf(legacyAnimations),
+            showBackpack);
         ENTRIES.put(modelIdString, entry);
         return entry;
     }
