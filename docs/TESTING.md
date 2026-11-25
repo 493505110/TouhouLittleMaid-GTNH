@@ -376,7 +376,7 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
   添加、双向切换状态、删除、无效实体 ID 提示及关闭重开。服务端拒绝错窗口和错女仆的编辑，
   覆盖玩家背包 Shift 转移与 NBT 往返。
 - 覆盖默认敌对与中立、主人攻击与复仇、女仆复仇、全局忽略、命名排除和有主宠物，
-  以及已设敌对的牛可被近战、弓箭、弹幕选择，设为友好后停止追踪和免受女仆弹幕伤害。
+  以及已设敌对的牛可被近战、弓箭、弹幕选择，设为友好后停止追踪。弹幕命中保护见 Brain 冒烟记录。
 - 本地冒烟脚本、截图和日志见 `_work/attack-list-smoke/`。实例关闭 Angelica。
 
 ## 21. 女仆模型包浏览器
@@ -527,6 +527,10 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
 - 御币附魔冒烟检查附魔台候选、生存铁砧、副手快速装填 I–III 分别在 15、10、5 tick 满蓄力释放，
   多重射击产生 15 度扇形三发，六个同类目标仍触发三十二发。
   通过标记 `MAID_GOHEI_ENCHANTMENTS_PASS`，见 `_work/brain-smoke/run-gohei-enchantments.log`。
+- 弹幕命中冒烟检查玩家、离线同主宠物、同队、独立命中名单、非主动目标的实际伤害与阻滞，
+  以及越过草和撞石消失。客户端确认全局设置的命中名单可以编辑。
+  通过标记 `MAID_DANMAKU_HIT_RULES_PASS`、`MAID_DANMAKU_HIT_CONFIG_MENU_PASS`，
+  见 `_work/brain-smoke/run-danmaku-hit-verified.log`。
 - 运行命令为 `gradlew.bat -I _work/brain-smoke/init.gradle runClient --offline`，
   日志位于 `_work/brain-smoke/run-verified-2.log`。骑乘与工作时段零食柜的复测日志位于
   `_work/brain-smoke/run-ride-cake.log`。

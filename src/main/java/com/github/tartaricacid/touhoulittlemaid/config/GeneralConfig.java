@@ -52,6 +52,7 @@ public final class GeneralConfig {
     public static boolean chairCanDestroyedByAnyone = true;
     public static Set<String> maidBackpackBlacklist = Set.of();
     public static Set<String> maidAttackIgnore = Set.of();
+    public static Set<String> maidRangedAttackIgnore = Set.of();
     public static Set<String> maidWorkMealsBlockList = Set.copyOf(DEFAULT_MEAL_BLACKLIST);
     public static Set<String> maidHomeMealsBlockList = Set.copyOf(DEFAULT_MEAL_BLACKLIST);
     public static Set<String> maidHealMealsBlockList = Set.copyOf(DEFAULT_MEAL_BLACKLIST);
@@ -138,6 +139,10 @@ public final class GeneralConfig {
         maidAttackIgnore = readList(
             "maidAttackIgnore",
             "Entity IDs from the Entity ID Copy item to ignore as attack targets",
+            List.of());
+        maidRangedAttackIgnore = readList(
+            "maidRangedAttackIgnore",
+            "Entity IDs from the Entity ID Copy item to protect from maid danmaku impacts",
             List.of());
         maidWorkMealsBlockList = readList(
             "maidWorkMealsBlockList",
@@ -393,10 +398,18 @@ public final class GeneralConfig {
     }
 
     public static boolean ignoresMaidTarget(Entity target) {
-        if (maidAttackIgnore.isEmpty()) {
+        return containsEntityId(maidAttackIgnore, target);
+    }
+
+    public static boolean ignoresMaidRangedHit(Entity target) {
+        return containsEntityId(maidRangedAttackIgnore, target);
+    }
+
+    private static boolean containsEntityId(Set<String> ids, Entity target) {
+        if (ids.isEmpty()) {
             return false;
         }
         String id = EntityList.getEntityString(target);
-        return id != null && maidAttackIgnore.contains(id);
+        return id != null && ids.contains(id);
     }
 }

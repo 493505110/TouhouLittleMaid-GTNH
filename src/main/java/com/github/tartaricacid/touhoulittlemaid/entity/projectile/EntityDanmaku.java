@@ -2,13 +2,22 @@ package com.github.tartaricacid.touhoulittlemaid.entity.projectile;
 
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.entity.boss.EntityDragon;
+import net.minecraft.entity.boss.EntityDragonPart;
+import net.minecraft.entity.monster.EntityEnderman;
+import net.minecraft.entity.passive.EntityTameable;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.projectile.EntityThrowable;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.potion.Potion;
+import net.minecraft.potion.PotionEffect;
 import net.minecraft.util.DamageSource;
 import net.minecraft.util.MovingObjectPosition;
+import net.minecraft.util.MovingObjectPosition.MovingObjectType;
 import net.minecraft.world.World;
 
+import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 
 // PORT: upstream entity/projectile/DanmakuShoot — vanilla swept entity/block collision.
@@ -107,34 +116,54 @@ public class EntityDanmaku extends EntityThrowable {
         if (worldObj.isRemote) {
             return;
         }
+        if (hit.typeOfHit == MovingObjectType.BLOCK) {
+            if (worldObj.getBlock(hit.blockX, hit.blockY, hit.blockZ)
+                .getCollisionBoundingBoxFromPool(worldObj, hit.blockX, hit.blockY, hit.blockZ) != null) {
+                setDead();
+            }
+            return;
+        }
         EntityLivingBase shooter = getThrower();
         Entity target = hit.entityHit;
-        Entity living = target instanceof net.minecraft.entity.boss.EntityDragonPart part
-            && part.entityDragonObj instanceof Entity dragon ? dragon : target;
-        if (shooter != null && living instanceof EntityLivingBase victim
-            && living != shooter
-            && (!(shooter instanceof EntityMaid maid) || maid.getAttackList()
-                .canAttack(maid, victim))) {
-            DamageSource source = DamageSource.causeThrownDamage(this, shooter);
-            if (hurtEnder) {
-                if (living instanceof net.minecraft.entity.monster.EntityEnderman) {
-                    source = DamageSource.causeMobDamage(shooter);
-                } else
-                    if (living instanceof net.minecraft.entity.boss.EntityDragon && shooter instanceof EntityMaid maid
-                        && maid.getOwner() instanceof net.minecraft.entity.player.EntityPlayer owner) {
-                            source = DamageSource.causePlayerDamage(owner);
-                        }
-            }
-            boolean hurt = target.attackEntityFrom(source, damage);
-            if (hurt && impeding > 0) {
-                victim.addPotionEffect(
-                    new net.minecraft.potion.PotionEffect(
-                        net.minecraft.potion.Potion.moveSlowdown.id,
-                        (20 + impeding * 10) * 20,
-                        impeding));
+        Entity victim = target instanceof EntityDragonPart part && part.entityDragonObj instanceof Entity dragon
+            ? dragon
+            : target;
+        if (shooter == null || victim == null || victim == shooter) {
+            return;
+        }
+        if (!(shooter instanceof EntityTameable tameable) || !ignoresImpact(tameable, victim)) {
+            target.attackEntityFrom(getDamageSource(shooter, victim), damage);
+            if (impeding > 0 && victim instanceof EntityLivingBase living) {
+                living.addPotionEffect(new PotionEffect(Potion.moveSlowdown.id, (20 + impeding * 10) * 20, impeding));
             }
         }
         setDead();
+    }
+
+    private boolean ignoresImpact(EntityTameable shooter, Entity victim) {
+        if (shooter instanceof EntityMaid && victim instanceof EntityPlayer) {
+            return true;
+        }
+        String owner = shooter.func_152113_b();
+        if (victim instanceof EntityTameable pet && owner != null
+            && !owner.isEmpty()
+            && owner.equals(pet.func_152113_b())) {
+            return true;
+        }
+        return (victim instanceof EntityLivingBase living && shooter.isOnSameTeam(living))
+            || GeneralConfig.ignoresMaidRangedHit(victim);
+    }
+
+    private DamageSource getDamageSource(EntityLivingBase shooter, Entity victim) {
+        if (hurtEnder && victim instanceof EntityEnderman) {
+            return DamageSource.causeMobDamage(shooter);
+        }
+        if (hurtEnder && victim instanceof EntityDragon
+            && shooter instanceof EntityMaid maid
+            && maid.getOwner() instanceof EntityPlayer owner) {
+            return DamageSource.causePlayerDamage(owner);
+        }
+        return DamageSource.causeThrownDamage(this, shooter);
     }
 
     @Override
