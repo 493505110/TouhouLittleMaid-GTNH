@@ -1,21 +1,28 @@
 package com.github.tartaricacid.touhoulittlemaid.entity.projectile;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.item.EntityXPOrb;
+import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.MathHelper;
 import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
 import net.minecraftforge.common.FishingHooks;
+import net.minecraftforge.common.MinecraftForge;
 
 import com.github.tartaricacid.touhoulittlemaid.api.entity.fishing.IFishingType;
+import com.github.tartaricacid.touhoulittlemaid.api.event.MaidFishedEvent;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidActivity;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.fishing.FishingTypeManager;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
+import com.github.tartaricacid.touhoulittlemaid.init.MaidAchievements;
 import com.github.tartaricacid.touhoulittlemaid.task.TaskFishing;
 
 // PORT: upstream entity/projectile/MaidFishingHook — Forge FishingHooks replaces 1.20 fishing loot tables.
@@ -118,8 +125,30 @@ public class MaidFishingHook extends Entity {
     }
 
     private void retrieve(EntityMaid maid) {
+        List<ItemStack> loot = new ArrayList<>(getLoot());
+        addExtraLoot(loot);
+        MaidFishedEvent event = new MaidFishedEvent(loot, onGround ? 2 : 1, this);
+        if (!MinecraftForge.EVENT_BUS.post(event)) {
+            spawnLoot(event.getDrops(), maid);
+            afterFishing();
+        }
+        hurtRod(maid, castRod, event.getRodDamage());
+        maid.swingItem();
+        setDead();
+    }
+
+    protected List<ItemStack> getLoot() {
         ItemStack result = FishingHooks.getRandomFishable(rand, rand.nextFloat(), luck, lure);
-        if (result != null && result.stackSize > 0) {
+        return result == null ? List.of() : List.of(result);
+    }
+
+    protected void addExtraLoot(List<ItemStack> loot) {}
+
+    protected void spawnLoot(List<ItemStack> loot, EntityMaid maid) {
+        for (ItemStack result : loot) {
+            if (result == null || result.stackSize <= 0) {
+                continue;
+            }
             EntityItem drop = new EntityItem(worldObj, maid.posX, maid.posY + 0.5D, maid.posZ, result);
             drop.motionX = 0;
             drop.motionY = 0.1D;
@@ -127,14 +156,28 @@ public class MaidFishingHook extends Entity {
             worldObj.spawnEntityInWorld(drop);
             worldObj.spawnEntityInWorld(
                 new EntityXPOrb(worldObj, maid.posX, maid.posY + 0.5D, maid.posZ, 1 + rand.nextInt(6)));
-            castRod.damageItem(1, maid);
-            if (castRod.stackSize <= 0) {
-                maid.getMaidInventory()
-                    .setInventorySlotContents(MaidInventory.MAIN_HAND, null);
+            if (result.getItem() == Items.enchanted_book) {
+                MaidAchievements.MAID_FISHING_ENCHANTED_BOOK.award(maid.getOwner());
             }
-            maid.swingItem();
         }
-        setDead();
+    }
+
+    protected void afterFishing() {
+        EntityMaid maid = getMaidOwner();
+        if (maid != null) {
+            MaidAchievements.MAID_FISHING.award(maid.getOwner());
+        }
+    }
+
+    protected void hurtRod(EntityMaid maid, ItemStack rod, int damage) {
+        if (damage <= 0 || rod.stackSize <= 0) {
+            return;
+        }
+        rod.damageItem(Math.min(damage, Integer.MAX_VALUE - Math.max(0, rod.getItemDamage())), maid);
+        if (rod.stackSize <= 0 && maid.getHeldItem() == rod) {
+            maid.getMaidInventory()
+                .setInventorySlotContents(MaidInventory.MAIN_HAND, null);
+        }
     }
 
     @Override

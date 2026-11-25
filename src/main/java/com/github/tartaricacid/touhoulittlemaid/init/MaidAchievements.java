@@ -30,7 +30,9 @@ public enum MaidAchievements {
     KILL_100(10, 0, () -> new ItemStack(ModItems.KILL_100), 50),
     KILL_SLIME_300(10, 2, () -> new ItemStack(ModItems.KILL_SLIME_300), 50),
     KILL_WITHER(12, 0, () -> new ItemStack(ModItems.KILL_WITHER)),
-    KILL_DRAGON(12, 2, () -> new ItemStack(ModItems.KILL_DRAGON));
+    KILL_DRAGON(12, 2, () -> new ItemStack(ModItems.KILL_DRAGON)),
+    MAID_FISHING(8, 2, () -> new ItemStack(Items.fishing_rod)),
+    MAID_FISHING_ENCHANTED_BOOK(8, 4, () -> new ItemStack(Items.enchanted_book));
 
     private final int column;
     private final int row;

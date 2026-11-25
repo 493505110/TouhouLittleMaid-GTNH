@@ -927,3 +927,13 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
 - 主人解锁全部五项成就。总击杀和史莱姆挑战分别首次给予 50 经验，后续击杀无重复奖励。
   JDK 25 完整构建通过，`_work/full-pack-smoke/run-maid-kill-record.log` 含
   `TLM_MAID_KILL_RECORD_PASS`。
+
+## 63. 女仆钓鱼结算事件
+
+- Java 25 精简发布客户端以骑乘钓鱼任务创建自定义鱼钩。推进咬钩计时后走正常收杆，
+  确认事件收到自定义抽取和追加的掉落。取消时使用指定的鱼竿耐久值，跳过战利品、经验、
+  成就和收杆后回调。
+- 成功收杆用事件替换的附魔书及鱼各掉落一份，各生成一个经验球，同时解锁两项成就。
+  无效掉落条目被忽略。换回原版鱼竿后，仍由 Forge 抽取战利品并消耗 1 点耐久。
+- JDK 25 完整构建通过，API JAR 含 `MaidFishedEvent`。
+  `_work/full-pack-smoke/run-maid-fished-event.log` 含 `TLM_MAID_FISHED_EVENT_PASS`。
