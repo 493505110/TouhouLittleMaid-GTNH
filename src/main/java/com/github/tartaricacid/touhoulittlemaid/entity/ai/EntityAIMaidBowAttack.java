@@ -14,11 +14,12 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 public class EntityAIMaidBowAttack extends EntityAIBase {
 
     private final EntityMaid maid;
+    private final MaidRangedShot shot;
     private EntityLivingBase target;
-    private int charge;
 
     public EntityAIMaidBowAttack(EntityMaid maid) {
         this.maid = maid;
+        this.shot = new MaidRangedShot(maid);
         setMutexBits(3);
     }
 
@@ -71,8 +72,9 @@ public class EntityAIMaidBowAttack extends EntityAIBase {
     public void updateTask() {
         maid.getLookHelper()
             .setLookPositionWithEntity(target, 30.0F, maid.getVerticalFaceSpeed());
-        if (!maid.canSee(target)) {
-            charge = 0;
+        boolean visible = maid.canSee(target);
+        shot.tick(target, MaidInventory.MAIN_HAND, visible);
+        if (!visible) {
             if (maid.ridingEntity == null) {
                 maid.getNavigator()
                     .tryMoveToEntityLiving(target, EntityMaid.FOLLOW_SPEED);
@@ -81,17 +83,12 @@ public class EntityAIMaidBowAttack extends EntityAIBase {
         }
         maid.getNavigator()
             .clearPathEntity();
-        if (++charge < 20) {
-            return;
-        }
-        charge = 0;
-        maid.performRangedAttack(target, 1.0F);
     }
 
     @Override
     public void resetTask() {
         target = null;
-        charge = 0;
+        shot.reset();
         maid.setAttackTarget(null);
         maid.getNavigator()
             .clearPathEntity();

@@ -11,13 +11,14 @@ import com.github.tartaricacid.touhoulittlemaid.item.ItemGohei;
 public class EntityAIMaidDanmaku extends EntityAIBase {
 
     private final EntityMaid maid;
+    private final MaidRangedShot shot;
     private EntityLivingBase target;
     private int scanCooldown;
-    private int shotCooldown;
     private int pathCooldown;
 
     public EntityAIMaidDanmaku(EntityMaid maid) {
         this.maid = maid;
+        this.shot = new MaidRangedShot(maid);
         setMutexBits(3);
     }
 
@@ -53,10 +54,9 @@ public class EntityAIMaidDanmaku extends EntityAIBase {
         }
         maid.getLookHelper()
             .setLookPositionWithEntity(target, 30.0F, maid.getVerticalFaceSpeed());
-        if (shotCooldown > 0) {
-            shotCooldown--;
-        }
-        if (!maid.canSee(target) || maid.getDistanceSqToEntity(target) > 100.0D) {
+        boolean canShoot = maid.canSee(target) && maid.getDistanceSqToEntity(target) <= 100.0D;
+        shot.tick(target, findGoheiHand(), canShoot);
+        if (!canShoot) {
             if (maid.ridingEntity == null && --pathCooldown <= 0) {
                 maid.getNavigator()
                     .tryMoveToEntityLiving(target, EntityMaid.FOLLOW_SPEED);
@@ -66,11 +66,6 @@ public class EntityAIMaidDanmaku extends EntityAIBase {
         }
         maid.getNavigator()
             .clearPathEntity();
-        if (shotCooldown > 0) {
-            return;
-        }
-        maid.performRangedAttack(target, 1.0F);
-        shotCooldown = 20;
     }
 
     private int findGoheiHand() {
@@ -81,6 +76,7 @@ public class EntityAIMaidDanmaku extends EntityAIBase {
     @Override
     public void resetTask() {
         target = null;
+        shot.reset();
         maid.setAttackTarget(null);
         maid.getNavigator()
             .clearPathEntity();

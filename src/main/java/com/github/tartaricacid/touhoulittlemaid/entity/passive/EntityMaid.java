@@ -13,6 +13,8 @@ import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.ai.EntityAIBase;
 import net.minecraft.entity.ai.EntityAISwimming;
 import net.minecraft.entity.ai.attributes.AttributeModifier;
+import net.minecraft.entity.ai.attributes.IAttribute;
+import net.minecraft.entity.ai.attributes.RangedAttribute;
 import net.minecraft.entity.effect.EntityLightningBolt;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.item.EntityXPOrb;
@@ -125,6 +127,11 @@ public class EntityMaid extends EntityTameable {
     public static final double FOLLOW_SPEED = 1.0D;
     /** Upstream restrict radius default (MaidNonHomeRange = 8). */
     public static final int RESTRICT_RADIUS = 8;
+    public static final IAttribute MAID_SHOOT_COOLDOWN = new RangedAttribute(
+        "attribute." + TouhouLittleMaid.MOD_ID + ".maid_shoot_cooldown",
+        2.0D,
+        0.0D,
+        Integer.MAX_VALUE).setShouldWatch(true);
     /** EntityTameable uses 16 (flags) and 17 (owner uuid). */
     private static final int DATA_TASK_ID = 18;
     private static final int DATA_FLAGS = 19;
@@ -1278,6 +1285,11 @@ public class EntityMaid extends EntityTameable {
         return (this.dataWatcher.getWatchableObjectInt(DATA_ITEM_USE) & 3) != 0;
     }
 
+    /** Tests the exact stack backing the server-side use action. */
+    public boolean isUsingItem(ItemStack stack) {
+        return stack != null && this.itemInUse == stack && isUsingItem();
+    }
+
     /** PORT: the port represents sleeping with an EntitySit attached to a maid bed. */
     public boolean isSleeping() {
         return this.ridingEntity instanceof EntitySit seat && EntitySit.MAID_BED.equals(seat.getJoyType());
@@ -1293,12 +1305,12 @@ public class EntityMaid extends EntityTameable {
 
     /** PORT: upstream startUsingItem. Player-only onEaten hooks cannot be called on a maid. */
     public void startUsingItem(int hand) {
-        beginUsingItem(hand);
+        startUsingItem(hand, 0);
     }
 
     public void startWorkMeal(int hand) {
         ItemStack meal = getItemInHand(hand);
-        if (beginUsingItem(hand) && meal != null && meal.getItem() instanceof ItemFood food) {
+        if (startUsingItem(hand, 0) && meal != null && meal.getItem() instanceof ItemFood food) {
             float total = mealNutrition(meal, food);
             int points = getRNG().nextInt(100) < total ? 0 : 1;
             applyTimedFavorability("WorkMeal", points, WORK_MEAL_COOLDOWN);
@@ -1308,12 +1320,13 @@ public class EntityMaid extends EntityTameable {
         }
     }
 
-    private boolean beginUsingItem(int hand) {
+    /** Starts a synchronized use action with enough ticks for the caller to finish charging. */
+    public boolean startUsingItem(int hand, int minimumDuration) {
         ItemStack stack = getItemInHand(hand);
         if (this.worldObj.isRemote || isUsingItem() || stack == null || stack.stackSize <= 0) {
             return false;
         }
-        int duration = stack.getMaxItemUseDuration();
+        int duration = Math.max(stack.getMaxItemUseDuration(), minimumDuration);
         if (duration > 0) {
             this.itemInUse = stack;
             this.ticksUsingItem = 0;
@@ -2136,6 +2149,7 @@ public class EntityMaid extends EntityTameable {
         // PORT: EntityCreature does not register attack damage; register it
         // before touching it or getEntityAttribute returns null.
         getAttributeMap().registerAttribute(SharedMonsterAttributes.attackDamage);
+        getAttributeMap().registerAttribute(MAID_SHOOT_COOLDOWN);
         getEntityAttribute(SharedMonsterAttributes.attackDamage).setBaseValue(2.0D);
     }
 

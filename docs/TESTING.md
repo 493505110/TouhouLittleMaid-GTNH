@@ -505,6 +505,9 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
 - 远程扩展冒烟检查弓箭、弹幕均优先选择近期攻击者，攻击者隔墙时回退到可见的 Brain 候选；
   验证射程判定、发射后扣除箭和弓耐久，以及副手御币扣除耐久并对两个同类候选发射八发弹幕。
   通过标记 `MAID_RANGED_ATTACK_TASK_PASS`，日志位于 `_work/brain-smoke/run-ranged-task.log`。
+- 远程蓄力冒烟检查弓和副手御币均写入对应手的物品使用状态，蓄力满 20 tick 才发射，
+  自定义 7 tick 的射击冷却会阻止提前蓄力，遮挡、换武器及退出任务会清除蓄力。
+  通过标记 `MAID_RANGED_CHARGE_COOLDOWN_PASS`，日志位于 `_work/brain-smoke/run-ranged-charge.log`。
 - 运行命令为 `gradlew.bat -I _work/brain-smoke/init.gradle runClient --offline`，
   日志位于 `_work/brain-smoke/run-verified-2.log`。骑乘与工作时段零食柜的复测日志位于
   `_work/brain-smoke/run-ride-cake.log`。
