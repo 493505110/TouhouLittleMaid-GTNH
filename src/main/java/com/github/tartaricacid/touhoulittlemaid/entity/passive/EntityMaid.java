@@ -56,6 +56,8 @@ import net.minecraftforge.oredict.OreDictionary;
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.api.backpack.IMaidBackpack;
 import com.github.tartaricacid.touhoulittlemaid.api.event.InteractMaidEvent;
+import com.github.tartaricacid.touhoulittlemaid.api.event.MaidAttackEvent;
+import com.github.tartaricacid.touhoulittlemaid.api.event.MaidDamageEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidFavorabilityLevelChangeEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidPickupEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidPlaySoundEvent;
@@ -2065,15 +2067,23 @@ public class EntityMaid extends EntityTameable {
 
     @Override
     public boolean attackEntityFrom(DamageSource source, float amount) {
-        if (!this.worldObj.isRemote && MaidBaubleHelper.onInjured(this, source)) {
-            return false;
+        if (!this.worldObj.isRemote) {
+            if (MinecraftForge.EVENT_BUS.post(new MaidAttackEvent(this, source, amount))
+                || MaidBaubleHelper.onInjured(this, source)) {
+                return false;
+            }
+            // PORT: upstream EntityMaid#hurt uses the damage owner, including projectile shooters.
+            if (source.getEntity() instanceof EntityPlayer player && isOnSameTeam(player)) {
+                amount = MathHelper.clamp_float(amount / 5.0F, 0.0F, 2.0F);
+            }
         }
+        DamageSource previousSource = this.lastDamageSource;
         this.lastDamageSource = source;
         boolean hurt;
         try {
             hurt = super.attackEntityFrom(source, amount);
         } finally {
-            this.lastDamageSource = null;
+            this.lastDamageSource = previousSource;
         }
         if (hurt && !this.worldObj.isRemote) {
             Entity attacker = source.getEntity() != null ? source.getEntity() : source.getSourceOfDamage();
@@ -2098,9 +2108,12 @@ public class EntityMaid extends EntityTameable {
         setAbsorptionAmount(getAbsorptionAmount() - (amount - healthDamage));
         healthDamage = MaidBaubleHelper.modifyInjury(this, source, healthDamage);
         if (healthDamage > 0.0F) {
-            float previousHealth = getHealth();
-            setHealth(previousHealth - healthDamage);
-            func_110142_aN().func_94547_a(source, previousHealth, healthDamage);
+            MaidDamageEvent event = new MaidDamageEvent(this, source, healthDamage);
+            if (!MinecraftForge.EVENT_BUS.post(event) && event.getAmount() > 0.0F) {
+                float previousHealth = getHealth();
+                setHealth(previousHealth - event.getAmount());
+                func_110142_aN().func_94547_a(source, previousHealth, event.getAmount());
+            }
         }
     }
 

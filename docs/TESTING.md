@@ -895,3 +895,14 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
 - 移除 Battlegear 2 后仍能进入世界。普通副手物品不触发举盾，箭矢正常伤害。
   `_work/full-pack-smoke/run-maid-shield-optional-game.log` 含 `TLM_MAID_SHIELD_OPTIONAL_PASS`。
   JDK 25 完整构建通过。
+
+## 60. 女仆友伤和受伤事件
+
+- Java 25 精简发布客户端验证无队伍的主人伤害封顶 2 点，同队玩家射出的箭按五分之一结算，
+  无关玩家的箭保留原伤害。
+- 测试扩展分别监听女仆事件和 Forge 原版事件，核对原始伤害、友伤调整、护甲、吸收和饰品的顺序。
+  三个阶段均可取消，后两阶段可修改伤害。最终阶段取消时只阻止扣血，已结算的吸收仍然消耗。
+- JDK 25 完整构建通过，API JAR 含三个事件。`_work/full-pack-smoke/run-maid-damage-events.log`
+  含 `TLM_MAID_DAMAGE_EVENTS_PASS`。
+- 同一发布包复测 Battlegear 2 的女仆举盾。给测试僵尸装备头盔，避免日晒干扰近战距离断言。
+  `_work/full-pack-smoke/run-maid-damage-events-shield-helmet.log` 含 `TLM_MAID_SHIELD_PASS`。
