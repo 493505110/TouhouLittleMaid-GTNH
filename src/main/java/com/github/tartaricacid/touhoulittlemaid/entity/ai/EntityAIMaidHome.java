@@ -33,6 +33,7 @@ public class EntityAIMaidHome extends EntityAIBase {
 
     private static final int SEARCH_RANGE = 12;
     private static final double REACH_SQ = 2.25D;
+    private static final double PICNIC_REACH_SQ = 8.0D;
     private static final int[][] ADJACENT = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } };
 
     private final EntityMaid maid;
@@ -43,6 +44,10 @@ public class EntityAIMaidHome extends EntityAIBase {
     private int x;
     private int y;
     private int z;
+    private double reachX;
+    private double reachY;
+    private double reachZ;
+    private double reachSq;
     private int cooldown;
     private boolean finished;
 
@@ -136,15 +141,23 @@ public class EntityAIMaidHome extends EntityAIBase {
         if (!maid.worldObj.blockExists(x, y, z) || !maid.isWithinHomeDistance(x, y, z)) {
             return false;
         }
-        double distance = maid.getDistanceSq(x + 0.5D, y, z + 0.5D);
-        PathEntity trial = distance <= REACH_SQ ? null
+        boolean picnic = tile instanceof TileEntityPicnicMat;
+        double goalX = picnic ? tile.xCoord + 0.5D : x + 0.5D;
+        double goalY = picnic ? tile.yCoord : y;
+        double goalZ = picnic ? tile.zCoord + 0.5D : z + 0.5D;
+        double goalReachSq = picnic ? PICNIC_REACH_SQ : REACH_SQ;
+        double distance = maid.getDistanceSq(goalX, goalY, goalZ);
+        int pathX = picnic ? tile.xCoord : x;
+        int pathY = picnic ? tile.yCoord : y;
+        int pathZ = picnic ? tile.zCoord : z;
+        PathEntity trial = distance <= goalReachSq ? null
             : maid.getNavigator()
-                .getPathToXYZ(x + 0.5D, y, z + 0.5D);
-        if (distance > REACH_SQ) {
+                .getPathToXYZ(pathX + 0.5D, pathY, pathZ + 0.5D);
+        if (distance > goalReachSq) {
             PathPoint end = trial == null ? null : trial.getFinalPathPoint();
-            if (end == null || Math.abs(end.xCoord - x) > 1
-                || Math.abs(end.yCoord - y) > 1
-                || Math.abs(end.zCoord - z) > 1) {
+            if (end == null || Math.abs(end.xCoord - pathX) > 1
+                || Math.abs(end.yCoord - pathY) > 1
+                || Math.abs(end.zCoord - pathZ) > 1) {
                 return false;
             }
         }
@@ -153,6 +166,10 @@ public class EntityAIMaidHome extends EntityAIBase {
         this.x = x;
         this.y = y;
         this.z = z;
+        reachX = goalX;
+        reachY = goalY;
+        reachZ = goalZ;
+        reachSq = goalReachSq;
         finished = false;
         return true;
     }
@@ -237,13 +254,13 @@ public class EntityAIMaidHome extends EntityAIBase {
             && activity == maid.getBrain()
                 .getActivity()
             && (target == null || usable(target))
-            && (maid.getDistanceSq(x + 0.5D, y, z + 0.5D) <= REACH_SQ || !maid.getNavigator()
+            && (maid.getDistanceSq(reachX, reachY, reachZ) <= reachSq || !maid.getNavigator()
                 .noPath());
     }
 
     @Override
     public void updateTask() {
-        if (maid.getDistanceSq(x + 0.5D, y, z + 0.5D) > REACH_SQ) {
+        if (maid.getDistanceSq(reachX, reachY, reachZ) > reachSq) {
             return;
         }
         finished = true;

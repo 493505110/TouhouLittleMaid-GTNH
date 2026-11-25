@@ -954,3 +954,11 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
 - 朝远离方向行走的同伴不会阻止关门，取消通行路径后下一 tick 关闭门；红石供电门保持开启。
   `_work/brain-smoke/run-maid-door-hold-finished.log` 含 `TLM_MAID_DOOR_PASS`。
 - JDK 25 完整构建通过。
+
+## 66. 野餐垫入座距离
+
+- Java 25 精简客户端 Brain 集成场景放置带面包的野餐垫。女仆与中心方块中心的距离为
+  2.7 格，超过其最近实际座位 1.5 格的判定范围，但小于上游入座半径 √8。
+  女仆仍然入座并取走一份食物。
+- 同一轮 Brain 回归通过，`_work/brain-smoke/run-brain-picnic-radius-pass.log` 含
+  `MAID_BRAIN_SCHEDULE_MEAL_PASS`。
