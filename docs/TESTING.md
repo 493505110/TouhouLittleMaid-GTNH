@@ -1013,6 +1013,6 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
   女仆从可见苦力怕处逃离并进入已有活动/水下回归，日志
   `_work/brain-smoke/run-brain-panic-random-escape.log` 含日程餐食与水下寻路通过标记。
 - Brain 冒烟验证挤奶目标来自当前工作搜索范围的可见实体快照，并在库存无输出空槽时不启动；
-  释放空槽后产出牛奶桶，通过 `MAID_BRAIN_MILK_SENSOR_SLOT_PASS`。
+  释放空副手后将奶桶放入手部输出槽，通过 `MAID_BRAIN_MILK_SENSOR_SLOT_PASS`。
 - Brain 冒烟验证剪毛任务从可见实体记忆中选择通用 Forge `IShearable` 目标，使用主手剪刀完成
   Mooshroom 剪毛并生成掉落，通过 `MAID_BRAIN_SHEAR_MEMORY_PASS`。

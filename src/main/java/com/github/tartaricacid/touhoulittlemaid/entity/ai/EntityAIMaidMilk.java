@@ -35,7 +35,8 @@ public class EntityAIMaidMilk extends EntityAIBase {
         if (--this.scanCooldown > 0) {
             return false;
         }
-        this.scanCooldown = 10;
+        this.scanCooldown = 40 + this.maid.getRNG()
+            .nextInt(40);
         if (findBucket() == null || !hasEmptyAvailableSlot()) {
             return false;
         }
@@ -62,8 +63,7 @@ public class EntityAIMaidMilk extends EntityAIBase {
         }
         if (consumeBucket()) {
             ItemStack milk = new ItemStack(Items.milk_bucket);
-            ItemStack remaining = this.maid.getMaidInventory()
-                .addItemStackToInventory(milk);
+            ItemStack remaining = storeMilk(milk);
             if (remaining != null) {
                 this.target.entityDropItem(remaining, 0.5F);
             }
@@ -114,6 +114,21 @@ public class EntityAIMaidMilk extends EntityAIBase {
             }
         }
         return false;
+    }
+
+    private ItemStack storeMilk(ItemStack milk) {
+        MaidInventory inventory = this.maid.getMaidInventory();
+        ItemStack remaining = inventory.addItemStackToInventory(milk);
+        if (remaining == null) {
+            return null;
+        }
+        for (int hand = MaidInventory.MAIN_HAND; hand <= MaidInventory.OFF_HAND; hand++) {
+            if (inventory.getStackInSlot(hand) == null) {
+                inventory.setInventorySlotContents(hand, remaining);
+                return null;
+            }
+        }
+        return remaining;
     }
 
     private ItemStack findBucket() {
