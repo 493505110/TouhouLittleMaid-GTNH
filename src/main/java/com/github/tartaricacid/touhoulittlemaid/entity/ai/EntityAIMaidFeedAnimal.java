@@ -9,6 +9,7 @@ import net.minecraft.pathfinding.PathEntity;
 import net.minecraft.util.Vec3;
 
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidBrain;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 
@@ -49,10 +50,12 @@ public class EntityAIMaidFeedAnimal extends EntityAIBase {
     }
 
     private boolean eligible(EntityAnimal animal) {
-        return animal != maid && animal.isEntityAlive()
+        return !(animal instanceof EntityMaid) && animal.isEntityAlive()
             && animal.getGrowingAge() == 0
             && !animal.isInLove()
             && maid.isWithinHome(animal)
+            && maid.getEntitySenses()
+                .canSee(animal)
             && foodSlot(animal) >= 0;
     }
 
@@ -62,12 +65,18 @@ public class EntityAIMaidFeedAnimal extends EntityAIBase {
             return false;
         }
         scanCooldown = 12;
-        List<EntityAnimal> animals = maid.worldObj.getEntitiesWithinAABB(
-            EntityAnimal.class,
-            maid.boundingBox.expand(GeneralConfig.maidNonHomeRange, 4, GeneralConfig.maidNonHomeRange));
+        List<EntityAnimal> animals = maid.getBrain()
+            .getMemory(MaidBrain.NEARBY_LIVING)
+            .orElse(List.of())
+            .stream()
+            .filter(maid.getEntitySenses()::canSee)
+            .filter(EntityAnimal.class::isInstance)
+            .filter(entity -> !(entity instanceof EntityMaid))
+            .map(EntityAnimal.class::cast)
+            .toList();
         int count = 0;
         for (EntityAnimal animal : animals) {
-            if (animal != maid && animal.isEntityAlive() && maid.isWithinHome(animal)) {
+            if (animal.isEntityAlive() && maid.isWithinHome(animal)) {
                 count++;
             }
         }
