@@ -75,7 +75,6 @@ public class TaskDanmakuAttack implements IRangedAttackTask {
             .stream()
             .filter(entity -> entity.getClass() == target.getClass())
             .filter(maid::canAttackTarget)
-            .filter(maid::isWithinHome)
             .filter(entity -> canSee(maid, entity))
             .count();
     }

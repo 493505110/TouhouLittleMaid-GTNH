@@ -17,14 +17,21 @@ final class MaidRangedWalkToTarget {
         this.maid = maid;
     }
 
-    void tick(EntityLivingBase target, boolean visible) {
-        if (maid.ridingEntity != null || maid.isSitting() || (visible && !shouldApproach(target))) {
+    boolean tick(EntityLivingBase target, boolean visible) {
+        if (maid.ridingEntity != null || maid.isSitting()) {
             stop();
-        } else if (--pathCooldown <= 0) {
+            return false;
+        }
+        if (visible && !shouldApproach(target)) {
+            stop();
+            return true;
+        }
+        if (--pathCooldown <= 0) {
             maid.getNavigator()
                 .tryMoveToEntityLiving(target, 0.6D);
             pathCooldown = 10;
         }
+        return false;
     }
 
     private boolean shouldApproach(EntityLivingBase target) {

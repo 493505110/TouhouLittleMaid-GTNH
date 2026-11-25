@@ -267,6 +267,8 @@ public class EntityMaid extends EntityTameable {
     /** Whether a head-look value has been recorded for the client. */
     private boolean clientHeadYawTargetSet;
     private Vec3 swimDirection;
+    private float combatStrafeForward;
+    private float combatStrafeSideways;
     private float swimAmount;
     private float previousSwimAmount;
     private int chatBubbleTicks;
@@ -1937,6 +1939,7 @@ public class EntityMaid extends EntityTameable {
     @Override
     public void onLivingUpdate() {
         this.swimDirection = null;
+        setCombatStrafe(0.0F, 0.0F);
         updateHomeRestriction();
         this.brain.tick();
         super.onLivingUpdate();
@@ -1979,6 +1982,26 @@ public class EntityMaid extends EntityTameable {
                     HEAD_LOOK_SPEED);
             }
         }
+    }
+
+    /** Supplies combat movement for the current tick, after the vanilla move helper has run. */
+    public void setCombatStrafe(float forward, float sideways) {
+        this.combatStrafeForward = forward;
+        this.combatStrafeSideways = sideways;
+    }
+
+    @Override
+    public void moveEntityWithHeading(float strafe, float forward) {
+        if (this.combatStrafeSideways != 0.0F || this.combatStrafeForward != 0.0F) {
+            this.rotationYaw = this.rotationYawHead;
+            setAIMoveSpeed(
+                (float) (0.25D * getEntityAttribute(SharedMonsterAttributes.movementSpeed).getAttributeValue()));
+            setMoveForward(0.0F);
+            strafe = this.combatStrafeSideways;
+            forward = this.combatStrafeForward;
+            setCombatStrafe(0.0F, 0.0F);
+        }
+        super.moveEntityWithHeading(strafe, forward);
     }
 
     private void tickWorkMealHeart() {

@@ -27,7 +27,7 @@ public interface IRangedAttackTask extends IAttackTask {
     }
 
     private static boolean isVisibleAttackTarget(EntityMaid maid, EntityLivingBase target) {
-        return maid.canAttackTarget(target) && maid.isWithinHome(target) && maid.canSee(target);
+        return maid.canAttackTarget(target) && maid.canSee(target);
     }
 
     static boolean targetConditionsTest(EntityMaid maid, EntityLivingBase target, float range) {

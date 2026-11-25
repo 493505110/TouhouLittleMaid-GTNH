@@ -511,6 +511,9 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
 - 远程寻路冒烟检查弓手只追踪家园中间距离带内的可见目标，骑乘会清除路径并保留蓄力，
   副手御币可在相距 11 格时蓄力并发射弹幕。通过标记 `MAID_RANGED_WALK_PASS`，
   日志位于 `_work/brain-smoke/run-ranged-walk.log`。
+- 远程横移冒烟检查弓手对近目标后撤、对远目标前移，同时产生横向位移；
+  跟随女仆超过主人距离时不横移，弓和御币能继续攻击家园外射程内可见目标。
+  通过标记 `MAID_RANGED_STRAFE_PASS`，日志位于 `_work/brain-smoke/run-ranged-strafe.log`。
 - 运行命令为 `gradlew.bat -I _work/brain-smoke/init.gradle runClient --offline`，
   日志位于 `_work/brain-smoke/run-verified-2.log`。骑乘与工作时段零食柜的复测日志位于
   `_work/brain-smoke/run-ride-cake.log`。
