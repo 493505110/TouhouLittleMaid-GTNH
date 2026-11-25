@@ -1,5 +1,7 @@
 package com.github.tartaricacid.touhoulittlemaid.client;
 
+import java.util.List;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.renderer.entity.RenderArrow;
@@ -19,6 +21,7 @@ import com.github.tartaricacid.touhoulittlemaid.capability.PowerCapability;
 import com.github.tartaricacid.touhoulittlemaid.client.event.BoardStateTooltip;
 import com.github.tartaricacid.touhoulittlemaid.client.event.ShowPowerEvent;
 import com.github.tartaricacid.touhoulittlemaid.client.gui.entity.cache.MaidThumbnailCache;
+import com.github.tartaricacid.touhoulittlemaid.client.model.chair.ChairModelLoader;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.block.ScarecrowRenderer;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.RenderDanmaku;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.RenderEntityBox;
@@ -62,6 +65,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.projectile.EntityMaidSnow
 import com.github.tartaricacid.touhoulittlemaid.entity.projectile.EntityThrowPowerPoint;
 import com.github.tartaricacid.touhoulittlemaid.gui.AbstractMaidContainerGui;
 import com.github.tartaricacid.touhoulittlemaid.gui.GuiMaidAttackConfig;
+import com.github.tartaricacid.touhoulittlemaid.item.ItemChair;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidAttackListMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidBaubleMessage;
@@ -95,6 +99,11 @@ import cpw.mods.fml.common.event.FMLPostInitializationEvent;
  * registered here.
  */
 public class ClientProxy extends CommonProxy {
+
+    @Override
+    public List<ItemChair.Data> customChairItems() {
+        return ChairModelLoader.getCustomItems();
+    }
 
     @Override
     public void openGuideBook() {

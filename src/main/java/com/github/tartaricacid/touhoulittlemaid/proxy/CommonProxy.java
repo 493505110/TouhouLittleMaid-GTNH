@@ -1,5 +1,7 @@
 package com.github.tartaricacid.touhoulittlemaid.proxy;
 
+import java.util.List;
+
 import net.minecraftforge.common.MinecraftForge;
 
 import com.github.tartaricacid.touhoulittlemaid.Tags;
@@ -30,6 +32,7 @@ import com.github.tartaricacid.touhoulittlemaid.event.MaidFollowChunkEvent;
 import com.github.tartaricacid.touhoulittlemaid.event.PowerEvent;
 import com.github.tartaricacid.touhoulittlemaid.gui.MaidGuiHandler;
 import com.github.tartaricacid.touhoulittlemaid.init.PowerAchievements;
+import com.github.tartaricacid.touhoulittlemaid.item.ItemChair;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemPowerPoint;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 import com.github.tartaricacid.touhoulittlemaid.loot.MaidChestLoot;
@@ -151,6 +154,10 @@ public class CommonProxy {
     }
 
     public void copyToClipboard(String text) {}
+
+    public List<ItemChair.Data> customChairItems() {
+        return List.of();
+    }
 
     protected void registerEntities() {
         // 80 blocks tracking range, 3 updates per second, send velocity.

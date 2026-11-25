@@ -6,15 +6,20 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.MathHelper;
+import net.minecraft.util.ResourceLocation;
 import net.minecraft.world.World;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
+import com.github.tartaricacid.touhoulittlemaid.client.animation.ChairAnimatable;
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidActivity;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.gui.MaidGuiHandler;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemChair;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
+
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
 
 /**
  * PORT: upstream {@code entity/item/EntityChair}. The 1.20 entity extends
@@ -37,6 +42,9 @@ public class EntityChair extends AbstractEntityFromItem {
     private static final String TAMEABLE_CAN_RIDE_TAG = "TameableCanRide";
     private static final String NO_GRAVITY_TAG = "IsNoGravity";
     private static final String OWNER_TAG = "OwnerUUID";
+
+    @SideOnly(Side.CLIENT)
+    private ChairAnimatable animatable;
 
     public EntityChair(World world) {
         super(world);
@@ -199,6 +207,15 @@ public class EntityChair extends AbstractEntityFromItem {
 
     public String getModelId() {
         return this.dataWatcher.getWatchableObjectString(DATA_MODEL_ID);
+    }
+
+    @SideOnly(Side.CLIENT)
+    public ChairAnimatable getAnimatable(ResourceLocation id) {
+        if (this.animatable == null || !this.animatable.getModelLocation()
+            .equals(id)) {
+            this.animatable = new ChairAnimatable(this, id);
+        }
+        return this.animatable;
     }
 
     public void applyModelData(ItemChair.Data data) {

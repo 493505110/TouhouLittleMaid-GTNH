@@ -17,7 +17,7 @@ import com.github.tartaricacid.touhoulittlemaid.geckolib4.geo.render.built.GeoMo
 
 /**
  * PORT: upstream {@code GeckoEntityChairRenderer}. Renders the chair model
- * named by {@code EntityChair#getModelId} from the bundled chair pack; falls
+ * named by {@code EntityChair#getModelId} from the installed chair packs; falls
  * back to the textured box if the model cannot be loaded.
  */
 public class RenderEntityChair extends Render {

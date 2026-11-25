@@ -1,6 +1,6 @@
 package com.github.tartaricacid.touhoulittlemaid.client.model.bedrock;
 
-import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
@@ -53,13 +53,7 @@ public final class StaticGeoModelLoader {
             .getResourceManager()
             .getResource(id)
             .getInputStream()) {
-            byte[] bytes = readAll(stream);
-            String json = new String(bytes, StandardCharsets.UTF_8);
-            String converted = LegacyGeoConverter.convertIfLegacy(json);
-            RawGeoModel raw = Converter
-                .fromInputStream(new ByteArrayInputStream(converted.getBytes(StandardCharsets.UTF_8)));
-            RawGeometryTree tree = RawGeometryTree.parseHierarchy(raw);
-            GeoModel model = new BedrockGeoBuilder().constructGeoModel(tree);
+            GeoModel model = readModel(stream.readAllBytes());
             CACHE.put(id, model);
             return model;
         } catch (Exception e) {
@@ -72,13 +66,12 @@ public final class StaticGeoModelLoader {
         CACHE.clear();
     }
 
-    private static byte[] readAll(InputStream stream) throws java.io.IOException {
-        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
-        byte[] buffer = new byte[8192];
-        int len;
-        while ((len = stream.read(buffer)) != -1) {
-            out.write(buffer, 0, len);
+    public static GeoModel readModel(byte[] bytes) throws IOException {
+        String json = new String(bytes, StandardCharsets.UTF_8);
+        RawGeoModel raw = Converter.fromJsonString(LegacyGeoConverter.convertIfLegacy(json));
+        if (raw == null) {
+            throw new IOException("Invalid Bedrock geometry");
         }
-        return out.toByteArray();
+        return new BedrockGeoBuilder().constructGeoModel(RawGeometryTree.parseHierarchy(raw));
     }
 }

@@ -33,6 +33,7 @@ import com.github.tartaricacid.touhoulittlemaid.client.animation.legacy.LegacyFe
 import com.github.tartaricacid.touhoulittlemaid.client.animation.legacy.LegacyMaidAnimation;
 import com.github.tartaricacid.touhoulittlemaid.client.animation.legacy.LegacyMaidPose;
 import com.github.tartaricacid.touhoulittlemaid.client.animation.legacy.LegacyScriptAnimation;
+import com.github.tartaricacid.touhoulittlemaid.client.model.chair.ChairModelLoader;
 import com.github.tartaricacid.touhoulittlemaid.client.model.geo.MaidAssetLoader;
 import com.github.tartaricacid.touhoulittlemaid.client.model.geo.MaidGeoModel;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.texture.ByteArrayTexture;
@@ -108,8 +109,11 @@ public final class MaidModelPacks {
     /** Called on the client render thread after installing an archive. */
     public static boolean registerDownloadedPack(Path archive) {
         int before = PACKS.size();
+        int chairs = ChairModelLoader.getAllInfos()
+            .size();
         loadZip(archive.toFile());
-        return PACKS.size() > before;
+        return PACKS.size() > before || ChairModelLoader.getAllInfos()
+            .size() > chairs;
     }
 
     public static MaidModelEntry get(String id) {
@@ -193,15 +197,29 @@ public final class MaidModelPacks {
         FolderSource source = new FolderSource(root);
         for (File domain : domains) {
             loadFolderLanguages(domain);
-            File json = new File(domain, PACK_FILE);
-            if (!json.isFile()) {
-                continue;
-            }
-            try (InputStream stream = new FileInputStream(json)) {
-                loadPack(source, stream, root.getName() + "/" + domain.getName());
-            } catch (Exception e) {
-                TouhouLittleMaid.LOGGER.warn("Failed to load maid model pack {}", json, e);
-            }
+            loadFolderManifest(source, root, domain, PACK_FILE);
+            loadFolderManifest(source, root, domain, ChairModelLoader.MANIFEST);
+        }
+    }
+
+    private static void loadFolderManifest(FolderSource source, File root, File domain, String manifest) {
+        File json = new File(domain, manifest);
+        if (!json.isFile()) {
+            return;
+        }
+        try (InputStream stream = new FileInputStream(json)) {
+            loadManifest(source, stream, root.getName(), domain.getName(), manifest);
+        } catch (Exception e) {
+            TouhouLittleMaid.LOGGER.warn("Failed to load model pack {}", json, e);
+        }
+    }
+
+    private static void loadManifest(PackSource source, InputStream stream, String pack, String domain, String manifest)
+        throws IOException {
+        if (ChairModelLoader.MANIFEST.equals(manifest)) {
+            ChairModelLoader.loadPack(stream, domain, source::read);
+        } else {
+            loadPack(source, stream, pack + "/" + domain);
         }
     }
 
@@ -239,14 +257,29 @@ public final class MaidModelPacks {
                     }
                     continue;
                 }
-                if (!path.startsWith("assets/") || !path.endsWith("/" + PACK_FILE)) {
+                if (entry.isDirectory() || !path.startsWith("assets/")) {
+                    continue;
+                }
+                int separator = path.lastIndexOf('/');
+                if (separator < "assets/".length()) {
+                    continue;
+                }
+                String manifest = path.substring(separator + 1);
+                if (!PACK_FILE.equals(manifest) && !ChairModelLoader.MANIFEST.equals(manifest)) {
+                    continue;
+                }
+                if (ChairModelLoader.MANIFEST.equals(manifest) && path.indexOf('/', "assets/".length()) != separator) {
                     continue;
                 }
                 try (InputStream stream = zip.getInputStream(entry)) {
-                    int descriptor = path.length() - PACK_FILE.length() - 1;
-                    loadPack(source, stream, zipFile.getName() + "/" + path.substring("assets/".length(), descriptor));
+                    loadManifest(
+                        source,
+                        stream,
+                        zipFile.getName(),
+                        path.substring("assets/".length(), separator),
+                        manifest);
                 } catch (Exception e) {
-                    TouhouLittleMaid.LOGGER.warn("Failed to load maid model pack {}", path, e);
+                    TouhouLittleMaid.LOGGER.warn("Failed to load model pack {} in {}", path, zipFile, e);
                 }
             }
         } catch (IOException e) {
@@ -565,20 +598,27 @@ public final class MaidModelPacks {
 
     private static final class FolderSource implements PackSource {
 
-        private final File root;
+        private final Path assets;
 
         private FolderSource(File root) {
-            this.root = root;
+            this.assets = root.toPath()
+                .toAbsolutePath()
+                .normalize()
+                .resolve("assets");
         }
 
         private File file(ResourceLocation location) {
-            return new File(this.root, "assets/" + location.getResourceDomain() + "/" + location.getResourcePath());
+            Path domain = this.assets.resolve(location.getResourceDomain())
+                .normalize();
+            Path path = domain.resolve(location.getResourcePath())
+                .normalize();
+            return domain.startsWith(this.assets) && path.startsWith(domain) ? path.toFile() : null;
         }
 
         @Override
         public byte[] read(ResourceLocation location) throws IOException {
             File file = file(location);
-            if (!file.isFile()) {
+            if (file == null || !file.isFile()) {
                 return null;
             }
             try (InputStream stream = new FileInputStream(file)) {
@@ -589,7 +629,7 @@ public final class MaidModelPacks {
         @Override
         public int texture(ResourceLocation location) throws IOException {
             File file = file(location);
-            if (!file.isFile()) {
+            if (file == null || !file.isFile()) {
                 return -1;
             }
             FilePackTexture texture = new FilePackTexture(file);

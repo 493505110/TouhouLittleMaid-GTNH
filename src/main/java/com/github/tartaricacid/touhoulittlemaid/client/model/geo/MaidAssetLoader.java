@@ -199,7 +199,7 @@ public final class MaidAssetLoader {
         }
     }
 
-    private static AnimationFile parseAnimationStream(InputStream stream) throws Exception {
+    public static AnimationFile parseAnimationStream(InputStream stream) {
         AnimationFile animationFile = new AnimationFile();
         MolangParser parser = GeckoLibCache.getInstance().parser;
         JsonObject json = new JsonParser().parse(new InputStreamReader(stream, StandardCharsets.UTF_8))

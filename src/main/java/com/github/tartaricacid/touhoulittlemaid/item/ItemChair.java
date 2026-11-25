@@ -87,6 +87,9 @@ public class ItemChair extends Item {
         for (Data data : CREATIVE_ITEMS) {
             list.add(setData(new ItemStack(item), data));
         }
+        for (Data data : TouhouLittleMaid.PROXY.customChairItems()) {
+            list.add(setData(new ItemStack(item), data));
+        }
     }
 
     public static Data getData(ItemStack stack) {

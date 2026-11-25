@@ -838,3 +838,12 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
   改用 0.75 格座高、关闭跟宠骑乘、恢复重力，原乘客离座，客户端收到新设置。
 - 同场景再发只带模型 ID 的旧格式包，模型切换后保留原设置。完整构建通过，
   `_work/full-pack-smoke/run-chair-model-switch-retest.log` 含 `TLM_CHAIR_MODEL_SWITCH_PASS`。
+
+## 54. 外部坐垫包
+
+- Java 25 精简发布客户端从目录加载上游 Gecko `geckolib:qingluka`，从 ZIP 加载旧式日式抽奖机。
+  世界渲染截图验证两者各自的几何和贴图，并在 Gecko 控制器启动后采样，确认 `parallel0` 改变姿势。
+- 同一 ZIP 验证 `extra_textures` 的上游变体 ID、共享几何和换色贴图，缺失模型被跳过。
+  创造栏为变体生成独立物品并存入座高和骑乘、重力设置，Forge 为该物品选中坐垫渲染器。
+  同 ID 的女仆模型仍可独立注册。完整构建通过，`_work/full-pack-smoke/run-custom-chair-packs-verified.log`
+  含 `TLM_CUSTOM_CHAIR_PACK_PASS`。
