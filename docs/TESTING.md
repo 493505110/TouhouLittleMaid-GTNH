@@ -755,3 +755,14 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
 - 验证库存已有物品时跳过请求、普通弹药查询无副作用、取消后跳过普通监听器、同一库存
   防递归，以及未实际插入库存时请求返回失败。完整构建和 Brain 综合冒烟通过。
   日志 `_work/brain-smoke/run-item-request-verified.log` 含 `MAID_ITEM_REQUEST_PASS`。
+
+## 46. 默认自愈餐与工作餐的结算时机
+
+- Java 25 精简集成服验证熟牛肉在使用开始时回复 4.16 点生命，使用中的食物仍在手中，
+  随后只消耗一份，客户端收到 7–9 个红色粒子。日志
+  `_work/brain-smoke/run-heal-meal-effects-verified.log` 含 `MAID_BRAIN_HEAL_MEAL_PASS`。
+- Brain 综合场景验证中断自愈餐后保留治疗并退回原食物，以及缺 1 点生命时工作餐保持原血量。
+  水下绕行探针不绑定主人，使其与后面的主人传送救援场景各自走到预期分支。
+  `_work/brain-smoke/run-meal-effects-brain-final.log` 含 `MAID_BAUBLE_MEAL_HOOKS_PASS`、
+  `MAID_BRAIN_SWIM_ROUTE_PASS`、`MAID_BRAIN_DRY_OWNER_BREATH_RESCUE_PASS` 和最后的近战通过标记。
+  完整构建通过。

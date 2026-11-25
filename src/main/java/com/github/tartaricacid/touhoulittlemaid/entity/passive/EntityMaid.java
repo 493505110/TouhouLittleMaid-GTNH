@@ -158,10 +158,12 @@ public class EntityMaid extends EntityTameable {
     private static final byte STATUS_GAME_WIN = 62;
     private static final byte STATUS_GAME_LOST = 63;
     private static final byte STATUS_GAME_RESET = 64;
+    private static final byte STATUS_HEAL_MEAL_PARTICLES = 65;
     private int swingingHand = MaidInventory.MAIN_HAND;
     private byte gameStatue;
     private ItemStack itemInUse;
     private int workMealHeartDelay;
+    private int healMealParticleDelay;
     private int ticksUsingItem;
     private int previousItemUseState;
     private int gomokuWinCount;
@@ -1281,6 +1283,14 @@ public class EntityMaid extends EntityTameable {
             gameStatue = 2;
         } else if (status == STATUS_GAME_RESET) {
             gameStatue = 0;
+        } else if (status == STATUS_HEAL_MEAL_PARTICLES) {
+            int count = 7 + this.rand.nextInt(3);
+            for (int i = 0; i < count; i++) {
+                double x = this.posX + (this.rand.nextDouble() * 2.0D - 1.0D) * this.width;
+                double y = this.posY + this.rand.nextDouble() * this.height;
+                double z = this.posZ + (this.rand.nextDouble() * 2.0D - 1.0D) * this.width;
+                this.worldObj.spawnParticle("mobSpell", x, y, z, 0.9D, 0.1D, 0.1D);
+            }
         } else {
             super.handleHealthUpdate(status);
         }
@@ -1327,14 +1337,20 @@ public class EntityMaid extends EntityTameable {
             return;
         }
         MaidBaubleHelper.onMaidEat(this, meal, mealType);
-        if (getItemInHand(hand) != meal || !startUsingItem(hand, 0) || mealType != MaidMealType.WORK_MEAL) {
+        if (getItemInHand(hand) != meal || !startUsingItem(hand, 0)) {
             return;
         }
         float total = mealNutrition(meal, food);
-        int points = getRNG().nextInt(100) < total ? 0 : 1;
-        applyTimedFavorability("WorkMeal", points, WORK_MEAL_COOLDOWN);
-        if (points > 0) {
-            this.workMealHeartDelay = meal.getMaxItemUseDuration();
+        if (mealType == MaidMealType.HEAL_MEAL && getRNG().nextInt(HEAL_MEAL_NUTRITION) < total) {
+            // PORT: upstream DefaultMaidHealSelfMeal applies the health change before consumption.
+            heal(Math.max(1.0F, total / HEAL_MEAL_NUTRITION));
+            this.healMealParticleDelay = meal.getMaxItemUseDuration();
+        } else if (mealType == MaidMealType.WORK_MEAL) {
+            int points = getRNG().nextInt(100) < total ? 0 : 1;
+            applyTimedFavorability("WorkMeal", points, WORK_MEAL_COOLDOWN);
+            if (points > 0) {
+                this.workMealHeartDelay = meal.getMaxItemUseDuration();
+            }
         }
     }
 
@@ -1401,11 +1417,6 @@ public class EntityMaid extends EntityTameable {
     private void finishFood(int hand, ItemFood food) {
         // 1.7.10 food hooks require EntityPlayer.
         ItemStack consumed = this.maidInventory.decrStackSize(hand, 1);
-        float total = mealNutrition(consumed, food);
-        if (getRNG().nextInt(HEAL_MEAL_NUTRITION) < total) {
-            // PORT: upstream DefaultMaidHealSelfMeal.
-            heal(Math.max(1.0F, total / HEAL_MEAL_NUTRITION));
-        }
         this.worldObj.playSoundAtEntity(this, "random.burp", 0.5F, 1.0F);
         returnUseContainer(consumed, food instanceof ItemSoup ? Items.bowl : null);
     }
@@ -1996,7 +2007,7 @@ public class EntityMaid extends EntityTameable {
             --this.playerHurtSoundCooldown;
         }
         if (!this.worldObj.isRemote) {
-            tickWorkMealHeart();
+            tickMealParticles();
             updateSwimmingPose();
             this.favorabilityCooldowns.tick();
             if (!(this.ridingEntity instanceof EntitySit)) {
@@ -2055,10 +2066,13 @@ public class EntityMaid extends EntityTameable {
         super.moveEntityWithHeading(strafe, forward);
     }
 
-    private void tickWorkMealHeart() {
+    private void tickMealParticles() {
         if (this.workMealHeartDelay > 0 && --this.workMealHeartDelay == 0
             && this.worldObj instanceof WorldServer server) {
             server.func_147487_a("heart", this.posX, this.posY + 1.0D, this.posZ, 8, 0.3D, 0.4D, 0.3D, 0.02D);
+        }
+        if (this.healMealParticleDelay > 0 && --this.healMealParticleDelay == 0 && isEntityAlive()) {
+            this.worldObj.setEntityState(this, STATUS_HEAL_MEAL_PARTICLES);
         }
     }
 
