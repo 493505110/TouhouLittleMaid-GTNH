@@ -1003,8 +1003,8 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
   `_work/brain-smoke/run-brain-look-weight-recheck.log` 含 `MAID_BRAIN_PARROT_LOOK_ID_PASS`、
   `MAID_BRAIN_SCHEDULE_MEAL_PASS` 与 `MAID_BRAIN_SWIM_ROUTE_PASS`。注视行为按附近可用目标类型
   加权，并识别 `Parrot` / `EntityParrot` 和常见命名空间格式。
-- Brain 冒烟验证坐姿女仆进入 PANIC 时解除坐下命令，并确认受伤引发的 PANIC 在没有
-  `NEAREST_HOSTILE` 时不会启动逃跑 AI；有可见苦力怕时逃跑 AI 可启动，通过
+- Brain 冒烟验证受伤但没有 `NEAREST_HOSTILE` 时坐姿保持、逃跑 AI 不启动；出现可见苦力怕后
+  清除坐下命令且逃跑 AI 可启动，通过
   `MAID_BRAIN_PANIC_MEMORY_PASS`，见 `_work/brain-smoke/run-brain-panic-hostile-memory.log`。
   Et Futurum 共乘分支的新增运行时断言尚未通过验证：开发实例启动该可选 jar 时因
   `Block.field_149769_e` 缺失而在 Et Futurum 预初始化失败。

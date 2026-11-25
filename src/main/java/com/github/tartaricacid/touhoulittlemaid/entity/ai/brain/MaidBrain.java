@@ -20,6 +20,7 @@ import net.minecraftforge.common.MinecraftForge;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidBrainSetupEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.task.IMaidTask;
 import com.github.tartaricacid.touhoulittlemaid.compat.etfuturum.EtFuturumBoatCompat;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidPanic;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.sensor.MaidPickupEntitiesSensor;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityBroom;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityBroomSeat;
@@ -138,11 +139,11 @@ public final class MaidBrain {
         MaidActivity scheduled = scheduledActivity();
         updateHomeScheduleWalk(scheduled);
         MaidActivity next = computeActivity(panicEnabled, scheduled);
+        if (next == MaidActivity.PANIC && EntityAIMaidPanic.hasFleeTarget(this.maid)) {
+            leaveMountOrSitForDanger();
+        }
         if (next != this.activity) {
             MaidActivity previous = this.activity;
-            if (next == MaidActivity.PANIC) {
-                leaveMountOrSitForDanger();
-            }
             if (next == MaidActivity.PANIC || next != next.unmountedVariant()) {
                 this.maid.getNavigator()
                     .clearPathEntity();

@@ -29,6 +29,14 @@ public class EntityAIMaidPanic extends EntityAIBase {
     private EntityCreeper threat;
     private int repathCooldown;
 
+    public static boolean hasFleeTarget(EntityMaid maid) {
+        EntityCreeper threat = maid.getBrain()
+            .getNearestHostile();
+        return threat != null && threat.isEntityAlive()
+            && threat.worldObj == maid.worldObj
+            && maid.getDistanceSqToEntity(threat) < (double) fleeRadius(maid) * fleeRadius(maid);
+    }
+
     public EntityAIMaidPanic(EntityMaid maid) {
         this.maid = maid;
         setMutexBits(3);
@@ -50,7 +58,7 @@ public class EntityAIMaidPanic extends EntityAIBase {
             && this.threat.worldObj == this.maid.worldObj
             && this.threat == this.maid.getBrain()
                 .getNearestHostile()
-            && this.maid.getDistanceSqToEntity(this.threat) < (double) fleeRadius() * fleeRadius();
+            && this.maid.getDistanceSqToEntity(this.threat) < (double) fleeRadius(this.maid) * fleeRadius(this.maid);
     }
 
     private boolean canFlee() {
@@ -75,7 +83,7 @@ public class EntityAIMaidPanic extends EntityAIBase {
         this.repathCooldown = REPATH_INTERVAL;
         Vec3 awayTarget = RandomPositionGenerator.findRandomTargetBlockAwayFrom(
             this.maid,
-            fleeRadius(),
+            fleeRadius(this.maid),
             FLEE_VERTICAL_RANGE,
             Vec3.createVectorHelper(this.threat.posX, this.threat.posY, this.threat.posZ));
         if (awayTarget == null) {
@@ -95,15 +103,15 @@ public class EntityAIMaidPanic extends EntityAIBase {
     }
 
     private EntityCreeper findThreat() {
-        EntityCreeper creeper = this.maid.getBrain()
-            .getNearestHostile();
-        if (creeper == null || this.maid.getDistanceSqToEntity(creeper) >= (double) fleeRadius() * fleeRadius()) {
+        if (!hasFleeTarget(this.maid)) {
             return null;
         }
+        EntityCreeper creeper = this.maid.getBrain()
+            .getNearestHostile();
         return creeper;
     }
 
-    private int fleeRadius() {
-        return this.maid.hasHome() ? (int) this.maid.func_110174_bM() : GeneralConfig.maidNonHomeRange;
+    private static int fleeRadius(EntityMaid maid) {
+        return maid.hasHome() ? (int) maid.func_110174_bM() : GeneralConfig.maidNonHomeRange;
     }
 }
