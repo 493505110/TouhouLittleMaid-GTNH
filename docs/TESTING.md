@@ -353,6 +353,10 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
 - 验证降级掉落和 Forge 取消掉落后的物品保留。验证绀珠之药第六次破损、虚空伤害、
   墓碑收纳和胶片剔除饰品数据。
 
+- 装备回调冒烟覆盖普通点击、替换、Shift 装卸、空槽操作与 NBT 恢复，检查每次装备变化仅触发一次，
+  并确认收到非空卸下副本、实际装备堆和按序发布的 Forge 事件。
+  通过标记 `MAID_BAUBLE_EQUIPMENT_HOOKS_PASS`，见 `_work/bauble-smoke/run-equipment-hooks-verified.log`。
+
 本地冒烟脚本和日志见 `_work/bauble-smoke/`。该实例关闭 Angelica，完整 GTNH 验收见第 3 节。
 
 ## 18. 待机模式打雪球

@@ -9,6 +9,12 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 /** PORT: upstream api/bauble/IMaidBauble. */
 public interface IMaidBauble {
 
+    /** Invoked on the server when a player equips this accessory. */
+    default void onPutOn(EntityMaid maid, ItemStack baubleItem) {}
+
+    /** Invoked on the server when a player removes this accessory. */
+    default void onTakeOff(EntityMaid maid, ItemStack baubleItem) {}
+
     /** Invoked for each equipped stack on the server during the maid's living update. */
     default void onTick(EntityMaid maid, ItemStack baubleItem) {}
 
