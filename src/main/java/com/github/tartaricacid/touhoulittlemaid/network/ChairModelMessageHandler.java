@@ -1,5 +1,7 @@
 package com.github.tartaricacid.touhoulittlemaid.network;
 
+import java.util.regex.Pattern;
+
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.util.ChatComponentTranslation;
@@ -17,31 +19,33 @@ import cpw.mods.fml.common.network.simpleimpl.MessageContext;
  */
 public class ChairModelMessageHandler implements IMessageHandler<ChairModelMessage, IMessage> {
 
+    private static final Pattern MODEL_ID = Pattern.compile("[a-z0-9_.-]+(:[a-z0-9_./-]+)?");
+
     @Override
     public IMessage onMessage(ChairModelMessage message, MessageContext ctx) {
         EntityPlayerMP player = ctx.getServerHandler().playerEntity;
-        if (player == null) {
-            return null;
+        if (player != null && MODEL_ID.matcher(message.getModelId())
+            .matches()) {
+            ServerTasks.submit(() -> apply(message, player));
         }
+        return null;
+    }
+
+    private static void apply(ChairModelMessage message, EntityPlayerMP player) {
         Entity entity = player.worldObj.getEntityByID(message.getEntityId());
-        if (!(entity instanceof EntityChair)) {
-            return null;
-        }
-        EntityChair chair = (EntityChair) entity;
-        String owner = chair.getOwner();
-        if (!owner.isEmpty() && !owner.equals(
-            player.getUniqueID()
-                .toString())) {
-            return null;
-        }
-        if (chair.getDistanceSqToEntity(player) > 64.0D) {
-            return null;
+        if (!(entity instanceof EntityChair chair) || !chair.isEntityAlive()
+            || !chair.canConfigure(player)
+            || chair.getDistanceSqToEntity(player) > 64.0D) {
+            return;
         }
         if (!GeneralConfig.chairChangeModel && !player.capabilities.isCreativeMode) {
             player.addChatMessage(new ChatComponentTranslation("message.touhou_little_maid.change_model.disabled"));
-            return null;
+            return;
         }
-        chair.setModelId(message.getModelId());
-        return null;
+        if (message.getSettings() == null) {
+            chair.setModelId(message.getModelId());
+        } else {
+            chair.applyModelData(message.getSettings());
+        }
     }
 }

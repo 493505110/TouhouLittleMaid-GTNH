@@ -831,3 +831,10 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
   背包显示开关、隐身、床上睡姿和 `geckolib:sta` 模型清单均通过隐藏断言。
 - 完整构建通过。`_work/full-pack-smoke/run-backpack-models-production.log` 含
   `TLM_MAID_BACKPACK_PASS`，该目录的 `backpack-*.png` 为渲染截图。
+
+## 53. 坐垫模型切换
+
+- Java 25 精简发布客户端通过 `GuiChair` 点击课桌模型，经真实客户端和集成服网络验证
+  改用 0.75 格座高、关闭跟宠骑乘、恢复重力，原乘客离座，客户端收到新设置。
+- 同场景再发只带模型 ID 的旧格式包，模型切换后保留原设置。完整构建通过，
+  `_work/full-pack-smoke/run-chair-model-switch-retest.log` 含 `TLM_CHAIR_MODEL_SWITCH_PASS`。

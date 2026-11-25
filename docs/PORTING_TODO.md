@@ -857,7 +857,8 @@
         大型招财猫摇动前爪并显示系统时间。缓存骨骼姿势且共享静态几何和贴图。
       - 潜行右击打开 `GuiChair`（每页 8 个模型 + 翻页），点击发送
         `ChairModelMessage`（网络 id 6，SERVER）；服务端校验 owner/距离后
-        更新实体 dataWatcher，客户端立即换模型
+        在服务端 tick 写入模型 ID、座高、跟宠骑乘和重力设置。切到禁骑模型时当前乘客立即离座。
+        旧版只带模型 ID 的包仍沿用原先的切换行为。
       - 创造栏按内置 `maid_chair.json` 填充全部 33 个椅子模型
         （`ItemChair#getSubItems` 从 jar 内 manifest 读取，服务端同样可用）
       - P3：坐垫物品栏预览用 Forge 1.7.10 的 `IItemRenderer` 代替上游

@@ -128,7 +128,7 @@ public class EntityChair extends AbstractEntityFromItem {
         return GeneralConfig.chairCanDestroyedByAnyone || canConfigure(player);
     }
 
-    private boolean canConfigure(EntityPlayer player) {
+    public boolean canConfigure(EntityPlayer player) {
         String owner = getOwner();
         return owner.isEmpty() || owner.equals(
             player.getUniqueID()
@@ -199,6 +199,16 @@ public class EntityChair extends AbstractEntityFromItem {
 
     public String getModelId() {
         return this.dataWatcher.getWatchableObjectString(DATA_MODEL_ID);
+    }
+
+    public void applyModelData(ItemChair.Data data) {
+        setModelId(data.getModelId());
+        setMountedHeight(data.getHeight());
+        setTameableCanRide(data.isCanRide());
+        setNoGravity(data.isNoGravity());
+        if (!isTameableCanRide() && this.riddenByEntity != null) {
+            this.riddenByEntity.mountEntity(null);
+        }
     }
 
     public void setModelId(String modelId) {

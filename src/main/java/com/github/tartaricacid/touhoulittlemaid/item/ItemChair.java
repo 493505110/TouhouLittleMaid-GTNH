@@ -132,10 +132,7 @@ public class ItemChair extends Item {
         if (!world.isRemote) {
             Data data = getData(stack);
             chair.copyNameFrom(stack);
-            chair.setModelId(data.modelId);
-            chair.setMountedHeight(data.height);
-            chair.setTameableCanRide(data.canRide);
-            chair.setNoGravity(data.noGravity);
+            chair.applyModelData(data);
             chair.setOwner(
                 player.getUniqueID()
                     .toString());

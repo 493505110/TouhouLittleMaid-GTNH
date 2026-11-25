@@ -15,6 +15,7 @@ import org.lwjgl.opengl.GL11;
 import com.github.tartaricacid.touhoulittlemaid.client.model.chair.ChairModelLoader;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityChair;
 import com.github.tartaricacid.touhoulittlemaid.gui.ChairContainer;
+import com.github.tartaricacid.touhoulittlemaid.item.ItemChair;
 import com.github.tartaricacid.touhoulittlemaid.network.ChairModelMessage;
 import com.github.tartaricacid.touhoulittlemaid.proxy.CommonProxy;
 
@@ -103,7 +104,13 @@ public class GuiChair extends GuiContainer {
         }
         int index = this.page * PER_PAGE + button.id;
         if (index >= 0 && index < this.modelIds.size()) {
-            CommonProxy.NETWORK.sendToServer(new ChairModelMessage(this.chair.getEntityId(), this.modelIds.get(index)));
+            ChairModelLoader.Info info = ChairModelLoader.getInfo(this.modelIds.get(index));
+            ItemChair.Data settings = new ItemChair.Data(
+                info.getModelId(),
+                info.getMountedHeight(),
+                info.isCanRide(),
+                info.isNoGravity());
+            CommonProxy.NETWORK.sendToServer(new ChairModelMessage(this.chair.getEntityId(), settings));
             this.mc.displayGuiScreen(null);
         }
     }
