@@ -26,6 +26,8 @@ public final class MaidNavigate extends PathNavigate {
 
     private static final int WATER_LOOKAHEAD = 5;
     private static final int SWIM_RETRY_TICKS = 10;
+    private static final double HOLD_DOOR_DISTANCE = 2.0D;
+    private static final double MAID_PATH_MARGIN = 0.35D;
     private final EntityMaid maid;
     private final World world;
     private final Map<PathPoint, Block> opened = new HashMap<>();
@@ -248,7 +250,8 @@ public final class MaidNavigate extends PathNavigate {
             int x = door.xCoord;
             int y = door.yCoord;
             int z = door.zCoord;
-            if (this.world.getBlock(x, y, z) != block || !block.getBlocksMovement(this.world, x, y, z)
+            if (!this.world.blockExists(x, y, z) || this.world.getBlock(x, y, z) != block
+                || !block.getBlocksMovement(this.world, x, y, z)
                 || this.world.isBlockIndirectlyGettingPowered(x, y, z)
                 || (block instanceof BlockDoor && this.world.isBlockIndirectlyGettingPowered(x, y + 1, z))) {
                 iterator.remove();
@@ -257,14 +260,93 @@ public final class MaidNavigate extends PathNavigate {
             if (this.maid.getDistanceSq(x + 0.5D, y, z + 0.5D) <= 2.25D && !noPath()) {
                 continue;
             }
-            AxisAlignedBB area = AxisAlignedBB.getBoundingBox(x, y, z, x + 1, y + 2, z + 1)
-                .expand(0.15D, 0, 0.15D);
-            if (this.world.getEntitiesWithinAABB(EntityLivingBase.class, area)
-                .isEmpty()) {
+            if (!shouldHoldDoorOpen(door, block instanceof BlockDoor)) {
                 setOpen(door, block, false);
                 iterator.remove();
             }
         }
+    }
+
+    private boolean shouldHoldDoorOpen(PathPoint door, boolean twoBlocksTall) {
+        int x = door.xCoord;
+        int y = door.yCoord;
+        int z = door.zCoord;
+        AxisAlignedBB doorway = AxisAlignedBB.getBoundingBox(x, y, z, x + 1, y + 2, z + 1);
+        AxisAlignedBB occupancy = doorway.expand(0.15D, 0, 0.15D);
+        AxisAlignedBB nearby = doorway.expand(HOLD_DOOR_DISTANCE, HOLD_DOOR_DISTANCE, HOLD_DOOR_DISTANCE);
+        for (EntityLivingBase entity : this.world.getEntitiesWithinAABB(EntityLivingBase.class, nearby)) {
+            if (occupancy.intersectsWith(entity.boundingBox)) {
+                return true;
+            }
+            if (entity instanceof EntityMaid other && other != this.maid
+                && other.isEntityAlive()
+                && other.getDistanceSq(x + 0.5D, y + 0.5D, z + 0.5D) < HOLD_DOOR_DISTANCE * HOLD_DOOR_DISTANCE
+                && isPassingThrough(other, door, twoBlocksTall, doorway)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isPassingThrough(EntityMaid other, PathPoint door, boolean twoBlocksTall,
+        AxisAlignedBB doorway) {
+        PathEntity path = other.getNavigator()
+            .getPath();
+        if (path == null || path.isFinished()) {
+            return false;
+        }
+        int index = path.getCurrentPathIndex();
+        if (isDoorNode(door, path.getPathPointFromIndex(index), twoBlocksTall)
+            || index > 0 && isDoorNode(door, path.getPathPointFromIndex(index - 1), twoBlocksTall)) {
+            return true;
+        }
+        // The 1.7.10 navigator may skip door nodes on the route computed while it was open.
+        double startX = other.posX;
+        double startZ = other.posZ;
+        for (int i = index; i < path.getCurrentPathLength(); i++) {
+            Vec3 next = path.getVectorFromIndex(other, i);
+            if (segmentIntersectsDoorway(startX, startZ, next.xCoord, next.zCoord, doorway)) {
+                return true;
+            }
+            startX = next.xCoord;
+            startZ = next.zCoord;
+        }
+        return false;
+    }
+
+    private static boolean segmentIntersectsDoorway(double startX, double startZ, double endX, double endZ,
+        AxisAlignedBB doorway) {
+        double minX = doorway.minX - MAID_PATH_MARGIN;
+        double maxX = doorway.maxX + MAID_PATH_MARGIN;
+        double minZ = doorway.minZ - MAID_PATH_MARGIN;
+        double maxZ = doorway.maxZ + MAID_PATH_MARGIN;
+        double low = 0.0D;
+        double high = 1.0D;
+        double dx = endX - startX;
+        if (Math.abs(dx) < 1.0E-7D) {
+            if (startX < minX || startX > maxX) {
+                return false;
+            }
+        } else {
+            double first = (minX - startX) / dx;
+            double second = (maxX - startX) / dx;
+            low = Math.max(low, Math.min(first, second));
+            high = Math.min(high, Math.max(first, second));
+        }
+        double dz = endZ - startZ;
+        if (Math.abs(dz) < 1.0E-7D) {
+            return low <= high && startZ >= minZ && startZ <= maxZ;
+        }
+        double first = (minZ - startZ) / dz;
+        double second = (maxZ - startZ) / dz;
+        low = Math.max(low, Math.min(first, second));
+        high = Math.min(high, Math.max(first, second));
+        return low <= high;
+    }
+
+    private static boolean isDoorNode(PathPoint door, PathPoint node, boolean twoBlocksTall) {
+        return node.xCoord == door.xCoord && node.zCoord == door.zCoord
+            && (node.yCoord == door.yCoord || twoBlocksTall && node.yCoord == door.yCoord + 1);
     }
 
     private void setOpen(PathPoint point, Block block, boolean open) {

@@ -946,3 +946,11 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
   自动重试。远离家园仍可传送回安全落脚点，关闭 home 会清除剩余请求。
 - JDK 25 完整构建通过。`_work/brain-smoke/run-home-schedule-walk-enclosed.log` 含
   `TLM_HOME_SCHEDULE_PASS`。
+
+## 65. 女仆同伴通过木门和栅栏门
+
+- Java 25 精简开发客户端集成服验证领路女仆开启木门及栅栏门后，附近同伴的有效路径即使
+  直接以门后方块为航点，也能使门保持开启。领路女仆先通过后，等同伴越过门口才关闭。
+- 朝远离方向行走的同伴不会阻止关门，取消通行路径后下一 tick 关闭门；红石供电门保持开启。
+  `_work/brain-smoke/run-maid-door-hold-finished.log` 含 `TLM_MAID_DOOR_PASS`。
+- JDK 25 完整构建通过。
