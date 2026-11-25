@@ -57,6 +57,7 @@ import com.github.tartaricacid.touhoulittlemaid.api.event.MaidPlaySoundEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidTamedEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.task.IAttackTask;
 import com.github.tartaricacid.touhoulittlemaid.api.task.IMaidTask;
+import com.github.tartaricacid.touhoulittlemaid.api.task.IRangedAttackTask;
 import com.github.tartaricacid.touhoulittlemaid.capability.MaidNumCapability;
 import com.github.tartaricacid.touhoulittlemaid.client.animation.MaidAnimatable;
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
@@ -1449,6 +1450,17 @@ public class EntityMaid extends EntityTameable {
             && target.worldObj == worldObj
             && (getTask() instanceof IAttackTask attackTask ? attackTask.canAttack(this, target)
                 : getAttackList().canAttack(this, target));
+    }
+
+    public boolean canSee(EntityLivingBase target) {
+        return getTask() instanceof IRangedAttackTask rangedTask ? rangedTask.canSee(this, target)
+            : getEntitySenses().canSee(target);
+    }
+
+    public void performRangedAttack(EntityLivingBase target, float distanceFactor) {
+        if (!worldObj.isRemote && getTask() instanceof IRangedAttackTask rangedTask) {
+            rangedTask.performRangedAttack(this, target, distanceFactor);
+        }
     }
 
     private double getMeleeAttackDamage() {

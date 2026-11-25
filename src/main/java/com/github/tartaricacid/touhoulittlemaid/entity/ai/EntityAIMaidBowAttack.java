@@ -1,18 +1,12 @@
 package com.github.tartaricacid.touhoulittlemaid.entity.ai;
 
-import java.util.List;
-
-import net.minecraft.enchantment.Enchantment;
-import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.ai.EntityAIBase;
-import net.minecraft.entity.projectile.EntityArrow;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemBow;
 import net.minecraft.item.ItemStack;
 
-import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
-import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidBrain;
+import com.github.tartaricacid.touhoulittlemaid.api.task.IRangedAttackTask;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 
@@ -49,8 +43,10 @@ public class EntityAIMaidBowAttack extends EntityAIBase {
     }
 
     private boolean valid(EntityLivingBase candidate) {
+        float range = maid.getTask()
+            .searchRadius(maid);
         return maid.canAttackTarget(candidate) && maid.isWithinHome(candidate)
-            && maid.getDistanceSqToEntity(candidate) <= GeneralConfig.bowRange * GeneralConfig.bowRange;
+            && maid.getDistanceSqToEntity(candidate) <= range * range;
     }
 
     @Override
@@ -58,20 +54,8 @@ public class EntityAIMaidBowAttack extends EntityAIBase {
         if (!maid.isTamed() || !hasBow(maid) || findArrowSlot(maid) < 0) {
             return false;
         }
-        List<EntityLivingBase> mobs = maid.getBrain()
-            .getMemory(MaidBrain.NEARBY_LIVING)
-            .orElse(List.of());
-        target = null;
-        double distance = GeneralConfig.bowRange * GeneralConfig.bowRange;
-        for (EntityLivingBase candidate : mobs) {
-            double nextDistance = maid.getDistanceSqToEntity(candidate);
-            if (valid(candidate) && nextDistance < distance
-                && maid.getEntitySenses()
-                    .canSee(candidate)) {
-                target = candidate;
-                distance = nextDistance;
-            }
-        }
+        target = IRangedAttackTask.findFirstValidAttackTarget(maid)
+            .orElse(null);
         if (target != null) {
             maid.setAttackTarget(target);
         }
@@ -87,8 +71,7 @@ public class EntityAIMaidBowAttack extends EntityAIBase {
     public void updateTask() {
         maid.getLookHelper()
             .setLookPositionWithEntity(target, 30.0F, maid.getVerticalFaceSpeed());
-        if (!maid.getEntitySenses()
-            .canSee(target)) {
+        if (!maid.canSee(target)) {
             charge = 0;
             if (maid.ridingEntity == null) {
                 maid.getNavigator()
@@ -102,36 +85,7 @@ public class EntityAIMaidBowAttack extends EntityAIBase {
             return;
         }
         charge = 0;
-        ItemStack bow = maid.getHeldItem();
-        int slot = findArrowSlot(maid);
-        EntityArrow arrow = new EntityArrow(maid.worldObj, maid, target, 1.6F, 4.0F);
-        int power = EnchantmentHelper.getEnchantmentLevel(Enchantment.power.effectId, bow);
-        if (power > 0) {
-            arrow.setDamage(arrow.getDamage() + power * 0.5D + 0.5D);
-        }
-        arrow.setKnockbackStrength(EnchantmentHelper.getEnchantmentLevel(Enchantment.punch.effectId, bow));
-        if (EnchantmentHelper.getEnchantmentLevel(Enchantment.flame.effectId, bow) > 0) {
-            arrow.setFire(100);
-        }
-        boolean infinite = EnchantmentHelper.getEnchantmentLevel(Enchantment.infinity.effectId, bow) > 0;
-        arrow.canBePickedUp = infinite ? 2 : 1;
-        if (maid.worldObj.spawnEntityInWorld(arrow)) {
-            if (!infinite) {
-                maid.getMaidInventory()
-                    .decrStackSize(slot, 1);
-            }
-            bow.damageItem(1, maid);
-            if (bow.stackSize <= 0) {
-                maid.getMaidInventory()
-                    .setInventorySlotContents(MaidInventory.MAIN_HAND, null);
-            }
-            maid.playSound(
-                "random.bow",
-                1.0F,
-                1.0F / (maid.getRNG()
-                    .nextFloat() * 0.4F + 0.8F));
-            maid.swingItem();
-        }
+        maid.performRangedAttack(target, 1.0F);
     }
 
     @Override
