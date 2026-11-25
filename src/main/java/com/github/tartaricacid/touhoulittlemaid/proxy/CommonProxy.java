@@ -184,6 +184,14 @@ public class CommonProxy {
             false);
         EntityRegistry
             .registerModEntity(EntityMaidSnowball.class, "maid_snowball", 12, TouhouLittleMaid.INSTANCE, 64, 1, true);
+        EntityRegistry.registerModEntity(
+            com.github.tartaricacid.touhoulittlemaid.entity.item.EntityExtinguishingAgent.class,
+            "extinguishing_agent",
+            13,
+            TouhouLittleMaid.INSTANCE,
+            32,
+            5,
+            false);
     }
 
     public void init(FMLInitializationEvent event) {}

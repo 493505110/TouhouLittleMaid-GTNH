@@ -176,6 +176,9 @@ public class ClientProxy extends CommonProxy {
         RenderingRegistry.registerEntityRenderingHandler(EntityMaid.class, new RenderMaid());
         RenderingRegistry.registerEntityRenderingHandler(EntitySit.class, new RenderEntitySit());
         RenderingRegistry.registerEntityRenderingHandler(EntityChair.class, new RenderEntityChair());
+        RenderingRegistry.registerEntityRenderingHandler(
+            com.github.tartaricacid.touhoulittlemaid.entity.item.EntityExtinguishingAgent.class,
+            new RenderEntitySit());
         RenderingRegistry.registerEntityRenderingHandler(EntityBroom.class, new RenderEntityBroom());
         RenderingRegistry.registerEntityRenderingHandler(EntityBroomSeat.class, new RenderEntitySit());
         RenderingRegistry.registerEntityRenderingHandler(EntityBox.class, new RenderEntityBox());
