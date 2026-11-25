@@ -136,6 +136,11 @@ public class EntityMaid extends EntityTameable {
         2.0D,
         0.0D,
         Integer.MAX_VALUE).setShouldWatch(true);
+    public static final IAttribute MAID_USE_ITEM_SPEED = new RangedAttribute(
+        "attribute." + TouhouLittleMaid.MOD_ID + ".maid_use_item_speed",
+        1.0D,
+        Integer.MIN_VALUE,
+        Integer.MAX_VALUE).setShouldWatch(true);
     /** EntityTameable uses 16 (flags) and 17 (owner uuid). */
     private static final int DATA_TASK_ID = 18;
     private static final int DATA_FLAGS = 19;
@@ -148,8 +153,10 @@ public class EntityMaid extends EntityTameable {
     private static final int DATA_BACKPACK = 26;
     private static final int DATA_BACKPACK_FLUID = 27;
     private static final int DATA_BACKPACK_FLUID_AMOUNT = 28;
-    /** Remaining use ticks in the high bits; low two bits are hand + 1 (zero means idle). */
+    /** Remaining use ticks in bits 2–30; hand + 1 in bits 0–1; a new-use marker in bit 31. */
     private static final int DATA_ITEM_USE = 29;
+    private static final int NEW_ITEM_USE = Integer.MIN_VALUE;
+    private static final int MAX_ITEM_USE_DURATION = Integer.MAX_VALUE >>> 2;
     private static final int DATA_CHAT_BUBBLE = 30;
     private static final int DATA_BACK_ITEM = 31;
     private static final int BUBBLE_CHECK_INTERVAL = 1200;
@@ -165,10 +172,13 @@ public class EntityMaid extends EntityTameable {
     private byte gameStatue;
     private ItemStack itemInUse;
     private IMaidMeal mealInUse;
+    private int itemUseStartDuration;
+    private int itemUseSequence;
+    private boolean chargingItem;
     private int workMealHeartDelay;
     private int healMealParticleDelay;
-    private int ticksUsingItem;
-    private int previousItemUseState;
+    private int clientTicksUsingItem;
+    private int clientItemUseMarker;
     private int gomokuWinCount;
     public static final String FURNACE_BACKPACK_NBT = "MaidBackpackFurnace";
     public static final String TANK_BACKPACK_NBT = "MaidBackpackTank";
@@ -1331,7 +1341,11 @@ public class EntityMaid extends EntityTameable {
     }
 
     public int getTicksUsingItem() {
-        return this.ticksUsingItem;
+        if (this.worldObj.isRemote) {
+            return this.clientTicksUsingItem;
+        }
+        int state = this.dataWatcher.getWatchableObjectInt(DATA_ITEM_USE);
+        return (state & 3) == 0 ? 0 : this.itemUseStartDuration - remainingUseTicks(state);
     }
 
     /** PORT: upstream startUsingItem. Player-only onEaten hooks cannot be called on a maid. */
@@ -1381,8 +1395,17 @@ public class EntityMaid extends EntityTameable {
         }
     }
 
-    /** Starts a synchronized use action with enough ticks for the caller to finish charging. */
+    /** Starts a synchronized item use action with at least the given duration. */
     public boolean startUsingItem(int hand, int minimumDuration) {
+        return startItemUse(hand, minimumDuration, false);
+    }
+
+    /** Starts a ranged charge that waits for its goal to release the item. */
+    public boolean startChargingItem(int hand, int minimumDuration) {
+        return startItemUse(hand, minimumDuration, true);
+    }
+
+    private boolean startItemUse(int hand, int minimumDuration, boolean charge) {
         ItemStack stack = getItemInHand(hand);
         if (this.worldObj.isRemote || isUsingItem() || stack == null || stack.stackSize <= 0) {
             return false;
@@ -1390,9 +1413,11 @@ public class EntityMaid extends EntityTameable {
         int duration = Math.max(stack.getMaxItemUseDuration(), minimumDuration);
         if (duration > 0) {
             this.itemInUse = stack;
-            this.ticksUsingItem = 0;
+            this.itemUseStartDuration = Math.min(duration, MAX_ITEM_USE_DURATION);
+            this.chargingItem = charge;
+            this.itemUseSequence ^= NEW_ITEM_USE;
             this.dataWatcher
-                .updateObject(DATA_ITEM_USE, (Math.min(duration, Integer.MAX_VALUE >>> 2) << 2) | (hand + 1));
+                .updateObject(DATA_ITEM_USE, (this.itemUseStartDuration << 2) | this.itemUseSequence | (hand + 1));
             return true;
         }
         return false;
@@ -1404,34 +1429,36 @@ public class EntityMaid extends EntityTameable {
         }
         this.itemInUse = null;
         this.mealInUse = null;
-        this.ticksUsingItem = 0;
-        this.previousItemUseState = 0;
+        this.itemUseStartDuration = 0;
+        this.chargingItem = false;
+        this.clientTicksUsingItem = 0;
+        this.clientItemUseMarker = 0;
     }
 
     private void tickUsingItem() {
-        if (!isUsingItem()) {
-            this.ticksUsingItem = 0;
-            this.previousItemUseState = 0;
-            return;
-        }
         int state = this.dataWatcher.getWatchableObjectInt(DATA_ITEM_USE);
-        if ((state & 3) != (this.previousItemUseState & 3) || (state >>> 2) > (this.previousItemUseState >>> 2)) {
-            this.ticksUsingItem = 0;
-        }
-        this.previousItemUseState = state;
-        this.ticksUsingItem++;
         if (this.worldObj.isRemote) {
+            int marker = state & (NEW_ITEM_USE | 3);
+            this.clientTicksUsingItem = marker == 0 ? 0
+                : marker == this.clientItemUseMarker ? this.clientTicksUsingItem + 1 : 1;
+            this.clientItemUseMarker = marker;
             return;
         }
-        int hand = getUsedItemHand();
+        int hand = (state & 3) - 1;
+        if (hand < 0) {
+            return;
+        }
         ItemStack stack = getItemInHand(hand);
         if (!isEntityAlive() || isSleeping() || stack == null || stack != this.itemInUse || stack.stackSize <= 0) {
             stopUsingItem();
             return;
         }
-        int remaining = (this.dataWatcher.getWatchableObjectInt(DATA_ITEM_USE) >>> 2) - 1;
-        if (remaining > 0) {
-            this.dataWatcher.updateObject(DATA_ITEM_USE, (remaining << 2) | (hand + 1));
+        // PORT: upstream updateUsingItem consumes the integer attribute value each server tick.
+        int speed = (int) getEntityAttribute(MAID_USE_ITEM_SPEED).getAttributeValue();
+        long remaining = (long) remainingUseTicks(state) - speed;
+        if (remaining > 0 || this.chargingItem) {
+            int bounded = (int) Math.clamp(remaining, 1L, MAX_ITEM_USE_DURATION);
+            this.dataWatcher.updateObject(DATA_ITEM_USE, (bounded << 2) | (state & (NEW_ITEM_USE | 3)));
         } else {
             IMaidMeal meal = this.mealInUse;
             stopUsingItem();
@@ -1445,6 +1472,10 @@ public class EntityMaid extends EntityTameable {
                 finishPotion(hand, potion);
             }
         }
+    }
+
+    private static int remainingUseTicks(int state) {
+        return (state >>> 2) & MAX_ITEM_USE_DURATION;
     }
 
     private void finishFood(int hand, ItemFood food) {
@@ -2271,6 +2302,7 @@ public class EntityMaid extends EntityTameable {
         // before touching it or getEntityAttribute returns null.
         getAttributeMap().registerAttribute(SharedMonsterAttributes.attackDamage);
         getAttributeMap().registerAttribute(MAID_SHOOT_COOLDOWN);
+        getAttributeMap().registerAttribute(MAID_USE_ITEM_SPEED);
         getEntityAttribute(SharedMonsterAttributes.attackDamage).setBaseValue(2.0D);
     }
 

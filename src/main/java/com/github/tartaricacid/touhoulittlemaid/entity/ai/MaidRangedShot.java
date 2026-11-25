@@ -38,7 +38,7 @@ final class MaidRangedShot {
                 cooldown = (int) maid.getEntityAttribute(EntityMaid.MAID_SHOOT_COOLDOWN)
                     .getAttributeValue();
             }
-        } else if (cooldown == 0 && maid.startUsingItem(hand, CHARGE_TICKS + 1)) {
+        } else if (cooldown == 0 && maid.startChargingItem(hand, CHARGE_TICKS + 1)) {
             chargingWeapon = held;
         }
     }

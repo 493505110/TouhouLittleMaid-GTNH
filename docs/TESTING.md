@@ -777,3 +777,15 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
 - Brain 综合复跑固定区块救援探针的随机种子，覆盖饰品进食回调、外部补给、区块救援、
   放置和食用蛋糕，并执行到最后的近战断言。日志
   `_work/brain-smoke/run-custom-meals-brain-final.log`。
+
+## 48. 物品使用速度属性
+
+- Java 25 精简集成服验证每刻推进量按整数截断。2.9 倍率在 16 刻吃完一份面包，
+  0 倍率暂停药水，恢复到 5 后应用水肺并归还空瓶。属性可随 NBT 往返。
+- 极高倍率下，弓和副手御币都保留蓄力，直到各自的目标 AI 正常发射。
+  客户端验证负倍率期间的动作计数，以及同一刻停用后用同一只手开始的新动作。
+  完整构建通过，日志 `_work/brain-smoke/run-item-use-speed-verified.log` 含
+  `MAID_ITEM_USE_SERVER_PASS` 和 `MAID_ITEM_USE_SPEED_PASS`。
+- Brain 综合复跑验证默认弓箭蓄力与冷却、工作餐、水肺、区块救援和近战。
+  首次运行的弹幕截图探针在有效截图前失效，延长测试探针的存续后全部通过。
+  日志 `_work/brain-smoke/run-item-use-speed-brain-final.log`。
