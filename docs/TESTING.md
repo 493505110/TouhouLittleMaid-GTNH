@@ -514,6 +514,9 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
 - 远程横移冒烟检查弓手对近目标后撤、对远目标前移，同时产生横向位移；
   跟随女仆超过主人距离时不横移，弓和御币能继续攻击家园外射程内可见目标。
   通过标记 `MAID_RANGED_STRAFE_PASS`，日志位于 `_work/brain-smoke/run-ranged-strafe.log`。
+- 御币弹道冒烟检查单发、八发和三十二发的初速与伤害，覆盖 40 格、半蓄力和急速 I，
+  并确认弹幕在第 201 tick 消失。通过标记 `MAID_DANMAKU_BALLISTICS_PASS`，
+  日志位于 `_work/brain-smoke/run-danmaku-ballistics-verified.log`。
 - 运行命令为 `gradlew.bat -I _work/brain-smoke/init.gradle runClient --offline`，
   日志位于 `_work/brain-smoke/run-verified-2.log`。骑乘与工作时段零食柜的复测日志位于
   `_work/brain-smoke/run-ride-cake.log`。

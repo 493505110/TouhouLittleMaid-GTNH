@@ -3,10 +3,12 @@ package com.github.tartaricacid.touhoulittlemaid.task;
 import java.util.List;
 
 import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.ai.EntityAIBase;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.ChunkCoordinates;
+import net.minecraft.util.MathHelper;
 
 import com.github.tartaricacid.touhoulittlemaid.api.task.IRangedAttackTask;
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
@@ -18,6 +20,7 @@ import com.github.tartaricacid.touhoulittlemaid.item.ItemGohei;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 import com.github.tartaricacid.touhoulittlemaid.item.enchantment.ModEnchantments;
 
+// PORT: upstream entity/task/TaskDanmakuAttack — launch through the 1.7.10 EntityThrowable implementation.
 public class TaskDanmakuAttack implements IRangedAttackTask {
 
     @Override
@@ -53,10 +56,17 @@ public class TaskDanmakuAttack implements IRangedAttackTask {
         }
         ItemStack gohei = maid.getItemInHand(hand);
         int speedy = ModEnchantments.level(gohei, ModEnchantments.SPEEDY);
+        float distance = maid.getDistanceToEntity(target);
+        float speed = 0.3F * (distanceFactor + 1.0F) * (speedy + 1)
+            + MathHelper.clamp_float(distance / 40.0F - 0.4F, 0.0F, 2.4F);
+        float inaccuracy = (1.0F - MathHelper.clamp_float(distance / 100.0F, 0.0F, 0.8F)) / 5.0F;
+        float attackDamage = (float) maid.getEntityAttribute(SharedMonsterAttributes.attackDamage)
+            .getBaseValue();
         long enemies = countNearbyTargets(maid, target);
         int count = enemies > 5 ? 32 : enemies > 1 ? 8 : 1;
         double spread = enemies > 5 ? 2.0D * Math.PI / 3.0D : Math.PI / 3.0D;
-        if (!EntityDanmaku.fire(maid, target, count, spread, 0.85F * (speedy + 1), 3.0F, gohei)) {
+        float damage = attackDamage * (distanceFactor + (enemies > 5 ? 1.5F : enemies > 1 ? 1.2F : 1.0F));
+        if (!EntityDanmaku.fire(maid, target, count, spread, speed, damage, inaccuracy, gohei)) {
             return;
         }
         gohei.damageItem(1, maid);
@@ -65,7 +75,7 @@ public class TaskDanmakuAttack implements IRangedAttackTask {
                 .setInventorySlotContents(hand, null);
         }
         maid.swingHand(hand);
-        maid.worldObj.playSoundAtEntity(maid, "random.bow", 0.6F, 1.25F);
+        maid.worldObj.playSoundAtEntity(maid, "random.bow", 1.0F, 0.8F);
     }
 
     private long countNearbyTargets(EntityMaid maid, EntityLivingBase target) {

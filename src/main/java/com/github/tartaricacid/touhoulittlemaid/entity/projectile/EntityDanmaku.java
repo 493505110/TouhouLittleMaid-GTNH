@@ -14,6 +14,8 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 // PORT: upstream entity/projectile/DanmakuShoot — vanilla swept entity/block collision.
 public class EntityDanmaku extends EntityThrowable {
 
+    private static final int MAX_TICKS_EXISTED = 200;
+
     private float damage = 2.0F;
     private int age;
     private int impeding;
@@ -30,6 +32,11 @@ public class EntityDanmaku extends EntityThrowable {
 
     public static boolean fire(EntityLivingBase shooter, EntityLivingBase target, int count, double spread, float speed,
         float damage, ItemStack weapon) {
+        return fire(shooter, target, count, spread, speed, damage, 0.1F, weapon);
+    }
+
+    public static boolean fire(EntityLivingBase shooter, EntityLivingBase target, int count, double spread, float speed,
+        float damage, float inaccuracy, ItemStack weapon) {
         double dx = target.posX - shooter.posX;
         double dz = target.posZ - shooter.posZ;
         double dy = target.posY + target.height * 0.55D - (shooter.posY + shooter.getEyeHeight() - 0.1D);
@@ -42,7 +49,7 @@ public class EntityDanmaku extends EntityThrowable {
                 dy,
                 dx * Math.sin(angle) + dz * Math.cos(angle),
                 speed,
-                0.1F);
+                inaccuracy);
             fired |= shooter.worldObj.spawnEntityInWorld(shot);
         }
         return fired;
@@ -68,7 +75,7 @@ public class EntityDanmaku extends EntityThrowable {
     @Override
     public void onUpdate() {
         super.onUpdate();
-        if (++age >= 60 && !worldObj.isRemote) {
+        if (++age > MAX_TICKS_EXISTED && !worldObj.isRemote) {
             setDead();
         }
     }
