@@ -61,6 +61,7 @@ import com.github.tartaricacid.touhoulittlemaid.api.event.MaidTamedEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.task.IAttackTask;
 import com.github.tartaricacid.touhoulittlemaid.api.task.IMaidTask;
 import com.github.tartaricacid.touhoulittlemaid.api.task.IRangedAttackTask;
+import com.github.tartaricacid.touhoulittlemaid.api.task.meal.MaidMealType;
 import com.github.tartaricacid.touhoulittlemaid.capability.MaidNumCapability;
 import com.github.tartaricacid.touhoulittlemaid.client.animation.MaidAnimatable;
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
@@ -1313,14 +1314,27 @@ public class EntityMaid extends EntityTameable {
     }
 
     public void startWorkMeal(int hand) {
+        startMeal(hand, MaidMealType.WORK_MEAL);
+    }
+
+    public void startMeal(int hand, MaidMealType mealType) {
         ItemStack meal = getItemInHand(hand);
-        if (startUsingItem(hand, 0) && meal != null && meal.getItem() instanceof ItemFood food) {
-            float total = mealNutrition(meal, food);
-            int points = getRNG().nextInt(100) < total ? 0 : 1;
-            applyTimedFavorability("WorkMeal", points, WORK_MEAL_COOLDOWN);
-            if (points > 0) {
-                this.workMealHeartDelay = meal.getMaxItemUseDuration();
-            }
+        if (worldObj.isRemote || isUsingItem()
+            || meal == null
+            || meal.stackSize <= 0
+            || !(meal.getItem() instanceof ItemFood food)
+            || meal.getMaxItemUseDuration() <= 0) {
+            return;
+        }
+        MaidBaubleHelper.onMaidEat(this, meal, mealType);
+        if (getItemInHand(hand) != meal || !startUsingItem(hand, 0) || mealType != MaidMealType.WORK_MEAL) {
+            return;
+        }
+        float total = mealNutrition(meal, food);
+        int points = getRNG().nextInt(100) < total ? 0 : 1;
+        applyTimedFavorability("WorkMeal", points, WORK_MEAL_COOLDOWN);
+        if (points > 0) {
+            this.workMealHeartDelay = meal.getMaxItemUseDuration();
         }
     }
 

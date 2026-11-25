@@ -15,6 +15,7 @@ import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
 
+import com.github.tartaricacid.touhoulittlemaid.api.task.meal.MaidMealType;
 import com.github.tartaricacid.touhoulittlemaid.block.BlockJoy;
 import com.github.tartaricacid.touhoulittlemaid.block.BlockMaidBed;
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
@@ -25,6 +26,7 @@ import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityJoy;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityMaidBed;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityPicnicMat;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntitySnackCabinet;
+import com.github.tartaricacid.touhoulittlemaid.util.MaidBaubleHelper;
 
 // PORT: upstream MaidBedTask / MaidHomeMealTask — look for nearby loaded tile entities.
 public class EntityAIMaidHome extends EntityAIBase {
@@ -307,6 +309,7 @@ public class EntityAIMaidHome extends EntityAIBase {
         }
         ItemStack meal = inventory.decrStackSize(slot, 1);
         if (meal != null && meal.getItem() instanceof ItemFood food) {
+            MaidBaubleHelper.onMaidEat(maid, meal, MaidMealType.HOME_MEAL);
             maid.heal(food.func_150905_g(meal));
             maid.recordHomeMeal();
             if (inventory instanceof TileEntityPicnicMat) {

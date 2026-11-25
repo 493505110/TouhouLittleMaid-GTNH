@@ -52,7 +52,7 @@ public final class EntityAIMaidBreath extends EntityAIBase {
             .clearPathEntity();
         recheckTicks = 0;
         if (potionSlot >= 0) {
-            itemUse.start(potionSlot, false);
+            itemUse.start(potionSlot, null);
         }
     }
 

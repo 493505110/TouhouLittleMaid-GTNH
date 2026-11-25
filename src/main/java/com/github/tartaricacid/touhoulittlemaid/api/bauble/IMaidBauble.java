@@ -7,6 +7,7 @@ import net.minecraft.util.DamageSource;
 import org.apache.commons.lang3.mutable.MutableFloat;
 
 import com.github.tartaricacid.touhoulittlemaid.api.task.IRangedAttackTask;
+import com.github.tartaricacid.touhoulittlemaid.api.task.meal.MaidMealType;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 
 /** PORT: upstream api/bauble/IMaidBauble. */
@@ -36,6 +37,9 @@ public interface IMaidBauble {
 
     /** Invoked on the server for an equipped stack before the active ranged task fires. */
     default void onRangedAttack(EntityMaid maid, ItemStack baubleItem, IRangedAttackTask task) {}
+
+    /** Invoked on the server when the maid starts a meal, before its effects are applied. */
+    default void onMaidEat(EntityMaid maid, ItemStack baubleItem, ItemStack foodItem, MaidMealType mealType) {}
 
     /** Invoked on the server after a favorability level change updates equipment slots and attributes. */
     default void onFavorabilityLevelChange(EntityMaid maid, ItemStack baubleItem, int oldLevel, int newLevel) {}

@@ -2,6 +2,7 @@ package com.github.tartaricacid.touhoulittlemaid.entity.ai;
 
 import net.minecraft.item.ItemStack;
 
+import com.github.tartaricacid.touhoulittlemaid.api.task.meal.MaidMealType;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 
@@ -18,7 +19,7 @@ final class MaidItemUse {
         this.maid = maid;
     }
 
-    void start(int slot, boolean workMeal) {
+    void start(int slot, MaidMealType mealType) {
         MaidInventory inventory = maid.getMaidInventory();
         ItemStack stack = inventory.getStackInSlot(slot);
         if (maid.isUsingItem() || stack == null || stack.stackSize <= 0 || stack.getMaxItemUseDuration() <= 0) {
@@ -33,8 +34,8 @@ final class MaidItemUse {
             inventory.setInventorySlotContents(source, displaced);
             inventory.setInventorySlotContents(hand, borrowed);
         }
-        if (workMeal) {
-            maid.startWorkMeal(hand);
+        if (mealType != null) {
+            maid.startMeal(hand, mealType);
         } else {
             maid.startUsingItem(hand);
         }

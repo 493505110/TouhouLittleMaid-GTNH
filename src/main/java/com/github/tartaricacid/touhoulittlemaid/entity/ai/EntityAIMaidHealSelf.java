@@ -4,6 +4,7 @@ import net.minecraft.entity.ai.EntityAIBase;
 import net.minecraft.item.ItemFood;
 import net.minecraft.item.ItemStack;
 
+import com.github.tartaricacid.touhoulittlemaid.api.task.meal.MaidMealType;
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidActivity;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
@@ -65,7 +66,7 @@ public class EntityAIMaidHealSelf extends EntityAIBase {
     public void startExecuting() {
         this.maid.getNavigator()
             .clearPathEntity();
-        this.itemUse.start(this.foodSlot, this.workMeal);
+        this.itemUse.start(this.foodSlot, this.workMeal ? MaidMealType.WORK_MEAL : MaidMealType.HEAL_MEAL);
     }
 
     @Override

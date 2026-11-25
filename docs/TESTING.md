@@ -718,3 +718,11 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
   `_work/full-pack-smoke/alignment-final-242-headless.stdout.log` 含三个不同的
   `TLM_FULL_PACK_PASS` 标记，缩略图标记重复输出一次。
 - 本轮覆盖本模组整包启动和玩法入口。Opis 的 Swing 工具窗及硬件 OpenGL 性能未测量。
+
+## 42. 饰品进食回调
+
+- Java 25 精简客户端的集成服按顺序验证自愈餐、零食柜家庭餐、完成的工作餐和中断的
+  工作餐各通知一次。水肺药水照常消耗并返还空瓶，未触发进食回调。
+- 专项日志 `_work/brain-smoke/run-bauble-meals-focused.log` 含
+  `MAID_BAUBLE_MEAL_HOOKS_PASS`。首次综合冒烟在游泳脱困的空气值断言处结束，
+  专项运行验证完进食与药水即退出。完整构建通过。

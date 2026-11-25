@@ -15,6 +15,7 @@ import org.apache.commons.lang3.mutable.MutableFloat;
 import com.github.tartaricacid.touhoulittlemaid.api.bauble.BaubleManager;
 import com.github.tartaricacid.touhoulittlemaid.api.bauble.IMaidBauble;
 import com.github.tartaricacid.touhoulittlemaid.api.task.IRangedAttackTask;
+import com.github.tartaricacid.touhoulittlemaid.api.task.meal.MaidMealType;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.inventory.handler.BaubleInventory;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
@@ -36,6 +37,10 @@ public final class MaidBaubleHelper {
 
     public static void onRangedAttack(EntityMaid maid, IRangedAttackTask task) {
         forEachEquipped(maid, (bauble, stack) -> bauble.onRangedAttack(maid, stack, task));
+    }
+
+    public static void onMaidEat(EntityMaid maid, ItemStack meal, MaidMealType mealType) {
+        forEachEquipped(maid, (bauble, stack) -> bauble.onMaidEat(maid, stack, meal, mealType));
     }
 
     public static void onFavorabilityLevelChange(EntityMaid maid, int oldLevel, int newLevel) {
