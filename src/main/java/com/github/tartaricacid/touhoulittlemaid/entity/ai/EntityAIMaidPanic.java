@@ -4,9 +4,11 @@ import java.util.List;
 
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.ai.EntityAIBase;
+import net.minecraft.entity.ai.RandomPositionGenerator;
 import net.minecraft.entity.monster.IMob;
-import net.minecraft.util.MathHelper;
+import net.minecraft.util.Vec3;
 
+import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidActivity;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 
@@ -22,10 +24,10 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
  */
 public class EntityAIMaidPanic extends EntityAIBase {
 
-    private static final double SEARCH_RADIUS = 8.0D;
-    private static final double FLEE_DISTANCE = 8.0D;
+    private static final double HOSTILE_SEARCH_RADIUS = 8.0D;
     private static final int REPATH_INTERVAL = 10;
     private static final double PANIC_SPEED = 1.4D;
+    private static final int FLEE_VERTICAL_RANGE = 7;
 
     private final EntityMaid maid;
     private Entity threat;
@@ -74,20 +76,18 @@ public class EntityAIMaidPanic extends EntityAIBase {
             return;
         }
         this.repathCooldown = REPATH_INTERVAL;
-        double dx = this.maid.posX - this.threat.posX;
-        double dz = this.maid.posZ - this.threat.posZ;
-        double distance = Math.sqrt(dx * dx + dz * dz);
-        if (distance < 0.1D) {
-            double angle = this.maid.getRNG()
-                .nextDouble() * Math.PI * 2;
-            dx = Math.cos(angle);
-            dz = Math.sin(angle);
-            distance = 1;
+        Vec3 awayTarget = RandomPositionGenerator.findRandomTargetBlockAwayFrom(
+            this.maid,
+            fleeRadius(),
+            FLEE_VERTICAL_RANGE,
+            Vec3.createVectorHelper(this.threat.posX, this.threat.posY, this.threat.posZ));
+        if (awayTarget == null) {
+            this.maid.getNavigator()
+                .clearPathEntity();
+            return;
         }
-        double targetX = this.maid.posX + dx / distance * FLEE_DISTANCE;
-        double targetZ = this.maid.posZ + dz / distance * FLEE_DISTANCE;
         this.maid.getNavigator()
-            .tryMoveToXYZ(targetX, MathHelper.floor_double(this.maid.posY), targetZ, PANIC_SPEED);
+            .tryMoveToXYZ(awayTarget.xCoord, awayTarget.yCoord, awayTarget.zCoord, PANIC_SPEED);
     }
 
     @Override
@@ -109,7 +109,7 @@ public class EntityAIMaidPanic extends EntityAIBase {
         }
         List<Entity> entities = this.maid.worldObj.getEntitiesWithinAABBExcludingEntity(
             this.maid,
-            this.maid.boundingBox.expand(SEARCH_RADIUS, 4.0D, SEARCH_RADIUS));
+            this.maid.boundingBox.expand(HOSTILE_SEARCH_RADIUS, 4.0D, HOSTILE_SEARCH_RADIUS));
         Entity nearest = null;
         double nearestSq = Double.MAX_VALUE;
         for (Entity entity : entities) {
@@ -123,5 +123,9 @@ public class EntityAIMaidPanic extends EntityAIBase {
             }
         }
         return nearest;
+    }
+
+    private int fleeRadius() {
+        return this.maid.hasHome() ? (int) this.maid.func_110174_bM() : GeneralConfig.maidNonHomeRange;
     }
 }

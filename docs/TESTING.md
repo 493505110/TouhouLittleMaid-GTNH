@@ -1007,3 +1007,6 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
   `MAID_BRAIN_PANIC_UNSIT_PASS`，见 `_work/brain-smoke/run-brain-panic-unseat.log`。
   Et Futurum 共乘分支的新增运行时断言尚未通过验证：开发实例启动该可选 jar 时因
   `Block.field_149769_e` 缺失而在 Et Futurum 预初始化失败。
+- PANIC 逃跑落点采用随机避开威胁的导航候选；同一 Brain 集成冒烟复验持续验证
+  女仆从可见苦力怕处逃离并进入已有活动/水下回归，日志
+  `_work/brain-smoke/run-brain-panic-random-escape.log` 含日程餐食与水下寻路通过标记。
