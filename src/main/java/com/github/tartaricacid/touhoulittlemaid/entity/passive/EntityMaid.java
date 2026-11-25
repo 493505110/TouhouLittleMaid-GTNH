@@ -84,6 +84,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidSit;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidSnowballFight;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidActivity;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidBrain;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidShield;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.navigation.MaidNavigate;
 import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackFurnace;
 import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackManager;
@@ -148,6 +149,11 @@ public class EntityMaid extends EntityTameable {
         0.5D,
         0.0D,
         Double.MAX_VALUE).setShouldWatch(true);
+    public static final IAttribute MAID_PASSIVE_USE_SHIELD_TICK = new RangedAttribute(
+        "attribute." + TouhouLittleMaid.MOD_ID + ".maid_passive_use_shield_tick",
+        100.0D,
+        0.0D,
+        Integer.MAX_VALUE).setShouldWatch(true);
     private static final double MAX_LOCAL_PICKUP_QUERY_RANGE = 64.0D;
     /** EntityTameable uses 16 (flags) and 17 (owner uuid). */
     private static final int DATA_TASK_ID = 18;
@@ -182,7 +188,8 @@ public class EntityMaid extends EntityTameable {
     private IMaidMeal mealInUse;
     private int itemUseStartDuration;
     private int itemUseSequence;
-    private boolean chargingItem;
+    private boolean continuousItemUse;
+    private final MaidShield shield = new MaidShield(this);
     private int workMealHeartDelay;
     private int healMealParticleDelay;
     private int clientTicksUsingItem;
@@ -1434,7 +1441,12 @@ public class EntityMaid extends EntityTameable {
         return startItemUse(hand, minimumDuration, true);
     }
 
-    private boolean startItemUse(int hand, int minimumDuration, boolean charge) {
+    /** Keeps a held item in use until the behavior lowers it or the stack is removed. */
+    public boolean startHoldingItem(int hand) {
+        return startItemUse(hand, 72_000, true);
+    }
+
+    private boolean startItemUse(int hand, int minimumDuration, boolean continuous) {
         ItemStack stack = getItemInHand(hand);
         if (this.worldObj.isRemote || isUsingItem() || stack == null || stack.stackSize <= 0) {
             return false;
@@ -1443,7 +1455,7 @@ public class EntityMaid extends EntityTameable {
         if (duration > 0) {
             this.itemInUse = stack;
             this.itemUseStartDuration = Math.min(duration, MAX_ITEM_USE_DURATION);
-            this.chargingItem = charge;
+            this.continuousItemUse = continuous;
             this.itemUseSequence ^= NEW_ITEM_USE;
             this.dataWatcher
                 .updateObject(DATA_ITEM_USE, (this.itemUseStartDuration << 2) | this.itemUseSequence | (hand + 1));
@@ -1459,7 +1471,7 @@ public class EntityMaid extends EntityTameable {
         this.itemInUse = null;
         this.mealInUse = null;
         this.itemUseStartDuration = 0;
-        this.chargingItem = false;
+        this.continuousItemUse = false;
         this.clientTicksUsingItem = 0;
         this.clientItemUseMarker = 0;
     }
@@ -1485,7 +1497,7 @@ public class EntityMaid extends EntityTameable {
         // PORT: upstream updateUsingItem consumes the integer attribute value each server tick.
         int speed = (int) getEntityAttribute(MAID_USE_ITEM_SPEED).getAttributeValue();
         long remaining = (long) remainingUseTicks(state) - speed;
-        if (remaining > 0 || this.chargingItem) {
+        if (remaining > 0 || this.continuousItemUse) {
             int bounded = (int) Math.clamp(remaining, 1L, MAX_ITEM_USE_DURATION);
             this.dataWatcher.updateObject(DATA_ITEM_USE, (bounded << 2) | (state & (NEW_ITEM_USE | 3)));
         } else {
@@ -1712,6 +1724,10 @@ public class EntityMaid extends EntityTameable {
     /** PORT: upstream {@code EntityMaid#getBrain()}. */
     public MaidBrain getBrain() {
         return this.brain;
+    }
+
+    public MaidShield getShield() {
+        return this.shield;
     }
 
     /** PORT: upstream {@code EntityMaid#getTask()}, falling back to idle. */
@@ -2100,6 +2116,7 @@ public class EntityMaid extends EntityTameable {
             --this.playerHurtSoundCooldown;
         }
         if (!this.worldObj.isRemote) {
+            this.shield.tick();
             tickMealParticles();
             updateSwimmingPose();
             this.favorabilityCooldowns.tick();
@@ -2333,6 +2350,7 @@ public class EntityMaid extends EntityTameable {
         getAttributeMap().registerAttribute(MAID_SHOOT_COOLDOWN);
         getAttributeMap().registerAttribute(MAID_USE_ITEM_SPEED);
         getAttributeMap().registerAttribute(MAID_PICKUP_RANGE);
+        getAttributeMap().registerAttribute(MAID_PASSIVE_USE_SHIELD_TICK);
         getEntityAttribute(SharedMonsterAttributes.attackDamage).setBaseValue(2.0D);
     }
 

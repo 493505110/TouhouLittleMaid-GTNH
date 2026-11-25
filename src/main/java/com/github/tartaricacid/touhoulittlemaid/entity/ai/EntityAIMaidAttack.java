@@ -58,7 +58,7 @@ public class EntityAIMaidAttack extends EntityAIBase {
     public boolean continueExecuting() {
         return this.target != null && canFight()
             && isValidTarget(this.target)
-            && (this.maid.ridingEntity == null || isWithinReach(this.target))
+            && (this.maid.ridingEntity == null || isWithinRidingCombatRange(this.target))
             && this.maid.getDistanceSqToEntity(this.target) <= MAX_CHASE_DISTANCE_SQ;
     }
 
@@ -118,6 +118,11 @@ public class EntityAIMaidAttack extends EntityAIBase {
             .canSee(candidate);
     }
 
+    private boolean isWithinRidingCombatRange(EntityLivingBase candidate) {
+        return isWithinReach(candidate) || this.maid.getShield()
+            .canGuardAgainst(candidate);
+    }
+
     private PathEntity findPathTo(EntityLivingBase candidate) {
         PathEntity path = this.maid.getNavigator()
             .getPathToEntityLiving(candidate);
@@ -173,11 +178,15 @@ public class EntityAIMaidAttack extends EntityAIBase {
             PathEntity path = null;
             if (distanceSq > reachSq) {
                 if (this.maid.ridingEntity != null) {
-                    continue;
-                }
-                path = findPathTo(candidate);
-                if (path == null) {
-                    continue;
+                    if (!this.maid.getShield()
+                        .canGuardAgainst(candidate)) {
+                        continue;
+                    }
+                } else {
+                    path = findPathTo(candidate);
+                    if (path == null) {
+                        continue;
+                    }
                 }
             }
             bestDistanceSq = distanceSq;

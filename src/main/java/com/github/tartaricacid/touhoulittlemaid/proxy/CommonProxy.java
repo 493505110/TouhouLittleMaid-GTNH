@@ -12,6 +12,7 @@ import com.github.tartaricacid.touhoulittlemaid.command.CommandTLM;
 import com.github.tartaricacid.touhoulittlemaid.compat.crafttweaker.AltarTweaker;
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.crafting.AltarRecipes;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidShield;
 import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackManager;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityBox;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityBroom;
@@ -101,6 +102,7 @@ public class CommonProxy {
         net.minecraftforge.common.MinecraftForge.EVENT_BUS
             .register(new com.github.tartaricacid.touhoulittlemaid.world.data.MaidWorldData.Tracker());
         MinecraftForge.EVENT_BUS.register(new MaidFollowChunkEvent());
+        MinecraftForge.EVENT_BUS.register(new MaidShield.AttackListener());
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(new MaidEquipmentMessage.Tracker());
         registerEntities();
         com.github.tartaricacid.touhoulittlemaid.item.enchantment.ModEnchantments.register();

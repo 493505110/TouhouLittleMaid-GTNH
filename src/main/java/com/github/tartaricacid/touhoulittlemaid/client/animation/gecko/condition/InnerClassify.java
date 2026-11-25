@@ -9,12 +9,12 @@ import net.minecraft.item.ItemSpade;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.ItemSword;
 
+import com.github.tartaricacid.touhoulittlemaid.compat.battlegear.BattlegearShieldCompat;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemGohei;
 
 /**
  * PORT: upstream {@code InnerClassify}. 1.20's item classes are mapped to
- * their 1.7.10 counterparts; 1.7.10 has no shield item, so {@code shield} is
- * never produced.
+ * their 1.7.10 counterparts, including optional Battlegear shields.
  */
 public final class InnerClassify {
 
@@ -47,6 +47,9 @@ public final class InnerClassify {
         }
         if (item instanceof ItemPotion) {
             return extraPre + "throwable_potion";
+        }
+        if (BattlegearShieldCompat.isShield(stack)) {
+            return extraPre + "shield";
         }
         return EMPTY;
     }

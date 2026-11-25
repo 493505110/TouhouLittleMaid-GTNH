@@ -883,3 +883,15 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
   验证朝向仍沿短弧插值至目标。
 - JDK 25 完整构建通过。`_work/full-pack-smoke/run-broom-controls-final.log` 含
   `TLM_BROOM_CONTROL_PASS`。
+
+## 59. 女仆举盾
+
+- Java 25 精简发布客户端加载 GTNH 2.9.0 的 Battlegear 2 1.6.8-backhand。铁盾立即挡下正面箭矢并
+  扣减耐久。调整被动举盾属性后验证结束时机，反向箭矢正常命中，换下盾牌停止举盾。
+- 骑乘近战任务对攻击距离外的目标举盾，客户端收到副手使用状态并识别 Gecko 的盾牌条件。
+  斧击先被格挡，再禁止该盾牌举起 100 tick。冷却内箭矢正常伤害，冷却后恢复举盾。
+  任务切换停止主动举盾，盾牌破损只清空副手。日志
+  `_work/full-pack-smoke/run-maid-shield-game.log` 含 `TLM_MAID_SHIELD_PASS`。
+- 移除 Battlegear 2 后仍能进入世界。普通副手物品不触发举盾，箭矢正常伤害。
+  `_work/full-pack-smoke/run-maid-shield-optional-game.log` 含 `TLM_MAID_SHIELD_OPTIONAL_PASS`。
+  JDK 25 完整构建通过。
