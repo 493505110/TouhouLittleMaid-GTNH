@@ -6,7 +6,9 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemArmor;
 import net.minecraft.item.ItemStack;
+import net.minecraftforge.common.MinecraftForge;
 
+import com.github.tartaricacid.touhoulittlemaid.api.event.MaidRequestItemEvent;
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 
 /**
@@ -33,6 +35,7 @@ public class MaidInventory implements IInventory {
 
     private final EntityMaid maid;
     private final ItemStack[] stacks = new ItemStack[SIZE];
+    private boolean requestingItem;
 
     public MaidInventory(EntityMaid maid) {
         this.maid = maid;
@@ -80,6 +83,26 @@ public class MaidInventory implements IInventory {
             }
         }
         return -1;
+    }
+
+    public int findItemOrRequest(Predicate<ItemStack> predicate) {
+        return findItemOrRequest(predicate, -1);
+    }
+
+    // PORT: upstream ItemsUtil#findStackSlot for a maid's inventory.
+    public int findItemOrRequest(Predicate<ItemStack> predicate, int maxCount) {
+        int slot = findItem(predicate);
+        if (slot >= 0 || this.maid.worldObj.isRemote || this.requestingItem) {
+            return slot;
+        }
+        MaidRequestItemEvent event = new MaidRequestItemEvent(this.maid, predicate, maxCount);
+        this.requestingItem = true;
+        try {
+            MinecraftForge.EVENT_BUS.post(event);
+        } finally {
+            this.requestingItem = false;
+        }
+        return event.hasRequestedItem() ? findItem(predicate) : -1;
     }
 
     @Override

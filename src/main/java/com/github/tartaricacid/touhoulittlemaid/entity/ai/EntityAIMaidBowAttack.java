@@ -53,22 +53,28 @@ public class EntityAIMaidBowAttack extends EntityAIBase {
         return maid.canAttackTarget(candidate) && maid.getDistanceSqToEntity(candidate) <= range * range;
     }
 
+    private boolean hasOrRequestsArrows() {
+        return maid.getMaidInventory()
+            .findItemOrRequest(stack -> stack.getItem() == Items.arrow) >= 0;
+    }
+
     @Override
     public boolean shouldExecute() {
-        if (!maid.isTamed() || !hasBow(maid) || findArrowSlot(maid) < 0) {
+        if (!maid.isTamed() || !hasBow(maid)) {
             return false;
         }
         target = IRangedAttackTask.findFirstValidAttackTarget(maid)
             .orElse(null);
-        if (target != null) {
-            maid.setAttackTarget(target);
+        if (target == null || !hasOrRequestsArrows()) {
+            return false;
         }
-        return target != null;
+        maid.setAttackTarget(target);
+        return true;
     }
 
     @Override
     public boolean continueExecuting() {
-        return hasBow(maid) && findArrowSlot(maid) >= 0 && valid(target);
+        return hasBow(maid) && valid(target) && hasOrRequestsArrows();
     }
 
     @Override

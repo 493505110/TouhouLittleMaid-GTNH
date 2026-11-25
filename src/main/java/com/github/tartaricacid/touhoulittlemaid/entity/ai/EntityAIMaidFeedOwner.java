@@ -47,7 +47,7 @@ public class EntityAIMaidFeedOwner extends EntityAIBase {
             return false;
         }
         this.owner = (EntityPlayer) ownerBase;
-        return findFoodSlot(this.owner) >= 0;
+        return findFoodSlot(this.owner) >= 0 || requestFood(this.owner);
     }
 
     @Override
@@ -92,6 +92,17 @@ public class EntityAIMaidFeedOwner extends EntityAIBase {
         ItemStack result = this.task.feed(food, this.owner);
         this.maid.getMaidInventory()
             .setInventorySlotContents(slot, result == null || result.stackSize <= 0 ? null : result);
+    }
+
+    private boolean requestFood(EntityPlayer player) {
+        boolean dying = player.getHealth() * 2.0F < player.getMaxHealth();
+        return this.maid.getMaidInventory()
+            .findItemOrRequest(
+                stack -> this.task.isFood(stack, player) && switch (this.task.getPriority(stack, player)) {
+                case HIGH, LOW -> true;
+                case LOWEST -> dying;
+                case NONE -> false;
+                }) >= 0;
     }
 
     private int findFoodSlot(EntityPlayer player) {

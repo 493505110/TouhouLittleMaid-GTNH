@@ -747,3 +747,11 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
   主人救援、区块救援和方块食物，执行到最后一项近战属性断言。日志为
   `_work/brain-smoke/run-swim-after-task-refresh.log` 和
   `_work/brain-smoke/run-brain-after-task-refresh.log`。
+
+## 45. Brain 外部补给
+
+- Java 25 精简集成服用 Forge 监听器给女仆的正常背包槽提供工作餐、自愈餐、水肺药水、
+  主人喂食和弓箭弹药。验证真实的用餐、药水、喂食及箭矢消费。
+- 验证库存已有物品时跳过请求、普通弹药查询无副作用、取消后跳过普通监听器、同一库存
+  防递归，以及未实际插入库存时请求返回失败。完整构建和 Brain 综合冒烟通过。
+  日志 `_work/brain-smoke/run-item-request-verified.log` 含 `MAID_ITEM_REQUEST_PASS`。

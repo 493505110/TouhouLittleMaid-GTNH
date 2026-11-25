@@ -40,7 +40,7 @@ public class EntityAIMaidHealSelf extends EntityAIBase {
         }
         MaidInventory inventory = this.maid.getMaidInventory();
         if (this.maid.getMaxHealth() - this.maid.getHealth() >= 2.0F) {
-            this.foodSlot = inventory.findItem(
+            this.foodSlot = inventory.findItemOrRequest(
                 stack -> isFood(stack) && !GeneralConfig.matchesMealBlacklist(
                     stack,
                     GeneralConfig.maidHealMealsBlockList,
@@ -53,7 +53,7 @@ public class EntityAIMaidHealSelf extends EntityAIBase {
         if (!canEatAtWork() || !this.maid.canTakeWorkMeal()) {
             return false;
         }
-        this.foodSlot = inventory.findItem(
+        this.foodSlot = inventory.findItemOrRequest(
             stack -> isFood(stack) && !GeneralConfig.matchesMealBlacklist(
                 stack,
                 GeneralConfig.maidWorkMealsBlockList,

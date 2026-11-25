@@ -377,9 +377,10 @@
 - [x] P3 关闭任务设置时重新读取任务配置：上游 `RefreshMaidBrainMessage` 由
       1.7.10 服务端容器关闭回调替代。旧工作目标执行清理，新目标读取当前配置并按日程注册；
       CORE 行为及运行时记忆继续使用原 Brain。关闭页面和切换页签均走同一入口。
-- [ ] P3 Brain 外部补给扩展：上游 `ItemsUtil.findStackSlot` 在女仆库存无匹配物品时发布
-      `MaidRequestItemEvent`，允许扩展先转移物品到女仆背包再重新查找。当前移植直接查询库存，
-      工作餐、自愈、水下药水、主人喂食和弓箭弹药待接入服务端请求。
+- [x] P3 Brain 外部补给扩展：移植上游 `MaidRequestItemEvent` 和 `ItemsUtil.findStackSlot`
+      的补给路径。1.7.10 用 `MaidInventory.findItemOrRequest` 查询双手和已解锁背包槽，
+      由监听器实际转移物品，再按当前库存重新核对。工作餐、自愈、水下药水、主人喂食和弓箭弹药
+      接入服务端请求，任务界面的物品检查仍为只读。扩展通过 Forge 事件提供外部存储。
 - [ ] P3 自定义用餐规则：上游 `IMaidMeal` / `MaidMealManager` 允许扩展按餐型提供食物筛选
       和进食行为。当前移植已实现内置食物规则及饰品通知，餐型注册入口待适配。
 - [x] P3 Brain 任务搜索区域：`IMaidTask.searchRadius/searchDimension` 对齐上游任务搜索范围，

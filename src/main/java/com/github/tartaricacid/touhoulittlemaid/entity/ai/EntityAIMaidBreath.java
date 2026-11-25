@@ -40,7 +40,7 @@ public final class EntityAIMaidBreath extends EntityAIBase {
             return false;
         }
         potionSlot = maid.getMaidInventory()
-            .findItem(EntityAIMaidBreath::isBreathingPotion);
+            .findItemOrRequest(EntityAIMaidBreath::isBreathingPotion);
         return potionSlot >= 0 || canSurface();
     }
 
