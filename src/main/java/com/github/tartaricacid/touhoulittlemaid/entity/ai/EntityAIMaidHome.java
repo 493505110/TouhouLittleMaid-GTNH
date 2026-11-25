@@ -101,6 +101,7 @@ public class EntityAIMaidHome extends EntityAIBase {
             .getActivity();
         return maid.isTamed() && !maid.isSitting()
             && maid.ridingEntity == null
+            && !maid.getLeashed()
             && current != null
             && current != MaidActivity.PANIC;
     }

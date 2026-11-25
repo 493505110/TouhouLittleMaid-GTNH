@@ -32,6 +32,7 @@ public final class MaidBrain {
     public static final MemoryKey<List<EntityLivingBase>> NEARBY_LIVING = new MemoryKey<>();
     public static final MemoryKey<EntityCreeper> NEAREST_HOSTILE = new MemoryKey<>();
     public static final MemoryKey<Boolean> GOING_TO_BREATH = new MemoryKey<>();
+    public static final MemoryKey<MaidActivity> HOME_SCHEDULE_WALK = new MemoryKey<>();
 
     /** Matches upstream {@code MaidRunAwayTask} panic window. */
     private static final int PANIC_TICKS = 100;
@@ -42,6 +43,7 @@ public final class MaidBrain {
     private final EntityMaid maid;
     private final Map<MemoryKey<?>, Object> memories = new HashMap<>();
     private MaidActivity activity;
+    private MaidActivity scheduledPhase;
     private EnumMap<MaidActivity, List<ExtraBehavior>> extraBehaviors;
     private List<ExtraSensor> extraSensors;
 
@@ -129,7 +131,9 @@ public final class MaidBrain {
             MaidPickupEntitiesSensor.update(this.maid);
         }
         senseHostile(panicEnabled);
-        MaidActivity next = computeActivity(panicEnabled);
+        MaidActivity scheduled = scheduledActivity();
+        updateHomeScheduleWalk(scheduled);
+        MaidActivity next = computeActivity(panicEnabled, scheduled);
         if (next != this.activity) {
             MaidActivity previous = this.activity;
             if (next == MaidActivity.PANIC || next != next.unmountedVariant()) {
@@ -174,11 +178,20 @@ public final class MaidBrain {
         }
     }
 
-    private MaidActivity computeActivity(boolean panicEnabled) {
+    // PORT: upstream MaidUpdateActivityFromSchedule queues a walk to the new restriction center.
+    private void updateHomeScheduleWalk(MaidActivity scheduled) {
+        if (!this.maid.isHomeMode() || !this.maid.hasHome()) {
+            eraseMemory(HOME_SCHEDULE_WALK);
+        } else if (this.scheduledPhase != null && this.scheduledPhase != scheduled) {
+            setMemory(HOME_SCHEDULE_WALK, scheduled);
+        }
+        this.scheduledPhase = scheduled;
+    }
+
+    private MaidActivity computeActivity(boolean panicEnabled, MaidActivity scheduled) {
         if (panicEnabled && (this.maid.isPanicActive() || getNearestHostile() != null)) {
             return MaidActivity.PANIC;
         }
-        MaidActivity scheduled = scheduledActivity();
         // PORT: entity/ai/brain/task/MaidUpdateActivityFromSchedule. Work-point
         // seats are released outside work; beds and other activity seats own their lifecycle.
         if (scheduled != MaidActivity.WORK && this.maid.ridingEntity != null

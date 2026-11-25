@@ -937,3 +937,12 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
   无效掉落条目被忽略。换回原版鱼竿后，仍由 Forge 抽取战利品并消耗 1 点耐久。
 - JDK 25 完整构建通过，API JAR 含 `MaidFishedEvent`。
   `_work/full-pack-smoke/run-maid-fished-event.log` 含 `TLM_MAID_FISHED_EVENT_PASS`。
+
+## 64. 家园日程切换寻路
+
+- Java 25 精简开发客户端的集成服验证 WORK 切到 IDLE 时，已在新范围内的女仆仍立即前往
+  新中心。途中再次切换日程会改道，进入按方块坐标计算的 3 格到达范围后释放该目标。
+- 验证坐下和恐慌时保留请求，恢复移动后完成。封住路径时普通目标仍可运行，拆掉障碍后
+  自动重试。远离家园仍可传送回安全落脚点，关闭 home 会清除剩余请求。
+- JDK 25 完整构建通过。`_work/brain-smoke/run-home-schedule-walk-enclosed.log` 含
+  `TLM_HOME_SCHEDULE_PASS`。
