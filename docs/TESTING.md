@@ -847,3 +847,12 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
   创造栏为变体生成独立物品并存入座高和骑乘、重力设置，Forge 为该物品选中坐垫渲染器。
   同 ID 的女仆模型仍可独立注册。完整构建通过，`_work/full-pack-smoke/run-custom-chair-packs-verified.log`
   含 `TLM_CUSTOM_CHAIR_PACK_PASS`。
+
+## 55. 外部坐垫旧版脚本
+
+- Java 25 精简发布客户端从目录和 ZIP 加载测试脚本。验证乘客身份与朝向、维度、跨日时间和天气，
+  并通过骨骼值与截图确认偏移、旋转、部件显隐和 `GlWrapper` 整模平移。
+- 两个同款坐垫以及卸下乘客后的坐垫均回到各自空座姿态。受限的 Java 调用只停用对应脚本，
+  同一清单中的后续脚本继续执行。回归内置水车和上游 `pajinyi` 女仆模型的 `arm.js`、`float.js`。
+  完整构建通过，`_work/full-pack-smoke/run-chair-legacy-scripts-production.log` 含
+  `TLM_CHAIR_LEGACY_SCRIPT_PASS`。

@@ -4,6 +4,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Supplier;
 
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -23,6 +24,7 @@ import org.mozilla.javascript.Undefined;
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityBroom;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityBroomSeat;
+import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityChair;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.geo.animated.AnimatedGeoBone;
@@ -74,6 +76,10 @@ public final class LegacyScriptAnimation implements LegacyAnimation {
         }
     }
 
+    public static LegacyChairAnimation loadChair(ResourceLocation id, String source) {
+        return load(id, source)::applyChair;
+    }
+
     private static LegacyScriptAnimation compile(ResourceLocation id, String source) {
         return ENGINE.call(context -> {
             ScriptableObject scope = context.initSafeStandardObjects(null, true);
@@ -103,6 +109,27 @@ public final class LegacyScriptAnimation implements LegacyAnimation {
 
     @Override
     public void apply(EntityMaid maid, AnimatedGeoModel model, float age, float partialTicks, PoseStack transform) {
+        applyScript("maid", transform, context -> {
+            float bodyYaw = maid.prevRotationYaw
+                + partialTicks * MathHelper.wrapAngleTo180_float(maid.rotationYaw - maid.prevRotationYaw);
+            float headYaw = maid.prevRotationYawHead
+                + partialTicks * MathHelper.wrapAngleTo180_float(maid.rotationYawHead - maid.prevRotationYawHead);
+            float pitch = maid.prevRotationPitch + (maid.rotationPitch - maid.prevRotationPitch) * partialTicks;
+            return new Object[] { maidData(context, maid, partialTicks), maid.limbSwing, maid.limbSwingAmount, age,
+                MathHelper.wrapAngleTo180_float(headYaw - bodyYaw), pitch, 0.0625F, modelMap(context, model, true) };
+        });
+    }
+
+    private void applyChair(EntityChair chair, AnimatedGeoModel model, float partialTicks, PoseStack transform) {
+        applyScript("chair", transform, context -> {
+            float pitch = chair.prevRotationPitch + (chair.rotationPitch - chair.prevRotationPitch) * partialTicks;
+            return new Object[] { chairData(context, chair), 0.0F, 0.0F, chair.ticksExisted + partialTicks, 0.0F, pitch,
+                0.0625F, modelMap(context, model, false) };
+        });
+    }
+
+    private void applyScript(String entityKind, PoseStack transform,
+        java.util.function.Function<Context, Object[]> arguments) {
         if (this.failed) {
             return;
         }
@@ -111,18 +138,7 @@ public final class LegacyScriptAnimation implements LegacyAnimation {
             ENGINE.call(context -> {
                 context.putThreadLocal(POSE, scriptPose);
                 try {
-                    float bodyYaw = maid.prevRotationYaw
-                        + partialTicks * MathHelper.wrapAngleTo180_float(maid.rotationYaw - maid.prevRotationYaw);
-                    float headYaw = maid.prevRotationYawHead + partialTicks
-                        * MathHelper.wrapAngleTo180_float(maid.rotationYawHead - maid.prevRotationYawHead);
-                    float pitch = maid.prevRotationPitch + (maid.rotationPitch - maid.prevRotationPitch) * partialTicks;
-                    this.function.call(
-                        context,
-                        this.scope,
-                        this.receiver,
-                        new Object[] { maidData(context, maid, partialTicks), maid.limbSwing, maid.limbSwingAmount, age,
-                            MathHelper.wrapAngleTo180_float(headYaw - bodyYaw), pitch, 0.0625F,
-                            modelMap(context, model) });
+                    this.function.call(context, this.scope, this.receiver, arguments.apply(context));
                     return null;
                 } finally {
                     context.removeThreadLocal(POSE);
@@ -136,8 +152,43 @@ public final class LegacyScriptAnimation implements LegacyAnimation {
                     .pose());
         } catch (RuntimeException | InstructionLimit failure) {
             this.failed = true;
-            TouhouLittleMaid.LOGGER.warn("Disabling legacy maid animation {}", this.id, failure);
+            TouhouLittleMaid.LOGGER.warn("Disabling legacy {} animation {}", entityKind, this.id, failure);
         }
+    }
+
+    private ScriptableObject chairData(Context context, EntityChair chair) {
+        Entity passenger = chair.riddenByEntity;
+        boolean ridden = passenger != null;
+        boolean playerRider = passenger instanceof EntityPlayer;
+        float passengerYaw = ridden ? passenger.rotationYaw : 0.0F;
+        float passengerPitch = ridden ? passenger.rotationPitch : 0.0F;
+        float yaw = chair.rotationYaw;
+        long seed = Math.abs(
+            chair.getUniqueID()
+                .getLeastSignificantBits());
+        int dimension = chair.dimension;
+        long worldTime = chair.worldObj.getWorldTime();
+        boolean day = Math.floorMod(worldTime, 24000) < 13000;
+        boolean rain = chair.worldObj.isRaining();
+        boolean thunder = chair.worldObj.isThundering();
+
+        ScriptableObject world = object(context, this.scope);
+        value(world, "getWorldTime", () -> worldTime);
+        value(world, "isDay", () -> day);
+        value(world, "isNight", () -> !day);
+        value(world, "isRaining", () -> rain);
+        value(world, "isThundering", () -> thunder);
+
+        ScriptableObject data = object(context, this.scope);
+        value(data, "hasPassenger", () -> ridden);
+        value(data, "isRidingPlayer", () -> playerRider);
+        value(data, "getPassengerYaw", () -> passengerYaw);
+        value(data, "getPassengerPitch", () -> passengerPitch);
+        value(data, "getYaw", () -> yaw);
+        value(data, "getWorld", () -> world);
+        value(data, "getSeed", () -> seed);
+        value(data, "getDim", () -> dimension);
+        return data;
     }
 
     private ScriptableObject maidData(Context context, EntityMaid maid, float partialTicks) {
@@ -220,12 +271,12 @@ public final class LegacyScriptAnimation implements LegacyAnimation {
         });
     }
 
-    private ScriptableObject modelMap(Context context, AnimatedGeoModel model) {
+    private ScriptableObject modelMap(Context context, AnimatedGeoModel model, boolean maid) {
         ScriptableObject map = object(context, this.scope);
         Map<String, ScriptableObject> wrappers = new HashMap<>();
         method(map, "get", 1, (cx, sc, self, args) -> {
             String name = Context.toString(argument(args, 0));
-            String geckoName = switch (name) {
+            String geckoName = maid ? switch (name) {
                 case "head" -> "Head";
                 case "hat" -> "Hat";
                 case "body" -> "Body";
@@ -234,7 +285,7 @@ public final class LegacyScriptAnimation implements LegacyAnimation {
                 case "legLeft" -> "LeftLeg";
                 case "legRight" -> "RightLeg";
                 default -> name;
-            };
+            } : name;
             AnimatedGeoBone bone = model.bones()
                 .get(geckoName);
             return bone == null ? Undefined.instance : wrappers.computeIfAbsent(geckoName, ignored -> bone(cx, bone));

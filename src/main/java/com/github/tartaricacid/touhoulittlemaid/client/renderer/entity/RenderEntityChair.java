@@ -1,11 +1,15 @@
 package com.github.tartaricacid.touhoulittlemaid.client.renderer.entity;
 
+import java.nio.FloatBuffer;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.entity.Render;
 import net.minecraft.entity.Entity;
 import net.minecraft.util.ResourceLocation;
 
+import org.joml.Matrix4f;
+import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
@@ -14,6 +18,7 @@ import com.github.tartaricacid.touhoulittlemaid.client.model.chair.ChairModelLoa
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityChair;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.geo.animated.AnimatedGeoModel;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.geo.render.built.GeoModel;
+import com.mojang.blaze3d.vertex.PoseStack;
 
 /**
  * PORT: upstream {@code GeckoEntityChairRenderer}. Renders the chair model
@@ -25,6 +30,9 @@ public class RenderEntityChair extends Render {
     private static final ResourceLocation FALLBACK_TEXTURE = new ResourceLocation(
         TouhouLittleMaid.MOD_ID,
         "textures/items/chair_show.png");
+
+    private final PoseStack legacyTransform = new PoseStack();
+    private final FloatBuffer legacyMatrix = BufferUtils.createFloatBuffer(16);
 
     @Override
     public void doRender(Entity entity, double x, double y, double z, float yaw, float partialTicks) {
@@ -41,12 +49,23 @@ public class RenderEntityChair extends Render {
         GeoModel model = ChairModelLoader.getModel(chair.getModelId());
         if (model != null) {
             ChairModelLoader.Info info = ChairModelLoader.getInfo(chair.getModelId());
-            AnimatedGeoModel pose = info.poseFor(chair, model, partialTicks);
+            Matrix4f transform = this.legacyTransform.last()
+                .pose()
+                .identity();
+            AnimatedGeoModel pose = info.poseFor(chair, model, partialTicks, this.legacyTransform);
             GL11.glPushMatrix();
             GL11.glTranslated(x, y, z);
             GL11.glRotatef(180.0F - yaw, 0.0F, 1.0F, 0.0F);
             float scale = info.getRenderScale();
             GL11.glScalef(scale, scale, scale);
+            if ((transform.properties() & Matrix4f.PROPERTY_IDENTITY) == 0) {
+                // Conjugate the legacy ModelPart transform by the Bedrock-to-Gecko origin and axes.
+                GL11.glTranslatef(0.0F, 1.5F, 0.0F);
+                GL11.glScalef(-1.0F, -1.0F, 1.0F);
+                GL11.glMultMatrix(transform.get(this.legacyMatrix));
+                GL11.glTranslatef(0.0F, 1.5F, 0.0F);
+                GL11.glScalef(-1.0F, -1.0F, 1.0F);
+            }
             GL11.glDisable(GL11.GL_LIGHTING);
             GL11.glEnable(GL11.GL_ALPHA_TEST);
             GL11.glAlphaFunc(GL11.GL_GREATER, 0.1F);

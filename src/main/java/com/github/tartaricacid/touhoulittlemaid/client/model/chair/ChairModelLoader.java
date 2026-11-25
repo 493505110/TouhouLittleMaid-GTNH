@@ -15,11 +15,14 @@ import net.minecraft.util.ResourceLocation;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.client.animation.legacy.LegacyChairAnimation;
+import com.github.tartaricacid.touhoulittlemaid.client.animation.legacy.LegacyScriptAnimation;
 import com.github.tartaricacid.touhoulittlemaid.client.model.bedrock.StaticGeoModelLoader;
 import com.github.tartaricacid.touhoulittlemaid.client.model.geo.MaidAssetLoader;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.texture.ByteArrayTexture;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityChair;
+import com.github.tartaricacid.touhoulittlemaid.geckolib4.core.snapshot.BoneSnapshot;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.file.AnimationFile;
+import com.github.tartaricacid.touhoulittlemaid.geckolib4.geo.animated.AnimatedGeoBone;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.geo.animated.AnimatedGeoModel;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.geo.render.built.GeoModel;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.resource.GeckoLibCache;
@@ -29,6 +32,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.mojang.blaze3d.vertex.PoseStack;
 
 /**
  * PORT: upstream {@code ChairModels} and chair entries in {@code CustomPackLoader}.
@@ -108,6 +112,10 @@ public final class ChairModelLoader {
         }
 
         public AnimatedGeoModel poseFor(EntityChair chair, GeoModel geometry, float partialTicks) {
+            return poseFor(chair, geometry, partialTicks, new PoseStack());
+        }
+
+        public AnimatedGeoModel poseFor(EntityChair chair, GeoModel geometry, float partialTicks, PoseStack transform) {
             if (this.gecko) {
                 return chair.getAnimatable(this.texture)
                     .pose(partialTicks);
@@ -119,9 +127,19 @@ public final class ChairModelLoader {
                 this.poseSource = geometry;
                 this.pose = new AnimatedGeoModel(geometry);
             }
-            // Each built-in action sets its pose from the chair state and the rest pose every frame.
+            for (AnimatedGeoBone bone : this.pose.bones()
+                .values()) {
+                BoneSnapshot rest = bone.getInitialSnapshot();
+                bone.setRotationX(rest.rotationValueX);
+                bone.setRotationY(rest.rotationValueY);
+                bone.setRotationZ(rest.rotationValueZ);
+                bone.setPositionX(rest.positionOffsetX);
+                bone.setPositionY(rest.positionOffsetY);
+                bone.setPositionZ(rest.positionOffsetZ);
+                bone.setHidden(rest.hidden, rest.childrenHidden);
+            }
             for (LegacyChairAnimation animation : this.animations) {
-                animation.apply(chair, this.pose, partialTicks);
+                animation.apply(chair, this.pose, partialTicks, transform);
             }
             return this.pose;
         }
@@ -145,7 +163,14 @@ public final class ChairModelLoader {
                 ResourceLocation id = modelId(TouhouLittleMaid.MOD_ID, modelEntry);
                 INFOS.put(
                     id.toString(),
-                    readInfo(id, modelEntry, modelPath(id, modelEntry), texturePath(id, modelEntry), null, false));
+                    readInfo(
+                        id,
+                        modelEntry,
+                        modelPath(id, modelEntry),
+                        texturePath(id, modelEntry),
+                        readAnimations(modelEntry, null),
+                        null,
+                        false));
             }
         } catch (Exception e) {
             TouhouLittleMaid.LOGGER.error("Failed to load chair model manifest {}", manifest, e);
@@ -195,7 +220,8 @@ public final class ChairModelLoader {
         ResourceLocation model = modelPath(id, entry);
         GeoModel geometry = StaticGeoModelLoader.readModel(readResource(reader, model));
         AnimationFile gecko = flag(entry, "is_gecko", false) ? readGeckoAnimations(reader, entry) : null;
-        registerModel(reader, id, entry, geometry, gecko, texturePath(id, entry));
+        List<LegacyChairAnimation> animations = gecko == null ? readAnimations(entry, reader) : List.of();
+        registerModel(reader, id, entry, geometry, gecko, texturePath(id, entry), animations);
         if (entry.has("extra_textures")) {
             for (JsonElement value : entry.getAsJsonArray("extra_textures")) {
                 ResourceLocation texture = new ResourceLocation(value.getAsString());
@@ -204,7 +230,7 @@ public final class ChairModelLoader {
                         .hashString(texture.getResourcePath(), StandardCharsets.UTF_8);
                 ResourceLocation variantId = new ResourceLocation(id.getResourceDomain(), variant);
                 try {
-                    registerModel(reader, variantId, entry, geometry, gecko, texture);
+                    registerModel(reader, variantId, entry, geometry, gecko, texture, animations);
                 } catch (IOException | RuntimeException e) {
                     TouhouLittleMaid.LOGGER.warn("Failed to load chair texture variant {}", texture, e);
                 }
@@ -213,7 +239,7 @@ public final class ChairModelLoader {
     }
 
     private static void registerModel(PackReader reader, ResourceLocation id, JsonObject entry, GeoModel geometry,
-        AnimationFile gecko, ResourceLocation texture) throws IOException {
+        AnimationFile gecko, ResourceLocation texture, List<LegacyChairAnimation> animations) throws IOException {
         if (INFOS.containsKey(id.toString())) {
             return;
         }
@@ -221,7 +247,7 @@ public final class ChairModelLoader {
         ResourceLocation cacheId = new ResourceLocation(
             TouhouLittleMaid.MOD_ID,
             "custom_chair/" + id.getResourceDomain() + "/" + id.getResourcePath());
-        Info info = readInfo(id, entry, null, cacheId, geometry, gecko != null);
+        Info info = readInfo(id, entry, null, cacheId, animations, geometry, gecko != null);
         if (!Minecraft.getMinecraft()
             .getTextureManager()
             .loadTexture(cacheId, new ByteArrayTexture(bytes, texture.toString()))) {
@@ -286,7 +312,7 @@ public final class ChairModelLoader {
     }
 
     private static Info readInfo(ResourceLocation id, JsonObject entry, ResourceLocation model,
-        ResourceLocation texture, GeoModel geometry, boolean gecko) {
+        ResourceLocation texture, List<LegacyChairAnimation> animations, GeoModel geometry, boolean gecko) {
         return new Info(
             id.toString(),
             model,
@@ -296,7 +322,7 @@ public final class ChairModelLoader {
             number(entry, "render_item_scale", 1),
             flag(entry, "tameable_can_ride", true),
             flag(entry, "no_gravity", false),
-            gecko ? List.of() : readAnimations(entry),
+            animations,
             geometry,
             gecko);
     }
@@ -312,14 +338,26 @@ public final class ChairModelLoader {
             .getAsBoolean() : fallback;
     }
 
-    private static List<LegacyChairAnimation> readAnimations(JsonObject entry) {
+    private static List<LegacyChairAnimation> readAnimations(JsonObject entry, PackReader reader) {
         List<LegacyChairAnimation> actions = new ArrayList<>();
         if (entry.has("animation")) {
             for (JsonElement value : entry.getAsJsonArray("animation")) {
-                LegacyChairAnimation action = LegacyChairAnimation
-                    .fromResource(new ResourceLocation(value.getAsString()));
-                if (action != null) {
-                    actions.add(action);
+                ResourceLocation id = new ResourceLocation(value.getAsString());
+                try {
+                    LegacyChairAnimation action = LegacyChairAnimation.fromResource(id);
+                    if (action == null && reader != null
+                        && id.getResourcePath()
+                            .endsWith(".js")) {
+                        byte[] bytes = reader.read(id);
+                        if (bytes != null) {
+                            action = LegacyScriptAnimation.loadChair(id, new String(bytes, StandardCharsets.UTF_8));
+                        }
+                    }
+                    if (action != null) {
+                        actions.add(action);
+                    }
+                } catch (IOException | RuntimeException e) {
+                    TouhouLittleMaid.LOGGER.warn("Failed to load chair animation {}", id, e);
                 }
             }
         }
