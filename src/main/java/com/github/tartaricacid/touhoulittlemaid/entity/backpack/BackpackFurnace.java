@@ -57,6 +57,10 @@ public class BackpackFurnace extends TileEntityFurnace {
                 consumer.accept(item);
             }
         }
+        resetProgress();
+    }
+
+    public void resetProgress() {
         furnaceBurnTime = currentItemBurnTime = furnaceCookTime = 0;
     }
 

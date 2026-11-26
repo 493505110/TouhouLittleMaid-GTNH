@@ -496,19 +496,40 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
   工作餐好感和冷却在开始食用时记录；中断场景断言食物未消耗且冷却仍生效。
   餐点正则黑名单检查完整注册名匹配和不匹配结果。
   返还容器场景把面包映射到木棍，验证进食后木棍进入可用背包。
-  检查女仆绕开顶板上浮、坐姿下饮用水下呼吸药水、返还空瓶及两条路径均未受到溺水伤害。
-- 喂主人优先级冒烟覆盖满饥饿时低血量使用金苹果、负面效果时使用牛奶并返还空桶、
-  饥饿时使用面包、拒绝腐肉，以及自定义 `IFeedTask` 的筛选/优先级/投喂回调；
-  另验证无库存时先寻路到主人、抵达后才触发补给，以及单次行为只消耗一份食物；
-  通过标记 `MAID_FEED_OWNER_PRIORITY_PASS`。
+  检查女仆绕开顶板上浮、坐姿下饮用水下呼吸药水、返还空瓶及两条路径均未受到溺水伤害。标准
+  `ItemFood#setPotionEffect` 效果支持已编译。Brain 客户端回归验证普通食物完成和药水脱险，日志
+  `run/client/logs/fml-client-latest.log` 含 `MAID_BRAIN_BREATH_PASS`、`MAID_BRAIN_SWIM_ROUTE_PASS`
+  和主人救援通过标记。定向场景构造确定性水下呼吸 `ItemFood`，确认效果识别、持续 600 tick、等级 1，
+  通过 `MAID_FOOD_POTION_EFFECT_PASS`。
+- 喂主人冒烟覆盖满饥饿时低血量使用金苹果、成就发放、只为可治且剩余超过 60 tick 的负面效果使用牛奶并返还空桶、
+  饥饿缺口和营养值分级、合格副手食物先于背包、拒绝腐肉、生鸡肉、河豚及标准模组食物的负面药效，
+  以及自定义 `IFeedTask` 回调。另验证抵达主人身边才请求补给，单次只消耗一份食物。
+  日志 `_work/brain-smoke/run-feed-owner-alignment.log` 含 `MAID_FEED_OWNER_PRIORITY_PASS`。
 - 繁殖动物回归验证女仆复用 Brain 可见实体记忆，在 12 格家园半径中找到相距 10 格的奶牛，
   检查率为 12–23 tick；寻路后消耗一份小麦并进入求偶状态；通过标记
   `MAID_FEED_ANIMAL_BREEDING_PASS`。
   被阻挡路径的跳过行为由 `build` 编译覆盖，当前场景未直接构造该情况。
 - 人口超量控制冒烟令持铁剑女仆攻击已驯服狼，验证可驯服动物仍进入上游同款超量攻击候选；
   通过标记 `MAID_FEED_ANIMAL_TAMEABLE_CULL_PASS`。
+- JDK 25 完整构建及精简客户端复验中，背包和副手都有小麦时只扣背包的一份。奶牛进入繁殖状态时，
+  主人解锁独立的繁殖成就。种群控制攻击已驯服的狼时成就仍锁定。日志
+  `_work/brain-smoke/run-feed-animal-achievement.log` 包含上述两个通过标记及 `MAID_BRAIN_FARM_HOME_RANGE_PASS`。
+- `_work/brain-smoke/run-feed-animal-priority-recheck.log` 通过 `MAID_FEED_ANIMAL_PRIORITY_PASS` 和
+  `MAID_FEED_ANIMAL_LIMIT_CLIENT_PASS`。通过任务调度器验证达到上限后停止投喂、持剑时可控制种群、
+  目标超过 8 格后清除、低于上限时就绪的投喂优先，以及离开工作和重载配置时正确更新两个行为。
+  客户端收到气泡翻译键并解析为两行文字。工作餐回归将断言移到第 310 tick，留足随机检查间隔和食用时间，
+  复验通过 `MAID_BRAIN_SCHEDULE_MEAL_PASS` 和末尾的 `MAID_BRAIN_FARM_HOME_RANGE_PASS`。
 - 灭火任务检查发射耐久消耗，启动后燃烧状态未立即改变，到延迟效果 tick 后女仆、附近燃烧实体和火方块被清除，
   且灭火剂仍在生命周期内；通过标记 `MAID_EXTINGUISHING_AGENT_DELAYED_EFFECT_PASS`。
+- 火把任务无库存时检查上游搜索退避为 120–239 tick，通过 `MAID_BRAIN_TORCH_SCAN_RATE_PASS`。
+  另在半径 16 的 home 中构造封闭和可达的两个暗处，验证跳过封闭目标、保留 10 格外的路径、
+  失去路径后结束和成功选点后的 5 tick 延迟。跟随模式拒绝主人 9 格外的目标，接受 7 格内的目标，
+  验证主人离开范围后取消、拒绝水中放置、替换草丛、火把直立和副手只扣一支。
+  日志 `_work/brain-smoke/run-torch-path-final.log` 含 `MAID_BRAIN_TORCH_SEARCH_RANGE_PASS`。
+- Brain 冒烟让未驯服的着火狼处于女仆碰撞箱扩大 `(2, 1, 2)` 范围内，验证灭火 AI 选中目标并投放灭火剂、消耗耐久；
+  另验证着火主人在 home 内会启动灭火，而离开 home 后追踪停止。通过标记
+  `MAID_BRAIN_EXTINGUISH_WILD_TAMEABLE_PASS`。完整 Brain 流程及构建通过，运行日志为
+  `run/client/logs/fml-client-latest.log`。
 - 近战扩展冒烟检查自定义任务筛选目标、副手灭火器对烈焰人投放灭火剂并消耗一格耐久，
   以及已有灭火剂时跳过重复投放。通过标记 `MAID_ATTACK_TASK_EXTRA_ATTACK_PASS`。
 - 远程扩展冒烟检查弓箭、弹幕均优先选择近期攻击者，攻击者隔墙时回退到可见的 Brain 候选；
@@ -1016,4 +1037,186 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
 - Brain 冒烟验证挤奶目标来自当前工作搜索范围的可见实体快照，并在库存无输出空槽时不启动；
   释放空副手后将奶桶放入手部输出槽，通过 `MAID_BRAIN_MILK_SENSOR_SLOT_PASS`。
 - Brain 冒烟验证剪毛任务从可见实体记忆中选择通用 Forge `IShearable` 目标，使用主手剪刀完成
-  Mooshroom 剪毛并生成掉落，通过 `MAID_BRAIN_SHEAR_MEMORY_PASS`。
+  Mooshroom 剪毛并生成掉落，并断言扫描间隔为 12–23 tick，通过
+  `MAID_BRAIN_SHEAR_MEMORY_PASS`。
+- Brain 冒烟断言钓鱼任务未骑乘找座位间隔为 12–23 tick，骑乘船后找水间隔为 100–199 tick，
+  通过 `MAID_BRAIN_FISHING_SCAN_RATE_PASS`。完整构建通过。
+- `_work/brain-smoke/run-farm-work-search-final.log` 含 `MAID_BRAIN_FARM_SEARCH_ORDER_PASS` 和
+  `MAID_BRAIN_FARM_HOME_RANGE_PASS`。在独立地块验证就近播种先于外圈收割、同层先于更高层、普通耕作跳过
+  上方有碰撞的地块，以及可可仍能在遮挡下播种。在高空平台用 16 格 home 半径验证跳过断路地块、安装到达
+  10 格外作物的路径、丢失路径后释放目标，并从最近工作点复扫。成功地块释放后等待至少 5 tick，无地块时
+  退避 120–239 tick。跟随模式拒绝主人 9 格外地块并接受 7 格内地块。JDK 25 完整构建和精简 Brain 回归均通过。
+- `_work/brain-smoke/run-farm-harvest-plant.log` 中的 `MAID_BRAIN_FARM_HARVEST_PLANT_PASS`
+  验证混合种子时仅消耗适合地块的副手种子、持锄收割并在同一 tick 补种，以及播种或收割各自能解锁成就。
+  测试作物拒绝 `canEntityDestroy` 时保持原样，成就仍锁定。完整构建与 Brain 回归通过。
+- `_work/brain-smoke/run-farm-cocoa-log.log` 含 `MAID_BRAIN_FARM_COCOA_LOG_PASS`。验证女仆以
+  有遮挡的丛林原木为工作点，一次种下两株贴向同一原木的可可，替换草丛，保留原有果荚和实心障碍。
+  选中的副手堆栈有一颗种子时只种第一面，背包里的备用种子保持原数。目标侧面被堵后不扣种子，成熟果荚仍可收割。
+  JDK 25 完整构建及精简客户端 Brain 回归通过。
+- `_work/brain-smoke/run-farm-surrounding.log` 含 `MAID_BRAIN_FARM_SURROUNDING_PATH_PASS`。
+  高空平台上的路绕到地块南面。中心和迎面接近点的路径均超出交互距离，可可和西瓜任务能选出侧面路线，
+  分别在路线终点执行播种和收割。完整构建和 Brain 回归通过。
+- `_work/brain-smoke/run-farm-sugar-cane.log` 含 `MAID_BRAIN_FARM_SUGAR_CANE_PASS`。
+  验证流动水旁的草丛可被替换，放置后甘蔗通过原版存活检查并从副手扣一根。收割只移除上层，
+  选点后被液体占据时保留种子，普通冰不算灌溉水源。JDK 25 完整构建及精简 Brain 回归通过。
+- `_work/brain-smoke/run-farm-melon-silk.log` 含 `MAID_BRAIN_FARM_MELON_SILK_PASS`。
+  验证未成熟或种类不匹配的瓜茎不会触发收割，副手丝触仍以普通方式收割。主手丝触掉落一颗整西瓜到地面并扣工具耐久，
+  工具损坏后清空主手，关闭 `doTileDrops` 时没有整瓜掉落。南瓜收割不扣丝触工具耐久。完整构建和 Brain 回归通过。
+- `_work/brain-smoke/run-farm-snow.log` 含 `MAID_BRAIN_FARM_SNOW_PASS`。验证清雪跳过整块雪，副手铲子
+  不消耗且清除雪层仍发送破碎效果。主手铲子从四层雪得到四个雪球并消耗一次耐久，最后一次仍入库并清空工具。
+  JDK 25 完整构建及精简客户端 Brain 回归通过。
+- `_work/brain-smoke/run-farm-replaceable-planting.log` 含 `MAID_BRAIN_FARM_REPLACEABLE_PLANTING_PASS`。
+  验证耕地上的草丛能换成小麦、灵魂沙上的草丛能换成下界疣，每次只扣一份种子。选点后被水占据时保留原状和种子，
+  直接调用播种回调也返回零成本。JDK 25 完整构建和精简客户端 Brain 回归通过。
+- `_work/brain-smoke/run-farm-double-plant.log` 含 `MAID_BRAIN_FARM_DOUBLE_PLANT_PASS`。验收从高一格的平台
+  选中玫瑰丛上半，清除两半并入库一份正确品种。验证孤立上半无掉落、清理残缺植物时保留附近的石块，
+  以及任务仍会清除蕨而跳过枯灌木。JDK 25 完整构建和精简客户端 Brain 回归通过。
+
+## 72. 玩家外观命名彩蛋
+
+- Java 25 精简客户端验证 `=>Notch` 立即使用 Steve 皮肤与宽臂几何，Mojang 皮肤下载完成后用同一
+  女仆渲染器绘制已上传的皮肤。两套几何均检查了手部定位骨骼，也验证了细臂宽度、改回普通名字恢复模型、
+  坐下和骑乘动作、副手物品使用、64×32 镜像肢体，以及 64×64 皮肤外层和独立左臂。运行日志
+  `_work/brain-smoke/run-player-maid-isolated.log` 含 `MAID_PLAYER_APPEARANCE_PASS` 与
+  `MAID_PLAYER_REMOTE_SKIN_PASS`。
+- 本地冒烟脚本可设置 `TLM_PLAYER_MAID_SMOKE=1`，通过现有 `_work/brain-smoke/init.gradle`
+  运行 `runClient` 来单独检查玩家外观。远程皮肤断言需要能访问 Mojang。JDK 25 完整构建通过。
+- 常规 Brain 独立复跑通过，水下绕障和农场搜索断言见 `_work/brain-smoke/run-brain-after-player-maid.log`。
+
+## 73. 模型包命名彩蛋
+
+- JDK 25 精简客户端使用上游目录包的 `moesumika` 验证命名换装、大小写和移除名字后恢复所选模型。
+  通过模型下载注册入口装入 ZIP 后，在同名场景中验证 UTF-8 SHA-1 优先于明文，额外贴图参与匹配，
+  直接使用摘要作为名字不会解锁，以及玩家名规则优先。
+- 浏览器渲染上游占位缩略图。点击彩蛋条目不触发选择，普通模型可正常选用。
+  定向日志 `_work/model-egg-smoke/client.log` 含 `MODEL_EGG_SMOKE_PASS`。完整构建通过。
+
+## 74. 模型头部装饰与背包展示格
+
+- Java 25 精简客户端验证服务端把展示格的红色羊毛同步为保留颜色的一份副本。关闭背部物品
+  和背包显示后，仍在女仆渲染器中记录到羊毛位于头部装备玻璃上方。
+- 从 ZIP 装入 `show_custom_head=false` 的模型和贴图变体，验证两种头部装饰均隐藏，铁剑仍只在背部绘制一次。
+  把展示格替换为苹果再清空，验证苹果只同步、清空后客户端移除展示副本。
+- `_work/custom-head-smoke/client.log` 含 `CUSTOM_HEAD_SMOKE_PASS`。JDK 25 完整构建通过。
+
+## 75. 女仆装备栏的玩家头颅
+
+- Java 25 精简客户端接收服务端同步的头部装备，使用本地皮肤缓存夹具验证原版
+  `TileEntitySkullRenderer` 实际绑定 `SkullOwner` 指定的纹理。
+- 另验证旧式字符串资料、无主人和无效资料的默认皮肤回退，以及模型关闭头部装饰时跳过头颅绘制。
+  `_work/custom-head-smoke/player-skull-final-client.log` 含 `MAID_PLAYER_SKULL_PASS`。
+
+## 76. 任务与日程切换成就
+
+- JDK 25 精简客户端集成服通过两个消息处理器和服务端任务队列验证。非主人、未知任务、待机选择和原日程
+  均不会误解锁，日程实际变更可独立解锁，接受非待机任务后解锁任务成就。重复处理后两项统计仍各为 1。
+- `_work/brain-smoke/run-maid-switch-achievements.log` 含 `MAID_SWITCH_ACHIEVEMENTS_PASS`，完整构建和 Brain 回归通过。
+
+## 77. 主人喂药与清除药效
+
+- JDK 25 精简客户端集成服通过 `EntityMaid#interact` 验证，潜行右键时饮用药水同时施加瞬间治疗和持续加速，
+  饮用者为女仆，主人收到空瓶。牛奶保留自定义不可由牛奶治疗的效果，清除其他效果，返还空桶并解锁「邪气退散」。
+- 普通右键奶桶仍打开界面，喷溅药水不进入喂药交互，创造模式保留奶桶。日志
+  `_work/brain-smoke/run-maid-potion-interaction.log` 含 `MAID_POTION_INTERACTION_PASS`，完整构建与 Brain 回归通过。
+
+## 78. 女仆经验装瓶
+
+- 精简客户端集成服通过 `EntityMaid#interact` 验证普通提取、潜行按经验或空瓶数限制批量提取、创造模式扣空瓶，以及
+  每瓶扣 12 点经验。产物在玩家脚边掉落，生成受阻时保留经验和空瓶。低于 12 点经验不触发成就，成功后只解锁一次。
+- 剩余经验通过 NBT 往返验证。`_work/brain-smoke/run-maid-xp-bottling.log` 含 `MAID_XP_BOTTLING_PASS`，
+  JDK 25 完整构建和 Brain 回归通过。
+
+## 79. 鞍抱女仆
+
+- 精简客户端集成服验证主人用鞍抱起女仆，关闭家园并单次解锁「公主抱」。已有乘客或禁用骑乘的女仆
+  无法抱起。站立与潜行的高度偏移、抱起时的 NBT 存档以及低顶空间内放下均通过服务端断言。
+- 用客户端原版右键流程触发抱起和右键空气放下，验证客户端提示、前向位置、双方的骑乘状态同步和鞍未消耗。
+  `TLM_SADDLE_SMOKE_ONLY=1` 的独立场景日志 `_work/brain-smoke/run-maid-saddle-focused.log`
+  含 `MAID_SADDLE_CARRY_SERVER_PASS` 与 `MAID_SADDLE_CARRY_NETWORK_PASS`。
+- JDK 25 完整构建与 Brain 回归通过，见 `_work/brain-smoke/run-maid-saddle-regression.log`。
+  跨维度解除骑乘和旧版自定义模型抱姿仍待专项实机验证。
+
+## 80. 主人潜行右键解除骑乘
+
+- 精简客户端集成服通过 `EntityPlayer#interactWith` 验证主人让女仆离船并放下其乘客，
+  当次保留坐姿，下一次在地面切换坐姿。非主人无法解除骑乘，河童罗盘和背包交互优先。
+- 实际调用坐垫的自动载客逻辑验证第 59 tick 仍拒绝重新入座，第 60 tick 可重新入座。
+  同时验证鞍遵守冷却且骑乘不消费鞍。Et Futurum 双人船未在精简环境中加载。
+- `_work/brain-smoke/run-maid-dismount.log` 含 `MAID_DISMOUNT_INTERACTION_PASS`。
+  JDK 25 完整构建和 Brain 回归通过。
+
+## 81. 好感度道具右键
+
+- 精简客户端集成服通过 `EntityPlayer#interactWith` 验证普通右键加减 64 点、潜行加减 1 点、扣分降级和归零、
+  满好感设为 384 点、降级时更新最大生命并钳制当前生命。生存模式下三种道具均可重复使用。
+- 非主人无效。主人使用道具时不会打开界面、切换坐姿或解除骑乘。
+  `_work/brain-smoke/run-maid-favorability-tool.log` 含 `MAID_FAVORABILITY_TOOL_PASS`，JDK 25 完整构建和 Brain 回归通过。
+
+## 82. 空魂符收回女仆
+
+- 精简客户端集成服通过 `EntityPlayer#interactWith` 验证非主人无法收回。主人收回后原实体移除，载具和乘客各自解除骑乘。
+- 收放两方向均验证第 19 tick 仍有冷却且第 20 tick 开放。Forge 拒绝生成时保留原来的完整魂符，可立即重试。
+  恢复后保留 UUID、主人、名字、经验和手持物，家园模式关闭，累计获得女仆数不变。
+- `_work/brain-smoke/run-maid-smart-slab.log` 含 `MAID_SMART_SLAB_CAPTURE_PASS`，JDK 25 完整构建和 Brain 回归通过。
+
+## 83. 女仆与物品转换事件
+
+- 精简客户端集成服在 Forge 总线上分别订阅事件基类和 `ToMaid`。魂符、照片和胶片保存时，
+  `ToItem` 写入的字段进入物品 NBT。恢复时 `ToMaid` 收到尚未读取 NBT 的女仆，修改名字后生成的女仆使用新名字。
+- Forge 拒绝魂符生成时，原物品 NBT 不受监听器对副本的修改影响，重试可恢复女仆。
+  胶片的转换事件收到已清理的死亡数据，恢复时不复制原经验或装备。
+- `_work/brain-smoke/run-maid-item-transform.log` 含 `MAID_SMART_SLAB_CAPTURE_PASS` 和 `MAID_ITEM_TRANSFORM_PASS`。
+  JDK 25 完整构建和 Brain 回归通过，API JAR 与模组 JAR 均含事件基类和两个子类。
+
+## 84. 主人潜行右键喂金苹果
+
+- 通过集成服 `EntityPlayer#interactWith` 验证普通右键和非主人不会触发喂食，主人潜行喂食优先于解除骑乘。
+  普通和附魔金苹果分别核对生命恢复、伤害吸收、抗性和抗火的等级与时长，先喂普通再喂附魔时伤害吸收从 4 点升至 16 点。
+- 生存和创造均消耗一枚，堆叠剩余物保留自定义名字，耗尽清空手持槽。仅附魔金苹果授予「Good Apple」，重复喂食不重复解锁。
+- `_work/brain-smoke/run-maid-golden-apple.log` 含 `MAID_GOLDEN_APPLE_FEED_PASS`，JDK 25 完整构建和 Brain 回归通过。
+
+## 85. 女仆准星交互提示
+
+- 精简客户端在 Forge HUD 事件中注入自家女仆和附魔金苹果，确认准星右侧绘制物品图标、上游问号图标及换行提示。
+  截图见 `run/client/screenshots/maid-interaction-tip.png`。
+- 核对八项配置均可编辑、金苹果开关即时影响提示，以及普通金苹果、喷溅药水、空白命名牌、
+  背包剪刀和主人转换工具的筛选。集成服通过 `EntityPlayer#interactWith` 验证主人使用已命名的命名牌。
+- `_work/brain-smoke/run-maid-tip-overlay.log` 含 `MAID_TIP_OVERLAY_PASS` 和 `MAID_NAMED_TAG_PASS`。
+  JDK 25 完整构建和 Brain 回归通过，Et Futurum 双人船的提示抑制仍待整包实测。
+
+## 86. 普通指南针显示任务区域
+
+- 精简客户端走原版实体右键发包流程。收到工作、休息和睡觉三个中心及服务端半径，核对 30 秒预览期限。
+  截图 `run/client/screenshots/maid-compass-area.png` 确认三色范围、标签、女仆高亮及指南针准星提示。
+- SimpleImpl 编解码往返覆盖负维度 ID、原点和缺失的日程点。配置菜单同时验证九个 HUD 开关均可编辑。
+- `_work/brain-smoke/run-maid-compass-area.log` 含 `MAID_COMPASS_CODEC_PASS` 和 `MAID_COMPASS_PREVIEW_PASS`。
+  JDK 25 完整构建和 Brain 回归通过。
+
+## 87. 空白命名牌编辑
+
+- 精简客户端走原版实体右键和 SimpleImpl 提交流程。取消与空白确认保留物品，改变窗口尺寸后保留草稿。
+  确认含中文的名称后，生存模式消耗一张，客户端收到名称和始终显示选项，女仆渲染器接受该标签。
+  截图见 `run/client/screenshots/maid-name-tag.png`。
+- 服务端验证拒绝无效名称、非主人、超距和提交前换成已命名的命名牌。创造模式确认后保留命名牌，
+  名称与始终显示选项可经 NBT 往返恢复。已命名的命名牌仍通过原版交互生效。
+- `_work/brain-smoke/run-maid-blank-name-tag-recheck.log` 含 `MAID_NAME_TAG_NETWORK_PASS`、
+  `MAID_BLANK_NAME_TAG_PASS` 和 `MAID_NAME_TAG_SERVER_PASS`。JDK 25 完整构建和 Brain 回归通过。
+
+## 88. 女仆背包装备与剪除
+
+- 集成服通过 `EntityPlayer#interactWith` 核对主人归属、生存与创造模式消耗、
+  「Pack It Up」成就、剪刀耐久及第 19 和第 20 tick 的冷却边界。玩家冷却覆盖与另一名女仆的交互。
+- 大背包换成水箱时返还旧背包并掉落超出新容量的物品，剪下水箱后验证容器物品和 1250 mB 水量。
+  创造玩家物品栏已满时，旧背包落在玩家身边。
+- 用 Forge 方块快照恢复状态拒绝掉落实体生成。换包失败时保留溢出槽、新旧背包，剪下失败时保留已装备背包。
+  恢复掉落后在同一 tick 重试，验证换装正常完成。
+- `_work/brain-smoke/run-maid-backpack-final.log` 含 `MAID_BACKPACK_INTERACTION_PASS`、
+  `MAID_BLANK_NAME_TAG_PASS` 和 `MAID_NAME_TAG_SERVER_PASS`，没有 Brain 断言失败。
+  完整 Brain 回归与 JDK 25 构建通过。背包冒烟安排在 AI 行为断言之后，避免改动寻路场景的共享随机状态。
+
+## 89. 女仆骑乘开关
+
+- 集成服通过 `EntityMaid#mountEntity` 核对关闭骑乘时拒绝普通船、坐垫和扫帚乘客座，
+  活动用 `EntitySit` 仍可乘坐，重新开启后普通船恢复可用。
+- `_work/brain-smoke/run-maid-mount-rideable.log` 含 `MAID_MOUNT_RIDEABLE_PASS`、
+  `MAID_BACKPACK_INTERACTION_PASS` 和 `BUILD SUCCESSFUL`。完整 Brain 回归通过。

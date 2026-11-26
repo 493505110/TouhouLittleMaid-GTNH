@@ -14,7 +14,7 @@ import com.github.tartaricacid.touhoulittlemaid.block.ModBlocks;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemEntityPlaceholder;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 
-// PORT: upstream FavorabilityAdvancement and ChallengeAdvancement — Forge 1.7.10 achievement page.
+// PORT: upstream MaidBaseAdvancement, FavorabilityAdvancement and ChallengeAdvancement — Forge 1.7.10 achievements.
 public enum MaidAchievements {
 
     FAVORABILITY_INCREASED(0, 2, () -> new ItemStack(ModItems.FAVORABILITY_TOOL_ADD)),
@@ -32,7 +32,17 @@ public enum MaidAchievements {
     KILL_WITHER(12, 0, () -> new ItemStack(ModItems.KILL_WITHER)),
     KILL_DRAGON(12, 2, () -> new ItemStack(ModItems.KILL_DRAGON)),
     MAID_FISHING(8, 2, () -> new ItemStack(Items.fishing_rod)),
-    MAID_FISHING_ENCHANTED_BOOK(8, 4, () -> new ItemStack(Items.enchanted_book));
+    MAID_FISHING_ENCHANTED_BOOK(8, 4, () -> new ItemStack(Items.enchanted_book)),
+    MAID_FEED_PLAYER(6, 6, () -> new ItemStack(Items.cooked_beef)),
+    MAID_FARM(2, 6, () -> new ItemStack(Items.iron_hoe)),
+    MAID_FEED_ANIMAL(4, 6, () -> new ItemStack(Items.wheat)),
+    SWITCH_TASK(0, 6, () -> new ItemStack(Items.feather)),
+    SWITCH_SCHEDULE(0, 8, () -> new ItemStack(Items.clock)),
+    CLEAR_MAID_EFFECTS(2, 8, () -> new ItemStack(Items.milk_bucket)),
+    TAKE_MAID_XP(4, 8, () -> new ItemStack(Items.experience_bottle)),
+    PICKUP_MAID(6, 8, () -> new ItemStack(Items.saddle)),
+    EAT_ENCHANTED_GOLDEN_APPLE(8, 8, () -> new ItemStack(Items.golden_apple, 1, 1)),
+    MAID_BACKPACK(10, 8, () -> new ItemStack(ModItems.MAID_BACKPACK_BIG));
 
     private final int column;
     private final int row;

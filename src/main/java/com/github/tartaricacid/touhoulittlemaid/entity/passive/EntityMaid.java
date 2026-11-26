@@ -3,6 +3,7 @@ package com.github.tartaricacid.touhoulittlemaid.entity.passive;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 import net.minecraft.block.Block;
@@ -11,7 +12,6 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityAgeable;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.SharedMonsterAttributes;
-import net.minecraft.entity.ai.EntityAIBase;
 import net.minecraft.entity.ai.EntityAISwimming;
 import net.minecraft.entity.ai.attributes.AttributeModifier;
 import net.minecraft.entity.ai.attributes.IAttribute;
@@ -25,6 +25,7 @@ import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.entity.projectile.EntityArrow;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
+import net.minecraft.inventory.IInventory;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemArmor;
 import net.minecraft.item.ItemAxe;
@@ -73,7 +74,6 @@ import com.github.tartaricacid.touhoulittlemaid.capability.MaidNumCapability;
 import com.github.tartaricacid.touhoulittlemaid.client.animation.MaidAnimatable;
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidAmbient;
-import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidAttack;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidBeg;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidBreath;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidEdible;
@@ -85,7 +85,6 @@ import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidPanic;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidPickupItems;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidReturnHome;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidSit;
-import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidSnowballFight;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidActivity;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidBrain;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidShield;
@@ -95,10 +94,10 @@ import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackManager;
 import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackTank;
 import com.github.tartaricacid.touhoulittlemaid.entity.data.inner.AttackListData;
 import com.github.tartaricacid.touhoulittlemaid.entity.favorability.FavorabilityCooldowns;
-import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityBroomSeat;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityPowerPoint;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityTombstone;
+import com.github.tartaricacid.touhoulittlemaid.entity.task.meal.MaidFoodEffects;
 import com.github.tartaricacid.touhoulittlemaid.entity.task.meal.MaidMealManager;
 import com.github.tartaricacid.touhoulittlemaid.gui.MaidGuiHandler;
 import com.github.tartaricacid.touhoulittlemaid.init.MaidAchievements;
@@ -161,6 +160,9 @@ public class EntityMaid extends EntityTameable {
         0.0D,
         Integer.MAX_VALUE).setShouldWatch(true);
     private static final double MAX_LOCAL_PICKUP_QUERY_RANGE = 64.0D;
+    private static final int BACKPACK_COOLDOWN_TICKS = 20;
+    private static final String BACKPACK_ITEM_READY = "TLMBackpackItemReady";
+    private static final String BACKPACK_SHEARS_READY_PREFIX = "TLMBackpackShearsReady.";
     /** EntityTameable uses 16 (flags) and 17 (owner uuid). */
     private static final int DATA_TASK_ID = 18;
     private static final int DATA_FLAGS = 19;
@@ -231,6 +233,8 @@ public class EntityMaid extends EntityTameable {
     private static final String BACKPACK_NBT = "MaidBackpack";
     private static final String HOME_MEAL_NBT = "LastMaidHomeMeal";
     private long nextHomeMeal;
+    private long nextBoardingTick;
+    private int backpackDelay;
     private static final String INVULNERABLE_NBT = "MaidInvulnerable";
     private static final String SCHEDULE_POS_NBT = "MaidSchedulePos";
     private static final String SCHEDULE_WORK_NBT = "Work";
@@ -281,7 +285,7 @@ public class EntityMaid extends EntityTameable {
     private final BaubleInventory baubleInventory = new BaubleInventory(this);
     private final MaidBrain brain = new MaidBrain(this);
     private MaidAnimatable animatable;
-    private EntityAIBase taskAI;
+    private List<IMaidTask.WorkGoal> workGoals = List.of();
     private boolean taskAIRegistered;
     /** Remaining ticks of the PANIC activity; see {@link MaidBrain}. */
     private int panicTicks;
@@ -680,7 +684,7 @@ public class EntityMaid extends EntityTameable {
         ItemStack stack = MaidInventory.BACK_ITEM_SLOT < getAvailableBackpackIndex()
             ? this.maidInventory.getStackInSlot(MaidInventory.BACK_ITEM_SLOT)
             : null;
-        if (stack == null || stack.stackSize <= 0 || stack.getMaxDamage() <= 0) {
+        if (stack == null || stack.stackSize <= 0) {
             if (current != null) {
                 this.dataWatcher.updateObject(DATA_BACK_ITEM, null);
             }
@@ -691,7 +695,7 @@ public class EntityMaid extends EntityTameable {
         }
     }
 
-    // PORT: upstream RandomEmoji. 1.7.10 syncs one short-lived kaomoji as a string.
+    // PORT: upstream ChatBubbleManager. 1.7.10 syncs one text key or kaomoji at a time.
     private void tickChatBubble() {
         if (this.chatBubbleTicks > 0) {
             if (--this.chatBubbleTicks == 0 || !isChatBubbleShow()) {
@@ -706,8 +710,13 @@ public class EntityMaid extends EntityTameable {
     }
 
     private void showChatBubble(String text) {
-        if (isChatBubbleShow() && this.chatBubbleTicks == 0) {
-            this.chatBubbleTicks = BUBBLE_DURATION;
+        showChatBubble(text, BUBBLE_DURATION);
+    }
+
+    /** Display a text key or a literal until its duration expires. */
+    public void showChatBubble(String text, int durationTicks) {
+        if (!worldObj.isRemote && isChatBubbleShow() && this.chatBubbleTicks == 0 && durationTicks > 0) {
+            this.chatBubbleTicks = durationTicks;
             this.dataWatcher.updateObject(DATA_CHAT_BUBBLE, text);
         }
     }
@@ -1087,6 +1096,16 @@ public class EntityMaid extends EntityTameable {
 
     public void setRideable(boolean value) {
         setMaidFlag(FLAG_RIDEABLE, value);
+    }
+
+    public boolean isBoardingOnCooldown() {
+        return worldObj.getTotalWorldTime() < this.nextBoardingTick;
+    }
+
+    private void dismountByOwner() {
+        // 1.7.10 mountEntity has no 1.20 boarding cooldown.
+        this.nextBoardingTick = worldObj.getTotalWorldTime() + 60L;
+        mountEntity(null);
     }
 
     /** PORT: upstream {@code isOwnedBy}; 1.7.10 exposes the mapped owner check. */
@@ -1526,15 +1545,21 @@ public class EntityMaid extends EntityTameable {
     }
 
     private void finishFood(int hand, ItemFood food) {
-        // 1.7.10 food hooks require EntityPlayer.
         ItemStack consumed = this.maidInventory.decrStackSize(hand, 1);
+        MaidFoodEffects.apply(this, consumed);
         this.worldObj.playSoundAtEntity(this, "random.burp", 0.5F, 1.0F);
         returnUseContainer(consumed, food instanceof ItemSoup ? Items.bowl : null);
     }
 
     private void finishPotion(int hand, ItemPotion potion) {
         ItemStack consumed = this.maidInventory.decrStackSize(hand, 1);
-        List<PotionEffect> effects = potion.getEffects(consumed);
+        applyDrinkingPotion(consumed, potion);
+        playSound("random.drink", 0.5F, 1.0F);
+        returnUseContainer(consumed, Items.glass_bottle);
+    }
+
+    public void applyDrinkingPotion(ItemStack stack, ItemPotion potion) {
+        List<PotionEffect> effects = potion.getEffects(stack);
         if (effects != null) {
             for (PotionEffect effect : effects) {
                 Potion type = Potion.potionTypes[effect.getPotionID()];
@@ -1547,8 +1572,6 @@ public class EntityMaid extends EntityTameable {
                 }
             }
         }
-        playSound("random.drink", 0.5F, 1.0F);
-        returnUseContainer(consumed, Items.glass_bottle);
     }
 
     private void returnUseContainer(ItemStack consumed, Item fallback) {
@@ -1655,6 +1678,17 @@ public class EntityMaid extends EntityTameable {
         return applyAttributeModifiers(baseDamage, modifiers);
     }
 
+    /** PORT: upstream EntityMaid#getMeleeAttackRangeSqr, with a base reach of 2 in 1.7.10. */
+    public double getMeleeAttackReachSquared() {
+        double reach = switch (getFavorabilityLevel()) {
+            case 1 -> 3.0D;
+            case 2 -> 5.0D;
+            case 3 -> 7.0D;
+            default -> 2.0D;
+        };
+        return reach * reach;
+    }
+
     /** PORT: vanilla 1.20 weapon attack speeds, since 1.7.10 has no built-in attack-speed attribute. */
     public int getMeleeAttackCooldownTicks() {
         ItemStack held = getHeldItem();
@@ -1732,23 +1766,20 @@ public class EntityMaid extends EntityTameable {
         return true;
     }
 
-    /** Rebuild the active task goal using the current configuration. */
+    /** Rebuild the active task goals using the current configuration. */
     public void refreshTaskAI() {
         if (this.taskAIRegistered) {
-            this.tasks.removeTask(this.taskAI);
+            removeWorkGoals();
             this.taskAIRegistered = false;
         }
-        IMaidTask task = getTask();
-        this.taskAI = task == null ? null : task.createTask(this);
+        this.workGoals = List.copyOf(getTask().createWorkGoals(this));
         onActivityChanged(this.brain.getActivity());
     }
 
-    private void addWorkTaskAI() {
-        // Melee can interrupt ordinary following. Sitting, healing and
-        // returning to the home boundary still take precedence.
-        int priority = this.taskAI instanceof EntityAIMaidAttack ? 3
-            : this.taskAI instanceof EntityAIMaidSnowballFight ? 6 : 5;
-        this.tasks.addTask(priority, this.taskAI);
+    private void removeWorkGoals() {
+        for (IMaidTask.WorkGoal workGoal : this.workGoals) {
+            this.tasks.removeTask(workGoal.goal());
+        }
     }
 
     /** PORT: upstream {@code EntityMaid#getBrain()}. */
@@ -1771,15 +1802,17 @@ public class EntityMaid extends EntityTameable {
      * WORK and RIDE_WORK allows fishing to keep its seat and hook state.
      */
     public void onActivityChanged(MaidActivity activity) {
-        boolean shouldWork = this.taskAI != null
+        boolean shouldWork = !this.workGoals.isEmpty()
             && (activity == MaidActivity.WORK || activity == MaidActivity.RIDE_WORK && getTask().canWorkWhileRiding());
         if (shouldWork == this.taskAIRegistered) {
             return;
         }
         if (shouldWork) {
-            addWorkTaskAI();
+            for (IMaidTask.WorkGoal workGoal : this.workGoals) {
+                this.tasks.addTask(workGoal.priority(), workGoal.goal());
+            }
         } else {
-            this.tasks.removeTask(this.taskAI);
+            removeWorkGoals();
         }
         this.taskAIRegistered = shouldWork;
     }
@@ -2157,6 +2190,38 @@ public class EntityMaid extends EntityTameable {
         }
     }
 
+    // PORT: upstream mixin/EntityMixin#positionRider — adjust the maid after vanilla updates its rider position.
+    @Override
+    public void updateRidden() {
+        super.updateRidden();
+        if (this.ridingEntity instanceof EntityPlayer player) {
+            float yaw = player.renderYawOffset * ((float) Math.PI / 180.0F);
+            setPosition(
+                player.posX - 0.75D * MathHelper.sin(yaw),
+                player.boundingBox.minY + (player.isSneaking() ? -0.15D : 0.15D) + this.yOffset - this.ySize,
+                player.posZ + 0.75D * MathHelper.cos(yaw));
+        }
+    }
+
+    @Override
+    public void mountEntity(Entity vehicle) {
+        if (vehicle != null && !(vehicle instanceof EntitySit) && !isRideable()) {
+            return;
+        }
+        if (vehicle == null && this.ridingEntity instanceof EntityPlayer player) {
+            // Vanilla puts dismounted riders above their mount. Use the player's feet so a low ceiling is safe.
+            boolean sameWorld = player.worldObj == this.worldObj;
+            double x = sameWorld ? player.posX : this.posX;
+            double y = sameWorld ? player.boundingBox.minY : this.boundingBox.minY;
+            double z = sameWorld ? player.posZ : this.posZ;
+            super.mountEntity(null);
+            this.ySize = 0.0F;
+            setLocationAndAngles(x, y, z, this.rotationYaw, this.rotationPitch);
+            return;
+        }
+        super.mountEntity(vehicle);
+    }
+
     @Override
     public void onLivingUpdate() {
         this.swimDirection = null;
@@ -2169,6 +2234,9 @@ public class EntityMaid extends EntityTameable {
             --this.playerHurtSoundCooldown;
         }
         if (!this.worldObj.isRemote) {
+            if (this.backpackDelay > 0) {
+                --this.backpackDelay;
+            }
             this.shield.tick();
             tickMealParticles();
             updateSwimmingPose();
@@ -2423,19 +2491,33 @@ public class EntityMaid extends EntityTameable {
             if (!worldObj.isRemote && handleBackpackInteraction(player)) {
                 return true;
             }
-            // PORT: upstream event/maid/SwitchSittingEvent runs after item-specific events.
+            ItemStack held = player.getHeldItem();
+            if (held != null && held.getItem() == Items.name_tag && held.hasDisplayName()) {
+                // Let vanilla apply the name from an anvil-named tag.
+                return false;
+            }
+            // PORT: upstream event/maid/DismountMaidEvent and SwitchSittingEvent run after item interactions.
             if (player.isSneaking()) {
-                ItemStack held = player.getHeldItem();
                 if (held != null && held.getItem() instanceof ItemKappaCompass) {
                     // Let EntityPlayer.interactWith fall through to the compass's schedule action.
                     return false;
                 }
+                if (ridingEntity != null || riddenByEntity != null) {
+                    if (!worldObj.isRemote) {
+                        if (ridingEntity != null) {
+                            dismountByOwner();
+                        }
+                        if (riddenByEntity instanceof EntityMaid passenger) {
+                            passenger.dismountByOwner();
+                        } else if (riddenByEntity != null) {
+                            riddenByEntity.mountEntity(null);
+                        }
+                    }
+                    return true;
+                }
                 if (!worldObj.isRemote) {
                     setSitting(!isSitting());
                     if (isSitting()) {
-                        if (ridingEntity instanceof EntityBroomSeat) {
-                            mountEntity(null);
-                        }
                         getNavigator().clearPathEntity();
                         setAttackTarget(null);
                     }
@@ -2520,87 +2602,131 @@ public class EntityMaid extends EntityTameable {
         return !oreConfigured && held.getItem() == (item instanceof Item ? item : Items.cake);
     }
 
-    /**
-     * PORT: upstream {@code HandleBackpackEvent}. Shears take the backpack off
-     * (dropping items past the empty capacity), a backpack item puts one on,
-     * and a swapped backpack is returned to the player. Upstream also applies a
-     * 20-tick cooldown and fires an advancement trigger; neither is needed yet.
-     */
+    // PORT: upstream event/maid/HandleBackpackEvent — 1.7.10 has no player item cooldown tracker.
     private boolean handleBackpackInteraction(EntityPlayer player) {
         ItemStack held = player.getHeldItem();
-        if (held == null) {
+        if (held == null || held.stackSize <= 0 || this.backpackDelay > 0) {
             return false;
         }
         IMaidBackpack empty = BackpackManager.getEmptyBackpack();
         IMaidBackpack current = getMaidBackpackType();
-        if (held.getItem() instanceof ItemShears) {
-            if (current == null || current == empty) {
-                return false;
-            }
-            dropInventoryFrom(empty == null ? MaidInventory.EQUIPMENT_SLOTS : empty.getAvailableMaxContainerIndex());
-            removeBackpack(stack -> giveToPlayer(player, stack));
-            held.damageItem(1, player);
-            worldObj.playSoundAtEntity(this, "mob.horse.leather", 0.5F, 1.0F);
-            return true;
-        }
-        IMaidBackpack backpack = BackpackManager.find(held);
-        if (backpack == null || backpack == empty || backpack == current) {
+        boolean shears = held.getItem() instanceof ItemShears;
+        IMaidBackpack replacement = shears ? empty : BackpackManager.find(held);
+        NBTTagCompound cooldowns = player.getEntityData();
+        long now = worldObj.getTotalWorldTime();
+        String cooldown = shears ? BACKPACK_SHEARS_READY_PREFIX + Item.itemRegistry.getNameForObject(held.getItem())
+            : BACKPACK_ITEM_READY;
+        if (replacement == null || replacement == current
+            || (!shears && replacement == empty)
+            || now < cooldowns.getLong(cooldown)) {
             return false;
         }
-        removeBackpack(stack -> giveToPlayer(player, stack));
-        dropInventoryFrom(backpack.getAvailableMaxContainerIndex());
+        this.backpackDelay = BACKPACK_COOLDOWN_TICKS;
+        int firstOverflow = Math.max(MaidInventory.EQUIPMENT_SLOTS, replacement.getAvailableMaxContainerIndex());
+        if (!collectBackpackSlots(this.maidInventory, firstOverflow, stack -> dropBackpackItem(this, stack, 0.0F))
+            || !removeBackpack(
+                stack -> giveToPlayer(player, stack),
+                backpack -> backpack.onTakeOff(held, player, this))) {
+            this.backpackDelay = 0;
+            return true;
+        }
+        cooldowns.setLong(cooldown, now + BACKPACK_COOLDOWN_TICKS);
+        if (shears) {
+            held.damageItem(1, player);
+        } else {
+            equipBackpack(player, held, replacement);
+        }
+        playSound("mob.horse.leather", 0.5F, 1.0F);
+        return true;
+    }
+
+    private void equipBackpack(EntityPlayer player, ItemStack held, IMaidBackpack backpack) {
         setMaidBackpackId(backpack.getId());
         if ("tank_backpack".equals(backpack.getId())) {
             backpackTank.readFromItem(held);
             syncBackpackFluid();
         }
-        if (!player.capabilities.isCreativeMode) {
-            if (--held.stackSize <= 0) {
-                player.destroyCurrentEquippedItem();
-            }
+        --held.stackSize;
+        if (player.capabilities.isCreativeMode) {
+            // Replacing the stack prevents EntityPlayer.interactWith from restoring its creative count.
+            player.inventory
+                .setInventorySlotContents(player.inventory.currentItem, held.stackSize == 0 ? null : held.copy());
+        } else if (held.stackSize == 0) {
+            player.destroyCurrentEquippedItem();
         }
-        worldObj.playSoundAtEntity(this, "mob.horse.leather", 0.5F, 1.0F);
+        backpack.onPutOn(held, player, this);
+        MaidAchievements.MAID_BACKPACK.award(player);
+    }
+
+    private void removeBackpack(Consumer<ItemStack> collect) {
+        removeBackpack(stack -> {
+            collect.accept(stack);
+            return true;
+        }, backpack -> {});
+    }
+
+    private boolean removeBackpack(Predicate<ItemStack> collect, Consumer<IMaidBackpack> onTakeOff) {
+        IMaidBackpack current = getMaidBackpackType();
+        if (current == null || current.getItem() == null) {
+            return true;
+        }
+        ItemStack bag = new ItemStack(current.getItem());
+        IInventory extraSlots = switch (current.getId()) {
+            case "furnace_backpack" -> this.backpackFurnace;
+            case "tank_backpack" -> this.backpackTank;
+            default -> null;
+        };
+        if (extraSlots != null && !collectBackpackSlots(extraSlots, 0, collect)) {
+            return false;
+        }
+        if (extraSlots == this.backpackTank) {
+            this.backpackTank.writeToItem(bag);
+        }
+        if (!collect.test(bag)) {
+            return false;
+        }
+        onTakeOff.accept(current);
+        if (extraSlots == this.backpackFurnace) {
+            this.backpackFurnace.resetProgress();
+        } else if (extraSlots == this.backpackTank) {
+            this.backpackTank.clearFluid();
+            syncBackpackFluid();
+        }
+        setMaidBackpackId("");
         return true;
     }
 
-    private void removeBackpack(java.util.function.Consumer<ItemStack> collect) {
-        IMaidBackpack current = getMaidBackpackType();
-        if (current == null || current.getItem() == null) {
-            return;
-        }
-        ItemStack bag = new ItemStack(current.getItem());
-        switch (current.getId()) {
-            case "furnace_backpack" -> backpackFurnace.drainItems(collect);
-            case "tank_backpack" -> {
-                backpackTank.drainItems(collect);
-                backpackTank.writeToItem(bag);
-                backpackTank.clearFluid();
-                syncBackpackFluid();
-            }
-            default -> {}
-        }
-        setMaidBackpackId("");
-        collect.accept(bag);
-    }
-
-    /** Drops every backpack slot at or past {@code startIndex}. */
-    private void dropInventoryFrom(int startIndex) {
-        for (int slot = Math.max(MaidInventory.EQUIPMENT_SLOTS, startIndex); slot < MaidInventory.SIZE; slot++) {
-            ItemStack stack = this.maidInventory.getStackInSlot(slot);
+    private static boolean collectBackpackSlots(IInventory inventory, int first, Predicate<ItemStack> collect) {
+        for (int slot = first; slot < inventory.getSizeInventory(); slot++) {
+            ItemStack stack = inventory.getStackInSlot(slot);
             if (stack != null) {
-                entityDropItem(stack, 0.0F);
-                this.maidInventory.setInventorySlotContents(slot, null);
+                if (stack.stackSize > 0 && !collect.test(stack)) {
+                    return false;
+                }
+                inventory.setInventorySlotContents(slot, null);
             }
         }
+        return true;
     }
 
-    private static void giveToPlayer(EntityPlayer player, ItemStack stack) {
-        if (stack == null) {
-            return;
+    private static boolean giveToPlayer(EntityPlayer player, ItemStack stack) {
+        // InventoryPlayer can discard the remainder when a creative player's inventory is full.
+        if (!player.capabilities.isCreativeMode || player.inventory.getFirstEmptyStack() >= 0
+            && stack.stackSize <= Math.min(stack.getMaxStackSize(), player.inventory.getInventoryStackLimit())) {
+            player.inventory.addItemStackToInventory(stack);
         }
-        if (!player.inventory.addItemStackToInventory(stack)) {
-            player.entityDropItem(stack, 0.5F);
-        }
+        return stack.stackSize <= 0 || dropBackpackItem(player, stack, 0.5F);
+    }
+
+    private static boolean dropBackpackItem(Entity source, ItemStack stack, float offsetY) {
+        EntityItem drop = new EntityItem(
+            source.worldObj,
+            source.posX,
+            source.posY + offsetY,
+            source.posZ,
+            stack.copy());
+        drop.delayBeforeCanPickup = 10;
+        return source.worldObj.spawnEntityInWorld(drop);
     }
 
     @Override
