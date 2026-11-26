@@ -1297,3 +1297,5 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
 
 - 创造栏手办变体集合与客户端模型注册表一致，覆盖所有内置、目录包和 ZIP 包模型 ID；公共代理仅返回内置模型。
 - `_work/model-browser-smoke/garage-kit-variants.log` 含 `GARAGE_KIT_VARIANT_SMOKE_PASS` 和完整构建通过标记。
+- 模型浏览器完整回归另通过切换器取消草稿、选择外部模型、保存同步及应用流程。
+  `_work/model-browser-smoke/full-regression.log` 含 `MODEL_BROWSER_SMOKE_PASS ALL CHECKS` 和 `BUILD SUCCESSFUL`。
