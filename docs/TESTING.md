@@ -1236,3 +1236,9 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
   该切片只涉及甘蔗方块兼容，不运行完整 Brain 回归。
 - 精简客户端复跑命令为 `gradlew.bat -I _work/frosted-ice-smoke/init.gradle runClient --offline --no-problems-report --no-configuration-cache`。
   该 init 脚本使用本地 Et Futurum jar 经 RFG deobfuscate 后的开发依赖。
+
+## 92. 骑乘讨食活动范围
+
+- 完整 Brain 集成服在主人持蛋糕且女仆同乘时，分别切换日程对应活动。`RIDE_IDLE` 会启动讨食，
+  `RIDE_WORK` 不会启动上游仅注册在骑乘待机活动中的 `MaidRideBegTask`。
+- `_work/brain-smoke/run-ride-beg-activity.log` 含 `MAID_RIDE_BEG_ACTIVITY_PASS`，并通过完整 Brain 流程及构建。

@@ -58,7 +58,7 @@ public final class EntityAIMaidBeg extends EntityAIBase {
             return (activity == MaidActivity.IDLE || activity == MaidActivity.WORK) && !maid.isSitting()
                 && maid.ridingEntity == null;
         }
-        return activity == MaidActivity.RIDE_IDLE || activity == MaidActivity.RIDE_WORK;
+        return activity == MaidActivity.RIDE_IDLE;
     }
 
     @Override
