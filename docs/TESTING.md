@@ -1256,3 +1256,9 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
 - 精简集成客户端点击女仆主界面的任务手册按钮，Forge 事件监听器收到当前女仆和任务。
   未切换屏幕时打开内置任务手册，保留原有默认行为。
 - `_work/gui-event-smoke/run.log` 含 `MAID_GUIDE_EVENT_PASS`，完整构建通过。
+
+## 95. 无效日程点 home 警告
+
+- 精简集成客户端为女仆配置 100 格外的日程点，点击主界面的 home 按钮后收到警告页。
+  验证提示键、服务端拒绝 home、返回按钮恢复原女仆界面及客户端 home 状态回滚。
+- `_work/schedule-warning-smoke/run.log` 含 `MAID_HOME_WARNING_PASS`，完整构建和 Brain 回归通过。

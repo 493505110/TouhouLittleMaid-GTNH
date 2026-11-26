@@ -515,8 +515,9 @@ gui.touhou_little_maid.wireless_io.slot_help=绿色：参与传输；红色：�
 
 message.touhou_little_maid.owner_maid_num.can_not_add=无法继续获得女仆：%s/%s。
 
-message.touhou_little_maid.check_schedule_pos.dimension=日程点位于其他维度。
-message.touhou_little_maid.check_schedule_pos.too_far=请将女仆带到任一日程点的32格内，再开启家园模式。
+message.touhou_little_maid.check_schedule_pos.dimension=§c§l记录的日程点必须与女仆处于同一维度。\n\n§6§n请使用河童的罗盘潜行右击女仆以清除记录的坐标。
+message.touhou_little_maid.check_schedule_pos.too_far=§c§l女仆距离记录的日程点过远。\n\n§6§n请使用河童的罗盘潜行右击女仆以清除记录的坐标。
+button.touhou_little_maid.maid.return=返回
 
 config.touhou_little_maid.title=车万女仆全局配置
 config.touhou_little_maid.category.maid=女仆

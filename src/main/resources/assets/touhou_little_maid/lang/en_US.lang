@@ -515,8 +515,9 @@ gui.touhou_little_maid.wireless_io.slot_help=Green: transfer; red: keep items.
 
 message.touhou_little_maid.owner_maid_num.can_not_add=Cannot acquire another maid: %s/%s.
 
-message.touhou_little_maid.check_schedule_pos.dimension=The schedule points are in another dimension.
-message.touhou_little_maid.check_schedule_pos.too_far=Move the maid within 32 blocks of a schedule point before enabling home mode.
+message.touhou_little_maid.check_schedule_pos.dimension=§c§lThe recorded schedule points must be in the same dimension as the maid.\n\n§6§nCrouch-right-click the maid with a Kappa Compass to clear the recorded positions.
+message.touhou_little_maid.check_schedule_pos.too_far=§c§lThe maid is too far from the recorded schedule points.\n\n§6§nCrouch-right-click the maid with a Kappa Compass to clear the recorded positions.
+button.touhou_little_maid.maid.return=Return
 
 config.touhou_little_maid.title=Touhou Little Maid Settings
 config.touhou_little_maid.category.maid=Maid

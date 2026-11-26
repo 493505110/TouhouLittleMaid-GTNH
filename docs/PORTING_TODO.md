@@ -789,6 +789,8 @@
 
 - [x] 使用 Forge 1.7.10 自带 `SimpleNetworkWrapper`，在 `CommonProxy` 注册消息
 - [ ] 尚未移植的功能所需上游消息
+      P3 本轮补齐 `CheckSchedulePosMessage` 对应反馈：启用 home 被维度或 32 格距离校验拒绝时，
+      客户端打开日程点警告页，返回后恢复原女仆界面。
 - [x] `MenuProvider` → `IGuiHandler` + `Container`
 - [x] **GUI 改用 1.7.10 原版 `GuiContainer` + `Container` + `IGuiHandler`**：
       ModularUI2 的 `ModularPanel` 主题底板无法可靠关闭（`disableThemeBackground`

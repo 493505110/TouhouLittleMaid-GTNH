@@ -2,11 +2,11 @@ package com.github.tartaricacid.touhoulittlemaid.network;
 
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayerMP;
-import net.minecraft.util.ChatComponentTranslation;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidSchedule;
 import com.github.tartaricacid.touhoulittlemaid.init.MaidAchievements;
+import com.github.tartaricacid.touhoulittlemaid.proxy.CommonProxy;
 
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
@@ -37,7 +37,7 @@ public class MaidConfigMessageHandler implements IMessageHandler<MaidConfigMessa
             if ((message.flags & 1) != 0 && !maid.isHomeMode()) {
                 String error = maid.getHomeModeError();
                 if (error != null) {
-                    player.addChatMessage(new ChatComponentTranslation(error));
+                    CommonProxy.NETWORK.sendTo(new HomeModeWarningMessage(error), player);
                 }
             }
             maid.setFlags(message.flags);

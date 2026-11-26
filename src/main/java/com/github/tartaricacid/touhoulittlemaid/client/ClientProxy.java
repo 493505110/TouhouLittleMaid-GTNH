@@ -72,6 +72,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.projectile.EntityMaidSnow
 import com.github.tartaricacid.touhoulittlemaid.entity.projectile.EntityThrowPowerPoint;
 import com.github.tartaricacid.touhoulittlemaid.gui.AbstractMaidContainerGui;
 import com.github.tartaricacid.touhoulittlemaid.gui.GuiMaidAttackConfig;
+import com.github.tartaricacid.touhoulittlemaid.gui.GuiSchedulePosWarning;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemChair;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidAttackListMessage;
@@ -162,6 +163,16 @@ public class ClientProxy extends CommonProxy {
             mc.theWorld.playSound(maid.posX, maid.posY, maid.posZ, "random.levelup", 1.0F, 1.0F, false);
             mc.thePlayer.addChatMessage(
                 new net.minecraft.util.ChatComponentTranslation("message.touhou_little_maid.gomoku.rank_up"));
+        });
+    }
+
+    @Override
+    public void showHomeModeWarning(String translationKey) {
+        Minecraft mc = Minecraft.getMinecraft();
+        mc.func_152344_a(() -> {
+            if (mc.currentScreen instanceof AbstractMaidContainerGui parent) {
+                mc.displayGuiScreen(new GuiSchedulePosWarning(parent, translationKey));
+            }
         });
     }
 
