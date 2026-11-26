@@ -37,7 +37,7 @@ public class ItemServantBell extends Item {
         setTextureName(TouhouLittleMaid.MOD_ID + ":servant_bell");
     }
 
-    public static void recordMaidInfo(ItemStack stack, EntityMaid maid) {
+    public static void recordMaidInfo(ItemStack stack, EntityMaid maid, String tip) {
         if (stack != null && stack.getItem() instanceof ItemServantBell) {
             if (!stack.hasTagCompound()) {
                 stack.setTagCompound(new NBTTagCompound());
@@ -47,7 +47,7 @@ public class ItemServantBell extends Item {
                 UUID_TAG,
                 maid.getUniqueID()
                     .toString());
-            tag.setString(TIP_TAG, maid.getCommandSenderName());
+            tag.setString(TIP_TAG, tip);
         }
     }
 
@@ -70,9 +70,8 @@ public class ItemServantBell extends Item {
     @Override
     public boolean itemInteractionForEntity(ItemStack stack, EntityPlayer player, EntityLivingBase target) {
         if (target instanceof EntityMaid && ((EntityMaid) target).isOwnedBy(player)) {
-            if (!player.worldObj.isRemote) {
-                recordMaidInfo(stack, (EntityMaid) target);
-                player.addChatMessage(new ChatComponentTranslation("message.touhou_little_maid.servant_bell.bound"));
+            if (player.worldObj.isRemote) {
+                TouhouLittleMaid.PROXY.openServantBellSetGui((EntityMaid) target);
             }
             return true;
         }

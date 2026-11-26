@@ -77,6 +77,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.projectile.EntityThrowPow
 import com.github.tartaricacid.touhoulittlemaid.gui.AbstractMaidContainerGui;
 import com.github.tartaricacid.touhoulittlemaid.gui.GuiMaidAttackConfig;
 import com.github.tartaricacid.touhoulittlemaid.gui.GuiSchedulePosWarning;
+import com.github.tartaricacid.touhoulittlemaid.gui.GuiServantBellSet;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemChair;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidAttackListMessage;
@@ -127,6 +128,12 @@ public class ClientProxy extends CommonProxy {
     @Override
     public void openGuideBook() {
         GuiBook.open(false);
+    }
+
+    @Override
+    public void openServantBellSetGui(EntityMaid maid) {
+        Minecraft.getMinecraft()
+            .displayGuiScreen(new GuiServantBellSet(maid));
     }
 
     @Override

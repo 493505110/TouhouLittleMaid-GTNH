@@ -78,6 +78,7 @@ import com.github.tartaricacid.touhoulittlemaid.network.MaidToggleTabMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidToggleTabMessageHandler;
 import com.github.tartaricacid.touhoulittlemaid.network.OpenBroomRiderInventoryMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.SendNameTagMessage;
+import com.github.tartaricacid.touhoulittlemaid.network.ServantBellSetMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.SyncMaidAreaMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.SyncPowerMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.WirelessIOModeMessage;
@@ -197,6 +198,7 @@ public class CommonProxy {
         NETWORK.registerMessage(GomokuRankUpMessage.Handler.class, GomokuRankUpMessage.class, 22, Side.CLIENT);
         NETWORK.registerMessage(HomeModeWarningMessage.Handler.class, HomeModeWarningMessage.class, 23, Side.CLIENT);
         NETWORK.registerMessage(ItemBreakMessage.Handler.class, ItemBreakMessage.class, 25, Side.CLIENT);
+        NETWORK.registerMessage(ServantBellSetMessage.Handler.class, ServantBellSetMessage.class, 26, Side.SERVER);
         NetworkRegistry.INSTANCE.registerGuiHandler(TouhouLittleMaid.INSTANCE, new MaidGuiHandler());
         TouhouLittleMaid.LOGGER.info("Touhou Little Maid {} (GTNH 1.7.10 port) preInit", Tags.VERSION);
     }
@@ -210,6 +212,8 @@ public class CommonProxy {
     public void showHomeModeWarning(String translationKey) {}
 
     public void showItemBreak(int entityId, ItemStack stack) {}
+
+    public void openServantBellSetGui(EntityMaid maid) {}
 
     public List<ItemChair.Data> customChairItems() {
         return List.of();

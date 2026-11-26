@@ -1304,3 +1304,10 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
 - `_work/model-browser-smoke/garage-kit-variants.log` 含 `GARAGE_KIT_VARIANT_SMOKE_PASS` 和完整构建通过标记。
 - 模型浏览器完整回归另通过切换器取消草稿、选择外部模型、保存同步及应用流程。
   `_work/model-browser-smoke/full-regression.log` 含 `MODEL_BROWSER_SMOKE_PASS ALL CHECKS` 和 `BUILD SUCCESSFUL`。
+
+## 102. 仆人铃自定义名称
+
+- Brain 集成客户端验证仆人铃名称消息的目标 ID 与名称编码，以及绑定女仆 UUID、自定义名称的 NBT 写入。
+- `_work/brain-smoke/run-servant-bell-name.log` 含 `MAID_SERVANT_BELL_NAME_PASS`、全部 Brain 回归场景通过标记，
+  无 `MAID_BRAIN_SMOKE_FAIL`，且 `BUILD SUCCESSFUL`。
+- JDK 25 完整构建通过。名称编辑界面的鼠标交互未在此场景中端到端自动化。
