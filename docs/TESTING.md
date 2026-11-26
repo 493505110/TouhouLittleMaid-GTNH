@@ -1265,6 +1265,6 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
 
 ## 96. 祭坛原料破坏粒子
 
-- 在客户端为祭坛 TE 写入草方块及 metadata，触发 `BlockAltar#addDestroyEffects`。
-  EffectRenderer 新增的破坏粒子应引用保存的草方块，且钩子返回 handled。
+- 在客户端为祭坛 TE 写入雪层 metadata 5，触发 `BlockAltar#addHitEffects` 和 `addDestroyEffects`。
+  EffectRenderer 的敲击粒子在雪层顶部生成，敲击和破坏粒子均引用保存的雪层方块。
 - `_work/altar-particle-smoke/run.log` 含 `ALTAR_DESTROY_PARTICLE_PASS`，完整构建通过。

@@ -6,6 +6,7 @@ import java.util.List;
 import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
 import net.minecraft.client.particle.EffectRenderer;
+import net.minecraft.client.particle.EntityDiggingFX;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Blocks;
 import net.minecraft.item.Item;
@@ -15,8 +16,11 @@ import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.MathHelper;
 import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.world.Explosion;
+import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
+import net.minecraft.world.biome.BiomeGenBase;
+import net.minecraftforge.common.util.ForgeDirection;
 
 import com.github.tartaricacid.touhoulittlemaid.capability.PowerCapability;
 import com.github.tartaricacid.touhoulittlemaid.crafting.AltarRecipe;
@@ -76,6 +80,79 @@ public class BlockAltar extends Block {
 
     @Override
     @SideOnly(Side.CLIENT)
+    public boolean addHitEffects(World world, MovingObjectPosition target, EffectRenderer effectRenderer) {
+        TileEntity tile = world.getTileEntity(target.blockX, target.blockY, target.blockZ);
+        if (!(tile instanceof TileEntityAltar altar)) {
+            return super.addHitEffects(world, target, effectRenderer);
+        }
+        Block originalBlock = altar.getStorageBlock();
+        if (originalBlock == Blocks.air || originalBlock.getRenderType() == -1) {
+            return true;
+        }
+
+        int x = target.blockX;
+        int y = target.blockY;
+        int z = target.blockZ;
+        int originalMetadata = altar.getStorageMeta();
+        StoredBlockAccess blockAccess = new StoredBlockAccess(world, x, y, z, originalBlock, originalMetadata);
+        float minX = (float) originalBlock.getBlockBoundsMinX();
+        float minY = (float) originalBlock.getBlockBoundsMinY();
+        float minZ = (float) originalBlock.getBlockBoundsMinZ();
+        float maxX = (float) originalBlock.getBlockBoundsMaxX();
+        float maxY = (float) originalBlock.getBlockBoundsMaxY();
+        float maxZ = (float) originalBlock.getBlockBoundsMaxZ();
+        double particleX;
+        double particleY;
+        double particleZ;
+        double shapeMinX;
+        double shapeMinY;
+        double shapeMinZ;
+        double shapeMaxX;
+        double shapeMaxY;
+        double shapeMaxZ;
+        try {
+            originalBlock.setBlockBoundsBasedOnState(blockAccess, x, y, z);
+            shapeMinX = originalBlock.getBlockBoundsMinX();
+            shapeMinY = originalBlock.getBlockBoundsMinY();
+            shapeMinZ = originalBlock.getBlockBoundsMinZ();
+            shapeMaxX = originalBlock.getBlockBoundsMaxX();
+            shapeMaxY = originalBlock.getBlockBoundsMaxY();
+            shapeMaxZ = originalBlock.getBlockBoundsMaxZ();
+            particleX = x + world.rand.nextDouble() * (shapeMaxX - shapeMinX - 0.2D) + 0.1D + shapeMinX;
+            particleY = y + world.rand.nextDouble() * (shapeMaxY - shapeMinY - 0.2D) + 0.1D + shapeMinY;
+            particleZ = z + world.rand.nextDouble() * (shapeMaxZ - shapeMinZ - 0.2D) + 0.1D + shapeMinZ;
+        } finally {
+            originalBlock.setBlockBounds(minX, minY, minZ, maxX, maxY, maxZ);
+        }
+        switch (target.sideHit) {
+            case 0 -> particleY = y + shapeMinY - 0.1D;
+            case 1 -> particleY = y + shapeMaxY + 0.1D;
+            case 2 -> particleZ = z + shapeMinZ - 0.1D;
+            case 3 -> particleZ = z + shapeMaxZ + 0.1D;
+            case 4 -> particleX = x + shapeMinX - 0.1D;
+            case 5 -> particleX = x + shapeMaxX + 0.1D;
+            default -> {}
+        }
+        EntityDiggingFX particle = new EntityDiggingFX(
+            world,
+            particleX,
+            particleY,
+            particleZ,
+            0.0D,
+            0.0D,
+            0.0D,
+            originalBlock,
+            originalMetadata,
+            target.sideHit);
+        effectRenderer.addEffect(
+            particle.applyColourMultiplier(x, y, z)
+                .multipleParticleScaleBy(0.6F)
+                .multiplyVelocity(0.2F));
+        return true;
+    }
+
+    @Override
+    @SideOnly(Side.CLIENT)
     public boolean addDestroyEffects(World world, int x, int y, int z, int metadata, EffectRenderer effectRenderer) {
         TileEntity tile = world.getTileEntity(x, y, z);
         if (!(tile instanceof TileEntityAltar altar)) {
@@ -86,6 +163,80 @@ public class BlockAltar extends Block {
             effectRenderer.addBlockDestroyEffects(x, y, z, originalBlock, altar.getStorageMeta());
         }
         return true;
+    }
+
+    private static final class StoredBlockAccess implements IBlockAccess {
+
+        private final World world;
+        private final int x;
+        private final int y;
+        private final int z;
+        private final Block block;
+        private final int metadata;
+
+        private StoredBlockAccess(World world, int x, int y, int z, Block block, int metadata) {
+            this.world = world;
+            this.x = x;
+            this.y = y;
+            this.z = z;
+            this.block = block;
+            this.metadata = metadata;
+        }
+
+        @Override
+        public Block getBlock(int x, int y, int z) {
+            return isStoredPos(x, y, z) ? this.block : this.world.getBlock(x, y, z);
+        }
+
+        @Override
+        public TileEntity getTileEntity(int x, int y, int z) {
+            return this.world.getTileEntity(x, y, z);
+        }
+
+        @Override
+        public int getLightBrightnessForSkyBlocks(int x, int y, int z, int minBlockLight) {
+            return this.world.getLightBrightnessForSkyBlocks(x, y, z, minBlockLight);
+        }
+
+        @Override
+        public int getBlockMetadata(int x, int y, int z) {
+            return isStoredPos(x, y, z) ? this.metadata : this.world.getBlockMetadata(x, y, z);
+        }
+
+        @Override
+        public int isBlockProvidingPowerTo(int x, int y, int z, int side) {
+            return this.world.isBlockProvidingPowerTo(x, y, z, side);
+        }
+
+        @Override
+        public boolean isAirBlock(int x, int y, int z) {
+            return isStoredPos(x, y, z) ? this.block == Blocks.air : this.world.isAirBlock(x, y, z);
+        }
+
+        @Override
+        public BiomeGenBase getBiomeGenForCoords(int x, int z) {
+            return this.world.getBiomeGenForCoords(x, z);
+        }
+
+        @Override
+        public int getHeight() {
+            return this.world.getHeight();
+        }
+
+        @Override
+        public boolean extendedLevelsInChunkCache() {
+            return this.world.extendedLevelsInChunkCache();
+        }
+
+        @Override
+        public boolean isSideSolid(int x, int y, int z, ForgeDirection side, boolean defaultValue) {
+            return isStoredPos(x, y, z) ? this.block.isSideSolid(this, x, y, z, side)
+                : this.world.isSideSolid(x, y, z, side, defaultValue);
+        }
+
+        private boolean isStoredPos(int x, int y, int z) {
+            return x == this.x && y == this.y && z == this.z;
+        }
     }
 
     @Override
