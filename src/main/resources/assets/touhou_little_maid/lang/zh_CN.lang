@@ -83,6 +83,7 @@ tooltips.touhou_little_maid.info.owner=主人
 tooltips.touhou_little_maid.info.model_name=模型名
 tooltips.touhou_little_maid.info.experience=经验
 tooltips.touhou_little_maid.info.favorability=好感度
+tooltips.touhou_little_maid.info.game_skill.gomoku=输：%d次，段位：%d
 tooltips.touhou_little_maid.info.task=任务
 tooltips.touhou_little_maid.info.schedule=日程
 tooltips.touhou_little_maid.info.invulnerable=无敌

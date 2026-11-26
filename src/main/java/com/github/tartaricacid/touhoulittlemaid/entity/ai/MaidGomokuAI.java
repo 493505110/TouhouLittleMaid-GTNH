@@ -22,6 +22,17 @@ public final class MaidGomokuAI {
 
     private MaidGomokuAI() {}
 
+    public static int getRank(int winCount) {
+        if (winCount <= EASY_COUNT) {
+            return 1;
+        } else if (winCount <= NORMAL_COUNT) {
+            return 2;
+        } else if (winCount <= HARD_COUNT) {
+            return 3;
+        }
+        return 4;
+    }
+
     public static AIService getService(int winCount) {
         if (winCount <= EASY_COUNT) {
             return EASY;

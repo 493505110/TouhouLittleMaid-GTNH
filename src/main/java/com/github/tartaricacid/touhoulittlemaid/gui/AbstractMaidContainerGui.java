@@ -29,6 +29,7 @@ import com.github.tartaricacid.touhoulittlemaid.api.task.IMaidTask;
 import com.github.tartaricacid.touhoulittlemaid.api.task.IMaidTask.Condition;
 import com.github.tartaricacid.touhoulittlemaid.client.resource.MaidModelPacks;
 import com.github.tartaricacid.touhoulittlemaid.compat.cloth.MenuIntegration;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.MaidGomokuAI;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidSchedule;
 import com.github.tartaricacid.touhoulittlemaid.gui.widget.ITooltipButton;
@@ -466,6 +467,14 @@ public abstract class AbstractMaidContainerGui extends GuiContainer {
         list.add(maidInfoLine("model_name", MaidModelPacks.getDisplayName(this.maid.getSkinId())));
         list.add(maidInfoLine("experience", this.maid.getExperience()));
         list.add(maidInfoLine("favorability", this.maid.getFavorability()));
+        int gomokuWins = this.maid.getGomokuWinCount();
+        list.add(
+            maidInfoLine(
+                "game_skill.gomoku",
+                StatCollector.translateToLocalFormatted(
+                    "tooltips.touhou_little_maid.info.game_skill.gomoku",
+                    gomokuWins,
+                    MaidGomokuAI.getRank(gomokuWins))));
         return list;
     }
 

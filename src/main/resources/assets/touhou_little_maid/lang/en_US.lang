@@ -83,6 +83,7 @@ tooltips.touhou_little_maid.info.owner=Owner
 tooltips.touhou_little_maid.info.model_name=Model Name
 tooltips.touhou_little_maid.info.experience=Experience
 tooltips.touhou_little_maid.info.favorability=Favorability
+tooltips.touhou_little_maid.info.game_skill.gomoku=Losses: %d, Rank: %d
 tooltips.touhou_little_maid.info.task=Task
 tooltips.touhou_little_maid.info.schedule=Schedule
 tooltips.touhou_little_maid.info.invulnerable=Invulnerable

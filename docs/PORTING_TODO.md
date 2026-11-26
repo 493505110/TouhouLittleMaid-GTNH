@@ -162,8 +162,11 @@
       1.7.10 通过 `mountEntity(null)` 同步分离，并在女仆端用 60 个世界 tick 的冷却防止重新登上扫帚、船、椅子或活动座位。
 - [x] P3 对齐 `MaidMountEvent` 的骑乘开关：集中限制 `EntityMaid#mountEntity`，覆盖鞍抱及自动登骑乘实体；
       上游活动使用的 `EntitySit` 在禁用普通骑乘时仍可正常乘坐。验证扫帚座、椅子、船的拒绝和允许登座例外。
-- [ ] P3 Et Futurum 双人船在空椅子座位已存在时应优先让女仆坐椅子；上游通过 1.20 的主乘客引用判断，
-      Et Futurum 1.7.10 兼容层尚未保留该场景。
+- [x] P3 核对 Et Futurum 2.6.65-GTNH 的双人船 API 后，将上游空椅子优先分支记为不可移植差异：
+      上游 `MaidMountEvent` 检查的 `EntityChair` 是普通 `Entity`；Et Futurum 1.7.10 的
+      `EntityNewBoat#getPassengers` 只收集 `EntityLivingBase`，`addToBoat` 也拒绝其他实体，
+      因而椅子不能成为这艘船的主乘客。现有适配继续支持玩家与女仆共乘两个 living passenger 座位。
+      本地 Et Futurum JAR 的 `javap` 核对确认了上述参数和分支。
 - [x] P3 好感度道具右键入口：移植 `UseFavorabilityToolEvent`，复用项目的 `InteractMaidEvent`，在界面、坐姿和解除骑乘前处理。
       普通与潜行右键加减 64 和 1 点，减分可降级并最低归零，满好感道具设为 384 点。
       服务端通过现有好感度接口同步点数、刷新属性并触发成就。道具可重复使用，反馈沿用上游升级音效。
@@ -813,7 +816,7 @@
       每 20 tick 向查看者发送药水持续时间和任务条件结果。药水按原版
       `Potion#isBadEffect` 分有害和其他两类，持续时间按 1.7.10 的 tick 计数显示。
       御币、灭火器和弓箭提示遵循移植版实际支持的装备槽位。女仆受雷击后的好感度信息
-      提示显示上游红花标记。近战模式提示副手灭火器可对耐火目标追加攻击。五子棋战绩提示仍待接入。
+      提示显示上游红花标记。近战模式提示副手灭火器可对耐火目标追加攻击；五子棋胜场数和对应段位接入女仆信息提示。
       模型包的 `{翻译键}` 通过 1.7.10 语言表解析，缺少译文时显示模型 ID。
 - [x] 任务配置页：上游 `DefaultMaidTaskConfigGui` 的 `default_task_config.png`
       + 提示文本；点击任务后服务端按上游行为切到该页
