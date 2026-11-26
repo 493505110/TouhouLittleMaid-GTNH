@@ -9,6 +9,8 @@ import net.minecraft.util.ChunkCoordinates;
 import net.minecraft.util.StatCollector;
 
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidAttack;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidSnowballFight;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 
 /**
@@ -16,8 +18,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
  *
  * <p>
  * PORT: upstream {@code IMaidTask#createBrainTasks} returns Brain behaviours.
- * 1.7.10 has no Brain runtime, so a task contributes one {@code EntityAIBase}
- * instead (or {@code null} for tasks that only rely on the default wander).
+ * 1.7.10 registers {@code EntityAIBase} goals with its task scheduler.
  * </p>
  */
 public interface IMaidTask {
@@ -135,4 +136,16 @@ public interface IMaidTask {
      * the entity is loaded from NBT, so implementations must create a fresh AI.
      */
     EntityAIBase createTask(EntityMaid maid);
+
+    /** Goals for the work activity, listed in scheduler registration order. */
+    default List<WorkGoal> createWorkGoals(EntityMaid maid) {
+        EntityAIBase goal = createTask(maid);
+        if (goal == null) {
+            return List.of();
+        }
+        int priority = goal instanceof EntityAIMaidAttack ? 3 : goal instanceof EntityAIMaidSnowballFight ? 6 : 5;
+        return List.of(new WorkGoal(priority, goal));
+    }
+
+    record WorkGoal(int priority, EntityAIBase goal) {}
 }

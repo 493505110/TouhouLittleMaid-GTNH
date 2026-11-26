@@ -292,6 +292,9 @@ public final class GuiMaidSkin extends GuiScreen {
     }
 
     private void clickModel(MaidModelEntry model) {
+        if (model.easterEgg()) {
+            return;
+        }
         if (isShiftKeyDown()) {
             this.mc.displayGuiScreen(new GuiMaidModelDetails(this, this.preview.worldObj, model));
         } else {
@@ -500,11 +503,19 @@ public final class GuiMaidSkin extends GuiScreen {
             int y = modelY(index);
             if (mouseX >= x && mouseX < x + 15 && mouseY >= y && mouseY < y + 24) {
                 MaidModelEntry entry = this.visibleModels.get(index);
-                drawHoveringText(
-                    List.of(MaidModelPacks.getDisplayName(entry.id()), entry.id(), translate("details")),
-                    mouseX,
-                    mouseY,
-                    this.fontRendererObj);
+                var lines = new ArrayList<String>();
+                lines.add(MaidModelPacks.getDisplayName(entry.id()));
+                if (entry.easterEgg()) {
+                    entry.description()
+                        .forEach(hint -> lines.add(MaidModelPacks.translate(hint, hint)));
+                    if (this.mc.gameSettings.advancedItemTooltips) {
+                        lines.add(entry.id());
+                    }
+                } else {
+                    lines.add(entry.id());
+                    lines.add(translate("details"));
+                }
+                drawHoveringText(lines, mouseX, mouseY, this.fontRendererObj);
                 return;
             }
         }

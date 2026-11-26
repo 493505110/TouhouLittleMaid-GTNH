@@ -1,27 +1,30 @@
 package com.github.tartaricacid.touhoulittlemaid.task;
 
-import java.util.Collections;
 import java.util.List;
 
 import net.minecraft.block.Block;
+import net.minecraft.enchantment.Enchantment;
 import net.minecraft.enchantment.EnchantmentHelper;
+import net.minecraft.entity.ai.EntityAIBase;
+import net.minecraft.entity.item.EntityItem;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.Direction;
 import net.minecraft.world.World;
 
 import com.github.tartaricacid.touhoulittlemaid.api.task.IFarmTask;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidFarm;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 import com.github.tartaricacid.touhoulittlemaid.util.SoundUtil;
 
 /**
  * PORT: upstream {@code TaskMelon} (harvests both melons and pumpkins).
  *
  * <p>
- * 1.20 has attached stem states; 1.7.10 keeps a fully grown {@code BlockStem}
- * next to the fruit instead, so a neighbour stem with metadata 7 marks the
- * fruit as grown. Silk touch drops the melon block itself, matching vanilla.
+ * 1.20 checks for an adjacent attached stem, regardless of its facing.
+ * 1.7.10 uses the mature stem metadata next to the fruit instead.
  * </p>
  */
 public class TaskMelon implements IFarmTask {
@@ -66,10 +69,8 @@ public class TaskMelon implements IFarmTask {
             return false;
         }
         for (int direction = 0; direction < 4; direction++) {
-            int offsetX = net.minecraft.util.Direction.offsetX[direction];
-            int offsetZ = net.minecraft.util.Direction.offsetZ[direction];
-            int stemX = x + offsetX;
-            int stemZ = z + offsetZ;
+            int stemX = x + Direction.offsetX[direction];
+            int stemZ = z + Direction.offsetZ[direction];
             if (world.getBlock(stemX, y, stemZ) == stem && world.getBlockMetadata(stemX, y, stemZ) >= 7) {
                 return true;
             }
@@ -81,10 +82,29 @@ public class TaskMelon implements IFarmTask {
     public void harvest(EntityMaid maid, int x, int y, int z) {
         World world = maid.worldObj;
         Block block = world.getBlock(x, y, z);
-        if (block == Blocks.melon_block && EnchantmentHelper.getSilkTouchModifier(maid)) {
-            world.playAuxSFX(2001, x, y, z, Block.getIdFromBlock(block) | (world.getBlockMetadata(x, y, z) << 12));
-            world.setBlockToAir(x, y, z);
-            EntityAIMaidFarm.storeDrops(maid, x, y, z, Collections.singletonList(new ItemStack(Blocks.melon_block)));
+        ItemStack tool = maid.getHeldItem();
+        if (block == Blocks.melon_block
+            && EnchantmentHelper.getEnchantmentLevel(Enchantment.silkTouch.effectId, tool) > 0) {
+            int metadata = world.getBlockMetadata(x, y, z);
+            if (world.setBlockToAir(x, y, z)) {
+                world.playAuxSFX(2001, x, y, z, Block.getIdFromBlock(block) | (metadata << 12));
+                tool.damageItem(1, maid);
+                MaidInventory inventory = maid.getMaidInventory();
+                if (tool.stackSize <= 0 && maid.getHeldItem() == tool) {
+                    inventory.setInventorySlotContents(MaidInventory.MAIN_HAND, null);
+                }
+                if (!world.isRemote && world.getGameRules()
+                    .getGameRuleBooleanValue("doTileDrops") && !world.restoringBlockSnapshots) {
+                    EntityItem drop = new EntityItem(
+                        world,
+                        x + 0.5D,
+                        y + 0.5D,
+                        z + 0.5D,
+                        new ItemStack(Blocks.melon_block));
+                    drop.delayBeforeCanPickup = 10;
+                    world.spawnEntityInWorld(drop);
+                }
+            }
             return;
         }
         EntityAIMaidFarm.breakBlockIntoInventory(maid, x, y, z);
@@ -101,5 +121,10 @@ public class TaskMelon implements IFarmTask {
     @Override
     public double getCloseEnoughDist() {
         return 1.5D;
+    }
+
+    @Override
+    public EntityAIBase createTask(EntityMaid maid) {
+        return new EntityAIMaidFarm(maid, this, true);
     }
 }

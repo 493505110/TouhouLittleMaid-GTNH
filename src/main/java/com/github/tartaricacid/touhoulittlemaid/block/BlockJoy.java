@@ -11,6 +11,7 @@ import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityJoy;
 
@@ -97,7 +98,9 @@ public abstract class BlockJoy extends Block {
 
     /** Shared, server-side entry point for player interaction and maid home AI. */
     public boolean trySit(World world, int x, int y, int z, EntityLivingBase passenger) {
-        if (world.isRemote || passenger.ridingEntity != null || !passenger.isEntityAlive()) {
+        if (world.isRemote || passenger.ridingEntity != null
+            || !passenger.isEntityAlive()
+            || passenger instanceof EntityMaid maid && maid.isBoardingOnCooldown()) {
             return false;
         }
         TileEntity tile = world.getTileEntity(x, y, z);

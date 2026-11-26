@@ -90,6 +90,7 @@ public final class GeneralConfig {
     public static void load(File file) {
         configuration = new Configuration(file);
         configuration.load();
+        MaidTipConfig.load(configuration);
 
         debugLog = configuration.getBoolean("debugLog", CATEGORY_GENERAL, false, "Enable verbose porting diagnostics");
         globalMaidSoundFrequency = configuration.getInt(

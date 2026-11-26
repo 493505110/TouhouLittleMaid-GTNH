@@ -22,9 +22,13 @@ import com.github.tartaricacid.touhoulittlemaid.block.ModBlocks;
 import com.github.tartaricacid.touhoulittlemaid.capability.PowerCapability;
 import com.github.tartaricacid.touhoulittlemaid.client.event.BoardStateTooltip;
 import com.github.tartaricacid.touhoulittlemaid.client.event.BroomInventoryKey;
+import com.github.tartaricacid.touhoulittlemaid.client.event.MaidAreaRenderEvent;
+import com.github.tartaricacid.touhoulittlemaid.client.event.MaidCarryHint;
 import com.github.tartaricacid.touhoulittlemaid.client.event.ShowPowerEvent;
 import com.github.tartaricacid.touhoulittlemaid.client.gui.entity.cache.MaidThumbnailCache;
+import com.github.tartaricacid.touhoulittlemaid.client.gui.item.NameTagGui;
 import com.github.tartaricacid.touhoulittlemaid.client.model.chair.ChairModelLoader;
+import com.github.tartaricacid.touhoulittlemaid.client.overlay.MaidTipsOverlay;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.block.ScarecrowRenderer;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.RenderDanmaku;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.RenderEntityBox;
@@ -74,6 +78,7 @@ import com.github.tartaricacid.touhoulittlemaid.network.MaidAttackListMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidBaubleMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidEquipmentMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidStatusMessage;
+import com.github.tartaricacid.touhoulittlemaid.network.SyncMaidAreaMessage;
 import com.github.tartaricacid.touhoulittlemaid.patchouli.client.book.gui.GuiBook;
 import com.github.tartaricacid.touhoulittlemaid.proxy.CommonProxy;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityAltar;
@@ -157,6 +162,20 @@ public class ClientProxy extends CommonProxy {
     }
 
     @Override
+    public void showMaidArea(SyncMaidAreaMessage message) {
+        Minecraft mc = Minecraft.getMinecraft();
+        mc.func_152344_a(() -> MaidAreaRenderEvent.show(message));
+    }
+
+    @Override
+    public void openMaidNameTag(EntityMaid maid) {
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc.thePlayer != null && maid.worldObj == mc.theWorld && maid.isOwnedBy(mc.thePlayer)) {
+            mc.displayGuiScreen(new NameTagGui(maid.getEntityId()));
+        }
+    }
+
+    @Override
     public void applyMaidAttackList(MaidAttackListMessage message) {
         Minecraft mc = Minecraft.getMinecraft();
         mc.func_152344_a(() -> {
@@ -191,10 +210,15 @@ public class ClientProxy extends CommonProxy {
     public void init(FMLInitializationEvent event) {
         super.init(event);
         MinecraftForge.EVENT_BUS.register(new ShowPowerEvent());
+        MinecraftForge.EVENT_BUS.register(new MaidTipsOverlay());
+        MinecraftForge.EVENT_BUS.register(new MaidAreaRenderEvent());
         MinecraftForge.EVENT_BUS.register(new BoardStateTooltip());
         FMLCommonHandler.instance()
             .bus()
             .register(new BroomInventoryKey());
+        FMLCommonHandler.instance()
+            .bus()
+            .register(new MaidCarryHint());
         ModelRegistry.registerModid(TouhouLittleMaid.MOD_ID);
         // Position 4 exists only for items since the two world metadata bits give positions 0 through 3.
         BlockPropertyRegistry.registerBlockItemProperty(ModBlocks.MAID_BEACON, BlockMaidBeacon.MODEL_POSITION, 4);

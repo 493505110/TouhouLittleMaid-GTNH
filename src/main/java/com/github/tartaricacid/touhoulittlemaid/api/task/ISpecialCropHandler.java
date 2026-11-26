@@ -49,4 +49,10 @@ public interface ISpecialCropHandler {
             }
         }
     }
+
+    /** Plants at a validated site and reports the seed cost to the farm AI. */
+    default int plantAtWorkSite(EntityMaid maid, int x, int y, int z, ItemStack seed) {
+        plant(maid, x, y, z, seed);
+        return 1;
+    }
 }

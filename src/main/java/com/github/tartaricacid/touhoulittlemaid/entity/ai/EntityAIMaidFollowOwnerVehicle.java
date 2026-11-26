@@ -123,6 +123,7 @@ public final class EntityAIMaidFollowOwnerVehicle extends EntityAIBase {
             && owner.isEntityAlive()
             && this.maid.isOwnedBy(owner)
             && this.maid.isRideable()
+            && !this.maid.isBoardingOnCooldown()
             && !this.maid.isSitting()
             && !this.maid.isHomeMode()
             && !this.maid.isSleeping()

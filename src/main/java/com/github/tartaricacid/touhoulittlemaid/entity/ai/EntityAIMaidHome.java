@@ -311,6 +311,9 @@ public class EntityAIMaidHome extends EntityAIBase {
     }
 
     private boolean sit(String kind, int seatX, double seatY, int seatZ) {
+        if (maid.isBoardingOnCooldown()) {
+            return false;
+        }
         World world = maid.worldObj;
         EntitySit seat = new EntitySit(
             world,

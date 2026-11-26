@@ -80,7 +80,8 @@ public class MaidInventory implements IInventory {
         return findBackpackItem(predicate);
     }
 
-    private int findBackpackItem(Predicate<ItemStack> predicate) {
+    /** Search the currently accessible storage slots without checking equipment. */
+    public int findBackpackItem(Predicate<ItemStack> predicate) {
         for (int slot = EQUIPMENT_SLOTS; slot < getAvailableMaxIndex(); slot++) {
             ItemStack stack = this.stacks[slot];
             if (stack != null && stack.stackSize > 0 && predicate.test(stack)) {

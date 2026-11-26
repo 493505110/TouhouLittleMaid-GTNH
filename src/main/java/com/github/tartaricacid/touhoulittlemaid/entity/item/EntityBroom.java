@@ -178,6 +178,7 @@ public class EntityBroom extends AbstractEntityFromItem {
             EntityMaid maid = (EntityMaid) entry;
             if (isOwnedMaid(maid) && maid.ridingEntity == null
                 && maid.riddenByEntity == null
+                && !maid.isBoardingOnCooldown()
                 && !maid.isSitting()
                 && !maid.isSleeping()
                 && !maid.getLeashed()

@@ -71,7 +71,7 @@ public final class EtFuturumBoatCompat {
     }
 
     public static boolean addMaid(Entity boat, EntityMaid maid) {
-        if (!canAddMaid(boat)) {
+        if (maid.isBoardingOnCooldown() || !canAddMaid(boat)) {
             return false;
         }
         invoke(addToBoat, boat, maid);

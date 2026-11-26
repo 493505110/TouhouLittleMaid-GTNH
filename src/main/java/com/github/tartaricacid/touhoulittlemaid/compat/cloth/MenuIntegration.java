@@ -23,6 +23,7 @@ import com.github.tartaricacid.touhoulittlemaid.clothconfig2.api.AbstractConfigL
 import com.github.tartaricacid.touhoulittlemaid.clothconfig2.api.ConfigBuilder;
 import com.github.tartaricacid.touhoulittlemaid.clothconfig2.api.ConfigEntryBuilder;
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
+import com.github.tartaricacid.touhoulittlemaid.config.MaidTipConfig;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -237,51 +238,13 @@ public final class MenuIntegration {
 
     private static void renderOptions(ConfigBuilder builder, ConfigEntryBuilder entries) {
         var render = builder.getOrCreateCategory(label("render"));
-        render.addEntry(
-            placeholder(
-                "render.enable_compass_tip",
-                entries.startBooleanToggle(label("render.enable_compass_tip"), true)
-                    .build()));
-        render.addEntry(
-            placeholder(
-                "render.enable_golden_apple_tip",
-                entries.startBooleanToggle(label("render.enable_golden_apple_tip"), true)
-                    .build()));
-        render.addEntry(
-            placeholder(
-                "render.enable_potion_tip",
-                entries.startBooleanToggle(label("render.enable_potion_tip"), true)
-                    .build()));
-        render.addEntry(
-            placeholder(
-                "render.enable_milk_bucket_tip",
-                entries.startBooleanToggle(label("render.enable_milk_bucket_tip"), true)
-                    .build()));
-        render.addEntry(
-            placeholder(
-                "render.enable_glass_bottle_tip",
-                entries.startBooleanToggle(label("render.enable_glass_bottle_tip"), true)
-                    .build()));
-        render.addEntry(
-            placeholder(
-                "render.enable_name_tag_tip",
-                entries.startBooleanToggle(label("render.enable_name_tag_tip"), true)
-                    .build()));
-        render.addEntry(
-            placeholder(
-                "render.enable_lead_tip",
-                entries.startBooleanToggle(label("render.enable_lead_tip"), true)
-                    .build()));
-        render.addEntry(
-            placeholder(
-                "render.enable_saddle_tip",
-                entries.startBooleanToggle(label("render.enable_saddle_tip"), true)
-                    .build()));
-        render.addEntry(
-            placeholder(
-                "render.enable_shears_tip",
-                entries.startBooleanToggle(label("render.enable_shears_tip"), true)
-                    .build()));
+        for (MaidTipConfig tip : MaidTipConfig.values()) {
+            render.addEntry(
+                entries.startBooleanToggle(label(tip.menuKey()), tip.isEnabled())
+                    .setDefaultValue(true)
+                    .setSaveConsumer(tip::setEnabled)
+                    .build());
+        }
     }
 
     static IChatComponent label(String key) {

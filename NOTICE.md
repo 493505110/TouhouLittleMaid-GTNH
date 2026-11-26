@@ -74,6 +74,9 @@ read-only development reference.
 - `assets/touhou_little_maid/textures/gui/{default_task_config,skin_select,skin_select_side,maid_custom_sound,wireless_io}.png`
 - `assets/touhou_little_maid/textures/gui/bauble_button.png` (unchanged upstream accessory-entry artwork)
 - `assets/touhou_little_maid/textures/gui/attack_task_config.png` (unchanged upstream attack list interface)
+- `assets/touhou_little_maid/textures/gui/maid_tips_icon.png` (unchanged upstream interaction prompt icon,
+  [source](https://github.com/TartaricAcid/TouhouLittleMaid/blob/8a3ac5e/src/main/resources/assets/touhou_little_maid/textures/gui/maid_tips_icon.png),
+  CC BY-NC-SA 4.0, tartaric_acid)
 - `assets/touhou_little_maid/textures/gui/{empty_model_pack_icon,maid_model_pack_icon}.png`
   (upstream fallback and Gecko pack icons, the latter from `assets/geckolib/textures/maid_icon.png` in the built-in pack)
 - `assets/touhou_little_maid/textures/chair_icon.png` (unchanged icon from the upstream bundled chair pack)
@@ -84,10 +87,17 @@ read-only development reference.
   (Shrine Lamp models and textures from upstream `src/main/resources/assets/`,
   with blockstate and texture references adapted for GTNHLib and 1.7.10)
 - `assets/touhou_little_maid/lang/{en_US,zh_CN}.lang` includes the 1.20 configuration
-  menu translations adapted from upstream `lang/{en_us,zh_cn}.json` under CC BY-NC-SA 4.0.
+  menu and interaction prompt translations adapted from upstream `lang/{en_us,zh_cn}.json` under CC BY-NC-SA 4.0.
 - `assets/touhou_little_maid/textures/slot/empty_back_show_slot.png`
 - `assets/touhou_little_maid/textures/entity/winefox{,_blue,_matured,_jk,_hanfu}.png`
 - `assets/touhou_little_maid/textures/entity/debug_floor.png` (unchanged upstream model preview grid)
+- `assets/touhou_little_maid/models/bedrock/entity/player_maid{,_slim}.json`
+  (unchanged upstream player maid geometries under CC BY-NC-SA 4.0,
+  [source](https://github.com/TartaricAcid/TouhouLittleMaid/tree/8a3ac5e/src/main/resources/assets/touhou_little_maid/models/bedrock/entity))
+- `assets/touhou_little_maid/{models,textures}/bedrock/entity/easter_egg_model.{json,png}`
+  (unchanged upstream model browser placeholder under CC BY-NC-SA 4.0,
+  [geometry](https://github.com/TartaricAcid/TouhouLittleMaid/blob/8a3ac5e/src/main/resources/assets/touhou_little_maid/models/bedrock/entity/easter_egg_model.json),
+  [texture](https://github.com/TartaricAcid/TouhouLittleMaid/blob/8a3ac5e/src/main/resources/assets/touhou_little_maid/textures/bedrock/entity/easter_egg_model.png))
 - `assets/touhou_little_maid/{models,textures}/bedrock/entity/maid_banner.{json,png}`
   (unchanged upstream maid banner geometry and pole texture under CC BY-NC-SA 4.0).
 - `assets/touhou_little_maid/{models,textures}/bedrock/entity/backpack/`

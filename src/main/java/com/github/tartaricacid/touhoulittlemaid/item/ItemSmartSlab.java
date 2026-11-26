@@ -10,6 +10,7 @@ import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
+import net.minecraft.world.WorldServer;
 
 import com.github.tartaricacid.touhoulittlemaid.capability.MaidNumCapability;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
@@ -17,7 +18,7 @@ import com.github.tartaricacid.touhoulittlemaid.util.PlaceHelper;
 
 /**
  * PORT: upstream {@code item/ItemSmartSlab.java}. Three variants share one
- * class: {@code INIT} spawns a fresh maid, {@code EMPTY} is the used-up slab
+ * class: {@code INIT} spawns a fresh maid, {@code EMPTY} captures an owned maid
  * and {@code HAS_MAID} releases a stored maid.
  *
  * <p>
@@ -33,6 +34,9 @@ public class ItemSmartSlab extends AbstractStoreMaidItem {
     }
 
     private static final String INIT_MAID_OWNER = "InitMaidOwner";
+    private static final String EMPTY_SLAB_READY = "TlmEmptySlabReady";
+    private static final String FILLED_SLAB_READY = "TlmFilledSlabReady";
+    private static final int SLAB_COOLDOWN = 20;
 
     private final Type type;
 
@@ -67,6 +71,30 @@ public class ItemSmartSlab extends AbstractStoreMaidItem {
                 .getString(INIT_MAID_OWNER);
         }
         return "";
+    }
+
+    public static void captureMaid(EntityPlayer player, EntityMaid maid) {
+        World world = maid.worldObj;
+        if (!(world instanceof WorldServer) || player.worldObj != world
+            || !maid.isEntityAlive()
+            || !maid.isOwnedBy(player)
+            || isOnCooldown(player, EMPTY_SLAB_READY)) {
+            return;
+        }
+        ItemStack held = player.getHeldItem();
+        if (held == null || held.getItem() != ModItems.SMART_SLAB_EMPTY || held.stackSize != 1) {
+            return;
+        }
+        ItemStack stored = new ItemStack(ModItems.SMART_SLAB_HAS_MAID);
+        maid.setHomeMode(false);
+        storeMaidData(stored, maid);
+        double x = maid.posX;
+        double y = maid.posY;
+        double z = maid.posZ;
+        world.removeEntity(maid);
+        player.inventory.setInventorySlotContents(player.inventory.currentItem, stored);
+        startCooldown(player, FILLED_SLAB_READY);
+        spawnEffects(world, x, y, z);
     }
 
     @Override
@@ -104,12 +132,15 @@ public class ItemSmartSlab extends AbstractStoreMaidItem {
                     return false;
                 }
                 MaidNumCapability.recordAcquisition(player);
-                spawnEffects(world, x, y, z);
                 replaceWithEmpty(player);
+                spawnEffects(world, x + 0.5D, y + 1.0D, z + 0.5D);
             }
             return true;
         }
         if (type == Type.HAS_MAID && hasMaidData(stack)) {
+            if (!world.isRemote && isOnCooldown(player, FILLED_SLAB_READY)) {
+                return false;
+            }
             NBTTagCompound data = getMaidData(stack);
             String owner = data.getString("OwnerUUID");
             if (!owner.isEmpty() && !owner.equals(
@@ -122,11 +153,11 @@ public class ItemSmartSlab extends AbstractStoreMaidItem {
                 return false;
             }
             if (!world.isRemote) {
-                if (spawnMaid(world, data, x + 0.5, y + 1, z + 0.5) == null) {
+                if (spawnMaid(world, stack, data, x + 0.5, y + 1, z + 0.5) == null) {
                     return false;
                 }
-                spawnEffects(world, x, y, z);
                 replaceWithEmpty(player);
+                spawnEffects(world, x + 0.5D, y + 1.0D, z + 0.5D);
             }
             return true;
         }
@@ -136,20 +167,24 @@ public class ItemSmartSlab extends AbstractStoreMaidItem {
     private static void replaceWithEmpty(EntityPlayer player) {
         player.inventory
             .setInventorySlotContents(player.inventory.currentItem, new ItemStack(ModItems.SMART_SLAB_EMPTY));
+        startCooldown(player, EMPTY_SLAB_READY);
     }
 
-    private static void spawnEffects(World world, int x, int y, int z) {
-        for (int i = 0; i < 12; i++) {
-            world.spawnParticle(
-                "explode",
-                x + 0.5 + world.rand.nextGaussian() * 0.4,
-                y + 1 + world.rand.nextDouble() * 0.8,
-                z + 0.5 + world.rand.nextGaussian() * 0.4,
-                0,
-                0,
-                0);
+    private static boolean isOnCooldown(EntityPlayer player, String tag) {
+        return player.worldObj.getTotalWorldTime() < player.getEntityData()
+            .getLong(tag);
+    }
+
+    private static void startCooldown(EntityPlayer player, String tag) {
+        player.getEntityData()
+            .setLong(tag, player.worldObj.getTotalWorldTime() + SLAB_COOLDOWN);
+    }
+
+    private static void spawnEffects(World world, double x, double y, double z) {
+        if (world instanceof WorldServer server) {
+            server.func_147487_a("explode", x, y + 0.4D, z, 12, 0.4D, 0.25D, 0.4D, 0.02D);
         }
-        world.playSoundEffect(x + 0.5, y + 1, z + 0.5, "random.splash", 1.0F, 0.9F);
+        world.playSoundEffect(x, y, z, "random.splash", 1.0F, world.rand.nextFloat() * 0.1F + 0.9F);
     }
 
     @Override

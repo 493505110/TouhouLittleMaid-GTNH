@@ -4,8 +4,10 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.world.World;
+import net.minecraftforge.common.MinecraftForge;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
+import com.github.tartaricacid.touhoulittlemaid.api.event.MaidAndItemTransformEvent;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 
 /**
@@ -56,12 +58,24 @@ public abstract class AbstractStoreMaidItem extends Item {
 
     /** Serializes {@code maid} into the item's {@code MaidInfo} compound. */
     public static void storeMaidData(ItemStack stack, EntityMaid maid) {
+        NBTTagCompound data = writeMaidData(maid);
+        setMaidData(stack, data);
+        MinecraftForge.EVENT_BUS.post(new MaidAndItemTransformEvent.ToItem(maid, stack, data));
+    }
+
+    protected static NBTTagCompound writeMaidData(EntityMaid maid) {
         NBTTagCompound data = new NBTTagCompound();
         maid.writeToNBT(data);
         // Position is re-applied on spawn; keeping it would teleport the maid
         // back to where it was photographed.
         data.removeTag("Pos");
         data.removeTag("Motion");
+        data.removeTag("Riding");
+        return data;
+    }
+
+    protected static void storeMaidData(ItemStack stack, EntityMaid maid, NBTTagCompound data) {
+        MinecraftForge.EVENT_BUS.post(new MaidAndItemTransformEvent.ToItem(maid, stack, data));
         setMaidData(stack, data);
     }
 
@@ -70,7 +84,15 @@ public abstract class AbstractStoreMaidItem extends Item {
      * on the server side; the caller still has to play the spawn effects.
      */
     public static EntityMaid spawnMaid(World world, NBTTagCompound data, double x, double y, double z) {
+        return spawnMaid(world, null, data, x, y, z);
+    }
+
+    protected static EntityMaid spawnMaid(World world, ItemStack source, NBTTagCompound data, double x, double y,
+        double z) {
         EntityMaid maid = new EntityMaid(world);
+        if (source != null) {
+            MinecraftForge.EVENT_BUS.post(new MaidAndItemTransformEvent.ToMaid(maid, source, data));
+        }
         maid.readFromNBT(data);
         maid.setPosition(x, y, z);
         maid.motionX = 0;

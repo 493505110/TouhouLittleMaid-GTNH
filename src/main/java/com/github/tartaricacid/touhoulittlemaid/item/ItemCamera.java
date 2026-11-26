@@ -62,11 +62,10 @@ public class ItemCamera extends AbstractStoreMaidItem {
             && player.canEntityBeSeen(maid)
             && !(maid.ridingEntity instanceof EntitySit seat && EntitySit.MAID_BED.equals(seat.getJoyType()))) {
             ItemStack photo = new ItemStack(ModItems.PHOTO);
-            storeMaidData(photo, maid);
             // Captured maids resume following after release instead of returning to their old home.
-            var data = getMaidData(photo);
+            var data = writeMaidData(maid);
             data.setByte("MaidFlags", (byte) (data.getByte("MaidFlags") & ~1));
-            setMaidData(photo, data);
+            storeMaidData(photo, maid, data);
             EntityItem dropped = new EntityItem(world, player.posX, player.posY + 0.5D, player.posZ, photo);
             dropped.delayBeforeCanPickup = 10;
             if (!world.spawnEntityInWorld(dropped)) {

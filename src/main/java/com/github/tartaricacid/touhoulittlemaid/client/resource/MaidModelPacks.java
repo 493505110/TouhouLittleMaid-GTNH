@@ -38,6 +38,8 @@ import com.github.tartaricacid.touhoulittlemaid.client.model.geo.MaidAssetLoader
 import com.github.tartaricacid.touhoulittlemaid.client.model.geo.MaidGeoModel;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.texture.ByteArrayTexture;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.texture.FilePackTexture;
+import com.github.tartaricacid.touhoulittlemaid.geckolib4.file.AnimationFile;
+import com.github.tartaricacid.touhoulittlemaid.geckolib4.resource.GeckoLibCache;
 import com.github.tartaricacid.touhoulittlemaid.model.MaidSkins;
 import com.google.common.hash.Hashing;
 import com.google.gson.JsonArray;
@@ -62,8 +64,16 @@ public final class MaidModelPacks {
     private static final String PACK_FILE = "maid_model.json";
     private static final String MODEL_FOLDER = "models/entity/";
     private static final String TEXTURE_FOLDER = "textures/entity/";
+    private static final ResourceLocation EASTER_EGG_MODEL = new ResourceLocation(
+        TouhouLittleMaid.MOD_ID,
+        "models/bedrock/entity/easter_egg_model.json");
+    private static final ResourceLocation EASTER_EGG_TEXTURE = new ResourceLocation(
+        TouhouLittleMaid.MOD_ID,
+        "textures/bedrock/entity/easter_egg_model.png");
 
     private static final Map<String, MaidModelEntry> ENTRIES = new LinkedHashMap<>();
+    private static final Map<String, MaidModelEntry> NORMAL_EGGS = new LinkedHashMap<>();
+    private static final Map<String, MaidModelEntry> HASHED_EGGS = new LinkedHashMap<>();
     private static final List<MaidModelPack> PACKS = new ArrayList<>();
     private static final MaidPackLanguages LANGUAGES = new MaidPackLanguages();
     private static boolean loaded;
@@ -80,6 +90,8 @@ public final class MaidModelPacks {
             MaidGeoModel.Builtin builtin = MaidGeoModel.builtin(id);
             MaidAssetLoader.load(builtin.model(), builtin.animation(), builtin.animationFiles());
         }
+        PlayerMaidModels.load();
+        loadEasterEggPlaceholder();
         File folder = packDirectory().toFile();
         if (!folder.isDirectory()) {
             TouhouLittleMaid.LOGGER.info("No {} folder, using built-in maid models", PACK_FOLDER);
@@ -130,6 +142,23 @@ public final class MaidModelPacks {
 
     public static MaidModelEntry defaultEntry() {
         return get(MaidSkins.DEFAULT);
+    }
+
+    // PORT: upstream SpecialMaidRenderEvent resolves a hashed tag before a plain name.
+    public static MaidModelEntry findEasterEgg(String name) {
+        if (name.isBlank()) {
+            return null;
+        }
+        if (!HASHED_EGGS.isEmpty()) {
+            String hash = Hashing.sha1()
+                .hashString(name, StandardCharsets.UTF_8)
+                .toString();
+            MaidModelEntry entry = HASHED_EGGS.get(hash);
+            if (entry != null) {
+                return entry;
+            }
+        }
+        return NORMAL_EGGS.get(name);
     }
 
     public static String getDisplayName(String id) {
@@ -185,6 +214,20 @@ public final class MaidModelPacks {
                 "",
                 null,
                 List.copyOf(ENTRIES.values())));
+    }
+
+    private static void loadEasterEggPlaceholder() {
+        try (InputStream stream = Minecraft.getMinecraft()
+            .getResourceManager()
+            .getResource(EASTER_EGG_MODEL)
+            .getInputStream()) {
+            MaidAssetLoader.registerGeo(EASTER_EGG_MODEL, stream, true);
+            GeckoLibCache.getInstance()
+                .getAnimations()
+                .put(EASTER_EGG_MODEL, new AnimationFile());
+        } catch (Exception e) {
+            TouhouLittleMaid.LOGGER.error("Failed to load the maid model easter egg placeholder", e);
+        }
     }
 
     private static void loadFolder(File root) {
@@ -307,10 +350,11 @@ public final class MaidModelPacks {
             }
             try {
                 JsonObject descriptor = element.getAsJsonObject();
+                EasterEgg egg = readEasterEgg(descriptor);
                 MaidModelEntry model = loadModel(source, descriptor);
                 if (model != null) {
-                    models.add(model);
-                    loadVariants(source, descriptor, model, models);
+                    addModel(model, egg, models);
+                    loadVariants(source, descriptor, model, egg, models);
                 }
             } catch (Exception e) {
                 TouhouLittleMaid.LOGGER.warn("Failed to load maid model in {}", sourceName, e);
@@ -330,7 +374,7 @@ public final class MaidModelPacks {
         }
     }
 
-    private static void loadVariants(PackSource source, JsonObject json, MaidModelEntry model,
+    private static void loadVariants(PackSource source, JsonObject json, MaidModelEntry model, EasterEgg egg,
         List<MaidModelEntry> models) {
         JsonElement alternatives = json.get("extra_textures");
         if (alternatives == null || !alternatives.isJsonArray()) {
@@ -365,9 +409,11 @@ public final class MaidModelPacks {
                         model.description(),
                         model.soundPack(),
                         model.legacyAnimations(),
-                        model.showBackpack());
-                    ENTRIES.put(id, variant);
-                    models.add(variant);
+                        model.showBackpack(),
+                        model.showCustomHead(),
+                        false,
+                        model.legacyModel());
+                    addModel(variant, egg, models);
                 }
             } catch (IOException | RuntimeException e) {
                 TouhouLittleMaid.LOGGER.warn("Failed to load maid texture variant {}", texture, e);
@@ -401,6 +447,8 @@ public final class MaidModelPacks {
         float scale = readScale(json, "render_entity_scale");
         float itemScale = readScale(json, "render_item_scale");
         boolean showBackpack = !json.has("show_backpack") || json.get("show_backpack")
+            .getAsBoolean();
+        boolean showCustomHead = !json.has("show_custom_head") || json.get("show_custom_head")
             .getAsBoolean();
 
         byte[] modelData = source.read(model);
@@ -443,7 +491,7 @@ public final class MaidModelPacks {
         MaidAssetLoader.registerMaidAnimations(modelId, animations);
 
         int textureId = source.texture(texture);
-        MaidModelEntry entry = new MaidModelEntry(
+        return new MaidModelEntry(
             modelIdString,
             modelId,
             modelId,
@@ -455,10 +503,51 @@ public final class MaidModelPacks {
             textList(json, "description"),
             textOr(json, "use_sound_pack_id", ""),
             List.copyOf(legacyAnimations),
-            showBackpack);
-        ENTRIES.put(modelIdString, entry);
-        return entry;
+            showBackpack,
+            showCustomHead,
+            false,
+            legacyMaid);
     }
+
+    private static EasterEgg readEasterEgg(JsonObject model) {
+        JsonElement element = model.get("easter_egg");
+        if (element == null || !element.isJsonObject()) {
+            return null;
+        }
+        JsonObject egg = element.getAsJsonObject();
+        String tag = getString(egg, "tag");
+        JsonElement encrypt = egg.get("encrypt");
+        boolean hashed = encrypt != null && encrypt.isJsonPrimitive() && encrypt.getAsBoolean();
+        return tag == null || tag.isBlank() ? null : new EasterEgg(tag, hashed);
+    }
+
+    private static void addModel(MaidModelEntry model, EasterEgg egg, List<MaidModelEntry> models) {
+        if (egg != null) {
+            (egg.hashed() ? HASHED_EGGS : NORMAL_EGGS).put(egg.tag(), model);
+            // Keep the pack row and metadata, but give previews the same neutral model upstream uses.
+            model = new MaidModelEntry(
+                model.id(),
+                EASTER_EGG_MODEL,
+                EASTER_EGG_MODEL,
+                egg.hashed() ? "{gui.touhou_little_maid.model_gui.easter_egg.encrypt}"
+                    : "{gui.touhou_little_maid.model_gui.easter_egg.normal}",
+                EASTER_EGG_TEXTURE,
+                -1,
+                1.0F,
+                model.itemScale(),
+                model.description(),
+                "",
+                List.of(),
+                false,
+                false,
+                true,
+                false);
+        }
+        ENTRIES.put(model.id(), model);
+        models.add(model);
+    }
+
+    private record EasterEgg(String tag, boolean hashed) {}
 
     private static LegacyAnimation loadLegacyAnimation(PackSource pack, ResourceLocation id) {
         LegacyAnimation builtin = LegacyEntityAnimation.fromResource(id);

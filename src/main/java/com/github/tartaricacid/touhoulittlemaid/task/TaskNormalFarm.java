@@ -100,7 +100,7 @@ public class TaskNormalFarm implements IFarmTask {
             return handler.canPlant(maid, x, y, z, seed);
         }
         World world = maid.worldObj;
-        if (!world.isAirBlock(x, y, z)) {
+        if (!EntityAIMaidFarm.canReplaceForPlanting(world, x, y, z)) {
             return false;
         }
         Block plant = getPlant(maid, seed, x, y, z);
@@ -113,15 +113,22 @@ public class TaskNormalFarm implements IFarmTask {
 
     @Override
     public void plant(EntityMaid maid, int x, int y, int z, ItemStack seed) {
+        plantAtWorkSite(maid, x, y, z, seed);
+    }
+
+    @Override
+    public int plantAtWorkSite(EntityMaid maid, int x, int y, int z, ItemStack seed) {
+        if (!canPlant(maid, x, y, z, seed)) {
+            return 0;
+        }
         ISpecialCropHandler handler = seed == null ? null : SpecialCropManager.getItemSeedHandler(seed.getItem());
         if (handler != null) {
-            handler.plant(maid, x, y, z, seed);
-            return;
+            return handler.plantAtWorkSite(maid, x, y, z, seed);
         }
-        Block plant = getPlant(maid, seed, x, y, z);
-        if (plant instanceof BlockCrops) {
-            maid.worldObj.setBlock(x, y, z, plant, 0, 3);
-        }
+        IPlantable plantable = (IPlantable) seed.getItem();
+        World world = maid.worldObj;
+        return EntityAIMaidFarm
+            .placeCrop(world, x, y, z, plantable.getPlant(world, x, y, z), plantable.getPlantMetadata(world, x, y, z));
     }
 
     @Override

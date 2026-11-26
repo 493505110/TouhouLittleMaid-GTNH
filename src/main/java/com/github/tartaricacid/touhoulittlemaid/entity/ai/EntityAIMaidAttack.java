@@ -114,8 +114,9 @@ public class EntityAIMaidAttack extends EntityAIBase {
     }
 
     private boolean isWithinReach(EntityLivingBase candidate) {
-        return this.maid.getDistanceSqToEntity(candidate) <= attackReachSquared() && this.maid.getEntitySenses()
-            .canSee(candidate);
+        return this.maid.getDistanceSqToEntity(candidate) <= this.maid.getMeleeAttackReachSquared()
+            && this.maid.getEntitySenses()
+                .canSee(candidate);
     }
 
     private boolean isWithinRidingCombatRange(EntityLivingBase candidate) {
@@ -148,18 +149,7 @@ public class EntityAIMaidAttack extends EntityAIBase {
         // PathNavigate also returns partial paths. The last step has to bring
         // the maid within striking distance, including the vertical distance.
         Vec3 end = path.getVectorFromIndex(this.maid, path.getCurrentPathLength() - 1);
-        return candidate.getDistanceSq(end.xCoord, end.yCoord, end.zCoord) <= attackReachSquared();
-    }
-
-    private double attackReachSquared() {
-        // PORT: upstream EntityMaid#getMeleeAttackRangeSqr. Keep the 1.7.10 base reach of 2.
-        double reach = switch (this.maid.getFavorabilityLevel()) {
-            case 1 -> 3.0D;
-            case 2 -> 5.0D;
-            case 3 -> 7.0D;
-            default -> 2.0D;
-        };
-        return reach * reach;
+        return candidate.getDistanceSq(end.xCoord, end.yCoord, end.zCoord) <= this.maid.getMeleeAttackReachSquared();
     }
 
     private boolean findTarget() {
@@ -167,7 +157,7 @@ public class EntityAIMaidAttack extends EntityAIBase {
             .getMemory(MaidBrain.NEARBY_LIVING)
             .orElse(List.of());
         double bestDistanceSq = Double.MAX_VALUE;
-        double reachSq = attackReachSquared();
+        double reachSq = this.maid.getMeleeAttackReachSquared();
         for (EntityLivingBase candidate : candidates) {
             double distanceSq = this.maid.getDistanceSqToEntity(candidate);
             if (distanceSq > bestDistanceSq || !isValidTarget(candidate)

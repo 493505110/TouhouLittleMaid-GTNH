@@ -1,9 +1,7 @@
 package com.github.tartaricacid.touhoulittlemaid.task;
 
-import java.util.ArrayList;
-import java.util.List;
-
 import net.minecraft.block.Block;
+import net.minecraft.block.BlockDoublePlant;
 import net.minecraft.block.BlockFlower;
 import net.minecraft.init.Blocks;
 import net.minecraft.item.ItemStack;
@@ -18,10 +16,9 @@ import com.github.tartaricacid.touhoulittlemaid.util.SoundUtil;
  * PORT: upstream {@code TaskGrass} (clears grass and flowers).
  *
  * <p>
- * 1.7.10 merges short grass and dead bushes into {@code Blocks.tallgrass}
- * (metadata 0 is the dead bush), and both grass kinds live in
- * {@code Blocks.double_plant} where the upper half carries metadata bit 8.
- * Only the lower half is harvested; both halves are removed.
+ * 1.7.10 uses {@code Blocks.tallgrass} metadata 1 and 2 for grass and fern.
+ * Either half of a double plant can be targeted. The lower half holds the
+ * plant type and supplies the drops.
  * </p>
  */
 public class TaskGrass implements IFarmTask {
@@ -52,13 +49,13 @@ public class TaskGrass implements IFarmTask {
     public boolean canHarvest(EntityMaid maid, int x, int y, int z) {
         World world = maid.worldObj;
         Block block = world.getBlock(x, y, z);
-        int meta = world.getBlockMetadata(x, y, z);
         if (block == Blocks.tallgrass) {
-            // Metadata 0 is the dead bush, which upstream does not harvest.
-            return meta != 0;
+            return world.getBlockMetadata(x, y, z) != 0;
         }
         if (block == Blocks.double_plant) {
-            return (meta & 8) == 0;
+            boolean upper = BlockDoublePlant.func_149887_c(world.getBlockMetadata(x, y, z));
+            int otherY = upper ? y - 1 : y + 1;
+            return !isDoublePlantHalf(world, x, otherY, z, !upper) || block.canEntityDestroy(world, x, otherY, z, maid);
         }
         return block instanceof BlockFlower;
     }
@@ -67,16 +64,30 @@ public class TaskGrass implements IFarmTask {
     public void harvest(EntityMaid maid, int x, int y, int z) {
         World world = maid.worldObj;
         Block block = world.getBlock(x, y, z);
-        int meta = world.getBlockMetadata(x, y, z);
-        if (block == Blocks.double_plant && (meta & 8) == 0) {
-            List<ItemStack> drops = new ArrayList<>(block.getDrops(world, x, y, z, meta, 0));
-            world.playAuxSFX(2001, x, y, z, Block.getIdFromBlock(block) | (meta << 12));
-            world.setBlockToAir(x, y, z);
-            world.setBlockToAir(x, y + 1, z);
-            EntityAIMaidFarm.storeDrops(maid, x, y, z, drops);
+        if (!canHarvest(maid, x, y, z) || !block.canEntityDestroy(world, x, y, z, maid)) {
             return;
         }
-        EntityAIMaidFarm.breakBlockIntoInventory(maid, x, y, z);
+        if (block != Blocks.double_plant) {
+            EntityAIMaidFarm.breakBlockIntoInventory(maid, x, y, z);
+            return;
+        }
+        boolean upper = BlockDoublePlant.func_149887_c(world.getBlockMetadata(x, y, z));
+        if (upper && !isDoublePlantHalf(world, x, y - 1, z, false)) {
+            EntityAIMaidFarm.removeBlock(maid, x, y, z, false);
+            return;
+        }
+        int lowerY = upper ? y - 1 : y;
+        boolean paired = isDoublePlantHalf(world, x, lowerY + 1, z, true);
+        // Breaking the lower half normally clears the upper half with a neighbor update.
+        if (EntityAIMaidFarm.removeBlock(maid, x, lowerY, z, true) && paired
+            && isDoublePlantHalf(world, x, lowerY + 1, z, true)) {
+            world.setBlockToAir(x, lowerY + 1, z);
+        }
+    }
+
+    private static boolean isDoublePlantHalf(World world, int x, int y, int z, boolean upper) {
+        return world.getBlock(x, y, z) == Blocks.double_plant
+            && BlockDoublePlant.func_149887_c(world.getBlockMetadata(x, y, z)) == upper;
     }
 
     @Override

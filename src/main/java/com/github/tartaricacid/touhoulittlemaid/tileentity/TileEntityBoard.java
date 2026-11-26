@@ -90,6 +90,7 @@ public abstract class TileEntityBoard extends TileEntity {
         if (worldObj.isRemote || !maid.isEntityAlive()
             || !maid.isTamed()
             || maid.isSitting()
+            || maid.isBoardingOnCooldown()
             || maid.ridingEntity != null
             || !TaskBoardGames.ID.equals(maid.getTaskId())
             || maid.getBrain()

@@ -6,6 +6,7 @@ import net.minecraft.util.ChatComponentTranslation;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidSchedule;
+import com.github.tartaricacid.touhoulittlemaid.init.MaidAchievements;
 
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
@@ -42,7 +43,11 @@ public class MaidConfigMessageHandler implements IMessageHandler<MaidConfigMessa
             maid.setFlags(message.flags);
         }
         if (message.setSchedule) {
-            maid.setSchedule(MaidSchedule.byOrdinal(message.schedule));
+            MaidSchedule schedule = MaidSchedule.byOrdinal(message.schedule);
+            if (schedule != maid.getSchedule()) {
+                maid.setSchedule(schedule);
+                MaidAchievements.SWITCH_SCHEDULE.award(player);
+            }
         }
         if (message.setSubConfig) {
             maid.setSubConfig(message.subConfig);

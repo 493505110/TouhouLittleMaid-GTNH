@@ -26,7 +26,10 @@ public enum LegacyMaidPose implements LegacyAnimation {
     ARM_SWING,
     ARM_VERTICAL,
     SIT,
-    SIT_NO_LEG;
+    SIT_NO_LEG,
+    PLAYER_HEAD,
+    PLAYER_ARMS,
+    PLAYER_SIT;
 
     public static final ResourceLocation DEFAULT = new ResourceLocation(
         TouhouLittleMaid.MOD_ID,
@@ -50,6 +53,8 @@ public enum LegacyMaidPose implements LegacyAnimation {
             case "animation/maid/default/arm/vertical.js" -> ARM_VERTICAL;
             case "animation/maid/default/sit/default.js" -> SIT;
             case "animation/maid/default/sit/no_leg.js" -> SIT_NO_LEG;
+            case "animation/maid/player/arm/default.js" -> PLAYER_ARMS;
+            case "animation/maid/player/sit/default.js" -> PLAYER_SIT;
             default -> null;
         };
     }
@@ -121,6 +126,37 @@ public enum LegacyMaidPose implements LegacyAnimation {
                     model.rightArm());
             }
             case SIT, SIT_NO_LEG -> sit(maid, model, transform, this == SIT);
+            case PLAYER_HEAD -> {
+                look(maid, model, partialTicks, false);
+                AnimatedGeoBone head = model.head();
+                if (head != null) {
+                    head.setRotationZ(maid.isBegging() ? 0.139F : head.getInitialSnapshot().rotationValueZ);
+                }
+            }
+            case PLAYER_ARMS -> {
+                // PORT: upstream PlayerMaidAnimation. The player arms have their own idle roll.
+                float roll = (float) Math.cos(age * 0.05D) * 0.025F - 0.05F;
+                float swing = maid.getSwingProgress(partialTicks);
+                poseArm(maid, model.leftArm(), MaidInventory.OFF_HAND, limb * 0.7F, roll, swing, false);
+                poseArm(maid, model.rightArm(), MaidInventory.MAIN_HAND, -limb * 0.7F, -roll, swing, false);
+            }
+            case PLAYER_SIT -> {
+                if (maid.ridingEntity == null) {
+                    sit(maid, model, transform, true);
+                } else {
+                    rotateXY(
+                        model.bones()
+                            .get("LeftLeg"),
+                        1.4F,
+                        0.4F);
+                    rotateXY(
+                        model.bones()
+                            .get("RightLeg"),
+                        1.4F,
+                        -0.4F);
+                    transform.translate(0.0D, 0.3D, 0.0D);
+                }
+            }
         }
     }
 

@@ -108,8 +108,9 @@ public class EntityChair extends AbstractEntityFromItem {
                 || pet.ridingEntity != null
                 || !pet.isEntityAlive()
                 || (!getOwner().isEmpty() && !getOwner().equals(pet.func_152113_b()))
-                || (pet instanceof EntityMaid maid && (maid.hurtTime > 0 || maid.getBrain()
-                    .getBaseActivity() != MaidActivity.IDLE))) {
+                || (pet instanceof EntityMaid maid && (maid.isBoardingOnCooldown() || maid.hurtTime > 0
+                    || maid.getBrain()
+                        .getBaseActivity() != MaidActivity.IDLE))) {
                 continue;
             }
             pet.mountEntity(this);

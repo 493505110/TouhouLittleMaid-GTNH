@@ -1,5 +1,7 @@
 package com.github.tartaricacid.touhoulittlemaid.task;
 
+import net.minecraft.block.Block;
+import net.minecraft.entity.ai.EntityAIBase;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
@@ -24,6 +26,8 @@ import com.github.tartaricacid.touhoulittlemaid.util.SoundUtil;
 public class TaskCocoa implements IFarmTask {
 
     public static final String ID = "touhou_little_maid:cocoa";
+    // Upstream Direction.Plane.HORIZONTAL order: north, east, south, west.
+    private static final int[] PLANT_DIRECTIONS = { 2, 3, 0, 1 };
 
     @Override
     public ItemStack getIcon() {
@@ -74,8 +78,73 @@ public class TaskCocoa implements IFarmTask {
     }
 
     @Override
+    public boolean canPlantAtWorkSite(EntityMaid maid, int x, int y, int z, ItemStack seed) {
+        World world = maid.worldObj;
+        if (!isSeed(maid, seed) || !isJungleLog(world, x, y, z)) {
+            return false;
+        }
+        for (int direction : PLANT_DIRECTIONS) {
+            if (isPodSpaceAvailable(world, x + Direction.offsetX[direction], y, z + Direction.offsetZ[direction])) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Override
+    public int plantAtWorkSite(EntityMaid maid, int x, int y, int z, ItemStack seed) {
+        if (!isSeed(maid, seed)) {
+            return 0;
+        }
+        World world = maid.worldObj;
+        int seedsUsed = 0;
+        int availableSeeds = seed.stackSize;
+        for (int direction : PLANT_DIRECTIONS) {
+            if (seedsUsed >= availableSeeds || !isJungleLog(world, x, y, z)) {
+                break;
+            }
+            int podX = x + Direction.offsetX[direction];
+            int podZ = z + Direction.offsetZ[direction];
+            int facing = Direction.rotateOpposite[direction];
+            if (isPodSpaceAvailable(world, podX, y, podZ) && world.setBlock(podX, y, podZ, Blocks.cocoa, facing, 3)
+                && world.getBlock(podX, y, podZ) == Blocks.cocoa) {
+                seedsUsed++;
+                Block.SoundType sound = Blocks.cocoa.stepSound;
+                world.playSoundEffect(
+                    podX + 0.5D,
+                    y + 0.5D,
+                    podZ + 0.5D,
+                    sound.func_150496_b(),
+                    (sound.getVolume() + 1.0F) / 2.0F,
+                    sound.getPitch() * 0.8F);
+            }
+        }
+        return seedsUsed;
+    }
+
+    private static boolean isPodSpaceAvailable(World world, int x, int y, int z) {
+        return world.blockExists(x, y, z) && world.getBlock(x, y, z)
+            .isReplaceable(world, x, y, z);
+    }
+
+    private static boolean isJungleLog(World world, int x, int y, int z) {
+        return world.blockExists(x, y, z) && world.getBlock(x, y, z) == Blocks.log
+            && (world.getBlockMetadata(x, y, z) & 3) == 3;
+    }
+
+    @Override
     public double getCloseEnoughDist() {
         return 2.5D;
+    }
+
+    @Override
+    public boolean checkCropPosAbove() {
+        return false;
+    }
+
+    @Override
+    public EntityAIBase createTask(EntityMaid maid) {
+        return new EntityAIMaidFarm(maid, this, true);
     }
 
     /**
@@ -86,7 +155,7 @@ public class TaskCocoa implements IFarmTask {
         for (int direction = 0; direction < 4; direction++) {
             int logX = x + Direction.offsetX[direction];
             int logZ = z + Direction.offsetZ[direction];
-            if (world.getBlock(logX, y, logZ) == Blocks.log && (world.getBlockMetadata(logX, y, logZ) & 3) == 3) {
+            if (isJungleLog(world, logX, y, logZ)) {
                 return direction;
             }
         }

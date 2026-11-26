@@ -7,7 +7,9 @@ import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.api.task.IMaidTask;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.gui.MaidGuiHandler;
+import com.github.tartaricacid.touhoulittlemaid.init.MaidAchievements;
 import com.github.tartaricacid.touhoulittlemaid.task.MaidTaskManager;
+import com.github.tartaricacid.touhoulittlemaid.task.TaskIdle;
 
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
@@ -38,6 +40,9 @@ public class MaidTaskMessageHandler implements IMessageHandler<MaidTaskMessage, 
             && MaidTaskManager.evaluateEnable(task, maid)
                 .enabled()
             && maid.setTask(message.taskId)) {
+            if (!TaskIdle.ID.equals(task.getId())) {
+                MaidAchievements.SWITCH_TASK.award(player);
+            }
             // Upstream: after switching, the server opens the task config tab.
             player.openGui(
                 TouhouLittleMaid.INSTANCE,

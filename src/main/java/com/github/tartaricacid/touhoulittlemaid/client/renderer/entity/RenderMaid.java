@@ -11,14 +11,20 @@ import net.minecraft.client.model.ModelBase;
 import net.minecraft.client.renderer.RenderBlocks;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.entity.RendererLivingEntity;
+import net.minecraft.client.renderer.tileentity.TileEntitySkullRenderer;
+import net.minecraft.client.resources.I18n;
 import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Items;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemBlock;
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTUtil;
 import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.client.IItemRenderer;
 import net.minecraftforge.client.MinecraftForgeClient;
+import net.minecraftforge.common.util.Constants.NBT;
 
 import org.joml.Vector3f;
 import org.lwjgl.BufferUtils;
@@ -39,6 +45,7 @@ import com.github.tartaricacid.touhoulittlemaid.geckolib4.geo.animated.AnimatedG
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.geo.render.built.GeoBone;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.geo.render.built.GeoMesh;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.model.provider.data.EntityModelData;
+import com.mojang.authlib.GameProfile;
 import com.mojang.blaze3d.vertex.PoseStack;
 
 /**
@@ -69,6 +76,7 @@ public class RenderMaid extends RendererLivingEntity {
         }
         EntityMaid maid = (EntityMaid) entity;
         MaidAnimatable animatable = maid.getAnimatable();
+        EntityPlayer carrier = maid.ridingEntity instanceof EntityPlayer player ? player : null;
 
         EntityModelData data = new EntityModelData();
         data.isSitting = maid.isSitting() || maid.ridingEntity != null && maid.ridingEntity.shouldRiderSit();
@@ -79,6 +87,9 @@ public class RenderMaid extends RendererLivingEntity {
         // yHeadRot, so use rotationYaw as the body and let only the Head bone
         // follow rotationYawHead.
         float bodyYaw = interpolateRotation(maid.prevRotationYaw, maid.rotationYaw, partialTicks);
+        if (carrier != null) {
+            bodyYaw = interpolateRotation(carrier.prevRenderYawOffset, carrier.renderYawOffset, partialTicks);
+        }
         float headYaw = interpolateRotation(maid.prevRotationYawHead, maid.rotationYawHead, partialTicks);
         float netHeadYaw = headYaw - bodyYaw;
         // PORT: upstream GeoReplacedEntityRenderer#render. The model data
@@ -102,7 +113,7 @@ public class RenderMaid extends RendererLivingEntity {
             return;
         }
         animatable.updateHead(data, updated);
-        MaidModelEntry entry = MaidModelPacks.get(maid.getSkinId());
+        MaidModelEntry entry = animatable.getRenderEntry();
         PoseStack legacyTransform = animatable.updateLegacyAnimations(entry, partialTicks, updated);
 
         // GeckoLib 4 in 1.20 shades the model with the packed light map only;
@@ -116,6 +127,12 @@ public class RenderMaid extends RendererLivingEntity {
         try {
             GL11.glTranslated(x, y, z);
             GL11.glRotatef(180.0F - bodyYaw, 0.0F, 1.0F, 0.0F);
+            // PORT: upstream EntityMaidRenderer#setupRotations, applied to legacy models including JSON-only packs.
+            if (entry.legacyModel() && carrier != null) {
+                GL11.glTranslatef(-0.375F, 0.8325F, 0.375F);
+                GL11.glRotatef(-65.0F, 0.0F, 0.0F, 1.0F);
+                GL11.glRotatef(80.0F, 0.0F, 1.0F, 0.0F);
+            }
             // PORT: upstream SwimAnimation, with the pose and pitch supplied by the maid's navigation.
             float swimAmount = maid.getSwimAmount(partialTicks);
             if (swimAmount > 0.0F) {
@@ -156,8 +173,18 @@ public class RenderMaid extends RendererLivingEntity {
             GL11.glPopMatrix();
         }
         if (x != 0.0D || y != 0.0D || z != 0.0D) {
+            if (maid.hasCustomNameTag()) {
+                passSpecialRender(maid, x, y, z);
+            }
             renderChatBubble(maid, x, y, z);
         }
+    }
+
+    @Override
+    protected boolean func_110813_b(EntityLivingBase entity) {
+        return entity instanceof EntityMaid maid && maid.hasCustomNameTag()
+            && (maid.getAlwaysRenderNameTagForRender() || maid == this.renderManager.field_147941_i)
+            && super.func_110813_b(entity);
     }
 
     private void renderBone(AnimatedGeoBone bone, EntityMaid maid, MaidModelEntry entry) {
@@ -239,7 +266,11 @@ public class RenderMaid extends RendererLivingEntity {
                 renderHeldItem(maid, maid.getRenderedHandItem(MaidInventory.OFF_HAND), true);
                 break;
             case "Head":
+                if (!entry.showCustomHead()) {
+                    return;
+                }
                 renderHeadItem(maid);
+                renderBackpackBlockOnHead(maid);
                 break;
             case "BackpackLocator":
                 if (!entry.showBackpack()) {
@@ -306,7 +337,11 @@ public class RenderMaid extends RendererLivingEntity {
         if (stack == null || !maid.isShowBackItem() || maid.isInvisible() || maid.isSleeping()) {
             return;
         }
-        if (GeckoLayerMaidBanner.isBanner(stack) && (!hasLocator || GeckoLayerMaidBanner.render(stack))) {
+        if (GeckoLayerMaidBanner.isBanner(stack)) {
+            if (!hasLocator || GeckoLayerMaidBanner.render(stack)) {
+                return;
+            }
+        } else if (stack.getMaxDamage() <= 0 || stack.getItem() instanceof ItemBlock) {
             return;
         }
         boolean wearingBackpack = maid.isShowBackpack() && maid.getMaidBackpackType()
@@ -335,8 +370,15 @@ public class RenderMaid extends RendererLivingEntity {
             return;
         }
         FontRenderer font = getFontRendererFromRenderManager();
-        int left = -font.getStringWidth(text) / 2;
-        int right = left + font.getStringWidth(text);
+        String[] lines = I18n.format(text)
+            .split("\\\\n");
+        int width = 0;
+        for (String line : lines) {
+            width = Math.max(width, font.getStringWidth(line));
+        }
+        int left = -width / 2;
+        int right = left + width;
+        int height = lines.length * font.FONT_HEIGHT;
         boolean lighting = GL11.glIsEnabled(GL11.GL_LIGHTING);
         GL11.glPushMatrix();
         try {
@@ -344,12 +386,15 @@ public class RenderMaid extends RendererLivingEntity {
             GL11.glRotatef(-this.renderManager.playerViewY, 0.0F, 1.0F, 0.0F);
             GL11.glRotatef(this.renderManager.playerViewX, 1.0F, 0.0F, 0.0F);
             GL11.glScalef(-0.02F, -0.02F, 0.02F);
+            GL11.glTranslatef(0.0F, font.FONT_HEIGHT - height, 0.0F);
             GL11.glDisable(GL11.GL_LIGHTING);
-            Gui.drawRect(-2, 9, 2, 12, 0xFFE6D5B3);
-            Gui.drawRect(left - 4, -3, right + 4, 10, 0xFFE6D5B3);
-            Gui.drawRect(left - 3, -2, right + 3, 9, 0xFFFFF8E8);
+            Gui.drawRect(-2, height, 2, height + 3, 0xFFE6D5B3);
+            Gui.drawRect(left - 4, -3, right + 4, height + 1, 0xFFE6D5B3);
+            Gui.drawRect(left - 3, -2, right + 3, height, 0xFFFFF8E8);
             GL11.glTranslatef(0.0F, 0.0F, -0.01F);
-            font.drawString(text, left, 0, 0x463728);
+            for (int i = 0; i < lines.length; i++) {
+                font.drawString(lines[i], -font.getStringWidth(lines[i]) / 2, i * font.FONT_HEIGHT, 0x463728);
+            }
         } finally {
             if (lighting) {
                 GL11.glEnable(GL11.GL_LIGHTING);
@@ -373,14 +418,14 @@ public class RenderMaid extends RendererLivingEntity {
         }
         GL11.glPushMatrix();
         try {
-            if (stack.getItem() == net.minecraft.init.Items.skull) {
+            if (stack.getItem() == Items.skull) {
                 float scale = 1.0625F;
                 // Gecko head pivots sit at the neck; lift the skull so it
                 // covers the head instead of the chin.
                 GL11.glTranslatef(0.0F, 0.3F, 0.0F);
                 GL11.glScalef(scale, -scale, -scale);
-                net.minecraft.client.renderer.tileentity.TileEntitySkullRenderer.field_147536_b
-                    .func_152674_a(-0.5F, 0.0F, -0.5F, 1, 180.0F, stack.getItemDamage(), null);
+                TileEntitySkullRenderer.field_147536_b
+                    .func_152674_a(-0.5F, 0.0F, -0.5F, 1, 180.0F, stack.getItemDamage(), skullOwner(stack));
             } else if (stack.getItem() instanceof net.minecraft.item.ItemBlock) {
                 float scale = 0.625F;
                 GL11.glTranslatef(0.0F, -0.25F, 0.0F);
@@ -388,6 +433,41 @@ public class RenderMaid extends RendererLivingEntity {
                 GL11.glScalef(scale, -scale, -scale);
                 Minecraft.getMinecraft().entityRenderer.itemRenderer.renderItem(maid, stack, 0);
             }
+        } finally {
+            GL11.glPopMatrix();
+        }
+    }
+
+    private static GameProfile skullOwner(ItemStack skull) {
+        NBTTagCompound tag = skull.getTagCompound();
+        if (tag == null) {
+            return null;
+        }
+        if (tag.hasKey("SkullOwner", NBT.TAG_COMPOUND)) {
+            try {
+                return NBTUtil.func_152459_a(tag.getCompoundTag("SkullOwner"));
+            } catch (IllegalArgumentException ignored) {
+                return null;
+            }
+        }
+        // 1.7.10 RenderBiped also accepts the original name-only tag.
+        String name = tag.hasKey("SkullOwner", NBT.TAG_STRING) ? tag.getString("SkullOwner") : "";
+        return name.isBlank() ? null : new GameProfile(null, name);
+    }
+
+    // PORT: upstream GeckoLayerMaidBipedHead draws a block from the backpack display slot above the head.
+    private void renderBackpackBlockOnHead(EntityMaid maid) {
+        ItemStack stack = maid.getBackpackShowItem();
+        if (stack == null || !(stack.getItem() instanceof ItemBlock) || GeckoLayerMaidBanner.isBanner(stack)) {
+            return;
+        }
+        GL11.glPushMatrix();
+        try {
+            // Upstream translates a corner-based block mesh by 0.625 after scaling.
+            // The 1.7.10 equipped item renderer uses a centred mesh for 3D blocks.
+            GL11.glTranslatef(0.0F, 0.9F, 0.0F);
+            GL11.glScalef(0.8F, 0.8F, 0.8F);
+            Minecraft.getMinecraft().entityRenderer.itemRenderer.renderItem(maid, stack, 0);
         } finally {
             GL11.glPopMatrix();
         }

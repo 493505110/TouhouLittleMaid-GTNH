@@ -18,7 +18,29 @@ import com.github.tartaricacid.touhoulittlemaid.client.animation.legacy.LegacyAn
  */
 public record MaidModelEntry(String id, ResourceLocation model, ResourceLocation animation, String name,
     ResourceLocation texture, int textureGlId, float entityScale, float itemScale, List<String> description,
-    String soundPack, List<LegacyAnimation> legacyAnimations, boolean showBackpack) {
+    String soundPack, List<LegacyAnimation> legacyAnimations, boolean showBackpack, boolean showCustomHead,
+    boolean easterEgg, boolean legacyModel) {
+
+    public MaidModelEntry(String id, ResourceLocation model, ResourceLocation animation, String name,
+        ResourceLocation texture, int textureGlId, float entityScale, float itemScale, List<String> description,
+        String soundPack, List<LegacyAnimation> legacyAnimations, boolean showBackpack) {
+        this(
+            id,
+            model,
+            animation,
+            name,
+            texture,
+            textureGlId,
+            entityScale,
+            itemScale,
+            description,
+            soundPack,
+            legacyAnimations,
+            showBackpack,
+            true,
+            false,
+            false);
+    }
 
     public MaidModelEntry(String id, ResourceLocation model, ResourceLocation animation, String name,
         ResourceLocation texture, int textureGlId, float entityScale, float itemScale, List<String> description,

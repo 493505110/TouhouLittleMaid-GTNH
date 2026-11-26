@@ -1,211 +1,357 @@
 package com.github.tartaricacid.touhoulittlemaid.entity.ai;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import net.minecraft.block.Block;
+import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.ai.EntityAIBase;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.item.ItemStack;
+import net.minecraft.pathfinding.PathEntity;
+import net.minecraft.pathfinding.PathNavigate;
+import net.minecraft.pathfinding.PathPoint;
+import net.minecraft.util.ChunkCoordinates;
 import net.minecraft.util.MathHelper;
+import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
 
 import com.github.tartaricacid.touhoulittlemaid.api.task.IFarmTask;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
+import com.github.tartaricacid.touhoulittlemaid.init.MaidAchievements;
 
 /**
  * PORT: upstream {@code MaidFarmMoveTask} plus {@code MaidFarmPlantTask}.
  *
  * <p>
- * Scans a box around the maid for the nearest harvestable crop or empty plant
- * spot reported by the active {@link IFarmTask}, walks there and acts once
- * inside {@code getCloseEnoughDist()}. 1.7.10 has no {@code BlockState} or
- * {@code BlockPos}, so the task works on raw coordinates.
+ * Visits plots in upstream search order and keeps the first usable route.
+ * Crop callbacks receive the crop coordinates, while movement and restrictions
+ * use the plot base one block below.
  * </p>
  */
 public class EntityAIMaidFarm extends EntityAIBase {
 
-    private static final int RADIUS = 8;
     private static final int VERTICAL_RADIUS = 2;
+    private static final int MAX_SCAN_INTERVAL = 120;
+    private static final int FOUND_PLOT_RETRY = 5;
     private static final int MAX_TARGET_TICKS = 300;
-    private static final int NO_SLOT = -1;
 
     private final EntityMaid maid;
     private final IFarmTask task;
-    private int scanCooldown;
+    private final boolean searchSurroundingPlots;
+    private int nextScanTick;
     private boolean hasTarget;
-    private boolean harvesting;
     private int targetX;
     private int targetY;
     private int targetZ;
     private int targetTicks;
-    private int seedSlot = NO_SLOT;
+    private PathEntity targetPath;
+    private ChunkCoordinates lastWorkBase;
 
     public EntityAIMaidFarm(EntityMaid maid, IFarmTask task) {
+        this(maid, task, false);
+    }
+
+    public EntityAIMaidFarm(EntityMaid maid, IFarmTask task, boolean searchSurroundingPlots) {
         this.maid = maid;
         this.task = task;
+        this.searchSurroundingPlots = searchSurroundingPlots;
         setMutexBits(3);
     }
 
     @Override
     public boolean shouldExecute() {
-        if (--this.scanCooldown > 0) {
+        if (this.maid.ticksExisted < this.nextScanTick) {
             return false;
         }
-        this.scanCooldown = 10;
-        return findTarget();
+        if (!findTarget()) {
+            this.lastWorkBase = null;
+            this.nextScanTick = this.maid.ticksExisted + MAX_SCAN_INTERVAL
+                + this.maid.getRNG()
+                    .nextInt(MAX_SCAN_INTERVAL);
+            return false;
+        }
+        this.lastWorkBase = new ChunkCoordinates(this.targetX, this.targetY - 1, this.targetZ);
+        return true;
+    }
+
+    @Override
+    public void startExecuting() {
+        if (this.targetPath != null && !this.maid.getNavigator()
+            .setPath(this.targetPath, EntityMaid.TASK_SPEED)) {
+            resetTask();
+        }
     }
 
     @Override
     public boolean continueExecuting() {
-        if (!this.hasTarget || !this.maid.isWithinHomeDistance(this.targetX, this.targetY, this.targetZ)) {
+        if (!this.hasTarget || ++this.targetTicks > MAX_TARGET_TICKS
+            || !isPlotAvailable(this.targetX, this.targetY, this.targetZ)) {
             return false;
         }
-        if (++this.targetTicks > MAX_TARGET_TICKS) {
-            return false;
-        }
-        if (this.maid.getDistanceSq(this.targetX + 0.5D, this.targetY + 0.5D, this.targetZ + 0.5D) > 24.0D * 24.0D) {
-            return false;
-        }
-        return this.harvesting ? this.task.canHarvest(this.maid, this.targetX, this.targetY, this.targetZ)
-            : this.task.canPlant(this.maid, this.targetX, this.targetY, this.targetZ, findSeed());
+        double reachSq = reachSquared();
+        return (isWithinReach(this.targetX, this.targetY, this.targetZ, reachSq) || pathEndsWithinReach(
+            this.maid.getNavigator()
+                .getPath(),
+            this.targetX,
+            this.targetY,
+            this.targetZ,
+            reachSq))
+            && (canHarvest(this.targetX, this.targetY, this.targetZ)
+                || findSeedSlot(this.targetX, this.targetY, this.targetZ) >= 0);
     }
 
     @Override
     public void updateTask() {
-        double targetCenterX = this.targetX + 0.5D;
-        // PORT: the target now denotes the crop block itself (upstream passes
-        // cropPos), so the reach test uses the block centre instead of the
-        // soil block plus one used by the old normal-farm-only AI.
-        double targetCenterY = this.targetY + 0.5D;
-        double targetCenterZ = this.targetZ + 0.5D;
-        double reach = this.task.getCloseEnoughDist();
-        if (this.maid.getDistanceSq(targetCenterX, targetCenterY, targetCenterZ) > reach * reach) {
-            // PORT: 1.7.10 PathNavigate does not recalculate a lost path.
-            if (this.maid.getNavigator()
-                .noPath()) {
-                // Walking to the block centre fails for solid crops such as
-                // melons/pumpkins (the centre is inside a collision box), so
-                // approach a point just short of the crop instead.
-                double dx = targetCenterX - this.maid.posX;
-                double dz = targetCenterZ - this.maid.posZ;
-                double length = Math.sqrt(dx * dx + dz * dz);
-                if (length < 1.0E-4D) {
-                    dx = 1.0D;
-                    dz = 0.0D;
-                    length = 1.0D;
-                }
-                double approachX = targetCenterX - dx / length * 1.2D;
-                double approachZ = targetCenterZ - dz / length * 1.2D;
-                this.maid.getNavigator()
-                    .tryMoveToXYZ(approachX, this.targetY, approachZ, EntityMaid.TASK_SPEED);
-            }
+        if (!this.hasTarget || !isPlotAvailable(this.targetX, this.targetY, this.targetZ)) {
             return;
         }
-        if (this.harvesting) {
-            this.task.harvest(this.maid, this.targetX, this.targetY, this.targetZ);
-        } else {
-            plant();
+        this.maid.getLookHelper()
+            .setLookPosition(
+                this.targetX + 0.5D,
+                this.targetY - 0.5D,
+                this.targetZ + 0.5D,
+                10.0F,
+                this.maid.getVerticalFaceSpeed());
+        if (!isWithinReach(this.targetX, this.targetY, this.targetZ, reachSquared())) {
+            return;
         }
-        this.hasTarget = false;
-        this.scanCooldown = 10;
+        boolean harvested = canHarvest(this.targetX, this.targetY, this.targetZ);
+        if (harvested) {
+            this.task.harvest(this.maid, this.targetX, this.targetY, this.targetZ);
+            this.maid.swingItem();
+        }
+        boolean planted = plant();
+        if (harvested || planted) {
+            MaidAchievements.MAID_FARM.award(this.maid.getOwner());
+        }
+        resetTask();
     }
 
     @Override
     public void resetTask() {
+        if (this.hasTarget) {
+            this.nextScanTick = this.maid.ticksExisted + FOUND_PLOT_RETRY;
+        }
         this.hasTarget = false;
+        this.targetPath = null;
         this.targetTicks = 0;
-        this.seedSlot = NO_SLOT;
         this.maid.getNavigator()
             .clearPathEntity();
     }
 
     private boolean findTarget() {
-        World world = this.maid.worldObj;
-        int centerX = MathHelper.floor_double(this.maid.posX);
-        int centerY = MathHelper.floor_double(this.maid.posY);
-        int centerZ = MathHelper.floor_double(this.maid.posZ);
-        ItemStack seed = findSeed();
-
-        boolean harvestFound = false;
-        boolean plantFound = false;
-        double bestHarvestSq = Double.MAX_VALUE;
-        double bestPlantSq = Double.MAX_VALUE;
-        int harvestX = 0;
-        int harvestY = 0;
-        int harvestZ = 0;
-        int plantX = 0;
-        int plantY = 0;
-        int plantZ = 0;
-
-        for (int dx = -RADIUS; dx <= RADIUS; dx++) {
-            for (int dz = -RADIUS; dz <= RADIUS; dz++) {
-                for (int dy = -VERTICAL_RADIUS; dy <= VERTICAL_RADIUS; dy++) {
-                    int x = centerX + dx;
-                    int y = centerY + dy;
-                    int z = centerZ + dz;
-                    if (!world.blockExists(x, y, z) || !this.maid.isWithinHomeDistance(x, y, z)) {
-                        continue;
-                    }
-                    double distanceSq = dx * dx + dy * dy + dz * dz;
-                    if (distanceSq > RADIUS * RADIUS) {
-                        continue;
-                    }
-                    if (distanceSq < bestHarvestSq && this.task.canHarvest(this.maid, x, y, z)) {
-                        bestHarvestSq = distanceSq;
-                        harvestX = x;
-                        harvestY = y;
-                        harvestZ = z;
-                        harvestFound = true;
-                    }
-                    if (seed != null && distanceSq < bestPlantSq && this.task.canPlant(this.maid, x, y, z, seed)) {
-                        bestPlantSq = distanceSq;
-                        plantX = x;
-                        plantY = y;
-                        plantZ = z;
-                        plantFound = true;
+        ChunkCoordinates center = searchCenter();
+        int radius = Math.max(1, MathHelper.floor_float(this.task.searchRadius(this.maid)));
+        List<ItemStack> seeds = findSeeds();
+        double reachSq = reachSquared();
+        for (int dy = 0; dy <= VERTICAL_RADIUS; dy = dy > 0 ? -dy : 1 - dy) {
+            for (int ring = 0; ring < radius; ring++) {
+                for (int dx = 0; dx <= ring; dx = dx > 0 ? -dx : 1 - dx) {
+                    int firstZ = Math.abs(dx) == ring ? 0 : ring;
+                    for (int dz = firstZ; dz <= ring; dz = dz > 0 ? -dz : 1 - dz) {
+                        if (selectPlot(center.posX + dx, center.posY + dy, center.posZ + dz, seeds, reachSq)) {
+                            return true;
+                        }
                     }
                 }
             }
         }
-
-        this.targetTicks = 0;
-        if (harvestFound) {
-            this.harvesting = true;
-            this.hasTarget = true;
-            this.targetX = harvestX;
-            this.targetY = harvestY;
-            this.targetZ = harvestZ;
-            return true;
-        }
-        if (plantFound) {
-            this.harvesting = false;
-            this.hasTarget = true;
-            this.targetX = plantX;
-            this.targetY = plantY;
-            this.targetZ = plantZ;
-            return true;
-        }
-        this.hasTarget = false;
         return false;
     }
 
-    private void plant() {
-        ItemStack seed = findSeed();
-        if (seed == null || this.seedSlot == NO_SLOT) {
-            return;
+    private ChunkCoordinates searchCenter() {
+        if (!this.maid.hasHome()) {
+            return new ChunkCoordinates(
+                MathHelper.floor_double(this.maid.posX),
+                MathHelper.floor_double(this.maid.posY),
+                MathHelper.floor_double(this.maid.posZ));
         }
-        this.task.plant(this.maid, this.targetX, this.targetY, this.targetZ, seed);
-        this.maid.swingHand(this.seedSlot == MaidInventory.OFF_HAND ? MaidInventory.OFF_HAND : MaidInventory.MAIN_HAND);
-        this.maid.getMaidInventory()
-            .decrStackSize(this.seedSlot, 1);
+        ChunkCoordinates last = this.lastWorkBase;
+        if (last != null && this.maid.isWithinHomeDistance(last.posX, last.posY, last.posZ)) {
+            return last;
+        }
+        return this.maid.getHomePosition();
     }
 
-    private ItemStack findSeed() {
-        this.seedSlot = this.maid.getMaidInventory()
-            .findItem(stack -> this.task.isSeed(this.maid, stack));
+    private List<ItemStack> findSeeds() {
+        List<ItemStack> seeds = new ArrayList<>();
+        MaidInventory inventory = this.maid.getMaidInventory();
+        for (int slot = MaidInventory.MAIN_HAND; slot < inventory.getAvailableMaxIndex(); slot++) {
+            if (slot >= MaidInventory.HEAD && slot < MaidInventory.EQUIPMENT_SLOTS) {
+                continue;
+            }
+            ItemStack stack = inventory.getStackInSlot(slot);
+            if (stack != null && stack.stackSize > 0 && this.task.isSeed(this.maid, stack)) {
+                seeds.add(stack);
+            }
+        }
+
+        return seeds;
+    }
+
+    private boolean isPlotAvailable(int x, int y, int z) {
+        World world = this.maid.worldObj;
+        return world.blockExists(x, y, z) && this.maid.isWithinHomeDistance(x, y - 1, z)
+            && withinOwnerWorkRange(x, y, z)
+            && (!this.task.checkCropPosAbove() || world.getBlock(x, y + 1, z)
+                .getCollisionBoundingBoxFromPool(world, x, y + 1, z) == null);
+    }
+
+    private boolean withinOwnerWorkRange(int x, int y, int z) {
+        if (this.maid.isHomeMode()) {
+            return true;
+        }
+        EntityLivingBase owner = this.maid.getOwner();
+        return owner != null && owner.worldObj == this.maid.worldObj
+            && owner.getDistanceSq(x + 0.5D, y - 0.5D, z + 0.5D) < 8.0D * 8.0D;
+    }
+
+    private boolean selectPlot(int x, int y, int z, List<ItemStack> seeds, double reachSq) {
+        if (!isPlotAvailable(x, y, z) || !canHarvest(x, y, z) && !canPlant(x, y, z, seeds)) {
+            return false;
+        }
+        PathEntity path = null;
+        if (!isWithinReach(x, y, z, reachSq)) {
+            path = findApproachPath(x, y, z, reachSq);
+            if (path == null) {
+                return false;
+            }
+        }
+        this.hasTarget = true;
+        this.targetX = x;
+        this.targetY = y;
+        this.targetZ = z;
+        this.targetPath = path;
+        this.targetTicks = 0;
+        return true;
+    }
+
+    private boolean canPlant(int x, int y, int z, List<ItemStack> seeds) {
+        for (ItemStack seed : seeds) {
+            if (this.task.canPlantAtWorkSite(this.maid, x, y, z, seed)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private PathEntity findApproachPath(int x, int y, int z, double reachSq) {
+        double centerX = x + 0.5D;
+        double centerZ = z + 0.5D;
+        // 1.7.10 routes can end short of an obstructed crop. Accept the route only
+        // when the final waypoint lets the maid work at the plot base.
+        var navigator = this.maid.getNavigator();
+        PathEntity path = navigator.getPathToXYZ(centerX, y, centerZ);
+        if (pathEndsWithinReach(path, x, y, z, reachSq)) {
+            return path;
+        }
+        double dx = centerX - this.maid.posX;
+        double dz = centerZ - this.maid.posZ;
+        double length = Math.sqrt(dx * dx + dz * dz);
+        if (length > 1.0E-4D) {
+            path = navigator.getPathToXYZ(centerX - dx / length * 1.2D, y, centerZ - dz / length * 1.2D);
+            if (pathEndsWithinReach(path, x, y, z, reachSq)) {
+                return path;
+            }
+        }
+        return this.searchSurroundingPlots ? findSurroundingPath(navigator, x, y, z, reachSq) : null;
+    }
+
+    // PORT: MaidFarmSurroundingMoveTask checks a 3x3 area at the plot base and
+    // above it. Its BFS also considers one block above each queried position.
+    private PathEntity findSurroundingPath(PathNavigate navigator, int x, int y, int z, double reachSq) {
+        World world = this.maid.worldObj;
+        for (int dy = -1; dy <= 1; dy++) {
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    if (dy == 0 && dx == 0 && dz == 0 || dx * dx + (dy + 0.5D) * (dy + 0.5D) + dz * dz > reachSq
+                        || !world.blockExists(x + dx, y + dy, z + dz)
+                        || !this.maid.isWithinHomeDistance(x + dx, y + dy, z + dz)) {
+                        continue;
+                    }
+                    PathEntity path = navigator.getPathToXYZ(x + dx + 0.5D, y + dy, z + dz + 0.5D);
+                    if (pathEndsWithinReach(path, x, y, z, reachSq)) {
+                        return path;
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    private boolean pathEndsWithinReach(PathEntity path, int x, int y, int z, double reachSq) {
+        PathPoint endPoint = path == null ? null : path.getFinalPathPoint();
+        if (endPoint == null || path.isFinished()
+            || !this.maid.isWithinHomeDistance(endPoint.xCoord, endPoint.yCoord, endPoint.zCoord)) {
+            return false;
+        }
+        Vec3 end = path.getVectorFromIndex(this.maid, path.getCurrentPathLength() - 1);
+        return end.squareDistanceTo(x + 0.5D, y - 0.5D, z + 0.5D) <= reachSq;
+    }
+
+    private double reachSquared() {
+        double reach = this.task.getCloseEnoughDist();
+        return reach * reach;
+    }
+
+    private boolean isWithinReach(int x, int y, int z, double reachSq) {
+        return this.maid.getDistanceSq(x + 0.5D, y - 0.5D, z + 0.5D) <= reachSq;
+    }
+
+    private boolean canHarvest(int x, int y, int z) {
+        World world = this.maid.worldObj;
+        return this.task.canHarvest(this.maid, x, y, z) && world.getBlock(x, y, z)
+            .canEntityDestroy(world, x, y, z, this.maid);
+    }
+
+    private boolean plant() {
+        int slot = findSeedSlot(this.targetX, this.targetY, this.targetZ);
+        if (slot < 0) {
+            return false;
+        }
+        MaidInventory inventory = this.maid.getMaidInventory();
+        ItemStack seed = inventory.getStackInSlot(slot);
+        int seedsUsed = this.task.plantAtWorkSite(this.maid, this.targetX, this.targetY, this.targetZ, seed);
+        if (seedsUsed <= 0) {
+            return false;
+        }
+        this.maid.swingHand(slot == MaidInventory.OFF_HAND ? MaidInventory.OFF_HAND : MaidInventory.MAIN_HAND);
+        inventory.decrStackSize(slot, seedsUsed);
+        return true;
+    }
+
+    private int findSeedSlot(int x, int y, int z) {
         return this.maid.getMaidInventory()
-            .getStackInSlot(this.seedSlot);
+            .findItem(
+                stack -> this.task.isSeed(this.maid, stack) && this.task.canPlantAtWorkSite(this.maid, x, y, z, stack));
+    }
+
+    /** Whether the existing block permits a crop to be planted in its place. */
+    public static boolean canReplaceForPlanting(World world, int x, int y, int z) {
+        if (!world.blockExists(x, y, z)) {
+            return false;
+        }
+        Block existing = world.getBlock(x, y, z);
+        return !existing.getMaterial()
+            .isLiquid() && existing.isReplaceable(world, x, y, z);
+    }
+
+    /** Places a validated crop and returns the seed cost after successful placement. */
+    public static int placeCrop(World world, int x, int y, int z, Block crop, int metadata) {
+        if (!world.setBlock(x, y, z, crop, metadata, 3) || world.getBlock(x, y, z) != crop) {
+            return 0;
+        }
+        Block.SoundType sound = crop.stepSound;
+        world.playSoundEffect(
+            x + 0.5D,
+            y + 0.5D,
+            z + 0.5D,
+            sound.func_150496_b(),
+            (sound.getVolume() + 1.0F) / 2.0F,
+            sound.getPitch() * 0.8F);
+        return 1;
     }
 
     /**
@@ -215,13 +361,21 @@ public class EntityAIMaidFarm extends EntityAIBase {
      * it.
      */
     public static void breakBlockIntoInventory(EntityMaid maid, int x, int y, int z) {
+        removeBlock(maid, x, y, z, true);
+    }
+
+    /** Removes a block with break particles, optionally collecting its drops. */
+    public static boolean removeBlock(EntityMaid maid, int x, int y, int z, boolean collectDrops) {
         World world = maid.worldObj;
         Block block = world.getBlock(x, y, z);
         int meta = world.getBlockMetadata(x, y, z);
-        List<ItemStack> drops = block.getDrops(world, x, y, z, meta, 0);
+        List<ItemStack> drops = collectDrops ? block.getDrops(world, x, y, z, meta, 0) : List.of();
+        if (!world.setBlockToAir(x, y, z)) {
+            return false;
+        }
         world.playAuxSFX(2001, x, y, z, Block.getIdFromBlock(block) | (meta << 12));
-        world.setBlockToAir(x, y, z);
         storeDrops(maid, x, y, z, drops);
+        return true;
     }
 
     /** Moves drops into the maid backpack, spawning the overflow at the block. */

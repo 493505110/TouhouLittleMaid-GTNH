@@ -45,17 +45,14 @@ public class TaskSnow implements IFarmTask {
             return;
         }
         ItemStack tool = maid.getHeldItem();
-        if (tool != null && tool.getItem() instanceof ItemSpade) {
-            EntityAIMaidFarm.breakBlockIntoInventory(maid, x, y, z);
+        boolean hasShovel = tool != null && tool.stackSize > 0 && tool.getItem() instanceof ItemSpade;
+        if (EntityAIMaidFarm.removeBlock(maid, x, y, z, hasShovel) && hasShovel) {
             tool.damageItem(1, maid);
-            if (tool.stackSize <= 0) {
+            if (tool.stackSize <= 0 && maid.getHeldItem() == tool) {
                 maid.getMaidInventory()
                     .setInventorySlotContents(MaidInventory.MAIN_HAND, null);
             }
-        } else {
-            maid.worldObj.setBlockToAir(x, y, z);
         }
-        maid.swingItem();
     }
 
     @Override

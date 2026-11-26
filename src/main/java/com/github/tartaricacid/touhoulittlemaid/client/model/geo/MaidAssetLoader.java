@@ -126,6 +126,11 @@ public final class MaidAssetLoader {
     }
 
     public static void registerGeo(ResourceLocation modelId, InputStream stream, boolean legacyMaid) throws Exception {
+        registerGeo(modelId, stream, legacyMaid, Map.of());
+    }
+
+    public static void registerGeo(ResourceLocation modelId, InputStream stream, boolean legacyMaid,
+        Map<String, String> extraAliases) throws Exception {
         RawGeoModel raw = legacyMaid
             ? Converter.fromJsonString(
                 LegacyGeoConverter.convertIfLegacy(new String(stream.readAllBytes(), StandardCharsets.UTF_8)))
@@ -134,7 +139,7 @@ public final class MaidAssetLoader {
             throw new IOException("Unsupported geometry format for " + modelId);
         }
         if (legacyMaid) {
-            normalizeLegacyMaidBones(raw.getMinecraftGeometry()[0]);
+            normalizeLegacyMaidBones(raw.getMinecraftGeometry()[0], extraAliases);
         }
         RawGeometryTree tree = RawGeometryTree.parseHierarchy(raw);
         GeoModel model = GeoBuilder.getGeoBuilder()
@@ -146,7 +151,7 @@ public final class MaidAssetLoader {
 
     // PORT: upstream client/model/bedrock/BedrockModel and animation/inner/MaidBaseAnimation.
     // Legacy maid packs can use the existing Gecko clips with their standard bones mapped.
-    private static void normalizeLegacyMaidBones(MinecraftGeometry geometry) {
+    private static void normalizeLegacyMaidBones(MinecraftGeometry geometry, Map<String, String> extraAliases) {
         // Legacy packs can repeat a name, such as Kisume's body. Keep the
         // last definition so there is only one parent for each name.
         Map<String, Bone> bones = new LinkedHashMap<>();
@@ -154,6 +159,7 @@ public final class MaidAssetLoader {
             bones.put(bone.getName(), bone);
         }
         Map<String, String> aliases = new HashMap<>(LEGACY_MAID_BONES);
+        aliases.putAll(extraAliases);
         aliases.values()
             .removeAll(bones.keySet());
         for (Bone bone : bones.values()) {

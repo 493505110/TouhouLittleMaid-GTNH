@@ -44,4 +44,10 @@ public class TaskFeedAnimal implements IMaidTask {
     public EntityAIBase createTask(EntityMaid maid) {
         return new EntityAIMaidFeedAnimal(maid);
     }
+
+    @Override
+    public List<WorkGoal> createWorkGoals(EntityMaid maid) {
+        return List
+            .of(new WorkGoal(5, createTask(maid)), new WorkGoal(6, EntityAIMaidFeedAnimal.populationControl(maid)));
+    }
 }

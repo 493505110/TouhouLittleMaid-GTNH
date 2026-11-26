@@ -8,6 +8,7 @@ import net.minecraft.item.ItemStack;
 import com.github.tartaricacid.touhoulittlemaid.api.task.IFeedTask;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
+import com.github.tartaricacid.touhoulittlemaid.init.MaidAchievements;
 import com.github.tartaricacid.touhoulittlemaid.task.TaskFeedOwner;
 
 /**
@@ -69,6 +70,8 @@ public class EntityAIMaidFeedOwner extends EntityAIBase {
         if (this.owner == null || this.finished) {
             return;
         }
+        this.maid.getLookHelper()
+            .setLookPositionWithEntity(this.owner, 10.0F, this.maid.getVerticalFaceSpeed());
         if (this.maid.getDistanceSqToEntity(this.owner) >= FEED_DISTANCE_SQ) {
             if (--this.repathCooldown <= 0 || this.maid.getNavigator()
                 .noPath()) {
@@ -78,10 +81,13 @@ public class EntityAIMaidFeedOwner extends EntityAIBase {
             }
             return;
         }
-        if (findFoodSlot(this.owner) < 0) {
-            requestFood(this.owner);
-        }
-        feed();
+        this.maid.getNavigator()
+            .clearPathEntity();
+        this.maid.getMaidInventory()
+            .findItemOrRequest(stack -> this.task.isFood(stack, this.owner));
+        feed(
+            this.maid.getMaidInventory()
+                .findItem(this::canFeed));
         this.finished = true;
     }
 
@@ -93,8 +99,7 @@ public class EntityAIMaidFeedOwner extends EntityAIBase {
             .clearPathEntity();
     }
 
-    private void feed() {
-        int slot = findFoodSlot(this.owner);
+    private void feed(int slot) {
         if (slot < 0) {
             return;
         }
@@ -108,55 +113,15 @@ public class EntityAIMaidFeedOwner extends EntityAIBase {
         this.maid.getMaidInventory()
             .setInventorySlotContents(slot, result == null || result.stackSize <= 0 ? null : result);
         this.scanCooldown = 5;
+        MaidAchievements.MAID_FEED_PLAYER.award(this.owner);
     }
 
-    private boolean requestFood(EntityPlayer player) {
-        boolean dying = player.getHealth() * 2.0F < player.getMaxHealth();
-        return this.maid.getMaidInventory()
-            .findItemOrRequest(
-                stack -> this.task.isFood(stack, player) && switch (this.task.getPriority(stack, player)) {
-                case HIGH, LOW -> true;
-                case LOWEST -> dying;
-                case NONE -> false;
-                }) >= 0;
-    }
-
-    private int findFoodSlot(EntityPlayer player) {
-        int highPrioritySlot = -1;
-        int lowPrioritySlot = -1;
-        int lowestPrioritySlot = -1;
-        boolean dying = player.getHealth() * 2.0F < player.getMaxHealth();
-        for (int slot = 0; slot < this.maid.getAvailableBackpackIndex(); slot++) {
-            ItemStack stack = this.maid.getMaidInventory()
-                .getStackInSlot(slot);
-            if (stack == null || stack.stackSize <= 0 || !this.task.isFood(stack, player)) {
-                continue;
-            }
-            switch (this.task.getPriority(stack, player)) {
-                case HIGH:
-                    if (highPrioritySlot < 0) {
-                        highPrioritySlot = slot;
-                    }
-                    break;
-                case LOW:
-                    if (lowPrioritySlot < 0) {
-                        lowPrioritySlot = slot;
-                    }
-                    break;
-                case LOWEST:
-                    if (dying && lowestPrioritySlot < 0) {
-                        lowestPrioritySlot = slot;
-                    }
-                    break;
-                case NONE:
-                    break;
-                default:
-                    throw new IllegalArgumentException("Unknown feed priority");
-            }
-        }
-        if (highPrioritySlot >= 0) {
-            return highPrioritySlot;
-        }
-        return lowPrioritySlot >= 0 ? lowPrioritySlot : lowestPrioritySlot;
+    // PORT: MaidFeedOwnerTask stops at the first eligible stack, with hands first.
+    private boolean canFeed(ItemStack stack) {
+        return this.task.isFood(stack, this.owner) && switch (this.task.getPriority(stack, this.owner)) {
+            case HIGH, LOW -> true;
+            case LOWEST -> this.owner.getHealth() * 2.0F < this.owner.getMaxHealth();
+            case NONE -> false;
+        };
     }
 }

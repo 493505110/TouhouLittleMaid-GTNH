@@ -44,7 +44,7 @@ public class EntityAIMaidFishing extends EntityAIBase {
 
     @Override
     public boolean shouldExecute() {
-        if (!maid.isTamed() || maid.isSitting()) {
+        if (!maid.isTamed() || maid.isSitting() || maid.isBoardingOnCooldown()) {
             return false;
         }
         ItemStack rod = maid.getHeldItem();
@@ -59,7 +59,8 @@ public class EntityAIMaidFishing extends EntityAIBase {
         if (--cooldown > 0) {
             return false;
         }
-        cooldown = 40;
+        cooldown = 12 + maid.getRNG()
+            .nextInt(12);
         List<Entity> candidates = maid.worldObj
             .getEntitiesWithinAABBExcludingEntity(maid, maid.boundingBox.expand(12, 4, 12));
         seat = null;
@@ -84,6 +85,7 @@ public class EntityAIMaidFishing extends EntityAIBase {
         return FishingTypeManager.getFishingType(maid.getHeldItem()) != null && seat != null
             && usableSeat(seat)
             && !maid.isSitting()
+            && !maid.isBoardingOnCooldown()
             && (seat.riddenByEntity == maid || (seat.riddenByEntity == null && ++targetTicks < 300));
     }
 
@@ -111,7 +113,8 @@ public class EntityAIMaidFishing extends EntityAIBase {
         if (--cooldown > 0) {
             return;
         }
-        cooldown = 100;
+        cooldown = 100 + maid.getRNG()
+            .nextInt(100);
         ItemStack rod = maid.getHeldItem();
         IFishingType type = FishingTypeManager.getFishingType(rod);
         if (type == null) {

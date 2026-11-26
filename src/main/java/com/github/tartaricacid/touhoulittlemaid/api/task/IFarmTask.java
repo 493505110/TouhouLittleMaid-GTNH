@@ -11,9 +11,9 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
  *
  * <p>
  * Upstream variants receive a {@code BlockPos} and {@code BlockState}; 1.7.10
- * passes raw coordinates instead, and the position always denotes the crop
- * block itself (the block that gets harvested or planted), not the soil below
- * it. {@code TaskNormalFarm} delegates registered seed and crop overrides to
+ * passes raw coordinates at crop height. The single-crop callbacks address the
+ * crop itself. Work-site planting can also address a support such as a jungle log.
+ * {@code TaskNormalFarm} delegates registered seed and crop overrides to
  * {@link ISpecialCropHandler}.
  * </p>
  */
@@ -38,9 +38,25 @@ public interface IFarmTask extends IMaidTask {
     /** Places the crop block; the caller consumes one seed afterwards. */
     void plant(EntityMaid maid, int x, int y, int z, ItemStack seed);
 
+    /** Whether planting can start at the work site, which may support multiple crops. */
+    default boolean canPlantAtWorkSite(EntityMaid maid, int x, int y, int z, ItemStack seed) {
+        return canPlant(maid, x, y, z, seed);
+    }
+
+    /** Plants at the work site and returns the seed cost, without modifying the supplied stack. */
+    default int plantAtWorkSite(EntityMaid maid, int x, int y, int z, ItemStack seed) {
+        plant(maid, x, y, z, seed);
+        return 1;
+    }
+
     /** PORT: upstream {@code IFarmTask#getCloseEnoughDist}. */
     default double getCloseEnoughDist() {
         return 2.5D;
+    }
+
+    /** PORT: upstream {@code IFarmTask#checkCropPosAbove}. */
+    default boolean checkCropPosAbove() {
+        return true;
     }
 
     @Override

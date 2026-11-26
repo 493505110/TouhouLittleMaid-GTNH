@@ -66,7 +66,8 @@ public class TaskSugarCane implements IFarmTask {
     @Override
     public boolean canPlant(EntityMaid maid, int x, int y, int z, ItemStack seed) {
         World world = maid.worldObj;
-        if (!world.isAirBlock(x, y, z) || !isSoil(world.getBlock(x, y - 1, z))) {
+        if (!isSeed(maid, seed) || !EntityAIMaidFarm.canReplaceForPlanting(world, x, y, z)
+            || !isSoil(world.getBlock(x, y - 1, z))) {
             return false;
         }
         for (int direction = 0; direction < 4; direction++) {
@@ -82,7 +83,12 @@ public class TaskSugarCane implements IFarmTask {
 
     @Override
     public void plant(EntityMaid maid, int x, int y, int z, ItemStack seed) {
-        maid.worldObj.setBlock(x, y, z, Blocks.reeds, 0, 3);
+        plantAtWorkSite(maid, x, y, z, seed);
+    }
+
+    @Override
+    public int plantAtWorkSite(EntityMaid maid, int x, int y, int z, ItemStack seed) {
+        return canPlant(maid, x, y, z, seed) ? EntityAIMaidFarm.placeCrop(maid.worldObj, x, y, z, Blocks.reeds, 0) : 0;
     }
 
     @Override

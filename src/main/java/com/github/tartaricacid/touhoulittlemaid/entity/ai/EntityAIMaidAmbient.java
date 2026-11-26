@@ -1,5 +1,6 @@
 package com.github.tartaricacid.touhoulittlemaid.entity.ai;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import net.minecraft.entity.EntityList;
@@ -42,37 +43,47 @@ public final class EntityAIMaidAmbient extends EntityAIBase {
             return false;
         }
         EntityLivingBase[] nearby = findLookTargets();
-        int choices = WAIT_WEIGHT + (mounted ? 0 : 1);
-        for (EntityLivingBase target : nearby) {
-            if (target != null) {
-                choices++;
+        List<Integer> choices = new ArrayList<>();
+        for (int type = 0; type < LOOK_TYPES; type++) {
+            choices.add(type);
+        }
+        if (!mounted) {
+            choices.add(LOOK_TYPES);
+        }
+        for (int weight = 0; weight < WAIT_WEIGHT; weight++) {
+            choices.add(LOOK_TYPES + 1);
+        }
+        lookTarget = null;
+        walkPath = null;
+        while (!choices.isEmpty()) {
+            int index = maid.getRNG()
+                .nextInt(choices.size());
+            int choice = choices.remove(index);
+            if (choice < LOOK_TYPES) {
+                if (nearby[choice] != null) {
+                    lookTarget = nearby[choice];
+                    remaining = 45 + maid.getRNG()
+                        .nextInt(46);
+                    return true;
+                }
+            } else if (choice == LOOK_TYPES) {
+                Vec3 destination = RandomPositionGenerator.findRandomTarget(maid, 5, 3);
+                if (destination != null) {
+                    walkPath = maid.getNavigator()
+                        .getPathToXYZ(destination.xCoord, destination.yCoord, destination.zCoord);
+                    if (walkPath != null) {
+                        remaining = 30 + maid.getRNG()
+                            .nextInt(31);
+                        return true;
+                    }
+                }
+            } else {
+                remaining = 30 + maid.getRNG()
+                    .nextInt(31);
+                return true;
             }
         }
-        remaining = 30 + maid.getRNG()
-            .nextInt(31);
-        int choice = maid.getRNG()
-            .nextInt(choices);
-        if (choice < WAIT_WEIGHT) {
-            return true;
-        }
-        choice -= WAIT_WEIGHT;
-        if (!mounted && choice-- == 0) {
-            Vec3 destination = RandomPositionGenerator.findRandomTarget(maid, 5, 3);
-            if (destination != null) {
-                walkPath = maid.getNavigator()
-                    .getPathToXYZ(destination.xCoord, destination.yCoord, destination.zCoord);
-            }
-            return true;
-        }
-        for (EntityLivingBase target : nearby) {
-            if (target != null && choice-- == 0) {
-                lookTarget = target;
-                remaining = 45 + maid.getRNG()
-                    .nextInt(46);
-                break;
-            }
-        }
-        return true;
+        return false;
     }
 
     @Override

@@ -32,6 +32,14 @@ import com.github.tartaricacid.touhoulittlemaid.event.GiveGuideBookEvent;
 import com.github.tartaricacid.touhoulittlemaid.event.MaidFollowChunkEvent;
 import com.github.tartaricacid.touhoulittlemaid.event.MaidLivingEntityEvent;
 import com.github.tartaricacid.touhoulittlemaid.event.PowerEvent;
+import com.github.tartaricacid.touhoulittlemaid.event.maid.ApplyGoldenAppleEvent;
+import com.github.tartaricacid.touhoulittlemaid.event.maid.ApplyPotionEffectEvent;
+import com.github.tartaricacid.touhoulittlemaid.event.maid.GetExpBottleEvent;
+import com.github.tartaricacid.touhoulittlemaid.event.maid.MaidAreaClickEvent;
+import com.github.tartaricacid.touhoulittlemaid.event.maid.SaddleMaidEvent;
+import com.github.tartaricacid.touhoulittlemaid.event.maid.SlabClickEvent;
+import com.github.tartaricacid.touhoulittlemaid.event.maid.UseFavorabilityToolEvent;
+import com.github.tartaricacid.touhoulittlemaid.event.maid.UseNameTagEvent;
 import com.github.tartaricacid.touhoulittlemaid.gui.MaidGuiHandler;
 import com.github.tartaricacid.touhoulittlemaid.init.PowerAchievements;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemChair;
@@ -62,6 +70,8 @@ import com.github.tartaricacid.touhoulittlemaid.network.MaidTaskMessageHandler;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidToggleTabMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidToggleTabMessageHandler;
 import com.github.tartaricacid.touhoulittlemaid.network.OpenBroomRiderInventoryMessage;
+import com.github.tartaricacid.touhoulittlemaid.network.SendNameTagMessage;
+import com.github.tartaricacid.touhoulittlemaid.network.SyncMaidAreaMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.SyncPowerMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.WirelessIOModeMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.WirelessIOModeMessageHandler;
@@ -105,6 +115,18 @@ public class CommonProxy {
         MinecraftForge.EVENT_BUS.register(new MaidFollowChunkEvent());
         MinecraftForge.EVENT_BUS.register(new MaidShield.AttackListener());
         MinecraftForge.EVENT_BUS.register(new MaidLivingEntityEvent());
+        MinecraftForge.EVENT_BUS.register(new ApplyGoldenAppleEvent());
+        MinecraftForge.EVENT_BUS.register(new ApplyPotionEffectEvent());
+        MinecraftForge.EVENT_BUS.register(new GetExpBottleEvent());
+        MinecraftForge.EVENT_BUS.register(new MaidAreaClickEvent());
+        MinecraftForge.EVENT_BUS.register(new SlabClickEvent());
+        MinecraftForge.EVENT_BUS.register(new UseFavorabilityToolEvent());
+        MinecraftForge.EVENT_BUS.register(new UseNameTagEvent());
+        SaddleMaidEvent saddleMaid = new SaddleMaidEvent();
+        MinecraftForge.EVENT_BUS.register(saddleMaid);
+        cpw.mods.fml.common.FMLCommonHandler.instance()
+            .bus()
+            .register(saddleMaid);
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(new MaidEquipmentMessage.Tracker());
         registerEntities();
         com.github.tartaricacid.touhoulittlemaid.item.enchantment.ModEnchantments.register();
@@ -161,6 +183,8 @@ public class CommonProxy {
             OpenBroomRiderInventoryMessage.class,
             19,
             Side.CLIENT);
+        NETWORK.registerMessage(SyncMaidAreaMessage.Handler.class, SyncMaidAreaMessage.class, 20, Side.CLIENT);
+        NETWORK.registerMessage(SendNameTagMessage.Handler.class, SendNameTagMessage.class, 21, Side.SERVER);
         NetworkRegistry.INSTANCE.registerGuiHandler(TouhouLittleMaid.INSTANCE, new MaidGuiHandler());
         TouhouLittleMaid.LOGGER.info("Touhou Little Maid {} (GTNH 1.7.10 port) preInit", Tags.VERSION);
     }
@@ -238,6 +262,10 @@ public class CommonProxy {
     public void applyMaidBaubles(MaidBaubleMessage message) {}
 
     public void applyMaidStatus(MaidStatusMessage message) {}
+
+    public void showMaidArea(SyncMaidAreaMessage message) {}
+
+    public void openMaidNameTag(EntityMaid maid) {}
 
     public void applyMaidAttackList(MaidAttackListMessage message) {}
 

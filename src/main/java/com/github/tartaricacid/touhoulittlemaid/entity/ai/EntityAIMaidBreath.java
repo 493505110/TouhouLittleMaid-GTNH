@@ -5,6 +5,7 @@ import java.util.Deque;
 
 import net.minecraft.block.material.Material;
 import net.minecraft.entity.ai.EntityAIBase;
+import net.minecraft.item.ItemFood;
 import net.minecraft.item.ItemPotion;
 import net.minecraft.item.ItemStack;
 import net.minecraft.potion.Potion;
@@ -13,6 +14,7 @@ import net.minecraft.util.Vec3;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidBrain;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.navigation.MaidSwimPathFinder;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.entity.task.meal.MaidFoodEffects;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 
 // PORT: upstream MaidBreathAirTask / MaidBreathAirStopTask. 1.7.10 has no aquatic node evaluator.
@@ -40,7 +42,7 @@ public final class EntityAIMaidBreath extends EntityAIBase {
             return false;
         }
         potionSlot = maid.getMaidInventory()
-            .findItemOrRequest(EntityAIMaidBreath::isBreathingPotion);
+            .findItemOrRequest(EntityAIMaidBreath::isBreathingItem);
         return potionSlot >= 0 || canSurface();
     }
 
@@ -129,13 +131,16 @@ public final class EntityAIMaidBreath extends EntityAIBase {
             && maid.teleportToOwner(owner);
     }
 
-    private static boolean isBreathingPotion(ItemStack stack) {
-        if (!(stack.getItem() instanceof ItemPotion potion) || ItemPotion.isSplash(stack.getItemDamage())) {
-            return false;
+    private static boolean isBreathingItem(ItemStack stack) {
+        if (stack.getItem() instanceof ItemPotion potion) {
+            if (ItemPotion.isSplash(stack.getItemDamage())) {
+                return false;
+            }
+            var effects = potion.getEffects(stack);
+            return effects != null && effects.stream()
+                .anyMatch(effect -> effect.getPotionID() == Potion.waterBreathing.id);
         }
-        var effects = potion.getEffects(stack);
-        return effects != null && effects.stream()
-            .anyMatch(effect -> effect.getPotionID() == Potion.waterBreathing.id);
+        return stack.getItem() instanceof ItemFood food && MaidFoodEffects.hasEffect(food, Potion.waterBreathing.id);
     }
 
 }

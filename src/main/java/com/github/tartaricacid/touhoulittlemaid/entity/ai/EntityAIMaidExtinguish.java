@@ -36,14 +36,14 @@ public class EntityAIMaidExtinguish extends EntityAIBase {
             return true;
         }
         EntityLivingBase owner = maid.getOwner();
-        if (needsHelp(owner) && maid.getDistanceSqToEntity(owner) <= 144.0D) {
+        if (needsHelp(owner) && isWithinHome(owner) && maid.getDistanceSqToEntity(owner) <= 144.0D) {
             target = owner;
             return true;
         }
         for (Object candidate : maid.worldObj
             .getEntitiesWithinAABB(EntityTameable.class, maid.boundingBox.expand(2.0D, 1.0D, 2.0D))) {
             EntityTameable pet = (EntityTameable) candidate;
-            if (pet.isTamed() && needsHelp(pet)) {
+            if (needsHelp(pet)) {
                 target = pet;
                 return true;
             }
@@ -53,7 +53,9 @@ public class EntityAIMaidExtinguish extends EntityAIBase {
 
     @Override
     public boolean continueExecuting() {
-        return hasTool() && needsHelp(target) && maid.getDistanceSqToEntity(target) <= 144.0D;
+        return hasTool() && needsHelp(target)
+            && (target != maid.getOwner() || isWithinHome(target))
+            && maid.getDistanceSqToEntity(target) <= 144.0D;
     }
 
     private boolean hasTool() {
@@ -66,12 +68,14 @@ public class EntityAIMaidExtinguish extends EntityAIBase {
     }
 
     private boolean needsHelp(EntityLivingBase entity) {
-        return entity != null && entity.isEntityAlive()
-            && entity.isBurning()
-            && maid.isWithinHomeDistance(
-                MathHelper.floor_double(entity.posX),
-                MathHelper.floor_double(entity.posY),
-                MathHelper.floor_double(entity.posZ));
+        return entity != null && entity.isEntityAlive() && entity.isBurning();
+    }
+
+    private boolean isWithinHome(EntityLivingBase entity) {
+        return maid.isWithinHomeDistance(
+            MathHelper.floor_double(entity.posX),
+            MathHelper.floor_double(entity.posY),
+            MathHelper.floor_double(entity.posZ));
     }
 
     @Override

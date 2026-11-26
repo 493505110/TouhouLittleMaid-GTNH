@@ -10,6 +10,7 @@ import com.github.tartaricacid.touhoulittlemaid.client.animation.gecko.Animation
 import com.github.tartaricacid.touhoulittlemaid.client.animation.legacy.LegacyAnimation;
 import com.github.tartaricacid.touhoulittlemaid.client.resource.MaidModelEntry;
 import com.github.tartaricacid.touhoulittlemaid.client.resource.MaidModelPacks;
+import com.github.tartaricacid.touhoulittlemaid.client.resource.PlayerMaidModels;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.core.AnimatableEntity;
@@ -37,6 +38,7 @@ public class MaidAnimatable extends AnimatableEntity<EntityMaid> {
     /** Animation rotation of the head bone, before the look rotation. */
     private final Vector2f headRot = new Vector2f();
     private ResourceLocation lastAnimation;
+    private boolean appearanceChanged;
     private PoseStack legacyTransform;
 
     public MaidAnimatable(EntityMaid maid) {
@@ -123,7 +125,9 @@ public class MaidAnimatable extends AnimatableEntity<EntityMaid> {
             return false;
         }
         ResourceLocation animation = getAnimationFileLocation();
-        if (!animation.equals(this.lastAnimation)) {
+        boolean animationChanged = !animation.equals(this.lastAnimation);
+        this.appearanceChanged = previous != getCurrentModel() || animationChanged;
+        if (animationChanged) {
             // Blue shares the base geometry, so Gecko does not rebuild its
             // bone queues automatically when only the animation file changes.
             if (previous == getCurrentModel()) {
@@ -137,22 +141,32 @@ public class MaidAnimatable extends AnimatableEntity<EntityMaid> {
     }
 
     @Override
+    protected boolean forceUpdate(AnimationEvent<?> animationEvent) {
+        return this.appearanceChanged;
+    }
+
+    @Override
     public ResourceLocation getModelLocation() {
-        return entry().model();
+        return getRenderEntry().model();
     }
 
     @Override
     public ResourceLocation getTextureLocation() {
-        return entry().texture();
+        return getRenderEntry().texture();
     }
 
     @Override
     public ResourceLocation getAnimationFileLocation() {
-        return entry().animation();
+        return getRenderEntry().animation();
     }
 
-    private MaidModelEntry entry() {
-        return MaidModelPacks.get(entity.getSkinId());
+    public MaidModelEntry getRenderEntry() {
+        MaidModelEntry player = PlayerMaidModels.get(this.entity);
+        if (player != null) {
+            return player;
+        }
+        MaidModelEntry egg = MaidModelPacks.findEasterEgg(this.entity.getCustomNameTag());
+        return egg == null ? MaidModelPacks.get(this.entity.getSkinId()) : egg;
     }
 
     public ItemStack[] getHandItemsForAnimation() {

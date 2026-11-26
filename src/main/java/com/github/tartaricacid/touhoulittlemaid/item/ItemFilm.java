@@ -31,7 +31,7 @@ public class ItemFilm extends AbstractStoreMaidItem {
         NBTTagCompound data = new NBTTagCompound();
         maid.writeToNBT(data);
         stripDeathData(data);
-        setMaidData(film, data);
+        storeMaidData(film, maid, data);
         return film;
     }
 
@@ -79,7 +79,7 @@ public class ItemFilm extends AbstractStoreMaidItem {
             return false;
         }
         if (!world.isRemote) {
-            if (spawnMaid(world, getRebornData(film), x + 0.5, y, z + 0.5) == null) {
+            if (spawnMaid(world, film, getRebornData(film), x + 0.5, y, z + 0.5) == null) {
                 return false;
             }
             world.playSoundEffect(x + 0.5, y, z + 0.5, "random.splash", 1.0F, 0.9F);
