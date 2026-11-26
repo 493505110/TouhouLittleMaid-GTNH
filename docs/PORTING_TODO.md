@@ -1335,6 +1335,8 @@
       `geckolib4.compat`。**新代码禁止在 `net.minecraft.*` 下放置任何类**
 - [x] 本轮已移植物品/方块的 `IBlockState` → metadata 与 TE 状态，棋盘朝向包含在同步及点击换算中。
 - [x] 多方块祭坛（`BlockAltar` + `TileEntityAltar` + `MultiBlockAltar`）
+      P2 扩展入口：`MultiBlockManager.register(IMultiBlock)` 接受本端 `Block`/metadata 和网格结构实现，
+      与上游 `ILittleMaid#addMultiBlock` 的注册用途相同。
       - 御币右键红羊毛鸟居触发；上游 `structures/altar_*.nbt` 解析为
         8×6×8 格子网格（`MultiBlockStructure`），四个朝向由旋转生成
       - 每格 TE 保存原方块 + meta。拆除任意一格会恢复其他祭坛格，柱顶原料各掉落一次；

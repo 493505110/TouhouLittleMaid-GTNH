@@ -1,14 +1,16 @@
 package com.github.tartaricacid.touhoulittlemaid.block.multiblock;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 
 import com.github.tartaricacid.touhoulittlemaid.api.block.IMultiBlock;
 
 /**
- * PORT: upstream {@code block/multiblock/MultiBlockManager.java}. The upstream
- * extension hook ({@code ILittleMaid#addMultiBlock}) is not ported, so the
- * built-in altar is the only registered structure for now.
+ * PORT: upstream {@code block/multiblock/MultiBlockManager.java}. Extensions
+ * register their 1.7.10 {@link IMultiBlock} implementations through
+ * {@link #register(IMultiBlock)}.
  */
 public final class MultiBlockManager {
 
@@ -16,13 +18,20 @@ public final class MultiBlockManager {
 
     private MultiBlockManager() {}
 
-    public static void init() {
+    public static synchronized void init() {
         if (MULTI_BLOCK_LIST.isEmpty()) {
             MULTI_BLOCK_LIST.add(new MultiBlockAltar());
         }
     }
 
-    public static List<IMultiBlock> getMultiBlockList() {
-        return MULTI_BLOCK_LIST;
+    public static synchronized void register(IMultiBlock multiBlock) {
+        Objects.requireNonNull(multiBlock, "multiBlock");
+        init();
+        MULTI_BLOCK_LIST.add(multiBlock);
+    }
+
+    public static synchronized List<IMultiBlock> getMultiBlockList() {
+        init();
+        return Collections.unmodifiableList(new ArrayList<>(MULTI_BLOCK_LIST));
     }
 }
