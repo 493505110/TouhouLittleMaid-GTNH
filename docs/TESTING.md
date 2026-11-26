@@ -1273,3 +1273,9 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
 
 - 为祭坛 TE 存入雪层，向 Forge 声音事件发送脚步音并确认事件名切换为雪层的 step sound。
 - `_work/altar-particle-smoke/run.log` 含 `ALTAR_STEP_SOUND_PASS`，完整构建通过。
+
+## 98. 女仆准星提示扩展 API
+
+- 客户端扩展注册物品提示和条件提示，核对自家女仆上的普通提示、条件命中与未命中。
+  内置指南针提示项仍登记并保留其配置控制。
+- `_work/maid-tip-api-smoke/run.log` 含 `MAID_TIP_API_PASS`，完整构建通过。

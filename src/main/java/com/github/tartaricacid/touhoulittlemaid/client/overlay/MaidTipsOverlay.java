@@ -1,5 +1,7 @@
 package com.github.tartaricacid.touhoulittlemaid.client.overlay;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -28,31 +30,30 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemOwnerConversionTool;
 
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
 
 // PORT: upstream client/overlay/MaidTipsOverlay — draw after the 1.7.10 crosshair overlay.
+@SideOnly(Side.CLIENT)
 public final class MaidTipsOverlay {
 
     private static final String LANG = "overlay.touhou_little_maid.";
     private static final ResourceLocation ICON = new ResourceLocation(
         TouhouLittleMaid.MOD_ID,
         "textures/gui/maid_tips_icon.png");
-    private static final Map<Item, MaidTipConfig> TIPS = Map.of(
-        Items.compass,
-        MaidTipConfig.COMPASS,
-        Items.golden_apple,
-        MaidTipConfig.GOLDEN_APPLE,
-        Items.potionitem,
-        MaidTipConfig.POTION,
-        Items.milk_bucket,
-        MaidTipConfig.MILK_BUCKET,
-        Items.glass_bottle,
-        MaidTipConfig.GLASS_BOTTLE,
-        Items.name_tag,
-        MaidTipConfig.NAME_TAG,
-        Items.lead,
-        MaidTipConfig.LEAD,
-        Items.saddle,
-        MaidTipConfig.SADDLE);
+    private static final Map<Item, Tip> TIPS = new LinkedHashMap<>();
+    private static final List<SpecialTip> SPECIAL_TIPS = new ArrayList<>();
+
+    static {
+        addConfiguredTips(LANG + "compass.tips", MaidTipConfig.COMPASS, Items.compass);
+        addConfiguredTips(LANG + "golden_apple.tips", MaidTipConfig.GOLDEN_APPLE, Items.golden_apple);
+        addConfiguredTips(LANG + "potion.tips", MaidTipConfig.POTION, Items.potionitem);
+        addConfiguredTips(LANG + "milk_bucket.tips", MaidTipConfig.MILK_BUCKET, Items.milk_bucket);
+        addConfiguredTips(LANG + "glass_bottle.tips", MaidTipConfig.GLASS_BOTTLE, Items.glass_bottle);
+        addConfiguredTips(LANG + "name_tag.tips", MaidTipConfig.NAME_TAG, Items.name_tag);
+        addConfiguredTips(LANG + "lead.tips", MaidTipConfig.LEAD, Items.lead);
+        addConfiguredTips(LANG + "saddle.tips", MaidTipConfig.SADDLE, Items.saddle);
+    }
 
     private final RenderItem itemRenderer = new RenderItem();
 
@@ -102,26 +103,53 @@ public final class MaidTipsOverlay {
         }
     }
 
+    public static void addTips(String translationKey, Item... items) {
+        for (Item item : items) {
+            TIPS.put(item, new Tip(translationKey, null));
+        }
+    }
+
+    public static void addSpecialTips(String translationKey, TipCondition condition) {
+        SPECIAL_TIPS.add(new SpecialTip(translationKey, condition));
+    }
+
+    private static void addConfiguredTips(String translationKey, MaidTipConfig config, Item... items) {
+        for (Item item : items) {
+            TIPS.put(item, new Tip(translationKey, config));
+        }
+    }
+
     private static String getTip(ItemStack held, EntityMaid maid, EntityPlayer player) {
         if (held == null || held.stackSize <= 0 || !maid.isEntityAlive() || sharesVehicle(maid, player)) {
             return null;
         }
         Item item = held.getItem();
         if (!maid.isOwnedBy(player)) {
-            return item instanceof ItemOwnerConversionTool ? LANG + "ntr_item.tips" : null;
+            if (item instanceof ItemOwnerConversionTool) {
+                return LANG + "ntr_item.tips";
+            }
+            return findSpecialTip(held, maid, player);
         }
         if (item instanceof ItemShears && MaidTipConfig.SHEARS.isEnabled()
             && !maid.getMaidBackpackId()
                 .isEmpty()) {
             return LANG + "remove_backpack.tips";
         }
-        MaidTipConfig setting = TIPS.get(item);
-        if (setting == null || !setting.isEnabled()
-            || item == Items.potionitem && ItemPotion.isSplash(held.getItemDamage())) {
-            return null;
+        Tip tip = TIPS.get(item);
+        if (tip != null && (tip.config == null || tip.config.isEnabled())
+            && !(item == Items.potionitem && ItemPotion.isSplash(held.getItemDamage()))) {
+            return tip.translationKey;
         }
-        return LANG + setting.name()
-            .toLowerCase(java.util.Locale.ROOT) + ".tips";
+        return findSpecialTip(held, maid, player);
+    }
+
+    private static String findSpecialTip(ItemStack held, EntityMaid maid, EntityPlayer player) {
+        for (SpecialTip tip : SPECIAL_TIPS) {
+            if (tip.condition.test(held, maid, player)) {
+                return tip.translationKey;
+            }
+        }
+        return null;
     }
 
     private static boolean sharesVehicle(EntityMaid maid, EntityPlayer player) {
@@ -136,4 +164,13 @@ public final class MaidTipsOverlay {
         Entity boat = EtFuturumBoatCompat.getBoat(vehicle);
         return boat != null && boat == EtFuturumBoatCompat.getBoat(maidVehicle);
     }
+
+    public interface TipCondition {
+
+        boolean test(ItemStack held, EntityMaid maid, EntityPlayer player);
+    }
+
+    private record Tip(String translationKey, MaidTipConfig config) {}
+
+    private record SpecialTip(String translationKey, TipCondition condition) {}
 }
