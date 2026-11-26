@@ -307,13 +307,18 @@
       - [x] P3 普通作物和内置下界疣允许在可替换的非液体方块处播种，仍要求对应底座。
             普通种子通过 1.7.10 的 `IPlantable` 获取作物和初始 metadata；内置播种确认方块放置成功后播放音效并扣种。
             特殊作物处理器可返回实际种子成本，旧 `plant` 回调继续通过默认方法接入。
+      - [x] P3 对齐上游 `MaidFarmlandTrample`：Forge 1.7.10 没有可取消的耕地踩踏事件，
+            女仆覆写 `EntityLivingBase#updateFallState`，在保留水中移动、跌落伤害和落地粒子的同时跳过
+            `Blocks.farmland#onFallenUpon`。普通实体继续使用原版踩踏规则。
       - [x] 甘蔗 `sugar_cane`（`TaskSugarCane`）：要求两格甘蔗 + 草/泥土/沙
             底座；种植要求底座同层相邻有水（上游 tag/fluid 检查改用显式
             `Material.water`）。自动冒烟：收获 1 个、补种成功
       - [x] P3 甘蔗放置按 `Block#isReplaceable` 接受可替换的非液体方块。放置成功后播放原版甘蔗放置音效，
             从选中的种子槽扣一根。收割保留底部甘蔗。
-      - [ ] P3 上游将霜冰视为甘蔗水源。1.7.10 `BlockReed` 通过 `Block#canSustainPlant` 的 Beach 规则
-            检查相邻 `Material.water` 并决定植株是否能存活。Et Futurum 霜冰灌溉需同步适配该存活判定。
+      - [x] P3 Et Futurum 霜冰灌溉记录为兼容差异：2.6.65-GTNH 的 `BlockFrostedIce` 继承 `BlockIce`，
+            材料仍为 `Material.ice`。1.7.10 `BlockReed#canBlockStay` 委托底座的 `canSustainPlant`，
+            Beach 规则只认相邻 `Material.water`；没有局部 Forge 事件可扩展该原版存活判定。
+            支持霜冰需要启用 mixin/transformer 修改通用 `Block#canSustainPlant`，超出当前局部切片范围。
       - [x] 西瓜/南瓜 `melon`（`TaskMelon`）：相邻 `BlockStem` metadata 7
             视为成熟；主手带丝触时掉瓜方块本身。自动冒烟：西瓜 → 西瓜片
       - [x] P3 西瓜丝绸之触仅检查主手，成功移除瓜后按上游损耗 1 点工具耐久，损坏时清空对应槽位。

@@ -2277,6 +2277,38 @@ public class EntityMaid extends EntityTameable {
         }
     }
 
+    // PORT: upstream event/maid/MaidFarmlandTrample — 1.7.10 has no cancellable farmland trample event.
+    @Override
+    protected void updateFallState(double distanceFallenThisTick, boolean onGround) {
+        if (!onGround || this.fallDistance <= 0.0F) {
+            super.updateFallState(distanceFallenThisTick, onGround);
+            return;
+        }
+        int x = MathHelper.floor_double(this.posX);
+        int y = MathHelper.floor_double(this.posY - 0.20000000298023224D - this.yOffset);
+        int z = MathHelper.floor_double(this.posZ);
+        Block landedBlock = this.worldObj.getBlock(x, y, z);
+        if (landedBlock.getMaterial() == Material.air) {
+            Block below = this.worldObj.getBlock(x, y - 1, z);
+            int renderType = below.getRenderType();
+            if (renderType == 11 || renderType == 32 || renderType == 21) {
+                landedBlock = below;
+            }
+        }
+        if (landedBlock != Blocks.farmland) {
+            super.updateFallState(distanceFallenThisTick, onGround);
+            return;
+        }
+        if (!isInWater()) {
+            handleWaterMovement();
+        }
+        if (!this.worldObj.isRemote && this.fallDistance > 3.0F) {
+            this.worldObj.playAuxSFX(2006, x, y, z, MathHelper.ceiling_float_int(this.fallDistance - 3.0F));
+        }
+        fall(this.fallDistance);
+        this.fallDistance = 0.0F;
+    }
+
     /** Supplies combat movement for the current tick, after the vanilla move helper has run. */
     public void setCombatStrafe(float forward, float sideways) {
         this.combatStrafeForward = forward;

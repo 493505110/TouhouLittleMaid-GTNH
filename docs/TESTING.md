@@ -1220,3 +1220,9 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
   活动用 `EntitySit` 仍可乘坐，重新开启后普通船恢复可用。
 - `_work/brain-smoke/run-maid-mount-rideable.log` 含 `MAID_MOUNT_RIDEABLE_PASS`、
   `MAID_BACKPACK_INTERACTION_PASS` 和 `BUILD SUCCESSFUL`。完整 Brain 回归通过。
+
+## 90. 女仆防止踩坏耕地
+
+- 精简客户端定向冒烟直接调用落地处理，确认女仆不改变湿润耕地及其 metadata，跌落距离仍被清零。
+  同一场景中的普通奶牛仍按 1.7.10 原版规则把耕地踩成泥土。
+- `_work/brain-smoke/run-maid-farmland-focused.log` 含 `MAID_FARMLAND_TRAMPLE_PASS` 和 `BUILD SUCCESSFUL`。
