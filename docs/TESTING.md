@@ -1226,3 +1226,13 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
 - 精简客户端定向冒烟直接调用落地处理，确认女仆不改变湿润耕地及其 metadata，跌落距离仍被清零。
   同一场景中的普通奶牛仍按 1.7.10 原版规则把耕地踩成泥土。
 - `_work/brain-smoke/run-maid-farmland-focused.log` 含 `MAID_FARMLAND_TRAMPLE_PASS` 和 `BUILD SUCCESSFUL`。
+
+## 91. Et Futurum 霜冰甘蔗灌溉
+
+- Et Futurum 2.6.65-GTNH 的 `etfuturum:frosted_ice` 与甘蔗底座相邻时，女仆播种检查允许种植，
+  原版甘蔗存活检查也通过；普通水源保持原行为，干燥底座的播种与存活检查均拒绝。
+- RFG 生成的 mixin JSON 登记 `BlockReedMixin`，主 jar 清单通过 `MixinConfigs` 引用该配置。
+  完整构建通过，`_work/frosted-ice-smoke/run-final.log` 含 `TLM_FROSTED_ICE_IRRIGATION_PASS`。
+  该切片只涉及甘蔗方块兼容，不运行完整 Brain 回归。
+- 精简客户端复跑命令为 `gradlew.bat -I _work/frosted-ice-smoke/init.gradle runClient --offline --no-problems-report --no-configuration-cache`。
+  该 init 脚本使用本地 Et Futurum jar 经 RFG deobfuscate 后的开发依赖。

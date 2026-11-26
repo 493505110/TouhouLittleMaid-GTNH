@@ -9,6 +9,7 @@ import net.minecraft.util.Direction;
 import net.minecraft.world.World;
 
 import com.github.tartaricacid.touhoulittlemaid.api.task.IFarmTask;
+import com.github.tartaricacid.touhoulittlemaid.compat.etfuturum.EtFuturumBlockCompat;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidFarm;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.util.SoundUtil;
@@ -73,8 +74,8 @@ public class TaskSugarCane implements IFarmTask {
         for (int direction = 0; direction < 4; direction++) {
             int waterX = x + Direction.offsetX[direction];
             int waterZ = z + Direction.offsetZ[direction];
-            if (world.getBlock(waterX, y - 1, waterZ)
-                .getMaterial() == Material.water) {
+            Block waterSource = world.getBlock(waterX, y - 1, waterZ);
+            if (waterSource.getMaterial() == Material.water || EtFuturumBlockCompat.isFrostedIce(waterSource)) {
                 return true;
             }
         }

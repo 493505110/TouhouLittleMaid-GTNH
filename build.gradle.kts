@@ -16,6 +16,9 @@ tasks.named<Jar>("sourcesJar") {
         into("META-INF/licenses")
     }
 }
+tasks.named<Jar>("jar") {
+    manifest.attributes["MixinConfigs"] = "mixins.touhou_little_maid.json"
+}
 
 // Vendored third-party code: keep the upstream formatting and skip the
 // project's style checks so future re-syncs stay diffable.

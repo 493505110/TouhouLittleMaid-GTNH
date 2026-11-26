@@ -315,10 +315,11 @@
             `Material.water`）。自动冒烟：收获 1 个、补种成功
       - [x] P3 甘蔗放置按 `Block#isReplaceable` 接受可替换的非液体方块。放置成功后播放原版甘蔗放置音效，
             从选中的种子槽扣一根。收割保留底部甘蔗。
-      - [x] P3 Et Futurum 霜冰灌溉记录为兼容差异：2.6.65-GTNH 的 `BlockFrostedIce` 继承 `BlockIce`，
-            材料仍为 `Material.ice`。1.7.10 `BlockReed#canBlockStay` 委托底座的 `canSustainPlant`，
-            Beach 规则只认相邻 `Material.water`；没有局部 Forge 事件可扩展该原版存活判定。
-            支持霜冰需要启用 mixin/transformer 修改通用 `Block#canSustainPlant`，超出当前局部切片范围。
+      - [x] P3 Et Futurum 霜冰灌溉：甘蔗种植任务按 `etfuturum:frosted_ice` 注册名识别邻接霜冰；
+            `BlockReed#canBlockStay` 在原判定失败后，仅为草/泥土/沙底座补充同层水平邻接霜冰的存活条件。
+            Et Futurum 2.6.65-GTNH 的 `BlockFrostedIce` 继承 `BlockIce` 且材料为 `Material.ice`，
+            因此原版水材质判断不能覆盖。Mix-in 由 RFG 生成配置并在 Et Futurum 缺席时不改变行为。
+            自动冒烟覆盖水源、霜冰和非水源；完整构建通过，详见 `docs/TESTING.md`。
       - [x] 西瓜/南瓜 `melon`（`TaskMelon`）：相邻 `BlockStem` metadata 7
             视为成熟；主手带丝触时掉瓜方块本身。自动冒烟：西瓜 → 西瓜片
       - [x] P3 西瓜丝绸之触仅检查主手，成功移除瓜后按上游损耗 1 点工具耐久，损坏时清空对应槽位。
