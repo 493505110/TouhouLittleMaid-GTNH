@@ -1262,3 +1262,9 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
 - 精简集成客户端为女仆配置 100 格外的日程点，点击主界面的 home 按钮后收到警告页。
   验证提示键、服务端拒绝 home、返回按钮恢复原女仆界面及客户端 home 状态回滚。
 - `_work/schedule-warning-smoke/run.log` 含 `MAID_HOME_WARNING_PASS`，完整构建和 Brain 回归通过。
+
+## 96. 祭坛原料破坏粒子
+
+- 在客户端为祭坛 TE 写入草方块及 metadata，触发 `BlockAltar#addDestroyEffects`。
+  EffectRenderer 新增的破坏粒子应引用保存的草方块，且钩子返回 handled。
+- `_work/altar-particle-smoke/run.log` 含 `ALTAR_DESTROY_PARTICLE_PASS`，完整构建通过。

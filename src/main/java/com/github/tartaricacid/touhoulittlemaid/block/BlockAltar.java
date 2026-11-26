@@ -5,7 +5,9 @@ import java.util.List;
 
 import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
+import net.minecraft.client.particle.EffectRenderer;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.init.Blocks;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
@@ -21,6 +23,9 @@ import com.github.tartaricacid.touhoulittlemaid.crafting.AltarRecipe;
 import com.github.tartaricacid.touhoulittlemaid.crafting.AltarRecipes;
 import com.github.tartaricacid.touhoulittlemaid.init.InitSounds;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityAltar;
+
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
 
 /**
  * PORT: upstream {@code block/BlockAltar.java}. Built by the gohei from red
@@ -67,6 +72,20 @@ public class BlockAltar extends Block {
     @Override
     public TileEntity createTileEntity(World world, int metadata) {
         return new TileEntityAltar();
+    }
+
+    @Override
+    @SideOnly(Side.CLIENT)
+    public boolean addDestroyEffects(World world, int x, int y, int z, int metadata, EffectRenderer effectRenderer) {
+        TileEntity tile = world.getTileEntity(x, y, z);
+        if (!(tile instanceof TileEntityAltar altar)) {
+            return super.addDestroyEffects(world, x, y, z, metadata, effectRenderer);
+        }
+        Block originalBlock = altar.getStorageBlock();
+        if (originalBlock != Blocks.air) {
+            effectRenderer.addBlockDestroyEffects(x, y, z, originalBlock, altar.getStorageMeta());
+        }
+        return true;
     }
 
     @Override
