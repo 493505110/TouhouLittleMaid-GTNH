@@ -19,6 +19,10 @@ import com.github.tartaricacid.touhoulittlemaid.api.task.meal.MaidMealType;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.inventory.handler.BaubleInventory;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
+import com.github.tartaricacid.touhoulittlemaid.network.ItemBreakMessage;
+import com.github.tartaricacid.touhoulittlemaid.proxy.CommonProxy;
+
+import cpw.mods.fml.common.network.NetworkRegistry.TargetPoint;
 
 /**
  * PORT: upstream {@code item/bauble/*Bauble.java} and {@code BaubleManager}.
@@ -182,7 +186,11 @@ public final class MaidBaubleHelper {
         stack.attemptDamageItem(1, maid.getRNG());
         // Modern ItemStack breaks at max damage; 1.7.10 only breaks past it.
         if (stack.getItemDamage() >= stack.getMaxDamage()) {
-            maid.renderBrokenItemStack(stack);
+            if (!maid.worldObj.isRemote) {
+                CommonProxy.NETWORK.sendToAllAround(
+                    new ItemBreakMessage(maid.getEntityId(), stack),
+                    new TargetPoint(maid.worldObj.provider.dimensionId, maid.posX, maid.posY, maid.posZ, 192.0D));
+            }
             inventory.setInventorySlotContents(slot, null);
         }
     }

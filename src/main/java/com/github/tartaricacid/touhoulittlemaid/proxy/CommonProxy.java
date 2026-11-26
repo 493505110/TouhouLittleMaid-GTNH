@@ -2,6 +2,7 @@ package com.github.tartaricacid.touhoulittlemaid.proxy;
 
 import java.util.List;
 
+import net.minecraft.item.ItemStack;
 import net.minecraftforge.common.MinecraftForge;
 
 import com.github.tartaricacid.touhoulittlemaid.Tags;
@@ -59,6 +60,7 @@ import com.github.tartaricacid.touhoulittlemaid.network.ChairModelMessageHandler
 import com.github.tartaricacid.touhoulittlemaid.network.EditMaidAttackListMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.GomokuRankUpMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.HomeModeWarningMessage;
+import com.github.tartaricacid.touhoulittlemaid.network.ItemBreakMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidAttackListMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidBaubleMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidConfigMessage;
@@ -194,6 +196,7 @@ public class CommonProxy {
         NETWORK.registerMessage(SendNameTagMessage.Handler.class, SendNameTagMessage.class, 21, Side.SERVER);
         NETWORK.registerMessage(GomokuRankUpMessage.Handler.class, GomokuRankUpMessage.class, 22, Side.CLIENT);
         NETWORK.registerMessage(HomeModeWarningMessage.Handler.class, HomeModeWarningMessage.class, 23, Side.CLIENT);
+        NETWORK.registerMessage(ItemBreakMessage.Handler.class, ItemBreakMessage.class, 25, Side.CLIENT);
         NetworkRegistry.INSTANCE.registerGuiHandler(TouhouLittleMaid.INSTANCE, new MaidGuiHandler());
         TouhouLittleMaid.LOGGER.info("Touhou Little Maid {} (GTNH 1.7.10 port) preInit", Tags.VERSION);
     }
@@ -205,6 +208,8 @@ public class CommonProxy {
     public void showGomokuRankUp(int maidId) {}
 
     public void showHomeModeWarning(String translationKey) {}
+
+    public void showItemBreak(int entityId, ItemStack stack) {}
 
     public List<ItemChair.Data> customChairItems() {
         return List.of();

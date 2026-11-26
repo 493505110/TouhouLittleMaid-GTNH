@@ -359,6 +359,11 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
 - 伤害回调冒烟检查护甲、抗性和吸收结算后的数值、饰品按槽序修改数值、取消时停止后续回调，
   以及取消死亡后的生命保底、好感和绀珠之药。未取消的伤害仍进入正常死亡流程。
   通过标记 `MAID_BAUBLE_DAMAGE_HOOKS_PASS`，见 `_work/bauble-smoke/run-damage-hooks.log`。
+- 上游饰品损坏效果通过定向网络冒烟验证：测试女仆的防火饰品吸收火焰伤害并刚好损坏，
+  附近客户端收到 `ItemBreakMessage` 并生成对应 `EntityBreakingFX`。
+  `_work/bauble-smoke/run-item-break-network.log` 含 `MAID_BAUBLE_BREAK_EFFECT_NETWORK_PASS`。
+- 新增客户端网络包后复跑 Brain 全流程通过，日志 `_work/brain-smoke/run-bauble-break-message.log`
+  含日程餐食、水下路径、区块救援、背包和女仆骑乘开关通过标记，无 `MAID_BRAIN_SMOKE_FAIL`。
 
 本地冒烟脚本和日志见 `_work/bauble-smoke/`。该实例关闭 Angelica，完整 GTNH 验收见第 3 节。
 

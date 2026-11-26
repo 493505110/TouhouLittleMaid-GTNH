@@ -8,9 +8,12 @@ import net.minecraft.client.gui.inventory.GuiInventory;
 import net.minecraft.client.renderer.entity.RenderArrow;
 import net.minecraft.client.renderer.entity.RenderSnowball;
 import net.minecraft.client.resources.IReloadableResourceManager;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Items;
 import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
 import net.minecraft.network.play.client.C16PacketClientStatus;
 import net.minecraftforge.client.MinecraftForgeClient;
 import net.minecraftforge.common.MinecraftForge;
@@ -178,6 +181,20 @@ public class ClientProxy extends CommonProxy {
         mc.func_152344_a(() -> {
             if (mc.currentScreen instanceof AbstractMaidContainerGui parent) {
                 mc.displayGuiScreen(new GuiSchedulePosWarning(parent, translationKey));
+            }
+        });
+    }
+
+    @Override
+    public void showItemBreak(int entityId, ItemStack stack) {
+        Minecraft mc = Minecraft.getMinecraft();
+        mc.func_152344_a(() -> {
+            if (mc.theWorld == null || stack == null) {
+                return;
+            }
+            Entity entity = mc.theWorld.getEntityByID(entityId);
+            if (entity instanceof EntityLivingBase living && living.isEntityAlive()) {
+                living.renderBrokenItemStack(stack);
             }
         });
     }
