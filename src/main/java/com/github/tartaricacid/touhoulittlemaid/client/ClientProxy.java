@@ -141,6 +141,31 @@ public class ClientProxy extends CommonProxy {
     }
 
     @Override
+    public void showGomokuRankUp(int maidId) {
+        Minecraft mc = Minecraft.getMinecraft();
+        mc.func_152344_a(() -> {
+            if (mc.theWorld == null || mc.thePlayer == null
+                || !(mc.theWorld.getEntityByID(maidId) instanceof EntityMaid maid)
+                || !maid.isEntityAlive()) {
+                return;
+            }
+            for (int i = 0; i < 30; i++) {
+                mc.theWorld.spawnParticle(
+                    "happyVillager",
+                    maid.posX + (mc.theWorld.rand.nextDouble() - 0.5D) * maid.width,
+                    maid.posY + mc.theWorld.rand.nextDouble() * maid.height,
+                    maid.posZ + (mc.theWorld.rand.nextDouble() - 0.5D) * maid.width,
+                    0.0D,
+                    0.1D,
+                    0.0D);
+            }
+            mc.theWorld.playSound(maid.posX, maid.posY, maid.posZ, "random.levelup", 1.0F, 1.0F, false);
+            mc.thePlayer.addChatMessage(
+                new net.minecraft.util.ChatComponentTranslation("message.touhou_little_maid.gomoku.rank_up"));
+        });
+    }
+
+    @Override
     public void applyMaidBaubles(MaidBaubleMessage message) {
         Minecraft mc = Minecraft.getMinecraft();
         mc.func_152344_a(() -> {

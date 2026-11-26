@@ -3,6 +3,7 @@ package com.github.tartaricacid.touhoulittlemaid.block;
 import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.IBlockAccess;
@@ -22,6 +23,7 @@ import com.github.tartaricacid.touhoulittlemaid.item.ItemBoardState;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 import com.github.tartaricacid.touhoulittlemaid.network.BoardGameAiRequestMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.BoardGameAiResponseMessage;
+import com.github.tartaricacid.touhoulittlemaid.network.GomokuRankUpMessage;
 import com.github.tartaricacid.touhoulittlemaid.proxy.CommonProxy;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityGomoku;
 
@@ -224,7 +226,12 @@ public class BlockGomoku extends Block {
         if (statue == Statue.WIN && playerPoint.type == Point.BLACK) {
             EntitySit seat = EntitySit.findSeat(world, centerX, y, centerZ, EntitySit.BOARD_GAME);
             if (seat != null && seat.riddenByEntity instanceof EntityMaid maid && maid.isOwnedBy(player)) {
+                int previousRank = MaidGomokuAI.getRank(maid.getGomokuWinCount());
                 maid.addGomokuWinCount();
+                if (MaidGomokuAI.getRank(maid.getGomokuWinCount()) > previousRank
+                    && player instanceof EntityPlayerMP serverPlayer) {
+                    CommonProxy.NETWORK.sendTo(new GomokuRankUpMessage(maid.getEntityId()), serverPlayer);
+                }
                 maid.applyGameWinFavorability("GomokuWin", 8, 12000);
                 maid.markGameStatue(false);
                 MaidAchievements.WIN_GOMOKU.award(player);

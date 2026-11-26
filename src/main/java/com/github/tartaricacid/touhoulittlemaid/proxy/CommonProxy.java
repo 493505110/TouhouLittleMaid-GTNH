@@ -54,6 +54,7 @@ import com.github.tartaricacid.touhoulittlemaid.network.BroomInventoryMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.ChairModelMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.ChairModelMessageHandler;
 import com.github.tartaricacid.touhoulittlemaid.network.EditMaidAttackListMessage;
+import com.github.tartaricacid.touhoulittlemaid.network.GomokuRankUpMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidAttackListMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidBaubleMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidConfigMessage;
@@ -185,6 +186,7 @@ public class CommonProxy {
             Side.CLIENT);
         NETWORK.registerMessage(SyncMaidAreaMessage.Handler.class, SyncMaidAreaMessage.class, 20, Side.CLIENT);
         NETWORK.registerMessage(SendNameTagMessage.Handler.class, SendNameTagMessage.class, 21, Side.SERVER);
+        NETWORK.registerMessage(GomokuRankUpMessage.Handler.class, GomokuRankUpMessage.class, 22, Side.CLIENT);
         NetworkRegistry.INSTANCE.registerGuiHandler(TouhouLittleMaid.INSTANCE, new MaidGuiHandler());
         TouhouLittleMaid.LOGGER.info("Touhou Little Maid {} (GTNH 1.7.10 port) preInit", Tags.VERSION);
     }
@@ -192,6 +194,8 @@ public class CommonProxy {
     public void copyToClipboard(String text) {}
 
     public void openBroomRiderInventory(int broomId) {}
+
+    public void showGomokuRankUp(int maidId) {}
 
     public List<ItemChair.Data> customChairItems() {
         return List.of();

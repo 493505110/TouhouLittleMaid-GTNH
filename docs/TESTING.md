@@ -1242,3 +1242,11 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
 - 完整 Brain 集成服在主人持蛋糕且女仆同乘时，分别切换日程对应活动。`RIDE_IDLE` 会启动讨食，
   `RIDE_WORK` 不会启动上游仅注册在骑乘待机活动中的 `MaidRideBegTask`。
 - `_work/brain-smoke/run-ride-beg-activity.log` 含 `MAID_RIDE_BEG_ACTIVITY_PASS`，并通过完整 Brain 流程及构建。
+
+## 93. 五子棋段位提升反馈
+
+- 五子棋集成冒烟将女仆既有胜场设为 2，再由主人获胜跨入第二段。
+  服务端只给该对局主人发送升段消息，客户端收到本地化提示并播放粒子与升级音效。
+- `_work/board-smoke/run-rank-up.log` 含 `Congratulations! Your maid's Gomoku skill improved!`、
+  五子棋胜场记录及三种棋局 `BOARD_SMOKE_PASS ALL CHECKS`。完整构建通过。
+  新增客户端网络消息，因此另运行完整 Brain 回归。
