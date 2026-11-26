@@ -904,3 +904,5 @@ board_state.touhou_little_maid.gomoku.bed=Bed Endgame
 board_state.touhou_little_maid.xiangqi.default=Xiangqi Endgame
 board_state.touhou_little_maid.chess.default=Chess Endgame
 message.touhou_little_maid.gomoku.rank_up=Congratulations! Your maid's Gomoku skill improved!
+key.touhou_little_maid.dismount.desc=Dismount Broom
+key.categories.touhou_little_maid=Touhou Little Maid

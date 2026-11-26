@@ -21,6 +21,7 @@ import com.github.tartaricacid.touhoulittlemaid.block.BlockScarecrow;
 import com.github.tartaricacid.touhoulittlemaid.block.ModBlocks;
 import com.github.tartaricacid.touhoulittlemaid.capability.PowerCapability;
 import com.github.tartaricacid.touhoulittlemaid.client.event.BoardStateTooltip;
+import com.github.tartaricacid.touhoulittlemaid.client.event.BroomDismountKey;
 import com.github.tartaricacid.touhoulittlemaid.client.event.BroomInventoryKey;
 import com.github.tartaricacid.touhoulittlemaid.client.event.MaidAreaRenderEvent;
 import com.github.tartaricacid.touhoulittlemaid.client.event.MaidCarryHint;
@@ -252,6 +253,10 @@ public class ClientProxy extends CommonProxy {
         FMLCommonHandler.instance()
             .bus()
             .register(new BroomInventoryKey());
+        BroomDismountKey.register();
+        FMLCommonHandler.instance()
+            .bus()
+            .register(new BroomDismountKey());
         FMLCommonHandler.instance()
             .bus()
             .register(new MaidCarryHint());

@@ -51,6 +51,7 @@ import com.github.tartaricacid.touhoulittlemaid.network.BoardGameAiRequestHandle
 import com.github.tartaricacid.touhoulittlemaid.network.BoardGameAiRequestMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.BoardGameAiResponseHandler;
 import com.github.tartaricacid.touhoulittlemaid.network.BoardGameAiResponseMessage;
+import com.github.tartaricacid.touhoulittlemaid.network.BroomDismountMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.BroomInventoryMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.ChairModelMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.ChairModelMessageHandler;
@@ -182,6 +183,7 @@ public class CommonProxy {
         NETWORK.registerMessage(MaidAttackListMessage.Handler.class, MaidAttackListMessage.class, 16, Side.CLIENT);
         NETWORK.registerMessage(MaidBaubleMessage.Handler.class, MaidBaubleMessage.class, 17, Side.CLIENT);
         NETWORK.registerMessage(BroomInventoryMessage.Handler.class, BroomInventoryMessage.class, 18, Side.SERVER);
+        NETWORK.registerMessage(BroomDismountMessage.Handler.class, BroomDismountMessage.class, 24, Side.SERVER);
         NETWORK.registerMessage(
             OpenBroomRiderInventoryMessage.Handler.class,
             OpenBroomRiderInventoryMessage.class,

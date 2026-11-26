@@ -1285,3 +1285,10 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
 - 注册一个自定义 `IMultiBlock` 后，读取列表可同时看到内置祭坛和自定义结构。
   返回列表不可变，御币调用的同一注册表读取入口包含扩展结构。
 - `_work/multiblock-api-smoke/run.log` 含 `MULTIBLOCK_API_PASS`，完整构建通过。
+
+## 100. 扫帚专用下车按键
+
+- JDK 25 完整构建通过。客户端注册默认 C 键的可重绑按键，仅在游戏内、玩家存活且正骑乘有效扫帚时于松开按键后发送请求。
+- 服务端定向冒烟验证合法驾驶者下车，非扫帚骑乘者及另一把扫帚的后座女仆不受请求影响。
+- Brain 全流程回归通过，日志 `_work/brain-smoke/run-broom-dismount-regression.log` 无失败标记。
+- 扫帚定向日志 `_work/broom-model-smoke/run-dismount-regression.log` 含 `BROOM_DISMOUNT_SMOKE_PASS` 和 `BROOM_MODEL_SMOKE_PASS ALL`。
