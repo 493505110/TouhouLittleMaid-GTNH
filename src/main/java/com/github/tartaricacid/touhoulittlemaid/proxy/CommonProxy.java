@@ -28,6 +28,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.projectile.EntityDanmaku;
 import com.github.tartaricacid.touhoulittlemaid.entity.projectile.EntityMaidArrow;
 import com.github.tartaricacid.touhoulittlemaid.entity.projectile.EntityMaidSnowball;
 import com.github.tartaricacid.touhoulittlemaid.entity.projectile.EntityThrowPowerPoint;
+import com.github.tartaricacid.touhoulittlemaid.event.AltarStepSoundHandler;
 import com.github.tartaricacid.touhoulittlemaid.event.GiveGuideBookEvent;
 import com.github.tartaricacid.touhoulittlemaid.event.MaidFollowChunkEvent;
 import com.github.tartaricacid.touhoulittlemaid.event.MaidLivingEntityEvent;
@@ -117,6 +118,7 @@ public class CommonProxy {
         MinecraftForge.EVENT_BUS.register(new MaidFollowChunkEvent());
         MinecraftForge.EVENT_BUS.register(new MaidShield.AttackListener());
         MinecraftForge.EVENT_BUS.register(new MaidLivingEntityEvent());
+        MinecraftForge.EVENT_BUS.register(new AltarStepSoundHandler());
         MinecraftForge.EVENT_BUS.register(new ApplyGoldenAppleEvent());
         MinecraftForge.EVENT_BUS.register(new ApplyPotionEffectEvent());
         MinecraftForge.EVENT_BUS.register(new GetExpBottleEvent());

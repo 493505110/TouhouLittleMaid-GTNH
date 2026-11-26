@@ -1268,3 +1268,8 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
 - 在客户端为祭坛 TE 写入雪层 metadata 5，触发 `BlockAltar#addHitEffects` 和 `addDestroyEffects`。
   EffectRenderer 的敲击粒子在雪层顶部生成，敲击和破坏粒子均引用保存的雪层方块。
 - `_work/altar-particle-smoke/run.log` 含 `ALTAR_DESTROY_PARTICLE_PASS`，完整构建通过。
+
+## 97. 祭坛原料脚步音
+
+- 为祭坛 TE 存入雪层，向 Forge 声音事件发送脚步音并确认事件名切换为雪层的 step sound。
+- `_work/altar-particle-smoke/run.log` 含 `ALTAR_STEP_SOUND_PASS`，完整构建通过。
