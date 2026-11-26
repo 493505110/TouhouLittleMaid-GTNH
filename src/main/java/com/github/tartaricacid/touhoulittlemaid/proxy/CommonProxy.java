@@ -47,6 +47,7 @@ import com.github.tartaricacid.touhoulittlemaid.item.ItemChair;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemPowerPoint;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 import com.github.tartaricacid.touhoulittlemaid.loot.MaidChestLoot;
+import com.github.tartaricacid.touhoulittlemaid.model.MaidSkins;
 import com.github.tartaricacid.touhoulittlemaid.network.BoardGameAiRequestHandler;
 import com.github.tartaricacid.touhoulittlemaid.network.BoardGameAiRequestMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.BoardGameAiResponseHandler;
@@ -207,6 +208,10 @@ public class CommonProxy {
 
     public List<ItemChair.Data> customChairItems() {
         return List.of();
+    }
+
+    public List<String> garageKitModelIds() {
+        return MaidSkins.getAll();
     }
 
     protected void registerEntities() {

@@ -1292,3 +1292,8 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
 - 服务端定向冒烟验证合法驾驶者下车，非扫帚骑乘者及另一把扫帚的后座女仆不受请求影响。
 - Brain 全流程回归通过，日志 `_work/brain-smoke/run-broom-dismount-regression.log` 无失败标记。
 - 扫帚定向日志 `_work/broom-model-smoke/run-dismount-regression.log` 含 `BROOM_DISMOUNT_SMOKE_PASS` 和 `BROOM_MODEL_SMOKE_PASS ALL`。
+
+## 101. 手办模型包变体
+
+- 创造栏手办变体集合与客户端模型注册表一致，覆盖所有内置、目录包和 ZIP 包模型 ID；公共代理仅返回内置模型。
+- `_work/model-browser-smoke/garage-kit-variants.log` 含 `GARAGE_KIT_VARIANT_SMOKE_PASS` 和完整构建通过标记。

@@ -13,6 +13,7 @@ import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.MathHelper;
 import net.minecraft.util.StatCollector;
 
+import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.model.MaidSkins;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityGarageKit;
 
@@ -33,16 +34,12 @@ public class ItemGarageKit extends ItemBlock {
         setUnlocalizedName("touhou_little_maid.garage_kit");
     }
 
-    /**
-     * PORT: upstream {@code BlockGarageKit.fillItemCategory} lists one garage
-     * kit per loaded maid model. The port has a fixed skin list instead of a
-     * model pack, so it lists every known skin.
-     */
+    /** PORT: upstream {@code BlockGarageKit.fillItemCategory} lists every loaded maid model. */
     @Override
     @SuppressWarnings("unchecked")
     public void getSubItems(Item item, CreativeTabs tab, List list) {
-        for (String skin : MaidSkins.getAll()) {
-            ItemStack stack = createStack(skin);
+        for (String modelId : TouhouLittleMaid.PROXY.garageKitModelIds()) {
+            ItemStack stack = createStack(modelId);
             if (stack != null) {
                 list.add(stack);
             }

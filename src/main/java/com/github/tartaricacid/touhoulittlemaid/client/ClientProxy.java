@@ -117,6 +117,11 @@ public class ClientProxy extends CommonProxy {
     }
 
     @Override
+    public List<String> garageKitModelIds() {
+        return List.copyOf(MaidModelPacks.ids());
+    }
+
+    @Override
     public void openGuideBook() {
         GuiBook.open(false);
     }

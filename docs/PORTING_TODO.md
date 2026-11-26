@@ -679,7 +679,8 @@
       - P5 内置模型及其原 ID 优先注册，外部目录、ZIP 和包描述文件按名称排序，
         同 ID 首个成功加载的条目生效。内置贴图继续走原版资源管理器的叠放顺序；
         外部包贴图从同一目录或 ZIP 上传。
-      - **降级**：手办 / 雕像的物品变体仍只枚举内置皮肤。
+      - P5 手办创造栏通过客户端代理读取模型注册表，列出内置模型和已载入目录 / ZIP 模型包的全部 ID；
+        专用服务器保持只依赖内置模型清单。
 - [x] 手持物品 / 头部 layer：`RenderMaid` 在骨骼矩阵内绘制主/副手物品
       （`RightHandLocator` / `LeftHandLocator`，`ItemRenderer`）与 head 槽
       方块（`ItemSkull` 走 `TileEntitySkullRenderer`，`ItemBlock` 走

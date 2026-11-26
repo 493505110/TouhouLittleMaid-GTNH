@@ -176,7 +176,10 @@ public final class MaidModelPacks {
     }
 
     public static Collection<String> ids() {
-        return ENTRIES.keySet();
+        if (ENTRIES.isEmpty()) {
+            registerBuiltins();
+        }
+        return List.copyOf(ENTRIES.keySet());
     }
 
     public static boolean exists(String id) {
