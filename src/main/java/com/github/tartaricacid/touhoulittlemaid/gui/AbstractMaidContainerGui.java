@@ -6,6 +6,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.gui.inventory.GuiContainer;
@@ -19,12 +20,14 @@ import net.minecraft.potion.Potion;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.StatCollector;
 import net.minecraft.util.StringUtils;
+import net.minecraftforge.common.MinecraftForge;
 
 import org.lwjgl.input.Mouse;
 import org.lwjgl.opengl.GL11;
 
 import com.github.tartaricacid.touhoulittlemaid.Tags;
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
+import com.github.tartaricacid.touhoulittlemaid.api.event.client.OpenPatchouliBookEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.task.IMaidTask;
 import com.github.tartaricacid.touhoulittlemaid.api.task.IMaidTask.Condition;
 import com.github.tartaricacid.touhoulittlemaid.client.resource.MaidModelPacks;
@@ -412,8 +415,15 @@ public abstract class AbstractMaidContainerGui extends GuiContainer {
                 111,
                 0,
                 SIDE,
-                () -> GuiBook.open(true))
+                this::openGuideBook)
                     .tooltip(List.of(StatCollector.translateToLocal("gui.touhou_little_maid.guide.task_book"))));
+    }
+
+    private void openGuideBook() {
+        MinecraftForge.EVENT_BUS.post(new OpenPatchouliBookEvent(this.maid, this.maid.getTask()));
+        if (Minecraft.getMinecraft().currentScreen == this) {
+            GuiBook.open(true);
+        }
     }
 
     // PORT: upstream client/gui/entity/maid/MaidSideTabs.java — open the embedded global config screen.

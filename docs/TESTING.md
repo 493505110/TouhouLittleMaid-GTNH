@@ -1250,3 +1250,9 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
 - `_work/board-smoke/run-rank-up.log` 含 `Congratulations! Your maid's Gomoku skill improved!`、
   五子棋胜场记录及三种棋局 `BOARD_SMOKE_PASS ALL CHECKS`。完整构建通过。
   新增客户端网络消息，因此另运行完整 Brain 回归。
+
+## 94. 女仆任务手册扩展事件
+
+- 精简集成客户端点击女仆主界面的任务手册按钮，Forge 事件监听器收到当前女仆和任务。
+  未切换屏幕时打开内置任务手册，保留原有默认行为。
+- `_work/gui-event-smoke/run.log` 含 `MAID_GUIDE_EVENT_PASS`，完整构建通过。
