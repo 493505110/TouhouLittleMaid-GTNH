@@ -60,6 +60,23 @@ public final class ExampleExtension implements ILittleMaid {
 `event.addBehavior(activity, priority, goal)` 的 goal 必须在 setup 中为该女仆新建，不能跨实体复用。
 扩展注册的 setup 先于公开 Forge `MaidBrainSetupEvent` 执行，已有事件式注册同样保留。
 
+## 生命周期事件
+
+- `MaidBackpackChangeEvent.PutOn` / `TakeOff` 在服务端玩家向女仆存储槽放入、取出物品时发布，
+  不可取消，覆盖六格基础存储和背包扩展存储。仅向已有堆叠合并数量不会发布 `PutOn`；
+  取出部分物品仍发布 `TakeOff`。Shift 取出每次成功转移只发布一次，载荷数量为实际移出的数量，
+  保留物品 NBT。装备槽、玩家末影箱、背包专用功能槽及直接库存操作不属于该事件。
+  父事件在本端保留为可实例化类，以兼容 Forge 1.7.10 注册父类型监听器时的反射实例化。
+- `MaidAfterEatEvent` 在服务端应用食物效果后发布，不可取消。`getFoodAfterEat()` 返回一件已吃食物的
+  独立副本，覆盖定时进食、居家即时餐及主人喂金苹果；修改该副本不会改写玩家或女仆的剩余库存。
+- `MaidTickEvent` 在客户端和服务端的女仆 `onUpdate` 入口发布，可取消。
+  取消后跳过原生实体更新、Brain、物品使用及饰品 tick；取消解除后继续更新。
+  1.7.10 的 `World` 在调用实体前递增 `ticksExisted`，这个世界级年龄计数仍会增长。
+- `MaidTombstoneEvent` 在服务端收集装备、背包物品、饰品及胶片之后、生成墓碑之前发布。
+  监听器可以通过墓碑对象修改内容和名称。取消时由监听器接管这些内容，不生成墓碑或回退掉落。
+  如果此事件允许生成，但 Forge 的实体加入事件拒绝生成，仍按本端既有规则回退为物品掉落，
+  同时清除拒绝实体可能提前写入的索引。
+
 ## 后续对齐
 
 任务数据、气泡类型、容器类型、渲染层与动画回调仍按 `PORTING_TODO.md` 逐项补齐。

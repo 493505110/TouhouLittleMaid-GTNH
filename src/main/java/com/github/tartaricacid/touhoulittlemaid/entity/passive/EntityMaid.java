@@ -57,6 +57,7 @@ import net.minecraftforge.oredict.OreDictionary;
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.api.backpack.IMaidBackpack;
 import com.github.tartaricacid.touhoulittlemaid.api.event.InteractMaidEvent;
+import com.github.tartaricacid.touhoulittlemaid.api.event.MaidAfterEatEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidAttackEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidDamageEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidDeathEvent;
@@ -65,6 +66,8 @@ import com.github.tartaricacid.touhoulittlemaid.api.event.MaidHurtTarget;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidPickupEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidPlaySoundEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidTamedEvent;
+import com.github.tartaricacid.touhoulittlemaid.api.event.MaidTickEvent;
+import com.github.tartaricacid.touhoulittlemaid.api.event.MaidTombstoneEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.task.IAttackTask;
 import com.github.tartaricacid.touhoulittlemaid.api.task.IMaidTask;
 import com.github.tartaricacid.touhoulittlemaid.api.task.IRangedAttackTask;
@@ -534,9 +537,11 @@ public class EntityMaid extends EntityTameable {
 
     public void consumeDefaultHomeMeal(ItemStack meal, ItemFood food) {
         heal(food.func_150905_g(meal));
+        MaidFoodEffects.apply(this, meal);
         if (this.ridingEntity instanceof EntitySit seat && EntitySit.HOME_MEAL.equals(seat.getJoyType())) {
             recordPicnicMeal(meal, food);
         }
+        MinecraftForge.EVENT_BUS.post(new MaidAfterEatEvent(this, meal.copy()));
         playSound("random.eat", 0.6F, 1.0F);
         returnUseContainer(meal, food instanceof ItemSoup ? Items.bowl : null);
     }
@@ -1547,6 +1552,7 @@ public class EntityMaid extends EntityTameable {
     private void finishFood(int hand, ItemFood food) {
         ItemStack consumed = this.maidInventory.decrStackSize(hand, 1);
         MaidFoodEffects.apply(this, consumed);
+        MinecraftForge.EVENT_BUS.post(new MaidAfterEatEvent(this, consumed.copy()));
         this.worldObj.playSoundAtEntity(this, "random.burp", 0.5F, 1.0F);
         returnUseContainer(consumed, food instanceof ItemSoup ? Items.bowl : null);
     }
@@ -2029,7 +2035,12 @@ public class EntityMaid extends EntityTameable {
             collectBaubles(tombstone::insertItem);
             removeBackpack(tombstone::insertItem);
             tombstone.insertItem(ItemFilm.maidToFilm(this));
+            if (MinecraftForge.EVENT_BUS.post(new MaidTombstoneEvent(this, tombstone))) {
+                return;
+            }
             if (!this.worldObj.spawnEntityInWorld(tombstone)) {
+                // An earlier EntityJoinWorldEvent listener may already have indexed the rejected entity.
+                tombstone.setDead();
                 for (ItemStack stack : tombstone.getItems()) {
                     if (stack != null) {
                         entityDropItem(stack, 0.0F);
@@ -2219,6 +2230,13 @@ public class EntityMaid extends EntityTameable {
             return;
         }
         super.mountEntity(vehicle);
+    }
+
+    @Override
+    public void onUpdate() {
+        if (!MinecraftForge.EVENT_BUS.post(new MaidTickEvent(this))) {
+            super.onUpdate();
+        }
     }
 
     @Override

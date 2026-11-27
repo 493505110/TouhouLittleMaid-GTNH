@@ -52,15 +52,33 @@
       JDK 25 完整构建、精简集成客户端及独立 Temurin 25 专用服专项通过，见 TESTING.md 第 147 节，
       接口用法和生命周期差异见 EXTENSIONS.md。
 - [ ] P3 / P6：补齐任务数据、气泡、容器及客户端渲染 / 动画扩展回调。
-- [ ] P3 / P6：补齐范围内的上游事件及其取消语义：
-      MaidTickEvent、MaidAfterEatEvent、MaidEquipEvent、MaidBackpackChangeEvent、MaidTombstoneEvent、
-      MaidTypeNameEvent 及客户端事件。ConvertMaidEvent 随原版外观替换切片处理；
-      AddJadeInfoEvent、AddTopInfoEvent 和 RegisterKubeJSEvent 保持 PLAN.md 的范围排除。
+- [x] P3 / P6：移植 `MaidTickEvent` 和 `MaidTombstoneEvent`，保留 Forge 取消语义；
+      tick 取消跳过女仆实体更新但不阻止 World 递增 `ticksExisted`。墓碑事件在内容收集后、
+      生成前发布；取消时由监听器接管物品，Forge 实体加入被拒时仍回退掉落并清理索引。
+      客户端、集成服与独立专用服专项通过，见 `TESTING.md` 第 148 节。
+- [x] P3 / P6：移植非取消的 `MaidAfterEatEvent`，在食物效果处理后发布单件食物副本。
+      覆盖定时进食、居家即时餐和主人喂金苹果；1.7.10 食物完成钩子要求玩家，故由女仆的实际消费路径发布。
+      即时居家餐补齐 `ItemFood` 的附加效果。集成客户端专项通过，见 `TESTING.md` 第 149 节。
+- [x] P3 / P6：移植 `MaidBackpackChangeEvent.PutOn` / `TakeOff`，覆盖玩家操作基础及扩展存储槽。
+      Forge 1.7.10 注册监听器会反射实例化事件，父事件须保留为非抽象类，父类型订阅才能收到子事件。
+      Shift 取出避免发布原地减空的堆叠或重复回调，使用实际转移数量并保留 NBT；数量合并不发布放入事件。
+      装备、玩家末影箱、背包专用功能槽及直接库存操作保持各自入口；专项见 `TESTING.md` 第 150 节。
+- [ ] P3 / P6：补齐范围内其余上游事件及取消语义：`MaidEquipEvent`、
+      `MaidTypeNameEvent` 及客户端事件。`ConvertMaidEvent` 随原版外观
+      替换切片处理；`AddJadeInfoEvent`、`AddTopInfoEvent` 和 `RegisterKubeJSEvent` 保持
+      `PLAN.md` 的范围排除。
+- [ ] P3 / P6：核对原生装备入口与 MaidInventory 的桥接。当前继承的 getEquipmentInSlot、
+      setCurrentItemOrArmor、getLastActiveItems 和 func_130225_q 仍访问原版独立 equipment 数组，
+      与实际六格女仆装备分离。补齐 MaidEquipEvent 时须验证原生附魔查询、装备同步和 NBT，
+      并避免原版自动应用属性后再被现有 getMeleeAttackDamage 手动重复叠加。
 - [ ] P4 / P5：逐项核对只读配置占位，接入范围内的气泡、表情与原版外观替换。
 - [ ] P5：实体标签动画条件、饥饿查询及上游语言资源转换，保留 1.7.10 命名映射。
 - [ ] P6：容器类型扩展和多乘客载具适配边界，核对 GTNH 实际依赖 API。
 - [ ] P6：复核其余 JSON、兼容类、Mixin 与历史待办，区分已适配、范围外和真实缺项。
 - [ ] P6：回归存档、双客户端同步及完整 GTNH 包下活动女仆性能与客户端帧率。
+      2026-11-27 精简完整 Brain 回归首轮在 tick 550 的换气断言失败（air=279）；
+      固定该实体随机种子为 0 并增加逐 tick 记录后，复跑通过直到 MAID_MOUNT_RIDEABLE_PASS，
+      记录显示曾在 tick 515 脱水并恢复到 300 空气，且未受伤。未修改生产寻路代码；多种子重复验证仍待完成。
 
 ## 开发运行环境
 

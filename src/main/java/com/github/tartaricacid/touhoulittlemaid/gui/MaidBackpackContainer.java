@@ -40,7 +40,9 @@ public class MaidBackpackContainer extends MaidContainer {
         // The six base storage slots remain in the top row, above the expanded backpack.
         int offset = ender ? 0 : MaidInventory.EQUIPMENT_SLOTS + 6;
         for (int i = 0; i < size; i++) {
-            addSlotToContainer(new MaidSlot(storage, offset + i, 143 + 18 * (i % 6), 57 + 18 * (i / 6)));
+            Slot slot = ender ? new MaidSlot(storage, offset + i, 143 + 18 * (i % 6), 57 + 18 * (i / 6))
+                : new MaidBackpackSlot(maid, offset + i, 143 + 18 * (i % 6), 57 + 18 * (i / 6));
+            addSlotToContainer(slot);
         }
         storageEnd = inventorySlots.size();
 

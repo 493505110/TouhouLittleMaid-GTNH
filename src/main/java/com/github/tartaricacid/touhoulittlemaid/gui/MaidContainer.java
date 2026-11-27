@@ -7,7 +7,9 @@ import net.minecraft.inventory.Slot;
 import net.minecraft.inventory.SlotCrafting;
 import net.minecraft.inventory.SlotFurnace;
 import net.minecraft.item.ItemStack;
+import net.minecraftforge.common.MinecraftForge;
 
+import com.github.tartaricacid.touhoulittlemaid.api.event.MaidBackpackChangeEvent;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 
@@ -39,7 +41,7 @@ public class MaidContainer extends AbstractMaidContainer {
         addSlotToContainer(new MaidSlot(inventory, MaidInventory.FEET, 114, 57));
         // Six visible backpack slots.
         for (int i = 0; quickSlots && i < 6; i++) {
-            addSlotToContainer(new MaidSlot(inventory, MaidInventory.EQUIPMENT_SLOTS + i, 143 + 18 * i, 37));
+            addSlotToContainer(new MaidBackpackSlot(maid, MaidInventory.EQUIPMENT_SLOTS + i, 143 + 18 * i, 37));
         }
     }
 
@@ -101,7 +103,14 @@ public class MaidContainer extends AbstractMaidContainer {
         } else {
             slot.onSlotChanged();
         }
-        slot.onPickupFromSlot(player, stack);
+        if (slot instanceof MaidBackpackSlot backpackSlot) {
+            // 1.7.10 mutates the source stack in place, so preserve the actual transferred count.
+            ItemStack taken = original.copy();
+            taken.stackSize -= stack.stackSize;
+            backpackSlot.onShiftTakeoff(player, taken);
+        } else {
+            slot.onPickupFromSlot(player, stack);
+        }
         if (slot instanceof SlotCrafting && stack.stackSize > 0 && !player.worldObj.isRemote) {
             player.dropPlayerItemWithRandomChoice(stack, false);
         }
@@ -117,6 +126,41 @@ public class MaidContainer extends AbstractMaidContainer {
         @Override
         public boolean isItemValid(ItemStack stack) {
             return this.inventory.isItemValidForSlot(this.getSlotIndex(), stack);
+        }
+    }
+
+    protected static class MaidBackpackSlot extends MaidSlot {
+
+        private final EntityMaid maid;
+
+        MaidBackpackSlot(EntityMaid maid, int index, int x, int y) {
+            super(maid.getMaidInventory(), index, x, y);
+            this.maid = maid;
+        }
+
+        @Override
+        public void putStack(ItemStack stack) {
+            super.putStack(stack);
+            if (!this.maid.worldObj.isRemote && stack != null && stack.stackSize > 0) {
+                MinecraftForge.EVENT_BUS.post(new MaidBackpackChangeEvent.PutOn(this.maid, stack));
+            }
+        }
+
+        @Override
+        public void onPickupFromSlot(EntityPlayer player, ItemStack stack) {
+            super.onPickupFromSlot(player, stack);
+            postTakeOff(stack);
+        }
+
+        void onShiftTakeoff(EntityPlayer player, ItemStack stack) {
+            super.onPickupFromSlot(player, stack);
+            postTakeOff(stack);
+        }
+
+        private void postTakeOff(ItemStack stack) {
+            if (!this.maid.worldObj.isRemote && stack != null && stack.stackSize > 0) {
+                MinecraftForge.EVENT_BUS.post(new MaidBackpackChangeEvent.TakeOff(this.maid, stack));
+            }
         }
     }
 }

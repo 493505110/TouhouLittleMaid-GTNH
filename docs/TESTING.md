@@ -1737,3 +1737,61 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
 - 默认 runServer25 因离线环境没有其要求的 JetBrains 热替换工具链而未启动游戏。
   专用服测试在本地 init 脚本中复用现代服务端 classpath、JVM 参数与 RFB 入口，
   使用已安装的 Temurin JDK 25 执行 runServer；未修改发布依赖和项目默认服务端任务。
+
+## 148. 女仆 tick 与墓碑生命周期事件
+
+- 使用 `_work/upstream-alignment/lifecycle-events.gradle` 编译专项监听器，在精简客户端、
+  集成服和独立专用服验证 `MaidTickEvent`。客户端和服务端取消期间女仆不移动、药水效果
+  不递减且 Brain 不运行；取消解除后实体更新恢复。1.7.10 `World` 仍会在调用实体前递增
+  `ticksExisted`，专项确认这一计数不受事件取消影响。
+- 墓碑事件收到已收集的装备、背包物品和胶片；修改物品及女仆名称后保留在生成墓碑中。
+  事件取消不生成墓碑、不回退普通掉落；Forge 的实体加入事件拒绝墓碑时保留原有物品掉落
+  回退并移除加入事件可能提前写入的世界索引。重复死亡回调不会重复发布事件或重复掉落。
+- JDK 25 完整构建 `_work/upstream-alignment/build-lifecycle-events-resume.log` 为
+  `BUILD SUCCESSFUL`。集成客户端 `_work/upstream-alignment/run-lifecycle-client-final.log`
+  含 `TLM_MAID_TICK_CLIENT_PASS`、`TLM_MAID_TICK_SERVER_PASS`、
+  `TLM_MAID_TOMBSTONE_PASS`；独立专用服 `_work/upstream-alignment/run-lifecycle-server-final.log`
+  含服务端和墓碑通过标记，任务成功结束。
+
+## 149. 女仆进食完成事件
+
+- 精简客户端让女仆实际完成一份定时工作餐，验证非取消 `MaidAfterEatEvent` 只发布一次，
+  `getFoodAfterEat()` 带单件食物，原堆叠数量从 2 降为 1。居家即时金苹果场景验证恢复药水
+  已生效后才发布事件；主人潜行喂金苹果场景验证消耗与效果均先于事件，创意模式测试玩家仍被
+  按本端现有规则扣除一件物品。
+- `consumeDefaultHomeMeal` 补上 1.7.10 端原本遗漏的 `ItemFood` 附加效果，再发布进食事件。
+  专用服复测定时餐和居家餐；该环境无玩家，因此金苹果交互由集成客户端覆盖。
+- JDK 25 `spotlessApply build --offline --no-problems-report` 日志
+  `_work/upstream-alignment/build-after-eat-event-final.log` 为 `BUILD SUCCESSFUL`。
+  集成客户端 `_work/upstream-alignment/run-lifecycle-eat-event-final.log` 和独立专用服
+  `_work/upstream-alignment/run-lifecycle-eat-event-server.log` 均含
+  `TLM_MAID_AFTER_EAT_PASS`；集成客户端同时通过第 148 节的 tick 与墓碑回归。
+
+## 150. 背包物品事件注册与槽位操作
+
+- Forge 1.7.10 `EventBus.register` 会反射实例化订阅的事件类。抽象的
+  `MaidBackpackChangeEvent` 父类导致 `InstantiationException`，即使物品成功入槽，父类型监听也收不到通知。
+  按既有饰品事件方案将父事件改为可实例化类，专项同时注册父类型和两个具体子类型监听器，
+  确认三种订阅正确分发且父、子计数一致。
+- 在实际容器入口验证基础六格和扩展存储的普通放取、右键取半、Shift 放入与取出。
+  完整 Shift 取出只发布一次，部分 Shift 的载荷为实际转移量并保留 NBT；玩家库存已满时无事件。
+  向已有堆叠普通合并或 Shift 合并只增加数量，不发布 `PutOn`。
+  装备槽、直接库存改动和玩家末影箱放取不发布背包物品事件。
+- JDK 25 `spotlessApply build --offline --no-problems-report` 日志
+  `_work/upstream-alignment/build-backpack-change-event-fixed.log` 为 `BUILD SUCCESSFUL`。
+  构建保留已有的 ClassDowngrader 无法定位 `MaidFishingHook` 诊断，未影响构建任务完成。
+  集成客户端 `_work/upstream-alignment/run-backpack-change-event-fixed.log` 含
+  `TLM_MAID_BACKPACK_CHANGE_PASS`，由真实 `EntityPlayerMP` 执行容器操作；
+  同时通过 tick 双端、墓碑及进食专项，无 `TLM_LIFECYCLE_FAIL`。
+- 独立 Temurin 25 专用服复跑日志
+  `_work/upstream-alignment/run-backpack-change-event-fixed-server-owner.log` 同样含背包、
+  tick、墓碑和进食通过标记，无失败标记，Gradle 为 `BUILD SUCCESSFUL`。
+  容器专项使用临时加入世界玩家列表的 Forge `FakePlayer`，保留实际主人及距离检查，
+  操作后移除；金苹果玩家交互仍由集成客户端覆盖。
+- 提交前再次执行相同格式与完整构建命令，
+  `_work/upstream-alignment/build-lifecycle-events-commit.log` 为 `BUILD SUCCESSFUL`。
+- 独立 Temurin 25 专用服复跑日志
+  `_work/upstream-alignment/run-backpack-change-event-fixed-server-owner.log` 同样含背包、
+  tick、墓碑和进食通过标记，无失败标记，Gradle 为 `BUILD SUCCESSFUL`。
+  容器专项使用临时加入世界玩家列表的 Forge `FakePlayer`，保留实际主人及距离检查，
+  操作后移除；金苹果玩家交互仍由集成客户端覆盖。
