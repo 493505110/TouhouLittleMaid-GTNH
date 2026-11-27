@@ -1515,3 +1515,11 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
   再次复活成功时成就计数保持为 1。
 - JDK 25 完整 `build` 及 `gradlew.bat -I _work/shrine-smoke/init.gradle runClient --offline --no-problems-report --no-configuration-cache`
   均通过。`_work/shrine-smoke/run.log` 含 `MAID_SHRINE_REBORN_PASS`。
+
+## 126. 祭坛复活成就与扣费
+
+- 精简集成服为六个祭坛柱装入配方，从 `onBlockActivated` 触发合成。召唤箱配方成功生成产物并正常扣费，
+  不解锁祭坛复活成就。空胶片、灵力不足或 Forge 拒绝女仆生成时，六份材料和灵力均保留。
+- 原材料重试成功后恢复原女仆 UUID 和主人，清空六格材料、扣除 0.5 灵力，并解锁带复活配方占位图标的成就。
+- JDK 25 完整 `build` 通过。使用 `_work/altar-revival-smoke/init.gradle` 运行 `runClient --offline`，
+  `_work/altar-revival-smoke/run-verified.log` 含 `MAID_ALTAR_REBORN_PASS`。

@@ -19,7 +19,7 @@ public enum MaidAchievements {
 
     FAVORABILITY_INCREASED(0, 2, () -> new ItemStack(ModItems.FAVORABILITY_TOOL_ADD)),
     FAVORABILITY_INCREASED_MAX(2, 2, () -> new ItemStack(ModItems.FAVORABILITY_TOOL_FULL)),
-    LIGHTNING_BOLT(0, 4, MaidAchievements::lightningIcon),
+    LIGHTNING_BOLT(0, 4, () -> altarRecipeIcon("spawn_lightning_bolt")),
     MAID_100_HEALTHY(2, 4, () -> new ItemStack(ModItems.MAID_100_HEALTHY)),
     MAID_PICNIC_EAT(4, 0, () -> new ItemStack(ModItems.PICNIC_BASKET)),
     MAID_SLEEP(4, 2, () -> new ItemStack(ModBlocks.MAID_BED)),
@@ -54,7 +54,8 @@ public enum MaidAchievements {
     USE_WHITE_FOX_SCROLL(14, 6, () -> new ItemStack(ModItems.WHITE_FOX_SCROLL)),
     PHOTO_MAID(14, 8, () -> new ItemStack(ModItems.CAMERA)),
     CHISEL_STATUE(16, 8, () -> new ItemStack(ModItems.CHISEL)),
-    SHRINE_REBORN_MAID(16, 6, () -> new ItemStack(ModBlocks.SHRINE));
+    SHRINE_REBORN_MAID(16, 6, () -> new ItemStack(ModBlocks.SHRINE)),
+    REBORN_MAID(16, 4, () -> altarRecipeIcon("reborn_maid"));
 
     private final int column;
     private final int row;
@@ -101,9 +102,9 @@ public enum MaidAchievements {
         }
     }
 
-    private static ItemStack lightningIcon() {
+    private static ItemStack altarRecipeIcon(String recipeId) {
         ItemStack stack = new ItemStack(ModItems.ENTITY_PLACEHOLDER);
-        ItemEntityPlaceholder.setRecipeId(stack, "spawn_lightning_bolt");
+        ItemEntityPlaceholder.setRecipeId(stack, recipeId);
         return stack;
     }
 }

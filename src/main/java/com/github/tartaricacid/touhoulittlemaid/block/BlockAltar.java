@@ -26,6 +26,7 @@ import com.github.tartaricacid.touhoulittlemaid.capability.PowerCapability;
 import com.github.tartaricacid.touhoulittlemaid.crafting.AltarRecipe;
 import com.github.tartaricacid.touhoulittlemaid.crafting.AltarRecipes;
 import com.github.tartaricacid.touhoulittlemaid.init.InitSounds;
+import com.github.tartaricacid.touhoulittlemaid.init.MaidAchievements;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityAltar;
 
 import cpw.mods.fml.relauncher.Side;
@@ -319,11 +320,16 @@ public class BlockAltar extends Block {
             return;
         }
         double[] centre = getCentrePos(altar, x, y, z);
+        if (!recipe.spawnOutput(world, centre[0], centre[1] + 2.0D, centre[2], inputs, player)) {
+            return;
+        }
         PowerCapability.min(player, recipe.getPowerCost());
-        recipe.spawnOutput(world, centre[0], centre[1] + 2.0D, centre[2], inputs, player);
         clearInputs(world, altar);
         spawnCraftParticles(world, MathHelper.floor_double(centre[0]), y - 2, MathHelper.floor_double(centre[2]));
         world.playSoundEffect(centre[0], centre[1] + 0.5D, centre[2], InitSounds.ALTAR_CRAFT, 1.0F, 1.0F);
+        if ("reborn_maid".equals(recipe.getId())) {
+            MaidAchievements.REBORN_MAID.award(player);
+        }
     }
 
     private List<ItemStack> collectInputs(World world, TileEntityAltar altar) {
