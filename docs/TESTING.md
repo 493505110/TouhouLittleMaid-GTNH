@@ -1707,3 +1707,15 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
   `_work/upstream-alignment/run-voice-gui.log` 均为 BUILD SUCCESSFUL；后者含
   TLM_CUSTOM_VOICE_PASS 和 TLM_VOICE_GUI_PASS。该环境没有可用 OpenAL 输出设备，测试覆盖原生
   注册表、OGG 资源、播放事件和界面操作，实际可听效果仍需在有音频设备的客户端人工验证。
+
+## 146. 静态语音生成器与流式标记
+
+- 删除历史额外 EMPTY_FALLBACKS 后，用实际 OGG 文件数量和上游复用规则对照全部 62 个内置事件。
+  现有 1786 个有效样本引用、10 个静音占位；8 个共享音效的 JSON 内容保持不变。
+  按文件大小核对流式标记，连续两次运行 scripts/gen-sounds-json.py 生成内容完全一致。
+- 原生客户端逐一检查声音池内所有样本的资源路径及 SoundPoolEntry.func_148648_d()，
+  确认重建后的声音池保留全部 31 项长音频流式标记，避免丢失原生成资源中的设置。
+- JDK 25 完整构建日志 `_work/upstream-alignment/build-voice-generator.log` 为 BUILD SUCCESSFUL。
+  `_work/upstream-alignment/run-voice-streaming.log` 含 TLM_SOUND_STREAMING_PASS、
+  TLM_CUSTOM_VOICE_PASS 和 TLM_VOICE_GUI_PASS，客户端任务成功结束。
+  可听效果仍受第 145 节记录的音频设备边界限制。

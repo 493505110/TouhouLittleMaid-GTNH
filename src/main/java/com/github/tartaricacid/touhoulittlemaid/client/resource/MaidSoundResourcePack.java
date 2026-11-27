@@ -309,6 +309,7 @@ public final class MaidSoundResourcePack implements IResourcePack {
                             Map.of()));
                 }
                 Map<String, List<String>> events = emptyEvents();
+                Map<String, JsonElement> samples = new HashMap<>();
                 for (String event : EVENTS) {
                     JsonObject definition = original.getAsJsonObject("maid." + id + "." + event);
                     if (definition == null) {
@@ -328,10 +329,11 @@ public final class MaidSoundResourcePack implements IResourcePack {
                                 .matches()) {
                             events.get(event)
                                 .add(name);
+                            samples.put(name, sound);
                         }
                     }
                 }
-                registerDefinitions(id, events, definitions, counts);
+                registerDefinitions(id, events, definitions, counts, samples);
             }
         } catch (IOException | RuntimeException error) {
             TouhouLittleMaid.LOGGER.error("Failed to load built-in voice catalog", error);
@@ -407,11 +409,11 @@ public final class MaidSoundResourcePack implements IResourcePack {
                 }
             }
         }
-        registerDefinitions(id, events, definitions, counts);
+        registerDefinitions(id, events, definitions, counts, Map.of());
     }
 
     private static void registerDefinitions(String id, Map<String, List<String>> events, JsonObject definitions,
-        Map<String, Map<String, Integer>> counts) {
+        Map<String, Map<String, Integer>> counts, Map<String, JsonElement> samples) {
         for (String target : List.of("range_attack", "danmaku_attack")) {
             events.get("mode." + target)
                 .addAll(events.get("mode.attack"));
@@ -441,7 +443,7 @@ public final class MaidSoundResourcePack implements IResourcePack {
                     .size());
             JsonArray pool = new JsonArray();
             events.get(event)
-                .forEach(sound -> pool.add(new JsonPrimitive(sound)));
+                .forEach(sound -> pool.add(samples.getOrDefault(sound, new JsonPrimitive(sound))));
             if (pool.size() == 0) {
                 // The native engine warns on an empty event; the bundled silent clip preserves upstream silence.
                 pool.add(new JsonPrimitive(TouhouLittleMaid.MOD_ID + ":maid/empty"));

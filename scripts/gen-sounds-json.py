@@ -117,19 +117,6 @@ FALLBACKS = (
     ("ai", "hurt_fire", "ai", "hurt"),
 )
 
-# 1.7.10 warns on every play of an unregistered sound name, so events that a
-# pack simply does not have (upstream would silently play nothing) fall back
-# only when they are empty. A pack with its own voices keeps them untouched.
-EMPTY_FALLBACKS = (
-    ("environment", "cold", "mode", "idle"),
-    ("environment", "hot", "mode", "idle"),
-    ("environment", "rain", "mode", "idle"),
-    ("environment", "snow", "mode", "idle"),
-    ("environment", "morning", "mode", "idle"),
-    ("environment", "night", "mode", "idle"),
-    ("ai", "hurt_player", "ai", "hurt"),
-)
-
 # 1.7.10 decodes non-streaming sounds fully into memory. Only longer voices are
 # streamed; short ones are cached by the sound engine after first playback.
 STREAM_THRESHOLD = 64 * 1024
@@ -168,13 +155,6 @@ def apply_fallbacks(result: dict[tuple[str, str], list[Path]]) -> None:
         for ogg in source:
             if ogg not in target:
                 target.append(ogg)
-    for category, event, from_category, from_event in EMPTY_FALLBACKS:
-        if result.get((category, event)):
-            continue
-        source = result.get((from_category, from_event), [])
-        if source:
-            result[(category, event)] = list(source)
-
 
 def sound_entry(files: list[Path]) -> dict:
     sounds = []
