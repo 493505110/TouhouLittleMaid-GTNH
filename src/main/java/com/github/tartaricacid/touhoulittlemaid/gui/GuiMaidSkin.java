@@ -92,8 +92,10 @@ public final class GuiMaidSkin extends GuiScreen {
         this.selectModel = selectModel;
         this.returnToParent = returnToParent;
         this.preview = new EntityMaid(world);
+        this.preview.setHealth(this.preview.getMaxHealth());
         this.preview.onGround = true;
         this.thumbnailPreview = new EntityMaid(world);
+        this.thumbnailPreview.setHealth(this.thumbnailPreview.getMaxHealth());
         this.thumbnailPreview.onGround = true;
         String selected = selectedModel.get();
         for (int index = 0; index < this.packs.size(); index++) {

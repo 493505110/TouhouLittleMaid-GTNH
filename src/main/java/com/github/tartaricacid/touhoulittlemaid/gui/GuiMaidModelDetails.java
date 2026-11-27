@@ -73,6 +73,7 @@ public final class GuiMaidModelDetails extends GuiScreen {
         this.parent = parent;
         this.entry = entry;
         this.preview = new EntityMaid(world);
+        this.preview.setHealth(this.preview.getMaxHealth());
         this.preview.onGround = true;
         this.preview.setSkinId(entry.id());
         this.stool = new EntityChair(world);
