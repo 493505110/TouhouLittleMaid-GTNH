@@ -148,7 +148,6 @@ public class CommonProxy {
         ModItems.register();
         MinecraftForge.EVENT_BUS.register(ModItems.ENTITY_ID_COPY);
         ModBlocks.register();
-        ItemPowerPoint.registerLoot();
         MaidChestLoot.register();
         ItemPowerPoint.registerUseStat();
         PowerAchievements.register();

@@ -8,6 +8,7 @@
   "mixins": [
     "BlockReedMixin",
     "BonusChestMixin",
+    "FishHookLootMixin",
     "StructureChestMixin",
     "WeightedChestLootMixin"
   ],

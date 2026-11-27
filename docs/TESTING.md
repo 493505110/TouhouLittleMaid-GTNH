@@ -1663,3 +1663,14 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
   `_work/maid-appearance-smoke/village-loot.gradle` 和 `-PwithVillageNames` 运行精简客户端通过。
   `_work/upstream-alignment/run-backpack-loot.log` 包含 `TLM_BACKPACK_INDEPENDENT_LOOT_PASS`、
   `TLM_LIBRARY_LOOT_PASS`、`TLM_PYRAMID_RARE_LOOT_PASS` 和 `TLM_VILLAGE_LOOT_PASS installed=true`。
+
+## 143. 通用宝箱、发射器与钓鱼独立 P 点奖励
+
+- 在精简集成客户端通过 Forge 的两个实际填充方法覆盖 P 点成功 / 失败及数量 1 / 2 的结果。
+  已有槽位保持不变，满箱不覆盖；检查原版和 VillageNames 奖池没有带正权重的 P 点条目。
+  出生奖励箱固定奖励和通用追加组合后只保留一次通用抽取。
+- 对照原始 Forge 鱼获，覆盖幸运、饵钓 0–3 级，以及垃圾、宝藏和鱼类别，保留原物品、数量和附魔 NBT。
+  女仆实际鱼钩返回原物品加可选奖励；原版玩家实际回收方法生成一个原鱼获及可选的单个 P 点。
+- JDK 25 `spotlessApply build --offline --no-problems-report` 和带 VillageNames 的精简集成客户端通过。
+  `_work/upstream-alignment/run-power-point-loot.log` 含 `TLM_POWER_POINT_INDEPENDENT_LOOT_PASS`，
+  并包含背包、图书馆、两类神庙及 VillageNames 职业箱的回归通过标记。

@@ -13,7 +13,6 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.MathHelper;
 import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
-import net.minecraftforge.common.FishingHooks;
 import net.minecraftforge.common.MinecraftForge;
 
 import com.github.tartaricacid.touhoulittlemaid.api.entity.fishing.IFishingType;
@@ -23,6 +22,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.ai.fishing.FishingTypeMan
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 import com.github.tartaricacid.touhoulittlemaid.init.MaidAchievements;
+import com.github.tartaricacid.touhoulittlemaid.loot.PowerPointLoot;
 import com.github.tartaricacid.touhoulittlemaid.task.TaskFishing;
 
 // PORT: upstream entity/projectile/MaidFishingHook — Forge FishingHooks replaces 1.20 fishing loot tables.
@@ -138,8 +138,7 @@ public class MaidFishingHook extends Entity {
     }
 
     protected List<ItemStack> getLoot() {
-        ItemStack result = FishingHooks.getRandomFishable(rand, rand.nextFloat(), luck, lure);
-        return result == null ? List.of() : List.of(result);
+        return PowerPointLoot.getFishingLoot(rand, rand.nextFloat(), luck, lure);
     }
 
     protected void addExtraLoot(List<ItemStack> loot) {}

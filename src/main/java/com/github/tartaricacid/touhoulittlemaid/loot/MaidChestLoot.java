@@ -112,7 +112,7 @@ public final class MaidChestLoot {
         }
     }
 
-    // PORT: upstream LootTableGenerator.SPAWN_BONUS and CHEST_POWER_POINT are independent loot pools.
+    // PORT: upstream LootTableGenerator.SPAWN_BONUS. The shared chest hook adds CHEST_POWER_POINT once.
     public static void addSpawnBonusLoot(Random random, IInventory chest) {
         List<Integer> emptySlots = findEmptySlots(chest);
         int backpackRoll = random.nextInt(16);
@@ -120,9 +120,6 @@ public final class MaidChestLoot {
             : backpackRoll < 12 ? ModItems.MAID_BACKPACK_MIDDLE : ModItems.MAID_BACKPACK_BIG;
         putBonusLoot(random, chest, emptySlots, new ItemStack(backpack));
         putBonusLoot(random, chest, emptySlots, new ItemStack(ModItems.POWER_POINT, 3 + random.nextInt(7)));
-        if (random.nextInt(3) == 0) {
-            putBonusLoot(random, chest, emptySlots, new ItemStack(ModItems.POWER_POINT, 1 + random.nextInt(2)));
-        }
     }
 
     // PORT: upstream LootTableGenerator.TANK_BACKPACK — one independent roll for each fortress chest.
