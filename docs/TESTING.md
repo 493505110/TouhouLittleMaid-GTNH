@@ -1794,6 +1794,17 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
   tick、墓碑和进食通过标记，无失败标记，Gradle 为 `BUILD SUCCESSFUL`。
   容器专项使用临时加入世界玩家列表的 Forge `FakePlayer`，保留实际主人及距离检查，
   操作后移除；金苹果玩家交互仍由集成客户端覆盖。
+
+## 151. 女仆装备变更事件
+
+- `MaidEquipEvent` 对齐上游非取消服务端事件。Forge 1.7.10 没有 `EquipmentSlot`，
+  因此 `getSlot()` 返回 `MaidInventory` 的六个装备槽索引。设置、部分取出和关闭取出均报告
+  当前物品；普通背包槽不发事件，NBT 恢复使用静默入口。
+- 精简集成客户端覆盖六槽、主手钓鱼附魔查询、背包槽隔离、部分堆叠取出、清空、
+  装备消息六槽编解码和附魔物品 NBT 往返。通过 `MAID_EQUIP_EVENT_PASS`。
+- JDK 25 完整构建 `gradlew.bat spotlessApply build --offline --no-problems-report` 通过。
+  完整 Brain 回归日志 `_work/brain-smoke/run-equip-event.log` 同时含
+  `MAID_EQUIP_EVENT_PASS` 和最终 `MAID_MOUNT_RIDEABLE_PASS`，无 `MAID_BRAIN_SMOKE_FAIL`。
 - 提交前再次执行相同格式与完整构建命令，
   `_work/upstream-alignment/build-lifecycle-events-commit.log` 为 `BUILD SUCCESSFUL`。
 - 独立 Temurin 25 专用服复跑日志

@@ -10,6 +10,7 @@ import net.minecraft.item.ItemArmor;
 import net.minecraft.item.ItemStack;
 import net.minecraftforge.common.MinecraftForge;
 
+import com.github.tartaricacid.touhoulittlemaid.api.event.MaidEquipEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidRequestItemEvent;
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.init.MaidAchievements;
@@ -143,6 +144,7 @@ public class MaidInventory implements IInventory {
             }
         }
         markDirty();
+        postEquipEvent(slot);
         return taken;
     }
 
@@ -150,11 +152,20 @@ public class MaidInventory implements IInventory {
     public ItemStack getStackInSlotOnClosing(int slot) {
         ItemStack stack = getStackInSlot(slot);
         this.stacks[slot] = null;
+        postEquipEvent(slot);
         return stack;
     }
 
     @Override
     public void setInventorySlotContents(int slot, ItemStack stack) {
+        setSlotContents(slot, stack, true);
+    }
+
+    void loadSlotFromNBT(int slot, ItemStack stack) {
+        setSlotContents(slot, stack, false);
+    }
+
+    private void setSlotContents(int slot, ItemStack stack, boolean notifyEquipment) {
         if (slot >= 0 && slot < SIZE) {
             ItemStack previous = this.stacks[slot];
             this.stacks[slot] = stack;
@@ -168,6 +179,15 @@ public class MaidInventory implements IInventory {
                 && !ItemStack.areItemStacksEqual(previous, stack)) {
                 awardArmorAchievements(slot, stack);
             }
+            if (notifyEquipment) {
+                postEquipEvent(slot);
+            }
+        }
+    }
+
+    private void postEquipEvent(int slot) {
+        if (slot >= MAIN_HAND && slot < EQUIPMENT_SLOTS && !this.maid.worldObj.isRemote) {
+            MinecraftForge.EVENT_BUS.post(new MaidEquipEvent(this.maid, slot, this.stacks[slot]));
         }
     }
 

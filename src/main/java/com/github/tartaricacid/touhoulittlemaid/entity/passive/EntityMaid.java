@@ -1971,7 +1971,7 @@ public class EntityMaid extends EntityTameable {
             NBTTagCompound item = items.getCompoundTagAt(i);
             int slot = item.getByte("Slot") & 255;
             if (slot < MaidInventory.SIZE) {
-                this.maidInventory.setInventorySlotContents(slot, ItemStack.loadItemStackFromNBT(item));
+                this.maidInventory.loadSlotFromNBT(slot, ItemStack.loadItemStackFromNBT(item));
             }
         }
         this.baubleInventory.readFromNBT(tag);

@@ -63,14 +63,19 @@
       Forge 1.7.10 注册监听器会反射实例化事件，父事件须保留为非抽象类，父类型订阅才能收到子事件。
       Shift 取出避免发布原地减空的堆叠或重复回调，使用实际转移数量并保留 NBT；数量合并不发布放入事件。
       装备、玩家末影箱、背包专用功能槽及直接库存操作保持各自入口；专项见 `TESTING.md` 第 150 节。
-- [ ] P3 / P6：补齐范围内其余上游事件及取消语义：`MaidEquipEvent`、
-      `MaidTypeNameEvent` 及客户端事件。`ConvertMaidEvent` 随原版外观
-      替换切片处理；`AddJadeInfoEvent`、`AddTopInfoEvent` 和 `RegisterKubeJSEvent` 保持
-      `PLAN.md` 的范围排除。
+- [x] P3 / P6：移植非取消的 `MaidEquipEvent`，服务端六个女仆装备槽通过
+      `MaidInventory` 的整数索引报告变化；1.7.10 没有上游 `EquipmentSlot` 类型。
+      覆盖直接设置、部分取出和关闭取出，背包格排除；NBT 恢复静默加载。
+      已验证原版钓鱼附魔查询、六槽同步消息编解码、带附魔物品 NBT 往返及完整 Brain 回归，
+      见 `TESTING.md` 第 151 节。
+- [ ] P3 / P6：补齐 `MaidTypeNameEvent` 及客户端事件取消语义。
+      `ConvertMaidEvent` 随原版外观替换切片处理；`AddJadeInfoEvent`、`AddTopInfoEvent`
+      和 `RegisterKubeJSEvent` 保持 `PLAN.md` 的范围排除。
 - [ ] P3 / P6：核对原生装备入口与 MaidInventory 的桥接。当前继承的 getEquipmentInSlot、
       setCurrentItemOrArmor、getLastActiveItems 和 func_130225_q 仍访问原版独立 equipment 数组，
-      与实际六格女仆装备分离。补齐 MaidEquipEvent 时须验证原生附魔查询、装备同步和 NBT，
-      并避免原版自动应用属性后再被现有 getMeleeAttackDamage 手动重复叠加。
+      与实际六格女仆装备分离。第 151 节已确认原版钓鱼附魔查询经 getHeldItem 读取主手，
+      同步包和自定义库存 NBT 保留女仆六槽；盔甲槽的原生附魔查询及其余原生装备入口仍待单独对齐。
+      变更前需避免原版自动应用属性后再被现有 getMeleeAttackDamage 手动重复叠加。
 - [ ] P4 / P5：逐项核对只读配置占位，接入范围内的气泡、表情与原版外观替换。
 - [ ] P5：实体标签动画条件、饥饿查询及上游语言资源转换，保留 1.7.10 命名映射。
 - [ ] P6：容器类型扩展和多乘客载具适配边界，核对 GTNH 实际依赖 API。
