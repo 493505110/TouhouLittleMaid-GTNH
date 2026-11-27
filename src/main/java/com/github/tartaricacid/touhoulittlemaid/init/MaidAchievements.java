@@ -61,7 +61,9 @@ public enum MaidAchievements {
     SPAWN_MAID(16, 2, () -> altarRecipeIcon("spawn_box"), 0, () -> new ItemStack(Items.cake)),
     TAMED_MAID(16, 0, () -> new ItemStack(Items.cake)),
     CHANGE_MAID_MODEL(18, 0, () -> new ItemStack(ModItems.CHANGE_MAID_MODEL)),
-    CHANGE_MAID_SOUND(18, 2, () -> new ItemStack(Blocks.jukebox));
+    CHANGE_MAID_SOUND(18, 2, () -> new ItemStack(Blocks.jukebox)),
+    CRAFT_CHAIR(18, 4, () -> new ItemStack(ModItems.CHAIR)),
+    CHANGE_CHAIR_MODEL(18, 6, () -> new ItemStack(ModItems.CHANGE_CHAIR_MODEL));
 
     private final int column;
     private final int row;

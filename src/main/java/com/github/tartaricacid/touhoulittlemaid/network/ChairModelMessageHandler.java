@@ -8,6 +8,7 @@ import net.minecraft.util.ChatComponentTranslation;
 
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityChair;
+import com.github.tartaricacid.touhoulittlemaid.init.MaidAchievements;
 
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
@@ -47,5 +48,6 @@ public class ChairModelMessageHandler implements IMessageHandler<ChairModelMessa
         } else {
             chair.applyModelData(message.getSettings());
         }
+        MaidAchievements.CHANGE_CHAIR_MODEL.award(player);
     }
 }

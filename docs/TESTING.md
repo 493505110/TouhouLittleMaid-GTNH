@@ -1562,3 +1562,13 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
 - JDK 25 完整 `build` 和定向冒烟通过。`_work/maid-appearance-smoke/run.log` 含
   `MAID_APPEARANCE_ACHIEVEMENTS_PASS`。
 - 完整 Brain 回归通过。`_work/brain-smoke/run-appearance-achievements.log` 到达最后的 `MAID_MOUNT_RIDEABLE_PASS`。
+
+## 132. 坐垫制作与换装成就
+
+- 精简集成服从工作台结果槽取出坐垫显示器、临时插入的同产物配方产出的坐垫及普通坐垫。
+  只有最后一种解锁制作成就，重复制作仍只计一次。
+- 客户端发送坐垫模型选择消息。非主人、超距、无效模型 ID 及禁止换装的生存玩家请求均不解锁成就。
+  合法完整消息同步模型和座椅参数，重复选择仍只计一次。将成就重置后，合法旧格式消息也可解锁，
+  并保留座高、跟宠骑乘和重力设置。
+- JDK 25 完整 `build` 和定向冒烟通过。`_work/maid-appearance-smoke/run-chair-verified.log` 含
+  `CHAIR_ACHIEVEMENTS_PASS`。

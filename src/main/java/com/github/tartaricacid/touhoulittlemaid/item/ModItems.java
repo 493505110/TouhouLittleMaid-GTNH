@@ -8,8 +8,11 @@ import net.minecraft.enchantment.Enchantment;
 import net.minecraft.enchantment.EnchantmentData;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
+import net.minecraft.inventory.InventoryCrafting;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.crafting.CraftingManager;
+import net.minecraft.item.crafting.IRecipe;
 import net.minecraftforge.oredict.OreDictionary;
 import net.minecraftforge.oredict.ShapedOreRecipe;
 import net.minecraftforge.oredict.ShapelessOreRecipe;
@@ -18,8 +21,12 @@ import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.block.ModBlocks;
 import com.github.tartaricacid.touhoulittlemaid.crafting.AltarRecipe;
 import com.github.tartaricacid.touhoulittlemaid.crafting.AltarRecipes;
+import com.github.tartaricacid.touhoulittlemaid.init.MaidAchievements;
 import com.github.tartaricacid.touhoulittlemaid.item.enchantment.ModEnchantments;
 
+import cpw.mods.fml.common.FMLCommonHandler;
+import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+import cpw.mods.fml.common.gameevent.PlayerEvent.ItemCraftedEvent;
 import cpw.mods.fml.common.registry.GameRegistry;
 
 /**
@@ -319,8 +326,11 @@ public final class ModItems {
         ItemStack wool = new ItemStack(Blocks.wool, 1, OreDictionary.WILDCARD_VALUE);
         ItemStack cushion = ItemChair
             .setData(new ItemStack(CHAIR), new ItemChair.Data(ItemChair.DEFAULT_MODEL_ID, 0.0F, true, false));
-        GameRegistry
-            .addRecipe(new ShapedOreRecipe(cushion, "WWW", "IPI", 'W', wool, 'I', "ingotIron", 'P', "plankWood"));
+        IRecipe chairRecipe = new ShapedOreRecipe(cushion, "WWW", "IPI", 'W', wool, 'I', "ingotIron", 'P', "plankWood");
+        GameRegistry.addRecipe(chairRecipe);
+        FMLCommonHandler.instance()
+            .bus()
+            .register(new ChairCraftingAchievement(chairRecipe));
         GameRegistry.addRecipe(
             new ShapedOreRecipe(
                 new ItemStack(CHAIR_SHOW),
@@ -337,6 +347,35 @@ public final class ModItems {
                 "plankWood"));
         GameRegistry
             .addRecipe(new ShapelessOreRecipe(new ItemStack(MEMORIZABLE_GENSOKYO), "dyeWhite", "dyeRed", Items.book));
+    }
+
+    // PORT: upstream BaseAdvancement.generateChair — Forge posts the crafting event without a recipe ID.
+    public static final class ChairCraftingAchievement {
+
+        private final IRecipe chairRecipe;
+
+        private ChairCraftingAchievement(IRecipe chairRecipe) {
+            this.chairRecipe = chairRecipe;
+        }
+
+        @SubscribeEvent
+        public void onCraft(ItemCraftedEvent event) {
+            if (event.player.worldObj.isRemote || event.crafting == null
+                || event.crafting.getItem() != CHAIR
+                || !(event.craftMatrix instanceof InventoryCrafting matrix)) {
+                return;
+            }
+            // The result slot fires this event before consuming the inputs. Use the same recipe order as the workbench.
+            for (IRecipe recipe : CraftingManager.getInstance()
+                .getRecipeList()) {
+                if (recipe.matches(matrix, event.player.worldObj)) {
+                    if (recipe == chairRecipe) {
+                        MaidAchievements.CRAFT_CHAIR.award(event.player);
+                    }
+                    return;
+                }
+            }
+        }
     }
 
     /**

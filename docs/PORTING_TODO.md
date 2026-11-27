@@ -1049,6 +1049,9 @@
         点击应用发送 `ChairModelMessage`（网络 id 6，SERVER）；服务端校验 owner/距离后
         在服务端 tick 写入模型 ID、座高、跟宠骑乘和重力设置。切到禁骑模型时当前乘客立即离座。
         旧版只带模型 ID 的包仍沿用原先的切换行为。
+      - P3：将 `BaseAdvancement.generateChair` 的制作及更换坐垫模型移植为可独立解锁的 Forge 成就。
+        1.7.10 的制作事件没有配方 ID，按工作台匹配顺序识别随模组注册的普通坐垫配方。
+        服务端接受完整或旧格式的换装请求后授予换装成就。
       - 创造栏按内置 `maid_chair.json` 填充全部 33 个椅子模型
         （`ItemChair#getSubItems` 从 jar 内 manifest 读取，服务端同样可用）
       - P3：坐垫物品栏预览用 Forge 1.7.10 的 `IItemRenderer` 代替上游
