@@ -4,17 +4,19 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.renderer.entity.RenderManager;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.item.ItemStack;
 import net.minecraftforge.client.event.RenderWorldLastEvent;
 
 import org.lwjgl.opengl.GL11;
 
 import com.github.tartaricacid.touhoulittlemaid.item.ItemFoxScroll;
-import com.github.tartaricacid.touhoulittlemaid.item.ItemFoxScroll.TrackInfo;
+import com.github.tartaricacid.touhoulittlemaid.item.ItemServantBell;
+import com.github.tartaricacid.touhoulittlemaid.item.TrackingPosition;
 
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 
 // PORT: upstream client/event/ScrollRenderEvent — camera-facing distance label in the 1.7.10 world render pass.
-public final class FoxScrollRenderEvent {
+public final class ScrollRenderEvent {
 
     @SubscribeEvent
     public void render(RenderWorldLastEvent event) {
@@ -23,7 +25,10 @@ public final class FoxScrollRenderEvent {
         if (player == null) {
             return;
         }
-        TrackInfo target = ItemFoxScroll.getTrackInfo(player.getHeldItem());
+        ItemStack held = player.getHeldItem();
+        TrackingPosition target = held != null && held.getItem() instanceof ItemServantBell
+            ? ItemServantBell.getTrackingPosition(held)
+            : ItemFoxScroll.getTrackingPosition(held);
         if (target == null || target.dimension() != player.dimension) {
             return;
         }

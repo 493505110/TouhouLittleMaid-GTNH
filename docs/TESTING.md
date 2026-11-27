@@ -1476,3 +1476,13 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
   的白狐卷轴后文字不再绘制。
 - 完整 `build` 及 `gradlew.bat -I _work/fox-scroll-smoke/init.gradle runClient --offline --no-problems-report --no-configuration-cache`
   均通过。`_work/fox-scroll-smoke/run.log` 含 `MAID_FOX_SCROLL_PASS`。
+
+## 122. 仆人铃世界内位置标记
+
+- 精简集成服响铃查询未加载女仆后，核对坐标在铃铛的物品 NBT 中保存并同步至客户端，目标区块仍未加载。
+  帧缓冲验证手持仆人铃时可见同维度的距离文字，跨维度记录保留但不渲染。
+- 令绑定的女仆重新加载后召回，核对铃上坐标清除及客户端标记消失。保留同一绑定仅改名时的标记，
+  换绑或查询无结果时清除旧标记。
+- JDK 25 完整 `build` 通过。使用 `_work/servant-bell-smoke/init.gradle` 和 `_work/fox-scroll-smoke/init.gradle`
+  分别运行 `runClient --offline --no-problems-report --no-configuration-cache`，
+  日志 `run-marker.log` 和 `run-shared-marker.log` 分别含 `MAID_SERVANT_BELL_MARKER_PASS` 和 `MAID_FOX_SCROLL_PASS`。

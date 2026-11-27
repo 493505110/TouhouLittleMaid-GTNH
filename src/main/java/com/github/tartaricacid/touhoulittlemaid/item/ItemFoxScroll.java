@@ -6,7 +6,6 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
@@ -48,41 +47,23 @@ public class ItemFoxScroll extends Item {
     }
 
     public static void setTrackInfo(ItemStack scroll, TrackInfo target) {
-        if (!scroll.hasTagCompound()) {
-            scroll.setTagCompound(new NBTTagCompound());
-        }
-        NBTTagCompound data = new NBTTagCompound();
-        data.setInteger("Dimension", target.dimension());
-        data.setInteger("X", target.x());
-        data.setInteger("Y", target.y());
-        data.setInteger("Z", target.z());
-        scroll.getTagCompound()
-            .setTag(TRACK_INFO, data);
+        new TrackingPosition(target.dimension(), target.x(), target.y(), target.z()).write(scroll, TRACK_INFO);
     }
 
     public static TrackInfo getTrackInfo(ItemStack scroll) {
-        if (scroll == null || !(scroll.getItem() instanceof ItemFoxScroll)
-            || !scroll.hasTagCompound()
-            || !scroll.getTagCompound()
-                .hasKey(TRACK_INFO, 10)) {
-            return null;
-        }
-        NBTTagCompound data = scroll.getTagCompound()
-            .getCompoundTag(TRACK_INFO);
-        if (!data.hasKey("Dimension", 3) || !data.hasKey("X", 3) || !data.hasKey("Y", 3) || !data.hasKey("Z", 3)) {
-            return null;
-        }
-        return new TrackInfo(
-            data.getInteger("Dimension"),
-            data.getInteger("X"),
-            data.getInteger("Y"),
-            data.getInteger("Z"));
+        TrackingPosition target = getTrackingPosition(scroll);
+        return target == null ? null : new TrackInfo(target.dimension(), target.x(), target.y(), target.z());
+    }
+
+    public static TrackingPosition getTrackingPosition(ItemStack scroll) {
+        return scroll != null && scroll.getItem() instanceof ItemFoxScroll ? TrackingPosition.read(scroll, TRACK_INFO)
+            : null;
     }
 
     @Override
     @SuppressWarnings("unchecked")
     public void addInformation(ItemStack stack, EntityPlayer player, List list, boolean advanced) {
-        TrackInfo target = getTrackInfo(stack);
+        TrackingPosition target = getTrackingPosition(stack);
         if (target != null) {
             list.add(
                 StatCollector

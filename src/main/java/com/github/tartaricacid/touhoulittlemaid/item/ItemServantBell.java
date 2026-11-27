@@ -26,12 +26,13 @@ import com.github.tartaricacid.touhoulittlemaid.world.data.MaidWorldData;
 
 /**
  * PORT: upstream {@code item/ItemServantBell.java}. The server stores the temporary
- * cooldown and reports last known positions in chat.
+ * cooldown and records last known positions on the bell.
  */
 public class ItemServantBell extends Item {
 
     private static final String UUID_TAG = "ServantBellUuid";
     private static final String TIP_TAG = "ServantBellTip";
+    private static final String SHOW_TAG = "ServantBellShow";
     private static final int USE_DURATION = 100;
     private static final int MIN_REMAINING_USE_TICKS = 20;
     private static final int COOLDOWN_TICKS = 20;
@@ -51,6 +52,10 @@ public class ItemServantBell extends Item {
                 stack.setTagCompound(new NBTTagCompound());
             }
             NBTTagCompound tag = stack.getTagCompound();
+            if (!maid.getUniqueID()
+                .equals(getMaidUuid(stack))) {
+                tag.removeTag(SHOW_TAG);
+            }
             tag.setString(
                 UUID_TAG,
                 maid.getUniqueID()
@@ -73,6 +78,10 @@ public class ItemServantBell extends Item {
         } catch (IllegalArgumentException e) {
             return null;
         }
+    }
+
+    public static TrackingPosition getTrackingPosition(ItemStack bell) {
+        return bell != null && bell.getItem() instanceof ItemServantBell ? TrackingPosition.read(bell, SHOW_TAG) : null;
     }
 
     @Override
@@ -112,7 +121,7 @@ public class ItemServantBell extends Item {
                 .addChatMessage(new ChatComponentTranslation("message.touhou_little_maid.servant_bell.data_is_empty"));
             return;
         }
-        recallOrLocate(world, player, uuid);
+        recallOrLocate(stack, world, player, uuid);
         world.playSoundEffect(player.posX, player.posY, player.posZ, "random.orb", 2.0F, 1.0F);
         MaidAchievements.USE_SERVANT_BELL.award(player);
         readyAt.put(player, world.getTotalWorldTime() + COOLDOWN_TICKS);
@@ -122,15 +131,16 @@ public class ItemServantBell extends Item {
         return world.getTotalWorldTime() >= readyAt.getOrDefault(player, 0L);
     }
 
-    private static void recallOrLocate(World world, EntityPlayer player, UUID uuid) {
+    private static void recallOrLocate(ItemStack bell, World world, EntityPlayer player, UUID uuid) {
         for (EntityMaid maid : MaidWorldHelper.findAll(player)) {
             if (!uuid.equals(maid.getUniqueID())) {
                 continue;
             }
             if (maid.worldObj == world) {
+                clearLocation(bell, player);
                 teleportMaid(player, maid);
             } else {
-                showLocation(player, maid.dimension, maid.posX, maid.posY, maid.posZ);
+                showLocation(bell, player, maid.dimension, maid.posX, maid.posY, maid.posZ);
             }
             return;
         }
@@ -138,24 +148,34 @@ public class ItemServantBell extends Item {
         if (data != null) {
             for (MaidWorldData.Entry entry : data.list(player, false)) {
                 if (uuid.equals(entry.id())) {
-                    showLocation(player, entry.dimension(), entry.x(), entry.y(), entry.z());
+                    showLocation(bell, player, entry.dimension(), entry.x(), entry.y(), entry.z());
                     return;
                 }
             }
         }
+        clearLocation(bell, player);
         player.addChatMessage(new ChatComponentTranslation("message.touhou_little_maid.servant_bell.no_result"));
     }
 
-    private static void showLocation(EntityPlayer player, int dimension, double x, double y, double z) {
+    private static void clearLocation(ItemStack bell, EntityPlayer player) {
+        NBTTagCompound tag = bell.getTagCompound();
+        if (tag.hasKey(SHOW_TAG)) {
+            tag.removeTag(SHOW_TAG);
+            player.inventory.markDirty();
+        }
+    }
+
+    private static void showLocation(ItemStack bell, EntityPlayer player, int dimension, double x, double y, double z) {
+        TrackingPosition target = new TrackingPosition(
+            dimension,
+            MathHelper.floor_double(x),
+            MathHelper.floor_double(y),
+            MathHelper.floor_double(z));
+        target.write(bell, SHOW_TAG);
+        player.inventory.markDirty();
         String key = dimension == player.dimension ? "message.touhou_little_maid.servant_bell.show_pos"
             : "message.touhou_little_maid.servant_bell.not_same_dimension";
-        player.addChatMessage(
-            new ChatComponentTranslation(
-                key,
-                MathHelper.floor_double(x),
-                MathHelper.floor_double(y),
-                MathHelper.floor_double(z),
-                dimension));
+        player.addChatMessage(new ChatComponentTranslation(key, target.x(), target.y(), target.z(), dimension));
     }
 
     private static void teleportMaid(EntityPlayer player, EntityMaid maid) {

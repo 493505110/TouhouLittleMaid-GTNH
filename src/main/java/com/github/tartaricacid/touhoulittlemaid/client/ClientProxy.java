@@ -26,9 +26,9 @@ import com.github.tartaricacid.touhoulittlemaid.capability.PowerCapability;
 import com.github.tartaricacid.touhoulittlemaid.client.event.BoardStateTooltip;
 import com.github.tartaricacid.touhoulittlemaid.client.event.BroomDismountKey;
 import com.github.tartaricacid.touhoulittlemaid.client.event.BroomInventoryKey;
-import com.github.tartaricacid.touhoulittlemaid.client.event.FoxScrollRenderEvent;
 import com.github.tartaricacid.touhoulittlemaid.client.event.MaidAreaRenderEvent;
 import com.github.tartaricacid.touhoulittlemaid.client.event.MaidCarryHint;
+import com.github.tartaricacid.touhoulittlemaid.client.event.ScrollRenderEvent;
 import com.github.tartaricacid.touhoulittlemaid.client.event.ShowPowerEvent;
 import com.github.tartaricacid.touhoulittlemaid.client.gui.entity.cache.MaidThumbnailCache;
 import com.github.tartaricacid.touhoulittlemaid.client.gui.item.NameTagGui;
@@ -279,7 +279,7 @@ public class ClientProxy extends CommonProxy {
         MinecraftForge.EVENT_BUS.register(new ShowPowerEvent());
         MinecraftForge.EVENT_BUS.register(new MaidTipsOverlay());
         MinecraftForge.EVENT_BUS.register(new MaidAreaRenderEvent());
-        MinecraftForge.EVENT_BUS.register(new FoxScrollRenderEvent());
+        MinecraftForge.EVENT_BUS.register(new ScrollRenderEvent());
         MinecraftForge.EVENT_BUS.register(new BoardStateTooltip());
         FMLCommonHandler.instance()
             .bus()
