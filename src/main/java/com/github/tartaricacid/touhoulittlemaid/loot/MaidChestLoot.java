@@ -36,13 +36,25 @@ public final class MaidChestLoot {
 
     public static void register() {
         addBackpacks(ChestGenHooks.MINESHAFT_CORRIDOR, 16.0D / 66);
-        addBackpacks(ChestGenHooks.BONUS_CHEST, 1);
         add(ChestGenHooks.DUNGEON_CHEST, 0.2D, ModItems.FURNACE_BACKPACK, ModItems.CRAFTING_TABLE_BACKPACK);
         add(ChestGenHooks.STRONGHOLD_CORRIDOR, 0.2D, ModItems.ENDER_CHEST_BACKPACK);
         add(ChestGenHooks.STRONGHOLD_LIBRARY, 0.1D, Item.getItemFromBlock(ModBlocks.SHRINE));
         addRareBaubleLoot(ChestGenHooks.PYRAMID_DESERT_CHEST);
         addRareBaubleLoot(ChestGenHooks.PYRAMID_JUNGLE_CHEST);
         registerBoardStates();
+    }
+
+    // PORT: upstream LootTableGenerator.SPAWN_BONUS and CHEST_POWER_POINT are independent loot pools.
+    public static void addSpawnBonusLoot(Random random, IInventory chest) {
+        List<Integer> emptySlots = findEmptySlots(chest);
+        int backpackRoll = random.nextInt(16);
+        Item backpack = backpackRoll < 3 ? ModItems.MAID_BACKPACK_SMALL
+            : backpackRoll < 12 ? ModItems.MAID_BACKPACK_MIDDLE : ModItems.MAID_BACKPACK_BIG;
+        putBonusLoot(random, chest, emptySlots, new ItemStack(backpack));
+        putBonusLoot(random, chest, emptySlots, new ItemStack(ModItems.POWER_POINT, 3 + random.nextInt(7)));
+        if (random.nextInt(3) == 0) {
+            putBonusLoot(random, chest, emptySlots, new ItemStack(ModItems.POWER_POINT, 1 + random.nextInt(2)));
+        }
     }
 
     // PORT: upstream LootTableGenerator.TANK_BACKPACK — one independent roll for each fortress chest.
@@ -56,18 +68,30 @@ public final class MaidChestLoot {
         if (buckets == 0) {
             return;
         }
+        List<Integer> emptySlots = findEmptySlots(chest);
+        if (!emptySlots.isEmpty()) {
+            ItemStack backpack = new ItemStack(ModItems.TANK_BACKPACK);
+            BackpackTank.writeToItem(
+                backpack,
+                new FluidStack(FluidRegistry.LAVA, buckets * FluidContainerRegistry.BUCKET_VOLUME));
+            putBonusLoot(random, chest, emptySlots, backpack);
+        }
+    }
+
+    private static List<Integer> findEmptySlots(IInventory chest) {
         List<Integer> emptySlots = new ArrayList<>();
         for (int slot = 0; slot < chest.getSizeInventory(); slot++) {
             if (chest.getStackInSlot(slot) == null) {
                 emptySlots.add(slot);
             }
         }
+        return emptySlots;
+    }
+
+    private static void putBonusLoot(Random random, IInventory chest, List<Integer> emptySlots, ItemStack stack) {
         if (!emptySlots.isEmpty()) {
-            ItemStack backpack = new ItemStack(ModItems.TANK_BACKPACK);
-            BackpackTank.writeToItem(
-                backpack,
-                new FluidStack(FluidRegistry.LAVA, buckets * FluidContainerRegistry.BUCKET_VOLUME));
-            chest.setInventorySlotContents(emptySlots.get(random.nextInt(emptySlots.size())), backpack);
+            int slot = emptySlots.remove(random.nextInt(emptySlots.size()));
+            chest.setInventorySlotContents(slot, stack);
         }
     }
 

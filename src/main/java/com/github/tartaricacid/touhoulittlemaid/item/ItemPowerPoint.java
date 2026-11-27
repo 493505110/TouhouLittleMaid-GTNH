@@ -39,7 +39,7 @@ public class ItemPowerPoint extends Item {
         String[] categories = { ChestGenHooks.MINESHAFT_CORRIDOR, ChestGenHooks.PYRAMID_DESERT_CHEST,
             ChestGenHooks.PYRAMID_JUNGLE_CHEST, ChestGenHooks.PYRAMID_JUNGLE_DISPENSER,
             ChestGenHooks.STRONGHOLD_CORRIDOR, ChestGenHooks.STRONGHOLD_LIBRARY, ChestGenHooks.STRONGHOLD_CROSSING,
-            ChestGenHooks.VILLAGE_BLACKSMITH, ChestGenHooks.DUNGEON_CHEST, ChestGenHooks.BONUS_CHEST };
+            ChestGenHooks.VILLAGE_BLACKSMITH, ChestGenHooks.DUNGEON_CHEST };
         Random random = new Random(0);
         for (String category : categories) {
             ChestGenHooks chest = ChestGenHooks.getInfo(category);
@@ -47,13 +47,7 @@ public class ItemPowerPoint extends Item {
             double rolls = (chest.getMin() + Math.max(chest.getMin(), chest.getMax() - 1)) / 2.0;
             // Approximate the upstream one-in-three chance per chest with the 1.7.10 weighted pool.
             int weight = Math.max(1, (int) Math.round(totalWeight * Math.expm1(Math.log(1.5D) / Math.max(1, rolls))));
-            boolean bonus = ChestGenHooks.BONUS_CHEST.equals(category);
-            chest.addItem(
-                new WeightedRandomChestContent(
-                    new ItemStack(ModItems.POWER_POINT),
-                    bonus ? 3 : 1,
-                    bonus ? 9 : 2,
-                    weight));
+            chest.addItem(new WeightedRandomChestContent(new ItemStack(ModItems.POWER_POINT), 1, 2, weight));
         }
         int junkWeight = WeightedRandom.getTotalWeight(EntityFishHook.field_146039_d);
         FishingHooks.addJunk(

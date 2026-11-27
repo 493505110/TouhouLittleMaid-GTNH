@@ -1617,3 +1617,11 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
   箱子经 NBT 往返后，储罐背包的岩浆与数量保持一致。
 - JDK 25 完整 `build` 和带 Et Futurum 的精简实例冒烟通过。
   `_work/maid-appearance-smoke/run-fortress-loot-loaded.log` 含 `TLM_FORTRESS_TANK_LOOT_PASS`。
+
+## 138. 出生奖励箱战利品
+
+- 精简集成服调用原版奖励箱生成方法，核对全部 16 种背包抽签结果。每箱恰有一个背包，
+  小、中、大分别占 3、9、4 个结果。固定 P 点覆盖 3–9 个，额外 P 点独立抽取。
+- 核对原有战利品仍在，Forge 共用池中没有重复加入本模组的背包和 P 点。
+- JDK 25 完整 `build` 及定向冒烟通过。
+  `_work/maid-appearance-smoke/run-spawn-bonus-loot.log` 含 `TLM_SPAWN_BONUS_LOOT_PASS`。
