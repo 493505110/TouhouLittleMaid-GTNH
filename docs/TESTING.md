@@ -1653,6 +1653,9 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
 - 精简集成服通过 Forge 宝箱填充入口验证两类宝箱的全部九个结果。附魔织物、普通织物和磁铁各占一个，
   其余六个为空。强制两次成功抽取时，两件物品分别占用空槽。
 - 同种子对照确认已有物品和槽位保持一致。丛林神庙发射器未接入饰品池。
+- JDK 25 完整 `build` 与 VillageNames 集成实例定向冒烟通过。
+  `_work/maid-appearance-smoke/run-pyramid-loot.log` 含 `TLM_PYRAMID_RARE_LOOT_PASS`、
+  `TLM_LIBRARY_LOOT_PASS` 和 `TLM_VILLAGE_LOOT_PASS`。
 - JDK 25 完整 `build` 与定向冒烟通过。日志 `_work/maid-appearance-smoke/run-pyramid-loot.log` 含
   `TLM_PYRAMID_RARE_LOOT_PASS`，以及要塞图书馆和 VillageNames 职业箱的回归通过标记。
 
