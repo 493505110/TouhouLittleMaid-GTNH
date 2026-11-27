@@ -4,6 +4,7 @@ import java.util.Arrays;
 import java.util.List;
 
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -16,6 +17,8 @@ import net.minecraft.world.World;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
+import com.github.tartaricacid.touhoulittlemaid.gui.MaidGuiHandler;
+import com.github.tartaricacid.touhoulittlemaid.network.ServerTasks;
 
 /**
  * PORT: upstream {@code item/ItemWirelessIO.java}. The item stores its IO
@@ -179,14 +182,19 @@ public class ItemWirelessIO extends Item {
 
     @Override
     public ItemStack onItemRightClick(ItemStack stack, World world, EntityPlayer player) {
-        if (!world.isRemote) {
-            player.openGui(
-                TouhouLittleMaid.INSTANCE,
-                com.github.tartaricacid.touhoulittlemaid.gui.MaidGuiHandler.WIRELESS_IO,
-                world,
-                player.inventory.currentItem,
-                0,
-                0);
+        if (player instanceof EntityPlayerMP serverPlayer && player.getHeldItem() == stack) {
+            int handSlot = player.inventory.currentItem;
+            ItemStack beforeUse = stack.copy();
+            // The vanilla use packet replaces the held stack with a copy after this callback.
+            ServerTasks.submit(() -> {
+                if (serverPlayer.worldObj == world && serverPlayer.isEntityAlive()
+                    && serverPlayer.playerNetServerHandler != null
+                    && serverPlayer.playerNetServerHandler.netManager.isChannelOpen()
+                    && serverPlayer.inventory.currentItem == handSlot
+                    && ItemStack.areItemStacksEqual(beforeUse, serverPlayer.getHeldItem())) {
+                    serverPlayer.openGui(TouhouLittleMaid.INSTANCE, MaidGuiHandler.WIRELESS_IO, world, handSlot, 0, 0);
+                }
+            });
         }
         return stack;
     }

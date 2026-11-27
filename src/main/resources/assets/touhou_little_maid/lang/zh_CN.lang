@@ -511,6 +511,9 @@ enchantment.touhou_little_maid.multishot=多重射击
 enchantment.touhou_little_maid.quick_charge=快速装填
 
 gui.touhou_little_maid.wireless_io.slots=槽位
+gui.touhou_little_maid.wireless_io.io_mode=切换I/O模式
+gui.touhou_little_maid.wireless_io.filter_mode=切换过滤模式
+gui.touhou_little_maid.wireless_io.config_slot=打开槽位设置
 
 gui.touhou_little_maid.wireless_io.slot_help=绿色：参与传输；红色：保留物品。
 

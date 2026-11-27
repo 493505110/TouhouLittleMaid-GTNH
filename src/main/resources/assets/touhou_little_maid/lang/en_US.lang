@@ -511,6 +511,9 @@ enchantment.touhou_little_maid.multishot=Multishot
 enchantment.touhou_little_maid.quick_charge=Quick Charge
 
 gui.touhou_little_maid.wireless_io.slots=Slots
+gui.touhou_little_maid.wireless_io.io_mode=Switch Item I/O
+gui.touhou_little_maid.wireless_io.filter_mode=Switch Filter Mode
+gui.touhou_little_maid.wireless_io.config_slot=Open Slot Config
 
 gui.touhou_little_maid.wireless_io.slot_help=Green: transfer; red: keep items.
 

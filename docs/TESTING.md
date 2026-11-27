@@ -1352,3 +1352,11 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
   都渲染可见的动画模型。
 - 使用 `gradlew.bat -I _work/chair-item-smoke/init.gradle build runClient --offline --no-problems-report --no-configuration-cache`。
   JDK 25 完整构建及定向冒烟通过，`_work/chair-item-smoke/run-held.log` 含 `MAID_CHAIR_ITEM_PREVIEW_PASS`。
+
+## 108. 隙间主界面图标
+
+- 精简客户端通过 `PlayerControllerMP#sendUseItem` 向集成服发送右键包，打开隙间并确认容器保持打开。
+  比较三个按钮的常态与悬停像素，核对两种切换状态及本地化提示，进入槽位配置后禁用首格再返回。
+  集成服检查手持隙间保存了传输方向、名单模式和首格设置。
+- `gradlew.bat -I _work/wireless-gui-smoke/init.gradle build runClient --offline --no-problems-report --no-configuration-cache`
+  在 JDK 25 下通过，`_work/wireless-gui-smoke/run.log` 含 `MAID_WIRELESS_GUI_PASS`。

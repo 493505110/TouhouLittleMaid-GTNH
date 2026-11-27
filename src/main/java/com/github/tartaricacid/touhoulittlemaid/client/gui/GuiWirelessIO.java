@@ -1,5 +1,8 @@
 package com.github.tartaricacid.touhoulittlemaid.client.gui;
 
+import java.util.List;
+
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.inventory.GuiContainer;
 import net.minecraft.entity.player.InventoryPlayer;
@@ -17,8 +20,8 @@ import com.github.tartaricacid.touhoulittlemaid.network.WirelessIOModeMessage;
 import com.github.tartaricacid.touhoulittlemaid.proxy.CommonProxy;
 
 /**
- * PORT: upstream {@code WirelessIOContainerGui}. Upstream draws texture
- * toggles; 1.7.10 uses two {@link GuiButton}s with the same behavior.
+ * PORT: upstream {@code WirelessIOContainerGui}. Use its button atlas with the
+ * 1.7.10 container and slot configuration page.
  */
 public class GuiWirelessIO extends GuiContainer {
 
@@ -27,6 +30,9 @@ public class GuiWirelessIO extends GuiContainer {
         "textures/gui/wireless_io.png");
     private static final int BUTTON_IO_MODE = 0;
     private static final int BUTTON_FILTER_MODE = 1;
+    private static final int BUTTON_SLOT_CONFIG = 2;
+    private static final int BUTTON_DONE = 3;
+    private static final String LANG = "gui.touhou_little_maid.wireless_io.";
 
     private final WirelessIOContainer container;
     private boolean maidToChest;
@@ -47,9 +53,11 @@ public class GuiWirelessIO extends GuiContainer {
     public void initGui() {
         super.initGui();
         this.buttonList.clear();
-        this.buttonList.add(new GuiButton(BUTTON_IO_MODE, this.guiLeft + 23, this.guiTop + 34, 18, 18, "IO"));
-        this.buttonList.add(new GuiButton(BUTTON_FILTER_MODE, this.guiLeft + 136, this.guiTop + 26, 18, 18, "F"));
-        this.buttonList.add(new GuiButton(2, this.guiLeft + 136, this.guiTop + 50, 30, 18, "S"));
+        this.buttonList.add(new ModeButton(BUTTON_IO_MODE, guiLeft + 23, guiTop + 34, 18, 194, 32, -18));
+        this.buttonList.add(new ModeButton(BUTTON_FILTER_MODE, guiLeft + 136, guiTop + 26, 16, 176, 0, 16));
+        this.buttonList.add(new ModeButton(BUTTON_SLOT_CONFIG, guiLeft + 136, guiTop + 44, 16, 208, 0, 0));
+        this.buttonList.add(
+            new GuiButton(BUTTON_DONE, guiLeft + 8, guiTop + 127, 160, 18, StatCollector.translateToLocal("gui.done")));
         for (int i = 0; i < MaidInventory.BACKPACK_SLOTS; i++) {
             this.buttonList.add(
                 new GuiButton(
@@ -67,14 +75,8 @@ public class GuiWirelessIO extends GuiContainer {
         for (Object value : buttonList) {
             GuiButton button = (GuiButton) value;
             boolean slotButton = button.id >= WirelessIOContainer.SLOT_ACTION_START;
-            button.visible = button.id == 2 || slotButton == configuringSlots;
-            if (button.id == 2) {
-                button.xPosition = guiLeft + (configuringSlots ? 8 : 136);
-                button.yPosition = guiTop + (configuringSlots ? 127 : 50);
-                button.width = configuringSlots ? 160 : 30;
-                button.displayString = StatCollector
-                    .translateToLocal(configuringSlots ? "gui.done" : "gui.touhou_little_maid.wireless_io.slots");
-            } else if (slotButton) {
+            button.visible = (button.id == BUTTON_DONE || slotButton) == configuringSlots;
+            if (slotButton) {
                 int slot = button.id - WirelessIOContainer.SLOT_ACTION_START;
                 boolean disabled = ItemWirelessIO.isSlotDisabled(container.getWirelessIO(), slot);
                 button.displayString = (disabled ? "\u00a7c" : "\u00a7a") + (slot + 1);
@@ -86,17 +88,21 @@ public class GuiWirelessIO extends GuiContainer {
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
         if (!configuringSlots) {
             super.drawScreen(mouseX, mouseY, partialTicks);
+            if (mc.thePlayer.inventory.getItemStack() == null) {
+                for (Object value : buttonList) {
+                    if (value instanceof ModeButton button && button.mousePressed(mc, mouseX, mouseY)) {
+                        drawHoveringText(button.tooltip(), mouseX, mouseY, fontRendererObj);
+                        break;
+                    }
+                }
+            }
             return;
         }
         drawDefaultBackground();
         drawRect(guiLeft, guiTop, guiLeft + xSize, guiTop + ySize, 0xFF303038);
-        fontRendererObj.drawString(
-            StatCollector.translateToLocal("gui.touhou_little_maid.wireless_io.slots"),
-            guiLeft + 8,
-            guiTop + 8,
-            0xFFFFFF);
+        fontRendererObj.drawString(StatCollector.translateToLocal(LANG + "slots"), guiLeft + 8, guiTop + 8, 0xFFFFFF);
         fontRendererObj.drawSplitString(
-            StatCollector.translateToLocal("gui.touhou_little_maid.wireless_io.slot_help"),
+            StatCollector.translateToLocal(LANG + "slot_help"),
             guiLeft + 8,
             guiTop + 103,
             160,
@@ -125,8 +131,8 @@ public class GuiWirelessIO extends GuiContainer {
 
     @Override
     protected void actionPerformed(GuiButton button) {
-        if (button.id == 2) {
-            configuringSlots = !configuringSlots;
+        if (button.id == BUTTON_SLOT_CONFIG || button.id == BUTTON_DONE) {
+            configuringSlots = button.id == BUTTON_SLOT_CONFIG;
             updateSlotButtons();
             return;
         }
@@ -158,16 +164,51 @@ public class GuiWirelessIO extends GuiContainer {
         }
     }
 
-    @Override
-    protected void drawGuiContainerForegroundLayer(int mouseX, int mouseY) {
-        String title = StatCollector.translateToLocal("container.touhou_little_maid.wireless_io");
-        this.fontRendererObj.drawString(title, 8, 6, 0x404040);
-        String ioMode = StatCollector.translateToLocal(
-            this.maidToChest ? "tooltips.touhou_little_maid.wireless_io.io_mode.input"
-                : "tooltips.touhou_little_maid.wireless_io.io_mode.output");
-        String filterMode = StatCollector.translateToLocal(
-            this.blacklist ? "tooltips.touhou_little_maid.wireless_io.filter_mode.blacklist"
-                : "tooltips.touhou_little_maid.wireless_io.filter_mode.whitelist");
-        this.fontRendererObj.drawString(ioMode + " / " + filterMode, 8, this.ySize - 96, 0x707070);
+    private class ModeButton extends GuiButton {
+
+        private final int u;
+        private final int v;
+        private final int activeOffset;
+
+        private ModeButton(int id, int x, int y, int size, int u, int v, int activeOffset) {
+            super(id, x, y, size, size, "");
+            this.u = u;
+            this.v = v;
+            this.activeOffset = activeOffset;
+        }
+
+        @Override
+        public void drawButton(Minecraft client, int mouseX, int mouseY) {
+            if (!visible) {
+                return;
+            }
+            boolean active = id == BUTTON_IO_MODE ? maidToChest : id == BUTTON_FILTER_MODE && blacklist;
+            field_146123_n = mousePressed(client, mouseX, mouseY);
+            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+            client.getTextureManager()
+                .bindTexture(TEXTURE);
+            drawTexturedModalRect(
+                xPosition,
+                yPosition,
+                u + (active ? activeOffset : 0),
+                v + (field_146123_n ? height : 0),
+                width,
+                height);
+        }
+
+        private List<String> tooltip() {
+            return switch (id) {
+                case BUTTON_IO_MODE -> List.of(
+                    StatCollector.translateToLocal(LANG + "io_mode"),
+                    StatCollector.translateToLocal(
+                        "tooltips.touhou_little_maid.wireless_io.io_mode." + (maidToChest ? "input" : "output")));
+                case BUTTON_FILTER_MODE -> List.of(
+                    StatCollector.translateToLocal(LANG + "filter_mode"),
+                    StatCollector.translateToLocal(
+                        "tooltips.touhou_little_maid.wireless_io.filter_mode."
+                            + (blacklist ? "blacklist" : "whitelist")));
+                default -> List.of(StatCollector.translateToLocal(LANG + "config_slot"));
+            };
+        }
     }
 }
