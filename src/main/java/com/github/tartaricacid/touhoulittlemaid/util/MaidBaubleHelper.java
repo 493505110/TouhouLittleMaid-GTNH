@@ -102,6 +102,7 @@ public final class MaidBaubleHelper {
         int slot = findProtectSlot(maid, source);
         if (slot >= 0) {
             damageBauble(maid, slot);
+            MaidAchievements.USE_PROTECT_BAUBLE.award(maid.getOwner());
             return true;
         }
         int nimble = maid.getBaubleInventory()

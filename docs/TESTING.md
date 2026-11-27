@@ -1410,3 +1410,11 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
 - 核对磁铁图标、拾取数量和经验总量，验证空扫描不会解锁成就，有效扫描为在线主人解锁且只计一次。
 - JDK 25 完整构建和定向饰品冒烟通过。`_work/bauble-smoke/run-magnet.log` 含 `MAID_MAGNET_PICKUP_PASS`
   和 `BAUBLE_SMOKE_PASS ALL CHECKS`。
+
+## 115. 保护饰品成就
+
+- 精简集成服通过 `EntityMaid#attackEntityFrom` 分别验证防火、防爆、防弹射、防魔法、防摔落与防溺水饰品。
+  对应伤害抵消后消耗 1 点耐久，在线主人解锁「保护！」，再次抵消时成就计数保持为 1。
+- 饰品仅存放于背包、伤害类型不匹配或女仆自身无敌时，耐久和成就均无变化。核对独立解锁和防火饰品图标。
+- JDK 25 完整构建和定向饰品冒烟通过。`_work/bauble-smoke/run-protect-achievement.log` 含
+  `MAID_PROTECT_BAUBLE_ACHIEVEMENT_PASS` 和 `BAUBLE_SMOKE_PASS ALL CHECKS`。
