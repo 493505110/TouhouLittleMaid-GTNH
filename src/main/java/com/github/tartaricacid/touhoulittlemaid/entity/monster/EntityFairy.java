@@ -1,5 +1,6 @@
 package com.github.tartaricacid.touhoulittlemaid.entity.monster;
 
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.IEntityLivingData;
 import net.minecraft.entity.SharedMonsterAttributes;
@@ -8,6 +9,7 @@ import net.minecraft.entity.ai.EntityAISwimming;
 import net.minecraft.entity.ai.EntityAIWander;
 import net.minecraft.entity.ai.EntityAIWatchClosest;
 import net.minecraft.entity.monster.EntityMob;
+import net.minecraft.entity.passive.EntityTameable;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Items;
 import net.minecraft.nbt.NBTTagCompound;
@@ -17,6 +19,7 @@ import net.minecraft.world.World;
 
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityPowerPoint;
+import com.github.tartaricacid.touhoulittlemaid.init.MaidAchievements;
 
 /**
  * PORT: upstream {@code entity/monster/EntityFairy.java}. Upstream flies with
@@ -29,7 +32,10 @@ public class EntityFairy extends EntityMob {
     private static final String FAIRY_TYPE_TAG = "FairyType";
     private static final int FAIRY_TYPE_COUNT = 18;
     private static final int DATA_FAIRY_TYPE = 20;
+    private static final int PLAYER_KILL_CREDIT_TICKS = 100;
     private int attackTicks;
+    private EntityPlayer creditedPlayer;
+    private int lastCreditedHitTick;
 
     public EntityFairy(World world) {
         super(world);
@@ -116,6 +122,9 @@ public class EntityFairy extends EntityMob {
 
     @Override
     public void onUpdate() {
+        if (this.creditedPlayer != null && this.ticksExisted - this.lastCreditedHitTick > PLAYER_KILL_CREDIT_TICKS) {
+            this.creditedPlayer = null;
+        }
         super.onUpdate();
         this.fallDistance = 0.0F;
     }
@@ -174,8 +183,33 @@ public class EntityFairy extends EntityMob {
     }
 
     @Override
-    public boolean attackEntityAsMob(net.minecraft.entity.Entity target) {
+    public boolean attackEntityAsMob(Entity target) {
         return target.attackEntityFrom(DamageSource.causeMobDamage(this), 1.5F);
+    }
+
+    // PORT: BaseAdvancement.generateAltar — Forge 1.20 credits recent players and owners of tamed attackers.
+    @Override
+    protected void damageEntity(DamageSource source, float amount) {
+        super.damageEntity(source, amount);
+        // As in 1.20, a hit that reached damage processing can earn credit even if health is unchanged.
+        Entity attacker = source.getEntity();
+        if (attacker instanceof EntityTameable tameable && tameable.isTamed()) {
+            attacker = tameable.getOwner();
+        } else if (!(attacker instanceof EntityPlayer)) {
+            return;
+        }
+        this.creditedPlayer = attacker instanceof EntityPlayer player ? player : null;
+        this.lastCreditedHitTick = this.ticksExisted;
+    }
+
+    @Override
+    public void onDeath(DamageSource source) {
+        boolean alreadyDead = this.dead;
+        super.onDeath(source);
+        if (!worldObj.isRemote && !alreadyDead && this.dead) {
+            MaidAchievements.KILL_MAID_FAIRY.award(this.creditedPlayer);
+            this.creditedPlayer = null;
+        }
     }
 
     @Override

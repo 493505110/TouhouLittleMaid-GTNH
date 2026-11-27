@@ -1580,3 +1580,12 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
 - 预览工作台结果和临时覆盖配方产出的同款御币均不授予成就或经验。回归普通坐垫的配方识别和换装成就。
 - JDK 25 完整 `build` 和定向冒烟通过。`_work/maid-appearance-smoke/run-gohei-verified.log` 含
   `GOHEI_CRAFT_ACHIEVEMENT_PASS` 和 `CHAIR_ACHIEVEMENTS_PASS`。
+
+## 134. 妖精女仆击杀成就
+
+- 精简集成服核对「退治异变」使用妖精刷怪蛋图标。玩家近战、归属玩家的箭矢以及驯服的狼和女仆击杀均可解锁。
+  无玩家归属的环境死亡或未驯服女仆击杀不触发。重复击杀只计一次。
+- 玩家命中后的第 100 tick 仍可因环境收尾解锁，第 101 tick 已失效。
+  Forge 取消攻击时不记归属，到达伤害结算时保留归属。取消死亡时成就仍锁定。
+- JDK 25 完整 `build` 和定向冒烟通过。`_work/maid-appearance-smoke/run-fairy-kill-verified.log` 含
+  `FAIRY_KILL_ACHIEVEMENT_PASS`。

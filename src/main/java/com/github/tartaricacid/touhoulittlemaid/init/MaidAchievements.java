@@ -19,6 +19,7 @@ import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 public enum MaidAchievements {
 
     CRAFT_GOHEI(0, -2, () -> new ItemStack(ModItems.HAKUREI_GOHEI), 50),
+    KILL_MAID_FAIRY(2, -2, () -> new ItemStack(ModItems.FAIRY_SPAWN_EGG)),
     FAVORABILITY_INCREASED(0, 2, () -> new ItemStack(ModItems.FAVORABILITY_TOOL_ADD)),
     FAVORABILITY_INCREASED_MAX(2, 2, () -> new ItemStack(ModItems.FAVORABILITY_TOOL_FULL)),
     LIGHTNING_BOLT(0, 4, () -> altarRecipeIcon("spawn_lightning_bolt")),
