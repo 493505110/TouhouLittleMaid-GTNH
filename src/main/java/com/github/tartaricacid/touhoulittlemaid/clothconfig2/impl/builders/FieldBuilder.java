@@ -27,6 +27,7 @@ import java.util.function.Supplier;
 import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.IChatComponent;
 
+import com.github.tartaricacid.touhoulittlemaid.clothconfig2.api.ModifierKeyCode;
 import com.github.tartaricacid.touhoulittlemaid.clothconfig2.gui.entries.ValueEntry;
 
 public final class FieldBuilder<T> {
@@ -38,6 +39,7 @@ public final class FieldBuilder<T> {
     private Function<T, String> formatter;
     private List<T> choices = List.of();
     private ValueEntry.Control control = ValueEntry.Control.TEXT;
+    private Function<ModifierKeyCode, T> keyCapture;
     private BigDecimal min;
     private BigDecimal max;
     private Consumer<T> saveConsumer;
@@ -133,6 +135,13 @@ public final class FieldBuilder<T> {
 
     public FieldBuilder<T> key() {
         this.control = ValueEntry.Control.KEY;
+        this.keyCapture = input -> parser.apply(Integer.toString(input.keyCode()));
+        return this;
+    }
+
+    public FieldBuilder<T> modifierKey(Function<ModifierKeyCode, T> capture) {
+        this.control = ValueEntry.Control.MODIFIER_KEY;
+        this.keyCapture = capture;
         return this;
     }
 
@@ -152,6 +161,7 @@ public final class FieldBuilder<T> {
             formatter,
             choices,
             control,
+            keyCapture,
             min,
             max,
             restart);

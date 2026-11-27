@@ -43,6 +43,8 @@ import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.clothconfig2.api.AbstractConfigListEntry;
 import com.github.tartaricacid.touhoulittlemaid.clothconfig2.api.ConfigBuilder;
 import com.github.tartaricacid.touhoulittlemaid.clothconfig2.api.ConfigCategory;
+import com.github.tartaricacid.touhoulittlemaid.clothconfig2.api.Modifier;
+import com.github.tartaricacid.touhoulittlemaid.clothconfig2.api.ModifierKeyCode;
 import com.github.tartaricacid.touhoulittlemaid.clothconfig2.gui.entries.ListEntry;
 import com.github.tartaricacid.touhoulittlemaid.clothconfig2.gui.entries.SubCategoryListEntry;
 import com.github.tartaricacid.touhoulittlemaid.clothconfig2.gui.entries.TextDescriptionEntry;
@@ -108,7 +110,8 @@ public class ClothConfigScreen extends GuiScreen {
     private ListEntry<?> selectedList;
     private ValueEntry<?> selectedCell;
     private List<String> errors = List.of();
-    private ValueEntry<Integer> capturingKey;
+    private ValueEntry<?> capturingKey;
+    private ModifierKeyCode pendingModifier;
     private String saveError;
     private DropdownMenu<?> dropdown;
 
@@ -437,7 +440,7 @@ public class ClothConfigScreen extends GuiScreen {
                 slider.enabled = canEdit(value);
                 controls.add(slider);
             }
-            case KEY -> controls.add(
+            case KEY, MODIFIER_KEY -> controls.add(
                 new ActionButton(
                     x,
                     y,
@@ -465,9 +468,9 @@ public class ClothConfigScreen extends GuiScreen {
         return field;
     }
 
-    @SuppressWarnings("unchecked")
     private void captureKey(ValueEntry<?> value) {
-        capturingKey = (ValueEntry<Integer>) value;
+        capturingKey = value;
+        pendingModifier = null;
         rebuildRows();
     }
 
@@ -812,7 +815,7 @@ public class ClothConfigScreen extends GuiScreen {
     @Override
     protected void mouseClicked(int x, int y, int button) {
         if (capturingKey != null) {
-            saveKey(button - 100);
+            saveKey(ModifierKeyCode.of(button - 100, captureModifiers()));
             return;
         }
         int position = (int) Math.round(scroll);
@@ -1006,9 +1009,17 @@ public class ClothConfigScreen extends GuiScreen {
     }
 
     @Override
+    public void handleKeyboardInput() {
+        if (capturingKey != null && !Keyboard.getEventKeyState()) {
+            releaseModifier(Keyboard.getEventKey());
+        }
+        super.handleKeyboardInput();
+    }
+
+    @Override
     protected void keyTyped(char character, int code) {
         if (capturingKey != null) {
-            saveKey(code == Keyboard.KEY_ESCAPE ? 0 : code);
+            captureKeyboard(code, captureModifiers());
             return;
         }
         if (dropdown != null) {
@@ -1054,9 +1065,29 @@ public class ClothConfigScreen extends GuiScreen {
         }
     }
 
-    private void saveKey(int code) {
-        capturingKey.setValue(code);
+    private Modifier captureModifiers() {
+        return capturingKey.getControl() == ValueEntry.Control.MODIFIER_KEY ? Modifier.current() : Modifier.none();
+    }
+
+    private void captureKeyboard(int code, Modifier modifiers) {
+        ModifierKeyCode input = ModifierKeyCode.of(code == Keyboard.KEY_ESCAPE ? 0 : code, modifiers);
+        if (capturingKey.getControl() == ValueEntry.Control.MODIFIER_KEY && Modifier.isModifierKey(code)) {
+            pendingModifier = input;
+        } else {
+            saveKey(input);
+        }
+    }
+
+    private void releaseModifier(int code) {
+        if (pendingModifier != null && pendingModifier.keyCode() == code) {
+            saveKey(pendingModifier);
+        }
+    }
+
+    private void saveKey(ModifierKeyCode input) {
+        capturingKey.captureKey(input);
         capturingKey = null;
+        pendingModifier = null;
         rebuildRows();
     }
 
@@ -1073,6 +1104,8 @@ public class ClothConfigScreen extends GuiScreen {
 
     @Override
     public void onGuiClosed() {
+        capturingKey = null;
+        pendingModifier = null;
         if (search != null) {
             search.setFocused(false);
         }

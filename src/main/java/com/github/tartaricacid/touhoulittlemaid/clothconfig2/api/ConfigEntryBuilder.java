@@ -161,6 +161,16 @@ public final class ConfigEntryBuilder {
             });
     }
 
+    public FieldBuilder<ModifierKeyCode> startModifierKeyCodeField(IChatComponent name, ModifierKeyCode value) {
+        return new FieldBuilder<>(
+            name,
+            resetButtonKey,
+            value,
+            input -> null,
+            code -> code.getLocalizedName()
+                .getUnformattedText()).modifierKey(Function.identity());
+    }
+
     public ListBuilder<String> startStrList(IChatComponent name, List<String> values) {
         return list(name, values, Function.identity(), () -> "");
     }

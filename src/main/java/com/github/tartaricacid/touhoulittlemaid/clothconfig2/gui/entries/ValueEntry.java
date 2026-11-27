@@ -30,6 +30,7 @@ import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.IChatComponent;
 
 import com.github.tartaricacid.touhoulittlemaid.clothconfig2.api.AbstractConfigListEntry;
+import com.github.tartaricacid.touhoulittlemaid.clothconfig2.api.ModifierKeyCode;
 
 public final class ValueEntry<T> extends AbstractConfigListEntry<T> {
 
@@ -37,7 +38,8 @@ public final class ValueEntry<T> extends AbstractConfigListEntry<T> {
         TEXT,
         CHOICE,
         SLIDER,
-        KEY
+        KEY,
+        MODIFIER_KEY
     }
 
     private final T original;
@@ -50,6 +52,7 @@ public final class ValueEntry<T> extends AbstractConfigListEntry<T> {
     private final Function<T, String> formatter;
     private final List<T> choices;
     private final Control control;
+    private final Function<ModifierKeyCode, T> keyCapture;
     private final BigDecimal minimum;
     private final BigDecimal maximum;
 
@@ -60,7 +63,8 @@ public final class ValueEntry<T> extends AbstractConfigListEntry<T> {
     public ValueEntry(IChatComponent name, IChatComponent resetButtonKey, T value, Supplier<T> defaultValue,
         Consumer<T> saveConsumer, Function<T, List<IChatComponent>> tooltip,
         Function<T, Optional<IChatComponent>> validation, Function<String, T> parser, Function<T, String> formatter,
-        List<T> choices, Control control, BigDecimal minimum, BigDecimal maximum, boolean restart) {
+        List<T> choices, Control control, Function<ModifierKeyCode, T> keyCapture, BigDecimal minimum,
+        BigDecimal maximum, boolean restart) {
         super(name);
         this.original = value;
         this.resetButtonKey = resetButtonKey;
@@ -72,6 +76,7 @@ public final class ValueEntry<T> extends AbstractConfigListEntry<T> {
         this.formatter = formatter;
         this.choices = List.copyOf(choices);
         this.control = control;
+        this.keyCapture = keyCapture;
         this.minimum = minimum;
         this.maximum = maximum;
         setRequiresRestart(restart);
@@ -103,6 +108,10 @@ public final class ValueEntry<T> extends AbstractConfigListEntry<T> {
         this.value = value;
         this.text = formatter.apply(value);
         this.parsed = true;
+    }
+
+    public void captureKey(ModifierKeyCode input) {
+        setValue(keyCapture.apply(input));
     }
 
     public void setText(String text) {

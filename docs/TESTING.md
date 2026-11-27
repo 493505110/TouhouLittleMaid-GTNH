@@ -1325,3 +1325,11 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
   抽样覆盖箭矢与 P 点，P 点物品堆均为 1–2 个。
 - `_work/brain-smoke/run-power-point-dispenser.log` 含 `MAID_POWER_POINT_DISPENSER_LOOT_PASS`、
   `MAID_RARE_BAUBLE_LOOT_PASS` 和 `BUILD SUCCESSFUL`。JDK 25 完整构建通过。
+
+## 105. Cloth Config 组合按键
+
+- 精简客户端以模拟的键盘状态操作实际设置页。验证 Ctrl+Shift+K 与 Alt+鼠标右键的录入和精确匹配、
+  修饰键单独绑定、Esc 清空、重置和保存回调，并确认单键字段仍可直接绑定 Shift。
+- 设置 `TLM_CLOTH_KEY_SMOKE_ONLY=1`，使用 `_work/brain-smoke/init.gradle` 启动精简客户端。
+  `_work/brain-smoke/run-cloth-modifier-key.log` 含 `MAID_CLOTH_MODIFIER_KEY_PASS`。
+  JDK 25 完整构建通过。
