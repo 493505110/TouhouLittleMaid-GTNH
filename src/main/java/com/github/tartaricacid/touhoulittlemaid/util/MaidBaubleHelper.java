@@ -6,6 +6,8 @@ import java.util.function.BiPredicate;
 
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.item.EntityItem;
+import net.minecraft.entity.item.EntityXPOrb;
+import net.minecraft.entity.projectile.EntityArrow;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.DamageSource;
 import net.minecraft.world.WorldServer;
@@ -16,7 +18,9 @@ import com.github.tartaricacid.touhoulittlemaid.api.bauble.BaubleManager;
 import com.github.tartaricacid.touhoulittlemaid.api.bauble.IMaidBauble;
 import com.github.tartaricacid.touhoulittlemaid.api.task.IRangedAttackTask;
 import com.github.tartaricacid.touhoulittlemaid.api.task.meal.MaidMealType;
+import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityPowerPoint;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.init.MaidAchievements;
 import com.github.tartaricacid.touhoulittlemaid.inventory.handler.BaubleInventory;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 import com.github.tartaricacid.touhoulittlemaid.network.ItemBreakMessage;
@@ -135,17 +139,33 @@ public final class MaidBaubleHelper {
 
     public static void tick(EntityMaid maid) {
         forEachEquipped(maid, (bauble, stack) -> bauble.onTick(maid, stack));
-        if (maid.ticksExisted % MAGNET_INTERVAL != 0 || !maid.isPickupEnabled()) {
+        if (maid.ticksExisted % MAGNET_INTERVAL != 0 || !maid.isPickupEnabled() || !maid.isTamed()
+            || !maid.isEntityAlive()) {
             return;
         }
         if (maid.getBaubleInventory()
             .findEquipped(ModItems.ITEM_MAGNET_BAUBLE) < 0) {
             return;
         }
-        List<EntityItem> items = maid.worldObj
-            .getEntitiesWithinAABB(EntityItem.class, maid.boundingBox.expand(MAGNET_RANGE, MAGNET_RANGE, MAGNET_RANGE));
-        for (EntityItem item : items) {
-            maid.pickupItem(item);
+        // PORT: upstream item/bauble/ItemMagnetBauble#handlePickup.
+        List<Entity> nearby = maid.worldObj.getEntitiesWithinAABBExcludingEntity(
+            maid,
+            maid.boundingBox.expand(MAGNET_RANGE, MAGNET_RANGE, MAGNET_RANGE));
+        boolean hadTarget = false;
+        for (Entity entity : nearby) {
+            switch (entity) {
+                case EntityItem item when maid.canPickupItem(item) -> maid.pickupItem(item);
+                case EntityXPOrb orb when maid.canPickupExperience(orb) -> maid.pickupExperience(orb);
+                case EntityPowerPoint point when maid.canPickupPowerPoint(point) -> maid.pickupPowerPoint(point);
+                case EntityArrow arrow when maid.canPickupArrow(arrow) -> maid.pickupArrow(arrow);
+                default -> {
+                    continue;
+                }
+            }
+            hadTarget = true;
+        }
+        if (hadTarget) {
+            MaidAchievements.USE_ITEM_MAGNET_BAUBLE.award(maid.getOwner());
         }
     }
 

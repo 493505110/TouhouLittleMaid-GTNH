@@ -1402,3 +1402,11 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
   箱子打开、超出范围或女仆无主人时不授予，重复使用后成就计数仍为 1。
 - JDK 25 完整构建和定向冒烟通过。`_work/wireless-gui-smoke/run-achievement.log` 含
   `MAID_WIRELESS_ACHIEVEMENT_PASS`，同次运行复测双向事件、活动半径、双手传输和槽位配置。
+
+## 114. 物品磁铁拾取与成就
+
+- 精简集成服在独立区块放置掉落物、经验球、P 点和箭。验证磁铁间隔为 60 tick，关闭拾取时保留目标，
+  经验模式拾取经验球和 P 点，全部模式回收掉落物和可拾取的箭。超出范围的掉落物和不可拾取的箭保留原样。
+- 核对磁铁图标、拾取数量和经验总量，验证空扫描不会解锁成就，有效扫描为在线主人解锁且只计一次。
+- JDK 25 完整构建和定向饰品冒烟通过。`_work/bauble-smoke/run-magnet.log` 含 `MAID_MAGNET_PICKUP_PASS`
+  和 `BAUBLE_SMOKE_PASS ALL CHECKS`。

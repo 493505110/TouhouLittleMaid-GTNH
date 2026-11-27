@@ -43,7 +43,8 @@ public enum MaidAchievements {
     PICKUP_MAID(6, 8, () -> new ItemStack(Items.saddle)),
     EAT_ENCHANTED_GOLDEN_APPLE(8, 8, () -> new ItemStack(Items.golden_apple, 1, 1)),
     MAID_BACKPACK(10, 8, () -> new ItemStack(ModItems.MAID_BACKPACK_BIG)),
-    USE_WIRELESS_IO(12, 8, () -> new ItemStack(ModItems.WIRELESS_IO));
+    USE_WIRELESS_IO(12, 8, () -> new ItemStack(ModItems.WIRELESS_IO)),
+    USE_ITEM_MAGNET_BAUBLE(12, 6, () -> new ItemStack(ModItems.ITEM_MAGNET_BAUBLE));
 
     private final int column;
     private final int row;
