@@ -1572,3 +1572,11 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
   并保留座高、跟宠骑乘和重力设置。
 - JDK 25 完整 `build` 和定向冒烟通过。`_work/maid-appearance-smoke/run-chair-verified.log` 含
   `CHAIR_ACHIEVEMENTS_PASS`。
+
+## 133. 御币制作成就
+
+- 精简集成服用原版木棍、钻石和纸各完成两种御币的工作台配方。博丽与早苗御币分别作为首次制作时，
+  均解锁同一成就并奖励 50 点经验，继续制作另一种御币时成就和经验不再增加。
+- 预览工作台结果和临时覆盖配方产出的同款御币均不授予成就或经验。回归普通坐垫的配方识别和换装成就。
+- JDK 25 完整 `build` 和定向冒烟通过。`_work/maid-appearance-smoke/run-gohei-verified.log` 含
+  `GOHEI_CRAFT_ACHIEVEMENT_PASS` 和 `CHAIR_ACHIEVEMENTS_PASS`。

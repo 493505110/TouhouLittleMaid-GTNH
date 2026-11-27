@@ -1433,6 +1433,9 @@
         本次未重现 `/tlm` 类加载错误；正常关闭时保存玩家与全部世界。
 - [x] P3：工作台注册上游两种御币、实体 ID 复制工具、坐垫、坐垫显示器和手册配方。
       使用 OreDictionary 替代上游标签，白色染料可用骨粉，手册配方产出内置手册。
+      两种御币的 `forge:rods/wooden` 对应 Forge 1.7.10 的 `stickWood`。
+      `BaseAdvancement` 的 `craft_gohei` 在取出任一原配方产物时解锁，首次奖励 50 点经验。
+      Forge 1.7.10 制作事件按工作台匹配顺序识别配方，与坐垫制作成就共用判定。
 - [x] 本轮注册的物品/方块图标已检查；TESR 方块图标按实际资源路径选择 `textures/blocks` 或 `textures/items`，
       修复键盘、书架、电脑、零食柜、女仆床、庭灯和狐像物品渲染器引用不存在的 items 路径。
 - [x] 剩余原版工作台配方由 `ModItems` 通过 `GameRegistry` 注册

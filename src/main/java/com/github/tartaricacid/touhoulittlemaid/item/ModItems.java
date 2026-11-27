@@ -296,41 +296,41 @@ public final class ModItems {
 
     // PORT: upstream data/touhou_little_maid/recipes — translate ingredient tags to 1.7.10.
     private static void registerCraftingRecipes() {
-        GameRegistry.addRecipe(
+        registerAchievementRecipe(
             new ShapedOreRecipe(
                 new ItemStack(HAKUREI_GOHEI),
                 "  D",
                 " SP",
                 "S P",
                 'S',
-                "stick",
+                "stickWood",
                 'D',
                 "gemDiamond",
                 'P',
-                Items.paper));
+                Items.paper),
+            MaidAchievements.CRAFT_GOHEI);
         // PORT: upstream recipe/sanae_gohei.json (different pattern, same keys).
-        GameRegistry.addRecipe(
+        registerAchievementRecipe(
             new ShapedOreRecipe(
                 new ItemStack(SANAE_GOHEI),
                 " PD",
                 " SP",
                 "S  ",
                 'S',
-                "stick",
+                "stickWood",
                 'D',
                 "gemDiamond",
                 'P',
-                Items.paper));
+                Items.paper),
+            MaidAchievements.CRAFT_GOHEI);
         // PORT: upstream recipe/entity_id_copy.json (shapeless leather + paper).
         GameRegistry.addRecipe(new ShapelessOreRecipe(new ItemStack(ENTITY_ID_COPY), Items.leather, Items.paper));
         ItemStack wool = new ItemStack(Blocks.wool, 1, OreDictionary.WILDCARD_VALUE);
         ItemStack cushion = ItemChair
             .setData(new ItemStack(CHAIR), new ItemChair.Data(ItemChair.DEFAULT_MODEL_ID, 0.0F, true, false));
-        IRecipe chairRecipe = new ShapedOreRecipe(cushion, "WWW", "IPI", 'W', wool, 'I', "ingotIron", 'P', "plankWood");
-        GameRegistry.addRecipe(chairRecipe);
-        FMLCommonHandler.instance()
-            .bus()
-            .register(new ChairCraftingAchievement(chairRecipe));
+        registerAchievementRecipe(
+            new ShapedOreRecipe(cushion, "WWW", "IPI", 'W', wool, 'I', "ingotIron", 'P', "plankWood"),
+            MaidAchievements.CRAFT_CHAIR);
         GameRegistry.addRecipe(
             new ShapedOreRecipe(
                 new ItemStack(CHAIR_SHOW),
@@ -349,28 +349,38 @@ public final class ModItems {
             .addRecipe(new ShapelessOreRecipe(new ItemStack(MEMORIZABLE_GENSOKYO), "dyeWhite", "dyeRed", Items.book));
     }
 
-    // PORT: upstream BaseAdvancement.generateChair — Forge posts the crafting event without a recipe ID.
-    public static final class ChairCraftingAchievement {
+    private static void registerAchievementRecipe(IRecipe recipe, MaidAchievements achievement) {
+        GameRegistry.addRecipe(recipe);
+        FMLCommonHandler.instance()
+            .bus()
+            .register(new RecipeCraftingAchievement(recipe, achievement));
+    }
 
-        private final IRecipe chairRecipe;
+    // PORT: upstream BaseAdvancement uses recipe IDs; Forge posts the crafting event without one.
+    public static final class RecipeCraftingAchievement {
 
-        private ChairCraftingAchievement(IRecipe chairRecipe) {
-            this.chairRecipe = chairRecipe;
+        private final IRecipe recipe;
+        private final MaidAchievements achievement;
+
+        private RecipeCraftingAchievement(IRecipe recipe, MaidAchievements achievement) {
+            this.recipe = recipe;
+            this.achievement = achievement;
         }
 
         @SubscribeEvent
         public void onCraft(ItemCraftedEvent event) {
             if (event.player.worldObj.isRemote || event.crafting == null
-                || event.crafting.getItem() != CHAIR
+                || event.crafting.getItem() != recipe.getRecipeOutput()
+                    .getItem()
                 || !(event.craftMatrix instanceof InventoryCrafting matrix)) {
                 return;
             }
             // The result slot fires this event before consuming the inputs. Use the same recipe order as the workbench.
-            for (IRecipe recipe : CraftingManager.getInstance()
+            for (IRecipe candidate : CraftingManager.getInstance()
                 .getRecipeList()) {
-                if (recipe.matches(matrix, event.player.worldObj)) {
-                    if (recipe == chairRecipe) {
-                        MaidAchievements.CRAFT_CHAIR.award(event.player);
+                if (candidate.matches(matrix, event.player.worldObj)) {
+                    if (candidate == recipe) {
+                        achievement.award(event.player);
                     }
                     return;
                 }

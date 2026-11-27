@@ -18,6 +18,7 @@ import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 // PORT: upstream MaidBaseAdvancement, FavorabilityAdvancement and ChallengeAdvancement — Forge 1.7.10 achievements.
 public enum MaidAchievements {
 
+    CRAFT_GOHEI(0, -2, () -> new ItemStack(ModItems.HAKUREI_GOHEI), 50),
     FAVORABILITY_INCREASED(0, 2, () -> new ItemStack(ModItems.FAVORABILITY_TOOL_ADD)),
     FAVORABILITY_INCREASED_MAX(2, 2, () -> new ItemStack(ModItems.FAVORABILITY_TOOL_FULL)),
     LIGHTNING_BOLT(0, 4, () -> altarRecipeIcon("spawn_lightning_bolt")),
