@@ -1333,3 +1333,11 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
 - 设置 `TLM_CLOTH_KEY_SMOKE_ONLY=1`，使用 `_work/brain-smoke/init.gradle` 启动精简客户端。
   `_work/brain-smoke/run-cloth-modifier-key.log` 含 `MAID_CLOTH_MODIFIER_KEY_PASS`。
   JDK 25 完整构建通过。
+
+## 106. Cloth Config 嵌套对象列表
+
+- 精简客户端操作包含名称和启用开关的对象列表，验证新增、重置、子字段错误阻止保存、
+  编辑、重排、删除和保存回调收到正确的对象顺序。同场景复测字符串列表新增和组合键。
+- 设置 `TLM_CLOTH_LIST_SMOKE_ONLY=1`，使用 `_work/brain-smoke/init.gradle`。
+  日志 `_work/brain-smoke/run-cloth-nested-list.log` 包含 `MAID_CLOTH_NESTED_LIST_PASS`
+  和 `MAID_CLOTH_MODIFIER_KEY_PASS`。完整构建通过。

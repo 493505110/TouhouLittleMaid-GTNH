@@ -45,8 +45,10 @@ import com.github.tartaricacid.touhoulittlemaid.clothconfig2.api.ConfigBuilder;
 import com.github.tartaricacid.touhoulittlemaid.clothconfig2.api.ConfigCategory;
 import com.github.tartaricacid.touhoulittlemaid.clothconfig2.api.Modifier;
 import com.github.tartaricacid.touhoulittlemaid.clothconfig2.api.ModifierKeyCode;
+import com.github.tartaricacid.touhoulittlemaid.clothconfig2.gui.entries.AbstractListEntry;
 import com.github.tartaricacid.touhoulittlemaid.clothconfig2.gui.entries.ListEntry;
-import com.github.tartaricacid.touhoulittlemaid.clothconfig2.gui.entries.SubCategoryListEntry;
+import com.github.tartaricacid.touhoulittlemaid.clothconfig2.gui.entries.MultiElementListEntry;
+import com.github.tartaricacid.touhoulittlemaid.clothconfig2.gui.entries.NestedListListEntry;
 import com.github.tartaricacid.touhoulittlemaid.clothconfig2.gui.entries.TextDescriptionEntry;
 import com.github.tartaricacid.touhoulittlemaid.clothconfig2.gui.entries.ValueEntry;
 import com.github.tartaricacid.touhoulittlemaid.clothconfig2.gui.widget.ConfigSlider;
@@ -107,8 +109,7 @@ public class ClothConfigScreen extends GuiScreen {
     private GuiButton done;
     private GuiTextField search;
     private String query = "";
-    private ListEntry<?> selectedList;
-    private ValueEntry<?> selectedCell;
+    private ListCell selectedCell;
     private List<String> errors = List.of();
     private ValueEntry<?> capturingKey;
     private ModifierKeyCode pendingModifier;
@@ -226,7 +227,6 @@ public class ClothConfigScreen extends GuiScreen {
     private void selectCategory(int target) {
         category = target;
         selectedCell = null;
-        selectedList = null;
         query = "";
         search.setText(query);
         search.setFocused(false);
@@ -274,44 +274,63 @@ public class ClothConfigScreen extends GuiScreen {
                 collect(entry, 0, filter);
             }
         }
+        if (selectedCell != null && rows.stream()
+            .noneMatch(row -> selectedCell.equals(row.cell()))) {
+            selectedCell = null;
+        }
         scrollTarget = clamp(scrollTarget, maxScroll());
         scroll = Math.min(scroll, maxScroll());
         refreshFooter();
     }
 
     private void collect(AbstractConfigListEntry<?> entry, int depth, String filter) {
+        collect(entry, depth, filter, null, editable);
+    }
+
+    private void collect(AbstractConfigListEntry<?> entry, int depth, String filter, ListCell cell,
+        boolean parentEditable) {
         boolean matches = matchesName(entry, filter);
-        if (entry instanceof SubCategoryListEntry group) {
-            boolean show = matches || group.getValue()
-                .stream()
-                .anyMatch(child -> matchesTree(child, filter));
-            if (show) {
+        boolean rowEditable = parentEditable && entry.isEditable();
+        if (entry instanceof MultiElementListEntry<?>group) {
+            if (matches || matchesTree(entry, filter)) {
                 boolean expanded = group.isExpanded() || !matches;
-                if (globalized) {
+                if (globalized && cell == null) {
                     references.add(new Reference(group.getFieldName(), contentBottom, depth + 1));
                 }
-                addRow(entry, depth, null, expanded);
+                addRow(entry, depth, cell, expanded, rowEditable);
                 if (expanded) {
-                    for (AbstractConfigListEntry<?> child : group.getValue()) {
-                        collect(child, depth + 1, matches ? "" : filter);
+                    for (AbstractConfigListEntry<?> child : group.getEntries()) {
+                        collect(child, depth + 1, matches ? "" : filter, cell, rowEditable);
+                    }
+                }
+            }
+        } else if (entry instanceof AbstractListEntry<?, ?>list) {
+            if (matches || matchesTree(entry, filter)) {
+                boolean expanded = list.isExpanded() || !matches;
+                addRow(entry, depth, cell, expanded, rowEditable);
+                if (expanded) {
+                    for (AbstractConfigListEntry<?> child : list.getElements()) {
+                        collect(child, depth + 1, matches ? "" : filter, new ListCell(list, child), rowEditable);
                     }
                 }
             }
         } else if (matches) {
-            boolean expanded = entry instanceof ListEntry<?>list && list.isExpanded();
-            addRow(entry, depth, null, expanded);
-            if (expanded && entry instanceof ListEntry<?>list) {
-                for (ValueEntry<?> cell : list.getElements()) {
-                    addRow(cell, depth + 1, list, false);
-                }
-            }
+            addRow(entry, depth, cell, false, rowEditable);
         }
     }
 
     private boolean matchesTree(AbstractConfigListEntry<?> entry, String filter) {
-        return matchesName(entry, filter) || (entry instanceof SubCategoryListEntry group && group.getValue()
+        if (matchesName(entry, filter)) {
+            return true;
+        }
+        if (entry instanceof MultiElementListEntry<?>group) {
+            return group.getEntries()
+                .stream()
+                .anyMatch(child -> matchesTree(child, filter));
+        }
+        return entry instanceof NestedListListEntry<?>list && list.getElements()
             .stream()
-            .anyMatch(child -> matchesTree(child, filter)));
+            .anyMatch(child -> matchesTree(child, filter));
     }
 
     private boolean matchesName(AbstractConfigListEntry<?> entry, String filter) {
@@ -329,37 +348,35 @@ public class ClothConfigScreen extends GuiScreen {
         return true;
     }
 
-    private void addRow(AbstractConfigListEntry<?> entry, int depth, ListEntry<?> owner, boolean expanded) {
+    private void addRow(AbstractConfigListEntry<?> entry, int depth, ListCell cell, boolean expanded,
+        boolean rowEditable) {
         int y = contentBottom;
         int x = Math.min(left + (right - left) / 4, left + 14 * depth);
         int labelRight = right;
         List<GuiButton> controls = new ArrayList<>();
         GuiTextField field = null;
-        if (owner != null && entry instanceof ValueEntry<?>cell) {
-            field = createTextField(cell, x, y + 1, right - x - 12, 13);
-            field.setEnabled(canEdit(owner));
+        boolean compact = cell != null && cell.owner() instanceof ListEntry<?>;
+        if (compact && entry instanceof ValueEntry<?>value) {
+            field = createTextField(value, x, y + 1, right - x - 12, 13, rowEditable);
             field.setEnableBackgroundDrawing(false);
         } else if (entry instanceof ValueEntry<?>value) {
             int resetWidth = resetButton(
                 controls,
                 y,
                 value.getResetButtonKey(),
-                () -> canEdit(value) && value.canReset(),
+                () -> rowEditable && value.canReset(),
                 value::reset);
             int controlX = Math.max(x + 20, right - 150);
             int controlWidth = right - resetWidth - 2 - controlX;
             labelRight = controlX - 5;
-            field = createValueControl(controls, value, controlX, y, controlWidth);
-        } else if (entry instanceof ListEntry<?>list) {
+            field = createValueControl(controls, value, controlX, y, controlWidth, rowEditable);
+        } else if (entry instanceof AbstractListEntry<?, ?>list) {
             int resetWidth = resetButton(
                 controls,
                 y,
                 list.getResetButtonKey(),
-                () -> canEdit(list) && list.canReset(),
-                () -> {
-                    list.reset();
-                    clearListSelection(list);
-                });
+                () -> rowEditable && list.canReset(),
+                list::reset);
             labelRight = right - resetWidth - 4;
             controls.add(
                 new AtlasButton(
@@ -374,17 +391,16 @@ public class ClothConfigScreen extends GuiScreen {
                 if (!list.isExpanded()) {
                     list.toggleExpanded();
                 }
-                selectedList = list;
-                selectedCell = list.insertElement();
+                selectedCell = new ListCell(list, list.insertElement());
                 rebuildRows();
-            }).activeWhen(() -> canEdit(list)));
+            }).activeWhen(() -> rowEditable));
             controls.add(new AtlasButton(x + 11, y + 5, 9, 9, 51, state -> state * 9, () -> {
-                list.removeElement(selectedCell);
-                clearListSelection(list);
+                list.removeElement(selectedCell.entry());
+                selectedCell = null;
                 rebuildRows();
-            }).activeWhen(() -> canEdit(list) && expanded && selectedList == list && selectedCell != null));
+            }).activeWhen(() -> rowEditable && expanded && selectedCell != null && selectedCell.owner() == list));
             x += 24;
-        } else if (entry instanceof SubCategoryListEntry group) {
+        } else if (entry instanceof MultiElementListEntry<?>group) {
             controls.add(
                 new AtlasButton(
                     x - 15,
@@ -395,8 +411,8 @@ public class ClothConfigScreen extends GuiScreen {
                     state -> (state == 2 ? 18 : 0) + (expanded ? 9 : 0),
                     () -> toggleGroup(group)));
         }
-        int rowHeight = owner == null ? ROW_HEIGHT : CELL_HEIGHT;
-        rows.add(new EntryRow(entry, owner, y, rowHeight, x, labelRight, controls, field));
+        int rowHeight = compact ? CELL_HEIGHT : ROW_HEIGHT;
+        rows.add(new EntryRow(entry, cell, rowEditable, compact, y, rowHeight, x, labelRight, controls, field));
         contentBottom += rowHeight;
     }
 
@@ -411,12 +427,13 @@ public class ClothConfigScreen extends GuiScreen {
         return size;
     }
 
-    private GuiTextField createValueControl(List<GuiButton> controls, ValueEntry<?> value, int x, int y, int size) {
+    private GuiTextField createValueControl(List<GuiButton> controls, ValueEntry<?> value, int x, int y, int size,
+        boolean rowEditable) {
         switch (value.getControl()) {
             case TEXT -> {
                 int fieldWidth = value.getChoices()
                     .isEmpty() ? size : size - 12;
-                GuiTextField field = createTextField(value, x + 2, y + 1, fieldWidth - 4, 18);
+                GuiTextField field = createTextField(value, x + 2, y + 1, fieldWidth - 4, 18, rowEditable);
                 if (!value.getChoices()
                     .isEmpty()) {
                     controls.add(
@@ -427,17 +444,17 @@ public class ClothConfigScreen extends GuiScreen {
                             9,
                             33,
                             state -> (state == 2 ? 18 : 0) + (dropdown != null && dropdown.isFor(value) ? 9 : 0),
-                            () -> toggleDropdown(value, field)).activeWhen(() -> canEdit(value)));
+                            () -> toggleDropdown(value, field)).activeWhen(() -> rowEditable));
                 }
                 return field;
             }
             case CHOICE -> controls.add(new ActionButton(x, y, size, 20, fit(value.getText(), size - 6), () -> {
                 value.step(isShiftKeyDown() ? -1 : 1);
                 rebuildRows();
-            }).activeWhen(() -> canEdit(value)));
+            }).activeWhen(() -> rowEditable));
             case SLIDER -> {
                 ConfigSlider slider = new ConfigSlider(x, y, size, value, this::refreshFooter);
-                slider.enabled = canEdit(value);
+                slider.enabled = rowEditable;
                 controls.add(slider);
             }
             case KEY, MODIFIER_KEY -> controls.add(
@@ -447,16 +464,12 @@ public class ClothConfigScreen extends GuiScreen {
                     size,
                     20,
                     fit(capturingKey == value ? tr("text.cloth-config.key.press") : value.getText(), size - 6),
-                    () -> captureKey(value)).activeWhen(() -> canEdit(value)));
+                    () -> captureKey(value)).activeWhen(() -> rowEditable));
         }
         return null;
     }
 
-    private boolean canEdit(AbstractConfigListEntry<?> entry) {
-        return editable && entry.isEditable();
-    }
-
-    private GuiTextField createTextField(ValueEntry<?> value, int x, int y, int size, int height) {
+    private GuiTextField createTextField(ValueEntry<?> value, int x, int y, int size, int height, boolean rowEditable) {
         GuiTextField field = new GuiTextField(fontRendererObj, x, y, Math.max(1, size), height);
         field.setMaxStringLength(
             Math.max(
@@ -464,7 +477,7 @@ public class ClothConfigScreen extends GuiScreen {
                 value.getText()
                     .length()));
         field.setText(value.getText());
-        field.setEnabled(canEdit(value));
+        field.setEnabled(rowEditable);
         return field;
     }
 
@@ -474,22 +487,14 @@ public class ClothConfigScreen extends GuiScreen {
         rebuildRows();
     }
 
-    private void toggleList(ListEntry<?> list) {
+    private void toggleList(AbstractListEntry<?, ?> list) {
         list.toggleExpanded();
-        clearListSelection(list);
         rebuildRows();
     }
 
-    private void toggleGroup(SubCategoryListEntry group) {
+    private void toggleGroup(MultiElementListEntry<?> group) {
         group.toggleExpanded();
         rebuildRows();
-    }
-
-    private void clearListSelection(ListEntry<?> list) {
-        if (selectedList == list) {
-            selectedList = null;
-            selectedCell = null;
-        }
     }
 
     @Override
@@ -602,14 +607,16 @@ public class ClothConfigScreen extends GuiScreen {
             row.field()
                 .drawTextBox();
         }
-        if (row.owner() != null) {
-            if (selectedCell == entry && row.field() != null && canEdit(row.owner())) {
+        boolean selected = row.cell() != null && row.cell()
+            .equals(selectedCell) && row.editable();
+        if (row.compact()) {
+            if (selected && row.field() != null) {
                 drawRect(row.x(), row.y() + 13, row.x() + row.field().width, row.y() + 14, color | 0xFF000000);
             }
         } else {
             boolean labelHovered = hovered && mouseX >= row.x()
                 && mouseX < row.labelRight()
-                && (entry instanceof ListEntry<?> || entry instanceof SubCategoryListEntry);
+                && (entry instanceof AbstractListEntry<?, ?> || entry instanceof MultiElementListEntry<?>);
             String label = entry.getFieldName()
                 .getFormattedText();
             drawString(
@@ -617,7 +624,8 @@ public class ClothConfigScreen extends GuiScreen {
                 fit(label, row.labelRight() - row.x()),
                 row.x(),
                 row.y() + 6,
-                labelHovered ? 0xE6FE16 : color);
+                labelHovered || (selected && row.cell()
+                    .entry() == entry) ? 0xE6FE16 : color);
         }
         for (GuiButton control : row.controls()) {
             control.drawButton(mc, mouseX, mouseY);
@@ -625,7 +633,7 @@ public class ClothConfigScreen extends GuiScreen {
     }
 
     private List<String> rowTooltip(EntryRow row, int x, int y) {
-        if (row.entry() instanceof ListEntry<?>) {
+        if (row.entry() instanceof AbstractListEntry<?, ?>) {
             for (GuiButton control : row.controls()) {
                 if (within(control, x, y) && control instanceof AtlasButton icon) {
                     if (icon.u == 42) {
@@ -639,10 +647,13 @@ public class ClothConfigScreen extends GuiScreen {
         }
         AbstractConfigListEntry<?> entry = row.entry();
         List<String> tooltip = new ArrayList<>();
+        if (entry instanceof NestedListListEntry<?> && row.editable()) {
+            tooltip.add(tr("text.cloth-config.list.reorder"));
+        }
         entry.getError()
             .ifPresent(error -> tooltip.add(error.getFormattedText()));
         tooltip.addAll(tooltipLines(entry.getTooltip()));
-        if (row.owner() == null && fontRendererObj.getStringWidth(
+        if (!row.compact() && fontRendererObj.getStringWidth(
             entry.getFieldName()
                 .getFormattedText())
             > row.labelRight() - row.x()) {
@@ -834,7 +845,7 @@ public class ClothConfigScreen extends GuiScreen {
         }
         search.mouseClicked(x, localY, button);
         for (EntryRow row : rows) {
-            if (row.field() != null && canEdit(row.owner() == null ? row.entry() : row.owner())) {
+            if (row.field() != null && row.editable()) {
                 row.field()
                     .mouseClicked(x, localY, button);
             }
@@ -954,13 +965,13 @@ public class ClothConfigScreen extends GuiScreen {
                     return;
                 }
             }
-            if (row.owner() != null && canEdit(row.owner()) && x >= row.x() && x < right) {
-                selectedList = row.owner();
-                selectedCell = (ValueEntry<?>) row.entry();
-            } else if (x >= row.x() - 15 && x < row.labelRight() && y < row.y() + 20) {
-                if (row.entry() instanceof ListEntry<?>list) {
+            if (row.cell() != null && row.editable() && x >= row.x() && x < right) {
+                selectedCell = row.cell();
+            }
+            if (x >= row.x() - 15 && x < row.labelRight() && y < row.y() + 20) {
+                if (row.entry() instanceof AbstractListEntry<?, ?>list) {
                     toggleList(list);
-                } else if (row.entry() instanceof SubCategoryListEntry group) {
+                } else if (row.entry() instanceof MultiElementListEntry<?>group) {
                     toggleGroup(group);
                 }
             }
@@ -1038,6 +1049,17 @@ public class ClothConfigScreen extends GuiScreen {
         }
         if (code == Keyboard.KEY_ESCAPE) {
             cancel();
+            return;
+        }
+        if ((code == Keyboard.KEY_UP || code == Keyboard.KEY_DOWN) && Modifier.current()
+            .hasAlt()
+            && selectedCell != null
+            && selectedCell.owner() instanceof NestedListListEntry<?>list
+            && rows.stream()
+                .anyMatch(row -> row.editable() && selectedCell.equals(row.cell()))) {
+            if (list.moveElement(selectedCell.entry(), code == Keyboard.KEY_UP ? -1 : 1)) {
+                rebuildRows();
+            }
             return;
         }
         if (search.textboxKeyTyped(character, code)) {
@@ -1173,8 +1195,10 @@ public class ClothConfigScreen extends GuiScreen {
 
     private record Reference(IChatComponent name, int y, int depth) {}
 
-    private record EntryRow(AbstractConfigListEntry<?> entry, ListEntry<?> owner, int y, int height, int x,
-        int labelRight, List<GuiButton> controls, GuiTextField field) {}
+    private record ListCell(AbstractListEntry<?, ?> owner, AbstractConfigListEntry<?> entry) {}
+
+    private record EntryRow(AbstractConfigListEntry<?> entry, ListCell cell, boolean editable, boolean compact, int y,
+        int height, int x, int labelRight, List<GuiButton> controls, GuiTextField field) {}
 
     private class ActionButton extends GuiButton {
 

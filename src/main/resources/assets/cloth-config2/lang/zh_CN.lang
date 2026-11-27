@@ -16,6 +16,7 @@ text.cloth-config.key.none=未绑定
 modifier.cloth-config.alt=Alt + %s
 modifier.cloth-config.ctrl=Ctrl + %s
 modifier.cloth-config.shift=Shift + %s
+text.cloth-config.list.reorder=选中条目后按 Alt + 上或下方向键调整顺序
 text.cloth-config.error.invalid_value=无效值
 text.cloth-config.error.minimum=最小值：%s
 text.cloth-config.error.maximum=最大值：%s

@@ -18,67 +18,22 @@
 package com.github.tartaricacid.touhoulittlemaid.clothconfig2.gui.entries;
 
 import java.util.List;
-import java.util.Optional;
+import java.util.function.Function;
 
 import net.minecraft.util.IChatComponent;
 
 import com.github.tartaricacid.touhoulittlemaid.clothconfig2.api.AbstractConfigListEntry;
 
-public final class SubCategoryListEntry extends AbstractConfigListEntry<List<AbstractConfigListEntry<?>>> {
-
-    private final List<AbstractConfigListEntry<?>> entries;
-    private final List<IChatComponent> tooltip;
-    private boolean expanded;
+public final class SubCategoryListEntry extends MultiElementListEntry<List<AbstractConfigListEntry<?>>> {
 
     public SubCategoryListEntry(IChatComponent name, List<AbstractConfigListEntry<?>> entries,
         List<IChatComponent> tooltip, boolean expanded) {
-        super(name);
-        this.entries = List.copyOf(entries);
-        this.tooltip = List.copyOf(tooltip);
-        this.expanded = expanded;
-    }
-
-    public boolean isExpanded() {
-        return expanded;
-    }
-
-    public void toggleExpanded() {
-        expanded = !expanded;
+        super(name, entries, Function.identity(), expanded);
+        setTooltip(tooltip);
     }
 
     @Override
     public List<AbstractConfigListEntry<?>> getValue() {
-        return entries;
-    }
-
-    @Override
-    public boolean isEdited() {
-        return entries.stream()
-            .anyMatch(AbstractConfigListEntry::isEdited);
-    }
-
-    @Override
-    public Optional<IChatComponent> getError() {
-        return entries.stream()
-            .flatMap(
-                entry -> entry.getError()
-                    .stream())
-            .findFirst();
-    }
-
-    @Override
-    protected List<IChatComponent> getDefaultTooltip() {
-        return tooltip;
-    }
-
-    @Override
-    public boolean requiresRestart() {
-        return entries.stream()
-            .anyMatch(AbstractConfigListEntry::requiresRestart);
-    }
-
-    @Override
-    public void save() {
-        entries.forEach(AbstractConfigListEntry::save);
+        return getEntries();
     }
 }

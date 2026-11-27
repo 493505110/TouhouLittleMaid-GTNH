@@ -16,6 +16,7 @@ text.cloth-config.key.none=Unbound
 modifier.cloth-config.alt=Alt + %s
 modifier.cloth-config.ctrl=Ctrl + %s
 modifier.cloth-config.shift=Shift + %s
+text.cloth-config.list.reorder=Select an item and press Alt + Up or Down to move it
 text.cloth-config.error.invalid_value=Invalid value
 text.cloth-config.error.minimum=Minimum value: %s
 text.cloth-config.error.maximum=Maximum value: %s

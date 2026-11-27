@@ -902,7 +902,9 @@
 - [x] P4 Cloth Config v11 组合按键字段 `startModifierKeyCodeField`。支持 Alt、Ctrl、Shift
       配合键盘或鼠标按键，录入后按完整修饰键状态匹配。使用不可变值、1.7.10 键号和
       负数鼠标键号。原版 `KeyBinding` 仍只存单键，组合键由扩展通过保存回调管理。
-- [ ] Cloth Config v11 的嵌套对象列表编辑待移植。
+- [x] P4 Cloth Config v11 的嵌套对象列表。扩展可用 `NestedListListEntry` 和
+      `MultiElementListEntry` 为对象提供多个子控件，并从草稿组装类型化结果交给列表保存回调。
+      1.7.10 界面复用展开、增删、重置与校验，选中条目后按 Alt + 上下方向键调整顺序。
 - [x] P5 模型浏览器可异步浏览上游 HTTPS 目录并下载女仆模型 ZIP。采用上游大小和 CRC32 校验，
       由现有 ZIP 模型加载器在客户端注册，无需重启。流程仅发送普通 HTTPS 请求，省去旧目录的
       HTTP 备用线路及玩家身份请求头。精简客户端从线上下载 `inu_sakuya-1.0.0.zip` 并显示新增模型。
