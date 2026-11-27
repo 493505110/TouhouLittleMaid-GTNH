@@ -5,6 +5,7 @@ import java.util.Map;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.WorldClient;
+import net.minecraft.client.renderer.entity.RenderItem;
 import net.minecraft.item.ItemStack;
 import net.minecraftforge.client.IItemRenderer;
 import net.minecraftforge.event.world.WorldEvent;
@@ -20,7 +21,7 @@ import com.github.tartaricacid.touhoulittlemaid.item.ItemChair;
 
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 
-// PORT: upstream client/renderer/tileentity/TileEntityItemStackChairRenderer — Forge inventory rendering.
+// PORT: upstream client/renderer/tileentity/TileEntityItemStackChairRenderer — Forge item rendering.
 public class ChairItemRenderer implements IItemRenderer {
 
     private final RenderEntityChair renderer;
@@ -42,7 +43,7 @@ public class ChairItemRenderer implements IItemRenderer {
 
     @Override
     public boolean handleRenderType(ItemStack item, ItemRenderType type) {
-        return type == ItemRenderType.INVENTORY && ChairModelLoader.getModel(
+        return (type == ItemRenderType.INVENTORY || type == ItemRenderType.ENTITY) && ChairModelLoader.getModel(
             ItemChair.getData(item)
                 .getModelId())
             != null;
@@ -50,7 +51,8 @@ public class ChairItemRenderer implements IItemRenderer {
 
     @Override
     public boolean shouldUseRenderHelper(ItemRenderType type, ItemStack item, ItemRendererHelper helper) {
-        return false;
+        return type == ItemRenderType.ENTITY && !RenderItem.renderInFrame
+            && (helper == ItemRendererHelper.ENTITY_ROTATION || helper == ItemRendererHelper.ENTITY_BOBBING);
     }
 
     @Override
@@ -61,9 +63,6 @@ public class ChairItemRenderer implements IItemRenderer {
         ChairModelLoader.Info info = ChairModelLoader.getInfo(modelId);
         Minecraft client = Minecraft.getMinecraft();
         WorldClient world = client.theWorld;
-        // Apply upstream's 0.5 GUI scale to 14 pixels, leaving room for slot borders.
-        float scale = 7.0F * info.getRenderItemScale();
-
         GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_TEXTURE_BIT);
         GL11.glPushMatrix();
         try {
@@ -73,10 +72,26 @@ public class ChairItemRenderer implements IItemRenderer {
             GL11.glAlphaFunc(GL11.GL_GREATER, 0.1F);
             GL11.glDisable(GL11.GL_LIGHTING);
             GL11.glDisable(GL11.GL_CULL_FACE);
-            GL11.glTranslatef(8.0F, 12.0F, 0.0F);
-            GL11.glScalef(scale, -scale, scale);
-            GL11.glRotatef(22.5F, 1.0F, 0.0F, 0.0F);
-            GL11.glRotatef(22.5F, 0.0F, 1.0F, 0.0F);
+            float scale = info.getRenderItemScale();
+            if (type == ItemRenderType.INVENTORY) {
+                // Apply upstream's 0.5 GUI scale to 14 pixels, leaving room for slot borders.
+                scale *= 7.0F;
+                GL11.glTranslatef(8.0F, 12.0F, 0.0F);
+                GL11.glScalef(scale, -scale, scale);
+                GL11.glRotatef(22.5F, 1.0F, 0.0F, 0.0F);
+                GL11.glRotatef(22.5F, 0.0F, 1.0F, 0.0F);
+            } else {
+                // Forge has already applied a 0.5 scale for the EntityItem, including inside a frame.
+                if (RenderItem.renderInFrame) {
+                    GL11.glTranslatef(0.0F, 0.125F, 0.375F);
+                    GL11.glRotatef(180.0F, 0.0F, 1.0F, 0.0F);
+                    scale *= 0.8F;
+                } else {
+                    GL11.glTranslatef(0.0F, 0.125F, 0.0F);
+                    scale *= 0.75F;
+                }
+                GL11.glScalef(scale, scale, scale);
+            }
             if (world != null) {
                 EntityChair preview = getPreview(world, info.getModelId());
                 preview.ticksExisted = (int) (world.getTotalWorldTime() - this.previewStartTick);
