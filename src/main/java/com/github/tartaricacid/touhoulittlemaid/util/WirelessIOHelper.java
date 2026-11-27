@@ -24,7 +24,6 @@ import com.github.tartaricacid.touhoulittlemaid.item.ItemWirelessIO;
 public final class WirelessIOHelper {
 
     private static final int INTERVAL = 100;
-    private static final double MAX_DISTANCE = 32.0D;
 
     private WirelessIOHelper() {}
 
@@ -56,7 +55,8 @@ public final class WirelessIOHelper {
                     .getInteger("BindingDimension") != maid.dimension)) {
             return;
         }
-        if (maid.getDistanceSq(pos[0] + 0.5D, pos[1] + 0.5D, pos[2] + 0.5D) > MAX_DISTANCE * MAX_DISTANCE) {
+        double radius = maid.hasHome() ? maid.func_110174_bM() : GeneralConfig.maidNonHomeRange;
+        if (maid.getDistanceSq(pos[0], pos[1], pos[2]) > radius * radius) {
             return;
         }
         TileEntity tile = maid.worldObj.getTileEntity(pos[0], pos[1], pos[2]);

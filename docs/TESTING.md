@@ -1379,3 +1379,10 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
   服务端数据和同步后的客户端物品一致，超出 38 格的位掩码不生效。JDK 25 完整构建通过。
   `_work/wireless-gui-smoke/run-hands.log` 含 `MAID_WIRELESS_HAND_TRANSFER_PASS` 和 `MAID_WIRELESS_SLOT_CONFIG_PASS`。
 - 完整 Brain 回归通过，见 `_work/brain-smoke/run-wireless-hands.log`。
+
+## 111. 隙间活动半径
+
+- 精简集成服用同一个绑定箱子验证跟随模式读取配置，半径边界可传输，刚超过边界时保留物品。
+  切到家园后分别验证工作、休息和睡觉半径，以及从女仆当前位置量距。关闭家园后恢复跟随半径。
+- JDK 25 完整构建与定向冒烟通过。`_work/wireless-gui-smoke/run-range.log` 含
+  `MAID_WIRELESS_ACTIVITY_RANGE_PASS`，同次运行复测双手传输和槽位配置。
