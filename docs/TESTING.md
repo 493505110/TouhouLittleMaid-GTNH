@@ -1486,3 +1486,13 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
 - JDK 25 完整 `build` 通过。使用 `_work/servant-bell-smoke/init.gradle` 和 `_work/fox-scroll-smoke/init.gradle`
   分别运行 `runClient --offline --no-problems-report --no-configuration-cache`，
   日志 `run-marker.log` 和 `run-shared-marker.log` 分别含 `MAID_SERVANT_BELL_MARKER_PASS` 和 `MAID_FOX_SCROLL_PASS`。
+
+## 123. 相机拍照成就、冷却与粒子
+
+- JDK 25 精简集成服在生存模式验证相机直接交互与射线拍照。睡眠女仆和其他玩家的女仆不会被拍照。
+  Forge 取消掉落时女仆保持原有状态，耐久和成就不变。立即重试成功后只掉落一张照片，保留女仆数据，
+  关闭照片中的家园模式并消耗相机 1 点耐久。
+- 换另一台相机后第 19 tick 仍受冷却，第 20 tick 可用射线捕捉另一名女仆，成就仍只计一次。
+  客户端粒子列表确认收到拍照产生的爆炸粒子。
+- 完整 `build` 及 `gradlew.bat -I _work/camera-smoke/init.gradle runClient --offline --no-problems-report --no-configuration-cache`
+  均通过。`_work/camera-smoke/run.log` 含 `MAID_CAMERA_PASS`。

@@ -1,6 +1,8 @@
 package com.github.tartaricacid.touhoulittlemaid.item;
 
 import java.util.List;
+import java.util.Map;
+import java.util.WeakHashMap;
 
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.item.EntityItem;
@@ -12,24 +14,23 @@ import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.util.StatCollector;
 import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
+import net.minecraft.world.WorldServer;
 
-import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.init.InitSounds;
+import com.github.tartaricacid.touhoulittlemaid.init.MaidAchievements;
 
 /**
  * PORT: upstream {@code item/ItemCamera.java}. Right-clicking photographs a
  * nearby owned maid into an {@link ItemPhoto}. Upstream uses a ray trace
  * helper; 1.7.10 reimplements it with {@link AxisAlignedBB#calculateIntercept}.
- *
- * <p>
- * The 1.20 3D first-person camera model needs a custom item renderer; the
- * 1.7.10 port uses the flat {@code camera.png} icon for now.
- * </p>
  */
 public class ItemCamera extends AbstractStoreMaidItem {
 
     private static final double SEARCH_DISTANCE = 8.0D;
+    private static final int COOLDOWN_TICKS = 20;
+
+    private final Map<EntityPlayer, Long> readyAt = new WeakHashMap<>();
 
     public ItemCamera() {
         super("camera");
@@ -55,12 +56,14 @@ public class ItemCamera extends AbstractStoreMaidItem {
         return false;
     }
 
-    private static void takePhoto(ItemStack camera, World world, EntityPlayer player, EntityMaid maid) {
-        if (!world.isRemote && maid.isEntityAlive()
+    private void takePhoto(ItemStack camera, World world, EntityPlayer player, EntityMaid maid) {
+        if (world instanceof WorldServer server && camera.stackSize > 0
+            && world.getTotalWorldTime() >= readyAt.getOrDefault(player, 0L)
+            && maid.isEntityAlive()
             && maid.isOwnedBy(player)
             && player.getDistanceSqToEntity(maid) <= SEARCH_DISTANCE * SEARCH_DISTANCE
             && player.canEntityBeSeen(maid)
-            && !(maid.ridingEntity instanceof EntitySit seat && EntitySit.MAID_BED.equals(seat.getJoyType()))) {
+            && !maid.isSleeping()) {
             ItemStack photo = new ItemStack(ModItems.PHOTO);
             // Captured maids resume following after release instead of returning to their old home.
             var data = writeMaidData(maid);
@@ -71,6 +74,17 @@ public class ItemCamera extends AbstractStoreMaidItem {
             if (!world.spawnEntityInWorld(dropped)) {
                 return;
             }
+            readyAt.put(player, world.getTotalWorldTime() + COOLDOWN_TICKS);
+            server.func_147487_a(
+                "explode",
+                maid.posX,
+                maid.posY + maid.height * 0.5D,
+                maid.posZ,
+                20,
+                0.3D,
+                0.35D,
+                0.3D,
+                0.02D);
             if (maid.ridingEntity != null) {
                 maid.mountEntity(null);
             }
@@ -79,6 +93,7 @@ public class ItemCamera extends AbstractStoreMaidItem {
                 camera.damageItem(1, player);
             }
             world.playSoundEffect(player.posX, player.posY, player.posZ, InitSounds.CAMERA_USE, 1.0F, 1.0F);
+            MaidAchievements.PHOTO_MAID.award(player);
         }
     }
 
