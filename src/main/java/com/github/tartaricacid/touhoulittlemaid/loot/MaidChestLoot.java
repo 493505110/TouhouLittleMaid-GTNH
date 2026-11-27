@@ -32,7 +32,7 @@ import com.google.gson.JsonParser;
 import cpw.mods.fml.common.Loader;
 
 // PORT: upstream datagen/LootTableGenerator and loot/RandomBoardStateFunction.
-// Forge 1.7.10 adds entries to the shared chest pool instead of rolling a separate loot table.
+// Forge 1.7.10 uses weighted chest pools. Mark supported pools to append independent rolls.
 public final class MaidChestLoot {
 
     private MaidChestLoot() {}
@@ -41,10 +41,16 @@ public final class MaidChestLoot {
         addBackpacks(ChestGenHooks.MINESHAFT_CORRIDOR, 16.0D / 66);
         add(ChestGenHooks.DUNGEON_CHEST, 0.2D, ModItems.FURNACE_BACKPACK, ModItems.CRAFTING_TABLE_BACKPACK);
         add(ChestGenHooks.STRONGHOLD_CORRIDOR, 0.2D, ModItems.ENDER_CHEST_BACKPACK);
-        add(ChestGenHooks.STRONGHOLD_LIBRARY, 0.1D, Item.getItemFromBlock(ModBlocks.SHRINE));
         addRareBaubleLoot(ChestGenHooks.PYRAMID_DESERT_CHEST);
         addRareBaubleLoot(ChestGenHooks.PYRAMID_JUNGLE_CHEST);
-        registerBoardStates();
+        List<BoardLoot> boards = loadBoardLoot();
+        registerBonusPool(ChestGenHooks.STRONGHOLD_LIBRARY, (random, chest) -> {
+            List<Integer> emptySlots = findEmptySlots(chest);
+            addBoardLoot(random, chest, emptySlots, boards);
+            if (random.nextInt(10) == 0) {
+                putBonusLoot(random, chest, emptySlots, new ItemStack(ModBlocks.SHRINE));
+            }
+        });
     }
 
     // PORT: upstream GlobalLootModifier village_temple and village_cartographer.
@@ -52,27 +58,25 @@ public final class MaidChestLoot {
         if (!Loader.isModLoaded("VillageNames")) {
             return;
         }
-        addVillagePool("vn_temple", MaidChestLoot::addTempleLoot);
+        registerBonusPool("vn_temple", MaidChestLoot::addTempleLoot);
         List<BoardLoot> boards = loadBoardLoot();
         if (!boards.isEmpty()) {
-            addVillagePool("vn_cartographer", (random, chest) -> {
-                ItemStack stack = boards.get(random.nextInt(boards.size()))
-                    .createStack(random);
-                putBonusLoot(random, chest, findEmptySlots(chest), stack);
-            });
+            registerBonusPool(
+                "vn_cartographer",
+                (random, chest) -> addBoardLoot(random, chest, findEmptySlots(chest), boards));
         }
     }
 
-    private static void addVillagePool(String category, BiConsumer<Random, IInventory> bonus) {
+    private static void registerBonusPool(String category, BiConsumer<Random, IInventory> bonus) {
         ChestGenHooks chest = ChestGenHooks.getInfo(category);
         if (WeightedRandom.getTotalWeight(chest.getItems(new Random(0))) > 0) {
-            chest.addItem(new VillageLootMarker(bonus));
+            chest.addItem(new BonusLootMarker(bonus));
         }
     }
 
-    public static void addVillageLoot(Random random, IInventory chest, WeightedRandomChestContent[] contents) {
+    public static void addBonusLoot(Random random, IInventory chest, WeightedRandomChestContent[] contents) {
         for (WeightedRandomChestContent entry : contents) {
-            if (entry instanceof VillageLootMarker marker) {
+            if (entry instanceof BonusLootMarker marker) {
                 marker.bonus.accept(random, chest);
                 return;
             }
@@ -98,11 +102,11 @@ public final class MaidChestLoot {
     }
 
     // Retain the Forge category through getItems without affecting any of its weighted draws.
-    private static final class VillageLootMarker extends WeightedRandomChestContent {
+    private static final class BonusLootMarker extends WeightedRandomChestContent {
 
         private final BiConsumer<Random, IInventory> bonus;
 
-        private VillageLootMarker(BiConsumer<Random, IInventory> bonus) {
+        private BonusLootMarker(BiConsumer<Random, IInventory> bonus) {
             super(new ItemStack(ModItems.POWER_POINT), 1, 1, 0);
             this.bonus = bonus;
         }
@@ -221,17 +225,11 @@ public final class MaidChestLoot {
         return Math.max(1, (int) Math.round(totalWeight * expectedCount / Math.max(1, rolls - expectedCount)));
     }
 
-    private static void registerBoardStates() {
-        String category = ChestGenHooks.STRONGHOLD_LIBRARY;
-        int weight = Math.max(1, Math.round(poolWeight(category, 1) / 3F));
-        for (BoardLoot board : loadBoardLoot()) {
-            ChestGenHooks.addItem(category, new WeightedRandomChestContent(new ItemStack(board.item()), 1, 1, weight) {
-
-                @Override
-                protected ItemStack[] generateChestContent(Random random, IInventory chest) {
-                    return new ItemStack[] { board.createStack(random) };
-                }
-            });
+    private static void addBoardLoot(Random random, IInventory chest, List<Integer> emptySlots,
+        List<BoardLoot> boards) {
+        if (!boards.isEmpty() && !emptySlots.isEmpty()) {
+            BoardLoot board = boards.get(random.nextInt(boards.size()));
+            putBonusLoot(random, chest, emptySlots, board.createStack(random));
         }
     }
 

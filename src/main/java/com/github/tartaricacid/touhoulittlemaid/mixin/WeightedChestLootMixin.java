@@ -16,8 +16,8 @@ import com.github.tartaricacid.touhoulittlemaid.loot.MaidChestLoot;
 public abstract class WeightedChestLootMixin {
 
     @Inject(method = "generateChestContents", at = @At("RETURN"))
-    private static void touhou_little_maid$addVillageLoot(Random random, WeightedRandomChestContent[] contents,
+    private static void touhou_little_maid$addBonusLoot(Random random, WeightedRandomChestContent[] contents,
         IInventory chest, int rolls, CallbackInfo callback) {
-        MaidChestLoot.addVillageLoot(random, chest, contents);
+        MaidChestLoot.addBonusLoot(random, chest, contents);
     }
 }

@@ -1634,3 +1634,11 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
 - 用相同随机种子对比原始池。已有物品与槽位保持一致，其他宝箱无职业奖励。无 VillageNames 时不注入职业池。
 - JDK 25 完整 `build` 及两种精简实例的定向冒烟通过。
   `_work/maid-appearance-smoke/run-village-loot-true.log` 和 `run-village-loot-false.log` 均含 `TLM_VILLAGE_LOOT_PASS`。
+
+## 140. 要塞图书馆独立奖励
+
+- 精简集成服生成双层图书馆，核对上下层宝箱均恰好追加一个带数据的残局。
+- 使用相同随机种子对比共用池，原有战利品槽位保持一致。覆盖三种棋和神龛的全部十个抽签结果，
+  其中一个结果追加神龛，十个结果均保留残局。回归 VillageNames 制图师及神殿箱。
+- JDK 25 完整 `build` 与定向冒烟通过。`_work/maid-appearance-smoke/run-library-loot.log` 含
+  `TLM_LIBRARY_LOOT_PASS` 和 `TLM_VILLAGE_LOOT_PASS`。
