@@ -4,6 +4,7 @@ import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
+import net.minecraft.util.MathHelper;
 import net.minecraft.util.StatCollector;
 
 import com.github.tartaricacid.touhoulittlemaid.network.FoxScrollListMessage;
@@ -28,11 +29,11 @@ public class GuiFoxScroll extends GuiScreen {
         for (int i = 0; i < entries.tagCount(); i++) {
             NBTTagCompound entry = entries.getCompoundTagAt(i);
             String label = entry.getString("Name") + "  ["
-                + (int) entry.getDouble("X")
+                + MathHelper.floor_double(entry.getDouble("X"))
                 + ", "
-                + (int) entry.getDouble("Y")
+                + MathHelper.floor_double(entry.getDouble("Y"))
                 + ", "
-                + (int) entry.getDouble("Z")
+                + MathHelper.floor_double(entry.getDouble("Z"))
                 + "]  D:"
                 + entry.getInteger("Dimension");
             buttonList.add(new GuiButton(i, width / 2 - 155, height / 2 - 85 + i * 22, 310, 20, label));
@@ -66,6 +67,7 @@ public class GuiFoxScroll extends GuiScreen {
         if (button.id < entries.tagCount()) {
             selected = entries.getCompoundTagAt(button.id)
                 .getString("Id");
+            mc.displayGuiScreen(null);
         } else if (button.id == 20 || button.id == 21) {
             page += button.id == 20 ? -1 : 1;
         }

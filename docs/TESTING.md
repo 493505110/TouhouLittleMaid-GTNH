@@ -1466,3 +1466,13 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
   正确的坐标，跨维度提示包含维度 ID 和红狐卷轴指引。对应目标区块在查询前后均保持未加载。
 - 完整 `build` 及 `gradlew.bat -I _work/servant-bell-smoke/init.gradle runClient --offline --no-problems-report --no-configuration-cache`
   均通过。`_work/servant-bell-smoke/run-verified.log` 含 `MAID_SERVANT_BELL_PASS`。
+
+## 121. 红白狐卷轴目标追踪
+
+- JDK 25 精简集成服打开红、白狐卷轴并在客户端分页界面点选女仆、墓碑。分别核对成就图标、
+  初次使用授予成就、坐标向下取整、物品 NBT 往返和客户端热栏同步。选中后玩家原地不动，
+  同维度和跨维度的目标区块均保持未加载。
+- 在客户端世界渲染末尾读取帧缓冲像素，确认手持红狐卷轴可见同维度距离文字，切换到记录另一维度
+  的白狐卷轴后文字不再绘制。
+- 完整 `build` 及 `gradlew.bat -I _work/fox-scroll-smoke/init.gradle runClient --offline --no-problems-report --no-configuration-cache`
+  均通过。`_work/fox-scroll-smoke/run.log` 含 `MAID_FOX_SCROLL_PASS`。

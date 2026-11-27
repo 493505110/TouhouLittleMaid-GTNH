@@ -2,12 +2,13 @@ package com.github.tartaricacid.touhoulittlemaid.network;
 
 import java.util.UUID;
 
-import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.ChatComponentTranslation;
+import net.minecraft.util.MathHelper;
 
 import com.github.tartaricacid.touhoulittlemaid.item.ItemFoxScroll;
+import com.github.tartaricacid.touhoulittlemaid.item.ItemFoxScroll.TrackInfo;
 import com.github.tartaricacid.touhoulittlemaid.world.data.MaidWorldData;
 
 import cpw.mods.fml.common.network.ByteBufUtils;
@@ -69,20 +70,28 @@ public class FoxScrollMessage implements IMessage {
                 if (message.selected.length() != 36) {
                     return null;
                 }
+                UUID id;
                 try {
-                    Entity target = data.resolve(player, UUID.fromString(message.selected), !scroll.isRed());
-                    if (target == null) {
-                        player.addChatMessage(
-                            new ChatComponentTranslation("message.touhou_little_maid.fox_scroll.no_result"));
-                    } else if (target.worldObj != player.worldObj) {
-                        player.addChatMessage(
-                            new ChatComponentTranslation("message.touhou_little_maid.fox_scroll.not_same_dimension"));
-                    } else {
-                        player.setPositionAndUpdate(target.posX, target.posY, target.posZ);
-                    }
+                    id = UUID.fromString(message.selected);
                 } catch (IllegalArgumentException e) {
                     return null;
                 }
+                for (MaidWorldData.Entry target : data.list(player, !scroll.isRed())) {
+                    if (target.id()
+                        .equals(id)) {
+                        ItemFoxScroll.setTrackInfo(
+                            held,
+                            new TrackInfo(
+                                target.dimension(),
+                                MathHelper.floor_double(target.x()),
+                                MathHelper.floor_double(target.y()),
+                                MathHelper.floor_double(target.z())));
+                        player.inventory.markDirty();
+                        return null;
+                    }
+                }
+                player.addChatMessage(new ChatComponentTranslation("message.touhou_little_maid.fox_scroll.no_result"));
+                return null;
             }
             return new FoxScrollListMessage(player, !scroll.isRed(), message.page);
         }

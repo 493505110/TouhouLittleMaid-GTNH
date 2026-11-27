@@ -1,0 +1,60 @@
+package com.github.tartaricacid.touhoulittlemaid.client.event;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.FontRenderer;
+import net.minecraft.client.renderer.entity.RenderManager;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraftforge.client.event.RenderWorldLastEvent;
+
+import org.lwjgl.opengl.GL11;
+
+import com.github.tartaricacid.touhoulittlemaid.item.ItemFoxScroll;
+import com.github.tartaricacid.touhoulittlemaid.item.ItemFoxScroll.TrackInfo;
+
+import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+
+// PORT: upstream client/event/ScrollRenderEvent — camera-facing distance label in the 1.7.10 world render pass.
+public final class FoxScrollRenderEvent {
+
+    @SubscribeEvent
+    public void render(RenderWorldLastEvent event) {
+        Minecraft mc = Minecraft.getMinecraft();
+        EntityPlayer player = mc.thePlayer;
+        if (player == null) {
+            return;
+        }
+        TrackInfo target = ItemFoxScroll.getTrackInfo(player.getHeldItem());
+        if (target == null || target.dimension() != player.dimension) {
+            return;
+        }
+        double x = target.x() + 0.5D - RenderManager.renderPosX;
+        double y = target.y() + 0.5D - RenderManager.renderPosY;
+        double z = target.z() + 0.5D - RenderManager.renderPosZ;
+        double distance = Math.sqrt(x * x + y * y + z * z);
+        if (distance < 5.0D) {
+            return;
+        }
+        double viewDistance = Math.min(distance, mc.gameSettings.renderDistanceChunks * 16.0D);
+        double factor = viewDistance / distance;
+        float scale = 0.02F * ((float) viewDistance + 4.0F) / 3.0F;
+        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_DEPTH_BUFFER_BIT | GL11.GL_TEXTURE_BIT);
+        GL11.glPushMatrix();
+        try {
+            GL11.glDisable(GL11.GL_DEPTH_TEST);
+            GL11.glDisable(GL11.GL_LIGHTING);
+            GL11.glDisable(GL11.GL_FOG);
+            GL11.glDepthMask(false);
+            GL11.glTranslated(x * factor, y * factor, z * factor);
+            GL11.glRotatef(-RenderManager.instance.playerViewY, 0, 1, 0);
+            GL11.glRotatef(RenderManager.instance.playerViewX, 1, 0, 0);
+            GL11.glScalef(-scale, -scale, scale);
+            FontRenderer font = mc.fontRenderer;
+            String label = Math.round(distance) + " m";
+            font.drawStringWithShadow(label, -font.getStringWidth(label) / 2, -17, 0xFF8800);
+            font.drawStringWithShadow("▼", -font.getStringWidth("▼") / 2, -5, 0xFF0000);
+        } finally {
+            GL11.glPopMatrix();
+            GL11.glPopAttrib();
+        }
+    }
+}
