@@ -46,7 +46,8 @@ public enum MaidAchievements {
     USE_WIRELESS_IO(12, 8, () -> new ItemStack(ModItems.WIRELESS_IO)),
     USE_ITEM_MAGNET_BAUBLE(12, 6, () -> new ItemStack(ModItems.ITEM_MAGNET_BAUBLE)),
     USE_PROTECT_BAUBLE(10, 6, () -> new ItemStack(ModItems.FIRE_PROTECT_BAUBLE)),
-    USE_NIMBLE_FABRIC(10, 4, () -> new ItemStack(ModItems.NIMBLE_FABRIC));
+    USE_NIMBLE_FABRIC(10, 4, () -> new ItemStack(ModItems.NIMBLE_FABRIC)),
+    USE_UNDEAD_BAUBLE(12, 4, () -> new ItemStack(ModItems.ULTRAMARINE_ORB_ELIXIR));
 
     private final int column;
     private final int row;

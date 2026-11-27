@@ -143,6 +143,7 @@ public final class MaidBaubleHelper {
             server.func_147487_a("heart", maid.posX, maid.posY + 1.0D, maid.posZ, 5, 0.3D, 0.4D, 0.3D, 0.0D);
         }
         maid.worldObj.playSoundEffect(maid.posX, maid.posY, maid.posZ, "dig.glass", 1.0F, 1.0F);
+        MaidAchievements.USE_UNDEAD_BAUBLE.award(maid.getOwner());
         return true;
     }
 

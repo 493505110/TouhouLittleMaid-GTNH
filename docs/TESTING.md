@@ -1426,3 +1426,11 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
 - 同时装备防弹饰品时由闪避布先处理，防弹饰品耐久保持原值。
 - JDK 25 完整构建和定向饰品冒烟通过。`_work/bauble-smoke/run-nimble.log` 含 `MAID_NIMBLE_FABRIC_PASS`
   和 `BAUBLE_SMOKE_PASS ALL CHECKS`。
+
+## 117. 绀珠之药复活成就
+
+- 精简集成服通过 `EntityMaid#attackEntityFrom` 验证非致命伤、虚空伤害及其他饰品先取消死亡时，
+  在线主人不会解锁成就。绀珠之药抵消致命伤并恢复女仆生命时使用 1 点耐久，为主人解锁「少女折寿中……」。
+  再次触发时成就计数保持为 1，第六次触发仍会耗尽饰品。
+- JDK 25 完整构建和定向饰品冒烟通过。`_work/bauble-smoke/run-undead-achievement-retry.log` 含
+  `MAID_UNDEAD_BAUBLE_ACHIEVEMENT_PASS` 和 `BAUBLE_SMOKE_PASS ALL CHECKS`。
