@@ -1418,3 +1418,11 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
 - 饰品仅存放于背包、伤害类型不匹配或女仆自身无敌时，耐久和成就均无变化。核对独立解锁和防火饰品图标。
 - JDK 25 完整构建和定向饰品冒烟通过。`_work/bauble-smoke/run-protect-achievement.log` 含
   `MAID_PROTECT_BAUBLE_ACHIEVEMENT_PASS` 和 `BAUBLE_SMOKE_PASS ALL CHECKS`。
+
+## 116. 闪避布落点与成就
+
+- 精简集成服固定随机候选位置，通过 `EntityMaid#attackEntityFrom` 测试头顶碰撞、液体和可落地候选。
+  16 次失败后女仆留在原处，仍抵消伤害并消耗 1 点耐久。开放落点后向下找到承重方块，成功传送并解锁「我闪！」。
+- 同时装备防弹饰品时由闪避布先处理，防弹饰品耐久保持原值。
+- JDK 25 完整构建和定向饰品冒烟通过。`_work/bauble-smoke/run-nimble.log` 含 `MAID_NIMBLE_FABRIC_PASS`
+  和 `BAUBLE_SMOKE_PASS ALL CHECKS`。

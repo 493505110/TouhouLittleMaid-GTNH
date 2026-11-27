@@ -45,7 +45,8 @@ public enum MaidAchievements {
     MAID_BACKPACK(10, 8, () -> new ItemStack(ModItems.MAID_BACKPACK_BIG)),
     USE_WIRELESS_IO(12, 8, () -> new ItemStack(ModItems.WIRELESS_IO)),
     USE_ITEM_MAGNET_BAUBLE(12, 6, () -> new ItemStack(ModItems.ITEM_MAGNET_BAUBLE)),
-    USE_PROTECT_BAUBLE(10, 6, () -> new ItemStack(ModItems.FIRE_PROTECT_BAUBLE));
+    USE_PROTECT_BAUBLE(10, 6, () -> new ItemStack(ModItems.FIRE_PROTECT_BAUBLE)),
+    USE_NIMBLE_FABRIC(10, 4, () -> new ItemStack(ModItems.NIMBLE_FABRIC));
 
     private final int column;
     private final int row;

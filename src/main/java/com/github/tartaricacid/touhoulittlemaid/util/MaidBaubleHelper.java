@@ -9,7 +9,10 @@ import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.item.EntityXPOrb;
 import net.minecraft.entity.projectile.EntityArrow;
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.DamageSource;
+import net.minecraft.util.MathHelper;
+import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
 
 import org.apache.commons.lang3.mutable.MutableFloat;
@@ -99,20 +102,25 @@ public final class MaidBaubleHelper {
         if (maid.isEntityInvulnerable()) {
             return false;
         }
+        // Upstream NimbleFabricBauble intercepts the attack before the injury protection hooks run.
+        if (source.isProjectile()) {
+            int nimble = maid.getBaubleInventory()
+                .findEquipped(ModItems.NIMBLE_FABRIC);
+            if (nimble >= 0) {
+                damageBauble(maid, nimble);
+                if (teleportRandomly(maid)) {
+                    MaidAchievements.USE_NIMBLE_FABRIC.award(maid.getOwner());
+                }
+                return true;
+            }
+        }
         int slot = findProtectSlot(maid, source);
-        if (slot >= 0) {
-            damageBauble(maid, slot);
-            MaidAchievements.USE_PROTECT_BAUBLE.award(maid.getOwner());
-            return true;
+        if (slot < 0) {
+            return false;
         }
-        int nimble = maid.getBaubleInventory()
-            .findEquipped(ModItems.NIMBLE_FABRIC);
-        if (nimble >= 0 && source.isProjectile()) {
-            damageBauble(maid, nimble);
-            teleportRandomly(maid);
-            return true;
-        }
-        return false;
+        damageBauble(maid, slot);
+        MaidAchievements.USE_PROTECT_BAUBLE.award(maid.getOwner());
+        return true;
     }
 
     public static boolean canPreventDeath(EntityMaid maid, DamageSource source) {
@@ -217,24 +225,56 @@ public final class MaidBaubleHelper {
     }
 
     /** PORT: {@code TeleportHelper.teleport} — up to 16 random spots nearby. */
-    private static void teleportRandomly(EntityMaid maid) {
-        for (int i = 0; i < 16; i++) {
-            double x = maid.posX + (maid.worldObj.rand.nextDouble() - 0.5D) * 8.0D;
-            double y = maid.posY + maid.worldObj.rand.nextInt(5) - 2;
-            double z = maid.posZ + (maid.worldObj.rand.nextDouble() - 0.5D) * 8.0D;
-            if (maid.worldObj
-                .getBlock(
-                    net.minecraft.util.MathHelper.floor_double(x),
-                    net.minecraft.util.MathHelper.floor_double(y),
-                    net.minecraft.util.MathHelper.floor_double(z))
-                .isAir(
-                    maid.worldObj,
-                    net.minecraft.util.MathHelper.floor_double(x),
-                    net.minecraft.util.MathHelper.floor_double(y),
-                    net.minecraft.util.MathHelper.floor_double(z))) {
-                maid.setPositionAndUpdate(x, y, z);
-                return;
-            }
+    private static boolean teleportRandomly(EntityMaid maid) {
+        World world = maid.worldObj;
+        if (world.isRemote || !maid.isEntityAlive()) {
+            return false;
         }
+        double oldX = maid.posX;
+        double oldY = maid.posY;
+        double oldZ = maid.posZ;
+        for (int i = 0; i < 16; i++) {
+            double x = oldX + (maid.getRNG()
+                .nextDouble() - 0.5D) * 16.0D;
+            int y = MathHelper.floor_double(maid.boundingBox.minY) + maid.getRNG()
+                .nextInt(16) - 8;
+            double z = oldZ + (maid.getRNG()
+                .nextDouble() - 0.5D) * 16.0D;
+            int blockX = MathHelper.floor_double(x);
+            int blockZ = MathHelper.floor_double(z);
+            if (!world.blockExists(blockX, y, blockZ)) {
+                continue;
+            }
+            while (y > 0 && !world.getBlock(blockX, y - 1, blockZ)
+                .getMaterial()
+                .blocksMovement()) {
+                y--;
+            }
+            if (y == 0) {
+                continue;
+            }
+            AxisAlignedBB box = maid.boundingBox.getOffsetBoundingBox(x - oldX, y - maid.boundingBox.minY, z - oldZ);
+            if (box.maxY > world.getHeight()
+                || !world.checkChunksExist(
+                    MathHelper.floor_double(box.minX) - 1,
+                    y,
+                    MathHelper.floor_double(box.minZ) - 1,
+                    MathHelper.floor_double(box.maxX),
+                    MathHelper.floor_double(box.maxY),
+                    MathHelper.floor_double(box.maxZ))
+                || !world.getCollidingBoundingBoxes(maid, box)
+                    .isEmpty()
+                || world.isAnyLiquid(box)) {
+                continue;
+            }
+            maid.ySize = 0.0F;
+            maid.setPositionAndUpdate(x, y, z);
+            maid.getNavigator()
+                .clearPathEntity();
+            world.playSoundEffect(oldX, oldY, oldZ, "mob.endermen.portal", 1.0F, 1.0F);
+            maid.playSound("mob.endermen.portal", 1.0F, 1.0F);
+            return true;
+        }
+        return false;
     }
 }
