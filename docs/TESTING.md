@@ -1531,3 +1531,11 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
 - 掉落物仍在拾取延迟、背包已满或 Forge 取消拾取时，成就均未解锁。普通物品不触发；成功拾取手办时解锁，重复拾取只计一次。
 - JDK 25 完整 `build` 和 `gradlew.bat -I _work/garage-kit-smoke/init.gradle runClient --offline --no-problems-report --no-configuration-cache`
   均通过。`_work/garage-kit-smoke/run.log` 含 `MAID_GARAGE_KIT_PASS`。
+
+## 128. 祭坛召唤箱成就与蛋糕奖励
+
+- 精简集成服通过祭坛交互触发 `spawn_box`。Forge 拒绝召唤箱生成时，材料、灵力和成就保持原状。
+  重试成功后用召唤箱配方占位图标解锁「见习神明」，奖励一块蛋糕，重复合成不再发放奖励。
+- 将玩家还原为未解锁状态并填满创造模式背包，核对首次成功合成时只掉落一块蛋糕。祭坛复活场景同时回归通过。
+- JDK 25 完整 `build` 与定向冒烟通过。`_work/altar-revival-smoke/run-summon.log` 含
+  `MAID_ALTAR_SUMMON_PASS` 和 `MAID_ALTAR_REBORN_PASS`。

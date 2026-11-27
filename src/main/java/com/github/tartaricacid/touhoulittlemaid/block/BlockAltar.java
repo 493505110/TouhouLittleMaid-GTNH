@@ -329,6 +329,8 @@ public class BlockAltar extends Block {
         world.playSoundEffect(centre[0], centre[1] + 0.5D, centre[2], InitSounds.ALTAR_CRAFT, 1.0F, 1.0F);
         if ("reborn_maid".equals(recipe.getId())) {
             MaidAchievements.REBORN_MAID.award(player);
+        } else if ("spawn_box".equals(recipe.getId())) {
+            MaidAchievements.SPAWN_MAID.award(player);
         }
     }
 

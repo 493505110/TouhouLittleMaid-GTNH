@@ -56,12 +56,14 @@ public enum MaidAchievements {
     CHISEL_STATUE(16, 8, () -> new ItemStack(ModItems.CHISEL)),
     SHRINE_REBORN_MAID(16, 6, () -> new ItemStack(ModBlocks.SHRINE)),
     REBORN_MAID(16, 4, () -> altarRecipeIcon("reborn_maid")),
-    PICKUP_GARAGE_KIT(18, 8, () -> new ItemStack(ModBlocks.GARAGE_KIT));
+    PICKUP_GARAGE_KIT(18, 8, () -> new ItemStack(ModBlocks.GARAGE_KIT)),
+    SPAWN_MAID(16, 2, () -> altarRecipeIcon("spawn_box"), 0, () -> new ItemStack(Items.cake));
 
     private final int column;
     private final int row;
     private final Supplier<ItemStack> icon;
     private final int experienceReward;
+    private final Supplier<ItemStack> itemReward;
     private Achievement achievement;
 
     MaidAchievements(int column, int row, Supplier<ItemStack> icon) {
@@ -69,10 +71,16 @@ public enum MaidAchievements {
     }
 
     MaidAchievements(int column, int row, Supplier<ItemStack> icon, int experienceReward) {
+        this(column, row, icon, experienceReward, null);
+    }
+
+    MaidAchievements(int column, int row, Supplier<ItemStack> icon, int experienceReward,
+        Supplier<ItemStack> itemReward) {
         this.column = column;
         this.row = row;
         this.icon = icon;
         this.experienceReward = experienceReward;
+        this.itemReward = itemReward;
     }
 
     static void registerAll(List<Achievement> page) {
@@ -96,9 +104,20 @@ public enum MaidAchievements {
             && !player.func_147099_x()
                 .hasAchievementUnlocked(this.achievement)) {
             player.triggerAchievement(this.achievement);
-            if (experienceReward > 0 && player.func_147099_x()
+            if (!player.func_147099_x()
                 .hasAchievementUnlocked(this.achievement)) {
+                return;
+            }
+            if (experienceReward > 0) {
                 player.addExperience(experienceReward);
+            }
+            if (itemReward != null) {
+                ItemStack reward = itemReward.get();
+                // Creative inventories can report a successful insert while discarding an unstackable item.
+                if ((reward.getMaxStackSize() == 1 && player.inventory.getFirstEmptyStack() < 0)
+                    || !player.inventory.addItemStackToInventory(reward)) {
+                    player.dropPlayerItemWithRandomChoice(reward, false);
+                }
             }
         }
     }
