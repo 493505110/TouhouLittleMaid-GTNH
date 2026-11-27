@@ -1348,7 +1348,7 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
   `geckolib:qingluka` 与默认坐垫。比较两帧像素，检查缺失模型的默认坐垫回退、交替绘制时
   复用各自的预览实体、预览实体从未加入世界，以及卸载世界后清空缓存并恢复静态预览。
   使用原版 `RenderItem` 和 `RenderItemFrame` 另行绘制水车坐垫与默认坐垫，比较两种模型的像素差异、
-  同一水车动画帧差异及展示框渲染标记恢复。
+  同一水车动画帧差异及展示框渲染标记恢复。通过原版 `ItemRenderer#renderItem` 验证两种手持渲染类型
+  都渲染可见的动画模型。
 - 使用 `gradlew.bat -I _work/chair-item-smoke/init.gradle build runClient --offline --no-problems-report --no-configuration-cache`。
-  JDK 25 完整构建通过，`_work/chair-item-smoke/run-world-items.log` 含
-  `MAID_CHAIR_ITEM_PREVIEW_PASS`。实测地面水车动画帧像素差 1254，展示框动画帧像素差 685。
+  JDK 25 完整构建及定向冒烟通过，`_work/chair-item-smoke/run-held.log` 含 `MAID_CHAIR_ITEM_PREVIEW_PASS`。

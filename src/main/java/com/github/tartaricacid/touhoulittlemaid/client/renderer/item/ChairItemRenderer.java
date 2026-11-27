@@ -43,14 +43,20 @@ public class ChairItemRenderer implements IItemRenderer {
 
     @Override
     public boolean handleRenderType(ItemStack item, ItemRenderType type) {
-        return (type == ItemRenderType.INVENTORY || type == ItemRenderType.ENTITY) && ChairModelLoader.getModel(
-            ItemChair.getData(item)
-                .getModelId())
-            != null;
+        return (type == ItemRenderType.INVENTORY || type == ItemRenderType.ENTITY
+            || type == ItemRenderType.EQUIPPED
+            || type == ItemRenderType.EQUIPPED_FIRST_PERSON)
+            && ChairModelLoader.getModel(
+                ItemChair.getData(item)
+                    .getModelId())
+                != null;
     }
 
     @Override
     public boolean shouldUseRenderHelper(ItemRenderType type, ItemStack item, ItemRendererHelper helper) {
+        if (type == ItemRenderType.EQUIPPED || type == ItemRenderType.EQUIPPED_FIRST_PERSON) {
+            return helper == ItemRendererHelper.EQUIPPED_BLOCK;
+        }
         return type == ItemRenderType.ENTITY && !RenderItem.renderInFrame
             && (helper == ItemRendererHelper.ENTITY_ROTATION || helper == ItemRendererHelper.ENTITY_BOBBING);
     }
@@ -80,6 +86,20 @@ public class ChairItemRenderer implements IItemRenderer {
                 GL11.glScalef(scale, -scale, scale);
                 GL11.glRotatef(22.5F, 1.0F, 0.0F, 0.0F);
                 GL11.glRotatef(22.5F, 0.0F, 1.0F, 0.0F);
+            } else if (type == ItemRenderType.EQUIPPED) {
+                GL11.glTranslatef(0.5F, 0.5F, 0.5F);
+                GL11.glTranslatef(0.0F, -0.5F / 16.0F, -0.5F / 16.0F);
+                GL11.glRotatef(45.0F, 1.0F, 0.0F, 0.0F);
+                GL11.glRotatef(-115.0F, 0.0F, 1.0F, 0.0F);
+                scale *= 0.375F;
+                GL11.glScalef(scale, scale, scale);
+            } else if (type == ItemRenderType.EQUIPPED_FIRST_PERSON) {
+                GL11.glTranslatef(0.5F, 0.5F, 0.5F);
+                GL11.glTranslatef(1.75F / 16.0F, 1.75F / 16.0F, 1.75F / 16.0F);
+                GL11.glRotatef(-45.0F, 0.0F, 1.0F, 0.0F);
+                GL11.glRotatef(30.0F, 0.0F, 0.0F, 1.0F);
+                scale *= 0.25F;
+                GL11.glScalef(scale, scale, scale);
             } else {
                 // Forge has already applied a 0.5 scale for the EntityItem, including inside a frame.
                 if (RenderItem.renderInFrame) {
