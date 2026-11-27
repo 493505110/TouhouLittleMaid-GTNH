@@ -2,6 +2,7 @@ package com.github.tartaricacid.touhoulittlemaid.entity.item;
 
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.init.Items;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
@@ -91,10 +92,15 @@ public class EntityBox extends Entity {
     }
 
     private void disappear() {
-        if (this.worldObj instanceof WorldServer server) {
-            server.func_147487_a("explode", this.posX, this.posY + 0.25D, this.posZ, 12, 0.5D, 0.25D, 0.5D, 0.03D);
+        if (this.isDead) {
+            return;
         }
         setDead();
+        if (this.worldObj instanceof WorldServer server) {
+            server.func_147487_a("explode", this.posX, this.posY + 0.25D, this.posZ, 12, 0.5D, 0.25D, 0.5D, 0.03D);
+            // PORT: upstream loot_tables/entities/box.json — one paper on either cleanup path.
+            dropItem(Items.paper, 1);
+        }
     }
 
     private void setStage(int stage) {

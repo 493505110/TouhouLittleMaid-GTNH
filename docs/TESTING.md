@@ -1539,3 +1539,10 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
 - 将玩家还原为未解锁状态并填满创造模式背包，核对首次成功合成时只掉落一块蛋糕。祭坛复活场景同时回归通过。
 - JDK 25 完整 `build` 与定向冒烟通过。`_work/altar-revival-smoke/run-summon.log` 含
   `MAID_ALTAR_SUMMON_PASS` 和 `MAID_ALTAR_REBORN_PASS`。
+
+## 129. 召唤箱清理掉落
+
+- 精简集成服交互打开两个召唤箱，每箱各放出一名女仆。开盖和折叠时均不掉落纸。
+- 手动拆除与折叠后第 100 tick 自动清理各掉落一张纸。对已清理的箱子重复交互或调用更新均无额外掉落。
+- JDK 25 完整 `build` 和定向冒烟通过。`_work/altar-revival-smoke/run-box-loot.log` 含
+  `MAID_BOX_LOOT_PASS`、`MAID_ALTAR_SUMMON_PASS` 和 `MAID_ALTAR_REBORN_PASS`。
