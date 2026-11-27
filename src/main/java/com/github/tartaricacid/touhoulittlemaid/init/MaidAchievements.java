@@ -22,6 +22,7 @@ public enum MaidAchievements {
     KILL_MAID_FAIRY(2, -2, () -> new ItemStack(ModItems.FAIRY_SPAWN_EGG)),
     ANY_EQUIPMENT(4, -2, () -> new ItemStack(Items.iron_helmet)),
     ALL_NETHERITE_EQUIPMENT(6, -2, () -> new ItemStack(ModItems.ALL_NETHERITE_EQUIPMENT), 50),
+    MAID_SIT_JOY(8, -2, () -> new ItemStack(ModBlocks.BOOKSHELF), 50),
     FAVORABILITY_INCREASED(0, 2, () -> new ItemStack(ModItems.FAVORABILITY_TOOL_ADD)),
     FAVORABILITY_INCREASED_MAX(2, 2, () -> new ItemStack(ModItems.FAVORABILITY_TOOL_FULL)),
     LIGHTNING_BOLT(0, 4, () -> altarRecipeIcon("spawn_lightning_bolt")),

@@ -12,6 +12,7 @@ import net.minecraft.world.World;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.init.MaidAchievements;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityJoy;
 
@@ -118,6 +119,9 @@ public abstract class BlockJoy extends Block {
         }
         joy.setSitEntityId(sit.getEntityId());
         passenger.mountEntity(sit);
+        if (passenger instanceof EntityMaid maid && maid.ridingEntity == sit) {
+            MaidAchievements.MAID_SIT_JOY.award(maid.getOwner());
+        }
         return true;
     }
 

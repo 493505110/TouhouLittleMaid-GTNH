@@ -13,6 +13,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidActivity;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.init.InitSounds;
+import com.github.tartaricacid.touhoulittlemaid.init.MaidAchievements;
 import com.github.tartaricacid.touhoulittlemaid.task.TaskBoardGames;
 
 public abstract class TileEntityBoard extends TileEntity {
@@ -118,6 +119,9 @@ public abstract class TileEntityBoard extends TileEntity {
             maid.getNavigator()
                 .clearPathEntity();
             maid.mountEntity(seat);
+            if (maid.ridingEntity == seat) {
+                MaidAchievements.MAID_SIT_JOY.award(maid.getOwner());
+            }
             return true;
         }
         return false;

@@ -1599,3 +1599,12 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
 - JDK 25 完整 `build` 及两种精简实例的定向冒烟通过。
   `_work/maid-appearance-smoke/run-armor-with-etfuturum.log` 和 `run-armor-without-etfuturum.log`
   均含 `MAID_ARMOR_ACHIEVEMENTS_PASS`。
+
+## 136. 娱乐方块与棋盘落座成就
+
+- 精简集成服通过休闲和棋盘 AI 落座，核对「休息，休息一下」使用书架图标。首次落座解锁并奖励
+  50 点经验，随后在另一类座位坐下时成就与经验保持不变。调换首次触发路径后，棋盘也可独立解锁。
+- 玩家自行落座、已有乘客以及 Forge 取消生成座位均不授予成就。
+- JDK 25 完整 `build`、定向冒烟及完整 Brain 回归通过。
+  `_work/brain-smoke/run-joy-achievement-verified.log` 含 `MAID_SIT_JOY_ACHIEVEMENT_PASS`，
+  并到达最后的 `MAID_MOUNT_RIDEABLE_PASS`。
