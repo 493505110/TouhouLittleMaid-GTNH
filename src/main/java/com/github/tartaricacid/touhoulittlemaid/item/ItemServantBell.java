@@ -1,7 +1,9 @@
 package com.github.tartaricacid.touhoulittlemaid.item;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.WeakHashMap;
 
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
@@ -11,24 +13,30 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.EnumChatFormatting;
+import net.minecraft.util.MathHelper;
 import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
+import net.minecraft.world.WorldServer;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.init.MaidAchievements;
 import com.github.tartaricacid.touhoulittlemaid.util.MaidWorldHelper;
+import com.github.tartaricacid.touhoulittlemaid.world.data.MaidWorldData;
 
 /**
- * PORT: upstream {@code item/ItemServantBell.java}. Right-clicking an owned
- * maid records her UUID, then holding and releasing the bell teleports her to
- * the player. Upstream supports unloaded chunks through {@code MaidWorldData};
- * the port only finds loaded maids.
+ * PORT: upstream {@code item/ItemServantBell.java}. The server stores the temporary
+ * cooldown and reports last known positions in chat.
  */
 public class ItemServantBell extends Item {
 
     private static final String UUID_TAG = "ServantBellUuid";
     private static final String TIP_TAG = "ServantBellTip";
     private static final int USE_DURATION = 100;
+    private static final int MIN_REMAINING_USE_TICKS = 20;
+    private static final int COOLDOWN_TICKS = 20;
+
+    private final Map<EntityPlayer, Long> readyAt = new WeakHashMap<>();
 
     public ItemServantBell() {
         setMaxStackSize(1);
@@ -81,7 +89,9 @@ public class ItemServantBell extends Item {
     @Override
     public ItemStack onItemRightClick(ItemStack stack, World world, EntityPlayer player) {
         if (getMaidUuid(stack) != null) {
-            player.setItemInUse(stack, getMaxItemUseDuration(stack));
+            if (world.isRemote || canRing(world, player)) {
+                player.setItemInUse(stack, getMaxItemUseDuration(stack));
+            }
             return stack;
         }
         if (!world.isRemote) {
@@ -92,29 +102,60 @@ public class ItemServantBell extends Item {
     }
 
     @Override
-    public ItemStack onEaten(ItemStack stack, World world, EntityPlayer player) {
+    public void onPlayerStoppedUsing(ItemStack stack, World world, EntityPlayer player, int timeLeft) {
+        if (world.isRemote || timeLeft < MIN_REMAINING_USE_TICKS || !canRing(world, player)) {
+            return;
+        }
         UUID uuid = getMaidUuid(stack);
         if (uuid == null) {
-            if (!world.isRemote) {
-                player.addChatMessage(
-                    new ChatComponentTranslation("message.touhou_little_maid.servant_bell.data_is_empty"));
-            }
-            return stack;
+            player
+                .addChatMessage(new ChatComponentTranslation("message.touhou_little_maid.servant_bell.data_is_empty"));
+            return;
         }
-        if (!world.isRemote) {
-            EntityMaid maid = MaidWorldHelper.findById(player, uuid);
-            if (maid == null) {
-                player
-                    .addChatMessage(new ChatComponentTranslation("message.touhou_little_maid.servant_bell.no_result"));
-            } else if (maid.worldObj != world) {
-                player.addChatMessage(
-                    new ChatComponentTranslation("message.touhou_little_maid.fox_scroll.not_same_dimension"));
-            } else {
+        recallOrLocate(world, player, uuid);
+        world.playSoundEffect(player.posX, player.posY, player.posZ, "random.orb", 2.0F, 1.0F);
+        MaidAchievements.USE_SERVANT_BELL.award(player);
+        readyAt.put(player, world.getTotalWorldTime() + COOLDOWN_TICKS);
+    }
+
+    private boolean canRing(World world, EntityPlayer player) {
+        return world.getTotalWorldTime() >= readyAt.getOrDefault(player, 0L);
+    }
+
+    private static void recallOrLocate(World world, EntityPlayer player, UUID uuid) {
+        for (EntityMaid maid : MaidWorldHelper.findAll(player)) {
+            if (!uuid.equals(maid.getUniqueID())) {
+                continue;
+            }
+            if (maid.worldObj == world) {
                 teleportMaid(player, maid);
-                world.playSoundEffect(player.posX, player.posY, player.posZ, "random.orb", 2.0F, 1.0F);
+            } else {
+                showLocation(player, maid.dimension, maid.posX, maid.posY, maid.posZ);
+            }
+            return;
+        }
+        MaidWorldData data = MaidWorldData.get(world);
+        if (data != null) {
+            for (MaidWorldData.Entry entry : data.list(player, false)) {
+                if (uuid.equals(entry.id())) {
+                    showLocation(player, entry.dimension(), entry.x(), entry.y(), entry.z());
+                    return;
+                }
             }
         }
-        return stack;
+        player.addChatMessage(new ChatComponentTranslation("message.touhou_little_maid.servant_bell.no_result"));
+    }
+
+    private static void showLocation(EntityPlayer player, int dimension, double x, double y, double z) {
+        String key = dimension == player.dimension ? "message.touhou_little_maid.servant_bell.show_pos"
+            : "message.touhou_little_maid.servant_bell.not_same_dimension";
+        player.addChatMessage(
+            new ChatComponentTranslation(
+                key,
+                MathHelper.floor_double(x),
+                MathHelper.floor_double(y),
+                MathHelper.floor_double(z),
+                dimension));
     }
 
     private static void teleportMaid(EntityPlayer player, EntityMaid maid) {
@@ -126,6 +167,9 @@ public class ItemServantBell extends Item {
             player.posX + player.worldObj.rand.nextInt(3) - 1,
             player.posY,
             player.posZ + player.worldObj.rand.nextInt(3) - 1);
+        if (maid.worldObj instanceof WorldServer server) {
+            server.func_147487_a("happyVillager", maid.posX, maid.posY + 0.8D, maid.posZ, 12, 0.3D, 0.5D, 0.3D, 0.0D);
+        }
     }
 
     @Override

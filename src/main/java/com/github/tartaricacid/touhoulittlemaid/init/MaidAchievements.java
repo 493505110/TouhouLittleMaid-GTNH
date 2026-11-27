@@ -48,7 +48,8 @@ public enum MaidAchievements {
     USE_PROTECT_BAUBLE(10, 6, () -> new ItemStack(ModItems.FIRE_PROTECT_BAUBLE)),
     USE_NIMBLE_FABRIC(10, 4, () -> new ItemStack(ModItems.NIMBLE_FABRIC)),
     USE_UNDEAD_BAUBLE(12, 4, () -> new ItemStack(ModItems.ULTRAMARINE_ORB_ELIXIR)),
-    USE_TRUMPET(14, 0, () -> new ItemStack(ModItems.TRUMPET));
+    USE_TRUMPET(14, 0, () -> new ItemStack(ModItems.TRUMPET)),
+    USE_SERVANT_BELL(14, 2, () -> new ItemStack(ModItems.SERVANT_BELL));
 
     private final int column;
     private final int row;

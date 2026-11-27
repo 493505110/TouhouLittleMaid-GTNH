@@ -1456,3 +1456,13 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
 - 客户端收到召回 1 名、召回 0 名及带红狐卷轴指引的未召回提示，确认数量可格式化、提示为深红色。
 - 完整 `build` 及 `gradlew.bat -I _work/trumpet-smoke/init.gradle runClient --offline --no-problems-report --no-configuration-cache`
   均通过。`_work/trumpet-smoke/run.log` 含 `MAID_TRUMPET_PASS`。
+
+## 120. 仆人铃松手召回与位置提示
+
+- JDK 25 精简集成服验证原有 UUID 绑定和格挡姿势。持用结束或剩余 19 tick 松开均不召回，
+  剩余 20 tick 松开时召回同维度已加载的自家女仆，解除家园模式和乘骑并解锁成就。
+  切换另一只铃后，19 tick 仍处于冷却，20 tick 后可以再次响铃，成就计数保持为 1。
+- 未绑定或绑定其他主人的铃分别提示未绑定或找不到女仆。同维度和跨维度的索引记录均显示
+  正确的坐标，跨维度提示包含维度 ID 和红狐卷轴指引。对应目标区块在查询前后均保持未加载。
+- 完整 `build` 及 `gradlew.bat -I _work/servant-bell-smoke/init.gradle runClient --offline --no-problems-report --no-configuration-cache`
+  均通过。`_work/servant-bell-smoke/run-verified.log` 含 `MAID_SERVANT_BELL_PASS`。
