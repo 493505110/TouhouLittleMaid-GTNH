@@ -52,10 +52,11 @@ import com.google.gson.JsonParser;
  * {@code GeckoModelLoader}, reduced to what the animation / model layer needs.
  *
  * <p>
- * Scans {@code <gameDir>/tlm_custom_pack} for folder and zip packs, reads each
- * {@code assets/<domain>/maid_model.json}, loads the Gecko geometry, merges
- * the animation list (the built-in clips fill the gaps) and uploads the
- * texture. Descriptors also provide model groups, metadata and icons for the chooser.
+ * Installs the bundled upstream packs, then scans {@code <gameDir>/tlm_custom_pack}
+ * for folder and zip packs. It reads each {@code assets/<domain>/maid_model.json},
+ * loads the Gecko geometry, merges the animation list (the built-in clips fill
+ * the gaps) and uploads the texture. Descriptors also provide model groups,
+ * metadata and icons for the chooser.
  * </p>
  */
 public final class MaidModelPacks {
@@ -92,6 +93,7 @@ public final class MaidModelPacks {
         }
         PlayerMaidModels.load();
         loadEasterEggPlaceholder();
+        BundledMaidModelPack.install(packDirectory());
         File folder = packDirectory().toFile();
         if (!folder.isDirectory()) {
             TouhouLittleMaid.LOGGER.info("No {} folder, using built-in maid models", PACK_FOLDER);
@@ -102,7 +104,17 @@ public final class MaidModelPacks {
             return;
         }
         Arrays.sort(children, Comparator.comparing(File::getName));
+        File bundledPack = folder.toPath()
+            .resolve(BundledMaidModelPack.NAME)
+            .toFile();
+        if (bundledPack.isDirectory()) {
+            loadFolder(bundledPack);
+        }
         for (File child : children) {
+            if (child.getName()
+                .equals(BundledMaidModelPack.NAME)) {
+                continue;
+            }
             if (child.isDirectory()) {
                 loadFolder(child);
             } else if (child.getName()

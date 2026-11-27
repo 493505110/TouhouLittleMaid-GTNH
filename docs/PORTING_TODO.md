@@ -761,6 +761,11 @@
         外部包贴图从同一目录或 ZIP 上传。
       - P5 手办创造栏通过客户端代理读取模型注册表，列出内置模型和已载入目录 / ZIP 模型包的全部 ID；
         专用服务器保持只依赖内置模型清单。
+- [x] P5 随模组发布并优先安装上游默认模型包：导入 808 个模型资源文件，包含 234 个女仆模型条目
+      和 63 个椅子模型条目；不重复打包项目已独立收录的 OGG 语音。`BundledMaidModelPack`
+      支持开发目录与正式 JAR 两种资源 URL，启动时覆盖安装到 `<gameDir>/tlm_custom_pack/`
+      并在外部用户包前加载。文件目录和 JAR 类加载器专项都解出 808 个文件，清单计数均为 234 / 63；
+      上游美术继续遵守 CC BY-NC-SA 4.0，模型清单、作者页和语言资源保留贡献者署名。
 - [x] 手持物品 / 头部 layer：`RenderMaid` 在骨骼矩阵内绘制主/副手物品
       （`RightHandLocator` / `LeftHandLocator`，`ItemRenderer`）与 head 槽
       方块（`ItemSkull` 走 `TileEntitySkullRenderer`，`ItemBlock` 走

@@ -34,6 +34,7 @@ read-only development reference.
 
 ## Bundled assets
 
+- `assets/touhou_little_maid/tlm_custom_pack/touhou_little_maid-1.0.0/` (upstream maid and chair model packs: 234 maid-model entries and 63 chair-model entries, with geometry, textures, animations, metadata, translations, icons and contributor credits. Sound files are omitted because the port bundles its voice assets separately. CC BY-NC-SA 4.0; pinned upstream commit above.)
 - `assets/touhou_little_maid/textures/entity/danmaku.png` (unchanged upstream danmaku sprite atlas,
   [source](https://github.com/TartaricAcid/TouhouLittleMaid/blob/8a3ac5e/src/main/resources/assets/touhou_little_maid/textures/entity/danmaku.png),
   CC BY-NC-SA 4.0)

@@ -307,8 +307,8 @@ public class ClientProxy extends CommonProxy {
         BlockPropertyRegistry.registerBlockItemProperty(ModBlocks.MAID_BEACON, BlockMaidBeacon.MODEL_POSITION, 4);
         BlockScarecrow.renderId = RenderingRegistry.getNextAvailableRenderId();
         RenderingRegistry.registerBlockHandler(new ScarecrowRenderer());
-        // PORT: upstream CustomPackLoader#reloadPacks; scans tlm_custom_pack
-        // for Gecko model packs. Built-in skins stay available either way.
+        // PORT: upstream CustomPackLoader#reloadPacks; installs the bundled
+        // pack, then scans tlm_custom_pack for Gecko and legacy model packs.
         MaidModelPacks.load();
         RenderingRegistry.registerEntityRenderingHandler(EntityMaid.class, new RenderMaid());
         RenderingRegistry.registerEntityRenderingHandler(EntitySit.class, new RenderEntitySit());

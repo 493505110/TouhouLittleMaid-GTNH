@@ -8,8 +8,8 @@ import net.minecraft.util.ResourceLocation;
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 
 /**
- * Built-in winefox skins. Upstream loads these from the model pack; the port
- * ships a small fixed set until the pack loader lands.
+ * Legacy short IDs for the five winefox variants, kept alongside upstream's
+ * namespaced model-pack entries.
  */
 public final class MaidSkins {
 
