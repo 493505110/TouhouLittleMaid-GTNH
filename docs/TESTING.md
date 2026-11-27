@@ -1447,3 +1447,12 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
   带模组日志 `_work/bauble-smoke/run-undying-totem-verified.log` 核对 `MAID_UNDYING_TOTEM_PASS`，
   无模组日志 `_work/bauble-smoke/run-undying-totem-absent.log` 核对 `MAID_UNDYING_TOTEM_OPTIONAL_PASS`。
   两个实例均以 `BAUBLE_SMOKE_PASS ALL CHECKS` 确认运行结果。
+
+## 119. 小号持用、召回提示和成就
+
+- JDK 25 精简集成服通过 `onItemRightClick` 和玩家松开动作验证小号的弓式持用。
+  剩余 19 tick 松开不会召回，剩余 20 tick 时将自家女仆召至玩家身侧、解除家园模式和乘骑，
+  其他主人的女仆留在原位。核对 199 tick 仍处于冷却，200 tick 后可再次使用，成就计数保持为 1。
+- 客户端收到召回 1 名、召回 0 名及带红狐卷轴指引的未召回提示，确认数量可格式化、提示为深红色。
+- 完整 `build` 及 `gradlew.bat -I _work/trumpet-smoke/init.gradle runClient --offline --no-problems-report --no-configuration-cache`
+  均通过。`_work/trumpet-smoke/run.log` 含 `MAID_TRUMPET_PASS`。

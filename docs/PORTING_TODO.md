@@ -1004,6 +1004,9 @@
         `maidInvulnerable` 标志并覆盖 `isEntityInvulnerable`
       - P3 `trumpet`：召回同维度已加载的自家女仆，持久索引报告其余数量；
         以玩家 NBT 的世界时间戳实现 200 tick 冷却（1.7.10 无物品冷却 API）。
+      - P3：使用 `EnumAction.bow` 对齐上游小号持用姿势，松开时剩余至少 20 tick 即可触发。
+        有效使用解锁独立成就「ZUN号」，即使当前维度没有可召回的女仆。召回提示使用 1.7.10 聊天支持的 `%s`，
+        未召回的索引记录包括其他维度的女仆，统一提示使用红狐卷轴查找。
 - [x] 方块基础切片（`BlockJoy` 家族）：`keyboard`、`bookshelf`、`computer`
       - `block/BlockJoy` + `tileentity/TileEntityJoy` + `entity/item/EntitySit`；
         `block/ModBlocks` 用 `GameRegistry` 注册方块、`ItemBlock` 与 TileEntity
