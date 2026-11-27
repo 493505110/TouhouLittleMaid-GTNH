@@ -4,6 +4,7 @@ import java.util.function.IntSupplier;
 import java.util.function.Predicate;
 
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemArmor;
 import net.minecraft.item.ItemStack;
@@ -11,6 +12,9 @@ import net.minecraftforge.common.MinecraftForge;
 
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidRequestItemEvent;
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
+import com.github.tartaricacid.touhoulittlemaid.init.MaidAchievements;
+
+import cpw.mods.fml.common.registry.GameRegistry;
 
 /**
  * 1.7.10 maid inventory: six equipment slots plus up to 36 storage slots.
@@ -33,6 +37,9 @@ public class MaidInventory implements IInventory {
     public static final int BACK_ITEM_SLOT = EQUIPMENT_SLOTS + 5;
     public static final int BACKPACK_SLOTS = 36;
     public static final int SIZE = EQUIPMENT_SLOTS + BACKPACK_SLOTS;
+
+    private static final String[] NETHERITE_ARMOR = { "netherite_helmet", "netherite_chestplate", "netherite_leggings",
+        "netherite_boots" };
 
     private final EntityMaid maid;
     private final ItemStack[] stacks = new ItemStack[SIZE];
@@ -149,12 +156,42 @@ public class MaidInventory implements IInventory {
     @Override
     public void setInventorySlotContents(int slot, ItemStack stack) {
         if (slot >= 0 && slot < SIZE) {
+            ItemStack previous = this.stacks[slot];
             this.stacks[slot] = stack;
             if (stack != null && stack.stackSize > getInventoryStackLimit()) {
                 stack.stackSize = getInventoryStackLimit();
             }
             markDirty();
+            if (slot >= HEAD && slot <= FEET
+                && stack != null
+                && stack.stackSize > 0
+                && !ItemStack.areItemStacksEqual(previous, stack)) {
+                awardArmorAchievements(slot, stack);
+            }
         }
+    }
+
+    // PORT: upstream EntityMaid#onEquipItem uses armor slots; Et Futurum supplies the 1.7.10 netherite set.
+    private void awardArmorAchievements(int slot, ItemStack stack) {
+        // The upstream callback skips spawn and save restoration before the first entity tick.
+        if (this.maid.worldObj.isRemote || this.maid.ticksExisted == 0
+            || !this.maid.isEntityAlive()
+            || !isItemValidForSlot(slot, stack)
+            || !(this.maid.getOwner() instanceof EntityPlayerMP owner)) {
+            return;
+        }
+        MaidAchievements.ANY_EQUIPMENT.award(owner);
+        if (stack.getItem() != GameRegistry.findItem("etfuturum", NETHERITE_ARMOR[slot - HEAD])) {
+            return;
+        }
+        for (int armorSlot = HEAD; armorSlot <= FEET; armorSlot++) {
+            ItemStack armor = this.stacks[armorSlot];
+            if (armor == null || armor.stackSize <= 0
+                || armor.getItem() != GameRegistry.findItem("etfuturum", NETHERITE_ARMOR[armorSlot - HEAD])) {
+                return;
+            }
+        }
+        MaidAchievements.ALL_NETHERITE_EQUIPMENT.award(owner);
     }
 
     @Override

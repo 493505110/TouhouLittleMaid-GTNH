@@ -1589,3 +1589,13 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
   Forge 取消攻击时不记归属，到达伤害结算时保留归属。取消死亡时成就仍锁定。
 - JDK 25 完整 `build` 和定向冒烟通过。`_work/maid-appearance-smoke/run-fairy-kill-verified.log` 含
   `FAIRY_KILL_ACHIEVEMENT_PASS`。
+
+## 135. 女仆护甲挑战
+
+- 使用女仆装备界面的容器槽穿上护甲。手持或背包内的护甲、错位护甲、卸下护甲、给无主女仆穿戴，
+  以及随存档加载的已有装备均不解锁成就。首次穿上有效护甲时解锁「整装待发」。
+- 启用 Et Futurum 2.6.65-GTNH 后，钻石套及混穿套装均不解锁全套挑战，穿上第四件下界合金护甲后
+  解锁挑战并奖励 50 点经验。拆下一件再穿回时经验不再增加。
+- JDK 25 完整 `build` 及两种精简实例的定向冒烟通过。
+  `_work/maid-appearance-smoke/run-armor-with-etfuturum.log` 和 `run-armor-without-etfuturum.log`
+  均含 `MAID_ARMOR_ACHIEVEMENTS_PASS`。
