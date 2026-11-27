@@ -2583,6 +2583,7 @@ public class EntityMaid extends EntityTameable {
             setAttackTarget(null);
             worldObj.setEntityState(this, STATUS_HEARTS);
             worldObj.playSoundAtEntity(player, maidSound("ai", "tamed"), 1.0F, 1.0F);
+            MaidAchievements.TAMED_MAID.award(player);
             if (conversion) {
                 player.addChatMessage(
                     new ChatComponentTranslation("message.touhou_little_maid.owner_conversion_tool.success"));

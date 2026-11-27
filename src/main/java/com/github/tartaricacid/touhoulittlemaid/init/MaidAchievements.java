@@ -57,7 +57,8 @@ public enum MaidAchievements {
     SHRINE_REBORN_MAID(16, 6, () -> new ItemStack(ModBlocks.SHRINE)),
     REBORN_MAID(16, 4, () -> altarRecipeIcon("reborn_maid")),
     PICKUP_GARAGE_KIT(18, 8, () -> new ItemStack(ModBlocks.GARAGE_KIT)),
-    SPAWN_MAID(16, 2, () -> altarRecipeIcon("spawn_box"), 0, () -> new ItemStack(Items.cake));
+    SPAWN_MAID(16, 2, () -> altarRecipeIcon("spawn_box"), 0, () -> new ItemStack(Items.cake)),
+    TAMED_MAID(16, 0, () -> new ItemStack(Items.cake));
 
     private final int column;
     private final int row;
