@@ -40,7 +40,7 @@ public class GuiWirelessIO extends GuiContainer {
     private static final int BUTTON_DONE = 3;
     private static final int BUTTON_CANCEL = 4;
     private static final int SLOT_BUTTON_START = 100;
-    private static final int SLOT_PAGE_WIDTH = 122;
+    private static final int SLOT_PAGE_WIDTH = 155;
     private static final int SLOT_PAGE_HEIGHT = 160;
     private static final int[] SLOT_ROWS = { 8, 30, 53, 71, 94, 112 };
     private static final String LANG = "gui.touhou_little_maid.wireless_io.";
@@ -82,6 +82,8 @@ public class GuiWirelessIO extends GuiContainer {
         for (int slot = 0; slot < MaidInventory.BACKPACK_SLOTS; slot++) {
             this.buttonList.add(new SlotButton(slot, left + 8 + slot % 6 * 18, top + SLOT_ROWS[slot / 6]));
         }
+        this.buttonList.add(new SlotButton(ItemWirelessIO.MAIN_HAND_CONFIG_SLOT, left + 131, top + 8));
+        this.buttonList.add(new SlotButton(ItemWirelessIO.OFF_HAND_CONFIG_SLOT, left + 131, top + 26));
         this.buttonList
             .add(new GuiButton(BUTTON_DONE, left, top + 140, 60, 20, StatCollector.translateToLocal("gui.done")));
         this.buttonList.add(
@@ -115,6 +117,15 @@ public class GuiWirelessIO extends GuiContainer {
             136);
         for (Object value : buttonList) {
             ((GuiButton) value).drawButton(mc, mouseX, mouseY);
+        }
+        for (Object value : buttonList) {
+            if (value instanceof SlotButton slot && slot.mousePressed(mc, mouseX, mouseY)
+                && slot.id >= SLOT_BUTTON_START + ItemWirelessIO.MAIN_HAND_CONFIG_SLOT) {
+                String key = slot.id == SLOT_BUTTON_START + ItemWirelessIO.MAIN_HAND_CONFIG_SLOT ? "main_hand"
+                    : "off_hand";
+                drawHoveringText(List.of(StatCollector.translateToLocal(LANG + key)), mouseX, mouseY, fontRendererObj);
+                break;
+            }
         }
     }
 
@@ -202,7 +213,7 @@ public class GuiWirelessIO extends GuiContainer {
         CommonProxy.NETWORK.sendToServer(new WirelessIOModeMessage(this.maidToChest, this.blacklist));
     }
 
-    // PORT: upstream WirelessIOSlotButton. The backpack occupies the left panel of the atlas.
+    // PORT: upstream WirelessIOSlotButton.
     private class SlotButton extends GuiButton {
 
         private final long slotMask;

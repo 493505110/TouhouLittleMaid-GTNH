@@ -1370,3 +1370,12 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
   含 `MAID_WIRELESS_GUI_PASS` 和 `MAID_WIRELESS_SLOT_CONFIG_PASS`。
 - 完整 Brain 回归通过，`_work/brain-smoke/run-wireless-slot-config.log` 含 `MAID_BRAIN_SCHEDULE_MEAL_PASS`、
   `MAID_BRAIN_SWIM_ROUTE_PASS` 和 `MAID_MOUNT_RIDEABLE_PASS`。
+
+## 110. 隙间双手装备槽
+
+- 精简集成服通过 `WirelessIOHelper.tick` 验证主手和副手各自的传输开关、储物优先顺序、堆叠补满与数量守恒。
+  护甲和超出当前背包容量的槽位不搬运。旧绑定与 27/36 格配置默认保留双手，新绑定默认允许传输。
+- 精简客户端复测隙间开窗、草稿及确认，核对双手按钮位置并提交一个禁用副手、启用主手的设置。
+  服务端数据和同步后的客户端物品一致，超出 38 格的位掩码不生效。JDK 25 完整构建通过。
+  `_work/wireless-gui-smoke/run-hands.log` 含 `MAID_WIRELESS_HAND_TRANSFER_PASS` 和 `MAID_WIRELESS_SLOT_CONFIG_PASS`。
+- 完整 Brain 回归通过，见 `_work/brain-smoke/run-wireless-hands.log`。

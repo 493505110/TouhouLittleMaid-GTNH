@@ -2,7 +2,6 @@ package com.github.tartaricacid.touhoulittlemaid.network;
 
 import net.minecraft.entity.player.EntityPlayerMP;
 
-import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 import com.github.tartaricacid.touhoulittlemaid.gui.WirelessIOContainer;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemWirelessIO;
 
@@ -52,7 +51,7 @@ public final class WirelessIOSlotConfigMessage implements IMessage {
         @Override
         public IMessage onMessage(WirelessIOSlotConfigMessage message, MessageContext context) {
             EntityPlayerMP player = context.getServerHandler().playerEntity;
-            if (player != null && message.disabledSlots >>> MaidInventory.BACKPACK_SLOTS == 0) {
+            if (player != null && message.disabledSlots >>> ItemWirelessIO.SLOT_CONFIG_SIZE == 0) {
                 ServerTasks.submit(() -> message.apply(player));
             }
             return null;

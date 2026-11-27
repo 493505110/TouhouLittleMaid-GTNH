@@ -1,5 +1,7 @@
 package com.github.tartaricacid.touhoulittlemaid.util;
 
+import java.util.Arrays;
+
 import net.minecraft.block.BlockChest;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.inventory.IInventory;
@@ -8,6 +10,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.tileentity.TileEntityChest;
 
+import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 import com.github.tartaricacid.touhoulittlemaid.gui.AbstractMaidContainer;
@@ -90,27 +93,48 @@ public final class WirelessIOHelper {
                 : 1;
         boolean blacklist = ItemWirelessIO.isBlacklist(wirelessIO);
         ItemStack[] filter = ItemWirelessIO.getFilterList(wirelessIO);
+        MaidInventory inventory = maid.getMaidInventory();
+        int[] maidSlots = getTransferSlots(inventory, ItemWirelessIO.getSlotConfig(wirelessIO));
         if (ItemWirelessIO.isMaidToChest(wirelessIO)) {
-            maidToChest(maid, chest, blacklist, filter, wirelessIO, side);
+            maidToChest(inventory, maidSlots, chest, blacklist, filter, side);
         } else {
-            chestToMaid(chest, maid, blacklist, filter, wirelessIO, side);
+            chestToMaid(chest, inventory, maidSlots, blacklist, filter, side);
         }
     }
 
-    private static void maidToChest(EntityMaid maid, IInventory chest, boolean blacklist, ItemStack[] filter,
-        ItemStack config, int side) {
-        MaidInventory inventory = maid.getMaidInventory();
-        int maxIndex = Math.min(inventory.getAvailableMaxIndex(), MaidInventory.SIZE);
-        for (int slot = MaidInventory.EQUIPMENT_SLOTS; slot < maxIndex; slot++) {
+    // Upstream getAvailableInv(false) visits the active backpack, then the main hand and offhand.
+    private static int[] getTransferSlots(MaidInventory inventory, long disabledSlots) {
+        int storageSlots = Math.min(inventory.getAvailableMaxIndex(), MaidInventory.SIZE)
+            - MaidInventory.EQUIPMENT_SLOTS;
+        int[] slots = new int[ItemWirelessIO.SLOT_CONFIG_SIZE];
+        int count = 0;
+        for (int slot = 0; slot < storageSlots; slot++) {
+            if ((disabledSlots & (1L << slot)) == 0) {
+                slots[count++] = MaidInventory.EQUIPMENT_SLOTS + slot;
+            }
+        }
+        if ((disabledSlots & (1L << ItemWirelessIO.MAIN_HAND_CONFIG_SLOT)) == 0) {
+            slots[count++] = MaidInventory.MAIN_HAND;
+        }
+        if ((disabledSlots & (1L << ItemWirelessIO.OFF_HAND_CONFIG_SLOT)) == 0) {
+            slots[count++] = MaidInventory.OFF_HAND;
+        }
+        return Arrays.copyOf(slots, count);
+    }
+
+    private static void maidToChest(MaidInventory inventory, int[] maidSlots, IInventory chest, boolean blacklist,
+        ItemStack[] filter, int side) {
+        int[] chestSlots = new int[chest.getSizeInventory()];
+        Arrays.setAll(chestSlots, slot -> slot);
+        for (int slot : maidSlots) {
             ItemStack stack = inventory.getStackInSlot(slot);
-            if (stack == null || ItemWirelessIO.isWirelessIO(stack)) {
+            if (stack == null || stack.stackSize <= 0 || ItemWirelessIO.isWirelessIO(stack)) {
                 continue;
             }
-            if (ItemWirelessIO.isSlotDisabled(config, slot - MaidInventory.EQUIPMENT_SLOTS)
-                || !allowMove(stack, blacklist, filter)) {
+            if (!allowMove(stack, blacklist, filter)) {
                 continue;
             }
-            ItemStack remaining = insertInto(chest, stack.copy(), 0, chest.getSizeInventory(), null, side);
+            ItemStack remaining = insertInto(chest, stack, chestSlots, side);
             int moved = stack.stackSize - (remaining == null ? 0 : remaining.stackSize);
             if (moved > 0) {
                 inventory.decrStackSize(slot, moved);
@@ -118,25 +142,18 @@ public final class WirelessIOHelper {
         }
     }
 
-    private static void chestToMaid(IInventory chest, EntityMaid maid, boolean blacklist, ItemStack[] filter,
-        ItemStack config, int side) {
-        MaidInventory inventory = maid.getMaidInventory();
-        int maxIndex = Math.min(inventory.getAvailableMaxIndex(), MaidInventory.SIZE);
+    private static void chestToMaid(IInventory chest, MaidInventory inventory, int[] maidSlots, boolean blacklist,
+        ItemStack[] filter, int side) {
         for (int slot = 0; slot < chest.getSizeInventory(); slot++) {
             ItemStack stack = chest.getStackInSlot(slot);
-            if (stack == null || ItemWirelessIO.isWirelessIO(stack)) {
+            if (stack == null || stack.stackSize <= 0 || ItemWirelessIO.isWirelessIO(stack)) {
                 continue;
             }
-            if (!allowMove(stack, blacklist, filter) || !canExtract(chest, slot, stack, side)) {
+            if (!allowMove(stack, blacklist, filter) || !canExtract(chest, slot, stack, side)
+                || GeneralConfig.containsItem(GeneralConfig.maidBackpackBlacklist, stack)) {
                 continue;
             }
-            ItemStack remaining = insertInto(
-                inventory,
-                stack.copy(),
-                MaidInventory.EQUIPMENT_SLOTS,
-                maxIndex,
-                config,
-                side);
+            ItemStack remaining = insertInto(inventory, stack, maidSlots, side);
             int moved = stack.stackSize - (remaining == null ? 0 : remaining.stackSize);
             if (moved > 0) {
                 chest.decrStackSize(slot, moved);
@@ -197,23 +214,17 @@ public final class WirelessIOHelper {
                 || sided.canExtractItem(slot, stack, side));
     }
 
-    private static boolean canInsert(IInventory inventory, int slot, ItemStack stack, ItemStack config, int side) {
-        return (config == null || !ItemWirelessIO.isSlotDisabled(config, slot - MaidInventory.EQUIPMENT_SLOTS))
-            && inventory.isItemValidForSlot(slot, stack)
-            && accessible(inventory, slot, side)
+    private static boolean canInsert(IInventory inventory, int slot, ItemStack stack, int side) {
+        return inventory.isItemValidForSlot(slot, stack) && accessible(inventory, slot, side)
             && (!(inventory instanceof net.minecraft.inventory.ISidedInventory sided)
                 || sided.canInsertItem(slot, stack, side));
     }
 
     /** Stack onto matching slots first, then fill empty slots. */
-    private static ItemStack insertInto(IInventory dest, ItemStack stack, int startSlot, int endSlot, ItemStack config,
-        int side) {
-        if (stack == null) {
-            return null;
-        }
+    private static ItemStack insertInto(IInventory dest, ItemStack stack, int[] slots, int side) {
         ItemStack remaining = stack.copy();
-        for (int slot = startSlot; slot < endSlot && remaining.stackSize > 0; slot++) {
-            if (!canInsert(dest, slot, remaining, config, side)) {
+        for (int slot : slots) {
+            if (!canInsert(dest, slot, remaining, side)) {
                 continue;
             }
             ItemStack existing = dest.getStackInSlot(slot);
@@ -227,10 +238,13 @@ public final class WirelessIOHelper {
                 existing.stackSize += move;
                 remaining.stackSize -= move;
                 dest.markDirty();
+                if (remaining.stackSize == 0) {
+                    return null;
+                }
             }
         }
-        for (int slot = startSlot; slot < endSlot && remaining.stackSize > 0; slot++) {
-            if (dest.getStackInSlot(slot) != null || !canInsert(dest, slot, remaining, config, side)) {
+        for (int slot : slots) {
+            if (dest.getStackInSlot(slot) != null || !canInsert(dest, slot, remaining, side)) {
                 continue;
             }
             int limit = Math.min(dest.getInventoryStackLimit(), remaining.getMaxStackSize());
@@ -239,6 +253,9 @@ public final class WirelessIOHelper {
             placed.stackSize = move;
             dest.setInventorySlotContents(slot, placed);
             remaining.stackSize -= move;
+            if (remaining.stackSize == 0) {
+                return null;
+            }
         }
         return remaining.stackSize <= 0 ? null : remaining;
     }

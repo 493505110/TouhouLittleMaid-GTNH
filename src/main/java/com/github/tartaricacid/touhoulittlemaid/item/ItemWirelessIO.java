@@ -33,6 +33,9 @@ import com.github.tartaricacid.touhoulittlemaid.network.ServerTasks;
 public class ItemWirelessIO extends Item {
 
     public static final int FILTER_LIST_SIZE = 9;
+    public static final int MAIN_HAND_CONFIG_SLOT = MaidInventory.BACKPACK_SLOTS;
+    public static final int OFF_HAND_CONFIG_SLOT = MAIN_HAND_CONFIG_SLOT + 1;
+    public static final int SLOT_CONFIG_SIZE = OFF_HAND_CONFIG_SLOT + 1;
     public static final String FILTER_LIST_TAG = "ItemFilterList";
     public static final String FILTER_MODE_TAG = "ItemFilterMode";
     public static final String IO_MODE_TAG = "ItemIOMode";
@@ -40,18 +43,24 @@ public class ItemWirelessIO extends Item {
     private static final String SLOT_CONFIG_TAG = "SlotConfigData";
 
     public static boolean isSlotDisabled(ItemStack stack, int slot) {
-        if (!isWirelessIO(stack) || !stack.hasTagCompound() || slot < 0) {
-            return false;
-        }
-        byte[] config = stack.getTagCompound()
-            .getByteArray(SLOT_CONFIG_TAG);
-        return slot < config.length && config[slot] != 0;
+        return slot >= 0 && slot < SLOT_CONFIG_SIZE && (getSlotConfig(stack) & (1L << slot)) != 0;
     }
 
     public static long getSlotConfig(ItemStack stack) {
+        if (!isWirelessIO(stack) || !stack.hasTagCompound()) {
+            return 0;
+        }
+        NBTTagCompound tag = stack.getTagCompound();
+        byte[] config = tag.getByteArray(SLOT_CONFIG_TAG);
         long disabledSlots = 0;
-        for (int slot = 0; slot < MaidInventory.BACKPACK_SLOTS; slot++) {
-            if (isSlotDisabled(stack, slot)) {
+        for (int slot = 0; slot < Math.min(config.length, SLOT_CONFIG_SIZE); slot++) {
+            if (config[slot] != 0) {
+                disabledSlots |= 1L << slot;
+            }
+        }
+        // Legacy items only transfer from storage. Preserve each missing hand's old behavior.
+        if (tag.hasKey(SLOT_CONFIG_TAG, 7) || tag.hasKey(BINDING_POS, 11)) {
+            for (int slot = Math.max(config.length, MAIN_HAND_CONFIG_SLOT); slot < SLOT_CONFIG_SIZE; slot++) {
                 disabledSlots |= 1L << slot;
             }
         }
@@ -60,7 +69,7 @@ public class ItemWirelessIO extends Item {
 
     public static void setSlotConfig(ItemStack stack, long disabledSlots) {
         if (isWirelessIO(stack)) {
-            byte[] config = new byte[MaidInventory.BACKPACK_SLOTS];
+            byte[] config = new byte[SLOT_CONFIG_SIZE];
             for (int slot = 0; slot < config.length; slot++) {
                 config[slot] = (byte) (disabledSlots >>> slot & 1L);
             }
@@ -118,7 +127,11 @@ public class ItemWirelessIO extends Item {
 
     public static void setBindingPos(ItemStack stack, int x, int y, int z) {
         if (isWirelessIO(stack)) {
-            getOrCreateTag(stack).setIntArray(BINDING_POS, new int[] { x, y, z });
+            NBTTagCompound tag = getOrCreateTag(stack);
+            if (!tag.hasKey(BINDING_POS, 11) && !tag.hasKey(SLOT_CONFIG_TAG, 7)) {
+                setSlotConfig(stack, 0);
+            }
+            tag.setIntArray(BINDING_POS, new int[] { x, y, z });
         }
     }
 
