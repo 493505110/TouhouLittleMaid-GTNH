@@ -7,13 +7,14 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.ChatComponentTranslation;
-import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
+import net.minecraftforge.common.util.ForgeDirection;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.block.BlockStatue;
 import com.github.tartaricacid.touhoulittlemaid.block.ModBlocks;
 import com.github.tartaricacid.touhoulittlemaid.compat.backhand.BackhandCompat;
+import com.github.tartaricacid.touhoulittlemaid.init.MaidAchievements;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityStatue;
 
 /**
@@ -66,7 +67,7 @@ public class ItemChisel extends Item {
             return true;
         }
         NBTTagCompound data = AbstractStoreMaidItem.getMaidData(photo);
-        int facing = facingFromPlayer(player);
+        int facing = statueFacing(side);
         TileEntityStatue.Size[] sizes = TileEntityStatue.Size.values();
         for (int i = sizes.length - 1; i >= 0; i--) {
             TileEntityStatue.Size size = sizes[i];
@@ -75,11 +76,11 @@ public class ItemChisel extends Item {
                 continue;
             }
             placeStatue(world, x, y, z, size, facing, blocks, data);
-            player.inventory.decrStackSize(photoSlot, 1);
             if (!player.capabilities.isCreativeMode) {
                 stack.damageItem(i + 1, player);
             }
             world.playSoundEffect(x + 0.5D, y + 0.5D, z + 0.5D, "random.anvil_land", 0.5F, 1.5F);
+            MaidAchievements.CHISEL_STATUE.award(player);
             return true;
         }
         return false;
@@ -101,18 +102,13 @@ public class ItemChisel extends Item {
     }
 
     /** 0 = north, 1 = east, 2 = south, 3 = west. */
-    private static int facingFromPlayer(EntityPlayer player) {
-        int index = MathHelper.floor_double((player.rotationYaw * 4.0F / 360.0F) + 0.5D) & 3;
-        switch (index) {
-            case 0:
-                return 2;
-            case 1:
-                return 3;
-            case 2:
-                return 0;
-            default:
-                return 1;
-        }
+    private static int statueFacing(int side) {
+        return switch (ForgeDirection.getOrientation(side)) {
+            case EAST -> 1;
+            case SOUTH -> 2;
+            case WEST -> 3;
+            default -> 0;
+        };
     }
 
     /**

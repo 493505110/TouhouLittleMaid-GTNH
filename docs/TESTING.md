@@ -263,7 +263,7 @@ Backhand 1.8.18；独立服务端使用现有 Java 8 开发启动配置且不安
 - 两种环境均检查主手→副手→可用背包的查找顺序，排除盔甲及锁定格；
   装备包序列化和库存 NBT 往返保留副手，使用物品的临时状态不持久化。
 - 无 Backhand 时验证可选类正常加载及凿子背包照片回退；有 Backhand 时验证
-  背包照片不能代替副手照片、主手凿子消耗一张副手照片、拒绝副手凿子触发。
+  背包照片不能代替副手照片、主手凿子从副手取样、拒绝副手凿子触发。照片消耗行为后来按第 124 节对齐。
 - 副手剪毛验证剪刀损坏后清槽；挤奶、灭火器、播种、御币弹幕、放火把检查
   正确来源槽、消耗/耐久和主手保留，弹幕附魔取自实际发射的副手御币。
 - 真实 world tick 验证食物完整计时结束后才消耗一份并治疗，换物取消不消耗；
@@ -1496,3 +1496,13 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
   客户端粒子列表确认收到拍照产生的爆炸粒子。
 - 完整 `build` 及 `gradlew.bat -I _work/camera-smoke/init.gradle runClient --offline --no-problems-report --no-configuration-cache`
   均通过。`_work/camera-smoke/run.log` 含 `MAID_CAMERA_PASS`。
+
+## 124. 凿子按点击面雕刻并保留照片
+
+- 生存模式精简集成服用同一张照片雕刻两次。东侧点击使用东向的 2×4×2 黏土占用格，
+  16 块雕像部件和核心数据均正确，额外黏土不受影响。从上面敲击单块黏土时使用北向微型雕像。
+- 两次分别消耗 3 点和 1 点凿子耐久，保留照片数量及 NBT，成就只解锁一次。
+  缺少适用照片或敲击非黏土时不雕刻、不消耗耐久、不解锁成就。
+- JDK 25 完整 `build` 通过。使用 `_work/chisel-smoke/init.gradle` 执行 `runClient --offline`，
+  加 `-PchiselSmokeBackhand` 时验证 Backhand 1.8.18 副手照片，默认验证背包回退。
+  `run-with-backhand.log` 和 `run-without-backhand.log` 含对应的 `MAID_CHISEL_PASS`。

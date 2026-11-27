@@ -52,7 +52,8 @@ public enum MaidAchievements {
     USE_SERVANT_BELL(14, 2, () -> new ItemStack(ModItems.SERVANT_BELL)),
     USE_RED_FOX_SCROLL(14, 4, () -> new ItemStack(ModItems.RED_FOX_SCROLL)),
     USE_WHITE_FOX_SCROLL(14, 6, () -> new ItemStack(ModItems.WHITE_FOX_SCROLL)),
-    PHOTO_MAID(14, 8, () -> new ItemStack(ModItems.CAMERA));
+    PHOTO_MAID(14, 8, () -> new ItemStack(ModItems.CAMERA)),
+    CHISEL_STATUE(16, 8, () -> new ItemStack(ModItems.CHISEL));
 
     private final int column;
     private final int row;
