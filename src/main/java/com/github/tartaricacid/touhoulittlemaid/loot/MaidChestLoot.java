@@ -38,9 +38,9 @@ public final class MaidChestLoot {
     private MaidChestLoot() {}
 
     public static void register() {
-        addBackpacks(ChestGenHooks.MINESHAFT_CORRIDOR, 16.0D / 66);
-        add(ChestGenHooks.DUNGEON_CHEST, 0.2D, ModItems.FURNACE_BACKPACK, ModItems.CRAFTING_TABLE_BACKPACK);
-        add(ChestGenHooks.STRONGHOLD_CORRIDOR, 0.2D, ModItems.ENDER_CHEST_BACKPACK);
+        registerBonusPool(ChestGenHooks.MINESHAFT_CORRIDOR, MaidChestLoot::addNormalBackpackLoot);
+        registerBonusPool(ChestGenHooks.DUNGEON_CHEST, MaidChestLoot::addFunctionalBackpackLoot);
+        registerBonusPool(ChestGenHooks.STRONGHOLD_CORRIDOR, MaidChestLoot::addEnderBackpackLoot);
         registerBonusPool(ChestGenHooks.PYRAMID_DESERT_CHEST, MaidChestLoot::addPyramidLoot);
         registerBonusPool(ChestGenHooks.PYRAMID_JUNGLE_CHEST, MaidChestLoot::addPyramidLoot);
         List<BoardLoot> boards = loadBoardLoot();
@@ -180,22 +180,28 @@ public final class MaidChestLoot {
         }
     }
 
-    private static void addBackpacks(String category, double expectedCount) {
-        int weight = poolWeight(category, expectedCount);
-        addItem(category, ModItems.MAID_BACKPACK_SMALL, Math.max(1, Math.round(weight * 3F / 16)));
-        addItem(category, ModItems.MAID_BACKPACK_MIDDLE, Math.max(1, Math.round(weight * 9F / 16)));
-        addItem(category, ModItems.MAID_BACKPACK_BIG, Math.max(1, Math.round(weight * 4F / 16)));
-    }
-
-    private static void add(String category, double expectedCount, Item... items) {
-        int weight = Math.max(1, Math.round((float) poolWeight(category, expectedCount) / items.length));
-        for (Item item : items) {
-            addItem(category, item, weight);
+    // PORT: upstream NORMAL_BACKPACK, FURNACE_OR_CRAFTING_TABLE_BACKPACK and ENDER_CHEST_BACKPACK.
+    private static void addNormalBackpackLoot(Random random, IInventory chest) {
+        int roll = random.nextInt(66);
+        Item backpack = roll < 3 ? ModItems.MAID_BACKPACK_SMALL
+            : roll < 12 ? ModItems.MAID_BACKPACK_MIDDLE : roll < 16 ? ModItems.MAID_BACKPACK_BIG : null;
+        if (backpack != null) {
+            putBonusLoot(random, chest, findEmptySlots(chest), new ItemStack(backpack));
         }
     }
 
-    private static void addItem(String category, Item item, int weight) {
-        ChestGenHooks.addItem(category, new WeightedRandomChestContent(new ItemStack(item), 1, 1, weight));
+    private static void addFunctionalBackpackLoot(Random random, IInventory chest) {
+        int roll = random.nextInt(10);
+        if (roll < 2) {
+            Item backpack = roll == 0 ? ModItems.FURNACE_BACKPACK : ModItems.CRAFTING_TABLE_BACKPACK;
+            putBonusLoot(random, chest, findEmptySlots(chest), new ItemStack(backpack));
+        }
+    }
+
+    private static void addEnderBackpackLoot(Random random, IInventory chest) {
+        if (random.nextInt(5) == 0) {
+            putBonusLoot(random, chest, findEmptySlots(chest), new ItemStack(ModItems.ENDER_CHEST_BACKPACK));
+        }
     }
 
     private static void enchantBauble(Random random, ItemStack stack) {
@@ -211,14 +217,6 @@ public final class MaidChestLoot {
                 + random.nextInt(enchantment.getMaxLevel() - enchantment.getMinLevel() + 1);
             stack.addEnchantment(enchantment, level);
         }
-    }
-
-    private static int poolWeight(String category, double expectedCount) {
-        ChestGenHooks chest = ChestGenHooks.getInfo(category);
-        int totalWeight = WeightedRandom.getTotalWeight(chest.getItems(new Random(0)));
-        double maxRolls = Math.max(chest.getMin(), chest.getMax() - 1);
-        double rolls = (chest.getMin() + maxRolls) / 2.0D;
-        return Math.max(1, (int) Math.round(totalWeight * expectedCount / Math.max(1, rolls - expectedCount)));
     }
 
     private static void addBoardLoot(Random random, IInventory chest, List<Integer> emptySlots,

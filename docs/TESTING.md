@@ -1652,3 +1652,14 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
 - 同种子对照确认已有物品和槽位保持一致。丛林神庙发射器未接入饰品池。
 - JDK 25 完整 `build` 与定向冒烟通过。日志 `_work/maid-appearance-smoke/run-pyramid-loot.log` 含
   `TLM_PYRAMID_RARE_LOOT_PASS`，以及要塞图书馆和 VillageNames 职业箱的回归通过标记。
+
+## 142. 矿井、地牢与要塞走廊独立背包奖励
+
+- 精简集成客户端通过 Forge 的实际宝箱填充入口，逐项检查矿井全部 66 个结果、地牢 10 个结果和
+  要塞走廊 5 个结果。每箱最多追加一个背包，大小和功能类型的权重与上游独立奖池相同。
+- 每类宝箱使用 100 个相同随机种子比较含标记的池与原始加权池，原有物品和槽位保持一致。
+  满箱时不覆盖已有物品。回归要塞图书馆、两类神庙以及实际安装 VillageNames 的职业宝箱。
+- JDK 25 `spotlessApply build --offline --no-problems-report` 通过；使用
+  `_work/maid-appearance-smoke/village-loot.gradle` 和 `-PwithVillageNames` 运行精简客户端通过。
+  `_work/upstream-alignment/run-backpack-loot.log` 包含 `TLM_BACKPACK_INDEPENDENT_LOOT_PASS`、
+  `TLM_LIBRARY_LOOT_PASS`、`TLM_PYRAMID_RARE_LOOT_PASS` 和 `TLM_VILLAGE_LOOT_PASS installed=true`。
