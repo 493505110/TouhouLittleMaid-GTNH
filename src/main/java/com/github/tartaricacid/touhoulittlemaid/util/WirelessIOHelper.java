@@ -9,12 +9,15 @@ import net.minecraft.inventory.InventoryLargeChest;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.tileentity.TileEntityChest;
+import net.minecraftforge.common.MinecraftForge;
 
+import com.github.tartaricacid.touhoulittlemaid.api.event.MaidWirelessIOEvent;
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
-import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 import com.github.tartaricacid.touhoulittlemaid.gui.AbstractMaidContainer;
+import com.github.tartaricacid.touhoulittlemaid.gui.WirelessIOInventory;
 import com.github.tartaricacid.touhoulittlemaid.inventory.handler.BaubleInventory;
+import com.github.tartaricacid.touhoulittlemaid.inventory.handler.WirelessMaidInventory;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemWirelessIO;
 
 /**
@@ -92,38 +95,37 @@ public final class WirelessIOHelper {
                         .getInteger("BindingSide")))
                 : 1;
         boolean blacklist = ItemWirelessIO.isBlacklist(wirelessIO);
-        ItemStack[] filter = ItemWirelessIO.getFilterList(wirelessIO);
-        MaidInventory inventory = maid.getMaidInventory();
-        int[] maidSlots = getTransferSlots(inventory, ItemWirelessIO.getSlotConfig(wirelessIO));
-        if (ItemWirelessIO.isMaidToChest(wirelessIO)) {
+        IInventory filter = new WirelessIOInventory(wirelessIO.copy());
+        WirelessMaidInventory inventory = new WirelessMaidInventory(maid.getMaidInventory());
+        boolean[] disabled = inventory.getDisabledSlots(ItemWirelessIO.getSlotConfig(wirelessIO));
+        boolean exporting = ItemWirelessIO.isMaidToChest(wirelessIO);
+        MaidWirelessIOEvent event = exporting
+            ? new MaidWirelessIOEvent.MaidToChest(maid, inventory, chest, filter, blacklist, disabled)
+            : new MaidWirelessIOEvent.ChestToMaid(maid, inventory, chest, filter, blacklist, disabled);
+        if (MinecraftForge.EVENT_BUS.post(event)) {
+            return;
+        }
+        int[] maidSlots = getTransferSlots(disabled);
+        if (exporting) {
             maidToChest(inventory, maidSlots, chest, blacklist, filter, side);
         } else {
             chestToMaid(chest, inventory, maidSlots, blacklist, filter, side);
         }
     }
 
-    // Upstream getAvailableInv(false) visits the active backpack, then the main hand and offhand.
-    private static int[] getTransferSlots(MaidInventory inventory, long disabledSlots) {
-        int storageSlots = Math.min(inventory.getAvailableMaxIndex(), MaidInventory.SIZE)
-            - MaidInventory.EQUIPMENT_SLOTS;
-        int[] slots = new int[ItemWirelessIO.SLOT_CONFIG_SIZE];
+    private static int[] getTransferSlots(boolean[] disabledSlots) {
+        int[] slots = new int[disabledSlots.length];
         int count = 0;
-        for (int slot = 0; slot < storageSlots; slot++) {
-            if ((disabledSlots & (1L << slot)) == 0) {
-                slots[count++] = MaidInventory.EQUIPMENT_SLOTS + slot;
+        for (int slot = 0; slot < disabledSlots.length; slot++) {
+            if (!disabledSlots[slot]) {
+                slots[count++] = slot;
             }
-        }
-        if ((disabledSlots & (1L << ItemWirelessIO.MAIN_HAND_CONFIG_SLOT)) == 0) {
-            slots[count++] = MaidInventory.MAIN_HAND;
-        }
-        if ((disabledSlots & (1L << ItemWirelessIO.OFF_HAND_CONFIG_SLOT)) == 0) {
-            slots[count++] = MaidInventory.OFF_HAND;
         }
         return Arrays.copyOf(slots, count);
     }
 
-    private static void maidToChest(MaidInventory inventory, int[] maidSlots, IInventory chest, boolean blacklist,
-        ItemStack[] filter, int side) {
+    private static void maidToChest(IInventory inventory, int[] maidSlots, IInventory chest, boolean blacklist,
+        IInventory filter, int side) {
         int[] chestSlots = new int[chest.getSizeInventory()];
         Arrays.setAll(chestSlots, slot -> slot);
         for (int slot : maidSlots) {
@@ -142,15 +144,14 @@ public final class WirelessIOHelper {
         }
     }
 
-    private static void chestToMaid(IInventory chest, MaidInventory inventory, int[] maidSlots, boolean blacklist,
-        ItemStack[] filter, int side) {
+    private static void chestToMaid(IInventory chest, IInventory inventory, int[] maidSlots, boolean blacklist,
+        IInventory filter, int side) {
         for (int slot = 0; slot < chest.getSizeInventory(); slot++) {
             ItemStack stack = chest.getStackInSlot(slot);
             if (stack == null || stack.stackSize <= 0 || ItemWirelessIO.isWirelessIO(stack)) {
                 continue;
             }
-            if (!allowMove(stack, blacklist, filter) || !canExtract(chest, slot, stack, side)
-                || GeneralConfig.containsItem(GeneralConfig.maidBackpackBlacklist, stack)) {
+            if (!allowMove(stack, blacklist, filter) || !canExtract(chest, slot, stack, side)) {
                 continue;
             }
             ItemStack remaining = insertInto(inventory, stack, maidSlots, side);
@@ -161,9 +162,10 @@ public final class WirelessIOHelper {
         }
     }
 
-    private static boolean allowMove(ItemStack stack, boolean blacklist, ItemStack[] filter) {
+    private static boolean allowMove(ItemStack stack, boolean blacklist, IInventory filter) {
         boolean matched = false;
-        for (ItemStack entry : filter) {
+        for (int slot = 0; slot < filter.getSizeInventory(); slot++) {
+            ItemStack entry = filter.getStackInSlot(slot);
             if (entry != null && stack.getItem() == entry.getItem() && stack.getItemDamage() == entry.getItemDamage()) {
                 matched = true;
                 break;

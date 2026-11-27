@@ -1386,3 +1386,11 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
   切到家园后分别验证工作、休息和睡觉半径，以及从女仆当前位置量距。关闭家园后恢复跟随半径。
 - JDK 25 完整构建与定向冒烟通过。`_work/wireless-gui-smoke/run-range.log` 含
   `MAID_WIRELESS_ACTIVITY_RANGE_PASS`，同次运行复测双手传输和槽位配置。
+
+## 112. 隙间传输扩展事件
+
+- 精简集成服从 `WirelessIOHelper.tick` 触发双向搬运。Forge 监听器检查可用储物格和双手的映射、
+  箱子和名单状态，并分别取消两种传输，确认双方库存保持原样。箱子打开时不派发事件。
+- 监听器临时改写过滤条目和槽位开关，验证本次搬运使用修改后的数据，随后核对隙间原有设置。
+- JDK 25 完整构建和定向冒烟通过。`_work/wireless-gui-smoke/run-event.log` 含 `MAID_WIRELESS_EVENT_PASS`，
+  同次运行复测活动半径、双手传输和槽位配置。
