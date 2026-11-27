@@ -61,6 +61,7 @@ import com.github.tartaricacid.touhoulittlemaid.client.renderer.tileentity.TileE
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.tileentity.TileEntityStatueRenderer;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.tileentity.TileEntityWChessRenderer;
 import com.github.tartaricacid.touhoulittlemaid.client.resource.MaidModelPacks;
+import com.github.tartaricacid.touhoulittlemaid.client.resource.MaidSoundResourcePack;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityBox;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityBroom;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityBroomSeat;
@@ -109,6 +110,7 @@ import cpw.mods.fml.client.registry.RenderingRegistry;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.event.FMLInitializationEvent;
 import cpw.mods.fml.common.event.FMLPostInitializationEvent;
+import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 
 /**
  * Client-only proxy. Rendering, model loading and client key bindings are
@@ -271,6 +273,12 @@ public class ClientProxy extends CommonProxy {
                 inventory.setInventorySlotContents(slot, message.stacks[slot]);
             }
         }
+    }
+
+    @Override
+    public void preInit(FMLPreInitializationEvent event) {
+        super.preInit(event);
+        MaidSoundResourcePack.install();
     }
 
     @Override

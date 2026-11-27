@@ -34,7 +34,7 @@ public class MaidSoundPackMessageHandler implements IMessageHandler<MaidSoundPac
             || player.getDistanceSqToEntity(maid) > 64.0D) {
             return;
         }
-        if (!MaidSoundPacks.exists(message.packId)) {
+        if (!MaidSoundPacks.isValidId(message.packId)) {
             return;
         }
         maid.setSoundPackId(message.packId);

@@ -21,7 +21,7 @@ DataWatcher 同步，NBT 保存主人/坐姿/任务/背包。路线与验收标�
 | P2 | 物品、方块、祭坛、背包、墓碑 | 43 条内置祭坛配方，可用 CraftTweaker 增删或替换。官方独立服务端验证脚本注册 |
 | P3 | AI、日程与工作模式 | 18 个可选模式，含耕作、战斗、钓鱼等。支持地面、骑乘、逃险和自愈日程 |
 | P4 | GUI 与网络同步 | 女仆配置、模型和语音选择、Cloth Config 全局设置。精简双客户端验证重连和跨维度 |
-| P5 | 模型包、皮肤、音效包 | 支持 Gecko 和旧版女仆模型、内置坐垫动画、上游模型目录下载及两套内置语音 |
+| P5 | 模型包、皮肤、音效包 | 支持 Gecko 和旧版女仆模型、内置坐垫动画、上游模型目录下载、两套内置语音及外部语音包 |
 | P6 | 兼容层、性能、多人、回归 | 接入 NEI、CraftTweaker、Backhand、Waila 和 BaublesExpanded。官方 2.9.0 客户端和独立服务端已通过定向回归 |
 
 已验证的场景和测试范围见 [docs/TESTING.md](docs/TESTING.md)，1.7.10 API 差异记录在
@@ -62,6 +62,35 @@ Altar.removeRecipe("spawn_lightning_bolt");
 用同一个 ID 调用 `addRecipe` 会替换原配方。内置 ID 见
 [`AltarRecipes`](src/main/java/com/github/tartaricacid/touhoulittlemaid/crafting/AltarRecipes.java)。
 运行 `/mt reload` 时，CraftTweaker 先撤销旧脚本的编辑，再应用新脚本。
+
+## 外部语音包
+
+支持上游文件夹和 ZIP 语音包格式。文件夹放在游戏目录的 `tlm_custom_pack/` 中：
+
+```text
+tlm_custom_pack/my_voice_pack/
+  assets/my_voice/maid_sound.json
+  assets/my_voice/sounds/maid/mode/idle0.ogg
+  assets/my_voice/sounds/maid/ai/hurt0.ogg
+  assets/my_voice/sounds/maid/environment/morning0.ogg
+```
+
+`maid_sound.json` 至少包含包名，例如：
+
+```json
+{
+  "pack_name": "我的语音包",
+  "author": ["资源包作者"],
+  "description": "语音包说明"
+}
+```
+
+`my_voice` 是语音包 ID，使用 1–64 个小写英文字母、数字、下划线、连字符或点。
+声音文件名使用上游事件名，可不带编号或追加数字，如 `idle.ogg`、`idle0.ogg`、`idle1.ogg`。
+工作语音等缺省声音沿用上游的复用规则。ZIP 的根目录直接放置 `assets/`。
+
+启动游戏或按 `F3+T` 重载资源后，在女仆语音页选择和试听。语音包由每个客户端安装，
+专用服务端保存并同步所选 ID；没有安装对应包的客户端保持静音。
 
 ## 上游参考源码
 

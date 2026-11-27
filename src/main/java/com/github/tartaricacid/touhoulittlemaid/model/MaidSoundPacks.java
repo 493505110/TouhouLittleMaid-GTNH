@@ -1,13 +1,15 @@
 package com.github.tartaricacid.touhoulittlemaid.model;
 
-import java.util.Arrays;
+import java.util.Collection;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Random;
+import java.util.regex.Pattern;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 
 /**
- * Built-in maid voice packs.
+ * Maid voice pack identifiers shared by entity state and the client browser.
  *
  * <p>
  * PORT: upstream {@code DefaultMaidSoundPack} plus the two packs shipped inside
@@ -23,7 +25,8 @@ public final class MaidSoundPacks {
     public static final String PECO = "littlemaid_peco";
     public static final String TOUHOU = "touhou_little_maid";
 
-    private static final List<String> IDS = Arrays.asList(PECO, TOUHOU);
+    private static final Pattern VALID_ID = Pattern.compile("[a-z0-9_.-]{1,64}");
+    private static volatile List<String> ids = List.of(PECO, TOUHOU);
     /** Upstream {@code DefaultMaidSoundPack.PECO_CHANCE}. */
     private static final float PECO_CHANCE = 0.75F;
 
@@ -35,11 +38,27 @@ public final class MaidSoundPacks {
     }
 
     public static boolean exists(String id) {
-        return id != null && IDS.contains(id);
+        return id != null && ids.contains(id);
+    }
+
+    /** The dedicated server validates identifiers without requiring client-only audio resources. */
+    public static boolean isValidId(String id) {
+        return id != null && VALID_ID.matcher(id)
+            .matches();
+    }
+
+    /** Replaces the client catalog atomically when custom resource packs reload. */
+    public static void replaceExternal(Collection<String> externalIds) {
+        LinkedHashSet<String> all = new LinkedHashSet<>(List.of(PECO, TOUHOU));
+        externalIds.stream()
+            .filter(MaidSoundPacks::isValidId)
+            .sorted()
+            .forEach(all::add);
+        ids = List.copyOf(all);
     }
 
     public static List<String> getAll() {
-        return IDS;
+        return ids;
     }
 
     /** 1.7.10 string sound-event name for one voice. */

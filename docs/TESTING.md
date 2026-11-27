@@ -1559,7 +1559,7 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
 
 ## 131. 女仆模型与语音切换成就
 
-- 精简集成客户端发送实际模型和语音选择消息。非主人、超距、无效模型 ID、未知语音包及禁止换装的生存玩家
+- 精简集成客户端发送实际模型和语音选择消息。非主人、超距、无效模型 ID、无效语音包 ID 及禁止换装的生存玩家
   请求均保持原设置与成就状态。合法请求同步到客户端，分别解锁对应成就，重复选择时成就只计一次。
 - JDK 25 完整 `build` 和定向冒烟通过。`_work/maid-appearance-smoke/run.log` 含
   `MAID_APPEARANCE_ACHIEVEMENTS_PASS`。
@@ -1674,3 +1674,19 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
 - JDK 25 `spotlessApply build --offline --no-problems-report` 和带 VillageNames 的精简集成客户端通过。
   `_work/upstream-alignment/run-power-point-loot.log` 含 `TLM_POWER_POINT_INDEPENDENT_LOOT_PASS`，
   并包含背包、图书馆、两类神庙及 VillageNames 职业箱的回归通过标记。
+
+## 144. 外部文件夹及 ZIP 语音包
+
+- 精简客户端创建两个文件夹语音命名空间和一个 ZIP 语音包。通过原生声音注册表核对事件权重、
+  数字文件名及 idle / attack / hurt 的上游复用规则，读取 ZIP 中实际的 OGG 资源。
+- 原生声音注册的存在性检查不会读取或关闭流，因此使用延迟打开流，保证检查后可立即重命名 ZIP。
+  在 GUI 第二页选择 ZIP 语音包并试听，集成服接收后同步到客户端，女仆 NBT 往返保留外部 ID。
+  非法路径及超长 ID 请求不能覆盖当前设置。
+- 移走 ZIP 后执行实际资源重载，目录和原生声音注册表都移除对应条目；恢复并重载后只注册一次，
+  已选 ID 保持不变。专用服务端不要求客户端语音文件存在，客户端缺包时保持上游静音行为。
+- JDK 25 完整 `spotlessApply build --offline --no-problems-report` 及
+  `_work/upstream-alignment/custom-voice.gradle` 精简客户端专项通过。
+  `_work/upstream-alignment/run-custom-voice-final.log` 含 `TLM_CUSTOM_VOICE_PASS`。
+  另覆盖显式空图标字段、窗口缩放后的分页、空事件与缺包静音，日志中没有对应的未知或空声音告警。
+- 既有模型 / 语音权限与同步回归通过，日志 `_work/upstream-alignment/run-appearance-after-custom-voice.log` 含
+  `MAID_APPEARANCE_ACHIEVEMENTS_PASS`。

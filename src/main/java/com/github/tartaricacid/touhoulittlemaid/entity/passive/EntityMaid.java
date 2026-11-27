@@ -352,7 +352,7 @@ public class EntityMaid extends EntityTameable {
     }
 
     public void setSoundPackId(String id) {
-        if (MaidSoundPacks.exists(id)) {
+        if (MaidSoundPacks.isValidId(id)) {
             this.dataWatcher.updateObject(DATA_SOUND_PACK, id);
         }
     }
@@ -1908,7 +1908,7 @@ public class EntityMaid extends EntityTameable {
             this.dataWatcher.updateObject(DATA_SKIN, skin);
         }
         String soundPack = tag.getString(SOUND_PACK_NBT);
-        if (MaidSoundPacks.exists(soundPack)) {
+        if (MaidSoundPacks.isValidId(soundPack)) {
             this.dataWatcher.updateObject(DATA_SOUND_PACK, soundPack);
         }
         String backpack = tag.getString(BACKPACK_NBT);

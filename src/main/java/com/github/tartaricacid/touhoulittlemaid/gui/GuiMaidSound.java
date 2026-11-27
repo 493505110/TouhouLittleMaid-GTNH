@@ -2,9 +2,12 @@ package com.github.tartaricacid.touhoulittlemaid.gui;
 
 import java.util.List;
 
+import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.util.StatCollector;
 
+import com.github.tartaricacid.touhoulittlemaid.client.resource.MaidModelPacks;
+import com.github.tartaricacid.touhoulittlemaid.client.resource.MaidSoundResourcePack;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.model.MaidSoundPacks;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidSoundPackMessage;
@@ -14,9 +17,8 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 
 /**
- * PORT: upstream {@code MaidSoundPackGui}. The 1.7.10 port has no custom sound
- * pack loader: both upstream packs are shipped as string sound events, so the
- * page lists the two built-in packs, applies the selected one through
+ * PORT: upstream {@code MaidSoundPackGui}. Built-in and custom packs use
+ * 1.7.10 string sound events. This page applies the selected pack through
  * {@link MaidSoundPackMessage}, and previews each voice through the vanilla
  * sound engine.
  */
@@ -34,7 +36,8 @@ public class GuiMaidSound extends GuiScreen {
     private static final int PREVIEW_HALF_HEIGHT = 8;
 
     private final EntityMaid maid;
-    private final List<String> packs = MaidSoundPacks.getAll();
+    private List<String> packs = MaidSoundPacks.getAll();
+    private int packOffset;
     private int startX;
     private int startY;
 
@@ -47,6 +50,11 @@ public class GuiMaidSound extends GuiScreen {
         super.initGui();
         this.startX = (this.width - 400) / 2;
         this.startY = (this.height - 220) / 2;
+        this.packs = MaidSoundPacks.getAll();
+        this.packOffset = Math.min(this.packOffset, (Math.max(0, this.packs.size() - 1) / 4) * 4);
+        this.buttonList.clear();
+        this.buttonList.add(new GuiButton(0, this.startX + 5, this.startY + 199, 20, 18, "<"));
+        this.buttonList.add(new GuiButton(1, this.startX + 215, this.startY + 199, 20, 18, ">"));
     }
 
     @Override
@@ -69,14 +77,18 @@ public class GuiMaidSound extends GuiScreen {
             0xFFFFFF);
 
         String selected = this.maid.getSoundPackId();
-        for (int i = 0; i < this.packs.size(); i++) {
+        for (int i = this.packOffset; i < Math.min(this.packs.size(), this.packOffset + 4); i++) {
             String pack = this.packs.get(i);
-            int rowY = this.packRowY(i);
+            int rowY = this.packRowY(i - this.packOffset);
             boolean hovered = isInside(mouseX, mouseY, this.startX + 5, rowY, 230, PACK_ROW_HEIGHT);
             int background = pack.equals(selected) ? 0xFF5A5A5A : hovered ? 0xFF4A4A4A : 0xFF3A3A3A;
             drawRect(this.startX + 5, rowY, this.startX + 235, rowY + PACK_ROW_HEIGHT, background);
+            var info = MaidSoundResourcePack.info(pack);
+            String name = info == null
+                ? StatCollector.translateToLocal("gui.touhou_little_maid.sound.pack_name." + pack)
+                : MaidModelPacks.translate(info.name(), pack);
             this.fontRendererObj.drawString(
-                StatCollector.translateToLocal("gui.touhou_little_maid.sound.pack_name." + pack),
+                this.fontRendererObj.trimStringToWidth(name, 220),
                 this.startX + 10,
                 rowY + 6,
                 0xFFFFFF,
@@ -103,10 +115,25 @@ public class GuiMaidSound extends GuiScreen {
     }
 
     @Override
+    protected void actionPerformed(GuiButton button) {
+        if (button.id == 0) {
+            this.packOffset = Math.max(0, this.packOffset - 4);
+        } else if (button.id == 1 && this.packOffset + 4 < this.packs.size()) {
+            this.packOffset += 4;
+        }
+    }
+
+    @Override
     protected void mouseClicked(int mouseX, int mouseY, int button) {
         if (button == 0) {
-            for (int i = 0; i < this.packs.size(); i++) {
-                if (isInside(mouseX, mouseY, this.startX + 5, this.packRowY(i), 230, PACK_ROW_HEIGHT)) {
+            for (int i = this.packOffset; i < Math.min(this.packs.size(), this.packOffset + 4); i++) {
+                if (isInside(
+                    mouseX,
+                    mouseY,
+                    this.startX + 5,
+                    this.packRowY(i - this.packOffset),
+                    230,
+                    PACK_ROW_HEIGHT)) {
                     selectPack(this.packs.get(i));
                     return;
                 }
