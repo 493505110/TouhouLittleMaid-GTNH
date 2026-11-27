@@ -1318,3 +1318,10 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
   并包含实际生成带附魔 NBT 的灵巧织物条目。
 - `_work/brain-smoke/run-rare-bauble-loot.log` 含 `MAID_RARE_BAUBLE_LOOT_PASS` 和 `BUILD SUCCESSFUL`。
 - JDK 25 完整 build 通过。该切片不修改 AI、网络或存档契约。
+
+## 104. 丛林神庙发射器 P 点战利品
+
+- 精简集成服通过 `ChestGenHooks.PYRAMID_JUNGLE_DISPENSER` 和原版发射器填充方法执行 128 次固定种子抽取。
+  抽样覆盖箭矢与 P 点，P 点物品堆均为 1–2 个。
+- `_work/brain-smoke/run-power-point-dispenser.log` 含 `MAID_POWER_POINT_DISPENSER_LOOT_PASS`、
+  `MAID_RARE_BAUBLE_LOOT_PASS` 和 `BUILD SUCCESSFUL`。JDK 25 完整构建通过。

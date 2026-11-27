@@ -1075,7 +1075,9 @@
       - `EntityThrowPowerPoint`：1.7.10 `EntityThrowable`，重力 0.07，
         命中撒出 30–88 点，使用原版溅射药水效果；用 `RenderSnowball` 绘制 P 点的物品贴图。
       - P2/P3：妖精死亡按照成年 0.16／幼年 0.32 的默认值直接撒出 P 点实体，遵循 doMobLoot。
-        箱子用 ChestGenHooks 的加权抽取近似上游独立概率；钓鱼用 FishingHooks 的垃圾池权重，
+        箱子用 ChestGenHooks 的加权抽取近似上游独立概率。P2 补齐丛林神庙发射器，
+        对应 1.20.1 的 `chests/jungle_temple_dispenser` 箱子战利品表。1.7.10 中 P 点参与
+        同一个加权池，抽中时占用一次原版箭矢抽取。钓鱼用 FishingHooks 的垃圾池权重，
         抽中时占用该次战利品。奖励箱的 3–9 个道具同样走加权池；两类加权池的实际概率
         随 GTNH 其他模组修改变化。
         搭建祭坛与拾取 P 点用 1.7.10 成就替代进度，首次搭建奖励 5 个道具。
