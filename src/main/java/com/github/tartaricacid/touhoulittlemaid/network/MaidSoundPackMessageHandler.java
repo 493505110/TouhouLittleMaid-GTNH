@@ -4,6 +4,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayerMP;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.init.MaidAchievements;
 import com.github.tartaricacid.touhoulittlemaid.model.MaidSoundPacks;
 
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
@@ -19,18 +20,24 @@ public class MaidSoundPackMessageHandler implements IMessageHandler<MaidSoundPac
         if (player == null) {
             return null;
         }
-        Entity entity = player.worldObj.getEntityByID(message.entityId);
-        if (!(entity instanceof EntityMaid)) {
-            return null;
+        ServerTasks.submit(() -> apply(message, player));
+        return null;
+    }
+
+    private static void apply(MaidSoundPackMessage message, EntityPlayerMP player) {
+        if (player.isDead || !player.worldObj.playerEntities.contains(player)) {
+            return;
         }
-        EntityMaid maid = (EntityMaid) entity;
-        if (!maid.isEntityAlive() || !maid.isOwnedBy(player) || player.getDistanceSqToEntity(maid) > 64.0D) {
-            return null;
+        Entity entity = player.worldObj.getEntityByID(message.entityId);
+        if (!(entity instanceof EntityMaid maid) || !maid.isEntityAlive()
+            || !maid.isOwnedBy(player)
+            || player.getDistanceSqToEntity(maid) > 64.0D) {
+            return;
         }
         if (!MaidSoundPacks.exists(message.packId)) {
-            return null;
+            return;
         }
         maid.setSoundPackId(message.packId);
-        return null;
+        MaidAchievements.CHANGE_MAID_SOUND.award(player);
     }
 }

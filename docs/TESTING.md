@@ -1554,3 +1554,11 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
   再次驯服仍只计一次。将成就重置后，使用主人转换工具成功转换也可解锁。
 - JDK 25 完整 `build` 和定向冒烟通过。`_work/altar-revival-smoke/run-taming.log` 含
   `MAID_TAMED_ACHIEVEMENT_PASS`，并通过祭坛召唤、复活及召唤箱清理回归。
+
+## 131. 女仆模型与语音切换成就
+
+- 精简集成客户端发送实际模型和语音选择消息。非主人、超距、无效模型 ID、未知语音包及禁止换装的生存玩家
+  请求均保持原设置与成就状态。合法请求同步到客户端，分别解锁对应成就，重复选择时成就只计一次。
+- JDK 25 完整 `build` 和定向冒烟通过。`_work/maid-appearance-smoke/run.log` 含
+  `MAID_APPEARANCE_ACHIEVEMENTS_PASS`。
+- 完整 Brain 回归通过。`_work/brain-smoke/run-appearance-achievements.log` 到达最后的 `MAID_MOUNT_RIDEABLE_PASS`。

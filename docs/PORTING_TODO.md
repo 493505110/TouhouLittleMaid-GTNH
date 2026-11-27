@@ -853,6 +853,8 @@
       15×24 皮肤格（20/30 间距）、关闭按钮；五套内置 winefox 皮肤可切换
       及外部 Gecko 模型包
 - [x] 音效页：上游两栏深色布局 + 默认语音包列表（移植无自定义语音包加载器）
+- [x] P3：模型和音效选择在服务端 tick 应用并授予对应上游成就。保留距离、归属和模型切换配置校验，
+      语音选择仅接受已注册的内置语音包，模型选择继续支持客户端模型包 ID。
 - [x] P4：全局配置侧边按钮和 Forge Mods 菜单接入内置 Cloth Config v11
       （`shedaniel/cloth-config@3f08c07ad8ac425b34b9ddda0173850e9f4f2b52`）。
       Forge `ConfigScreenFactory` 改用 FML `IModGuiFactory`；界面用

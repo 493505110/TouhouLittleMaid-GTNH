@@ -6,6 +6,7 @@ import net.minecraft.util.ChatComponentTranslation;
 
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.init.MaidAchievements;
 
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
@@ -19,17 +20,23 @@ public class MaidSkinMessageHandler implements IMessageHandler<MaidSkinMessage, 
         if (player == null) {
             return null;
         }
-        Entity entity = player.worldObj.getEntityByID(message.entityId);
-        if (!(entity instanceof EntityMaid)) {
-            return null;
+        ServerTasks.submit(() -> apply(message, player));
+        return null;
+    }
+
+    private static void apply(MaidSkinMessage message, EntityPlayerMP player) {
+        if (player.isDead || !player.worldObj.playerEntities.contains(player)) {
+            return;
         }
-        EntityMaid maid = (EntityMaid) entity;
-        if (!maid.isEntityAlive() || !maid.isOwnedBy(player) || player.getDistanceSqToEntity(maid) > 64.0D) {
-            return null;
+        Entity entity = player.worldObj.getEntityByID(message.entityId);
+        if (!(entity instanceof EntityMaid maid) || !maid.isEntityAlive()
+            || !maid.isOwnedBy(player)
+            || player.getDistanceSqToEntity(maid) > 64.0D) {
+            return;
         }
         if (!GeneralConfig.maidChangeModel && !player.capabilities.isCreativeMode) {
             player.addChatMessage(new ChatComponentTranslation("message.touhou_little_maid.change_model.disabled"));
-            return null;
+            return;
         }
         // The model list is client-side (custom packs live in the client's
         // game directory), so only reject malformed ids here. Upstream uses a
@@ -37,9 +44,9 @@ public class MaidSkinMessageHandler implements IMessageHandler<MaidSkinMessage, 
         if (message.skinId == null || message.skinId.isEmpty()
             || message.skinId.length() > 128
             || !message.skinId.matches("[a-z0-9_.-]+(:[a-z0-9_./-]+)?")) {
-            return null;
+            return;
         }
         maid.setSkinId(message.skinId);
-        return null;
+        MaidAchievements.CHANGE_MAID_MODEL.award(player);
     }
 }

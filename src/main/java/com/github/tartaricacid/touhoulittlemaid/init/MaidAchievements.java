@@ -6,6 +6,7 @@ import java.util.function.Supplier;
 
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
 import net.minecraft.stats.Achievement;
@@ -58,7 +59,9 @@ public enum MaidAchievements {
     REBORN_MAID(16, 4, () -> altarRecipeIcon("reborn_maid")),
     PICKUP_GARAGE_KIT(18, 8, () -> new ItemStack(ModBlocks.GARAGE_KIT)),
     SPAWN_MAID(16, 2, () -> altarRecipeIcon("spawn_box"), 0, () -> new ItemStack(Items.cake)),
-    TAMED_MAID(16, 0, () -> new ItemStack(Items.cake));
+    TAMED_MAID(16, 0, () -> new ItemStack(Items.cake)),
+    CHANGE_MAID_MODEL(18, 0, () -> new ItemStack(ModItems.CHANGE_MAID_MODEL)),
+    CHANGE_MAID_SOUND(18, 2, () -> new ItemStack(Blocks.jukebox));
 
     private final int column;
     private final int row;
