@@ -1434,3 +1434,16 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
   再次触发时成就计数保持为 1，第六次触发仍会耗尽饰品。
 - JDK 25 完整构建和定向饰品冒烟通过。`_work/bauble-smoke/run-undead-achievement-retry.log` 含
   `MAID_UNDEAD_BAUBLE_ACHIEVEMENT_PASS` 和 `BAUBLE_SMOKE_PASS ALL CHECKS`。
+
+## 118. Et Futurum 不死图腾饰品
+
+- 精简集成服使用 GTNH 2.9.0 的 Et Futurum 2.6.65，核对真实图腾可从玩家背包快捷移入女仆饰品槽。
+  非致命伤不触发。首次致命伤消耗首槽的一枚图腾，以 1 点生命复活，清除旧药水效果，核对再生 II
+  900 tick、伤害吸收 II 100 tick（8 点吸收生命）和抗火 I 800 tick。绀珠之药排在备用图腾之前时，
+  下次致命伤由绀珠之药处理。两件饰品共用一个成就，重复触发后计数仍为 1。
+- 虚空伤害绕过复活并将图腾完整留在墓碑中。锁定槽和背包中的图腾不会触发。未安装 Et Futurum
+  的精简实例继续通过绀珠之药及既有饰品冒烟。
+- JDK 25 验证命令为 `gradlew.bat -I _work/bauble-smoke/init.gradle -PwithEtFuturum build runClient --offline --no-problems-report --no-configuration-cache`。
+  带模组日志 `_work/bauble-smoke/run-undying-totem-verified.log` 核对 `MAID_UNDYING_TOTEM_PASS`，
+  无模组日志 `_work/bauble-smoke/run-undying-totem-absent.log` 核对 `MAID_UNDYING_TOTEM_OPTIONAL_PASS`。
+  两个实例均以 `BAUBLE_SMOKE_PASS ALL CHECKS` 确认运行结果。

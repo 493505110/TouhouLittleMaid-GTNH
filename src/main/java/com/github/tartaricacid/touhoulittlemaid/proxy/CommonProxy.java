@@ -47,6 +47,7 @@ import com.github.tartaricacid.touhoulittlemaid.init.PowerAchievements;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemChair;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemPowerPoint;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
+import com.github.tartaricacid.touhoulittlemaid.item.bauble.UndyingTotemBauble;
 import com.github.tartaricacid.touhoulittlemaid.loot.MaidChestLoot;
 import com.github.tartaricacid.touhoulittlemaid.model.MaidSkins;
 import com.github.tartaricacid.touhoulittlemaid.network.BoardGameAiRequestHandler;
@@ -279,6 +280,7 @@ public class CommonProxy {
     public void init(FMLInitializationEvent event) {}
 
     public void postInit(FMLPostInitializationEvent event) {
+        UndyingTotemBauble.register();
         FairySpawnHandler.register();
         com.github.tartaricacid.touhoulittlemaid.compat.waila.WailaCompat.register();
     }

@@ -26,6 +26,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.init.MaidAchievements;
 import com.github.tartaricacid.touhoulittlemaid.inventory.handler.BaubleInventory;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
+import com.github.tartaricacid.touhoulittlemaid.item.bauble.UndyingTotemBauble;
 import com.github.tartaricacid.touhoulittlemaid.network.ItemBreakMessage;
 import com.github.tartaricacid.touhoulittlemaid.proxy.CommonProxy;
 
@@ -91,7 +92,23 @@ public final class MaidBaubleHelper {
     }
 
     public static boolean onDeath(EntityMaid maid, DamageSource source) {
-        return anyEquipped(maid, (bauble, stack) -> bauble.onDeath(maid, stack, source));
+        BaubleInventory inventory = maid.getBaubleInventory();
+        int slots = inventory.getUnlockedSlots();
+        boolean canUseElixir = source != null && !source.canHarmInCreative();
+        for (int slot = 0; slot < slots; slot++) {
+            ItemStack stack = inventory.getStackInSlot(slot);
+            IMaidBauble bauble = BaubleManager.getBauble(stack);
+            if (bauble != null && bauble.onDeath(maid, stack, source)) {
+                return true;
+            }
+            if (canUseElixir && stack != null
+                && stack.stackSize > 0
+                && stack.getItem() == ModItems.ULTRAMARINE_ORB_ELIXIR) {
+                useElixir(maid, slot);
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -124,27 +141,21 @@ public final class MaidBaubleHelper {
     }
 
     public static boolean canPreventDeath(EntityMaid maid, DamageSource source) {
+        BaubleInventory inventory = maid.getBaubleInventory();
         return source != null && !source.canHarmInCreative()
-            && maid.getBaubleInventory()
-                .findEquipped(ModItems.ULTRAMARINE_ORB_ELIXIR) >= 0;
+            && (inventory.findEquipped(ModItems.ULTRAMARINE_ORB_ELIXIR) >= 0
+                || UndyingTotemBauble.isEquipped(inventory));
     }
 
     /** PORT: upstream item/bauble/ExtraLifeBauble — trigger after armor and potion reductions. */
-    public static boolean preventDeath(EntityMaid maid, DamageSource source) {
-        if (!canPreventDeath(maid, source)) {
-            return false;
-        }
-        damageBauble(
-            maid,
-            maid.getBaubleInventory()
-                .findEquipped(ModItems.ULTRAMARINE_ORB_ELIXIR));
+    private static void useElixir(EntityMaid maid, int slot) {
+        damageBauble(maid, slot);
         maid.setHealth(maid.getMaxHealth());
         if (maid.worldObj instanceof WorldServer server) {
             server.func_147487_a("heart", maid.posX, maid.posY + 1.0D, maid.posZ, 5, 0.3D, 0.4D, 0.3D, 0.0D);
         }
         maid.worldObj.playSoundEffect(maid.posX, maid.posY, maid.posZ, "dig.glass", 1.0F, 1.0F);
         MaidAchievements.USE_UNDEAD_BAUBLE.award(maid.getOwner());
-        return true;
     }
 
     public static void tick(EntityMaid maid) {

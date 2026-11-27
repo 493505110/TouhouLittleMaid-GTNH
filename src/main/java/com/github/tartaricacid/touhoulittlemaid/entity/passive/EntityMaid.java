@@ -1984,8 +1984,7 @@ public class EntityMaid extends EntityTameable {
             super.onDeath(source);
             return;
         }
-        if (MaidBaubleHelper.onDeath(this, source) || MaidBaubleHelper.preventDeath(this, source)
-            || MinecraftForge.EVENT_BUS.post(new MaidDeathEvent(this, source))) {
+        if (MaidBaubleHelper.onDeath(this, source) || MinecraftForge.EVENT_BUS.post(new MaidDeathEvent(this, source))) {
             restoreHealthAfterCancelledDeath();
             return;
         }
