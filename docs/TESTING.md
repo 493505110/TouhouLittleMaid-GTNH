@@ -1341,3 +1341,11 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
 - 设置 `TLM_CLOTH_LIST_SMOKE_ONLY=1`，使用 `_work/brain-smoke/init.gradle`。
   日志 `_work/brain-smoke/run-cloth-nested-list.log` 包含 `MAID_CLOTH_NESTED_LIST_PASS`
   和 `MAID_CLOTH_MODIFIER_KEY_PASS`。完整构建通过。
+
+## 107. 坐垫物品栏动画预览
+
+- 精简客户端通过 `RenderItem#renderItemAndEffectIntoGUI` 绘制内置水车、外部 Gecko
+  `geckolib:qingluka` 与默认坐垫。比较两帧像素，检查缺失模型的默认坐垫回退、交替绘制时
+  复用各自的预览实体、预览实体从未加入世界，以及卸载世界后清空缓存并恢复静态预览。
+- 使用 `gradlew.bat -I _work/chair-item-smoke/init.gradle build runClient --offline --no-problems-report --no-configuration-cache`。
+  JDK 25 完整构建通过，`_work/chair-item-smoke/run.log` 含 `MAID_CHAIR_ITEM_PREVIEW_PASS`。

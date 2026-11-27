@@ -1,17 +1,44 @@
 package com.github.tartaricacid.touhoulittlemaid.client.renderer.item;
 
+import java.util.HashMap;
+import java.util.Map;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.WorldClient;
 import net.minecraft.item.ItemStack;
 import net.minecraftforge.client.IItemRenderer;
+import net.minecraftforge.event.world.WorldEvent;
 
 import org.lwjgl.opengl.GL11;
 
 import com.github.tartaricacid.touhoulittlemaid.client.model.bedrock.StaticGeoModelRenderer;
 import com.github.tartaricacid.touhoulittlemaid.client.model.chair.ChairModelLoader;
+import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.RenderEntityChair;
+import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityChair;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.geo.render.built.GeoModel;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemChair;
 
+import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+
 // PORT: upstream client/renderer/tileentity/TileEntityItemStackChairRenderer — Forge inventory rendering.
 public class ChairItemRenderer implements IItemRenderer {
+
+    private final RenderEntityChair renderer;
+    private final Map<String, EntityChair> previews = new HashMap<>();
+    private WorldClient previewWorld;
+    private long previewStartTick;
+
+    public ChairItemRenderer(RenderEntityChair renderer) {
+        this.renderer = renderer;
+    }
+
+    @SubscribeEvent
+    public void onWorldUnload(WorldEvent.Unload event) {
+        if (event.world == this.previewWorld) {
+            this.previews.clear();
+            this.previewWorld = null;
+        }
+    }
 
     @Override
     public boolean handleRenderType(ItemStack item, ItemRenderType type) {
@@ -32,8 +59,10 @@ public class ChairItemRenderer implements IItemRenderer {
             .getModelId();
         GeoModel model = ChairModelLoader.getModel(modelId);
         ChairModelLoader.Info info = ChairModelLoader.getInfo(modelId);
+        Minecraft client = Minecraft.getMinecraft();
+        WorldClient world = client.theWorld;
         // Apply upstream's 0.5 GUI scale to 14 pixels, leaving room for slot borders.
-        float scale = 7.0F * info.getRenderItemScale() * info.getRenderScale();
+        float scale = 7.0F * info.getRenderItemScale();
 
         GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_TEXTURE_BIT);
         GL11.glPushMatrix();
@@ -47,11 +76,33 @@ public class ChairItemRenderer implements IItemRenderer {
             GL11.glTranslatef(8.0F, 12.0F, 0.0F);
             GL11.glScalef(scale, -scale, scale);
             GL11.glRotatef(22.5F, 1.0F, 0.0F, 0.0F);
-            GL11.glRotatef(202.5F, 0.0F, 1.0F, 0.0F);
-            StaticGeoModelRenderer.render(model, info.getTexture());
+            GL11.glRotatef(22.5F, 0.0F, 1.0F, 0.0F);
+            if (world != null) {
+                EntityChair preview = getPreview(world, info.getModelId());
+                preview.ticksExisted = (int) (world.getTotalWorldTime() - this.previewStartTick);
+                this.renderer.renderPreview(preview, client.timer.renderPartialTicks);
+            } else {
+                GL11.glRotatef(180.0F, 0.0F, 1.0F, 0.0F);
+                float modelScale = info.getRenderScale();
+                GL11.glScalef(modelScale, modelScale, modelScale);
+                StaticGeoModelRenderer.render(model, info.getTexture());
+            }
         } finally {
             GL11.glPopMatrix();
             GL11.glPopAttrib();
         }
+    }
+
+    private EntityChair getPreview(WorldClient world, String modelId) {
+        if (this.previewWorld != world) {
+            this.previews.clear();
+            this.previewWorld = world;
+            this.previewStartTick = world.getTotalWorldTime();
+        }
+        return this.previews.computeIfAbsent(modelId, id -> {
+            EntityChair chair = new EntityChair(world);
+            chair.setModelId(id);
+            return chair;
+        });
     }
 }

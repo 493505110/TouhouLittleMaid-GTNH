@@ -299,7 +299,8 @@ public class ClientProxy extends CommonProxy {
         MaidModelPacks.load();
         RenderingRegistry.registerEntityRenderingHandler(EntityMaid.class, new RenderMaid());
         RenderingRegistry.registerEntityRenderingHandler(EntitySit.class, new RenderEntitySit());
-        RenderingRegistry.registerEntityRenderingHandler(EntityChair.class, new RenderEntityChair());
+        var chairRenderer = new RenderEntityChair();
+        RenderingRegistry.registerEntityRenderingHandler(EntityChair.class, chairRenderer);
         RenderingRegistry.registerEntityRenderingHandler(
             com.github.tartaricacid.touhoulittlemaid.entity.item.EntityExtinguishingAgent.class,
             new RenderEntitySit());
@@ -334,7 +335,9 @@ public class ClientProxy extends CommonProxy {
 
         MinecraftForgeClient
             .registerItemRenderer(Item.getItemFromBlock(ModBlocks.GARAGE_KIT), new GarageKitItemRenderer());
-        MinecraftForgeClient.registerItemRenderer(ModItems.CHAIR, new ChairItemRenderer());
+        var chairItemRenderer = new ChairItemRenderer(chairRenderer);
+        MinecraftForgeClient.registerItemRenderer(ModItems.CHAIR, chairItemRenderer);
+        MinecraftForge.EVENT_BUS.register(chairItemRenderer);
         registerBlockItemIcon(ModBlocks.SHRINE, "items/shrine");
         registerBlockItemIcon(ModBlocks.KEYBOARD, "blocks/keyboard");
         registerBlockItemIcon(ModBlocks.BOOKSHELF, "blocks/bookshelf");
