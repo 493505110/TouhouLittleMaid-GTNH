@@ -1506,3 +1506,12 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
 - JDK 25 完整 `build` 通过。使用 `_work/chisel-smoke/init.gradle` 执行 `runClient --offline`，
   加 `-PchiselSmokeBackhand` 时验证 Backhand 1.8.18 副手照片，默认验证背包回退。
   `run-with-backhand.log` 和 `run-without-backhand.log` 含对应的 `MAID_CHISEL_PASS`。
+
+## 125. 神龛复活成就
+
+- 生存模式精简集成服从方块交互入口插入旧死亡胶片。玩家血量不足或 Forge 取消女仆生成时，
+  胶片和玩家生命均保留，成就仍未解锁。
+- 重试成功后核对原女仆 UUID、主人和存活状态。神龛清空胶片，玩家生命降至 0.25，解锁以神龛为图标的成就。
+  再次复活成功时成就计数保持为 1。
+- JDK 25 完整 `build` 及 `gradlew.bat -I _work/shrine-smoke/init.gradle runClient --offline --no-problems-report --no-configuration-cache`
+  均通过。`_work/shrine-smoke/run.log` 含 `MAID_SHRINE_REBORN_PASS`。

@@ -53,7 +53,8 @@ public enum MaidAchievements {
     USE_RED_FOX_SCROLL(14, 4, () -> new ItemStack(ModItems.RED_FOX_SCROLL)),
     USE_WHITE_FOX_SCROLL(14, 6, () -> new ItemStack(ModItems.WHITE_FOX_SCROLL)),
     PHOTO_MAID(14, 8, () -> new ItemStack(ModItems.CAMERA)),
-    CHISEL_STATUE(16, 8, () -> new ItemStack(ModItems.CHISEL));
+    CHISEL_STATUE(16, 8, () -> new ItemStack(ModItems.CHISEL)),
+    SHRINE_REBORN_MAID(16, 6, () -> new ItemStack(ModBlocks.SHRINE));
 
     private final int column;
     private final int row;

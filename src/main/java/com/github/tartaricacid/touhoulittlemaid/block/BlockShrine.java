@@ -11,6 +11,7 @@ import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
+import com.github.tartaricacid.touhoulittlemaid.init.MaidAchievements;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemFilm;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityShrine;
@@ -122,6 +123,7 @@ public class BlockShrine extends Block {
                         player.setHealth(0.25F);
                     }
                     shrine.extractStorageItem();
+                    MaidAchievements.SHRINE_REBORN_MAID.award(player);
                 }
             }
             return true;
