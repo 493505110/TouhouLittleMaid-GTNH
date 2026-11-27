@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 
+import net.minecraft.enchantment.Enchantment;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -35,19 +36,16 @@ public final class MaidChestLoot {
         add(ChestGenHooks.DUNGEON_CHEST, 0.2D, ModItems.FURNACE_BACKPACK, ModItems.CRAFTING_TABLE_BACKPACK);
         add(ChestGenHooks.STRONGHOLD_CORRIDOR, 0.2D, ModItems.ENDER_CHEST_BACKPACK);
         add(ChestGenHooks.STRONGHOLD_LIBRARY, 0.1D, Item.getItemFromBlock(ModBlocks.SHRINE));
-        add(
-            ChestGenHooks.PYRAMID_DESERT_CHEST,
-            0.5D,
-            ModItems.NIMBLE_FABRIC,
-            ModItems.NIMBLE_FABRIC,
-            ModItems.ITEM_MAGNET_BAUBLE);
-        add(
-            ChestGenHooks.PYRAMID_JUNGLE_CHEST,
-            0.5D,
-            ModItems.NIMBLE_FABRIC,
-            ModItems.NIMBLE_FABRIC,
-            ModItems.ITEM_MAGNET_BAUBLE);
+        addRareBaubleLoot(ChestGenHooks.PYRAMID_DESERT_CHEST);
+        addRareBaubleLoot(ChestGenHooks.PYRAMID_JUNGLE_CHEST);
         registerBoardStates();
+    }
+
+    private static void addRareBaubleLoot(String category) {
+        int weight = Math.max(1, Math.round((float) poolWeight(category, 0.5D) / 3.0F));
+        addItem(category, ModItems.NIMBLE_FABRIC, weight);
+        ChestGenHooks.addItem(category, new EnchantedBaubleContent(ModItems.NIMBLE_FABRIC, weight));
+        addItem(category, ModItems.ITEM_MAGNET_BAUBLE, weight);
     }
 
     private static void addBackpacks(String category, double expectedCount) {
@@ -66,6 +64,32 @@ public final class MaidChestLoot {
 
     private static void addItem(String category, Item item, int weight) {
         ChestGenHooks.addItem(category, new WeightedRandomChestContent(new ItemStack(item), 1, 1, weight));
+    }
+
+    private static final class EnchantedBaubleContent extends WeightedRandomChestContent {
+
+        private EnchantedBaubleContent(Item item, int weight) {
+            super(new ItemStack(item), 1, 1, weight);
+        }
+
+        @Override
+        protected ItemStack[] generateChestContent(Random random, IInventory chest) {
+            ItemStack[] contents = super.generateChestContent(random, chest);
+            ItemStack stack = contents[0];
+            List<Enchantment> applicable = new ArrayList<>();
+            for (Enchantment enchantment : Enchantment.enchantmentsList) {
+                if (enchantment != null && enchantment.canApply(stack)) {
+                    applicable.add(enchantment);
+                }
+            }
+            if (!applicable.isEmpty()) {
+                Enchantment enchantment = applicable.get(random.nextInt(applicable.size()));
+                int level = enchantment.getMinLevel()
+                    + random.nextInt(enchantment.getMaxLevel() - enchantment.getMinLevel() + 1);
+                stack.addEnchantment(enchantment, level);
+            }
+            return contents;
+        }
     }
 
     private static int poolWeight(String category, double expectedCount) {

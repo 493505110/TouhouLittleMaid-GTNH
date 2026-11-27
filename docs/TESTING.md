@@ -1311,3 +1311,10 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
 - `_work/brain-smoke/run-servant-bell-name.log` 含 `MAID_SERVANT_BELL_NAME_PASS`、全部 Brain 回归场景通过标记，
   无 `MAID_BRAIN_SMOKE_FAIL`，且 `BUILD SUCCESSFUL`。
 - JDK 25 完整构建通过。名称编辑界面的鼠标交互未在此场景中端到端自动化。
+
+## 103. 神庙稀有饰品战利品
+
+- loot-only 集成客户端检查沙漠与丛林神庙的 `ChestGenHooks`，两类均保留普通灵巧织物和磁铁，
+  并包含实际生成带附魔 NBT 的灵巧织物条目。
+- `_work/brain-smoke/run-rare-bauble-loot.log` 含 `MAID_RARE_BAUBLE_LOOT_PASS` 和 `BUILD SUCCESSFUL`。
+- JDK 25 完整 build 通过。该切片不修改 AI、网络或存档契约。
