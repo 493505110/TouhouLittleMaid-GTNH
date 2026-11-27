@@ -1394,3 +1394,11 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
 - 监听器临时改写过滤条目和槽位开关，验证本次搬运使用修改后的数据，随后核对隙间原有设置。
 - JDK 25 完整构建和定向冒烟通过。`_work/wireless-gui-smoke/run-event.log` 含 `MAID_WIRELESS_EVENT_PASS`，
   同次运行复测活动半径、双手传输和槽位配置。
+
+## 113. 隙间使用成就
+
+- 精简集成服核对「小心地铁隙间」注册在模组的成就页、使用隙间图标且可独立解锁。
+  通过 `WirelessIOHelper.tick` 验证有效尝试为在线主人授予成就，监听器取消搬运或箱子为空时仍可解锁。
+  箱子打开、超出范围或女仆无主人时不授予，重复使用后成就计数仍为 1。
+- JDK 25 完整构建和定向冒烟通过。`_work/wireless-gui-smoke/run-achievement.log` 含
+  `MAID_WIRELESS_ACHIEVEMENT_PASS`，同次运行复测双向事件、活动半径、双手传输和槽位配置。

@@ -16,6 +16,7 @@ import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.gui.AbstractMaidContainer;
 import com.github.tartaricacid.touhoulittlemaid.gui.WirelessIOInventory;
+import com.github.tartaricacid.touhoulittlemaid.init.MaidAchievements;
 import com.github.tartaricacid.touhoulittlemaid.inventory.handler.BaubleInventory;
 import com.github.tartaricacid.touhoulittlemaid.inventory.handler.WirelessMaidInventory;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemWirelessIO;
@@ -102,15 +103,16 @@ public final class WirelessIOHelper {
         MaidWirelessIOEvent event = exporting
             ? new MaidWirelessIOEvent.MaidToChest(maid, inventory, chest, filter, blacklist, disabled)
             : new MaidWirelessIOEvent.ChestToMaid(maid, inventory, chest, filter, blacklist, disabled);
-        if (MinecraftForge.EVENT_BUS.post(event)) {
-            return;
+        if (!MinecraftForge.EVENT_BUS.post(event)) {
+            int[] maidSlots = getTransferSlots(disabled);
+            if (exporting) {
+                maidToChest(inventory, maidSlots, chest, blacklist, filter, side);
+            } else {
+                chestToMaid(chest, inventory, maidSlots, blacklist, filter, side);
+            }
         }
-        int[] maidSlots = getTransferSlots(disabled);
-        if (exporting) {
-            maidToChest(inventory, maidSlots, chest, blacklist, filter, side);
-        } else {
-            chestToMaid(chest, inventory, maidSlots, blacklist, filter, side);
-        }
+        // Upstream awards the owner after a valid attempt, even when a listener cancels the transfer.
+        MaidAchievements.USE_WIRELESS_IO.award(maid.getOwner());
     }
 
     private static int[] getTransferSlots(boolean[] disabledSlots) {

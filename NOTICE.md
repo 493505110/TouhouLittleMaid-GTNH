@@ -89,8 +89,8 @@ read-only development reference.
   and `assets/touhou_little_maid/textures/{blocks,items}/maid_beacon.png`
   (Shrine Lamp models and textures from upstream `src/main/resources/assets/`,
   with blockstate and texture references adapted for GTNHLib and 1.7.10)
-- `assets/touhou_little_maid/lang/{en_US,zh_CN}.lang` includes the 1.20 configuration
-  menu and interaction prompt translations adapted from upstream `lang/{en_us,zh_cn}.json` under CC BY-NC-SA 4.0.
+- `assets/touhou_little_maid/lang/{en_US,zh_CN}.lang` includes 1.20 configuration menu, interaction prompt,
+  and achievement translations adapted from upstream `lang/{en_us,zh_cn}.json` under CC BY-NC-SA 4.0.
 - `assets/touhou_little_maid/textures/slot/empty_back_show_slot.png`
 - `assets/touhou_little_maid/textures/entity/winefox{,_blue,_matured,_jk,_hanfu}.png`
 - `assets/touhou_little_maid/textures/entity/debug_floor.png` (unchanged upstream model preview grid)
