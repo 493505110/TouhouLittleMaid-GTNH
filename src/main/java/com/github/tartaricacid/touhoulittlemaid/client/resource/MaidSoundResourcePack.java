@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -25,7 +26,12 @@ import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
+import javax.imageio.ImageIO;
+
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.texture.ITextureObject;
+import net.minecraft.client.renderer.texture.SimpleTexture;
+import net.minecraft.client.renderer.texture.TextureManager;
 import net.minecraft.client.resources.IResourcePack;
 import net.minecraft.client.resources.data.IMetadataSection;
 import net.minecraft.client.resources.data.IMetadataSerializer;
@@ -90,7 +96,10 @@ public final class MaidSoundResourcePack implements IResourcePack {
 
     private volatile Map<ResourceLocation, Asset> assets = Map.of();
     private volatile Map<String, Info> packs = Map.of();
+    private volatile Map<String, Map<String, Integer>> counts = Map.of();
+    private volatile MaidPackLanguages languages = new MaidPackLanguages();
     private volatile byte[] sounds = "{}".getBytes(StandardCharsets.UTF_8);
+    private volatile long revision;
 
     private MaidSoundResourcePack() {}
 
@@ -123,17 +132,37 @@ public final class MaidSoundResourcePack implements IResourcePack {
         return INSTANCE.packs.get(id);
     }
 
+    public static List<String> events() {
+        return EVENTS;
+    }
+
+    public static int soundCount(String id, String event) {
+        return INSTANCE.counts.getOrDefault(id, Map.of())
+            .getOrDefault(event, 0);
+    }
+
+    public static long revision() {
+        return INSTANCE.revision;
+    }
+
+    public static String translate(String text, String fallback) {
+        return INSTANCE.languages.translate(text, fallback);
+    }
+
     private void reload() {
         Map<ResourceLocation, Asset> loadedAssets = new LinkedHashMap<>();
         Map<String, Info> loadedPacks = new LinkedHashMap<>();
+        Map<String, Map<String, Integer>> loadedCounts = new LinkedHashMap<>();
+        MaidPackLanguages loadedLanguages = new MaidPackLanguages();
         JsonObject definitions = new JsonObject();
+        loadBuiltins(loadedPacks, loadedCounts, definitions);
         Path directory = MaidModelPacks.packDirectory();
         if (Files.isDirectory(directory)) {
             try (var children = Files.list(directory)) {
                 for (Path child : children.sorted()
                     .toList()) {
                     try {
-                        loadSource(child, loadedAssets, loadedPacks, definitions);
+                        loadSource(child, loadedAssets, loadedPacks, loadedCounts, loadedLanguages, definitions);
                     } catch (IOException | RuntimeException error) {
                         TouhouLittleMaid.LOGGER.warn("Failed to read maid sound source {}", child, error);
                     }
@@ -142,15 +171,45 @@ public final class MaidSoundResourcePack implements IResourcePack {
                 TouhouLittleMaid.LOGGER.warn("Failed to list maid sound packs in {}", directory, error);
             }
         }
+        discardUnusedIcons(loadedPacks);
         assets = Map.copyOf(loadedAssets);
         packs = Map.copyOf(loadedPacks);
+        counts = Map.copyOf(loadedCounts);
+        languages = loadedLanguages;
         sounds = definitions.toString()
             .getBytes(StandardCharsets.UTF_8);
         MaidSoundPacks.replaceExternal(loadedPacks.keySet());
+        revision++;
+    }
+
+    private void discardUnusedIcons(Map<String, Info> loadedPacks) {
+        TextureManager manager = Minecraft.getMinecraft()
+            .getTextureManager();
+        if (manager == null || packs.isEmpty()) {
+            return;
+        }
+        Set<ResourceLocation> active = new HashSet<>();
+        loadedPacks.values()
+            .forEach(info -> {
+                if (info.icon() != null) {
+                    active.add(info.icon());
+                }
+            });
+        for (Info info : packs.values()) {
+            ResourceLocation icon = info.icon();
+            if (icon != null && !active.contains(icon) && manager.getTexture(icon) instanceof SimpleTexture) {
+                manager.deleteTexture(icon);
+                // 1.7.10 deletes the GL name but leaves its cache entry; remove only unused voice-file textures.
+                Map<ResourceLocation, ITextureObject> textures = ObfuscationReflectionHelper
+                    .getPrivateValue(TextureManager.class, manager, "mapTextureObjects", "field_110585_a");
+                textures.remove(icon);
+            }
+        }
     }
 
     private static void loadSource(Path source, Map<ResourceLocation, Asset> assets, Map<String, Info> packs,
-        JsonObject definitions) throws IOException {
+        Map<String, Map<String, Integer>> counts, MaidPackLanguages languages, JsonObject definitions)
+        throws IOException {
         Map<String, Asset> files = new LinkedHashMap<>();
         if (Files.isDirectory(source.resolve("assets"))) {
             try (var paths = Files.walk(source.resolve("assets"))) {
@@ -176,6 +235,7 @@ public final class MaidSoundResourcePack implements IResourcePack {
             } else {
                 return;
             }
+        boolean loaded = false;
         for (var entry : files.entrySet()) {
             Matcher manifest = MANIFEST.matcher(entry.getKey());
             if (!manifest.matches() || !MaidSoundPacks.isValidId(manifest.group(1))) {
@@ -186,32 +246,8 @@ public final class MaidSoundResourcePack implements IResourcePack {
                 .open()) {
                 JsonObject json = new JsonParser().parse(new InputStreamReader(input, StandardCharsets.UTF_8))
                     .getAsJsonObject();
-                if (!json.has("pack_name") || !json.get("pack_name")
-                    .isJsonPrimitive()
-                    || !json.get("pack_name")
-                        .getAsJsonPrimitive()
-                        .isString()) {
-                    throw new IOException("Missing string pack_name in " + entry.getKey());
-                }
-                List<String> authors = new ArrayList<>();
-                if (json.has("author") && json.get("author")
-                    .isJsonArray()) {
-                    for (JsonElement author : json.getAsJsonArray("author")) {
-                        authors.add(author.getAsString());
-                    }
-                }
-                ResourceLocation icon = json.has("icon") && !json.get("icon")
-                    .isJsonNull() ? new ResourceLocation(
-                        json.get("icon")
-                            .getAsString())
-                        : null;
-                Info info = new Info(
-                    json.get("pack_name")
-                        .getAsString(),
-                    List.copyOf(authors),
-                    MaidModelPacks.textOr(json, "description", ""),
-                    icon);
-                registerSounds(id, files.keySet(), definitions);
+                Info info = readInfo(json, files);
+                registerSounds(id, files.keySet(), definitions, counts);
                 for (var file : files.entrySet()) {
                     String name = file.getKey();
                     int separator = name.indexOf('/', "assets/".length());
@@ -225,15 +261,139 @@ public final class MaidSoundResourcePack implements IResourcePack {
                     }
                 }
                 packs.put(id, info);
+                loaded = true;
             } catch (IOException | RuntimeException error) {
                 TouhouLittleMaid.LOGGER.warn("Failed to load maid sound pack {} in {}", id, source, error);
             }
         }
+        if (loaded) {
+            for (var file : files.entrySet()) {
+                if (languages.accepts(file.getKey())) {
+                    try (InputStream input = file.getValue()
+                        .open()) {
+                        languages.load(file.getKey(), input);
+                    } catch (IOException | RuntimeException error) {
+                        TouhouLittleMaid.LOGGER.warn("Failed to read voice pack language {}", file.getKey(), error);
+                    }
+                }
+            }
+        }
     }
 
-    private static void registerSounds(String id, Collection<String> files, JsonObject definitions) {
+    private static Map<String, List<String>> emptyEvents() {
         Map<String, List<String>> events = new HashMap<>();
         EVENTS.forEach(event -> events.put(event, new ArrayList<>()));
+        return events;
+    }
+
+    private static void loadBuiltins(Map<String, Info> packs, Map<String, Map<String, Integer>> counts,
+        JsonObject definitions) {
+        String root = "/assets/" + TouhouLittleMaid.MOD_ID + "/";
+        try (InputStream input = MaidSoundResourcePack.class.getResourceAsStream(root + "sounds.json")) {
+            if (input == null) {
+                throw new FileNotFoundException(root + "sounds.json");
+            }
+            JsonObject original = new JsonParser().parse(new InputStreamReader(input, StandardCharsets.UTF_8))
+                .getAsJsonObject();
+            for (String id : List.of(MaidSoundPacks.PECO, MaidSoundPacks.TOUHOU)) {
+                try (InputStream metadata = MaidSoundResourcePack.class
+                    .getResourceAsStream(root + "sound_packs/" + id + "/maid_sound.json")) {
+                    if (metadata == null) {
+                        throw new FileNotFoundException("Missing built-in voice metadata " + id);
+                    }
+                    packs.put(
+                        id,
+                        readInfo(
+                            new JsonParser().parse(new InputStreamReader(metadata, StandardCharsets.UTF_8))
+                                .getAsJsonObject(),
+                            Map.of()));
+                }
+                Map<String, List<String>> events = emptyEvents();
+                for (String event : EVENTS) {
+                    JsonObject definition = original.getAsJsonObject("maid." + id + "." + event);
+                    if (definition == null) {
+                        continue;
+                    }
+                    String[] parts = event.split("\\.", 2);
+                    Pattern ownFile = Pattern
+                        .compile(Pattern.quote("maid/" + id + "/" + parts[0] + "/" + parts[1]) + "\\d*");
+                    for (JsonElement sound : definition.getAsJsonArray("sounds")) {
+                        String name = sound.isJsonPrimitive() ? sound.getAsString()
+                            : sound.getAsJsonObject()
+                                .get("name")
+                                .getAsString();
+                        ResourceLocation location = new ResourceLocation(name);
+                        if (TouhouLittleMaid.MOD_ID.equals(location.getResourceDomain())
+                            && ownFile.matcher(location.getResourcePath())
+                                .matches()) {
+                            events.get(event)
+                                .add(name);
+                        }
+                    }
+                }
+                registerDefinitions(id, events, definitions, counts);
+            }
+        } catch (IOException | RuntimeException error) {
+            TouhouLittleMaid.LOGGER.error("Failed to load built-in voice catalog", error);
+        }
+    }
+
+    private static Info readInfo(JsonObject json, Map<String, Asset> files) throws IOException {
+        if (!json.has("pack_name") || !json.get("pack_name")
+            .isJsonPrimitive()
+            || !json.get("pack_name")
+                .getAsJsonPrimitive()
+                .isString()) {
+            throw new IOException("Missing string pack_name");
+        }
+        List<String> authors = new ArrayList<>();
+        if (json.has("author") && json.get("author")
+            .isJsonArray()) {
+            for (JsonElement author : json.getAsJsonArray("author")) {
+                authors.add(author.getAsString());
+            }
+        }
+        String iconName = MaidModelPacks.textOr(json, "icon", "");
+        ResourceLocation icon = iconName.isEmpty() ? null : new ResourceLocation(iconName);
+        int frames = 1;
+        if (icon != null) {
+            String path = "assets/" + icon.getResourceDomain() + "/" + icon.getResourcePath();
+            Asset asset = files.get(path);
+            try (InputStream input = asset == null ? MaidSoundResourcePack.class.getResourceAsStream("/" + path)
+                : asset.open()) {
+                BufferedImage image = input == null ? null : ImageIO.read(input);
+                if (image == null) {
+                    icon = null;
+                } else if (image.getHeight() > image.getWidth() && image.getHeight() % image.getWidth() == 0) {
+                    frames = image.getHeight() / image.getWidth();
+                }
+            } catch (IOException | RuntimeException error) {
+                TouhouLittleMaid.LOGGER.warn("Failed to load voice pack icon {}", iconName, error);
+                icon = null;
+            }
+        }
+        int delay = json.has("icon_delay") && !json.get("icon_delay")
+            .isJsonNull() ? Math.max(
+                1,
+                json.get("icon_delay")
+                    .getAsInt())
+                : 2;
+        return new Info(
+            json.get("pack_name")
+                .getAsString(),
+            List.copyOf(authors),
+            MaidModelPacks.textOr(json, "description", ""),
+            icon,
+            MaidModelPacks.textOr(json, "version", ""),
+            MaidModelPacks.textOr(json, "date", ""),
+            MaidModelPacks.textOr(json, "url", ""),
+            frames,
+            delay);
+    }
+
+    private static void registerSounds(String id, Collection<String> files, JsonObject definitions,
+        Map<String, Map<String, Integer>> counts) {
+        Map<String, List<String>> events = emptyEvents();
         String prefix = "assets/" + id + "/sounds/maid/";
         for (String file : files) {
             if (!file.startsWith(prefix)) {
@@ -247,6 +407,11 @@ public final class MaidSoundResourcePack implements IResourcePack {
                 }
             }
         }
+        registerDefinitions(id, events, definitions, counts);
+    }
+
+    private static void registerDefinitions(String id, Map<String, List<String>> events, JsonObject definitions,
+        Map<String, Map<String, Integer>> counts) {
         for (String target : List.of("range_attack", "danmaku_attack")) {
             events.get("mode." + target)
                 .addAll(events.get("mode.attack"));
@@ -268,7 +433,12 @@ public final class MaidSoundResourcePack implements IResourcePack {
         }
         events.get("ai.hurt_fire")
             .addAll(events.get("ai.hurt"));
+        Map<String, Integer> amounts = new LinkedHashMap<>();
         for (String event : EVENTS) {
+            amounts.put(
+                event,
+                events.get(event)
+                    .size());
             JsonArray pool = new JsonArray();
             events.get(event)
                 .forEach(sound -> pool.add(new JsonPrimitive(sound)));
@@ -282,6 +452,7 @@ public final class MaidSoundResourcePack implements IResourcePack {
             definition.add("sounds", pool);
             definitions.add("maid." + id + "." + event, definition);
         }
+        counts.put(id, Map.copyOf(amounts));
     }
 
     @Override
@@ -326,7 +497,13 @@ public final class MaidSoundResourcePack implements IResourcePack {
         return "Touhou Little Maid custom voices";
     }
 
-    public record Info(String name, List<String> authors, String description, ResourceLocation icon) {}
+    public record Info(String name, List<String> authors, String description, ResourceLocation icon, String version,
+        String date, String url, int iconFrames, int iconDelay) {
+
+        public int frame(long tick) {
+            return (int) ((tick / iconDelay) % iconFrames);
+        }
+    }
 
     private record Asset(Path path, String entry) {
 

@@ -1690,3 +1690,20 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
   另覆盖显式空图标字段、窗口缩放后的分页、空事件与缺包静音，日志中没有对应的未知或空声音告警。
 - 既有模型 / 语音权限与同步回归通过，日志 `_work/upstream-alignment/run-appearance-after-custom-voice.log` 含
   `MAID_APPEARANCE_ACHIEVEMENTS_PASS`。
+
+## 145. 语音包浏览、应用与完整试听界面
+
+- 使用 `_work/upstream-alignment/custom-voice.gradle` 启动原生精简集成客户端。
+  文件夹和 ZIP 三个测试命名空间分别包含完整元数据、JSON 翻译、双帧竖排图标或显式空图标。
+  对照实际文件清单及上游复用规则，核对两套内置包全部 62 个事件的真实数量和原生声音池权重；
+  缺失事件显示 0，原生池使用一个静音占位。
+- 遍历全部 31 项声音的 13 / 13 / 5 分页，捕获 PlaySoundEvent17 证明试听及制作人员按钮使用浏览中的包。
+  浏览后等待 20 tick，服务端仍保留旧 ID；点击应用后才同步，并通过 NBT 往返和非法 ID 拒绝回归。
+  HTTP(S) 网址进入原生确认页并取消，非网页协议按钮不可用；未实际打开外部网址。
+- 保持页面打开，移走 ZIP 并执行实际资源重载，验证失效选择与控件清除、末页夹取及原生旧图标缓存移除。
+  改写文件夹翻译、恢复 ZIP 再重载，确认元数据更新、已应用的 ID 保留且不自动选择。
+  实际截图 voice-browser-selected.png 与 voice-browser-reloaded.png 已检查，无控件或文字越界。
+- JDK 25 完整构建日志 `_work/upstream-alignment/build-voice-gui-complete.log` 与客户端日志
+  `_work/upstream-alignment/run-voice-gui.log` 均为 BUILD SUCCESSFUL；后者含
+  TLM_CUSTOM_VOICE_PASS 和 TLM_VOICE_GUI_PASS。该环境没有可用 OpenAL 输出设备，测试覆盖原生
+  注册表、OGG 资源、播放事件和界面操作，实际可听效果仍需在有音频设备的客户端人工验证。

@@ -70,6 +70,7 @@ read-only development reference.
   `scripts/gen-sounds-json.py`; 1.7.10 string sound events)
 - `assets/touhou_little_maid/sound_packs/**/maid_sound.json` (voice pack
   metadata for the pack-selection GUI)
+- `assets/touhou_little_maid/textures/sound_icon.png` (unchanged built-in voice pack icon from upstream `assets/touhou_little_maid/tlm_custom_pack/touhou_little_maid-1.0.0/`, CC BY-NC-SA 4.0)
 - `assets/touhou_little_maid/textures/gui/maid_gui_{main,side,button,task,backpack,config}.png`
 - `assets/touhou_little_maid/textures/gui/{default_task_config,skin_select,skin_select_side,maid_custom_sound,wireless_io}.png`
 - `assets/touhou_little_maid/textures/gui/wireless_io_slot_config.png` (unchanged upstream slot configuration atlas,
