@@ -1625,3 +1625,12 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
 - 核对原有战利品仍在，Forge 共用池中没有重复加入本模组的背包和 P 点。
 - JDK 25 完整 `build` 及定向冒烟通过。
   `_work/maid-appearance-smoke/run-spawn-bonus-loot.log` 含 `TLM_SPAWN_BONUS_LOOT_PASS`。
+
+## 139. VillageNames 职业宝箱
+
+- 在精简集成服使用 VillageNames 4.5.21-GTNH 注册的制图师和神殿宝箱池，调用 Forge 的实际填充入口。
+  制图师箱额外生成一个带数据的残局，覆盖五子棋、象棋和国际象棋。神殿箱覆盖空结果、多件结果及六种
+  防护饰品的附魔结果。
+- 用相同随机种子对比原始池。已有物品与槽位保持一致，其他宝箱无职业奖励。无 VillageNames 时不注入职业池。
+- JDK 25 完整 `build` 及两种精简实例的定向冒烟通过。
+  `_work/maid-appearance-smoke/run-village-loot-true.log` 和 `run-village-loot-false.log` 均含 `TLM_VILLAGE_LOOT_PASS`。

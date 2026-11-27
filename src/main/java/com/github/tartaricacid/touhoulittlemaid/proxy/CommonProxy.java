@@ -284,6 +284,7 @@ public class CommonProxy {
     public void init(FMLInitializationEvent event) {}
 
     public void postInit(FMLPostInitializationEvent event) {
+        MaidChestLoot.registerVillageLoot();
         UndyingTotemBauble.register();
         FairySpawnHandler.register();
         com.github.tartaricacid.touhoulittlemaid.compat.waila.WailaCompat.register();

@@ -7,6 +7,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
+import java.util.function.BiConsumer;
 
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.inventory.IInventory;
@@ -28,6 +29,8 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
+import cpw.mods.fml.common.Loader;
+
 // PORT: upstream datagen/LootTableGenerator and loot/RandomBoardStateFunction.
 // Forge 1.7.10 adds entries to the shared chest pool instead of rolling a separate loot table.
 public final class MaidChestLoot {
@@ -42,6 +45,67 @@ public final class MaidChestLoot {
         addRareBaubleLoot(ChestGenHooks.PYRAMID_DESERT_CHEST);
         addRareBaubleLoot(ChestGenHooks.PYRAMID_JUNGLE_CHEST);
         registerBoardStates();
+    }
+
+    // PORT: upstream GlobalLootModifier village_temple and village_cartographer.
+    public static void registerVillageLoot() {
+        if (!Loader.isModLoaded("VillageNames")) {
+            return;
+        }
+        addVillagePool("vn_temple", MaidChestLoot::addTempleLoot);
+        List<BoardLoot> boards = loadBoardLoot();
+        if (!boards.isEmpty()) {
+            addVillagePool("vn_cartographer", (random, chest) -> {
+                ItemStack stack = boards.get(random.nextInt(boards.size()))
+                    .createStack(random);
+                putBonusLoot(random, chest, findEmptySlots(chest), stack);
+            });
+        }
+    }
+
+    private static void addVillagePool(String category, BiConsumer<Random, IInventory> bonus) {
+        ChestGenHooks chest = ChestGenHooks.getInfo(category);
+        if (WeightedRandom.getTotalWeight(chest.getItems(new Random(0))) > 0) {
+            chest.addItem(new VillageLootMarker(bonus));
+        }
+    }
+
+    public static void addVillageLoot(Random random, IInventory chest, WeightedRandomChestContent[] contents) {
+        for (WeightedRandomChestContent entry : contents) {
+            if (entry instanceof VillageLootMarker marker) {
+                marker.bonus.accept(random, chest);
+                return;
+            }
+        }
+    }
+
+    private static void addTempleLoot(Random random, IInventory chest) {
+        Item[] baubles = { ModItems.EXPLOSION_PROTECT_BAUBLE, ModItems.FIRE_PROTECT_BAUBLE,
+            ModItems.PROJECTILE_PROTECT_BAUBLE, ModItems.MAGIC_PROTECT_BAUBLE, ModItems.FALL_PROTECT_BAUBLE,
+            ModItems.DROWN_PROTECT_BAUBLE };
+        List<Integer> emptySlots = findEmptySlots(chest);
+        int rolls = 1 + random.nextInt(3);
+        for (int i = 0; i < rolls; i++) {
+            int roll = random.nextInt(120);
+            if (roll < 30) {
+                ItemStack stack = new ItemStack(baubles[roll / 5]);
+                if (roll % 5 == 0) {
+                    enchantBauble(random, stack);
+                }
+                putBonusLoot(random, chest, emptySlots, stack);
+            }
+        }
+    }
+
+    // Retain the Forge category through getItems without affecting any of its weighted draws.
+    private static final class VillageLootMarker extends WeightedRandomChestContent {
+
+        private final BiConsumer<Random, IInventory> bonus;
+
+        private VillageLootMarker(BiConsumer<Random, IInventory> bonus) {
+            super(new ItemStack(ModItems.POWER_POINT), 1, 1, 0);
+            this.bonus = bonus;
+        }
     }
 
     // PORT: upstream LootTableGenerator.SPAWN_BONUS and CHEST_POWER_POINT are independent loot pools.
@@ -129,20 +193,23 @@ public final class MaidChestLoot {
         @Override
         protected ItemStack[] generateChestContent(Random random, IInventory chest) {
             ItemStack[] contents = super.generateChestContent(random, chest);
-            ItemStack stack = contents[0];
-            List<Enchantment> applicable = new ArrayList<>();
-            for (Enchantment enchantment : Enchantment.enchantmentsList) {
-                if (enchantment != null && enchantment.canApply(stack)) {
-                    applicable.add(enchantment);
-                }
-            }
-            if (!applicable.isEmpty()) {
-                Enchantment enchantment = applicable.get(random.nextInt(applicable.size()));
-                int level = enchantment.getMinLevel()
-                    + random.nextInt(enchantment.getMaxLevel() - enchantment.getMinLevel() + 1);
-                stack.addEnchantment(enchantment, level);
-            }
+            enchantBauble(random, contents[0]);
             return contents;
+        }
+    }
+
+    private static void enchantBauble(Random random, ItemStack stack) {
+        List<Enchantment> applicable = new ArrayList<>();
+        for (Enchantment enchantment : Enchantment.enchantmentsList) {
+            if (enchantment != null && enchantment.canApply(stack)) {
+                applicable.add(enchantment);
+            }
+        }
+        if (!applicable.isEmpty()) {
+            Enchantment enchantment = applicable.get(random.nextInt(applicable.size()));
+            int level = enchantment.getMinLevel()
+                + random.nextInt(enchantment.getMaxLevel() - enchantment.getMinLevel() + 1);
+            stack.addEnchantment(enchantment, level);
         }
     }
 
@@ -157,12 +224,26 @@ public final class MaidChestLoot {
     private static void registerBoardStates() {
         String category = ChestGenHooks.STRONGHOLD_LIBRARY;
         int weight = Math.max(1, Math.round(poolWeight(category, 1) / 3F));
-        addBoardStates(category, ModItems.GOMOKU_BOARD_STATE, "gomoku", weight);
-        addBoardStates(category, ModItems.CCHESS_BOARD_STATE, "xiangqi", weight);
-        addBoardStates(category, ModItems.WCHESS_BOARD_STATE, "chess", weight);
+        for (BoardLoot board : loadBoardLoot()) {
+            ChestGenHooks.addItem(category, new WeightedRandomChestContent(new ItemStack(board.item()), 1, 1, weight) {
+
+                @Override
+                protected ItemStack[] generateChestContent(Random random, IInventory chest) {
+                    return new ItemStack[] { board.createStack(random) };
+                }
+            });
+        }
     }
 
-    private static void addBoardStates(String category, Item item, String game, int weight) {
+    private static List<BoardLoot> loadBoardLoot() {
+        List<BoardLoot> boards = new ArrayList<>();
+        addBoardStates(boards, ModItems.GOMOKU_BOARD_STATE, "gomoku");
+        addBoardStates(boards, ModItems.CCHESS_BOARD_STATE, "xiangqi");
+        addBoardStates(boards, ModItems.WCHESS_BOARD_STATE, "chess");
+        return boards;
+    }
+
+    private static void addBoardStates(List<BoardLoot> boards, Item item, String game) {
         String resource = "/assets/" + TouhouLittleMaid.MOD_ID + "/board_states/" + game + ".json";
         List<BoardState> states = new ArrayList<>();
         try (InputStream stream = MaidChestLoot.class.getResourceAsStream(resource)) {
@@ -191,16 +272,17 @@ public final class MaidChestLoot {
             return;
         }
         if (!states.isEmpty()) {
-            ChestGenHooks.addItem(category, new WeightedRandomChestContent(new ItemStack(item), 1, 1, weight) {
+            boards.add(new BoardLoot(item, states));
+        }
+    }
 
-                @Override
-                protected ItemStack[] generateChestContent(Random random, IInventory chest) {
-                    BoardState state = WeightedRandom.getRandomItem(random, states);
-                    ItemStack stack = new ItemStack(item);
-                    ItemBoardState.setState(stack, state.data, state.description, state.author);
-                    return new ItemStack[] { stack };
-                }
-            });
+    private record BoardLoot(Item item, List<BoardState> states) {
+
+        private ItemStack createStack(Random random) {
+            BoardState state = WeightedRandom.getRandomItem(random, states);
+            ItemStack stack = new ItemStack(item);
+            ItemBoardState.setState(stack, state.data, state.description, state.author);
+            return stack;
         }
     }
 
