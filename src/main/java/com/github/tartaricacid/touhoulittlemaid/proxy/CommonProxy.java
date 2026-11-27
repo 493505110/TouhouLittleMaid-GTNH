@@ -30,6 +30,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.projectile.EntityMaidArro
 import com.github.tartaricacid.touhoulittlemaid.entity.projectile.EntityMaidSnowball;
 import com.github.tartaricacid.touhoulittlemaid.entity.projectile.EntityThrowPowerPoint;
 import com.github.tartaricacid.touhoulittlemaid.event.AltarStepSoundHandler;
+import com.github.tartaricacid.touhoulittlemaid.event.GarageKitPickupEvent;
 import com.github.tartaricacid.touhoulittlemaid.event.GiveGuideBookEvent;
 import com.github.tartaricacid.touhoulittlemaid.event.MaidFollowChunkEvent;
 import com.github.tartaricacid.touhoulittlemaid.event.MaidLivingEntityEvent;
@@ -117,6 +118,9 @@ public class CommonProxy {
         FMLCommonHandler.instance()
             .bus()
             .register(new GiveGuideBookEvent());
+        FMLCommonHandler.instance()
+            .bus()
+            .register(new GarageKitPickupEvent());
         cpw.mods.fml.common.FMLCommonHandler.instance()
             .bus()
             .register(new com.github.tartaricacid.touhoulittlemaid.network.ServerTasks());

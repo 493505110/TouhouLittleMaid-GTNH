@@ -1523,3 +1523,11 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
 - 原材料重试成功后恢复原女仆 UUID 和主人，清空六格材料、扣除 0.5 灵力，并解锁带复活配方占位图标的成就。
 - JDK 25 完整 `build` 通过。使用 `_work/altar-revival-smoke/init.gradle` 运行 `runClient --offline`，
   `_work/altar-revival-smoke/run-verified.log` 含 `MAID_ALTAR_REBORN_PASS`。
+
+## 127. 手办烧制和拾取成就
+
+- 生存模式精简集成服等待真实随机 tick 将火上的微型雕像烧成手办，核对朝向与模型数据。
+  无火的微型雕像和火上的非微型雕像保持原状。拆除烧制后的手办仅掉落一件带模型数据的物品。
+- 掉落物仍在拾取延迟、背包已满或 Forge 取消拾取时，成就均未解锁。普通物品不触发；成功拾取手办时解锁，重复拾取只计一次。
+- JDK 25 完整 `build` 和 `gradlew.bat -I _work/garage-kit-smoke/init.gradle runClient --offline --no-problems-report --no-configuration-cache`
+  均通过。`_work/garage-kit-smoke/run.log` 含 `MAID_GARAGE_KIT_PASS`。

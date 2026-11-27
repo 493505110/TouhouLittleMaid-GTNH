@@ -36,6 +36,7 @@ public class BlockStatue extends Block {
         setHardness(1.0F);
         setResistance(2.0F);
         setStepSound(Block.soundTypeGravel);
+        setTickRandomly(true);
     }
 
     @Override

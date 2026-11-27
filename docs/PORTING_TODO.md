@@ -1253,6 +1253,8 @@
         沿用 `statue_base` + 女仆模型（0.5 缩放；Gecko 的 y-up 几何经
         `StaticGeoModelRenderer.renderBedrock` 适配上游 legacy 坐标）
       - P3 手办通过 IItemRenderer 在物品栏、手持和掉落时显示带底座的 3D 模型。
+      - P3：启用雕像随机 tick，只有火上方的微型雕像参与烘烤。Forge 1.7.10 在方块级开启随机 tick，
+        尺寸由回调按 metadata 筛选。玩家实际拾取手办时用 FML 拾取事件授予上游 `pickup_garage_kit` 成就。
       - P3：手办 TESR 的北/东/南/西旋转对齐上游的 180°/90°/0°/-90°，
         修复东西方向摆放时朝向反转；仅修正渲染，不改变已保存的朝向数据。
       - P3：原版注册刷怪蛋、女仆和妖精刷怪蛋可右击替换手办实体，不消耗刷怪蛋；

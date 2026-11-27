@@ -55,7 +55,8 @@ public enum MaidAchievements {
     PHOTO_MAID(14, 8, () -> new ItemStack(ModItems.CAMERA)),
     CHISEL_STATUE(16, 8, () -> new ItemStack(ModItems.CHISEL)),
     SHRINE_REBORN_MAID(16, 6, () -> new ItemStack(ModBlocks.SHRINE)),
-    REBORN_MAID(16, 4, () -> altarRecipeIcon("reborn_maid"));
+    REBORN_MAID(16, 4, () -> altarRecipeIcon("reborn_maid")),
+    PICKUP_GARAGE_KIT(18, 8, () -> new ItemStack(ModBlocks.GARAGE_KIT));
 
     private final int column;
     private final int row;
