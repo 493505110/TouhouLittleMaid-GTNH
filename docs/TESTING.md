@@ -1608,3 +1608,12 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
 - JDK 25 完整 `build`、定向冒烟及完整 Brain 回归通过。
   `_work/brain-smoke/run-joy-achievement-verified.log` 含 `MAID_SIT_JOY_ACHIEVEMENT_PASS`，
   并到达最后的 `MAID_MOUNT_RIDEABLE_PASS`。
+
+## 137. 下界要塞储罐背包战利品
+
+- 精简集成服运行两种原版要塞转角走廊的生成方法。逐项验证 15 个抽签结果，
+  共 3 个结果各生成一个储罐背包，内含 3、4 或 9 桶岩浆。其余 12 个结果不添加背包。
+- 核对原有战利品保留、已生成的箱子不会重抽，以及非转角走廊生成的箱子不参加该抽签。
+  箱子经 NBT 往返后，储罐背包的岩浆与数量保持一致。
+- JDK 25 完整 `build` 和带 Et Futurum 的精简实例冒烟通过。
+  `_work/maid-appearance-smoke/run-fortress-loot-loaded.log` 含 `TLM_FORTRESS_TANK_LOOT_PASS`。

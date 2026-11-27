@@ -15,9 +15,13 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.util.WeightedRandom;
 import net.minecraft.util.WeightedRandomChestContent;
 import net.minecraftforge.common.ChestGenHooks;
+import net.minecraftforge.fluids.FluidContainerRegistry;
+import net.minecraftforge.fluids.FluidRegistry;
+import net.minecraftforge.fluids.FluidStack;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.block.ModBlocks;
+import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackTank;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemBoardState;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 import com.google.gson.JsonElement;
@@ -39,6 +43,32 @@ public final class MaidChestLoot {
         addRareBaubleLoot(ChestGenHooks.PYRAMID_DESERT_CHEST);
         addRareBaubleLoot(ChestGenHooks.PYRAMID_JUNGLE_CHEST);
         registerBoardStates();
+    }
+
+    // PORT: upstream LootTableGenerator.TANK_BACKPACK — one independent roll for each fortress chest.
+    public static void addNetherFortressLoot(Random random, IInventory chest) {
+        int buckets = switch (random.nextInt(15)) {
+            case 0 -> 9;
+            case 1 -> 4;
+            case 2 -> 3;
+            default -> 0;
+        };
+        if (buckets == 0) {
+            return;
+        }
+        List<Integer> emptySlots = new ArrayList<>();
+        for (int slot = 0; slot < chest.getSizeInventory(); slot++) {
+            if (chest.getStackInSlot(slot) == null) {
+                emptySlots.add(slot);
+            }
+        }
+        if (!emptySlots.isEmpty()) {
+            ItemStack backpack = new ItemStack(ModItems.TANK_BACKPACK);
+            BackpackTank.writeToItem(
+                backpack,
+                new FluidStack(FluidRegistry.LAVA, buckets * FluidContainerRegistry.BUCKET_VOLUME));
+            chest.setInventorySlotContents(emptySlots.get(random.nextInt(emptySlots.size())), backpack);
+        }
     }
 
     private static void addRareBaubleLoot(String category) {

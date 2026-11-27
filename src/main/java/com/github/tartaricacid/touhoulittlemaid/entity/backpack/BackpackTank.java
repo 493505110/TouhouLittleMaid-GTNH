@@ -122,9 +122,13 @@ public class BackpackTank extends InventoryBasic {
     }
 
     public void writeToItem(ItemStack item) {
-        if (getFluid() != null) {
+        writeToItem(item, getFluid());
+    }
+
+    public static void writeToItem(ItemStack item, FluidStack fluid) {
+        if (fluid != null) {
             NBTTagCompound tag = new NBTTagCompound();
-            writeFluid(tag);
+            writeFluid(tag, fluid);
             item.setTagCompound(tag);
         }
     }
@@ -137,14 +141,14 @@ public class BackpackTank extends InventoryBasic {
         return tag.hasKey(FLUID_TAG, 10) ? FluidStack.loadFluidStackFromNBT(tag.getCompoundTag(FLUID_TAG)) : null;
     }
 
-    private void writeFluid(NBTTagCompound tag) {
-        if (getFluid() != null) {
-            tag.setTag(FLUID_TAG, getFluid().writeToNBT(new NBTTagCompound()));
+    private static void writeFluid(NBTTagCompound tag, FluidStack fluid) {
+        if (fluid != null) {
+            tag.setTag(FLUID_TAG, fluid.writeToNBT(new NBTTagCompound()));
         }
     }
 
     public void write(NBTTagCompound tag) {
-        writeFluid(tag);
+        writeFluid(tag, getFluid());
         for (int i = 0; i < getSizeInventory(); i++) {
             ItemStack item = getStackInSlot(i);
             if (item != null) {

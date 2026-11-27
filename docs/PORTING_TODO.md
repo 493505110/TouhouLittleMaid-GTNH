@@ -1387,6 +1387,12 @@
         村民职业箱、掠夺者前哨、林地府邸、远古城市、堡垒和末地城等新版战利品来源在
         1.7.10 没有对应结构或战利品表，保留差异；原版全箱子 Loot Modifier 仍由可用
         `ChestGenHooks` 类别近似。
+      - P3 下界要塞箱：1.7.10 的两种要塞转角走廊使用硬编码战利品表，无 `ChestGenHooks` 类别。
+        成功生成新箱后额外抽取一次，保留上游 20% 掉率及等权的 3、4、9 桶岩浆。使用空槽，保留原箱内物品，
+        储罐背包沿用本端 Forge 流体 NBT。
+      - P3 跳过前哨驯服挑战：上游 `StructureTemplateMixin` 替换模板里的悦灵，
+        `EntityMaid#finalizeSpawn` 用 `STRUCTURE` 标记来源供 `tamed_maid_in_pillager_outpost` 判定。
+        原版 1.7.10 与本机 GTNH 2.9.0 模组包缺少悦灵及对应的前哨站、林地府邸模板。
       - P3：相机、灭火器、两种御币和零食柜已接入上游 3D 模型。
         用 GTNHLib 烘焙 JSON 网格，通过 Forge `IItemRenderer` 匹配第一/第三人称与掉落。
         物品栏和展示框沿用平面图标，女仆双手分别读取上游左右手变换。
