@@ -6,10 +6,12 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.inventory.GuiContainer;
 import net.minecraft.entity.player.InventoryPlayer;
+import net.minecraft.inventory.Slot;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.StatCollector;
 
+import org.lwjgl.input.Keyboard;
 import org.lwjgl.opengl.GL11;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
@@ -17,6 +19,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 import com.github.tartaricacid.touhoulittlemaid.gui.WirelessIOContainer;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemWirelessIO;
 import com.github.tartaricacid.touhoulittlemaid.network.WirelessIOModeMessage;
+import com.github.tartaricacid.touhoulittlemaid.network.WirelessIOSlotConfigMessage;
 import com.github.tartaricacid.touhoulittlemaid.proxy.CommonProxy;
 
 /**
@@ -28,60 +31,61 @@ public class GuiWirelessIO extends GuiContainer {
     private static final ResourceLocation TEXTURE = new ResourceLocation(
         TouhouLittleMaid.MOD_ID,
         "textures/gui/wireless_io.png");
+    private static final ResourceLocation SLOT_TEXTURE = new ResourceLocation(
+        TouhouLittleMaid.MOD_ID,
+        "textures/gui/wireless_io_slot_config.png");
     private static final int BUTTON_IO_MODE = 0;
     private static final int BUTTON_FILTER_MODE = 1;
     private static final int BUTTON_SLOT_CONFIG = 2;
     private static final int BUTTON_DONE = 3;
+    private static final int BUTTON_CANCEL = 4;
+    private static final int SLOT_BUTTON_START = 100;
+    private static final int SLOT_PAGE_WIDTH = 122;
+    private static final int SLOT_PAGE_HEIGHT = 160;
+    private static final int[] SLOT_ROWS = { 8, 30, 53, 71, 94, 112 };
     private static final String LANG = "gui.touhou_little_maid.wireless_io.";
 
-    private final WirelessIOContainer container;
     private boolean maidToChest;
     private boolean blacklist;
     private boolean configuringSlots;
+    private boolean leavingSlotPage;
+    private long savedSlots;
+    private long draftSlots;
 
     public GuiWirelessIO(InventoryPlayer playerInventory, ItemStack wirelessIO, int handSlot) {
         super(new WirelessIOContainer(playerInventory, wirelessIO, handSlot));
-        this.container = (WirelessIOContainer) this.inventorySlots;
         this.xSize = 176;
         this.ySize = 166;
         this.maidToChest = ItemWirelessIO.isMaidToChest(wirelessIO);
         this.blacklist = ItemWirelessIO.isBlacklist(wirelessIO);
+        this.savedSlots = ItemWirelessIO.getSlotConfig(wirelessIO);
     }
 
     @Override
     @SuppressWarnings("unchecked")
     public void initGui() {
         super.initGui();
-        this.buttonList.clear();
-        this.buttonList.add(new ModeButton(BUTTON_IO_MODE, guiLeft + 23, guiTop + 34, 18, 194, 32, -18));
-        this.buttonList.add(new ModeButton(BUTTON_FILTER_MODE, guiLeft + 136, guiTop + 26, 16, 176, 0, 16));
-        this.buttonList.add(new ModeButton(BUTTON_SLOT_CONFIG, guiLeft + 136, guiTop + 44, 16, 208, 0, 0));
-        this.buttonList.add(
-            new GuiButton(BUTTON_DONE, guiLeft + 8, guiTop + 127, 160, 18, StatCollector.translateToLocal("gui.done")));
-        for (int i = 0; i < MaidInventory.BACKPACK_SLOTS; i++) {
-            this.buttonList.add(
-                new GuiButton(
-                    WirelessIOContainer.SLOT_ACTION_START + i,
-                    guiLeft + 7 + i % 9 * 18,
-                    guiTop + 24 + i / 9 * 18,
-                    18,
-                    18,
-                    ""));
-        }
-        updateSlotButtons();
+        updateButtons();
     }
 
-    private void updateSlotButtons() {
-        for (Object value : buttonList) {
-            GuiButton button = (GuiButton) value;
-            boolean slotButton = button.id >= WirelessIOContainer.SLOT_ACTION_START;
-            button.visible = (button.id == BUTTON_DONE || slotButton) == configuringSlots;
-            if (slotButton) {
-                int slot = button.id - WirelessIOContainer.SLOT_ACTION_START;
-                boolean disabled = ItemWirelessIO.isSlotDisabled(container.getWirelessIO(), slot);
-                button.displayString = (disabled ? "\u00a7c" : "\u00a7a") + (slot + 1);
-            }
+    @SuppressWarnings("unchecked")
+    private void updateButtons() {
+        this.buttonList.clear();
+        if (!configuringSlots) {
+            this.buttonList.add(new ModeButton(BUTTON_IO_MODE, guiLeft + 23, guiTop + 34, 18, 194, 32, -18));
+            this.buttonList.add(new ModeButton(BUTTON_FILTER_MODE, guiLeft + 136, guiTop + 26, 16, 176, 0, 16));
+            this.buttonList.add(new ModeButton(BUTTON_SLOT_CONFIG, guiLeft + 136, guiTop + 44, 16, 208, 0, 0));
+            return;
         }
+        int left = (width - SLOT_PAGE_WIDTH) / 2;
+        int top = (height - SLOT_PAGE_HEIGHT) / 2;
+        for (int slot = 0; slot < MaidInventory.BACKPACK_SLOTS; slot++) {
+            this.buttonList.add(new SlotButton(slot, left + 8 + slot % 6 * 18, top + SLOT_ROWS[slot / 6]));
+        }
+        this.buttonList
+            .add(new GuiButton(BUTTON_DONE, left, top + 140, 60, 20, StatCollector.translateToLocal("gui.done")));
+        this.buttonList.add(
+            new GuiButton(BUTTON_CANCEL, left + 62, top + 140, 60, 20, StatCollector.translateToLocal("gui.cancel")));
     }
 
     @Override
@@ -99,14 +103,16 @@ public class GuiWirelessIO extends GuiContainer {
             return;
         }
         drawDefaultBackground();
-        drawRect(guiLeft, guiTop, guiLeft + xSize, guiTop + ySize, 0xFF303038);
-        fontRendererObj.drawString(StatCollector.translateToLocal(LANG + "slots"), guiLeft + 8, guiTop + 8, 0xFFFFFF);
-        fontRendererObj.drawSplitString(
-            StatCollector.translateToLocal(LANG + "slot_help"),
-            guiLeft + 8,
-            guiTop + 103,
-            160,
-            0xFFFFFF);
+        GL11.glColor4f(1, 1, 1, 1);
+        mc.getTextureManager()
+            .bindTexture(SLOT_TEXTURE);
+        drawTexturedModalRect(
+            (width - SLOT_PAGE_WIDTH) / 2,
+            (height - SLOT_PAGE_HEIGHT) / 2,
+            0,
+            0,
+            SLOT_PAGE_WIDTH,
+            136);
         for (Object value : buttonList) {
             ((GuiButton) value).drawButton(mc, mouseX, mouseY);
         }
@@ -116,12 +122,16 @@ public class GuiWirelessIO extends GuiContainer {
     protected void mouseClicked(int mouseX, int mouseY, int button) {
         if (!configuringSlots) {
             super.mouseClicked(mouseX, mouseY, button);
+            if (configuringSlots) {
+                updateButtons();
+            }
             return;
         }
         if (button == 0) {
             for (Object value : buttonList) {
                 GuiButton target = (GuiButton) value;
                 if (target.mousePressed(mc, mouseX, mouseY)) {
+                    target.func_146113_a(mc.getSoundHandler());
                     actionPerformed(target);
                     return;
                 }
@@ -130,17 +140,56 @@ public class GuiWirelessIO extends GuiContainer {
     }
 
     @Override
-    protected void actionPerformed(GuiButton button) {
-        if (button.id == BUTTON_SLOT_CONFIG || button.id == BUTTON_DONE) {
-            configuringSlots = button.id == BUTTON_SLOT_CONFIG;
-            updateSlotButtons();
+    protected void mouseMovedOrUp(int mouseX, int mouseY, int state) {
+        if (state == 0 && leavingSlotPage) {
+            leavingSlotPage = false;
             return;
         }
-        int slot = button.id - WirelessIOContainer.SLOT_ACTION_START;
-        if (slot >= 0 && slot < MaidInventory.BACKPACK_SLOTS) {
-            ItemWirelessIO.toggleSlot(container.getWirelessIO(), slot);
-            mc.playerController.sendEnchantPacket(inventorySlots.windowId, button.id);
-            updateSlotButtons();
+        super.mouseMovedOrUp(mouseX, mouseY, state);
+    }
+
+    @Override
+    protected void handleMouseClick(Slot slot, int slotId, int clickedButton, int clickType) {
+        if (!configuringSlots) {
+            super.handleMouseClick(slot, slotId, clickedButton, clickType);
+        }
+    }
+
+    @Override
+    protected void keyTyped(char character, int keyCode) {
+        if (configuringSlots) {
+            if (keyCode == Keyboard.KEY_ESCAPE || keyCode == mc.gameSettings.keyBindInventory.getKeyCode()) {
+                configuringSlots = false;
+                updateButtons();
+            }
+            return;
+        }
+        super.keyTyped(character, keyCode);
+    }
+
+    @Override
+    protected void actionPerformed(GuiButton button) {
+        if (button.id == BUTTON_SLOT_CONFIG) {
+            if (mc.thePlayer.inventory.getItemStack() != null) {
+                return;
+            }
+            this.draftSlots = this.savedSlots;
+            configuringSlots = true;
+            return;
+        }
+        if (configuringSlots) {
+            if (button instanceof SlotButton slot) {
+                this.draftSlots ^= slot.slotMask;
+            } else if (button.id == BUTTON_DONE || button.id == BUTTON_CANCEL) {
+                if (button.id == BUTTON_DONE && this.draftSlots != this.savedSlots) {
+                    CommonProxy.NETWORK
+                        .sendToServer(new WirelessIOSlotConfigMessage(inventorySlots.windowId, this.draftSlots));
+                    this.savedSlots = this.draftSlots;
+                }
+                configuringSlots = false;
+                leavingSlotPage = true;
+                updateButtons();
+            }
             return;
         }
         if (button.id == BUTTON_IO_MODE) {
@@ -151,6 +200,35 @@ public class GuiWirelessIO extends GuiContainer {
             return;
         }
         CommonProxy.NETWORK.sendToServer(new WirelessIOModeMessage(this.maidToChest, this.blacklist));
+    }
+
+    // PORT: upstream WirelessIOSlotButton. The backpack occupies the left panel of the atlas.
+    private class SlotButton extends GuiButton {
+
+        private final long slotMask;
+
+        private SlotButton(int slot, int x, int y) {
+            super(SLOT_BUTTON_START + slot, x, y, 16, 16, "");
+            this.slotMask = 1L << slot;
+        }
+
+        @Override
+        public void drawButton(Minecraft client, int mouseX, int mouseY) {
+            if (!visible) {
+                return;
+            }
+            boolean disabled = (draftSlots & this.slotMask) != 0;
+            GL11.glColor4f(1, 1, 1, 1);
+            client.getTextureManager()
+                .bindTexture(SLOT_TEXTURE);
+            drawTexturedModalRect(
+                xPosition,
+                yPosition,
+                disabled ? 174 : 158,
+                mousePressed(client, mouseX, mouseY) ? 16 : 0,
+                width,
+                height);
+        }
     }
 
     @Override

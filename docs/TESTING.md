@@ -1360,3 +1360,13 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
   集成服检查手持隙间保存了传输方向、名单模式和首格设置。
 - `gradlew.bat -I _work/wireless-gui-smoke/init.gradle build runClient --offline --no-problems-report --no-configuration-cache`
   在 JDK 25 下通过，`_work/wireless-gui-smoke/run.log` 含 `MAID_WIRELESS_GUI_PASS`。
+
+## 109. 隙间槽位草稿与确认
+
+- 精简客户端通过实际右键打开一个带旧 27 格 `SlotConfigData` 的隙间。确认第 27 格仍禁用、第 36 格默认允许，
+  核对六列布局与禁用图标。等待数个服务端 tick 验证草稿未写入，取消和 Esc 均丢弃草稿。
+- 确认同时禁用第 1 和第 36 格并恢复第 27 格，核对服务端和同步后的客户端物品内容。验证旧窗口 ID 与超出
+  36 格的位掩码不会覆盖现有配置。JDK 25 完整构建通过，`_work/wireless-gui-smoke/run-slot-config.log`
+  含 `MAID_WIRELESS_GUI_PASS` 和 `MAID_WIRELESS_SLOT_CONFIG_PASS`。
+- 完整 Brain 回归通过，`_work/brain-smoke/run-wireless-slot-config.log` 含 `MAID_BRAIN_SCHEDULE_MEAL_PASS`、
+  `MAID_BRAIN_SWIM_ROUTE_PASS` 和 `MAID_MOUNT_RIDEABLE_PASS`。

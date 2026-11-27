@@ -72,6 +72,9 @@ read-only development reference.
   metadata for the pack-selection GUI)
 - `assets/touhou_little_maid/textures/gui/maid_gui_{main,side,button,task,backpack,config}.png`
 - `assets/touhou_little_maid/textures/gui/{default_task_config,skin_select,skin_select_side,maid_custom_sound,wireless_io}.png`
+- `assets/touhou_little_maid/textures/gui/wireless_io_slot_config.png` (unchanged upstream slot configuration atlas,
+  [source](https://github.com/TartaricAcid/TouhouLittleMaid/blob/8a3ac5e/src/main/resources/assets/touhou_little_maid/textures/gui/wireless_io_slot_config.png),
+  CC BY-NC-SA 4.0, tartaric_acid)
 - `assets/touhou_little_maid/textures/gui/bauble_button.png` (unchanged upstream accessory-entry artwork)
 - `assets/touhou_little_maid/textures/gui/attack_task_config.png` (unchanged upstream attack list interface)
 - `assets/touhou_little_maid/textures/gui/maid_tips_icon.png` (unchanged upstream interaction prompt icon,

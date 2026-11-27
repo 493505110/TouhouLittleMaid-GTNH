@@ -6,7 +6,6 @@ import net.minecraft.inventory.Container;
 import net.minecraft.inventory.Slot;
 import net.minecraft.item.ItemStack;
 
-import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemWirelessIO;
 
 /**
@@ -15,8 +14,6 @@ import com.github.tartaricacid.touhoulittlemaid.item.ItemWirelessIO;
  * holds the open wireless IO is blocked like upstream.
  */
 public class WirelessIOContainer extends Container {
-
-    public static final int SLOT_ACTION_START = 100;
 
     private final WirelessIOInventory inventory;
     private final int handSlot;
@@ -86,16 +83,4 @@ public class WirelessIOContainer extends Container {
         return ItemWirelessIO.isWirelessIO(held) && held == this.inventory.getWirelessIO();
     }
 
-    @Override
-    public boolean enchantItem(EntityPlayer player, int action) {
-        // C11PacketEnchantItem reads the action as a signed byte.
-        int slot = (action & 0xFF) - SLOT_ACTION_START;
-        if (player.worldObj.isRemote || !canInteractWith(player) || slot < 0 || slot >= MaidInventory.BACKPACK_SLOTS) {
-            return false;
-        }
-        ItemWirelessIO.toggleSlot(getWirelessIO(), slot);
-        player.inventory.markDirty();
-        detectAndSendChanges();
-        return true;
-    }
 }

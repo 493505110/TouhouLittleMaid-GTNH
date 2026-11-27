@@ -1,6 +1,5 @@
 package com.github.tartaricacid.touhoulittlemaid.item;
 
-import java.util.Arrays;
 import java.util.List;
 
 import net.minecraft.entity.player.EntityPlayer;
@@ -49,14 +48,24 @@ public class ItemWirelessIO extends Item {
         return slot < config.length && config[slot] != 0;
     }
 
-    public static void toggleSlot(ItemStack stack, int slot) {
-        if (!isWirelessIO(stack) || slot < 0 || slot >= MaidInventory.BACKPACK_SLOTS) {
-            return;
+    public static long getSlotConfig(ItemStack stack) {
+        long disabledSlots = 0;
+        for (int slot = 0; slot < MaidInventory.BACKPACK_SLOTS; slot++) {
+            if (isSlotDisabled(stack, slot)) {
+                disabledSlots |= 1L << slot;
+            }
         }
-        byte[] config = Arrays
-            .copyOf(getOrCreateTag(stack).getByteArray(SLOT_CONFIG_TAG), MaidInventory.BACKPACK_SLOTS);
-        config[slot] = (byte) (config[slot] == 0 ? 1 : 0);
-        getOrCreateTag(stack).setByteArray(SLOT_CONFIG_TAG, config);
+        return disabledSlots;
+    }
+
+    public static void setSlotConfig(ItemStack stack, long disabledSlots) {
+        if (isWirelessIO(stack)) {
+            byte[] config = new byte[MaidInventory.BACKPACK_SLOTS];
+            for (int slot = 0; slot < config.length; slot++) {
+                config[slot] = (byte) (disabledSlots >>> slot & 1L);
+            }
+            getOrCreateTag(stack).setByteArray(SLOT_CONFIG_TAG, config);
+        }
     }
 
     public ItemWirelessIO() {
