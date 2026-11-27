@@ -1314,6 +1314,8 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
 
 ## 103. 神庙稀有饰品战利品
 
+此处记录早期共享池实现。当前独立抽取见第 141 节。
+
 - loot-only 集成客户端检查沙漠与丛林神庙的 `ChestGenHooks`，两类均保留普通灵巧织物和磁铁，
   并包含实际生成带附魔 NBT 的灵巧织物条目。
 - `_work/brain-smoke/run-rare-bauble-loot.log` 含 `MAID_RARE_BAUBLE_LOOT_PASS` 和 `BUILD SUCCESSFUL`。
@@ -1642,3 +1644,11 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
   其中一个结果追加神龛，十个结果均保留残局。回归 VillageNames 制图师及神殿箱。
 - JDK 25 完整 `build` 与定向冒烟通过。`_work/maid-appearance-smoke/run-library-loot.log` 含
   `TLM_LIBRARY_LOOT_PASS` 和 `TLM_VILLAGE_LOOT_PASS`。
+
+## 141. 沙漠与丛林神庙独立稀有饰品奖励
+
+- 精简集成服通过 Forge 宝箱填充入口验证两类宝箱的全部九个结果。附魔织物、普通织物和磁铁各占一个，
+  其余六个为空。强制两次成功抽取时，两件物品分别占用空槽。
+- 同种子对照确认已有物品和槽位保持一致。丛林神庙发射器未接入饰品池。
+- JDK 25 完整 `build` 与定向冒烟通过。日志 `_work/maid-appearance-smoke/run-pyramid-loot.log` 含
+  `TLM_PYRAMID_RARE_LOOT_PASS`，以及要塞图书馆和 VillageNames 职业箱的回归通过标记。

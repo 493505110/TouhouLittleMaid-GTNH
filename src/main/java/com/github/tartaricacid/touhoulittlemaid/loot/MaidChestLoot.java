@@ -41,8 +41,8 @@ public final class MaidChestLoot {
         addBackpacks(ChestGenHooks.MINESHAFT_CORRIDOR, 16.0D / 66);
         add(ChestGenHooks.DUNGEON_CHEST, 0.2D, ModItems.FURNACE_BACKPACK, ModItems.CRAFTING_TABLE_BACKPACK);
         add(ChestGenHooks.STRONGHOLD_CORRIDOR, 0.2D, ModItems.ENDER_CHEST_BACKPACK);
-        addRareBaubleLoot(ChestGenHooks.PYRAMID_DESERT_CHEST);
-        addRareBaubleLoot(ChestGenHooks.PYRAMID_JUNGLE_CHEST);
+        registerBonusPool(ChestGenHooks.PYRAMID_DESERT_CHEST, MaidChestLoot::addPyramidLoot);
+        registerBonusPool(ChestGenHooks.PYRAMID_JUNGLE_CHEST, MaidChestLoot::addPyramidLoot);
         List<BoardLoot> boards = loadBoardLoot();
         registerBonusPool(ChestGenHooks.STRONGHOLD_LIBRARY, (random, chest) -> {
             List<Integer> emptySlots = findEmptySlots(chest);
@@ -163,11 +163,21 @@ public final class MaidChestLoot {
         }
     }
 
-    private static void addRareBaubleLoot(String category) {
-        int weight = Math.max(1, Math.round((float) poolWeight(category, 0.5D) / 3.0F));
-        addItem(category, ModItems.NIMBLE_FABRIC, weight);
-        ChestGenHooks.addItem(category, new EnchantedBaubleContent(ModItems.NIMBLE_FABRIC, weight));
-        addItem(category, ModItems.ITEM_MAGNET_BAUBLE, weight);
+    // PORT: upstream LootTableGenerator.RARE_BAUBLE — independent one- or two-roll loot pool.
+    private static void addPyramidLoot(Random random, IInventory chest) {
+        List<Integer> emptySlots = findEmptySlots(chest);
+        int rolls = 1 + random.nextInt(2);
+        for (int i = 0; i < rolls; i++) {
+            int roll = random.nextInt(9);
+            if (roll >= 3) {
+                continue;
+            }
+            ItemStack stack = new ItemStack(roll == 2 ? ModItems.ITEM_MAGNET_BAUBLE : ModItems.NIMBLE_FABRIC);
+            if (roll == 0) {
+                enchantBauble(random, stack);
+            }
+            putBonusLoot(random, chest, emptySlots, stack);
+        }
     }
 
     private static void addBackpacks(String category, double expectedCount) {
@@ -186,20 +196,6 @@ public final class MaidChestLoot {
 
     private static void addItem(String category, Item item, int weight) {
         ChestGenHooks.addItem(category, new WeightedRandomChestContent(new ItemStack(item), 1, 1, weight));
-    }
-
-    private static final class EnchantedBaubleContent extends WeightedRandomChestContent {
-
-        private EnchantedBaubleContent(Item item, int weight) {
-            super(new ItemStack(item), 1, 1, weight);
-        }
-
-        @Override
-        protected ItemStack[] generateChestContent(Random random, IInventory chest) {
-            ItemStack[] contents = super.generateChestContent(random, chest);
-            enchantBauble(random, contents[0]);
-            return contents;
-        }
     }
 
     private static void enchantBauble(Random random, ItemStack stack) {
