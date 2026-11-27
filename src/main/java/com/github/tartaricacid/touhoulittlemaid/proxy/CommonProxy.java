@@ -44,6 +44,7 @@ import com.github.tartaricacid.touhoulittlemaid.event.maid.SlabClickEvent;
 import com.github.tartaricacid.touhoulittlemaid.event.maid.UseFavorabilityToolEvent;
 import com.github.tartaricacid.touhoulittlemaid.event.maid.UseNameTagEvent;
 import com.github.tartaricacid.touhoulittlemaid.gui.MaidGuiHandler;
+import com.github.tartaricacid.touhoulittlemaid.init.MaidExtensions;
 import com.github.tartaricacid.touhoulittlemaid.init.PowerAchievements;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemChair;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemPowerPoint;
@@ -109,6 +110,7 @@ public class CommonProxy {
         .newSimpleChannel(TouhouLittleMaid.MOD_ID);
 
     public void preInit(FMLPreInitializationEvent event) {
+        MaidExtensions.discover(event.getAsmData());
         GeneralConfig.load(event.getSuggestedConfigurationFile());
         PowerEvent powerEvent = new PowerEvent();
         cpw.mods.fml.common.FMLCommonHandler.instance()
@@ -285,6 +287,7 @@ public class CommonProxy {
     public void postInit(FMLPostInitializationEvent event) {
         MaidChestLoot.registerVillageLoot();
         UndyingTotemBauble.register();
+        MaidExtensions.init();
         FairySpawnHandler.register();
         com.github.tartaricacid.touhoulittlemaid.compat.waila.WailaCompat.register();
     }

@@ -152,7 +152,9 @@ public final class MaidBrain {
             this.maid.onActivityChanged(next);
             switchExtraBehaviors(previous, next);
             if (previous == null) {
-                MinecraftForge.EVENT_BUS.post(new MaidBrainSetupEvent(this.maid, this::addBehavior));
+                MaidBrainSetupEvent setup = new MaidBrainSetupEvent(this.maid, this::addBehavior);
+                ExtraMaidBrainManager.setup(setup);
+                MinecraftForge.EVENT_BUS.post(setup);
             }
         }
         if (this.extraSensors != null) {

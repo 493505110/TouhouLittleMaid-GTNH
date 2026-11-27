@@ -42,7 +42,20 @@
       62 个内置事件现含 1786 个有效样本引用和 10 个静音占位，8 个共享音效保持不变；
       重复生成内容一致。运行时重建语音池时保留原 JSON 样本对象，保留 31 项长音频的流式标记。
       JDK 25 完整构建和原生声音池逐样本检查通过，语音 GUI 与重载回归通过，见 TESTING.md 第 146 节。
-- [ ] P3 / P6：统一扩展发现入口和生命周期，补齐范围内的上游事件及其取消语义。
+- [x] P3 / P6：接入 ILittleMaid / LittleMaidExtension 的 FML 注解发现和已有注册器生命周期。
+      preInit 仅收集类名，按类名排序去重；postInit 在内置和其他模组 init 完成后实例化一次，
+      按上游注册器顺序调用九组共同回调，客户端另外接入实际提示覆盖层。
+      原有静态注册 API 保留，开放背包注册。无效扩展逐项记录并跳过，已加载扩展的回调失败仍中止启动。
+      P3 API 差异：1.7.10 无上游 Brain 类型，IExtraMaidBrain 改为在每只女仆首次服务端 AI tick 的
+      setup 中注册独立 EntityAIBase、传感器和运行时记忆；保留已有 MaidBrainSetupEvent 入口。
+      已核对 FMLPreInitializationEvent#getAsmData 和 ASMDataTable 的实际源代码。
+      JDK 25 完整构建、精简集成客户端及独立 Temurin 25 专用服专项通过，见 TESTING.md 第 147 节，
+      接口用法和生命周期差异见 EXTENSIONS.md。
+- [ ] P3 / P6：补齐任务数据、气泡、容器及客户端渲染 / 动画扩展回调。
+- [ ] P3 / P6：补齐范围内的上游事件及其取消语义：
+      MaidTickEvent、MaidAfterEatEvent、MaidEquipEvent、MaidBackpackChangeEvent、MaidTombstoneEvent、
+      MaidTypeNameEvent 及客户端事件。ConvertMaidEvent 随原版外观替换切片处理；
+      AddJadeInfoEvent、AddTopInfoEvent 和 RegisterKubeJSEvent 保持 PLAN.md 的范围排除。
 - [ ] P4 / P5：逐项核对只读配置占位，接入范围内的气泡、表情与原版外观替换。
 - [ ] P5：实体标签动画条件、饥饿查询及上游语言资源转换，保留 1.7.10 命名映射。
 - [ ] P6：容器类型扩展和多乘客载具适配边界，核对 GTNH 实际依赖 API。

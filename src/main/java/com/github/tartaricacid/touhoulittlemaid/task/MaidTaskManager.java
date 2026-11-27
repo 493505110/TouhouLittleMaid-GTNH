@@ -15,14 +15,21 @@ import com.github.tartaricacid.touhoulittlemaid.api.task.IMaidTask.Condition;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 
 /**
- * 1.7.10 task registry. Upstream uses a Forge registry; a simple ordered map
- * is enough while only built-in tasks exist.
+ * 1.7.10 task registry. Built-in tasks and addon callbacks share one ordered map,
+ * preserving stable task indices for the switcher and integrations.
  */
 public final class MaidTaskManager {
+
+    public static final MaidTaskManager INSTANCE = new MaidTaskManager();
 
     private static final Map<String, IMaidTask> TASKS = new LinkedHashMap<>();
 
     private MaidTaskManager() {}
+
+    /** Upstream-style registration callback; direct static registration remains compatible. */
+    public void add(IMaidTask task) {
+        register(task);
+    }
 
     public static void register(IMaidTask task) {
         TASKS.put(task.getId(), task);

@@ -118,6 +118,8 @@ import cpw.mods.fml.common.event.FMLPreInitializationEvent;
  */
 public class ClientProxy extends CommonProxy {
 
+    private MaidTipsOverlay maidTips;
+
     @Override
     public List<ItemChair.Data> customChairItems() {
         return ChairModelLoader.getCustomItems();
@@ -285,7 +287,8 @@ public class ClientProxy extends CommonProxy {
     public void init(FMLInitializationEvent event) {
         super.init(event);
         MinecraftForge.EVENT_BUS.register(new ShowPowerEvent());
-        MinecraftForge.EVENT_BUS.register(new MaidTipsOverlay());
+        this.maidTips = new MaidTipsOverlay();
+        MinecraftForge.EVENT_BUS.register(this.maidTips);
         MinecraftForge.EVENT_BUS.register(new MaidAreaRenderEvent());
         MinecraftForge.EVENT_BUS.register(new ScrollRenderEvent());
         MinecraftForge.EVENT_BUS.register(new BoardStateTooltip());
@@ -363,6 +366,7 @@ public class ClientProxy extends CommonProxy {
     @Override
     public void postInit(FMLPostInitializationEvent event) {
         super.postInit(event);
+        TouhouLittleMaid.EXTENSIONS.forEach(extension -> extension.addMaidTips(this.maidTips));
         var resources = (IReloadableResourceManager) Minecraft.getMinecraft()
             .getResourceManager();
         resources.registerReloadListener(manager -> MaidThumbnailCache.clear());

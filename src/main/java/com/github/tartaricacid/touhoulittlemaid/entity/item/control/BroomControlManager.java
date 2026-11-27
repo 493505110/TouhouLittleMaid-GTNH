@@ -12,6 +12,8 @@ import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityBroom;
 // PORT: upstream entity/item/control/BroomControlManager — addons register directly during mod initialization.
 public final class BroomControlManager {
 
+    public static final BroomControlManager INSTANCE = new BroomControlManager();
+
     private static final List<IBroomControl.Factory> FACTORIES = new CopyOnWriteArrayList<>(
         List.of(PlayerBroomControl::new));
 

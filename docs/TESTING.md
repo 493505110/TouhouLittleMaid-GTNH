@@ -1719,3 +1719,21 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
   `_work/upstream-alignment/run-voice-streaming.log` 含 TLM_SOUND_STREAMING_PASS、
   TLM_CUSTOM_VOICE_PASS 和 TLM_VOICE_GUI_PASS，客户端任务成功结束。
   可听效果仍受第 145 节记录的音频设备边界限制。
+
+## 147. 注解扩展发现与共同注册生命周期
+
+- 使用 `_work/upstream-alignment/extensions.gradle` 和实际 FML 注解扫描，加载两个有效扩展。
+  验证构造器在测试模组的 preInit / init 完成后才执行，按完整类名排序，按注册器依次回调。
+  重复 ASM 数据去重，扩展列表不可变，多次初始化不重复添加注册项。
+- 测试五类无效扩展：非 ILittleMaid、抽象类、无公开构造器、构造器抛出异常、缺少依赖。
+  各自输出预期错误日志并跳过，其余有效扩展继续加载；这些故意制造的错误不代表回归失败。
+- 验证任务、背包、饰品、多方块、用餐、扫帚、特殊作物与可食方块写入实际注册器，保留默认项和覆盖顺序。
+  两只实际生成的女仆在 world tick 中分别运行独立 CORE 目标及传感器，setup 每只只执行一次；
+  NBT 恢复保留扩展任务和背包 ID，并为恢复实体新建 Brain 行为。原有公开 setup 事件照常触发。
+- JDK 25 完整构建 `_work/upstream-alignment/build-extensions.log` 为 BUILD SUCCESSFUL。
+  精简客户端 `_work/upstream-alignment/run-extensions-client.log` 与独立专用服
+  `_work/upstream-alignment/run-extensions-server-temurin.log` 均含 TLM_EXTENSION_DISCOVERY_PASS、
+  TLM_EXTENSION_BRAIN_PASS，任务成功结束。客户端 tips=2，专用服 tips=0。
+- 默认 runServer25 因离线环境没有其要求的 JetBrains 热替换工具链而未启动游戏。
+  专用服测试在本地 init 脚本中复用现代服务端 classpath、JVM 参数与 RFB 入口，
+  使用已安装的 Temurin JDK 25 执行 runServer；未修改发布依赖和项目默认服务端任务。

@@ -8,10 +8,16 @@ import com.github.tartaricacid.touhoulittlemaid.api.block.IMaidEdibleBlock;
 /** Registry for built-in and addon-provided edible blocks. */
 public final class MaidEdibleBlockManager {
 
+    public static final MaidEdibleBlockManager INSTANCE = new MaidEdibleBlockManager();
+
     private static final List<IMaidEdibleBlock> EDIBLE_BLOCKS = new ArrayList<>();
     private static boolean cakeRegistered;
 
     private MaidEdibleBlockManager() {}
+
+    public void add(IMaidEdibleBlock edibleBlock) {
+        register(edibleBlock);
+    }
 
     public static synchronized void init() {
         if (!cakeRegistered) {

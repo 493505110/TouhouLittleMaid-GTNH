@@ -14,6 +14,8 @@ import com.github.tartaricacid.touhoulittlemaid.api.task.ISpecialCropHandler;
 /** Registry for normal-farm seed and crop overrides. */
 public final class SpecialCropManager {
 
+    public static final SpecialCropManager INSTANCE = new SpecialCropManager();
+
     private static final Map<Item, ISpecialCropHandler> ITEM_SEED_HANDLERS = new HashMap<>();
     private static final Map<Block, ISpecialCropHandler> BLOCK_CROP_HANDLERS = new HashMap<>();
     private static boolean initialized;

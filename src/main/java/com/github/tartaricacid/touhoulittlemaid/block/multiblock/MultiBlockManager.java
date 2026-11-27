@@ -14,9 +14,15 @@ import com.github.tartaricacid.touhoulittlemaid.api.block.IMultiBlock;
  */
 public final class MultiBlockManager {
 
+    public static final MultiBlockManager INSTANCE = new MultiBlockManager();
+
     private static final List<IMultiBlock> MULTI_BLOCK_LIST = new ArrayList<>();
 
     private MultiBlockManager() {}
+
+    public void add(IMultiBlock multiBlock) {
+        register(multiBlock);
+    }
 
     public static synchronized void init() {
         if (MULTI_BLOCK_LIST.isEmpty()) {

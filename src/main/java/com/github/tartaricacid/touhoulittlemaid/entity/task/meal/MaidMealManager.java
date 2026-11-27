@@ -17,6 +17,8 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 /** PORT: upstream entity/task/meal/MaidMealManager — addons register directly during mod initialization. */
 public final class MaidMealManager {
 
+    public static final MaidMealManager INSTANCE = new MaidMealManager();
+
     private static final Map<MaidMealType, List<IMaidMeal>> MEALS = new EnumMap<>(MaidMealType.class);
 
     static {
@@ -26,6 +28,10 @@ public final class MaidMealManager {
     }
 
     private MaidMealManager() {}
+
+    public void addMaidMeal(MaidMealType type, IMaidMeal meal) {
+        register(type, meal);
+    }
 
     public static synchronized void register(MaidMealType type, IMaidMeal meal) {
         Objects.requireNonNull(type, "type");

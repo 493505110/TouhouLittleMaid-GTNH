@@ -21,6 +21,8 @@ import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
  */
 public final class BackpackManager {
 
+    public static final BackpackManager INSTANCE = new BackpackManager();
+
     private static final Map<String, IMaidBackpack> BY_ID = new HashMap<>();
     private static final Map<Item, IMaidBackpack> BY_ITEM = new HashMap<>();
     private static IMaidBackpack emptyBackpack;
@@ -45,7 +47,7 @@ public final class BackpackManager {
         add(new SimpleBackpack("tank_backpack", ModItems.TANK_BACKPACK, BackpackLevel.TANK_CAPACITY));
     }
 
-    private static IMaidBackpack add(IMaidBackpack backpack) {
+    public static IMaidBackpack add(IMaidBackpack backpack) {
         BY_ID.put(backpack.getId(), backpack);
         if (backpack.getItem() != null) {
             BY_ITEM.put(backpack.getItem(), backpack);

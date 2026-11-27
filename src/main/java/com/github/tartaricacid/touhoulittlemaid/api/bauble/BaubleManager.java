@@ -10,6 +10,8 @@ import net.minecraft.item.ItemStack;
 /** PORT: upstream item/bauble/BaubleManager — Forge 1.7.10 item instances replace RegistryObject. */
 public final class BaubleManager {
 
+    public static final BaubleManager INSTANCE = new BaubleManager();
+
     private static final Map<Item, IMaidBauble> BAUBLES = new HashMap<>();
 
     private BaubleManager() {}

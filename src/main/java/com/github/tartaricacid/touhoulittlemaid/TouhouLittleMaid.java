@@ -1,8 +1,11 @@
 package com.github.tartaricacid.touhoulittlemaid;
 
+import java.util.List;
+
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
+import com.github.tartaricacid.touhoulittlemaid.api.ILittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 import com.github.tartaricacid.touhoulittlemaid.proxy.CommonProxy;
 
@@ -35,6 +38,7 @@ public class TouhouLittleMaid {
     public static final String MOD_ID = "touhou_little_maid";
     public static final String MOD_NAME = "Touhou Little Maid";
     public static final Logger LOGGER = LogManager.getLogger(MOD_ID);
+    public static List<ILittleMaid> EXTENSIONS = List.of();
 
     /** FML instantiates the mod class once; entity registration needs the instance. */
     public static TouhouLittleMaid INSTANCE;
