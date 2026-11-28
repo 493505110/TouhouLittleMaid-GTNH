@@ -1918,3 +1918,24 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
 日志在 `_work/upstream-alignment/run-p4p5-client-final.log`、
 `_work/upstream-alignment/run-p4p5-client-equipment.log` 和
 `_work/upstream-alignment/run-p4p5-server-final.log`。
+
+## 156. P6 活动女仆性能探测
+
+- `_work/p6-smoke/P6ActiveMaidSmoke.java` 通过 Gradle init 脚本自动启动固定种子的平坦集成世界，
+  生成跟随移动中的玩家的女仆，预热 100 tick 后采样 200 tick。FPS 通过反射读取 `Minecraft.debugFPS` 计数器。
+- 50 名女仆、seed 2、关闭 Angelica：50 名均发生移动，服务端平均 `17.605 ms/tick`、峰值 `76.483 ms`，
+  客户端平均 `15.3 FPS`、最低 `2 FPS`。同配置单女仆对照为平均 `12.980 ms/tick`、峰值 `50.052 ms`，
+  客户端平均 `51.6 FPS`、最低 `2 FPS`。
+- 50 名女仆、seed 3、启用 Angelica：49 名发生移动，服务端平均 `23.131 ms/tick`、峰值 `97.218 ms`，
+  客户端平均 `6.5 FPS`、最低 `1 FPS`。另一次 Angelica 启动在 FML 测试 mod 初始化前以 Windows 代码
+  `0xC000041D` 退出，未进入场景；随后 seed 3 场景正常通过。
+- 此结果显示当前精简客户端下 50 名活动女仆的绘制帧率很低。环境没有完整 242 模组实例，故不作为完整包验收通过。
+
+```powershell
+.\gradlew.bat -I _work/p6-smoke/init.gradle -Pp6Seed=2 -PmaidCount=50 -PwithAngelica=false runClient --offline --no-problems-report --no-configuration-cache
+.\gradlew.bat -I _work/p6-smoke/init.gradle -Pp6Seed=2 -PmaidCount=1 -PwithAngelica=false runClient --offline --no-problems-report --no-configuration-cache
+.\gradlew.bat -I _work/p6-smoke/init.gradle -Pp6Seed=3 -PmaidCount=50 -PwithAngelica=true runClient --offline --no-problems-report --no-configuration-cache
+```
+
+日志位于 `_work/p6-smoke/run-seed-2-no-angelica.stdout.log`、`run-seed-2-one-maid.stdout.log` 和
+`run-seed-3-angelica.stdout.log`。
