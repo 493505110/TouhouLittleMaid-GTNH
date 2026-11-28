@@ -1,5 +1,7 @@
 package com.github.tartaricacid.touhoulittlemaid.block;
 
+import java.util.Random;
+
 import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
 import net.minecraft.entity.EntityLivingBase;
@@ -138,26 +140,30 @@ public class BlockMaidBeacon extends Block {
     @Override
     public void breakBlock(World world, int x, int y, int z, Block block, int meta) {
         if ((meta & UPPER_BIT) == 0) {
-            if (world.getBlock(x, y + 1, z) == this) {
+            if (world.getBlock(x, y + 1, z) == this && (world.getBlockMetadata(x, y + 1, z) & UPPER_BIT) != 0) {
                 world.setBlockToAir(x, y + 1, z);
             }
-        } else if (world.getBlock(x, y - 1, z) == this) {
-            world.setBlockToAir(x, y - 1, z);
+        } else {
+            // The upper tile owns the drop, even when the lower half initiated removal.
+            if (!world.isRemote && world.getTileEntity(x, y, z) instanceof TileEntityMaidBeacon beacon) {
+                ItemStack stack = new ItemStack(this);
+                ItemMaidBeacon.saveSettings(stack, beacon);
+                dropBlockAsItem(world, x, y, z, stack);
+            }
+            if (world.getBlock(x, y - 1, z) == this && (world.getBlockMetadata(x, y - 1, z) & UPPER_BIT) == 0) {
+                world.setBlockToAir(x, y - 1, z);
+            }
         }
         super.breakBlock(world, x, y, z, block, meta);
     }
 
     @Override
-    public void dropBlockAsItemWithChance(World world, int x, int y, int z, int meta, float chance, int fortune) {
-        if (world.isRemote) {
-            return;
-        }
-        int headY = (meta & UPPER_BIT) != 0 ? y : y + 1;
-        TileEntity tile = world.getTileEntity(x, headY, z);
-        ItemStack stack = new ItemStack(this);
-        if (tile instanceof TileEntityMaidBeacon) {
-            ItemMaidBeacon.saveSettings(stack, (TileEntityMaidBeacon) tile);
-        }
-        dropBlockAsItem(world, x, y, z, stack);
+    public int quantityDropped(Random random) {
+        return 0;
+    }
+
+    @Override
+    public int getMobilityFlag() {
+        return 2;
     }
 }

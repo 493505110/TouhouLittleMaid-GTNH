@@ -1834,3 +1834,43 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
 
 完整客户端和服务端日志保存在 `_work/upstream-alignment/run-extension-api-client.log` 与
 `_work/upstream-alignment/run-extension-api-server.log`。
+
+## 153. 原生装备槽桥接
+
+- JDK 25 精简集成客户端验证原版主手、靴、腿、胸、头的读取和写入，副手独立同步，
+  呼吸附魔两端生效，取下后清除。原版写入每次触发一次服务端装备事件。
+- 验证切换武器时立即生效，原版装备 tick 后伤害不重复累加，移除后恢复原值。
+  女仆库存 NBT 保留六槽、呼吸附魔及装备提升后的最大生命与当前生命。
+  单独的旧版原版装备 NBT 可读入，与自定义库存冲突时优先使用自定义库存。
+- 验证已装备的剑随墓碑只收录一次，即使原版掉落率设为 100%。
+  `_work/item-smoke/run-equipment-bridge.log` 含 `MAID_EQUIPMENT_BRIDGE_PASS`。
+
+## 154. 初始魂符、女仆床和庭灯
+
+- 精简集成客户端首次进入新世界收到绑定 UUID 的初始魂符和内置手册。通过 Forge 玩家死亡克隆
+  检查两份奖励标记；用满背包的 Forge 假人验证配置关闭、掉落实体取消、重试及限领一次。
+- 实际使用物品放置两格结构，并通过服务端玩家挖掘入口拆除。生存模式挖女仆床的任一半
+  都只生成一张原色的床，两个中键选取位置也返回原色。生存模式挖庭灯两半、创造模式挖下部，
+  以及世界移除上部均只掉一盏，保留 27.5 P 点、效果选择和溢出开关。
+- JDK 25 完整构建通过。精简实例日志 `_work/item-smoke/run-item-block-alignment-fixed.log`
+  含 `TLM_LOGIN_REWARDS_PASS` 和 `TLM_BED_BEACON_DROP_PASS`。
+
+```powershell
+.\gradlew.bat spotlessApply build --offline --no-problems-report
+.\gradlew.bat -I _work/item-smoke/equipment.gradle runClient --offline --no-problems-report --no-configuration-cache
+.\gradlew.bat -I _work/item-smoke/alignment.gradle runClient --offline --no-problems-report --no-configuration-cache
+```
+
+### GTNH 2.9.0 发布包验收
+
+- 使用 Temurin 25，在官方独立服务端包的隔离实例中加载发布 JAR，共 217 个 JAR。
+  专用服完成启动。在服务端 tick 中用 `summon` 注入旧版 `Equipment` 存档格式，
+  执行 `save-all` 并正常停服。读取 Anvil 区块时，仅找到一名测试女仆，
+  铁剑和铁头盔已分别迁入 `MaidInventory` 槽位 0 和 2，旧 `Equipment` 字段已清除。
+  CraftTweaker 祭坛测试配方仍然生效。日志为
+  `_work/full-pack-smoke/item-alignment-server-final.stdout.log`。
+- 完整客户端保留 242 个 JAR，Forge 加载 323 个模组容器。使用 Mesa llvmpipe，
+  临时启用 lwjgl3ify 的共享 OpenGL 上下文以兼容 Better Loading Screen。
+  首次进测试世界时 Forge 握手超时，同进程重进后通过登录、召唤同步、五张模型缩略图和正常退出。
+  退出后的玩家 NBT 中有一张绑定该玩家 UUID 的初始魂符，并保存了已领取标记。
+  日志 `_work/full-pack-smoke/item-alignment-client-final.stdout.log` 含三种 `TLM_FULL_PACK_PASS`。

@@ -64,6 +64,7 @@ public final class GeneralConfig {
     public static final Set<String> snackCabinetFullBlocks = new HashSet<>();
     public static final Set<String> snackCabinetHalfBlocks = new HashSet<>();
     public static int fairySpawnWeight = 70;
+    public static boolean giveSmartSlab = true;
     public static boolean givePatchouliBook = true;
     public static double maidFairyPowerPoint = 0.16D;
     public static float playerDeathLossPowerPoint = 1.0F;
@@ -207,6 +208,8 @@ public final class GeneralConfig {
             0,
             128,
             "Scarecrow protection radius in blocks (0 disables it)");
+        giveSmartSlab = configuration
+            .getBoolean("GiveSoulSpell", CATEGORY_GENERAL, true, "Give an owner-bound soul spell once per player");
         givePatchouliBook = configuration
             .getBoolean("GivePatchouliBook", CATEGORY_GENERAL, true, "Give Memorizable Gensokyo once per player");
         maidFairyPowerPoint = configuration

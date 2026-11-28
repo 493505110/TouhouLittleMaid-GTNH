@@ -78,11 +78,11 @@
       客户端事件路径及服务端名称覆盖专项见 `TESTING.md` 第 152 节。
       `ConvertMaidEvent` 随原版外观替换切片处理；`AddJadeInfoEvent`、`AddTopInfoEvent`
       和 `RegisterKubeJSEvent` 保持 `PLAN.md` 的范围排除。
-- [ ] P3 / P6：核对原生装备入口与 MaidInventory 的桥接。当前继承的 getEquipmentInSlot、
-      setCurrentItemOrArmor、getLastActiveItems 和 func_130225_q 仍访问原版独立 equipment 数组，
-      与实际六格女仆装备分离。第 151 节已确认原版钓鱼附魔查询经 getHeldItem 读取主手，
-      同步包和自定义库存 NBT 保留女仆六槽；盔甲槽的原生附魔查询及其余原生装备入口仍待单独对齐。
-      变更前需避免原版自动应用属性后再被现有 getMeleeAttackDamage 手动重复叠加。
+- [x] P3 / P6：将原生装备的主手和四个盔甲槽接入 `MaidInventory`。
+      原版按主手、靴、腿、胸、头排列，副手仍走女仆六槽同步。原版盔甲查询读取实际装备。
+      服务端装备变化立即更新属性。原版 tick 按同一修饰符 UUID 更新，近战伤害直接读取属性值。
+      存档统一写 `MaidInventory`，读取旧 `Equipment` 时用来补充未占用的原版槽。
+      JDK 25 完整构建与精简集成客户端通过，见 `TESTING.md` 第 153 节。
 - [ ] P4 / P5：逐项核对只读配置占位，接入范围内的气泡、表情与原版外观替换。
       Upstream `ConvertMaidEvent` / `IMaid.convert` 与外部实体外观替换仍属于此项。
 - [ ] P5：实体标签动画条件、饥饿查询及上游语言资源转换，保留 1.7.10 命名映射。
@@ -553,7 +553,8 @@
       空背包自带的储物格不算已装备。1.7.10 没有原版鞘翅，`ysm.has_elytra` 返回 false。
 - [x] 好感度等级扩展事件：新增 `MaidFavorabilityLevelChangeEvent`，在客户端和服务端
       的等级升降时携带旧等级与新等级发布，属性更新和降级饰品掉落仍只在服务端执行。
-- [ ] 848 个 json：blockstates / item models / loot / recipes / tags 分类转换
+- [ ] 上游 848 份 JSON 的整体资源复核。该数字含内置模型包、手册、语言、跨模组资源等。
+      物品与方块相关的分类核对见「方块 / 物品」。
 
 ## 实体 / AI
 
@@ -1078,6 +1079,26 @@
       `InteractionSyncHandler`。P4 改用 1.7.10 原版容器。
 
 ## 方块 / 物品
+
+- [x] P2：按锁定的上游 1.5.3 核对注册名，73 个物品、16 个方块和 15 类 TileEntity 均已覆盖。
+      内置手册是本端额外物品；祭坛和雕像保留隐藏的旧版方块物品映射。
+      `picnic_mat` 方块对应 `picnic_basket` 物品，保留旧存档别名。
+- [x] P2：按 1.7.10 的资源入口核对方块状态与配方。
+      上游 16 份方块状态由 metadata、TileEntity 和客户端渲染接管。庭灯另有 GTNHLib 方块状态模型。
+      六条工作台配方由 `GameRegistry` 注册，43 条祭坛配方由 `AltarRecipes` 注册，
+      1.20 配方标签按原版方块、物品或矿辞适配。验证见 `TESTING.md` 第 7 和 15 节。
+- [x] P2：接入登录奖励战利品表的初始魂符。默认开启的 `GiveSoulSpell` 绑定领取玩家 UUID，
+      与原有内置手册使用各自的 Forge 持久标记。满背包时生成有拾取归属的掉落实体，
+      生成被 Forge 取消则下次登录重试。既有玩家在启用后首次登录同样可以领取。
+- [x] P2：修正女仆床与庭灯在正常破坏入口丢失状态。1.7.10 在移除方块后调用 `harvestBlock`，
+      女仆床延迟移除以便按床头的 TileEntity 读取染料，两半中键选取均保留颜色。
+      庭灯由上半方块移除时一次性发放带完整设置的物品，两半均阻挡活塞。
+      登录奖励和方块破坏均通过 JDK 25 构建与精简集成客户端专项，见 `TESTING.md` 第 154 节。
+- [ ] P5 / P6：物品模型以平面图标、手持几何和动态渲染接入。上游的 `point_item` 和 `life_point`
+      是可选的原版经验瓶和不死图腾外观，随 P4 / P5 原版外观替换处理。
+      注册名核对对这两个外观无覆盖。
+      标签中的猪灵、TaCZ、Spawn Animations 依赖在 GTNH 目标中缺失。
+      酒狐挂画用的是 1.20 挂画变体注册，暮色森林巫妖护盾标签也需要各自的 1.7.10 适配。
 
 - [x] 物品 A 组：`sanae_gohei`、`extinguisher`、`favorability_tool_add/reduce/full`、
       `kappa_compass`、`monster_list`、`entity_id_copy`、`owner_conversion_tool`

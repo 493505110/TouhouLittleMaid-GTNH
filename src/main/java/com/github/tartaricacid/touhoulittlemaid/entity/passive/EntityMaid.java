@@ -231,6 +231,8 @@ public class EntityMaid extends EntityTameable {
     private static final String FLAGS_NBT = "MaidFlags";
     private static final String SKIN_NBT = "MaidSkin";
     private static final String INVENTORY_NBT = "MaidInventory";
+    private static final String VANILLA_EQUIPMENT_NBT = "Equipment";
+    private static final int VANILLA_EQUIPMENT_SLOTS = 5;
     private static final String EXPERIENCE_NBT = "MaidExperience";
     private static final String FAVORABILITY_NBT = "MaidFavorability";
     private static final String FAVORABILITY_ATTRIBUTES_NBT = "MaidFavorabilityAttributes";
@@ -1336,6 +1338,42 @@ public class EntityMaid extends EntityTameable {
         return this.maidInventory.getStackInSlot(MaidInventory.MAIN_HAND);
     }
 
+    // PORT: upstream EntityMaid#setItemSlot uses EquipmentSlot. Vanilla 1.7.10 orders armor feet-first.
+    private static int maidSlotForVanillaEquipment(int slot) {
+        return switch (slot) {
+            case 0 -> MaidInventory.MAIN_HAND;
+            case 1 -> MaidInventory.FEET;
+            case 2 -> MaidInventory.LEGS;
+            case 3 -> MaidInventory.CHEST;
+            case 4 -> MaidInventory.HEAD;
+            default -> -1;
+        };
+    }
+
+    @Override
+    public ItemStack getEquipmentInSlot(int slot) {
+        return this.maidInventory.getStackInSlot(maidSlotForVanillaEquipment(slot));
+    }
+
+    @Override
+    public void setCurrentItemOrArmor(int slot, ItemStack stack) {
+        this.maidInventory.setInventorySlotContents(maidSlotForVanillaEquipment(slot), stack);
+    }
+
+    @Override
+    public ItemStack func_130225_q(int armorSlot) {
+        return armorSlot >= 0 && armorSlot < VANILLA_EQUIPMENT_SLOTS - 1 ? getEquipmentInSlot(armorSlot + 1) : null;
+    }
+
+    @Override
+    public ItemStack[] getLastActiveItems() {
+        ItemStack[] equipment = new ItemStack[VANILLA_EQUIPMENT_SLOTS];
+        for (int slot = 0; slot < equipment.length; slot++) {
+            equipment[slot] = getEquipmentInSlot(slot);
+        }
+        return equipment;
+    }
+
     @Override
     public int getTotalArmorValue() {
         int armor = 0;
@@ -1692,7 +1730,7 @@ public class EntityMaid extends EntityTameable {
         // PORT: EntityMob does this for mobs; the maid is not a mob, so the
         // arm swing (and therefore the swing animation state) needs it here.
         swingItem();
-        float damage = (float) getMeleeAttackDamage();
+        float damage = (float) getEntityAttribute(SharedMonsterAttributes.attackDamage).getAttributeValue();
         boolean hit = target.attackEntityFrom(DamageSource.causeMobDamage(this), damage);
         if (!worldObj.isRemote) {
             ItemStack weapon = getHeldItem();
@@ -1739,17 +1777,6 @@ public class EntityMaid extends EntityTameable {
             // The 1.7.10 callback runs after Forge has accepted the victim's death.
             this.killRecord.onTargetDeath(this, target);
         }
-    }
-
-    private double getMeleeAttackDamage() {
-        double baseDamage = getEntityAttribute(SharedMonsterAttributes.attackDamage).getAttributeValue();
-        ItemStack held = getHeldItem();
-        if (held == null) {
-            return baseDamage;
-        }
-        Collection<AttributeModifier> modifiers = held.getAttributeModifiers()
-            .get(SharedMonsterAttributes.attackDamage.getAttributeUnlocalizedName());
-        return applyAttributeModifiers(baseDamage, modifiers);
     }
 
     /** PORT: upstream EntityMaid#getMeleeAttackRangeSqr, with a base reach of 2 in 1.7.10. */
@@ -1920,6 +1947,7 @@ public class EntityMaid extends EntityTameable {
     @Override
     public void writeEntityToNBT(NBTTagCompound tag) {
         super.writeEntityToNBT(tag);
+        tag.removeTag(VANILLA_EQUIPMENT_NBT);
         tag.setString(TASK_NBT, getTaskId());
         tag.setByte(FLAGS_NBT, getFlags());
         tag.setString(SKIN_NBT, getSkinId());
@@ -1972,6 +2000,8 @@ public class EntityMaid extends EntityTameable {
 
     @Override
     public void readEntityFromNBT(NBTTagCompound tag) {
+        // Vanilla clamps the saved health against the maximum while reading it.
+        readMaidInventory(tag);
         super.readEntityFromNBT(tag);
         this.taskData.readSaveData(tag);
         this.killRecord.read(tag);
@@ -2036,19 +2066,31 @@ public class EntityMaid extends EntityTameable {
         if (tag.hasKey(CONFIG_NBT)) {
             this.dataWatcher.updateObject(DATA_CONFIG, tag.getInteger(CONFIG_NBT));
         }
-        NBTTagList items = tag.getTagList(INVENTORY_NBT, 10);
-        for (int i = 0; i < items.tagCount(); i++) {
-            NBTTagCompound item = items.getCompoundTagAt(i);
-            int slot = item.getByte("Slot") & 255;
-            if (slot < MaidInventory.SIZE) {
-                this.maidInventory.loadSlotFromNBT(slot, ItemStack.loadItemStackFromNBT(item));
-            }
-        }
         this.baubleInventory.readFromNBT(tag);
         this.attackList.readFromNBT(tag);
         // The constructor installed the default task; rebuild for the saved id.
         refreshTaskAI();
         updateHomeRestriction();
+    }
+
+    private void readMaidInventory(NBTTagCompound tag) {
+        ItemStack[] stacks = new ItemStack[MaidInventory.SIZE];
+        // Prior versions let vanilla callers write to the inherited equipment array independently.
+        NBTTagList legacy = tag.getTagList(VANILLA_EQUIPMENT_NBT, 10);
+        for (int slot = 0; slot < Math.min(legacy.tagCount(), VANILLA_EQUIPMENT_SLOTS); slot++) {
+            stacks[maidSlotForVanillaEquipment(slot)] = ItemStack.loadItemStackFromNBT(legacy.getCompoundTagAt(slot));
+        }
+        NBTTagList items = tag.getTagList(INVENTORY_NBT, 10);
+        for (int i = 0; i < items.tagCount(); i++) {
+            NBTTagCompound item = items.getCompoundTagAt(i);
+            int slot = item.getByte("Slot") & 255;
+            if (slot < stacks.length) {
+                stacks[slot] = ItemStack.loadItemStackFromNBT(item);
+            }
+        }
+        for (int slot = 0; slot < stacks.length; slot++) {
+            this.maidInventory.loadSlotFromNBT(slot, stacks[slot]);
+        }
     }
 
     /** Returns extension data associated with a registered task-data key. */

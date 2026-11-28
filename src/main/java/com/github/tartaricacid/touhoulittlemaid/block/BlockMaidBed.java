@@ -1,5 +1,7 @@
 package com.github.tartaricacid.touhoulittlemaid.block;
 
+import java.util.ArrayList;
+
 import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
 import net.minecraft.entity.EntityLivingBase;
@@ -8,6 +10,7 @@ import net.minecraft.item.ItemDye;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.MathHelper;
+import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
 
@@ -117,16 +120,8 @@ public class BlockMaidBed extends Block {
         if (!AVAILABLE_DYE[dye]) {
             return false;
         }
-        int meta = world.getBlockMetadata(x, y, z);
-        int facing = meta & 3;
-        int headX = (meta & HEAD_BIT) != 0 ? x : x + DX[facing];
-        int headZ = (meta & HEAD_BIT) != 0 ? z : z + DZ[facing];
-        TileEntity head = world.getTileEntity(headX, y, headZ);
-        if (!(head instanceof TileEntityMaidBed)) {
-            return false;
-        }
-        TileEntityMaidBed bed = (TileEntityMaidBed) head;
-        if (bed.getColor() == dye) {
+        TileEntityMaidBed bed = getBedHead(world, x, y, z, world.getBlockMetadata(x, y, z));
+        if (bed == null || bed.getColor() == dye) {
             return false;
         }
         bed.setColor(dye);
@@ -144,13 +139,15 @@ public class BlockMaidBed extends Block {
         if ((meta & HEAD_BIT) == 0) {
             int headX = x + DX[facing];
             int headZ = z + DZ[facing];
-            if (world.getBlock(headX, y, headZ) == this) {
+            if (world.getBlock(headX, y, headZ) == this
+                && (world.getBlockMetadata(headX, y, headZ) & (HEAD_BIT | 3)) == (HEAD_BIT | facing)) {
                 world.setBlockToAir(headX, y, headZ);
             }
         } else {
             int footX = x - DX[facing];
             int footZ = z - DZ[facing];
-            if (world.getBlock(footX, y, footZ) == this) {
+            if (world.getBlock(footX, y, footZ) == this
+                && (world.getBlockMetadata(footX, y, footZ) & (HEAD_BIT | 3)) == facing) {
                 world.setBlockToAir(footX, y, footZ);
             }
         }
@@ -158,19 +155,50 @@ public class BlockMaidBed extends Block {
     }
 
     @Override
-    public void dropBlockAsItemWithChance(World world, int x, int y, int z, int meta, float chance, int fortune) {
-        if (world.isRemote) {
-            return;
+    public boolean removedByPlayer(World world, EntityPlayer player, int x, int y, int z, boolean willHarvest) {
+        // Forge calls harvestBlock after this hook. Keep the head and its color until then.
+        return willHarvest || super.removedByPlayer(world, player, x, y, z, false);
+    }
+
+    @Override
+    public void harvestBlock(World world, EntityPlayer player, int x, int y, int z, int meta) {
+        super.harvestBlock(world, player, x, y, z, meta);
+        if (world.getBlock(x, y, z) == this) {
+            world.setBlockToAir(x, y, z);
         }
+    }
+
+    @Override
+    public ArrayList<ItemStack> getDrops(World world, int x, int y, int z, int meta, int fortune) {
+        ArrayList<ItemStack> drops = new ArrayList<>(1);
+        drops.add(getColoredStack(world, x, y, z, meta));
+        return drops;
+    }
+
+    @Override
+    public ItemStack getPickBlock(MovingObjectPosition target, World world, int x, int y, int z, EntityPlayer player) {
+        return getColoredStack(world, x, y, z, world.getBlockMetadata(x, y, z));
+    }
+
+    private ItemStack getColoredStack(World world, int x, int y, int z, int meta) {
+        ItemStack stack = new ItemStack(this);
+        TileEntityMaidBed bed = getBedHead(world, x, y, z, meta);
+        if (bed != null) {
+            ItemMaidBed.setColor(stack, bed.getColor());
+        }
+        return stack;
+    }
+
+    private TileEntityMaidBed getBedHead(World world, int x, int y, int z, int meta) {
         int facing = meta & 3;
         int headX = (meta & HEAD_BIT) != 0 ? x : x + DX[facing];
         int headZ = (meta & HEAD_BIT) != 0 ? z : z + DZ[facing];
-        TileEntity head = world.getTileEntity(headX, y, headZ);
-        ItemStack stack = new ItemStack(this);
-        if (head instanceof TileEntityMaidBed) {
-            ItemMaidBed.setColor(stack, ((TileEntityMaidBed) head).getColor());
+        int headMeta = world.getBlockMetadata(headX, y, headZ);
+        if (world.getBlock(headX, y, headZ) == this && (headMeta & (HEAD_BIT | 3)) == (HEAD_BIT | facing)
+            && world.getTileEntity(headX, y, headZ) instanceof TileEntityMaidBed bed) {
+            return bed;
         }
-        dropBlockAsItem(world, x, y, z, stack);
+        return null;
     }
 
     public static float sleepYaw(int meta) {

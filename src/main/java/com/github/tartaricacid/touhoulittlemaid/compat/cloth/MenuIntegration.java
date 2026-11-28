@@ -184,11 +184,7 @@ public final class MenuIntegration {
             live(entries, "misc.maid_fairy_blacklist_dimension", config.get("fairySpawnDimensionBlacklist"), false));
         misc.addEntry(
             live(entries, "misc.player_death_loss_power_point", config.get("PlayerDeathLossPowerPoint"), false));
-        misc.addEntry(
-            placeholder(
-                "misc.give_smart_slab",
-                entries.startBooleanToggle(label("misc.give_smart_slab"), true)
-                    .build()));
+        misc.addEntry(live(entries, "misc.give_smart_slab", config.get("GiveSoulSpell"), false));
         misc.addEntry(live(entries, "misc.give_patchouli_book", config.get("GivePatchouliBook"), false));
         misc.addEntry(live(entries, "misc.shrine_lamp_effect_cost", config.get("ShrineLampEffectCost"), false));
         misc.addEntry(live(entries, "misc.shrine_lamp_max_storage", config.get("ShrineLampMaxStorage"), false));

@@ -137,11 +137,9 @@ public class MaidInventory implements IInventory {
         if (stack.stackSize <= count) {
             taken = stack;
             this.stacks[slot] = null;
+            updateEquipmentAttributes(slot, stack, null);
         } else {
             taken = stack.splitStack(count);
-            if (stack.stackSize == 0) {
-                this.stacks[slot] = null;
-            }
         }
         markDirty();
         postEquipEvent(slot);
@@ -152,6 +150,7 @@ public class MaidInventory implements IInventory {
     public ItemStack getStackInSlotOnClosing(int slot) {
         ItemStack stack = getStackInSlot(slot);
         this.stacks[slot] = null;
+        updateEquipmentAttributes(slot, stack, null);
         postEquipEvent(slot);
         return stack;
     }
@@ -172,16 +171,33 @@ public class MaidInventory implements IInventory {
             if (stack != null && stack.stackSize > getInventoryStackLimit()) {
                 stack.stackSize = getInventoryStackLimit();
             }
+            updateEquipmentAttributes(slot, previous, stack);
             markDirty();
-            if (slot >= HEAD && slot <= FEET
-                && stack != null
-                && stack.stackSize > 0
-                && !ItemStack.areItemStacksEqual(previous, stack)) {
-                awardArmorAchievements(slot, stack);
-            }
             if (notifyEquipment) {
+                if (slot >= HEAD && slot <= FEET
+                    && stack != null
+                    && stack.stackSize > 0
+                    && !ItemStack.areItemStacksEqual(previous, stack)) {
+                    awardArmorAchievements(slot, stack);
+                }
                 postEquipEvent(slot);
             }
+        }
+    }
+
+    private void updateEquipmentAttributes(int slot, ItemStack previous, ItemStack current) {
+        if (this.maid.worldObj.isRemote || slot == OFF_HAND
+            || slot >= EQUIPMENT_SLOTS
+            || ItemStack.areItemStacksEqual(previous, current)) {
+            return;
+        }
+        // Inventory changes take effect immediately. Vanilla's tick reapplies the same modifier UUIDs.
+        var attributes = this.maid.getAttributeMap();
+        if (previous != null) {
+            attributes.removeAttributeModifiers(previous.getAttributeModifiers());
+        }
+        if (current != null) {
+            attributes.applyAttributeModifiers(current.getAttributeModifiers());
         }
     }
 
