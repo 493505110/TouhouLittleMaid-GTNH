@@ -32,7 +32,7 @@ public class YSMBinding extends ContextBinding {
         var("head_pitch", ctx -> ctx.data().headPitch);
         var("first_person_mod_hide", ctx -> false);
         var("rendering_in_inventory", ctx -> false);
-        livingEntityVar("food_level", ctx -> 20.0D);
+        livingEntityVar("food_level", ctx -> getFoodLevel(ctx.entity()));
         // 1.7.10 has no vanilla elytra equipment.
         livingEntityVar("has_elytra", ctx -> false);
         livingEntityVar("has_helmet", ctx -> hasArmor(ctx.entity(), MaidInventory.HEAD));
@@ -48,6 +48,11 @@ public class YSMBinding extends ContextBinding {
             ctx -> ctx.entity() instanceof EntityMaid maid && maid.getItemInHand(MaidInventory.OFF_HAND) != null ? 1.0D
                 : 0.0D);
         livingEntityVar("is_close_eyes", ctx -> isCloseEyes(ctx.entity()) ? 1.0D : 0.0D);
+    }
+
+    private static int getFoodLevel(EntityLivingBase entity) {
+        var attribute = entity.getEntityAttribute(EntityMaid.MAID_HUNGER);
+        return attribute == null ? 20 : (int) attribute.getAttributeValue();
     }
 
     private static boolean hasArmor(EntityLivingBase entity, int maidSlot) {

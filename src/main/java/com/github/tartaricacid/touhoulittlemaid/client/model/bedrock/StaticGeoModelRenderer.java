@@ -49,6 +49,7 @@ public final class StaticGeoModelRenderer {
 
     public static void renderAnimated(GeoModel model, ResourceLocation texture, AnimatedGeoModel pose) {
         bind(texture);
+        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
         renderBound(model, Collections.emptySet(), bone -> {}, pose.bones());
     }
 
@@ -76,12 +77,16 @@ public final class StaticGeoModelRenderer {
     }
 
     public static void renderBound(GeoModel model, Set<String> hiddenBones, Consumer<GeoBone> transform) {
+        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
         renderBound(model, hiddenBones, transform, Collections.emptyMap());
+    }
+
+    public static void renderBoundWithCurrentColor(GeoModel model) {
+        renderBound(model, Collections.emptySet(), bone -> {}, Collections.emptyMap());
     }
 
     private static void renderBound(GeoModel model, Set<String> hiddenBones, Consumer<GeoBone> transform,
         Map<String, AnimatedGeoBone> pose) {
-        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
         for (GeoBone bone : model.topLevelBones()) {
             renderBone(bone, hiddenBones, transform, pose);
         }
@@ -196,7 +201,6 @@ public final class StaticGeoModelRenderer {
 
     private static void quad(Tessellator tessellator, GeoMesh mesh, int cube, int face, Vector3f v0, Vector3f v1,
         Vector3f v2, Vector3f v3) {
-        tessellator.setColorRGBA_F(1.0F, 1.0F, 1.0F, 1.0F);
         tessellator.setNormal(0.0F, 1.0F, 0.0F);
         int rotation = mesh.uvQuarterTurns(cube, face);
         addTexturedVertex(tessellator, mesh, cube, face, v0, rotation);

@@ -36,6 +36,17 @@ public final class GeneralConfig {
      * multiplied by this on the server before a voice is broadcast.
      */
     public static int globalMaidSoundFrequency = 100;
+    public static boolean globalMaidShowChatBubble = true;
+    public static boolean enableEmoji = true;
+    public static int emojiCheckRate = 1200;
+    public static int imageEmojiWeight = 10;
+    public static int kaomojiEmojiWeight = 10;
+    public static boolean replaceSlimeModel = true;
+    public static boolean replaceXpTexture = true;
+    public static boolean replaceTotemTexture = true;
+    public static boolean replaceXpBottleTexture = true;
+    public static boolean useNewMaidFairyModel = true;
+    public static boolean invulnerableParticleEffect = true;
     public static int ownerMaxMaidNum = Integer.MAX_VALUE;
     public static String maidTamedItem = "minecraft:cake";
     public static String maidTemptationItem = "minecraft:cake";
@@ -101,6 +112,30 @@ public final class GeneralConfig {
             0,
             100,
             "Global maid voice frequency in percent (multiplied with each maid's own setting)");
+        globalMaidShowChatBubble = configuration
+            .getBoolean("GlobalMaidShowChatBubble", CATEGORY_GENERAL, true, "Display maid chat bubbles on this client");
+        enableEmoji = configuration.getBoolean("EnableEmoji", CATEGORY_GENERAL, true, "Generate maid emoji bubbles");
+        emojiCheckRate = configuration
+            .getInt("EmojiCheckRate", CATEGORY_GENERAL, 1200, 20, 24000, "Ticks between routine emoji checks");
+        imageEmojiWeight = configuration
+            .getInt("ImageEmojiWeight", CATEGORY_GENERAL, 10, 0, 100, "Weight of routine image emojis");
+        kaomojiEmojiWeight = configuration
+            .getInt("KaomojiEmojiWeight", CATEGORY_GENERAL, 10, 0, 100, "Weight of routine text emojis");
+        replaceSlimeModel = configuration
+            .getBoolean("ReplaceSlimeModel", "vanilla", true, "Use maid models for vanilla slimes and magma cubes");
+        replaceXpTexture = configuration
+            .getBoolean("ReplaceXPTexture", "vanilla", true, "Use the maid texture for experience orbs");
+        replaceTotemTexture = configuration
+            .getBoolean("ReplaceTotemTexture", "vanilla", true, "Use the maid icon for Et Futurum's totem of undying");
+        replaceXpBottleTexture = configuration
+            .getBoolean("ReplaceXPBottleTexture", "vanilla", true, "Use the maid icon for experience bottles");
+        useNewMaidFairyModel = configuration
+            .getBoolean("UseNewMaidFairyModel", CATEGORY_GENERAL, true, "Use the new adult and baby fairy models");
+        invulnerableParticleEffect = configuration.getBoolean(
+            "InvulnerableParticleEffect",
+            CATEGORY_GENERAL,
+            true,
+            "Show portal particles on invulnerable maids");
 
         ownerMaxMaidNum = configuration.getInt(
             "ownerMaxMaidNum",

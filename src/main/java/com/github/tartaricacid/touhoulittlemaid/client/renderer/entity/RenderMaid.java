@@ -41,6 +41,7 @@ import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.geckolaye
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.item.HeldModelItemRenderer;
 import com.github.tartaricacid.touhoulittlemaid.client.resource.MaidModelEntry;
 import com.github.tartaricacid.touhoulittlemaid.client.resource.MaidModelPacks;
+import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.chatbubble.ChatBubbleRegister;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
@@ -92,6 +93,15 @@ public class RenderMaid extends RendererLivingEntity {
         if (MinecraftForge.EVENT_BUS.post(new RenderMaidEvent(maid))) {
             return;
         }
+        if (renderAppearance(maid, x, y, z, partialTicks, true) && (x != 0.0D || y != 0.0D || z != 0.0D)) {
+            if (maid.hasCustomNameTag()) {
+                passSpecialRender(maid, x, y, z);
+            }
+            renderChatBubble(maid, x, y, z);
+        }
+    }
+
+    boolean renderAppearance(EntityMaid maid, double x, double y, double z, float partialTicks, boolean maidLayers) {
         MaidAnimatable animatable = maid.getAnimatable();
         EntityPlayer carrier = maid.ridingEntity instanceof EntityPlayer player ? player : null;
 
@@ -127,7 +137,7 @@ public class RenderMaid extends RendererLivingEntity {
 
         AnimatedGeoModel model = animatable.getCurrentModel();
         if (model == null) {
-            return;
+            return false;
         }
         animatable.updateHead(data, updated);
         MaidModelEntry entry = animatable.getRenderEntry();
@@ -183,12 +193,14 @@ public class RenderMaid extends RendererLivingEntity {
                 .isEmpty()) {
                 renderBackItem(maid, false);
             }
-            for (IMaidRenderLayer layer : this.extensionLayers) {
-                GL11.glPushMatrix();
-                try {
-                    layer.render(maid, partialTicks);
-                } finally {
-                    GL11.glPopMatrix();
+            if (maidLayers) {
+                for (IMaidRenderLayer layer : this.extensionLayers) {
+                    GL11.glPushMatrix();
+                    try {
+                        layer.render(maid, partialTicks);
+                    } finally {
+                        GL11.glPopMatrix();
+                    }
                 }
             }
         } finally {
@@ -197,12 +209,7 @@ public class RenderMaid extends RendererLivingEntity {
             }
             GL11.glPopMatrix();
         }
-        if (x != 0.0D || y != 0.0D || z != 0.0D) {
-            if (maid.hasCustomNameTag()) {
-                passSpecialRender(maid, x, y, z);
-            }
-            renderChatBubble(maid, x, y, z);
-        }
+        return true;
     }
 
     @Override
@@ -387,11 +394,14 @@ public class RenderMaid extends RendererLivingEntity {
 
     // PORT: upstream EntityMaidRenderer's chat bubbles, with a depth-tested GL11 billboard.
     private void renderChatBubble(EntityMaid maid, double x, double y, double z) {
-        String text = maid.getChatBubble();
-        if (!maid.isChatBubbleShow() || text.isEmpty()
+        if (!GeneralConfig.globalMaidShowChatBubble || !maid.isChatBubbleShow()
             || maid.isInvisible()
             || this.renderManager.livingPlayer == null
             || maid.getDistanceSqToEntity(this.renderManager.livingPlayer) > 32 * 32) {
+            return;
+        }
+        String text = maid.getChatBubble();
+        if (text.isEmpty()) {
             return;
         }
         FontRenderer font = getFontRendererFromRenderManager();

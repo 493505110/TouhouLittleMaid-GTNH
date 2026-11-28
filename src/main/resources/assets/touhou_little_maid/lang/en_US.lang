@@ -630,6 +630,7 @@ config.touhou_little_maid.maid.maid_tamed_item=Maid Tamed Item
 config.touhou_little_maid.maid.maid_tamed_item.tooltip=The item that can tame a maid
 Use the registered name of the item directly or write the tag name with # as prefix
 config.touhou_little_maid.maid.maid_temptation_item.tooltip=The item that can tempt a maid
+config.touhou_little_maid.maid.maid_temptation_item=Maid Temptation Item
 Use the registered name of the item directly or write the tag name with # as prefix
 config.touhou_little_maid.maid.enable_maid_curios=Enable Maid Curios
 config.touhou_little_maid.maid.enable_maid_curios.tooltip=When installed Curios mod, whether to enable maid curios slot support
@@ -821,7 +822,7 @@ patchouli.touhou_little_maid.book.entries.maid.backpack.name=Backpack
 patchouli.touhou_little_maid.book.entries.maid.backpack.pages.0.text=The backpack can be used to expand the inventory of the maid. It can be applied by holding the backpack and right-clicking on the maid. The backpack has three levels. $(br2)Use shears to remove the maid's backpack.
 patchouli.touhou_little_maid.book.entries.maid.backpack.pages.1.text=Maid with a small backpack.
 patchouli.touhou_little_maid.book.entries.maid.chat_bubbles.name=Chat Bubbles
-patchouli.touhou_little_maid.book.entries.maid.chat_bubbles.pages.0.text=Chat bubbles are unavailable in the GTNH port.
+patchouli.touhou_little_maid.book.entries.maid.chat_bubbles.pages.0.text=Maids occasionally show an image or text emoji. You can hide chat bubbles for a single maid in her settings, or for all maids in the mod configuration.
 patchouli.touhou_little_maid.book.entries.maid.film.name=Film
 patchouli.touhou_little_maid.book.entries.maid.film.pages.0.text=The maid will drop a film after death, and the film can be used in an altar to resurrect the maid.$(br2)Film cannot be destroyed by fire or lava.
 patchouli.touhou_little_maid.book.entries.maid.gap.name=Gap

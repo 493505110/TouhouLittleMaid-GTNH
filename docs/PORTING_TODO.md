@@ -76,16 +76,27 @@
 - [x] P3 / P6：移植 `MaidTypeNameEvent` 和客户端 `RenderMaidEvent` 的取消 / 名称语义。
       前者参与无自定义名称时的 `getCommandSenderName` 解析；后者取消时跳过本端模型、名称标签和气泡绘制。
       客户端事件路径及服务端名称覆盖专项见 `TESTING.md` 第 152 节。
-      `ConvertMaidEvent` 随原版外观替换切片处理；`AddJadeInfoEvent`、`AddTopInfoEvent`
-      和 `RegisterKubeJSEvent` 保持 `PLAN.md` 的范围排除。
+      `ConvertMaidEvent` 见下方 P4 / P5 外观条目。`AddJadeInfoEvent`、`AddTopInfoEvent`
+      和 `RegisterKubeJSEvent` 属于 `PLAN.md` 的范围排除。
 - [x] P3 / P6：将原生装备的主手和四个盔甲槽接入 `MaidInventory`。
       原版按主手、靴、腿、胸、头排列，副手仍走女仆六槽同步。原版盔甲查询读取实际装备。
       服务端装备变化立即更新属性。原版 tick 按同一修饰符 UUID 更新，近战伤害直接读取属性值。
       存档统一写 `MaidInventory`，读取旧 `Equipment` 时用来补充未占用的原版槽。
       JDK 25 完整构建与精简集成客户端通过，见 `TESTING.md` 第 153 节。
-- [ ] P4 / P5：逐项核对只读配置占位，接入范围内的气泡、表情与原版外观替换。
-      Upstream `ConvertMaidEvent` / `IMaid.convert` 与外部实体外观替换仍属于此项。
-- [ ] P5：实体标签动画条件、饥饿查询及上游语言资源转换，保留 1.7.10 命名映射。
+- [x] P4 / P5：气泡全局显示、表情检查间隔与权重、原版外观、新妖精模型和无敌粒子接入 Forge 配置。
+      服务端按日程和伤害事件触发颜文字，叠加两种权重时允许同时为零。客户端同步一个气泡，
+      可以从启用的文件夹或 ZIP 资源包加载 PNG / GIF，资源重载时释放 GIF 纹理。
+      1.7.10 没有上游数据包系统，颜文字表从模组资源读取。原版史莱姆、岩浆怪和经验球使用客户端渲染器，
+      经验瓶和 Et Futurum 图腾使用原生物品图集。新妖精模型覆盖成年与幼年，支持切回旧模型。
+      无敌标记沿用旧存档的 `MaidInvulnerable` 键，并同步给客户端以绘制原版 portal 粒子。
+      `ConvertMaidEvent` / `IMaid.convert` 与外部渲染器已接入，适配方式见 `EXTENSIONS.md`。
+      其余只读项对应 Curios、未移植的弩 / 三叉戟 / TaCZ 枪械、悦灵的掠夺者前哨生成、
+      上游 OptiFine 警告和全局 AI 服务。验证见 `TESTING.md` 第 155 节。
+- [x] P5：载具及乘客支持 `vehicle#` / `passenger#` 动画条件，优先匹配显式实体 ID。
+      1.7.10 通过资源包 `assets/<namespace>/tags/entity_types/` 读取标签，兼容旧版实体名和 Forge 注册 ID。
+      饥饿值为默认 20 的同步属性，`ysm.food_level` 读取其整数值。
+      从锁定上游生成 15 份附加 `.lang`，保留 1.7.10 名称、既有中英文及英语回退。
+      验证见 `TESTING.md` 第 155 节。
 - [ ] P6：容器类型扩展和多乘客载具适配边界，核对 GTNH 实际依赖 API。
 - [ ] P6：复核其余 JSON、兼容类、Mixin 与历史待办，区分已适配、范围外和真实缺项。
 - [ ] P6：回归存档、双客户端同步及完整 GTNH 包下活动女仆性能与客户端帧率。
@@ -545,8 +556,8 @@
       partial-tick 插值，消除 winefox 动画资源加载时的未注册查询错误。
 - [x] Gecko/MoLang 上游绑定：补齐 YSM 骨骼旋转、一阶/二阶平滑、食物值和第一人称
       隐藏变量，恢复 `tlm` / `ctrl` 命名空间，并移植头部旋转、潮湿/潜行和物品名查询。
-      50 女仆性能冒烟已不再出现这些绑定的解析错误。1.7.10 端没有上游的女仆饥饿
-      属性，因此 `ysm.food_level` 当前固定回退为 20；未安装 Immersive Melodies 时
+      50 女仆性能冒烟已不再出现这些绑定的解析错误。女仆饥饿属性现已接入，
+      `ysm.food_level` 对未注册该属性的实体回退为 20。未安装 Immersive Melodies 时
       `ctrl.im_*` 绑定按上游兼容层返回零值。
 - [x] P5 Gecko 模型包：骨骼旋转、位置和缩放返回可读取 `.x/.y/.z` 的运行时结构。
       补齐世界位置插值、相对移动方向和护甲查询，`tlm.has_backpack` 按背包类型判定，
@@ -992,8 +1003,8 @@
       自定义暮色森林维度 ID 的实例仍可用 `twilightforest:twilight_forest` 按世界提供器匹配。
 - [x] P4：按 1.20.1 的 `MenuIntegration` 和 `GlobalAIIntegration` 对齐六个分类、
       三个 AI 子分类及 76 个设置项的顺序、控件和中英文文案。可用项目仍使用现有 Forge
-      配置键和 1.7.10 数值约束。聊天气泡、Curios 槽、原版替换和全局 AI
-      等未移植项目按上游默认值显示为只读占位。占位列表可展开查看。
+      配置键和 1.7.10 数值约束。气泡、表情、原版替换、新妖精模型和无敌粒子现在可以编辑。
+      Curios 槽等范围外选项继续显示上游默认值。占位列表可展开查看。
       调试日志、零食柜装饰和附魔 ID 为本端额外选项，保留在 `.cfg` 文件中。
 - [x] P4：内置 Patchouli 1.20.1 的书籍阅读界面、版式和文本命令，封装在
       `touhoulittlemaid.patchouli`，客户端通过 1.7.10 `GuiScreen` 和资源管理器读取
@@ -1094,9 +1105,9 @@
       女仆床延迟移除以便按床头的 TileEntity 读取染料，两半中键选取均保留颜色。
       庭灯由上半方块移除时一次性发放带完整设置的物品，两半均阻挡活塞。
       登录奖励和方块破坏均通过 JDK 25 构建与精简集成客户端专项，见 `TESTING.md` 第 154 节。
-- [ ] P5 / P6：物品模型以平面图标、手持几何和动态渲染接入。上游的 `point_item` 和 `life_point`
-      是可选的原版经验瓶和不死图腾外观，随 P4 / P5 原版外观替换处理。
-      注册名核对对这两个外观无覆盖。
+- [x] P5：`point_item` 和 `life_point` 随原版外观切换用于经验瓶和 Et Futurum 不死图腾，
+      由 1.7.10 物品图集读取，可用玩家资源包覆盖。
+- [ ] P6：复核其余跨版本标签、挂画变体和暮色森林巫妖护盾适配。
       标签中的猪灵、TaCZ、Spawn Animations 依赖在 GTNH 目标中缺失。
       酒狐挂画用的是 1.20 挂画变体注册，暮色森林巫妖护盾标签也需要各自的 1.7.10 适配。
 

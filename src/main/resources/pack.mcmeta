@@ -2,5 +2,10 @@
   "pack": {
     "pack_format": 4,
     "description": "Touhou Little Maid GTNH assets"
+  },
+  "language": {
+    "id_ID": { "name": "Bahasa Indonesia", "region": "Indonesia" },
+    "la_LA": { "name": "Latina", "region": "Latium" },
+    "lzh": { "name": "文言", "region": "華夏" }
   }
 }

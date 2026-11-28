@@ -1874,3 +1874,30 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
   首次进测试世界时 Forge 握手超时，同进程重进后通过登录、召唤同步、五张模型缩略图和正常退出。
   退出后的玩家 NBT 中有一张绑定该玩家 UUID 的初始魂符，并保存了已领取标记。
   日志 `_work/full-pack-smoke/item-alignment-client-final.stdout.log` 含三种 `TLM_FULL_PACK_PASS`。
+
+## 155. P4 / P5 气泡、外观、动画和语言
+
+- JDK 25 的 `spotlessApply build` 通过。精简客户端进入集成世界后验证表情开关、零权重、
+  日程与受伤颜文字、文字通知、图片气泡同步和全局隐藏。文件夹 PNG 与 ZIP GIF 按文件名尺寸绘制，
+  两帧 GIF 在真实 GL 纹理中切换，移除 ZIP 并重载后清除对应资源。
+- 通过原生渲染入口绘制史莱姆、岩浆怪、经验球和新旧妖精模型，核对经验瓶图集物品资源。
+  用测试监听器将僵尸绘制为女仆，并核对未转换的生物交回原渲染器，原生女仆直接取得接口。
+  加载 Et Futurum 2.6.65-GTNH 后再跑同组检查，确认其图腾已注册且图集读到替换纹理。
+  最终复测核对外部实体的头部装备槽映射，并确认渲染不会改写原手持物的堆叠数量。
+- 对原版船校验嵌套标签、循环引用与显式 ID 优先级，对乘客校验玩家名和 Forge 注册 ID。
+  服务端将女仆饥饿属性设为 7.9，客户端 MoLang 得到 7，普通实体回退 20。
+  验证无敌标记同步、原有 NBT 键和饥饿属性往返。独立专用服通过共同代码加载、图片选择、
+  颜文字和 NBT 验证。
+- 15 份附加 `.lang` 重新生成后哈希一致。实际切换日语，校验原版 1.7.10 物品翻译键与
+  本端专用键的英语回退，语言菜单包含文言。
+
+```powershell
+.\gradlew.bat spotlessApply build --offline --no-problems-report
+.\gradlew.bat -I _work/upstream-alignment/appearance-alignment.gradle runClient --offline --no-problems-report --no-configuration-cache
+.\gradlew.bat -I _work/upstream-alignment/appearance-alignment-etfuturum.gradle runClient --offline --no-problems-report --no-configuration-cache
+.\gradlew.bat -I _work/upstream-alignment/appearance-alignment-server.gradle runServer --offline --no-problems-report --no-configuration-cache
+```
+
+日志在 `_work/upstream-alignment/run-p4p5-client-final.log`、
+`_work/upstream-alignment/run-p4p5-client-equipment.log` 和
+`_work/upstream-alignment/run-p4p5-server-final.log`。

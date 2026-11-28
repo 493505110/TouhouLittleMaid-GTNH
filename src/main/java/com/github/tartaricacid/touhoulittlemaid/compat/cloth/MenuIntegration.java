@@ -51,7 +51,7 @@ public final class MenuIntegration {
         maidOptions(builder, entries, general);
         chairOptions(builder, entries, configuration.getCategory("chair"));
         miscOptions(builder, entries, general);
-        vanillaOptions(builder, entries);
+        vanillaOptions(builder, entries, configuration.getCategory("vanilla"));
         renderOptions(builder, entries);
         GlobalAIIntegration.aiChat(builder, entries);
         MinecraftForge.EVENT_BUS.post(new AddClothConfigEvent(builder, entries));
@@ -62,15 +62,12 @@ public final class MenuIntegration {
         var maid = builder.getOrCreateCategory(label("maid"));
         maid.addEntry(live(entries, "maid.global_maid_sound_frequency", config.get("globalMaidSoundFrequency"), true));
         maid.addEntry(
-            placeholder(
-                "maid.global_maid_show_chat_bubble",
-                entries.startBooleanToggle(label("maid.global_maid_show_chat_bubble"), true)
-                    .build()));
+            live(entries, "maid.global_maid_show_chat_bubble", config.get("GlobalMaidShowChatBubble"), false));
         maid.addEntry(live(entries, "maid.maid_tamed_item", config.get("maidTamedItem"), false));
         maid.addEntry(
             live(
                 entries,
-                "maid.maid_tamed_item",
+                "maid.maid_temptation_item",
                 config.get("maidTemptationItem"),
                 false,
                 "maid.maid_temptation_item.tooltip"));
@@ -106,32 +103,10 @@ public final class MenuIntegration {
                     .setMin(0)
                     .setMax(1)
                     .build()));
-        maid.addEntry(
-            placeholder(
-                "maid.enable_emoji",
-                entries.startBooleanToggle(label("maid.enable_emoji"), true)
-                    .build()));
-        maid.addEntry(
-            placeholder(
-                "maid.emoji_check_rate",
-                entries.startIntField(label("maid.emoji_check_rate"), 1200)
-                    .setMin(20)
-                    .setMax(24000)
-                    .build()));
-        maid.addEntry(
-            placeholder(
-                "maid.image_emoji_weight",
-                entries.startIntField(label("maid.image_emoji_weight"), 10)
-                    .setMin(0)
-                    .setMax(100)
-                    .build()));
-        maid.addEntry(
-            placeholder(
-                "maid.kaomoji_emoji_weight",
-                entries.startIntField(label("maid.kaomoji_emoji_weight"), 10)
-                    .setMin(0)
-                    .setMax(100)
-                    .build()));
+        maid.addEntry(live(entries, "maid.enable_emoji", config.get("EnableEmoji"), false));
+        maid.addEntry(live(entries, "maid.emoji_check_rate", config.get("EmojiCheckRate"), false));
+        maid.addEntry(live(entries, "maid.image_emoji_weight", config.get("ImageEmojiWeight"), false));
+        maid.addEntry(live(entries, "maid.kaomoji_emoji_weight", config.get("KaomojiEmojiWeight"), false));
         maid.addEntry(live(entries, "maid.maid_backpack_blacklist", config.get("maidBackpackBlacklist"), false));
         maid.addEntry(live(entries, "maid.maid_attack_ignore", config.get("maidAttackIgnore"), false));
         maid.addEntry(live(entries, "maid.maid_ranged_attack_ignore", config.get("maidRangedAttackIgnore"), false));
@@ -195,41 +170,19 @@ public final class MenuIntegration {
                 entries.startBooleanToggle(label("misc.close_optifine_warning"), false)
                     .build()));
         misc.addEntry(live(entries, "misc.scarecrow_range", config.get("scarecrowRange"), false));
-        misc.addEntry(
-            placeholder(
-                "misc.use_new_maid_fairy_model",
-                entries.startBooleanToggle(label("misc.use_new_maid_fairy_model"), true)
-                    .build()));
+        misc.addEntry(live(entries, "misc.use_new_maid_fairy_model", config.get("UseNewMaidFairyModel"), false));
         misc.addEntry(live(entries, "misc.enable_model_icon_cache", config.get("EnableModelIconCache"), false));
         misc.addEntry(
-            placeholder(
-                "misc.invulnerable_particle_effect",
-                entries.startBooleanToggle(label("misc.invulnerable_particle_effect"), true)
-                    .build()));
+            live(entries, "misc.invulnerable_particle_effect", config.get("InvulnerableParticleEffect"), false));
     }
 
-    private static void vanillaOptions(ConfigBuilder builder, ConfigEntryBuilder entries) {
+    private static void vanillaOptions(ConfigBuilder builder, ConfigEntryBuilder entries, ConfigCategory config) {
         var vanilla = builder.getOrCreateCategory(label("vanilla"));
-        vanilla.addEntry(
-            placeholder(
-                "vanilla.replace_slime_model",
-                entries.startBooleanToggle(label("vanilla.replace_slime_model"), true)
-                    .build()));
-        vanilla.addEntry(
-            placeholder(
-                "vanilla.replace_xp_texture",
-                entries.startBooleanToggle(label("vanilla.replace_xp_texture"), true)
-                    .build()));
-        vanilla.addEntry(
-            placeholder(
-                "vanilla.replace_totem_texture",
-                entries.startBooleanToggle(label("vanilla.replace_totem_texture"), true)
-                    .build()));
-        vanilla.addEntry(
-            placeholder(
-                "vanilla.replace_xp_bottle_texture",
-                entries.startBooleanToggle(label("vanilla.replace_xp_bottle_texture"), true)
-                    .build()));
+        vanilla.addEntry(live(entries, "vanilla.replace_slime_model", config.get("ReplaceSlimeModel"), false));
+        vanilla.addEntry(live(entries, "vanilla.replace_xp_texture", config.get("ReplaceXPTexture"), false));
+        vanilla.addEntry(live(entries, "vanilla.replace_totem_texture", config.get("ReplaceTotemTexture"), false));
+        vanilla
+            .addEntry(live(entries, "vanilla.replace_xp_bottle_texture", config.get("ReplaceXPBottleTexture"), false));
     }
 
     private static void renderOptions(ConfigBuilder builder, ConfigEntryBuilder entries) {

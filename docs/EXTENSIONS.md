@@ -70,6 +70,23 @@
 客户端 `RenderMaidEvent` 在原生模型绘制前发布，取消事件会跳过模型、名称标签和气泡绘制，
 监听器可在自身渲染处理中提供替代外观。
 
+## 外部实体外观
+
+`IMaid.convert(EntityLiving)` 对原生女仆直接返回接口。其他生物会在 Forge 事件总线上发布
+`ConvertMaidEvent`，监听器可通过 `setMaid` 提供模型 ID、任务、坐姿、讨食和手持物状态。
+`convertToMaid` 返回可作为原生女仆使用的实体，外部实体通常只提供渲染接口。
+
+模组在客户端用 `RenderingRegistry.registerEntityRenderingHandler` 为目标类型登记
+`new RenderConvertedMaid(originalRenderer, shadowSize)`。转换后的模型使用本端女仆动画和装备绘制，
+保留原生物的世界实体、AI、存档、名称标签和牵引效果。没有适配、模型未注册或实体隐形时，
+由传入的原渲染器绘制。每个生物的客户端动画状态存在 Forge 扩展属性中。
+
+模型动画可用 `vehicle#namespace:tag` 和 `passenger#namespace:tag`。在 1.7.10 资源包中，
+标签 `namespace:tag` 放在 `assets/namespace/tags/entity_types/tag.json`，例如
+`{"values":["minecraft:boat","#namespace:other_rides"]}`。支持原生实体名、Forge 注册 ID、
+嵌套标签、资源包叠加和 `"replace": true`。同一实体命中 ID 与标签时优先使用 ID 动画。
+资源重载会重新读取标签。
+
 ## Brain 的 1.7.10 适配
 
 1.7.10 没有上游的 `MemoryModuleType`、`SensorType` 或 `BehaviorControl`。
@@ -116,5 +133,5 @@ public final class ExampleExtension implements ILittleMaid {
 ## 后续对齐
 
 任务数据、气泡、容器适配、渲染层、动画状态及事件回调已按本端 API 接入，并在精简客户端和专用服完成专项验证。
-完整无线 IO 容器交互和外部实体外观转换仍按 `PORTING_TODO.md` 跟踪。
+完整无线 IO 容器交互仍按 `PORTING_TODO.md` 跟踪。
 聊天 AI、TTS、STT 和缺失现代模组的集成回调继续遵守 `PLAN.md` 的范围排除。

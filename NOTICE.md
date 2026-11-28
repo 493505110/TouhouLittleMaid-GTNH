@@ -82,6 +82,16 @@ read-only development reference.
 - `assets/touhou_little_maid/textures/gui/maid_tips_icon.png` (unchanged upstream interaction prompt icon,
   [source](https://github.com/TartaricAcid/TouhouLittleMaid/blob/8a3ac5e/src/main/resources/assets/touhou_little_maid/textures/gui/maid_tips_icon.png),
   CC BY-NC-SA 4.0, tartaric_acid)
+- `assets/touhou_little_maid/textures/chat_bubble/maid_emoji/` and `assets/touhou_little_maid/chat_bubble/kaomoji.json`
+  (upstream image emojis and kaomoji data under CC BY-NC-SA 4.0, pinned commit above.
+  The kaomoji file moves from the upstream `data/` tree to the 1.7.10 classpath.)
+- `assets/touhou_little_maid/{models,textures}/bedrock/entity/{reimu_yukkuri,marisa_yukkuri}.*`,
+  `textures/entity/point_item.png`, and `textures/items/{point_item,life_point}.png` (upstream optional
+  vanilla appearance assets under CC BY-NC-SA 4.0, pinned commit above. The two item textures
+  move from upstream `textures/item/` to the 1.7.10 texture path.)
+- `assets/touhou_little_maid/models/bedrock/entity/{new_maid_fairy,baby_maid_fairy}.json`
+  and the corresponding directories under `textures/bedrock/entity/` (upstream adult and baby fairy
+  geometry and textures under CC BY-NC-SA 4.0, pinned commit above.)
 - `assets/touhou_little_maid/textures/gui/{empty_model_pack_icon,maid_model_pack_icon}.png`
   (upstream fallback and Gecko pack icons, the latter from `assets/geckolib/textures/maid_icon.png` in the built-in pack)
 - `assets/touhou_little_maid/textures/chair_icon.png` (unchanged icon from the upstream bundled chair pack)
@@ -91,8 +101,9 @@ read-only development reference.
   and `assets/touhou_little_maid/textures/{blocks,items}/maid_beacon.png`
   (Shrine Lamp models and textures from upstream `src/main/resources/assets/`,
   with blockstate and texture references adapted for GTNHLib and 1.7.10)
-- `assets/touhou_little_maid/lang/{en_US,zh_CN}.lang` includes 1.20 configuration menu, interaction prompt,
-  and achievement translations adapted from upstream `lang/{en_us,zh_cn}.json` under CC BY-NC-SA 4.0.
+- `assets/touhou_little_maid/lang/*.lang` includes translations adapted from the pinned upstream project's
+  `lang/*.json` under CC BY-NC-SA 4.0. The port maps supported keys to 1.7.10 names and keeps its separate
+  English and Simplified Chinese adaptations.
 - `assets/touhou_little_maid/textures/slot/empty_back_show_slot.png`
 - `assets/touhou_little_maid/textures/entity/winefox{,_blue,_matured,_jk,_hanfu}.png`
 - `assets/touhou_little_maid/textures/entity/debug_floor.png` (unchanged upstream model preview grid)

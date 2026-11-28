@@ -10,6 +10,9 @@ import net.minecraft.client.renderer.entity.RenderSnowball;
 import net.minecraft.client.resources.IReloadableResourceManager;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.entity.item.EntityXPOrb;
+import net.minecraft.entity.monster.EntityMagmaCube;
+import net.minecraft.entity.monster.EntitySlime;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Items;
 import net.minecraft.item.Item;
@@ -25,6 +28,7 @@ import com.github.tartaricacid.touhoulittlemaid.block.ModBlocks;
 import com.github.tartaricacid.touhoulittlemaid.capability.PowerCapability;
 import com.github.tartaricacid.touhoulittlemaid.client.animation.gecko.AnimationManager;
 import com.github.tartaricacid.touhoulittlemaid.client.animation.gecko.AnimationRegister;
+import com.github.tartaricacid.touhoulittlemaid.client.animation.gecko.condition.ConditionManager;
 import com.github.tartaricacid.touhoulittlemaid.client.event.BoardStateTooltip;
 import com.github.tartaricacid.touhoulittlemaid.client.event.BroomDismountKey;
 import com.github.tartaricacid.touhoulittlemaid.client.event.BroomInventoryKey;
@@ -34,6 +38,7 @@ import com.github.tartaricacid.touhoulittlemaid.client.event.ScrollRenderEvent;
 import com.github.tartaricacid.touhoulittlemaid.client.event.ShowPowerEvent;
 import com.github.tartaricacid.touhoulittlemaid.client.gui.entity.cache.MaidThumbnailCache;
 import com.github.tartaricacid.touhoulittlemaid.client.gui.item.NameTagGui;
+import com.github.tartaricacid.touhoulittlemaid.client.model.bedrock.StaticGeoModelLoader;
 import com.github.tartaricacid.touhoulittlemaid.client.model.chair.ChairModelLoader;
 import com.github.tartaricacid.touhoulittlemaid.client.overlay.MaidTipsOverlay;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.block.ScarecrowRenderer;
@@ -46,6 +51,8 @@ import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.RenderEnt
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.RenderEntitySit;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.RenderEntityTombstone;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.RenderMaid;
+import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.RenderPointExperienceOrb;
+import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.RenderYukkuriSlime;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.item.ChairItemRenderer;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.item.GarageKitItemRenderer;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.item.GeoBlockItemRenderer;
@@ -62,8 +69,11 @@ import com.github.tartaricacid.touhoulittlemaid.client.renderer.tileentity.TileE
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.tileentity.TileEntitySnackCabinetRenderer;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.tileentity.TileEntityStatueRenderer;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.tileentity.TileEntityWChessRenderer;
+import com.github.tartaricacid.touhoulittlemaid.client.resource.EmojiResources;
 import com.github.tartaricacid.touhoulittlemaid.client.resource.MaidModelPacks;
 import com.github.tartaricacid.touhoulittlemaid.client.resource.MaidSoundResourcePack;
+import com.github.tartaricacid.touhoulittlemaid.client.resource.VanillaAppearancePack;
+import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityBox;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityBroom;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityBroomSeat;
@@ -295,6 +305,7 @@ public class ClientProxy extends CommonProxy {
     public void preInit(FMLPreInitializationEvent event) {
         super.preInit(event);
         MaidSoundResourcePack.install();
+        VanillaAppearancePack.install();
     }
 
     @Override
@@ -327,6 +338,13 @@ public class ClientProxy extends CommonProxy {
         AnimationRegister.registerAnimationState();
         this.maidRenderer = new RenderMaid();
         RenderingRegistry.registerEntityRenderingHandler(EntityMaid.class, this.maidRenderer);
+        if (GeneralConfig.replaceSlimeModel) {
+            RenderingRegistry.registerEntityRenderingHandler(EntitySlime.class, new RenderYukkuriSlime(false));
+            RenderingRegistry.registerEntityRenderingHandler(EntityMagmaCube.class, new RenderYukkuriSlime(true));
+        }
+        if (GeneralConfig.replaceXpTexture) {
+            RenderingRegistry.registerEntityRenderingHandler(EntityXPOrb.class, new RenderPointExperienceOrb());
+        }
         RenderingRegistry.registerEntityRenderingHandler(EntitySit.class, new RenderEntitySit());
         var chairRenderer = new RenderEntityChair();
         RenderingRegistry.registerEntityRenderingHandler(EntityChair.class, chairRenderer);
@@ -390,6 +408,9 @@ public class ClientProxy extends CommonProxy {
         var resources = (IReloadableResourceManager) Minecraft.getMinecraft()
             .getResourceManager();
         resources.registerReloadListener(manager -> MaidThumbnailCache.clear());
+        resources.registerReloadListener(manager -> ConditionManager.clearEntityTags());
+        resources.registerReloadListener(manager -> StaticGeoModelLoader.clearCache());
+        resources.registerReloadListener(EmojiResources.INSTANCE);
         var renderer = new MaidBeaconItemRenderer();
         // GTNHLib registers its default item renderer when it reloads the blockstate model.
         resources.registerReloadListener(

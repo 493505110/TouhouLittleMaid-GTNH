@@ -13,7 +13,7 @@ import net.minecraft.util.ResourceLocation;
  *
  * <p>
  * 1.20 has eleven tables including TAC guns; the port drops {@code TAC}
- * (no TAC mod on GTNH) and keeps the rest. Tags become OreDictionary names.
+ * (no TAC mod on GTNH) and keeps the rest. Item tags become OreDictionary names.
  * </p>
  */
 public final class ConditionManager {
@@ -65,6 +65,11 @@ public final class ConditionManager {
         VEHICLE.clear();
         PASSENGER.clear();
         CHAIR.clear();
+        clearEntityTags();
+    }
+
+    public static void clearEntityTags() {
+        EntityAnimationTags.clear();
     }
 
     public static ConditionalSwing getSwingMainhand(ResourceLocation id) {

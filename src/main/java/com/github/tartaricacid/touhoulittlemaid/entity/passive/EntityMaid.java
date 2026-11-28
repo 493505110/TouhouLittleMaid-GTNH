@@ -10,6 +10,7 @@ import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityAgeable;
+import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.ai.EntityAISwimming;
@@ -56,6 +57,7 @@ import net.minecraftforge.oredict.OreDictionary;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.api.backpack.IMaidBackpack;
+import com.github.tartaricacid.touhoulittlemaid.api.entity.IMaid;
 import com.github.tartaricacid.touhoulittlemaid.api.entity.data.TaskDataKey;
 import com.github.tartaricacid.touhoulittlemaid.api.event.InteractMaidEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidAfterEatEvent;
@@ -98,6 +100,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackFurnace;
 import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackManager;
 import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackTank;
 import com.github.tartaricacid.touhoulittlemaid.entity.chatbubble.ChatBubbleRegister;
+import com.github.tartaricacid.touhoulittlemaid.entity.chatbubble.RandomEmoji;
 import com.github.tartaricacid.touhoulittlemaid.entity.data.MaidTaskDataMaps;
 import com.github.tartaricacid.touhoulittlemaid.entity.data.inner.AttackListData;
 import com.github.tartaricacid.touhoulittlemaid.entity.favorability.FavorabilityCooldowns;
@@ -139,7 +142,7 @@ import cpw.mods.fml.relauncher.SideOnly;
  * PORT: upstream {@code entity/passive/EntityMaid.java}.
  * </p>
  */
-public class EntityMaid extends EntityTameable {
+public class EntityMaid extends EntityTameable implements IMaid {
 
     /** Upstream {@code MaidFollowOwnerTask(0.5f, 2)} on a 0.7 base speed. */
     public static final double FOLLOW_SPEED = 1.0D;
@@ -167,6 +170,11 @@ public class EntityMaid extends EntityTameable {
         100.0D,
         0.0D,
         Integer.MAX_VALUE).setShouldWatch(true);
+    public static final IAttribute MAID_HUNGER = new RangedAttribute(
+        "attribute." + TouhouLittleMaid.MOD_ID + ".maid_hunger",
+        20.0D,
+        0.0D,
+        Integer.MAX_VALUE).setShouldWatch(true);
     private static final double MAX_LOCAL_PICKUP_QUERY_RANGE = 64.0D;
     private static final int BACKPACK_COOLDOWN_TICKS = 20;
     private static final String BACKPACK_ITEM_READY = "TLMBackpackItemReady";
@@ -189,8 +197,6 @@ public class EntityMaid extends EntityTameable {
     private static final int MAX_ITEM_USE_DURATION = Integer.MAX_VALUE >>> 2;
     private static final int DATA_CHAT_BUBBLE = 30;
     private static final int DATA_BACK_ITEM = 31;
-    private static final int BUBBLE_CHECK_INTERVAL = 1200;
-    private static final int BUBBLE_DURATION = 60;
     private static final byte STATUS_HEARTS = 7;
     private static final byte STATUS_SWING_MAIN = 60;
     private static final byte STATUS_SWING_OFF = 61;
@@ -226,6 +232,7 @@ public class EntityMaid extends EntityTameable {
     private static final int FLAG_LIGHTNING = 64;
     private static final int FLAG_BEGGING = 128;
     private static final int FLAG_SWIMMING = 256;
+    private static final int FLAG_INVULNERABLE = 512;
     private final ItemStack snowballForRender = new ItemStack(Items.snowball);
     private static final String TASK_NBT = "MaidTask";
     private static final String FLAGS_NBT = "MaidFlags";
@@ -265,7 +272,6 @@ public class EntityMaid extends EntityTameable {
      * substitute jizo sets this flag and {@link #isEntityInvulnerable()} reads
      * it.
      */
-    private boolean maidInvulnerable;
 
     /** Upstream {@code MaidConfigManager} defaults: all toggles on, sound 100%, pickup ALL. */
     public static final int DEFAULT_CONFIG = 0xABF;
@@ -388,6 +394,26 @@ public class EntityMaid extends EntityTameable {
 
     public String getSkinId() {
         return this.dataWatcher.getWatchableObjectString(DATA_SKIN);
+    }
+
+    @Override
+    public String getModelId() {
+        return getSkinId();
+    }
+
+    @Override
+    public EntityMaid asStrictMaid() {
+        return this;
+    }
+
+    @Override
+    public boolean isMaidInSittingPose() {
+        return isSitting();
+    }
+
+    @Override
+    public ItemStack getItemInHand(EntityLiving mob, int hand) {
+        return getItemInHand(hand);
     }
 
     public void setSkinId(String id) {
@@ -733,7 +759,7 @@ public class EntityMaid extends EntityTameable {
         }
     }
 
-    // PORT: upstream ChatBubbleManager. 1.7.10 syncs one text key or kaomoji at a time.
+    // PORT: upstream ChatBubbleManager. 1.7.10 syncs one bubble at a time.
     private void tickChatBubble() {
         if (this.chatBubbleTicks > 0) {
             if (--this.chatBubbleTicks == 0 || !isChatBubbleShow()) {
@@ -742,13 +768,9 @@ public class EntityMaid extends EntityTameable {
             }
             return;
         }
-        if (Math.floorMod(this.ticksExisted + getUniqueID().getLeastSignificantBits(), BUBBLE_CHECK_INTERVAL) == 0) {
-            showChatBubble(isSleeping() ? "(-_-)zzz" : "^_^");
+        if (isChatBubbleShow()) {
+            RandomEmoji.tick(this);
         }
-    }
-
-    private void showChatBubble(String text) {
-        showChatBubble(text, BUBBLE_DURATION);
     }
 
     /** Display a text key or a literal until its duration expires. */
@@ -1214,16 +1236,16 @@ public class EntityMaid extends EntityTameable {
     }
 
     public boolean isMaidInvulnerable() {
-        return this.maidInvulnerable;
+        return hasFlag(FLAG_INVULNERABLE);
     }
 
     public void setMaidInvulnerable(boolean invulnerable) {
-        this.maidInvulnerable = invulnerable;
+        setMaidFlag(FLAG_INVULNERABLE, invulnerable);
     }
 
     @Override
     public boolean isEntityInvulnerable() {
-        return this.maidInvulnerable || super.isEntityInvulnerable();
+        return isMaidInvulnerable() || super.isEntityInvulnerable();
     }
 
     public String getMaidBackpackId() {
@@ -1963,7 +1985,7 @@ public class EntityMaid extends EntityTameable {
             backpackTank.write(tank);
             tag.setTag(TANK_BACKPACK_NBT, tank);
         }
-        tag.setBoolean(INVULNERABLE_NBT, this.maidInvulnerable);
+        tag.setBoolean(INVULNERABLE_NBT, isMaidInvulnerable());
         tag.setInteger(EXPERIENCE_NBT, getExperience());
         tag.setInteger(FAVORABILITY_NBT, getFavorability());
         tag.setBoolean(FAVORABILITY_ATTRIBUTES_NBT, true);
@@ -2028,7 +2050,7 @@ public class EntityMaid extends EntityTameable {
             backpackTank.read(tag.getCompoundTag(TANK_BACKPACK_NBT));
             syncBackpackFluid();
         }
-        this.maidInvulnerable = tag.getBoolean(INVULNERABLE_NBT);
+        setMaidInvulnerable(tag.getBoolean(INVULNERABLE_NBT));
         this.dataWatcher.updateObject(DATA_EXPERIENCE, Math.max(0, tag.getInteger(EXPERIENCE_NBT)));
         this.dataWatcher.updateObject(
             DATA_FAVORABILITY,
@@ -2314,7 +2336,7 @@ public class EntityMaid extends EntityTameable {
         }
         if (hurt && !this.worldObj.isRemote) {
             this.brain.startPanic();
-            showChatBubble("(>_<)");
+            RandomEmoji.onHurt(this);
         }
         return hurt;
     }
@@ -2426,6 +2448,7 @@ public class EntityMaid extends EntityTameable {
                 syncBackpackFluid();
             }
         } else {
+            spawnInvulnerableParticles();
             this.previousSwimAmount = this.swimAmount;
             this.swimAmount = MathHelper.clamp_float(this.swimAmount + (isMaidSwimming() ? 0.15F : -0.15F), 0, 1);
             if (this.clientHeadYawTargetSet) {
@@ -2434,6 +2457,20 @@ public class EntityMaid extends EntityTameable {
                     this.clientHeadYawTarget,
                     HEAD_LOOK_SPEED);
             }
+        }
+    }
+
+    // PORT: upstream EntityMaid#spawnPortalParticle — 1.7.10 particle names are strings.
+    private void spawnInvulnerableParticles() {
+        if (GeneralConfig.invulnerableParticleEffect && isMaidInvulnerable() && getOwner() != null) {
+            this.worldObj.spawnParticle(
+                "portal",
+                this.posX + (this.rand.nextDouble() - 0.5D) * this.width,
+                this.posY + this.rand.nextDouble() * this.height - 0.25D,
+                this.posZ + (this.rand.nextDouble() - 0.5D) * this.width,
+                (this.rand.nextDouble() - 0.5D) * 2.0D,
+                -this.rand.nextDouble(),
+                (this.rand.nextDouble() - 0.5D) * 2.0D);
         }
     }
 
@@ -2663,6 +2700,7 @@ public class EntityMaid extends EntityTameable {
         getAttributeMap().registerAttribute(MAID_SHOOT_COOLDOWN);
         getAttributeMap().registerAttribute(MAID_USE_ITEM_SPEED);
         getAttributeMap().registerAttribute(MAID_PICKUP_RANGE);
+        getAttributeMap().registerAttribute(MAID_HUNGER);
         getAttributeMap().registerAttribute(MAID_PASSIVE_USE_SHIELD_TICK);
         getEntityAttribute(SharedMonsterAttributes.attackDamage).setBaseValue(2.0D);
     }

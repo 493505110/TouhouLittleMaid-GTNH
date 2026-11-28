@@ -30,6 +30,10 @@ powershell -ExecutionPolicy Bypass -File scripts/fetch-upstream.ps1
 脚本会跳过已存在的目录。已有副本可用
 `git -C ref/upstream-1.20 rev-parse HEAD` 核对参考 commit。
 
+使用 `node scripts/convert-upstream-lang.mjs` 从固定上游重新生成附加语言表。
+脚本按本端英语表中的键筛选译文，映射 1.7.10 的物品、方块、实体和成就名称。
+英语与简体中文由本端单独维护。其他语言缺少译文或格式参数不兼容时，游戏使用英语条目。
+
 ## 同步策略
 
 - 每完成一个里程碑，记录一次上游 SHA，评估是否需要跟进。

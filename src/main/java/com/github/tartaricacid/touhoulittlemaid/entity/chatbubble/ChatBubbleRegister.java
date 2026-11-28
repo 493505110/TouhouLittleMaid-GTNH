@@ -6,7 +6,7 @@ import java.util.Map;
 
 import com.github.tartaricacid.touhoulittlemaid.api.chatbubble.IMaidChatBubble;
 
-/** Registry for extension-defined chat-bubble render types. */
+/** Registry for built-in and extension-defined chat-bubble render types. */
 public final class ChatBubbleRegister {
 
     public static final ChatBubbleRegister INSTANCE = new ChatBubbleRegister();
@@ -14,7 +14,9 @@ public final class ChatBubbleRegister {
     private final Map<String, IMaidChatBubble> bubbles = new LinkedHashMap<>();
     private boolean frozen;
 
-    private ChatBubbleRegister() {}
+    private ChatBubbleRegister() {
+        register(new EmojiChatBubble());
+    }
 
     public synchronized void register(IMaidChatBubble bubble) {
         if (this.frozen) {
