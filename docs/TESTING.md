@@ -35,6 +35,20 @@ Gradle 开发运行时也加载 NotEnoughItems 2.8.143-GTNH 和 Baubles Expanded
 Angelica 仅加入客户端启动任务，不进入发布依赖或 `runServer`。
 `runClient17` / `runClient21` / `runClient25` 也加载同一版本的 Angelica；
 这些任务继续使用 GTNHGradle 默认的 JetBrains JDK / HotSwap 准备流程。
+`runClient` 默认加载 Angelica。排查客户端渲染错误时，可用
+`-PwithAngelica=false` 运行同一个开发客户端作为对照；省略该属性或设为 `true`
+时保持 GTNH 2.9.0 的 Angelica 渲染栈。
+要在 Angelica 下启用 LWJGL GL debug callback，运行
+`.\gradlew.bat -PlwjglDebug=true runClient`。
+
+本机 Intel UHD Graphics P630 / OpenGL 4.6.0 / 驱动 31.0.101.2141 上，
+Angelica 2.2.43 的 `multi_draw_mode=INDIRECT` 在进入世界后重复触发
+`GL_INVALID_OPERATION (0x502)`。使用 `-PlwjglDebug=true` 后，Angelica debug
+callback 将调用定位到 `MultiDrawElementsIndirect`。把本地
+`run/client/config/angelica-options.json` 的 `advanced.multi_draw_mode` 改为
+`DIRECT` 后复测，Angelica 保持加载，世界渲染期间不再出现该错误。
+初始化阶段另有一次 `GL_INVALID_ENUM (0x500)`，来源为 `GetFloatv`，与上述帧渲染错误分开记录。
+`run/client` 是本地忽略目录，这项设置不会进入发布包；完整 GTNH 实例仍须单独验证。
 
 ## 3. 完整 GTNH 2.9.0 验收
 

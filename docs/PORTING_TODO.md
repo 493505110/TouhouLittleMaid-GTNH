@@ -121,6 +121,11 @@
       Angelica 报告启动耗时 55.466 秒；日志确认 Java 25.0.4、LWJGL 3.4.3
       和 Angelica 的 LWJGL3 后端，不再出现 duplicate-mod 错误。
       本地日志：`_work/renderer-build-final.log`、`_work/renderer-run-client.log`。
+- [x] P0 / P6：本机 Intel UHD Graphics P630 上，Angelica 2.2.43 默认
+      `multi_draw_mode=INDIRECT` 进入世界后反复触发 `GL_INVALID_OPERATION`。
+      `-PlwjglDebug=true` 将调用定位到 `MultiDrawElementsIndirect`；本地开发实例改用
+      `DIRECT` 后复测通过。该设置仅在被忽略的 `run/client/config` 中验证，完整 GTNH
+      客户端兼容性仍待验收，细节见 `docs/TESTING.md` 第 2 节。
 
 ## 任务系统
 

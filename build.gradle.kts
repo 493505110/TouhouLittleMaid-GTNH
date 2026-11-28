@@ -41,6 +41,15 @@ tasks.withType<Checkstyle>().configureEach {
 val clientRendererRuntime = configurations.create("clientRendererRuntime") {
     isCanBeConsumed = false
 }
+val clientMixinRuntime = configurations.create("clientMixinRuntime") {
+    isCanBeConsumed = false
+}
+val runClientWithAngelica = providers.gradleProperty("withAngelica")
+    .map { it.toBoolean() }
+    .getOrElse(true)
+val runClientWithLwjglDebug = providers.gradleProperty("lwjglDebug")
+    .map { it.toBoolean() }
+    .getOrElse(false)
 
 dependencies {
     add(clientRendererRuntime.name, "com.github.GTNewHorizons:Angelica:2.2.43:dev") {
@@ -48,6 +57,7 @@ dependencies {
         // in this isolated configuration would cause FML's duplicate-mod screen.
         exclude(group = "com.github.GTNewHorizons", module = "GTNHLib")
     }
+    add(clientMixinRuntime.name, "io.github.legacymoddingmc:unimixins:0.3.1:dev")
     add("java17Dependencies", "com.github.GTNewHorizons:lwjgl3ify:3.0.42")
     add("java17PatchDependencies", "com.github.GTNewHorizons:lwjgl3ify:3.0.42:forgePatches") {
         isTransitive = false
@@ -69,8 +79,16 @@ tasks.named<RunMinecraftTask>("runClient") {
         languageVersion.set(JavaLanguageVersion.of(25))
     })
     val modernClient = tasks.named<RunMinecraftTask>("runClient25").get()
-    classpath = modernClient.classpath.plus(clientRendererRuntime)
+    val clientClasspath = modernClient.classpath.minus(clientRendererRuntime)
+    classpath = if (runClientWithAngelica) {
+        clientClasspath.plus(clientRendererRuntime)
+    } else {
+        clientClasspath.plus(clientMixinRuntime)
+    }
     extraJvmArgs.addAll(modernClient.extraJvmArgs)
+    if (runClientWithLwjglDebug) {
+        extraJvmArgs.add("-Dorg.lwjgl.util.Debug=true")
+    }
     systemProperty("gradlestart.bouncerClient", "com.gtnewhorizons.retrofuturabootstrap.MainStartOnFirstThread")
 }
 
