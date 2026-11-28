@@ -1939,3 +1939,94 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
 
 日志位于 `_work/p6-smoke/run-seed-2-no-angelica.stdout.log`、`run-seed-2-one-maid.stdout.log` 和
 `run-seed-3-angelica.stdout.log`。
+
+## 157. P3 / P6 仓库内近战与装备属性专项
+
+- 夹具位于 `src/smoke/java/com/github/tartaricacid/touhoulittlemaid/smoke/MaidMeleeSmoke.java`，
+  启动脚本为 `scripts/maid-melee-smoke.gradle`。显式指定 init 脚本才创建专项 source set；
+  使用 JDK 25、GTNHGradle 的 RFB 服务端 classpath 与 JVM 参数，在 `_work/maid-melee-smoke/`
+  为每次运行创建独立世界，并在完成后自动停服。
+- 检查空手 2、铁剑 8、石剑 7、钻石剑 9 点无甲伤害；覆盖立即换装、原版装备 tick、
+  副手不叠加、两种取出入口、保存时活体属性不变，以及 NBT 恢复前后和后续 tick。
+  另检查僵尸原生护甲减伤，并运行实际 `TaskAttack` 到场景第 650 tick，验证发生攻击、
+  原始伤害及攻击属性仍为 8。对实体存活和实际 `ticksExisted` 设有独立断言。
+- P6 测试环境差异：`spawn-animals=false` 会在 1.7.10 的
+  `WorldServer#updateEntityWithOptionalForce` 中删除女仆，因为女仆继承 `EntityAnimal`。
+  专项保留该设置为 `true`，改用 `doMobSpawning=false` 禁止自然生成。
+  无玩家场景通过 Forge 区块票据保持更新；仅调用 `loadChunk` 不能保证后续持续加载。
+- AI 假目标必须通过 FML 正式注册。匿名僵尸没有实体注册名，会被 `AttackListData` 正确拒绝，
+  不能用于验证默认目标选择。夹具在开始 AI 场景前检查注册名和实际攻击名单判定。
+- 成功时输出 `MAID_MELEE_AI_650_PASS`、`MAID_MELEE_COMPLETE_PASS` 并写入本次目录的
+  `result.txt`。缺少成功文件时 Gradle 任务失败，避免断言后正常停服被误记为通过。
+
+```powershell
+.\gradlew.bat -I scripts/maid-melee-smoke.gradle -PmeleeSeed=0 runServer --offline --no-problems-report --no-configuration-cache
+.\gradlew.bat -I scripts/maid-melee-smoke.gradle -PmeleeSeed=1 runServer --offline --no-problems-report --no-configuration-cache
+.\gradlew.bat -I scripts/maid-melee-smoke.gradle -PmeleeSeed=2 runServer --offline --no-problems-report --no-configuration-cache
+```
+
+2026-11-29：JDK 25.0.4 下种子 0 / 1 / 2 均通过。三次运行到第 650 tick 时均记录 45 次攻击，
+每次原始伤害为 8，目标剩余生命为 `668.80066`。本机外层日志分别位于
+`_work/melee-smoke/tracked-seed-0.log`、`tracked-seed-1.log` 和 `tracked-seed-2.log`。
+`gradlew.bat -I scripts/maid-melee-smoke.gradle spotlessApply build --offline --no-problems-report --no-configuration-cache`
+通过，包含 `checkstyleMaidMeleeRegression`；发布 JAR 和 dev JAR 均未包含专项测试类。
+
+此专项隔离验证近战和装备属性，不包含旧完整 Brain 场景的水下脱险、日程切换和其他任务遗留状态，
+也不替代完整 GTNH 包、双客户端或跨进程存档验收。第 30 节的完整串行回归失败仍独立跟踪。
+
+## 158. P6 无线 IO 容器实际搬运与 IronChest
+
+- 仓库内夹具 `src/smoke/java/com/github/tartaricacid/touhoulittlemaid/smoke/WirelessIOSmoke.java`，
+  启动脚本 `scripts/maid-wireless-smoke.gradle`。每次在 `_work/maid-wireless-smoke/run-<时间戳>/`
+  创建独立平坦世界，使用 Java 25 / RFB 专用服；成功写入 `result.txt` 后自动停服，否则 Gradle 任务失败。
+  近战与无线 IO 脚本分别限定各自的源文件，不会同时加载两个测试 mod。
+- 检查真实女仆在第 1–99 个实体 tick 不搬运，并在第 100 tick 由原生 `onLivingUpdate` 自动搬运。
+  随后在该服务端 tick 通过公开 `WirelessIOHelper.tick` 逐项验证实际库存。初始物品使用木棍，避免
+  女仆工作餐独立消耗食物干扰搬运守恒；FakePlayer 只屏蔽聊天发包，保留权限、距离与容器判定。
+- 原版箱、通过 `@LittleMaidExtension` 注册的非 `IInventory` TileEntity，以及真实 IronChest
+  均检查双向搬运、部分合并和满箱保护、NBT 不同的堆叠分离、双向取消事件、打开人数暂停 / 恢复，
+  以及玩家容器槽引用相同库存时的暂停。每次传输前后比较物品总数。
+- 另覆盖储物及双手槽位禁用、白名单、女仆界面打开保护、维度 / 距离拒绝、未加载区块不强行加载、
+  双箱另一半的存取与开箱保护、扩展绑定权限、`ISidedInventory` 插入 / 抽取规则及自身库存别名保护。
+- IronChest 使用本地 GTNH 2.9.0 实例的原始 `IronChest-6.1.13.jar`，仅由专项运行时配置经
+  RFG 2.0.5 `modUtils.deobfuscate` 映射到 MCP 名称；没有新增生产依赖或复制到发布包。
+  检查实际 mod 版本、54 格铁箱、`IronChestCompat` 优先级、原生 `isUseableByPlayer` 距离权限和
+  `openInventory` / `closeInventory` 更新的 `getNumUsingPlayers`。
+
+```powershell
+.\gradlew.bat -I scripts/maid-wireless-smoke.gradle spotlessApply build runServer --offline --no-problems-report --no-configuration-cache
+$ironJar = (Resolve-Path '_work/prism/instances/GT New Horizons 2.9.0/.minecraft/mods/IronChest-6.1.13.jar').Path
+.\gradlew.bat -I scripts/maid-wireless-smoke.gradle "-PironChestJar=$ironJar" runServer --offline --no-problems-report --no-configuration-cache
+```
+
+其他机器将 `$ironJar` 指向对应的本地 GTNH 2.9.0 JAR。2026-11-29：JDK 25.0.4 下无 IronChest 的
+24 组、有真实 IronChest 6.1.13 的 31 组检查均通过，输出分别为
+`MAID_WIRELESS_COMPLETE_PASS cases=24 ironChest=false` 和
+`MAID_WIRELESS_COMPLETE_PASS cases=31 ironChest=true`。本机外层日志为
+`_work/maid-wireless-smoke/no-iron.log` 和 `_work/maid-wireless-smoke/iron-6.1.13.log`。
+包含专项编译、Checkstyle 的完整构建通过。此专项不替代 GUI 截图、双客户端同步或完整 GTNH 包验收。
+
+## 159. P3 水下脱险错位出口多种子专项
+
+- 仓库内夹具 `src/smoke/java/com/github/tartaricacid/touhoulittlemaid/smoke/MaidSwimSmoke.java`，
+  启动脚本 `scripts/maid-swim-smoke.gradle`。测试在 Java 25 / RFB 专用服中创建独立平坦世界，
+  通过服务端 tick 运行实际 `EntityAIMaidBreath`，成功写入 `result.txt` 后停服；缺少结果文件时 Gradle 任务失败。
+- 水池顶部封闭，内部隔墙的开口与东侧出口错位；女仆以 80 点空气从隔墙西侧开始，必须绕过隔墙、
+  穿过水下出口并走到东侧空气中。断言包括出口位置、恢复至 300 空气、生命值不变，以及在原版
+  `EntityLivingBase` 的 `-20` 溺水伤害阈值前到达空气；场景在 600 tick 超时失败。
+- 种子同时决定平坦世界种子、女仆随机状态和水池内起始位置；每个世界强制加载场景区块，服务器保留
+  `spawn-animals=true` 并通过 `doMobSpawning=false` 禁止自然生成。
+
+```powershell
+.\gradlew.bat -I scripts/maid-swim-smoke.gradle -PswimSeed=0 spotlessApply build runServer --offline --no-problems-report --no-configuration-cache
+.\gradlew.bat -I scripts/maid-swim-smoke.gradle -PswimSeed=1 runServer --offline --no-problems-report --no-configuration-cache
+.\gradlew.bat -I scripts/maid-swim-smoke.gradle -PswimSeed=2 runServer --offline --no-problems-report --no-configuration-cache
+```
+
+2026-11-29：JDK 25.0.4 下种子 0 / 1 / 2 均输出 `MAID_SWIM_PASS` 并写入 `PASS`。分别在 75 / 90 / 85 tick
+抵达东侧出口，最低空气为 6 / -9 / -4，最终生命值均为 20。完整构建、Spotless 与专项 Checkstyle 通过；
+发布 JAR 未包含 `MaidSwimSmoke`、`MaidMeleeSmoke` 或 `WirelessIOSmoke`。本机服务端日志位于
+`_work/maid-swim-smoke/seed-<seed>-<timestamp>/logs/fml-server-latest.log`。
+
+该专项只验证水下绕障路线，不覆盖主人干地救援、呼吸药水、区块卸载及完整 Brain 串行状态；第 30 节的
+完整 Brain 回归仍按 tick 650 近战断言失败独立跟踪。

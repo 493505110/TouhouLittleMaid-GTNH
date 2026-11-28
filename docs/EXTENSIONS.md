@@ -133,5 +133,7 @@ public final class ExampleExtension implements ILittleMaid {
 ## 后续对齐
 
 任务数据、气泡、容器适配、渲染层、动画状态及事件回调已按本端 API 接入，并在精简客户端和专用服完成专项验证。
-完整无线 IO 容器交互仍按 `PORTING_TODO.md` 跟踪。
+扩展容器的实际无线 IO 搬运已通过 `TESTING.md` 第 158 节专用服专项，覆盖非 `IInventory` TileEntity
+的库存包装、侧面权限、绑定许可、打开人数、容器槽引用、取消事件和物品守恒；同次验证包含真实 IronChest 6.1.13。
+完整 GTNH 包与双客户端验收仍按 `PORTING_TODO.md` 跟踪。
 聊天 AI、TTS、STT 和缺失现代模组的集成回调继续遵守 `PLAN.md` 的范围排除。

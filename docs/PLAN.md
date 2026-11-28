@@ -22,7 +22,7 @@
 - 与 JEI/REI/EMI、Create、Sophisticated Backpacks、KubeJS、
   Curios、Jade、TOP 的兼容层（GTNH 无对应模组）
 - 上游新版 TConstruct 兼容层（GTNH 有 1.7.10 匠魂，但 API 不兼容，需单独适配）
-- 上游的 25 个 Mixin（目标类在 1.7.10 不存在，按需重写而非照搬）
+- 上游的 24 个实际 Mixin 目标（按锁定源码核对，按需重写而非照搬，详见 `COMPATIBILITY_AUDIT.md`）
 
 ## 里程碑与验收标准
 

@@ -45,7 +45,9 @@
 `compat/ironchest/IronChestCompat` 通过 `Loader.isModLoaded("IronChest")`
 隔离可选类加载；适配 `cpw.mods.ironchest.TileEntityIronChest` 的 `IInventory`、
 `isUseableByPlayer` 和 `getNumUsingPlayers`。打开人数查询失败时采取拒绝传输的安全回退。
-没有新增 IronChest 编译依赖。完整无线 IO 交互仍需单独的游戏内专项验收。
+没有新增 IronChest 编译依赖。2026-11-29 已完成实际库存搬运的专用服专项：
+无 IronChest 的 24 组和使用真实 6.1.13 JAR 的 31 组检查通过，覆盖物品守恒、NBT、
+双向传输、容器打开保护及原生开箱人数，见 `TESTING.md` 第 158 节。
 
 ## 上游 Mixin
 
@@ -124,4 +126,4 @@
 - `gradlew.bat spotlessApply` 与 JDK 25 `gradlew.bat build --offline --no-problems-report --no-configuration-cache` 通过。
 - 弓箭重力边界及客户端发射者同步断言通过，日志 `_work/brain-smoke/run-bow-gravity-60-tick.log`；
   同次完整 Brain 冒烟在后续 tick 650 近战伤害断言失败，不作为完整回归通过记录。
-- IronChest 无线 IO 的实际游戏内传输仍需专项测试；酒狐画作与女仆钓鱼竿 cast 外观仍为明确记录的视觉缺项。
+- IronChest 无线 IO 的实际库存搬运已通过第 158 节专用服专项；酒狐画作与女仆钓鱼竿 cast 外观仍为明确记录的视觉缺项。

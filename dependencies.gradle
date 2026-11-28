@@ -25,8 +25,8 @@
  * You can exclude transitive dependencies (dependencies of the chosen dependency) by appending { transitive = false } if needed,
  * but use this sparingly as it can break using your mod as another mod's dependency if you're not careful.
  *
- * To depend on obfuscated jars you can use `devOnlyNonPublishable(rfg.deobf("dep:spec:1.2.3"))` to fetch an obfuscated jar from maven,
- * or `devOnlyNonPublishable(rfg.deobf(project.files("libs/my-mod-jar.jar")))` to use a file.
+ * To depend on obfuscated jars you can use `devOnlyNonPublishable(modUtils.deobfuscate("dep:spec:1.2.3"))` for a Maven artifact,
+ * or `devOnlyNonPublishable(modUtils.deobfuscate(project.files("libs/my-mod-jar.jar")))` to use a file.
  *
  * Gradle names for some of the configuration can be misleading, compileOnlyApi and runtimeOnly both get published as dependencies in Maven, but compileOnly does not.
  * The buildscript adds runtimeOnlyNonPublishable to also have a runtime dependency that's not published.
