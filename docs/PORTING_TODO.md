@@ -98,7 +98,9 @@
       从锁定上游生成 15 份附加 `.lang`，保留 1.7.10 名称、既有中英文及英语回退。
       验证见 `TESTING.md` 第 155 节。
 - [ ] P6：容器类型扩展和多乘客载具适配边界，核对 GTNH 实际依赖 API。
-- [ ] P6：复核其余 JSON、兼容类、Mixin 与历史待办，区分已适配、范围外和真实缺项。
+      2026-11-29：新增 IronChest 6.1.13 可选适配；无线 IO 实际搬运专项和通用多乘客载具仍待验收。
+- [x] P6：完成 JSON、兼容类、Mixin 与历史差异复核，区分已适配、范围外和真实缺项。
+      2026-11-29 记录见 `docs/COMPATIBILITY_AUDIT.md`；明确保留的视觉差异和独立重构仍分别列出。
 - [ ] P6：回归存档、双客户端同步及完整 GTNH 包下活动女仆性能与客户端帧率。
       2026-11-27 精简完整 Brain 回归首轮在 tick 550 的换气断言失败（air=279）；
       固定该实体随机种子为 0 并增加逐 tick 记录后，复跑通过直到 MAID_MOUNT_RIDEABLE_PASS，
@@ -324,8 +326,9 @@
       速度受蓄力、急速附魔与距离影响，散布随距离减小。1.7.10 复用 `EntityThrowable` 无重力飞行，
       弹幕在第 201 tick 消失，保留移植版的碰撞及存档格式。
 - [x] P3 弓箭弹道与伤害：按上游瞄准目标眼睛，按距离计算初速与散布，伤害随蓄力和女仆的基础攻击力变化。
-      1.7.10 使用原版箭的蓄力、难度与附魔公式。女仆专用箭抵消原版飞行重力，沿用碰撞、嵌入和渲染，
-      普通箭消耗弹药且可拾取，无限附魔发射的箭不可拾取。
+      1.7.10 使用原版箭的蓄力、难度与附魔公式。女仆专用箭在前 60 tick 抵消原版飞行重力，之后恢复下坠，
+      沿用碰撞、嵌入和渲染。普通箭消耗弹药且可拾取，无限附魔发射的箭不可拾取。
+      2026-11-29：新增前 60 / 第 61 tick 重力边界冒烟；弓箭标记通过，完整 Brain 回归随后在独立近战断言处失败。
 - [x] P5 弹幕外观：对齐上游四种形状和十三种颜色。每轮齐射随机选取一组外观，女仆和妖精共用。
       1.7.10 用 DataWatcher 同步，用 Tessellator 绘制面向视角的图集贴片，旧弹幕存档默认红色点弹。
 - [x] P3 御币附魔：1.7.10 缺少上游使用的原版附魔，多重射击和快速装填注册为可配置数字 ID
@@ -513,12 +516,10 @@
 
 ## 资源与依赖
 
-- [ ] `compat/` 152 个上游类逐项分类：保留 / 重写 / 删除（Curios、Jade、TOP、
-      Patchouli、JEI、REI、EMI、Cloth Config、KubeJS、Create、TConstruct、
-      Sophisticated Backpacks、Travelers Backpack、Aquaculture、SlashBlade、
-      Iron Chests、Immersive Melodies、Simple Hats、Domestication Innovation、
-      Farmer's Delight、Inventory Profiles Next、Ponder）
-- [ ] 25 个上游 Mixin：确认目标类，在 1.7.10 是否仍需 mixin；不需要则删除
+- [x] `compat/` 上游源码逐包分类：锁定 SHA 下共 152 个 Java 源文件（148 个实现类、4 个
+      `package-info.java`），对应目标端改写、替代、删除或范围外的结论见 `COMPATIBILITY_AUDIT.md`。
+- [x] 上游 Mixin 目标复核：锁定源码实际有 24 个 `@Mixin` 目标，另有 1 个插件与 3 个 API 接口；
+      逐项映射至 1.7.10 实现、无对应目标或明确视觉 / API 差异，见 `COMPATIBILITY_AUDIT.md`。
 - [x] 上游资源中的两个模型 JS（`authors_and_credits/animation/arm.js` 与 `float.js`）实机通过。
       脚本随原版资源包加载，移植端提供执行引擎和动画桥接。
 - [x] P5 共享音效接入（2026-11-22）：445 个 ogg 全部入包并由
@@ -569,12 +570,14 @@
       空背包自带的储物格不算已装备。1.7.10 没有原版鞘翅，`ysm.has_elytra` 返回 false。
 - [x] 好感度等级扩展事件：新增 `MaidFavorabilityLevelChangeEvent`，在客户端和服务端
       的等级升降时携带旧等级与新等级发布，属性更新和降级饰品掉落仍只在服务端执行。
-- [ ] 上游 848 份 JSON 的整体资源复核。该数字含内置模型包、手册、语言、跨模组资源等。
-      物品与方块相关的分类核对见「方块 / 物品」。
+- [x] 上游 848 份 JSON 的整体资源复核。与本端 634 份 JSON 比对：578 同路径、94 同路径内容有改写、
+      270 上游专属路径、56 本端专属路径；本端 JSON 均可解析。路径迁移及逐类处理见 `COMPATIBILITY_AUDIT.md`。
 
 ## 实体 / AI
 
 - [ ] `EntityMaid` 123 KB 主类拆分
+      2026-11-29 复核为独立维护性重构：现有 Brain、库存、盾牌、击杀记录和任务数据已组件化，
+      其余交互 / 用物 / 实体生命周期仍共享大量 watcher 与 NBT 状态；不属于本次运行时兼容缺项。
 - [x] `DataWatcher` 同步已移植的女仆实体状态
 - [x] `EntityMaid` 使用 1.7.10 `EntityTameable` 和 `EntityCreature` 的寻路接口
 - [x] 轻量 Brain：`entity/ai/brain/MaidBrain` 按 `MaidSchedule` 在
@@ -653,7 +656,7 @@
 - [x] P3 拾取范围属性：移植上游 `maid_pickup_range`，按属性值扩大女仆碰撞箱各轴的
       就地拾取范围，默认 0.5 格。属性随存档保存并同步客户端。超过 64 格时遍历当前已加载实体，
       规避 1.7.10 的空区块坐标枚举，仍按实际碰撞箱过滤。寻路拾取和磁铁保留各自的规则。
-- [ ] Brain 兼容差异：上游 `NEAREST_LIVING_ENTITIES` / `NEAREST_VISIBLE_LIVING_ENTITIES` 在移植中由
+- [x] Brain 兼容差异：上游 `NEAREST_LIVING_ENTITIES` / `NEAREST_VISIBLE_LIVING_ENTITIES` 在移植中由
       `MaidBrain.NEARBY_LIVING` 和 `EntitySenses` 判定，并按 WORK 任务的 `searchDimension` 或
       IDLE 默认任务限制候选区域；`NEAREST_HOSTILE` 保留为类型化运行时记忆；
       `PATH` / `WALK_TARGET` / `CANT_REACH_WALK_TARGET_SINCE` 由 `MaidNavigate` 与目标 AI 的
@@ -666,7 +669,8 @@
       原版 1.7.10 没有鹦鹉；注视行为也通过 `EntityList` 注册名识别兼容模组的鹦鹉实体。
       P3 可选 Et Futurum 2.6.65 适配支持主人与女仆同乘 `EntityNewBoat` 主 / 副座，
       通过反射隔离可选 API。精简发布客户端实测同乘、满座判定和女仆离座，见 `docs/TESTING.md` 第 30 节。
-      扫帚使用专用 `EntityBroomSeat` 副座，其他多乘客载具尚未适配。
+      扫帚使用专用 `EntityBroomSeat` 副座，其他多乘客载具尚未适配。兼容状态于 2026-11-29 复核，
+      差异边界和对应实现位置见 `docs/COMPATIBILITY_AUDIT.md`。
 - [x] P3 Brain 随机注视权重：上游 `RunOne` 对候选行为做加权选择，并继续尝试其他行为，
       直到有条件满足的候选启动。移植版保留五种固定注视类型、一份随机行走和两份 wait 权重；
       不可用候选移除后继续抽取，步行候选需生成可达路径。通过注册名识别兼容模组的鹦鹉实体。
@@ -1112,9 +1116,10 @@
       登录奖励和方块破坏均通过 JDK 25 构建与精简集成客户端专项，见 `TESTING.md` 第 154 节。
 - [x] P5：`point_item` 和 `life_point` 随原版外观切换用于经验瓶和 Et Futurum 不死图腾，
       由 1.7.10 物品图集读取，可用玩家资源包覆盖。
-- [ ] P6：复核其余跨版本标签、挂画变体和暮色森林巫妖护盾适配。
-      标签中的猪灵、TaCZ、Spawn Animations 依赖在 GTNH 目标中缺失。
-      酒狐挂画用的是 1.20 挂画变体注册，暮色森林巫妖护盾标签也需要各自的 1.7.10 适配。
+- [x] P6：复核其余跨版本标签、挂画变体和暮色森林巫妖护盾适配。
+      猪灵、TaCZ、Spawn Animations 标签对应目标包缺失的实体 / 模组；载具标签由本端资源包读取器处理。
+      酒狐 1.20 画作没有移植版注册与贴图，作为明确的装饰差异保留；暮色森林巫妖护盾已按
+      GTNH TwilightForest 2.7.45 的 1.7.10 投射物伤害规则与 `EntityDanmaku` 实际伤害源核对，详见 `COMPATIBILITY_AUDIT.md`。
 
 - [x] 物品 A 组：`sanae_gohei`、`extinguisher`、`favorability_tool_add/reduce/full`、
       `kappa_compass`、`monster_list`、`entity_id_copy`、`owner_conversion_tool`

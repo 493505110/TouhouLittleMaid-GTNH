@@ -569,9 +569,12 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
 - 御币弹道冒烟检查单发、八发和三十二发的初速与伤害，覆盖 40 格、半蓄力和急速 I，
   并确认弹幕在第 201 tick 消失。通过标记 `MAID_DANMAKU_BALLISTICS_PASS`，
   日志位于 `_work/brain-smoke/run-danmaku-ballistics-verified.log`。
-- 弓箭冒烟检查 40 格初速与瞄准、蓄力及力量附魔伤害、无重力飞行、落箭存档与拾取、
+- 弓箭冒烟检查 40 格初速与瞄准、蓄力及力量附魔伤害、前 60 tick 无重力并在第 61 tick 恢复下坠、
+  落箭存档与拾取、
   无限附魔和客户端发射者及速度同步。通过标记 `MAID_BOW_BALLISTICS_PASS`、
   `MAID_BOW_CLIENT_PROJECTILE_PASS`，日志位于 `_work/brain-smoke/run-bow-ballistics-final.log`。
+- 2026-11-29 复核：弓箭边界断言及客户端同步标记通过，日志 `_work/brain-smoke/run-bow-gravity-60-tick.log`；
+  同一次完整 Brain 回归在 tick 650 的后续铁剑近战伤害断言失败，因此不记作完整 Brain 回归通过。
 - 弹幕外观冒烟检查同一齐射共享外观、旧存档默认外观、四种样本的存档和客户端同步。
   在 Java 25、Angelica 2.2.43 和 Mesa 26.2.6 下检查四种图集形状的游戏截图。
   通过标记 `MAID_DANMAKU_APPEARANCE_PASS`、`MAID_DANMAKU_CLIENT_APPEARANCE_PASS`，

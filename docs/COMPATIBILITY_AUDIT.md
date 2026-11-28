@@ -1,0 +1,127 @@
+# 代码与兼容复核
+
+复核日期：2026-11-29。上游基准为 `docs/UPSTREAM.md` 锁定的
+`8a3ac5e9eacf0c6d63adf8832949f3ce81484fe6`；未修改 `ref/`。
+
+## 上游 compat 源码
+
+上游 `compat/` 有 152 个 Java 源文件：148 个实现类和 4 个 `package-info.java`。
+下表按上游各集成包归类；包内每个文件继承同一条适配结论，计数合计覆盖全部 152 个文件。
+
+| 集成包 | 文件数 | 结论 |
+|---|---:|---|
+| aquaculture | 5 | 不移植：可选钓鱼模组专用适配，目标整包无对应依赖。 |
+| carryon | 2 | 不移植：外部搬运模组兼容，目标整包无对应依赖。 |
+| cloth | 3 | 已改写：由内置 Cloth Config v11 与 Forge 1.7.10 GUI factory 接管。 |
+| curios | 6 | 已替代：Curios 槽 API 不兼容；饰品槽使用 BaublesExpanded 与本端 `BaubleManager`。 |
+| domesticationinnovation | 2 | 不移植：可选宠物扩展模组适配，目标整包无对应依赖。 |
+| emi | 5 | 已替代：配方查询映射到 NEI。 |
+| extracontainer | 9 | 不带入上游 Curios/第三方背包绑定层；本端背包和 `IChestType` 保留自己的扩展注册。 |
+| farmersdelight | 2 | 不移植：模组物品与食物 API 不属于目标依赖。 |
+| gun | 19 | 不移植：TaCZ / Superb Warfare 枪械运行时不属于目标整包；动画资源中的可选条件不引入硬依赖。 |
+| immersivemelodies | 6 | 不移植：可选音乐模组兼容，目标整包无对应依赖。 |
+| invtweaks | 1 | 不移植：Inventory Tweaks 新版 GUI API 不存在于目标运行时。 |
+| ipn | 1 | 不移植：Inventory Profiles Next 不属于目标运行时。 |
+| ironchest | 1 | 已改写：新增可选反射适配，见下文。 |
+| jade | 6 | 已替代：信息展示通过 Waila 1.7.10 适配器提供。 |
+| jei | 7 | 已替代：祭坛查询使用 NEI，而非 JEI API。 |
+| jmc | 2 | 不带入上游外部模组适配；目标整包没有对应实现依赖。 |
+| kaleidoscope | 3 | 不移植：外部作物 / 食物适配，目标整包无对应依赖。 |
+| kubejs | 36 | 不移植 KubeJS 脚本引擎；通用事件由 Forge API 提供，祭坛脚本由 CraftTweaker 提供。 |
+| oculus | 1 | 不移植：目标渲染栈不使用 Oculus。 |
+| patchouli | 4 | 已改写：手册阅读器和所需页面类型内置到 1.7.10 GUI；不移植通用第三方书籍注册 API。 |
+| patpat | 2 | 不移植：目标整包无对应外部模组。 |
+| ponder | 3 | 不移植：Create/Ponder 场景系统不属于目标整包。 |
+| rei | 5 | 已替代：配方查询映射到 NEI。 |
+| sbackpack | 4 | 不移植：Sophisticated Backpacks / Curios 运行时不属于目标整包。 |
+| simplehats | 2 | 不移植：目标整包无对应外部模组。 |
+| slashblade | 3 | 不移植：目标整包无对应外部模组。 |
+| sodium | 2 | 不移植：目标渲染栈不使用 Sodium。 |
+| tbackpack | 3 | 不移植：Traveler's Backpack / Curios 运行时不属于目标整包。 |
+| top | 3 | 已替代：信息展示通过 Waila 1.7.10 适配器提供。 |
+| ysm | 4 | 不移植：上游 YSM 专用事件和结构 API 不属于目标运行时。 |
+
+`IronChest-6.1.13` 已在 GTNH 2.9.0 测试包中核实。新增
+`compat/ironchest/IronChestCompat` 通过 `Loader.isModLoaded("IronChest")`
+隔离可选类加载；适配 `cpw.mods.ironchest.TileEntityIronChest` 的 `IInventory`、
+`isUseableByPlayer` 和 `getNumUsingPlayers`。打开人数查询失败时采取拒绝传输的安全回退。
+没有新增 IronChest 编译依赖。完整无线 IO 交互仍需单独的游戏内专项验收。
+
+## 上游 Mixin
+
+上游 `mixin/` 共 28 个 Java 文件：24 个实际 `@Mixin` 目标，另有 1 个插件和 3 个 API mixin 接口。
+旧待办所写的“25 个 Mixin”已按锁定源码纠正为 24 个。
+
+| 上游目标 | 1.7.10 处理结论 |
+|---|---|
+| `ArrowMixin` | 改写为 `EntityMaidArrow`：只在前 60 tick 抵消原版箭重力，之后恢复下坠；此次复核修正了此前永久抵消重力的偏差。 |
+| `BlockBurningCache`、`NodeEvaluatorBurningCacher` | 删除：这是 1.20 寻路燃烧方块缓存优化，不是游戏行为要求。 |
+| `ConduitBlockEntityMixin` | 删除：目标导管方块实体不存在于 1.7.10。 |
+| `EntityMixin` | 改写到 `EntityBroom`、乘客座位和女仆骑乘定位 / 碰撞逻辑。 |
+| `FishingHookPredicateMixin` | 删除：对应 1.20 进度谓词；1.7.10 无该谓词系统，鱼钩行为由本端钓鱼任务实现。 |
+| `MobInteractMixin` | 删除：只解决 Immersive Melodies 的交互冲突；目标包无该模组，女仆交互由 `EntityMaid.interact` 处理。 |
+| `NavigationMixin` | 不移植 1.20 `PathNavigation` mixin 接口；核心寻路使用 1.7.10 导航实现，任务扩展走本端 API。 |
+| `PersistentEntitySectionManagerMixin` | 改写为 Forge `ChunkWatchEvent.UnWatch` 路径 `MaidFollowChunkEvent`，并有区块卸载专项。 |
+| `PlayerMixin` | 改写为扫帚控制、专用下车键和 1.7.10 骑乘事件；不保留对 1.20 `Player` 的注入。 |
+| `StructureTemplateMixin` | 删除：结构模板、悦灵和掠夺者前哨生成都不在 1.7.10 目标中。 |
+| `SweetBerryBushBlockMixin` | 删除：甜浆果灌木方块不在目标版本中。 |
+| `ThrownTridentMixin` | 删除：三叉戟实体及对应任务不在移植范围。 |
+| `client/ClientPacketListenerMixin` | 改写为 1.7.10 骑乘包、扫帚副座实体和 `MaidCarryHint`。 |
+| `client/compat/InvTweaksMixin` | 删除：目标包无该新版 Inventory Tweaks GUI API。 |
+| `client/HumanoidModelMixin` | 未移植纯视觉细节：玩家载有女仆时双臂的特殊摆姿。 |
+| `client/ItemPropertiesMixin` | 未移植 1.20 物品属性覆盖：女仆钓鱼竿的 cast 模型状态；1.7.10 无原版 item property override。 |
+| `client/LanguageMixin` | 改写为 Forge `.lang` 资源与本端语言回退。 |
+| `client/LivingEntityRendererMixin` | 改写为本端 GL11 / Tessellator 女仆渲染与名称标签路径。 |
+| `accessor/ArrowAccessor` | 不需要 mixin：1.7.10 箭实体公开字段和方法由本端箭任务直接读取。 |
+| `accessor/CropBlockAccessor` | 不需要 mixin：1.7.10 作物以方块与 metadata 读取 / 更新。 |
+| `accessor/EntityAccessor` | 不需要 mixin：1.7.10 单乘客关系由实体骑乘字段和专用座位实体处理。 |
+| `accessor/FenceGateBlockAccessor` | 不需要 mixin：门状态与寻路通过 1.7.10 方块 API 处理。 |
+| `accessor/LivingEntityAccessor` | 不需要 mixin：目标版本移动和跳跃状态通过本端实体 API 读取。 |
+
+本端保留 5 个目标版本专用 mixin：4 个战利品 mixin 覆盖普通箱 / 发射器、出生奖励箱、下界要塞走廊和钓鱼，
+另一个用于 Et Futurum 霜冰甘蔗兼容。它们不是照搬上游 Mixin；1.20 的战利品修饰器已按 Forge 1.7.10 入口重写。
+
+## JSON 资源清点
+
+在锁定上游的 `src/main/resources` 与本端 `src/main/resources` 对照得到：
+
+| 指标 | 数量 |
+|---|---:|
+| 上游 JSON | 848 |
+| 本端 JSON | 634 |
+| 同路径 | 578 |
+| 同路径但内容不同 | 94 |
+| 仅上游路径 | 270 |
+| 仅本端路径 | 56 |
+| 本端 JSON 解析失败 | 0 |
+
+同路径内容变更集中在 Patchouli 页面（54）、模型（33）、动画（5）、方块状态（1）和声音池（1）。
+本端新增路径主要是 1.7.10 模型 / 动画 / Geo 资源和改写后的手册资源。
+
+270 个上游专属路径并非等量的遗漏功能：49 个配方 JSON 已改为 6 个工作台配方和 43 个祭坛 Java 配方；
+10 个战利品表及 1 个战利品修饰器已映射到本端 Forge 战利品代码 / Mixin；Curios 数据由 BaublesExpanded
+和独立女仆槽替代；现代 blockstate / item model 由 metadata、Bedrock 模型、TESR 与物品渲染器接管；
+语言 JSON 转为 1.7.10 `.lang`。1.20 的数据包标签不会作为本端运行资源加载，逐项差异见下节。
+
+## 跨版本标签与专项边界
+
+- `piglin_loved` 指向猪灵行为，目标版本没有猪灵；TaCZ 与 Spawn Animations 标签对应的依赖也不在 GTNH 目标包。
+- 载具 / 乘客动画标签已由本端 `EntityAnimationTags` 读取 `assets/<namespace>/tags/entity_types/`，支持嵌套标签、
+  资源包覆盖和显式实体 ID 优先；这与上游 `data/` 标签系统是分开的。
+- `twilightforest:breaks_lich_shields` 在本端无需标签或 mixin：目标整包 TwilightForest 2.7.45 的
+  `EntityTFLich#attackEntityFrom` 按“投射物伤害且伤害值大于 2”减少护盾。本端普通弹幕走
+  `DamageSource.causeThrownDamage`，`MaidRangedShot` 以系数 1.0 调用弹幕任务，默认攻击力 2 会得到大于 2 的伤害；
+  末影终结者的特殊来源仅用于末影人 / 末影龙，命中巫妖仍使用投射物来源。此结论由目标 JAR 字节码和本端调用路径核对。
+- 酒狐画作是 1.20 的 32×48 `PaintingVariant` 与独立纹理。1.7.10 本端没有自定义画作注册 / 渲染适配，属于已确认的
+  纯装饰内容差异，未把上游画作资源带入 JAR。
+- `EntityMaid` 当前为 125,351 bytes / 3,048 行；Brain、库存、盾牌、击杀记录和任务数据已有独立组件。进一步拆分交互、
+  用物和实体生命周期会触及大量共享 watcher / NBT 状态，归为单独的维护性重构，不作为跨版本兼容缺项结项。
+
+## 本轮代码修正与验证
+
+- 新增可选 IronChest 1.7.10 适配，不增加硬依赖。
+- 修正女仆专用箭的重力抵消窗口，恢复 60 tick 后的正常下坠；弓箭集成冒烟增加了 60 / 61 tick 边界断言。
+- `gradlew.bat spotlessApply` 与 JDK 25 `gradlew.bat build --offline --no-problems-report --no-configuration-cache` 通过。
+- 弓箭重力边界及客户端发射者同步断言通过，日志 `_work/brain-smoke/run-bow-gravity-60-tick.log`；
+  同次完整 Brain 冒烟在后续 tick 650 近战伤害断言失败，不作为完整回归通过记录。
+- IronChest 无线 IO 的实际游戏内传输仍需专项测试；酒狐画作与女仆钓鱼竿 cast 外观仍为明确记录的视觉缺项。

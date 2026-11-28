@@ -7,6 +7,7 @@ import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.api.ILittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.api.bauble.BaubleManager;
 import com.github.tartaricacid.touhoulittlemaid.block.multiblock.MultiBlockManager;
+import com.github.tartaricacid.touhoulittlemaid.compat.ironchest.IronChestCompat;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.ExtraMaidBrainManager;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.edible.MaidEdibleBlockManager;
 import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackManager;
@@ -47,6 +48,7 @@ public final class MaidExtensions {
         register(extension -> extension.addMaidBackpack(BackpackManager.INSTANCE));
         register(extension -> extension.bindMaidBauble(BaubleManager.INSTANCE));
         register(extension -> extension.addMultiBlock(MultiBlockManager.INSTANCE));
+        IronChestCompat.register(ChestManager.INSTANCE);
         register(extension -> extension.addChestType(ChestManager.INSTANCE));
         ChestManager.INSTANCE.finishRegistration();
         register(extension -> extension.addMaidMeal(MaidMealManager.INSTANCE));

@@ -6,7 +6,7 @@ import net.minecraft.world.World;
 
 import cpw.mods.fml.common.registry.IThrowableEntity;
 
-// PORT: upstream entity/task/TaskBowAttack — 1.7.10 arrows have fixed gravity.
+// PORT: upstream mixin/ArrowMixin — cancel 1.7.10 arrow gravity during the first 60 ticks of flight.
 public final class EntityMaidArrow extends EntityArrow implements IThrowableEntity {
 
     public EntityMaidArrow(World world) {
@@ -28,7 +28,7 @@ public final class EntityMaidArrow extends EntityArrow implements IThrowableEnti
         int previousTicksInAir = this.ticksInAir;
         super.onUpdate();
         // Vanilla applies gravity only on a flight tick, including the tick on which an arrow embeds.
-        if (!this.isDead && this.ticksInAir > previousTicksInAir) {
+        if (!this.isDead && this.ticksInAir > previousTicksInAir && this.ticksExisted <= 60) {
             this.motionY += 0.05F;
         }
     }
