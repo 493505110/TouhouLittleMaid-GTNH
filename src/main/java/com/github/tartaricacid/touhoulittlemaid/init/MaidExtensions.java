@@ -10,9 +10,12 @@ import com.github.tartaricacid.touhoulittlemaid.block.multiblock.MultiBlockManag
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.ExtraMaidBrainManager;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.edible.MaidEdibleBlockManager;
 import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackManager;
+import com.github.tartaricacid.touhoulittlemaid.entity.chatbubble.ChatBubbleRegister;
+import com.github.tartaricacid.touhoulittlemaid.entity.data.TaskDataRegister;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.control.BroomControlManager;
 import com.github.tartaricacid.touhoulittlemaid.entity.task.crop.SpecialCropManager;
 import com.github.tartaricacid.touhoulittlemaid.entity.task.meal.MaidMealManager;
+import com.github.tartaricacid.touhoulittlemaid.inventory.chest.ChestManager;
 import com.github.tartaricacid.touhoulittlemaid.task.MaidTaskManager;
 import com.github.tartaricacid.touhoulittlemaid.util.AnnotatedInstanceUtil;
 
@@ -44,7 +47,13 @@ public final class MaidExtensions {
         register(extension -> extension.addMaidBackpack(BackpackManager.INSTANCE));
         register(extension -> extension.bindMaidBauble(BaubleManager.INSTANCE));
         register(extension -> extension.addMultiBlock(MultiBlockManager.INSTANCE));
+        register(extension -> extension.addChestType(ChestManager.INSTANCE));
+        ChestManager.INSTANCE.finishRegistration();
         register(extension -> extension.addMaidMeal(MaidMealManager.INSTANCE));
+        register(extension -> extension.registerTaskData(TaskDataRegister.INSTANCE));
+        TaskDataRegister.INSTANCE.finishRegistration();
+        register(extension -> extension.registerChatBubble(ChatBubbleRegister.INSTANCE));
+        ChatBubbleRegister.INSTANCE.finishRegistration();
         register(extension -> extension.registerBroomControl(BroomControlManager.INSTANCE));
         register(extension -> extension.registerSpecialCropHandler(SpecialCropManager.INSTANCE));
         register(extension -> extension.registerMaidEdibleBlock(MaidEdibleBlockManager.INSTANCE));

@@ -51,7 +51,12 @@
       已核对 FMLPreInitializationEvent#getAsmData 和 ASMDataTable 的实际源代码。
       JDK 25 完整构建、精简集成客户端及独立 Temurin 25 专用服专项通过，见 TESTING.md 第 147 节，
       接口用法和生命周期差异见 EXTENSIONS.md。
-- [ ] P3 / P6：补齐任务数据、气泡、容器及客户端渲染 / 动画扩展回调。
+- [x] P3 / P6：补齐扩展任务数据、气泡、容器及客户端渲染 / 动画回调。
+      TaskDataKey 支持 NBT 往返、专用同步序列化和新追踪玩家快照；IChestType 接入无线 IO，
+      IMaidChatBubble 在 DataWatcher 中同步带类型的 payload；客户端扩展接入模型层和 Gecko 动画状态。
+      `MaidTypeNameEvent` 及可取消的 `RenderMaidEvent` 已发布。JDK 25 完整构建通过；
+      精简客户端验证 task data NBT / 同步、事件和类型气泡回调，独立专用服验证共同注册和服务端类加载，
+      见 `TESTING.md` 第 152 节。容器 adapter 注册优先级已由回调夹具覆盖，完整无线 IO 交互仍需后续整合测试。
 - [x] P3 / P6：移植 `MaidTickEvent` 和 `MaidTombstoneEvent`，保留 Forge 取消语义；
       tick 取消跳过女仆实体更新但不阻止 World 递增 `ticksExisted`。墓碑事件在内容收集后、
       生成前发布；取消时由监听器接管物品，Forge 实体加入被拒时仍回退掉落并清理索引。
@@ -68,7 +73,9 @@
       覆盖直接设置、部分取出和关闭取出，背包格排除；NBT 恢复静默加载。
       已验证原版钓鱼附魔查询、六槽同步消息编解码、带附魔物品 NBT 往返及完整 Brain 回归，
       见 `TESTING.md` 第 151 节。
-- [ ] P3 / P6：补齐 `MaidTypeNameEvent` 及客户端事件取消语义。
+- [x] P3 / P6：移植 `MaidTypeNameEvent` 和客户端 `RenderMaidEvent` 的取消 / 名称语义。
+      前者参与无自定义名称时的 `getCommandSenderName` 解析；后者取消时跳过本端模型、名称标签和气泡绘制。
+      客户端事件路径及服务端名称覆盖专项见 `TESTING.md` 第 152 节。
       `ConvertMaidEvent` 随原版外观替换切片处理；`AddJadeInfoEvent`、`AddTopInfoEvent`
       和 `RegisterKubeJSEvent` 保持 `PLAN.md` 的范围排除。
 - [ ] P3 / P6：核对原生装备入口与 MaidInventory 的桥接。当前继承的 getEquipmentInSlot、
@@ -77,6 +84,7 @@
       同步包和自定义库存 NBT 保留女仆六槽；盔甲槽的原生附魔查询及其余原生装备入口仍待单独对齐。
       变更前需避免原版自动应用属性后再被现有 getMeleeAttackDamage 手动重复叠加。
 - [ ] P4 / P5：逐项核对只读配置占位，接入范围内的气泡、表情与原版外观替换。
+      Upstream `ConvertMaidEvent` / `IMaid.convert` 与外部实体外观替换仍属于此项。
 - [ ] P5：实体标签动画条件、饥饿查询及上游语言资源转换，保留 1.7.10 命名映射。
 - [ ] P6：容器类型扩展和多乘客载具适配边界，核对 GTNH 实际依赖 API。
 - [ ] P6：复核其余 JSON、兼容类、Mixin 与历史待办，区分已适配、范围外和真实缺项。

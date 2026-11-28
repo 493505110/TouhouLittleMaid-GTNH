@@ -23,6 +23,8 @@ import com.github.tartaricacid.touhoulittlemaid.block.BlockMaidBeacon;
 import com.github.tartaricacid.touhoulittlemaid.block.BlockScarecrow;
 import com.github.tartaricacid.touhoulittlemaid.block.ModBlocks;
 import com.github.tartaricacid.touhoulittlemaid.capability.PowerCapability;
+import com.github.tartaricacid.touhoulittlemaid.client.animation.gecko.AnimationManager;
+import com.github.tartaricacid.touhoulittlemaid.client.animation.gecko.AnimationRegister;
 import com.github.tartaricacid.touhoulittlemaid.client.event.BoardStateTooltip;
 import com.github.tartaricacid.touhoulittlemaid.client.event.BroomDismountKey;
 import com.github.tartaricacid.touhoulittlemaid.client.event.BroomInventoryKey;
@@ -86,6 +88,7 @@ import com.github.tartaricacid.touhoulittlemaid.network.MaidAttackListMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidBaubleMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidEquipmentMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidStatusMessage;
+import com.github.tartaricacid.touhoulittlemaid.network.MaidTaskDataMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.SyncMaidAreaMessage;
 import com.github.tartaricacid.touhoulittlemaid.patchouli.client.book.gui.GuiBook;
 import com.github.tartaricacid.touhoulittlemaid.proxy.CommonProxy;
@@ -119,6 +122,7 @@ import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 public class ClientProxy extends CommonProxy {
 
     private MaidTipsOverlay maidTips;
+    private RenderMaid maidRenderer;
 
     @Override
     public List<ItemChair.Data> customChairItems() {
@@ -160,6 +164,16 @@ public class ClientProxy extends CommonProxy {
     public void applyMaidEquipment(MaidEquipmentMessage message) {
         Minecraft.getMinecraft()
             .func_152344_a(() -> applyMaidEquipmentOnClient(message));
+    }
+
+    @Override
+    public void applyMaidTaskData(MaidTaskDataMessage message) {
+        Minecraft mc = Minecraft.getMinecraft();
+        mc.func_152344_a(() -> {
+            if (mc.theWorld != null && mc.theWorld.getEntityByID(message.getEntityId()) instanceof EntityMaid maid) {
+                maid.applySyncedTaskData(message.getData());
+            }
+        });
     }
 
     @Override
@@ -310,7 +324,9 @@ public class ClientProxy extends CommonProxy {
         // PORT: upstream CustomPackLoader#reloadPacks; installs the bundled
         // pack, then scans tlm_custom_pack for Gecko and legacy model packs.
         MaidModelPacks.load();
-        RenderingRegistry.registerEntityRenderingHandler(EntityMaid.class, new RenderMaid());
+        AnimationRegister.registerAnimationState();
+        this.maidRenderer = new RenderMaid();
+        RenderingRegistry.registerEntityRenderingHandler(EntityMaid.class, this.maidRenderer);
         RenderingRegistry.registerEntityRenderingHandler(EntitySit.class, new RenderEntitySit());
         var chairRenderer = new RenderEntityChair();
         RenderingRegistry.registerEntityRenderingHandler(EntityChair.class, chairRenderer);
@@ -366,7 +382,11 @@ public class ClientProxy extends CommonProxy {
     @Override
     public void postInit(FMLPostInitializationEvent event) {
         super.postInit(event);
-        TouhouLittleMaid.EXTENSIONS.forEach(extension -> extension.addMaidTips(this.maidTips));
+        TouhouLittleMaid.EXTENSIONS.forEach(extension -> {
+            extension.addAdditionMaidLayer(this.maidRenderer);
+            extension.addHardcodeAnimation(AnimationManager.getInstance());
+            extension.addMaidTips(this.maidTips);
+        });
         var resources = (IReloadableResourceManager) Minecraft.getMinecraft()
             .getResourceManager();
         resources.registerReloadListener(manager -> MaidThumbnailCache.clear());

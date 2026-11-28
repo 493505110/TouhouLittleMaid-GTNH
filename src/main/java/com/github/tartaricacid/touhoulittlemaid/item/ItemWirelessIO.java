@@ -17,6 +17,7 @@ import net.minecraft.world.World;
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 import com.github.tartaricacid.touhoulittlemaid.gui.MaidGuiHandler;
+import com.github.tartaricacid.touhoulittlemaid.inventory.chest.ChestManager;
 import com.github.tartaricacid.touhoulittlemaid.network.ServerTasks;
 
 /**
@@ -24,10 +25,8 @@ import com.github.tartaricacid.touhoulittlemaid.network.ServerTasks;
  * mode, filter mode, a nine-slot filter list and the bound container position.
  *
  * <p>
- * Upstream binds through {@code IChestType}/{@code ChestManager}; 1.7.10 has
- * no chest registry, so any block entity implementing {@link IInventory} can
- * be bound. The maid-side transfer that upstream runs from a bauble lives in
- * {@code WirelessIOHelper} because the port has no accessory slots yet.
+ * Chest types adapt 1.7.10 tile entities to {@link IInventory}. The maid-side
+ * transfer that upstream runs from a bauble lives in {@code WirelessIOHelper}.
  * </p>
  */
 public class ItemWirelessIO extends Item {
@@ -185,7 +184,9 @@ public class ItemWirelessIO extends Item {
     public boolean onItemUse(ItemStack stack, EntityPlayer player, World world, int x, int y, int z, int side,
         float hitX, float hitY, float hitZ) {
         TileEntity tile = world.getTileEntity(x, y, z);
-        if (!(tile instanceof IInventory)) {
+        var chestType = ChestManager.INSTANCE.find(tile);
+        if (chestType == null || chestType.getInventory(world, x, y, z, tile) == null
+            || !chestType.canOpenByPlayer(tile, player)) {
             return false;
         }
         if (!world.isRemote) {

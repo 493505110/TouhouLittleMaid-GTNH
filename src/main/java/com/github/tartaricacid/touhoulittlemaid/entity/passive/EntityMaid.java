@@ -56,6 +56,7 @@ import net.minecraftforge.oredict.OreDictionary;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.api.backpack.IMaidBackpack;
+import com.github.tartaricacid.touhoulittlemaid.api.entity.data.TaskDataKey;
 import com.github.tartaricacid.touhoulittlemaid.api.event.InteractMaidEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidAfterEatEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidAttackEvent;
@@ -68,6 +69,7 @@ import com.github.tartaricacid.touhoulittlemaid.api.event.MaidPlaySoundEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidTamedEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidTickEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidTombstoneEvent;
+import com.github.tartaricacid.touhoulittlemaid.api.event.MaidTypeNameEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.task.IAttackTask;
 import com.github.tartaricacid.touhoulittlemaid.api.task.IMaidTask;
 import com.github.tartaricacid.touhoulittlemaid.api.task.IRangedAttackTask;
@@ -95,6 +97,8 @@ import com.github.tartaricacid.touhoulittlemaid.entity.ai.navigation.MaidNavigat
 import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackFurnace;
 import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackManager;
 import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackTank;
+import com.github.tartaricacid.touhoulittlemaid.entity.chatbubble.ChatBubbleRegister;
+import com.github.tartaricacid.touhoulittlemaid.entity.data.MaidTaskDataMaps;
 import com.github.tartaricacid.touhoulittlemaid.entity.data.inner.AttackListData;
 import com.github.tartaricacid.touhoulittlemaid.entity.favorability.FavorabilityCooldowns;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityPowerPoint;
@@ -111,6 +115,7 @@ import com.github.tartaricacid.touhoulittlemaid.item.ItemOwnerConversionTool;
 import com.github.tartaricacid.touhoulittlemaid.model.MaidSkins;
 import com.github.tartaricacid.touhoulittlemaid.model.MaidSoundPacks;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidEquipmentMessage;
+import com.github.tartaricacid.touhoulittlemaid.network.MaidTaskDataMessage;
 import com.github.tartaricacid.touhoulittlemaid.proxy.CommonProxy;
 import com.github.tartaricacid.touhoulittlemaid.task.MaidTaskManager;
 import com.github.tartaricacid.touhoulittlemaid.task.TaskIdle;
@@ -284,12 +289,14 @@ public class EntityMaid extends EntityTameable {
 
     private final MaidInventory maidInventory = new MaidInventory(this);
     private final AttackListData attackList = new AttackListData();
+    private final MaidTaskDataMaps taskData = new MaidTaskDataMaps();
     private final MaidKillRecordManager killRecord = new MaidKillRecordManager();
     private final BaubleInventory baubleInventory = new BaubleInventory(this);
     private final MaidBrain brain = new MaidBrain(this);
     private MaidAnimatable animatable;
     private List<IMaidTask.WorkGoal> workGoals = List.of();
     private boolean taskAIRegistered;
+    private boolean resolvingTypeName;
     /** Remaining ticks of the PANIC activity; see {@link MaidBrain}. */
     private int panicTicks;
     /** Set only while {@link #attackEntityFrom} runs, so {@code getHurtSound} can see it. */
@@ -352,6 +359,23 @@ public class EntityMaid extends EntityTameable {
     /** Upstream {@code DATA_SOUND_PACK_ID}. */
     public String getSoundPackId() {
         return this.dataWatcher.getWatchableObjectString(DATA_SOUND_PACK);
+    }
+
+    @Override
+    public String getCommandSenderName() {
+        if (hasCustomNameTag() || this.resolvingTypeName) {
+            return super.getCommandSenderName();
+        }
+        this.resolvingTypeName = true;
+        try {
+            MaidTypeNameEvent event = new MaidTypeNameEvent(this);
+            MinecraftForge.EVENT_BUS.post(event);
+            return event.getTypeName() == null ? super.getCommandSenderName()
+                : event.getTypeName()
+                    .getUnformattedText();
+        } finally {
+            this.resolvingTypeName = false;
+        }
     }
 
     public void setSoundPackId(String id) {
@@ -676,7 +700,14 @@ public class EntityMaid extends EntityTameable {
     }
 
     public String getChatBubble() {
-        return this.dataWatcher.getWatchableObjectString(DATA_CHAT_BUBBLE);
+        String value = this.dataWatcher.getWatchableObjectString(DATA_CHAT_BUBBLE);
+        ChatBubbleValue bubble = ChatBubbleValue.read(value);
+        return bubble.payload;
+    }
+
+    public String getChatBubbleTypeId() {
+        String value = this.dataWatcher.getWatchableObjectString(DATA_CHAT_BUBBLE);
+        return ChatBubbleValue.read(value).typeId;
     }
 
     public ItemStack getBackpackShowItem() {
@@ -720,9 +751,46 @@ public class EntityMaid extends EntityTameable {
 
     /** Display a text key or a literal until its duration expires. */
     public void showChatBubble(String text, int durationTicks) {
+        showChatBubble("touhou_little_maid:text", text, durationTicks);
+    }
+
+    /** Display an extension-defined chat-bubble payload until its duration expires. */
+    public void showChatBubble(String typeId, String payload, int durationTicks) {
         if (!worldObj.isRemote && isChatBubbleShow() && this.chatBubbleTicks == 0 && durationTicks > 0) {
+            if (!"touhou_little_maid:text".equals(typeId) && !ChatBubbleRegister.INSTANCE.contains(typeId)) {
+                return;
+            }
             this.chatBubbleTicks = durationTicks;
-            this.dataWatcher.updateObject(DATA_CHAT_BUBBLE, text);
+            this.dataWatcher.updateObject(DATA_CHAT_BUBBLE, ChatBubbleValue.write(typeId, payload));
+        }
+    }
+
+    private record ChatBubbleValue(String typeId, String payload) {
+
+        private static ChatBubbleValue read(String value) {
+            if (!value.startsWith("\u0001")) {
+                return new ChatBubbleValue("touhou_little_maid:text", value);
+            }
+            int separator = value.indexOf(':', 1);
+            if (separator < 0) {
+                return new ChatBubbleValue("touhou_little_maid:text", value);
+            }
+            int idLength;
+            try {
+                idLength = Integer.parseInt(value.substring(1, separator));
+            } catch (NumberFormatException ignored) {
+                return new ChatBubbleValue("touhou_little_maid:text", value);
+            }
+            int idStart = separator + 1;
+            int payloadStart = idStart + idLength;
+            if (idLength <= 0 || payloadStart > value.length()) {
+                return new ChatBubbleValue("touhou_little_maid:text", value);
+            }
+            return new ChatBubbleValue(value.substring(idStart, payloadStart), value.substring(payloadStart));
+        }
+
+        private static String write(String typeId, String payload) {
+            return "\u0001" + typeId.length() + ":" + typeId + payload;
         }
     }
 
@@ -1899,11 +1967,13 @@ public class EntityMaid extends EntityTameable {
         this.baubleInventory.writeToNBT(tag);
         this.attackList.writeToNBT(tag);
         this.killRecord.write(tag);
+        this.taskData.writeToEntityTag(tag);
     }
 
     @Override
     public void readEntityFromNBT(NBTTagCompound tag) {
         super.readEntityFromNBT(tag);
+        this.taskData.readSaveData(tag);
         this.killRecord.read(tag);
         String saved = tag.getString(TASK_NBT);
         IMaidTask savedTask = MaidTaskManager.get(saved);
@@ -1979,6 +2049,37 @@ public class EntityMaid extends EntityTameable {
         // The constructor installed the default task; rebuild for the saved id.
         refreshTaskAI();
         updateHomeRestriction();
+    }
+
+    /** Returns extension data associated with a registered task-data key. */
+    public <T> T getData(TaskDataKey<T> key) {
+        return this.taskData.getData(key);
+    }
+
+    /** Returns existing data or stores and returns the supplied default value. */
+    public <T> T getOrCreateData(TaskDataKey<T> key, T defaultValue) {
+        return this.taskData.getOrCreateData(key, defaultValue);
+    }
+
+    /** Stores extension data without sending it to clients. */
+    public <T> void setData(TaskDataKey<T> key, T value) {
+        this.taskData.setData(key, value);
+    }
+
+    /** Stores extension data and immediately synchronizes its client representation. */
+    public <T> void setAndSyncData(TaskDataKey<T> key, T value) {
+        this.taskData.setData(key, value);
+        if (!this.worldObj.isRemote) {
+            MaidTaskDataMessage.sendToTracking(this);
+        }
+    }
+
+    public void applySyncedTaskData(NBTTagCompound data) {
+        this.taskData.readSyncData(data);
+    }
+
+    public NBTTagCompound getSyncedTaskData() {
+        return this.taskData.getSyncData();
     }
 
     @Override

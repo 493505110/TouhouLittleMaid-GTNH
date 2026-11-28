@@ -25,14 +25,50 @@
 | `addMaidBackpack` | `BackpackManager.add(IMaidBackpack)` |
 | `bindMaidBauble` | `api.bauble.BaubleManager.bind(Item, IMaidBauble)` |
 | `addMultiBlock` | `manager.add(IMultiBlock)` |
+| `addChestType` | `ChestManager.add(IChestType)` |
 | `addMaidMeal` | `manager.addMaidMeal(MaidMealType, IMaidMeal)` |
+| `registerTaskData` | `TaskDataRegister.register(TaskDataKey)` |
+| `registerChatBubble` | `ChatBubbleRegister.register(IMaidChatBubble)` |
 | `registerBroomControl` | `BroomControlManager.register(IBroomControl.Factory)` |
 | `registerSpecialCropHandler` | `SpecialCropManager.add/addSeed/addCrop` |
 | `registerMaidEdibleBlock` | `manager.add(IMaidEdibleBlock)` |
 | `addMaidTips`（仅客户端） | `MaidTipsOverlay.addTips/addSpecialTips` |
+| `addAdditionMaidLayer`（仅客户端） | `RenderMaid.addLayer(IMaidRenderLayer)` |
+| `addHardcodeAnimation`（仅客户端） | `AnimationManager.register(AnimationState)` |
 
 原有直接静态注册接口继续可用，回调与直接注册写入同一份注册器。
 钓鱼类型仍通过 `FishingTypeManager.addFishingType` 注册；锁定版本上游的 `ILittleMaid` 没有对应回调。
+
+## 女仆任务数据
+
+扩展在 `registerTaskData` 中注册带命名空间的 `TaskDataKey`。键通过 `writeSaveData` / `readSaveData`
+定义存档格式，可另行覆盖 `writeSyncData` / `readSyncData` 控制客户端可见内容。`EntityMaid#setData`
+仅更新服务端值，`setAndSyncData` 会向追踪该女仆的客户端发送更新。新开始追踪的客户端会收到完整同步快照。
+数据在实体 NBT 中按键名保存，未安装对应扩展的客户端会忽略未知键。
+
+注册器在 `postInit` 回调结束后关闭。扩展应在此之前完成全部任务数据键注册。
+
+## 容器适配
+
+`IChestType` 允许扩展将 TileEntity 映射到 1.7.10 `IInventory`，或提供自定义库存包装器。
+普通实现 `IInventory` 的 TileEntity 已由本端默认适配器覆盖。后注册的扩展类型优先匹配，
+所以扩展可以为已有库存提供访问权限和打开计数规则。无线 IO 绑定会调用 `canOpenByPlayer`，
+自动传输会检查 `getOpenCount` 并使用 `getInventory` 返回的库存对象。
+
+## 气泡、渲染层与动画
+
+扩展气泡类型通过 `IMaidChatBubble` 声明稳定 ID、尺寸和客户端绘制逻辑。服务端调用
+`EntityMaid#showChatBubble(typeId, payload, durationTicks)` 后，类型 ID 与 payload 随实体状态同步。
+旧版 `showChatBubble(text, durationTicks)` 仍绘制内置文本气泡。
+
+`IMaidRenderLayer` 在女仆 Gecko 骨骼绘制完成后执行，当前 GL 矩阵处于女仆模型坐标中。
+回调需自行管理贴图、混合和其他 GL 状态，并使用 `GL11` 或本端渲染工具。
+`addHardcodeAnimation` 收到已包含内置优先级状态的 `AnimationManager`，可追加本端
+`AnimationState`，其谓词使用 1.7.10 `EntityMaid` 和 Gecko 4 事件类型。
+
+`MaidTypeNameEvent` 在未设置自定义名称时参与 `EntityMaid#getCommandSenderName` 的默认名称解析。
+客户端 `RenderMaidEvent` 在原生模型绘制前发布，取消事件会跳过模型、名称标签和气泡绘制，
+监听器可在自身渲染处理中提供替代外观。
 
 ## Brain 的 1.7.10 适配
 
@@ -79,5 +115,6 @@ public final class ExampleExtension implements ILittleMaid {
 
 ## 后续对齐
 
-任务数据、气泡类型、容器类型、渲染层与动画回调仍按 `PORTING_TODO.md` 逐项补齐。
+任务数据、气泡、容器适配、渲染层、动画状态及事件回调已按本端 API 接入，并在精简客户端和专用服完成专项验证。
+完整无线 IO 容器交互和外部实体外观转换仍按 `PORTING_TODO.md` 跟踪。
 聊天 AI、TTS、STT 和缺失现代模组的集成回调继续遵守 `PLAN.md` 的范围排除。

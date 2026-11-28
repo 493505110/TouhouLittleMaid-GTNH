@@ -17,6 +17,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.gui.AbstractMaidContainer;
 import com.github.tartaricacid.touhoulittlemaid.gui.WirelessIOInventory;
 import com.github.tartaricacid.touhoulittlemaid.init.MaidAchievements;
+import com.github.tartaricacid.touhoulittlemaid.inventory.chest.ChestManager;
 import com.github.tartaricacid.touhoulittlemaid.inventory.handler.BaubleInventory;
 import com.github.tartaricacid.touhoulittlemaid.inventory.handler.WirelessMaidInventory;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemWirelessIO;
@@ -64,10 +65,14 @@ public final class WirelessIOHelper {
             return;
         }
         TileEntity tile = maid.worldObj.getTileEntity(pos[0], pos[1], pos[2]);
-        if (!(tile instanceof IInventory)) {
+        var chestType = ChestManager.INSTANCE.find(tile);
+        if (chestType == null || chestType.getOpenCount(tile) > 0) {
             return;
         }
-        IInventory chest = (IInventory) tile;
+        IInventory chest = chestType.getInventory(maid.worldObj, pos[0], pos[1], pos[2], tile);
+        if (chest == null) {
+            return;
+        }
         if (tile instanceof TileEntityChest && tile.getBlockType() instanceof BlockChest block) {
             // Vanilla resolves both halves in a stable order. Avoid loading an adjacent chunk to do so.
             if (!maid.worldObj.blockExists(pos[0] - 1, pos[1], pos[2])

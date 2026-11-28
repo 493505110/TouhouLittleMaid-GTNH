@@ -75,6 +75,7 @@ import com.github.tartaricacid.touhoulittlemaid.network.MaidSkinMessageHandler;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidSoundPackMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidSoundPackMessageHandler;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidStatusMessage;
+import com.github.tartaricacid.touhoulittlemaid.network.MaidTaskDataMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidTaskMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidTaskMessageHandler;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidToggleTabMessage;
@@ -145,6 +146,7 @@ public class CommonProxy {
             .bus()
             .register(saddleMaid);
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(new MaidEquipmentMessage.Tracker());
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(new MaidTaskDataMessage.Tracker());
         registerEntities();
         com.github.tartaricacid.touhoulittlemaid.item.enchantment.ModEnchantments.register();
         ModItems.register();
@@ -193,6 +195,7 @@ public class CommonProxy {
             .registerMessage(EditMaidAttackListMessage.Handler.class, EditMaidAttackListMessage.class, 15, Side.SERVER);
         NETWORK.registerMessage(MaidAttackListMessage.Handler.class, MaidAttackListMessage.class, 16, Side.CLIENT);
         NETWORK.registerMessage(MaidBaubleMessage.Handler.class, MaidBaubleMessage.class, 17, Side.CLIENT);
+        NETWORK.registerMessage(MaidTaskDataMessage.Handler.class, MaidTaskDataMessage.class, 28, Side.CLIENT);
         NETWORK.registerMessage(BroomInventoryMessage.Handler.class, BroomInventoryMessage.class, 18, Side.SERVER);
         NETWORK.registerMessage(BroomDismountMessage.Handler.class, BroomDismountMessage.class, 24, Side.SERVER);
         NETWORK.registerMessage(
@@ -299,6 +302,8 @@ public class CommonProxy {
     public void showFoxScroll(com.github.tartaricacid.touhoulittlemaid.network.FoxScrollListMessage message) {}
 
     public void applyMaidEquipment(MaidEquipmentMessage message) {}
+
+    public void applyMaidTaskData(MaidTaskDataMessage message) {}
 
     public void applyMaidBaubles(MaidBaubleMessage message) {}
 

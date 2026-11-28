@@ -1812,3 +1812,25 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
   tick、墓碑和进食通过标记，无失败标记，Gradle 为 `BUILD SUCCESSFUL`。
   容器专项使用临时加入世界玩家列表的 Forge `FakePlayer`，保留实际主人及距离检查，
   操作后移除；金苹果玩家交互仍由集成客户端覆盖。
+
+## 152. 扩展任务数据、容器、气泡与客户端回调
+
+- 扩展 `_work/upstream-alignment/ExtensionSmoke.java`，由两个带注解扩展注册任务数据、
+  自定义容器类型、气泡类型、渲染层和动画状态。注册顺序和覆盖优先级符合回调契约。
+- 集成客户端验证 `TaskDataKey` 的实体 NBT 往返和客户端同步、`MaidTypeNameEvent` 名称覆盖、
+  `RenderMaidEvent` 取消短路、渲染层注册回调及自定义气泡类型 payload 解码和绘制回调。
+  输出包含 `TLM_EXTENSION_API_CLIENT_PASS`、`TLM_EXTENSION_BRAIN_PASS` 和
+  `TLM_EXTENSION_DISCOVERY_PASS`，无 `TLM_EXTENSION_FAIL`。
+- 独立 Temurin 25 专用服使用同一夹具完成扩展发现、共同回调、任务数据注册和实体 NBT 往返，
+  输出 `TLM_EXTENSION_BRAIN_PASS` 和 `TLM_EXTENSION_DISCOVERY_PASS`。专用服安全加载注册气泡类型接口，
+  没有客户端类缺失错误。
+- JDK 25 完整构建通过。复跑命令如下。
+
+```powershell
+.\gradlew.bat spotlessApply build --offline --no-problems-report
+.\gradlew.bat --init-script _work/upstream-alignment/extensions.gradle runClient --offline --no-problems-report --no-configuration-cache
+.\gradlew.bat --init-script _work/upstream-alignment/extensions.gradle runServer --offline --no-problems-report --no-configuration-cache
+```
+
+完整客户端和服务端日志保存在 `_work/upstream-alignment/run-extension-api-client.log` 与
+`_work/upstream-alignment/run-extension-api-server.log`。

@@ -1,7 +1,9 @@
 package com.github.tartaricacid.touhoulittlemaid.client.renderer.entity;
 
 import java.nio.FloatBuffer;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
 
 import net.minecraft.block.Block;
 import net.minecraft.client.Minecraft;
@@ -24,18 +26,22 @@ import net.minecraft.nbt.NBTUtil;
 import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.client.IItemRenderer;
 import net.minecraftforge.client.MinecraftForgeClient;
+import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.common.util.Constants.NBT;
 
 import org.joml.Vector3f;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
 
+import com.github.tartaricacid.touhoulittlemaid.api.chatbubble.IMaidChatBubble;
+import com.github.tartaricacid.touhoulittlemaid.api.event.client.RenderMaidEvent;
 import com.github.tartaricacid.touhoulittlemaid.client.animation.MaidAnimatable;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.geckolayer.GeckoLayerMaidBackpack;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.geckolayer.GeckoLayerMaidBanner;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.item.HeldModelItemRenderer;
 import com.github.tartaricacid.touhoulittlemaid.client.resource.MaidModelEntry;
 import com.github.tartaricacid.touhoulittlemaid.client.resource.MaidModelPacks;
+import com.github.tartaricacid.touhoulittlemaid.entity.chatbubble.ChatBubbleRegister;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.core.event.predicate.AnimationEvent;
@@ -56,9 +62,17 @@ import com.mojang.blaze3d.vertex.PoseStack;
 public class RenderMaid extends RendererLivingEntity {
 
     private final FloatBuffer legacyMatrix = BufferUtils.createFloatBuffer(16);
+    private final List<IMaidRenderLayer> extensionLayers = new ArrayList<>();
 
     public RenderMaid() {
         super(new ModelBase() {}, 0.35F);
+    }
+
+    public void addLayer(IMaidRenderLayer layer) {
+        if (layer == null) {
+            throw new IllegalArgumentException("Maid render layer cannot be null");
+        }
+        this.extensionLayers.add(layer);
     }
 
     @Override
@@ -75,6 +89,9 @@ public class RenderMaid extends RendererLivingEntity {
             return;
         }
         EntityMaid maid = (EntityMaid) entity;
+        if (MinecraftForge.EVENT_BUS.post(new RenderMaidEvent(maid))) {
+            return;
+        }
         MaidAnimatable animatable = maid.getAnimatable();
         EntityPlayer carrier = maid.ridingEntity instanceof EntityPlayer player ? player : null;
 
@@ -165,6 +182,14 @@ public class RenderMaid extends RendererLivingEntity {
             if (entry.showBackpack() && model.backpackBones()
                 .isEmpty()) {
                 renderBackItem(maid, false);
+            }
+            for (IMaidRenderLayer layer : this.extensionLayers) {
+                GL11.glPushMatrix();
+                try {
+                    layer.render(maid, partialTicks);
+                } finally {
+                    GL11.glPopMatrix();
+                }
             }
         } finally {
             if (lightingEnabled) {
@@ -370,15 +395,14 @@ public class RenderMaid extends RendererLivingEntity {
             return;
         }
         FontRenderer font = getFontRendererFromRenderManager();
-        String[] lines = I18n.format(text)
-            .split("\\\\n");
-        int width = 0;
-        for (String line : lines) {
-            width = Math.max(width, font.getStringWidth(line));
-        }
+        String typeId = maid.getChatBubbleTypeId();
+        IMaidChatBubble bubble = ChatBubbleRegister.INSTANCE.get(typeId);
+        String[] lines = bubble == null ? I18n.format(text)
+            .split("\\\\n") : null;
+        int width = bubble == null ? getTextWidth(lines, font) : Math.max(1, bubble.getWidth(maid, text, font));
         int left = -width / 2;
         int right = left + width;
-        int height = lines.length * font.FONT_HEIGHT;
+        int height = bubble == null ? lines.length * font.FONT_HEIGHT : Math.max(1, bubble.getHeight(maid, text, font));
         boolean lighting = GL11.glIsEnabled(GL11.GL_LIGHTING);
         GL11.glPushMatrix();
         try {
@@ -392,8 +416,12 @@ public class RenderMaid extends RendererLivingEntity {
             Gui.drawRect(left - 4, -3, right + 4, height + 1, 0xFFE6D5B3);
             Gui.drawRect(left - 3, -2, right + 3, height, 0xFFFFF8E8);
             GL11.glTranslatef(0.0F, 0.0F, -0.01F);
-            for (int i = 0; i < lines.length; i++) {
-                font.drawString(lines[i], -font.getStringWidth(lines[i]) / 2, i * font.FONT_HEIGHT, 0x463728);
+            if (bubble == null) {
+                for (int i = 0; i < lines.length; i++) {
+                    font.drawString(lines[i], -font.getStringWidth(lines[i]) / 2, i * font.FONT_HEIGHT, 0x463728);
+                }
+            } else {
+                bubble.render(maid, text, font, left, 0);
             }
         } finally {
             if (lighting) {
@@ -402,6 +430,14 @@ public class RenderMaid extends RendererLivingEntity {
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
             GL11.glPopMatrix();
         }
+    }
+
+    private static int getTextWidth(String[] lines, FontRenderer font) {
+        int width = 0;
+        for (String line : lines) {
+            width = Math.max(width, font.getStringWidth(line));
+        }
+        return width;
     }
 
     /**
