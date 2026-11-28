@@ -52,8 +52,11 @@ public class AnimatedGeoModel implements ILocationModel {
         this.headBones = getLocatorHierarchy("Head");
 
         this.head = bones.get("Head");
-        // fixme: 有 hat 部分吗？
-        this.hat = bones.get("Hat");
+        AnimatedGeoBone hatBone = bones.get("Hat");
+        if (hatBone == null) {
+            hatBone = bones.get("hat");
+        }
+        this.hat = hatBone;
         this.leftArm = bones.get("LeftArm");
         this.rightArm = bones.get("RightArm");
     }

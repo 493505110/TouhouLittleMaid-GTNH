@@ -26,42 +26,50 @@ public class HashMapStruct implements Struct {
 
     @Override
     public Object getProperty(int name) {
-        return properties.get(name);
+        synchronized (properties) {
+            return properties.get(name);
+        }
     }
 
     @Override
     public void putProperty(int name, Object value) {
-        properties.put(name, value);
+        synchronized (properties) {
+            properties.put(name, value);
+        }
     }
 
     @Override
     public Struct copy() {
-        if (isRightValue) {
-            return new HashMapStruct(properties);
-        } else {
-            return new HashMapStruct(new PooledStringHashMap<>(properties));
+        synchronized (properties) {
+            if (isRightValue) {
+                return new HashMapStruct(properties);
+            } else {
+                return new HashMapStruct(new PooledStringHashMap<>(properties));
+            }
         }
     }
 
     @Override
     public String toString() {
-        StringBuilder builder = new StringBuilder();
-        builder.append("struct{");
-        boolean first = true;
-        for (Int2ReferenceMap.Entry<Object> entry : properties.int2ReferenceEntrySet()) {
-            if (!first) {
-                builder.append(", ");
+        synchronized (properties) {
+            StringBuilder builder = new StringBuilder();
+            builder.append("struct{");
+            boolean first = true;
+            for (Int2ReferenceMap.Entry<Object> entry : properties.int2ReferenceEntrySet()) {
+                if (!first) {
+                    builder.append(", ");
+                }
+                first = false;
+                builder.append(
+                    String.format(
+                        "%s=%s",
+                        StringPool.getString(entry.getIntKey()),
+                        entry.getValue() == null ? "null"
+                            : entry.getValue()
+                                .toString()));
             }
-            first = false;
-            builder.append(
-                String.format(
-                    "%s=%s",
-                    StringPool.getString(entry.getIntKey()),
-                    entry.getValue() == null ? "null"
-                        : entry.getValue()
-                            .toString()));
+            builder.append("}");
+            return builder.toString();
         }
-        builder.append("}");
-        return builder.toString();
     }
 }

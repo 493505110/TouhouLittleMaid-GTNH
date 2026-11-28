@@ -135,7 +135,7 @@ public class AnimationProcessor<T extends AnimatableEntity<?>> {
                             initialSnapshot.rotationValueZ);
                 }
             } else {
-                // FIXME: 2023/7/12 莫名其妙修好了旋转 bug，原因未知
+                // Preserve the upstream-compatible zero reset anchor for animated rotations.
                 topLevelSnapshot.mostRecentResetRotationTick = 0;
                 topLevelSnapshot.isCurrentlyRunningRotationAnimation = false;
             }

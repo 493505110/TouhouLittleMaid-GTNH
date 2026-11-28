@@ -152,9 +152,42 @@ final class MolangLexerImpl implements MolangLexer {
                 } else if (c == '\'') {
                     // string was closed!
                     break;
+                } else if (c == '\r' || c == '\n') {
+                    return new Token(TokenKind.ERROR, "Line break inside string literal", start, cursor.index());
+                } else if (c == '\\') {
+                    int escaped = read();
+                    if (escaped == -1) {
+                        return new Token(
+                            TokenKind.ERROR,
+                            "Found end-of-file after string escape",
+                            start,
+                            cursor.index());
+                    } else if (escaped == '\r' || escaped == '\n') {
+                        return new Token(TokenKind.ERROR, "Line break inside string literal", start, cursor.index());
+                    }
+                    switch (escaped) {
+                        case '\\':
+                            value.append('\\');
+                            break;
+                        case '\'':
+                            value.append('\'');
+                            break;
+                        case 'n':
+                            value.append('\n');
+                            break;
+                        case 'r':
+                            value.append('\r');
+                            break;
+                        case 't':
+                            value.append('\t');
+                            break;
+                        default:
+                            // Preserve unknown escapes for compatibility with existing Molang strings.
+                            value.append('\\')
+                                .appendCodePoint(escaped);
+                            break;
+                    }
                 } else {
-                    // TODO: should we allow escaping quotes? should we disallow line breaks?
-                    // not end of file nor quote, this is inside the string literal
                     value.appendCodePoint(c);
                 }
             }

@@ -19,6 +19,8 @@ import com.github.tartaricacid.touhoulittlemaid.geckolib4.core.event.predicate.A
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.core.keyframe.*;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.core.keyframe.bone.BoneKeyFrame;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.core.keyframe.bone.EasingType;
+import com.github.tartaricacid.touhoulittlemaid.geckolib4.core.keyframe.event.ParticleEventKeyFrame;
+import com.github.tartaricacid.touhoulittlemaid.geckolib4.core.keyframe.event.SoundEventKeyFrame;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.core.molang.context.AnimationContext;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.core.snapshot.BoneSnapshot;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.core.snapshot.BoneTopLevelSnapshot;
@@ -79,6 +81,8 @@ public class AnimationController<T extends AnimatableEntity<?>> {
      * 播放粒子关键帧时触发的 Particle Listener
      */
     private IParticleListener<T> particleListener;
+    private int nextSoundKeyframe;
+    private int nextParticleKeyframe;
     private boolean justStopped = false;
 
     /**
@@ -214,7 +218,7 @@ public class AnimationController<T extends AnimatableEntity<?>> {
             Animation animation = this.animatable.getAnimation(this.currentAnimation.animationName);
             if (animation != null && this.currentAnimation != animation) {
                 this.currentAnimation = animation;
-                this.instructionKeyFrameExecutor = new InstructionKeyFrameExecutor(animation.customInstructionKeyframes);
+                initializeKeyframes(animation);
             }
         }
 
@@ -267,7 +271,7 @@ public class AnimationController<T extends AnimatableEntity<?>> {
                 if (current != null) {
                     this.currentAnimationLoop = current.getLeft();
                     this.currentAnimation = current.getRight();
-                    this.instructionKeyFrameExecutor = new InstructionKeyFrameExecutor(current.getRight().customInstructionKeyframes);
+                    initializeKeyframes(current.getRight());
                     resetEventKeyFrames(false, null);
                     switchAnimation();
                 } else {
@@ -332,6 +336,10 @@ public class AnimationController<T extends AnimatableEntity<?>> {
         assert currentAnimation != null;
         evaluator.entity().setAnimationControllerContext(context);
 
+        if (scheduledUpdate || tick >= this.currentAnimation.animationLength) {
+            executeEffectKeyframes(Math.min(tick, this.currentAnimation.animationLength));
+        }
+
         // 如果动画已经结束了
         if (tick >= this.currentAnimation.animationLength) {
             context.setAnimTime(this.currentAnimation.animationLength / 20.0f);
@@ -348,7 +356,7 @@ public class AnimationController<T extends AnimatableEntity<?>> {
                     this.animationState = AnimationState.TRANSITIONING;
                     this.shouldResetTick = true;
                     this.currentAnimation = peek.getRight();
-                    this.instructionKeyFrameExecutor = new InstructionKeyFrameExecutor(peek.getRight().customInstructionKeyframes);
+                    initializeKeyframes(peek.getRight());
                     this.currentAnimationLoop = peek.getLeft();
                 }
             } else {
@@ -380,7 +388,7 @@ public class AnimationController<T extends AnimatableEntity<?>> {
             }
         }
 
-        // TODO: 声音关键帧和粒子关键帧暂不支持
+        // Registered sound and particle listeners receive the current keyframe payload.
 
         // 计划外更新不执行指令关键帧
         if (instructionKeyFrameExecutor != null && scheduledUpdate) {
@@ -392,7 +400,7 @@ public class AnimationController<T extends AnimatableEntity<?>> {
             if (current != null) {
                 this.currentAnimation = current.getRight();
                 this.currentAnimationLoop = current.getLeft();
-                this.instructionKeyFrameExecutor = new InstructionKeyFrameExecutor(current.getRight().customInstructionKeyframes);
+                initializeKeyframes(current.getRight());
             } else {
                 this.currentAnimation = null;
                 this.instructionKeyFrameExecutor = null;
@@ -474,6 +482,46 @@ public class AnimationController<T extends AnimatableEntity<?>> {
                 instructionKeyFrameExecutor.executeRemaining(evaluator);
             }
             instructionKeyFrameExecutor.reset();
+        }
+        this.nextSoundKeyframe = 0;
+        this.nextParticleKeyframe = 0;
+    }
+
+    private void initializeKeyframes(Animation animation) {
+        this.instructionKeyFrameExecutor = new InstructionKeyFrameExecutor(animation.customInstructionKeyframes);
+        this.nextSoundKeyframe = 0;
+        this.nextParticleKeyframe = 0;
+    }
+
+    private void executeEffectKeyframes(double currentTick) {
+        while (this.nextSoundKeyframe < this.currentAnimation.soundKeyframes.size()) {
+            SoundEventKeyFrame keyframe = this.currentAnimation.soundKeyframes.get(this.nextSoundKeyframe);
+            if (keyframe.getStartTick() > currentTick) {
+                break;
+            }
+            this.nextSoundKeyframe++;
+            if (this.soundListener != null) {
+                this.soundListener.playSound(
+                    new SoundKeyframeEvent<>(this.animatable, keyframe.getStartTick(), keyframe.getEventData(), this));
+            }
+        }
+
+        while (this.nextParticleKeyframe < this.currentAnimation.particleKeyframes.size()) {
+            ParticleEventKeyFrame keyframe = this.currentAnimation.particleKeyframes.get(this.nextParticleKeyframe);
+            if (keyframe.getStartTick() > currentTick) {
+                break;
+            }
+            this.nextParticleKeyframe++;
+            if (this.particleListener != null) {
+                this.particleListener.summonParticle(
+                    new ParticleKeyFrameEvent<>(
+                        this.animatable,
+                        keyframe.getStartTick(),
+                        keyframe.effect,
+                        keyframe.locator,
+                        keyframe.script,
+                        this));
+            }
         }
     }
 

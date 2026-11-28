@@ -12,6 +12,8 @@ import com.github.tartaricacid.touhoulittlemaid.geckolib4.core.keyframe.bone.Bon
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.core.keyframe.bone.BoneKeyFrameProcessor;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.core.keyframe.bone.RawBoneKeyFrame;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.core.keyframe.event.EventKeyFrame;
+import com.github.tartaricacid.touhoulittlemaid.geckolib4.core.keyframe.event.ParticleEventKeyFrame;
+import com.github.tartaricacid.touhoulittlemaid.geckolib4.core.keyframe.event.SoundEventKeyFrame;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.core.molang.MolangParser;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.core.molang.value.IValue;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.util.AnimationUtils;
@@ -72,6 +74,8 @@ public class JsonAnimationUtils {
         var loop = ILoopType.fromJson(animationJsonObject.get("loop"));
         var boneAnimations = new ReferenceArrayList<BoneAnimation>();
         var customInstructionKeyframes = new ReferenceArrayList<EventKeyFrame<IValue[]>>();
+        var soundKeyframes = new ReferenceArrayList<SoundEventKeyFrame>();
+        var particleKeyframes = new ReferenceArrayList<ParticleEventKeyFrame>();
 
         // 处理自定义指令关键帧
         for (Map.Entry<String, JsonElement> keyFrame : getCustomInstructionKeyFrames(animationJsonObject)) {
@@ -92,6 +96,40 @@ public class JsonAnimationUtils {
         }
         // 排序，因为 json 读取是乱序的
         customInstructionKeyframes.sort(Comparator.comparingDouble(EventKeyFrame::getStartTick));
+
+        JsonObject soundEffects = animationJsonObject.getAsJsonObject("sound_effects");
+        if (soundEffects != null) {
+            for (Map.Entry<String, JsonElement> keyFrame : soundEffects.entrySet()) {
+                String effect = getEventString(keyFrame.getValue(), "effect");
+                if (effect != null && !effect.isEmpty()) {
+                    double startTick = AnimationUtils.convertSecondsToTicks(Double.parseDouble(keyFrame.getKey()));
+                    soundKeyframes.add(new SoundEventKeyFrame(startTick, effect));
+                }
+            }
+            soundKeyframes.sort(Comparator.comparingDouble(EventKeyFrame::getStartTick));
+        }
+
+        JsonObject particleEffects = animationJsonObject.getAsJsonObject("particle_effects");
+        if (particleEffects != null) {
+            for (Map.Entry<String, JsonElement> keyFrame : particleEffects.entrySet()) {
+                JsonElement value = keyFrame.getValue();
+                String effect = getEventString(value, "effect");
+                if (effect != null && !effect.isEmpty()) {
+                    JsonObject data = value.getAsJsonObject();
+                    String locator = getEventString(data, "locator");
+                    String script = getEventString(data, "pre_effect_script");
+                    double startTick = AnimationUtils.convertSecondsToTicks(Double.parseDouble(keyFrame.getKey()));
+                    particleKeyframes.add(
+                        new ParticleEventKeyFrame(
+                            startTick,
+                            effect,
+                            effect,
+                            locator == null ? "" : locator,
+                            script == null ? "" : script));
+                }
+            }
+            particleKeyframes.sort(Comparator.comparingDouble(EventKeyFrame::getStartTick));
+        }
 
 
         // 此动画中使用的所有骨骼的列表
@@ -115,7 +153,22 @@ public class JsonAnimationUtils {
         if (animationLengthTicks == -1) {
             animationLengthTicks = calculateLength(boneAnimations);
         }
-        return new Animation(animationName, animationLengthTicks, loop, boneAnimations, customInstructionKeyframes);
+        return new Animation(
+            animationName,
+            animationLengthTicks,
+            loop,
+            boneAnimations,
+            customInstructionKeyframes,
+            soundKeyframes,
+            particleKeyframes);
+    }
+
+    private static String getEventString(JsonElement element, String name) {
+        if (element == null || !element.isJsonObject()) {
+            return null;
+        }
+        JsonElement value = element.getAsJsonObject().get(name);
+        return value == null || value.isJsonNull() ? null : value.getAsString();
     }
 
     private static double calculateLength(List<BoneAnimation> boneAnimations) {

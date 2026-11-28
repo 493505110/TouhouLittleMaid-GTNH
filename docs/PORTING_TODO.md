@@ -1675,6 +1675,10 @@
         狐狸形态的白色尾尖因此渲染成灰色）。修复：渲染模型期间
         `glDisable(GL_LIGHTING)`，保留 lightmap 的方块亮度，结束后按原状态恢复。
         `StaticGeoModelRenderer`（TESR）仍是固定法线，若同样出现暗面再统一处理。
+- [ ] P6：Gecko 音效 / 粒子关键帧监听器与旋转重置锚点的精简客户端专项回归。
+      本轮已解析并按动画时间派发 `sound_effects` / `particle_effects` 到控制器监听器；
+      1.7.10 具体音效名、粒子与 locator 的渲染由监听器实现，尚未接入默认播放器。
+      旋转重置锚点仍按 vendored 实现设为 0，尚无可复现用例验证旧注释所指故障。
 - [x] 方块基础设施：`ModBlocks` 注册方块/ItemBlock/TileEntity，
       `BlockJoy` 建立 metadata 朝向 + 座椅实体模式（本切片 3 个方块）
 

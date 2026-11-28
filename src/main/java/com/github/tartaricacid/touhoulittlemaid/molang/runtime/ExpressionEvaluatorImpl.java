@@ -97,8 +97,11 @@ public final class ExpressionEvaluatorImpl<TEntity> implements ExpressionEvaluat
                 } else if (value instanceof Struct) {
                     ((Struct) value).putProperty(exp.path(), val);
                 }
+            } else {
+                throw new IllegalArgumentException(
+                    "Expression is not assignable: " + a.getClass()
+                        .getSimpleName());
             }
-            // TODO: (else case) This isn't fail-fast, we can only assign to access expressions
             return val;
         }, (evaluator, a, b) -> { // conditional
             Object condition = a.visit(evaluator);

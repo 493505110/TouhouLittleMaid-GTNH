@@ -58,7 +58,7 @@ public class ParseException extends IOException {
     }
 
     private static String appendCursor(String message, Cursor cursor) {
-        if (cursor == null) return message; // todo
+        if (cursor == null) return message;
         // default format for exception messages, i.e.
         // "unexpected token: '%'"
         // " at line 2, column 6"
