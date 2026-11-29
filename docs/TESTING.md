@@ -163,8 +163,8 @@ Git 忽略。复跑历史脚本需要保留原测试工作区。从新检出可�
 | `BLOCK_RENDER` | 家具、柜子与国际象棋模型绘制 |
 | `BOARD_RENDER` | 三种棋盘及棋子绘制 |
 
-当前祭坛先扣除 P 点，再尝试生成产物，最后清空材料。生成失败同样消耗 P 点和材料。
-旧版受阻保留与原料重试断言仅适用于该轮测试版本。
+本节保留当时的历史测试结果。当前 `BlockAltar#altarCraft` 先尝试生成产物，成功后才扣除 P 点并清空材料；
+生成失败保留 P 点和材料。仓库内 `MaidContentSmoke` 已覆盖受阻保留、解除阻挡后重试及成功扣料，见第 162 节。
 
 每项日志格式为 `<标记>_SMOKE_PASS`。以下为原工作区的历史命令，
 依赖 `_work/altar-smoke/` 的测试类和 init 脚本，以及当时的离线缓存。
@@ -2187,3 +2187,43 @@ GTNHLib 0.11.54 和 GTNHExtLib 1.0.5），加独立测试 JAR 为 244 个，Forg
 同日补跑 `scripts/maid-brain-smoke.gradle` 的种子 2 专用服回归与完整构建，通过
 `MAID_BRAIN_SERIAL_PASS seed=2 coreTicks=1280 workResets=21` 及四种死亡库存守恒检查，
 确认共同侧的鱼钩引用和画作注册未引入客户端类加载问题。日志为 `_work/visual-alignment/server-regression.log`。
+
+## 164. P2 物品、方块与描述收尾复核
+
+2026-11-29 将只读参考的 HEAD 核对为 `8a3ac5e9eacf0c6d63adf8832949f3ce81484fe6`，
+对照上游 `init/InitItems.java`、`init/InitBlocks.java` 与本端 `item/ModItems.java`、`block/ModBlocks.java`。
+按注册调用中的 ID 逐项比较；物品对照同时计入方块注册产生的 ItemBlock，排除没有物品形态的 `picnic_mat`，
+并单独计入注册为 `picnic_basket` 的野餐篮。
+
+| 注册类别 | 上游 ID 数 | 本端对应数 | 缺失 ID | 本端额外注册 |
+| --- | ---: | ---: | --- | --- |
+| 物品 | 73 | 73 | 无 | 内置手册 `memorizable_gensokyo`，隐藏的 `altar` / `statue` ItemBlock |
+| 方块 | 16 | 16 | 无 | 无 |
+| TileEntity | 15 | 15 | 无 | 无 |
+
+本次属于源码注册清点与文档修正，没有重跑所有物品 / 方块的游戏场景。P2 物品、方块的完成标记指本阶段
+注册和核心行为已实现；核心行为的既有运行记录见第 7 节（物品 / 方块 / 实体 / 祭坛）、第 154 节（实际放置及
+挖掘女仆床 / 庭灯两半）、第 158 节（无线搬运）和第 162 节（生存祭坛及 GUI）。
+不据此宣称所有第三方库存、多乘客载具、模型定位或大量实体性能均已完成适配。
+
+本次使用 JDK 25 运行 `.\gradlew.bat build --offline --no-problems-report --no-configuration-cache`，
+结果为 `BUILD SUCCESSFUL in 1m 21s`（30 项任务，14 项执行、16 项最新），包含 Spotless 与 Checkstyle 检查。
+构建日志为 `_work/todo-description-build.log`；`git diff --check` 通过。本次修改仅涉及文档。
+
+按当前代码修正文档中的三处旧描述：
+
+- 矿井、地牢和要塞走廊通过零权重来源标记，在原版抽取完成后独立追加背包；通用 P 点在箱子 / 发射器填充末尾追加。
+  对应入口为 `MaidChestLoot`、`WeightedChestLootMixin` 和 `PowerPointLoot`，验证范围见第 142–143 节。
+- 棋盘 AI 由 `BoardGameAiRequestHandler` 在客户端后台线程计算，服务端通过 `BoardGameAiResponseHandler`
+  和对应棋盘的 `applyAiMove` 校验结果后落子；删除“仍同步执行”的旧表述。
+- `BlockAltar#altarCraft` 在 `spawnOutput` 成功后才扣除 P 点并清空材料，失败直接返回；
+  `MaidContentSmoke` 的受阻保留和重试断言与当前行为一致。
+
+证据状态：第 160–162 节记载的历史结果继续保留，但本次工作区没有其中引用的
+`_work/maid-milestone-smoke/20261129-101652/`、`_work/todo-sync-final.log`，以及
+`_work/todo-fullpack-visible-1.log`、`_work/todo-fullpack-visible-50.log`、对应的 `-metrics.txt`，
+以及 `_work/todo-fullpack-visible-manifest.json`。
+这些结果本次仅能按历史文档引用，不能当作重新读取原始证据或重新运行通过。
+第 163 节的 `_work/visual-alignment/client-alignment-hires.log` 与 `server-regression.log` 仍存在，
+已核对视觉专项、种子 2 串行 Brain、四种死亡库存 PASS 及两次 BUILD SUCCESSFUL。
+需要恢复第 160–162 节原始证据时，使用仓库内统一入口重新运行并记录新的目录，勿生成或补写旧 PASS 文件。

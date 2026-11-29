@@ -34,7 +34,7 @@
 - [x] `gradlew.bat build` 通过
 - [x] 在 GTNH 2.9.0 实例中加载并输出 preInit 日志（2026-11-23：官方包副本中
       241 个 JAR 含本 mod，日志出现 preInit；该次有一个 Opis GUI 模组因无桌面环境而移除，
-      其余完整包验收仍待 242 mod 实例）
+      当次未覆盖其余完整包验收；后续服务端、完整客户端与活动性能记录见 `TESTING.md` 第 154、162 节）
 - [x] git 仓库初始化并完成首次提交
 
 **验收：** 构建产物 `build/libs/*.jar` 可在 GTNH 2.9.0 中加载，日志出现
@@ -70,7 +70,7 @@
 
 ### P2 — 注册与内容
 
-- [~] 物品：
+- [x] 物品（P2 注册与核心行为）：
       - 已完成：`hakurei_gohei`、`sanae_gohei`、`maid_spawn_egg`、
         `extinguisher`、`favorability_tool_add/reduce/full`、`kappa_compass`、
         `monster_list`、`entity_id_copy`、`owner_conversion_tool`、
@@ -94,8 +94,9 @@
         含 `tacz_gun_icon`，用于保持物品清单一致。
       - 已接入默认开启的登录奖励，绑定玩家的初始魂符限领一次。
       - 6 条工作台配方与 43 条祭坛配方均已移植，手册配方产出内置版本。
+        2026-11-29 复核 73 个上游物品 ID 均有对应注册，清单与验证范围见 `TESTING.md` 第 164 节。
         物品行为和仍存在的运行时差异见 `PORTING_TODO.md`。
-- [~] 方块：
+- [x] 方块（P2 注册与核心行为）：
       - 已完成：Joy 方块 `keyboard`、`bookshelf`、`computer`
         （metadata 朝向 + `EntitySit` 玩家/女仆落座；TESR 绘制上游模型）、
         `scarecrow`（双格方块）、`maid_bed`（双格 + 颜色 TE）、
@@ -110,7 +111,8 @@
       - 手办刷怪蛋替换/物品 3D 展示、零食柜顶饰、累计获取上限与蛋糕驯服已接入；
         修复主人离线重认主、死亡胶片 0 血、重复掉落和取消放置仍消耗的问题。
       - 16 个方块及 15 类 TileEntity 的 ID 已核对；实际挖掘两半均保留女仆床染料与庭灯设置。
-      - 移植差异及完整包验收项继续记录在 `docs/PORTING_TODO.md`。
+      - 2026-11-29 复核 16 个方块及 15 类 TileEntity 的 ID 均与锁定上游一致，验证范围见 `TESTING.md` 第 164 节。
+      - 移植差异与后续验证继续记录在 `docs/PORTING_TODO.md`；完成标记不表示所有第三方兼容或性能均已达标。
 - [x] 祭坛多方块与结构（`MultiBlockStructure` 取代 1.7.10 不存在的 Template）
 - [x] 墓碑：女仆死亡生成 `EntityTombstone`，主人/转换工具可打开取回物品
 - [x] 原版工作台配方通过 `GameRegistry` 注册
