@@ -41,6 +41,12 @@ DataWatcher 同步，NBT 保存主人/坐姿/任务/背包。路线与验收标�
 .\gradlew.bat runClient
 ```
 
+允许使用 Gradle configuration cache。常规 `build`、`spotlessApply` 和 `spotlessCheck`
+遵循 `gradle.properties` 中已开启的 `org.gradle.configuration-cache=true`，无需固定添加
+`--no-configuration-cache`。专项冒烟或 init 脚本只有在实际出现配置缓存不兼容时，
+才为该次运行局部禁用，并在 [测试记录](docs/TESTING.md) 中注明脚本、命令及具体错误。
+各冒烟脚本的兼容性仍须分别验证；历史验收命令保留当时的实际执行方式。
+
 如需 HTTP 代理，给 Gradle 传系统属性（不要提交到仓库）：
 
 ```powershell

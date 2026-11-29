@@ -1,4 +1,4 @@
-// MIT. Add --no-configuration-cache when running this isolated integration test.
+// MIT. Use configuration cache by default; disable only for a documented incompatibility in this test.
 // Optional: -PironChestJar=<path to the GTNH IronChest-6.1.13.jar>
 gradle.beforeProject { p ->
     p.afterEvaluate {

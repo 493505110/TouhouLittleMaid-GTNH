@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 
@@ -18,26 +19,30 @@ import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.client.resource.MaidModelPacks;
 import com.github.tartaricacid.touhoulittlemaid.client.resource.MaidPackDownloads;
 import com.github.tartaricacid.touhoulittlemaid.client.resource.MaidPackDownloads.Entry;
+import com.github.tartaricacid.touhoulittlemaid.client.resource.MaidPackDownloads.Installation;
+import com.github.tartaricacid.touhoulittlemaid.client.resource.MaidPackDownloads.PackType;
+import com.github.tartaricacid.touhoulittlemaid.client.resource.MaidPackDownloads.Status;
 
-// PORT: upstream ModelDownloadGui, using native 1.7.10 buttons and the maid model pack loader.
+// PORT: upstream client/gui/entity/ModelDownloadGui — native 1.7.10 controls and restart-based pack loading.
 final class GuiMaidPackDownloads extends GuiScreen {
 
     private static final int ROWS = 6;
-    private static final int ALL = -1;
-    private static final int MAID = -2;
     private static final int DELETE = 5;
     private static final int WEBSITE = 6;
     private static final int FOLDER = 7;
 
     private final GuiMaidSkin parent;
-    private CompletableFuture<List<Entry>> catalog;
-    private CompletableFuture<Path> download;
+    private CompletableFuture<CatalogSnapshot> catalog;
+    private CompletableFuture<OperationResult> download;
     private List<Entry> entries = List.of();
+    private Map<Entry, Installation> installations = Map.of();
     private List<Entry> visibleEntries = List.of();
     private Entry selected;
     private int page;
     private Category category = Category.ALL;
     private GuiTextField searchField;
+    private int searchLeft;
+    private int searchTop;
     private String search = "";
     private String status = "loading";
 
@@ -47,6 +52,7 @@ final class GuiMaidPackDownloads extends GuiScreen {
 
     @Override
     public void initGui() {
+        Keyboard.enableRepeatEvents(true);
         if (this.catalog == null && this.entries.isEmpty() && "loading".equals(this.status)) {
             loadCatalog();
         }
@@ -54,49 +60,66 @@ final class GuiMaidPackDownloads extends GuiScreen {
         int left = this.width / 2 - 137;
         int top = top();
         this.visibleEntries = filteredEntries();
+        if (this.selected != null && !this.visibleEntries.contains(this.selected)) {
+            this.selected = null;
+        }
         int pages = Math.max(1, (this.visibleEntries.size() + ROWS - 1) / ROWS);
-        this.page = Math.min(this.page, pages - 1);
+        this.page = Math.max(0, Math.min(this.page, pages - 1));
         int start = this.page * ROWS;
         for (int index = start; index < Math.min(start + ROWS, this.visibleEntries.size()); index++) {
             Entry entry = this.visibleEntries.get(index);
-            GuiButton row = new GuiButton(
-                index + 10,
-                left,
-                top + 40 + (index - start) * 21,
-                274,
-                20,
-                this.fontRendererObj.trimStringToWidth(entry.name(), 260));
-            row.enabled = this.download == null && entry != this.selected;
+            String suffix = rowSuffix(entry);
+            String name = this.fontRendererObj
+                .trimStringToWidth(entry.name(), 260 - this.fontRendererObj.getStringWidth(suffix));
+            GuiButton row = new GuiButton(index + 10, left, top + 56 + (index - start) * 19, 274, 18, name + suffix);
+            row.enabled = !busy() && entry != this.selected;
             this.buttonList.add(row);
         }
-        boolean searchFocused = this.searchField != null && this.searchField.isFocused();
-        this.searchField = new GuiTextField(this.fontRendererObj, left + 140, top + 18, 85, 18);
-        this.searchField.setMaxStringLength(48);
-        this.searchField.setText(this.search);
-        this.searchField.setFocused(searchFocused);
-        this.buttonList.add(new GuiButton(ALL, left, top + 18, 68, 18, text("all")));
-        this.buttonList.add(new GuiButton(MAID, left + 70, top + 18, 68, 18, text("maid")));
-        this.buttonList.get(this.buttonList.size() - (this.category == Category.ALL ? 2 : 1)).enabled = false;
-        addButton(0, left, top + 190, 48, "back", this.download == null);
-        addButton(1, left + 49, top + 190, 20, "<", this.page > 0 && this.download == null);
-        addButton(2, left + 70, top + 190, 20, ">", start + ROWS < this.visibleEntries.size() && this.download == null);
-        addButton(3, left + 91, top + 190, 66, "refresh", this.catalog == null && this.download == null);
+        if (this.searchField == null || this.searchLeft != left + 42 || this.searchTop != top + 35) {
+            boolean focused = this.searchField != null && this.searchField.isFocused();
+            int cursor = this.searchField == null ? this.search.length() : this.searchField.getCursorPosition();
+            int selection = this.searchField == null ? cursor : this.searchField.getSelectionEnd();
+            this.searchLeft = left + 42;
+            this.searchTop = top + 35;
+            this.searchField = new GuiTextField(this.fontRendererObj, this.searchLeft, this.searchTop, 232, 18);
+            this.searchField.setMaxStringLength(48);
+            this.searchField.setText(this.search);
+            this.searchField.setCursorPosition(cursor);
+            this.searchField.setSelectionPos(selection);
+            this.searchField.setFocused(focused);
+        }
+        for (Category value : Category.values()) {
+            GuiButton button = new GuiButton(
+                -value.ordinal() - 1,
+                left + value.ordinal() * 55,
+                top + 14,
+                54,
+                18,
+                text(value.label));
+            button.enabled = value != this.category;
+            this.buttonList.add(button);
+        }
+        addButton(0, left, top + 194, 48, "back", !busy());
+        addButton(1, left + 49, top + 194, 20, "<", this.page > 0 && !busy());
+        addButton(2, left + 70, top + 194, 20, ">", start + ROWS < this.visibleEntries.size() && !busy());
+        addButton(3, left + 91, top + 194, 66, "refresh", !busy());
+        Status selectedStatus = localStatus(this.selected);
         addButton(
             4,
             left + 158,
-            top + 190,
+            top + 194,
             69,
-            this.selected == null ? "install" : actionText(this.selected),
-            this.selected != null && this.download == null && !installed(this.selected));
+            actionText(selectedStatus),
+            !busy() && (selectedStatus == Status.ABSENT || selectedStatus == Status.OUTDATED));
         addButton(
             DELETE,
             left + 228,
-            top + 190,
+            top + 194,
             46,
             "delete",
-            this.selected != null && archiveExists(this.selected) && this.download == null);
-        addButton(WEBSITE, left + 228, top + 18, 46, "website", this.selected != null && this.download == null);
-        addButton(FOLDER, left + 228, top + 211, 46, "folder", true);
+            !busy() && (selectedStatus == Status.CURRENT || selectedStatus == Status.OUTDATED));
+        addButton(WEBSITE, left + 131, top + 216, 66, "website", this.selected != null && !busy());
+        addButton(FOLDER, left + 199, top + 216, 75, "folder", true);
     }
 
     private void addButton(int id, int x, int y, int buttonWidth, String label, boolean enabled) {
@@ -105,14 +128,20 @@ final class GuiMaidPackDownloads extends GuiScreen {
         this.buttonList.add(button);
     }
 
+    private boolean busy() {
+        return this.catalog != null || this.download != null;
+    }
+
     private void loadCatalog() {
         this.status = "loading";
         String language = this.mc.getLanguageManager()
             .getCurrentLanguage()
             .getLanguageCode();
+        Path folder = MaidModelPacks.packDirectory();
         this.catalog = CompletableFuture.supplyAsync(() -> {
             try {
-                return MaidPackDownloads.catalog(language);
+                List<Entry> downloaded = MaidPackDownloads.catalog(language);
+                return new CatalogSnapshot(downloaded, MaidPackDownloads.inspect(downloaded, folder));
             } catch (IOException failure) {
                 throw new CompletionException(failure);
             }
@@ -121,45 +150,28 @@ final class GuiMaidPackDownloads extends GuiScreen {
 
     @Override
     protected void actionPerformed(GuiButton button) {
-        switch (button.id) {
-            case 0 -> this.mc.displayGuiScreen(this.parent);
-            case 1 -> this.page--;
-            case 2 -> this.page++;
-            case 3 -> loadCatalog();
-            case 4 -> {
-                this.status = "installing";
-                Entry entry = this.selected;
-                Path folder = MaidModelPacks.packDirectory();
-                boolean replace = archiveExists(entry);
-                this.download = CompletableFuture.supplyAsync(() -> {
-                    try {
-                        return replace ? MaidPackDownloads.update(entry, folder)
-                            : MaidPackDownloads.install(entry, folder);
-                    } catch (IOException failure) {
-                        throw new CompletionException(failure);
-                    }
-                });
-            }
-            case DELETE -> {
-                try {
-                    MaidPackDownloads.delete(this.selected, MaidModelPacks.packDirectory());
-                    this.status = "deleted";
-                    this.selected = null;
-                } catch (IOException failure) {
-                    this.status = "delete_error";
-                    TouhouLittleMaid.LOGGER.warn("Failed to delete maid model pack", failure);
-                }
-            }
-            case WEBSITE -> openWebsite(this.selected);
-            case FOLDER -> openFolder();
-            case ALL, MAID -> {
-                this.category = button.id == ALL ? Category.ALL : Category.MAID;
+        if (button.id < 0) {
+            int index = -button.id - 1;
+            if (index < Category.values().length) {
+                this.category = Category.values()[index];
                 this.page = 0;
             }
-            default -> {
-                int index = button.id - 10;
-                if (index >= 0 && index < this.visibleEntries.size()) {
-                    this.selected = this.visibleEntries.get(index);
+        } else {
+            switch (button.id) {
+                case 0 -> this.mc.displayGuiScreen(this.parent);
+                case 1 -> this.page--;
+                case 2 -> this.page++;
+                case 3 -> loadCatalog();
+                case 4 -> changePack(false);
+                case DELETE -> changePack(true);
+                case WEBSITE -> openWebsite(this.selected);
+                case FOLDER -> openFolder();
+                default -> {
+                    int index = button.id - 10;
+                    if (index >= 0 && index < this.visibleEntries.size()) {
+                        this.selected = this.visibleEntries.get(index);
+                        this.status = "";
+                    }
                 }
             }
         }
@@ -168,15 +180,60 @@ final class GuiMaidPackDownloads extends GuiScreen {
         }
     }
 
+    private void changePack(boolean delete) {
+        Entry entry = this.selected;
+        Status before = localStatus(entry);
+        if (busy() || entry == null
+            || before == null
+            || before == Status.CONFLICT
+            || (delete ? before == Status.ABSENT : before == Status.CURRENT)) {
+            return;
+        }
+        this.status = delete ? "deleting" : "installing";
+        Path folder = MaidModelPacks.packDirectory();
+        List<Entry> currentEntries = this.entries;
+        this.download = CompletableFuture.supplyAsync(() -> {
+            String result = delete ? "deleted" : "installed";
+            Exception failure = null;
+            try {
+                if (delete) {
+                    MaidPackDownloads.delete(entry, folder);
+                } else if (before == Status.OUTDATED) {
+                    MaidPackDownloads.update(entry, folder);
+                } else {
+                    MaidPackDownloads.install(entry, folder);
+                }
+            } catch (IOException problem) {
+                result = delete ? "delete_error" : "install_error";
+                failure = problem;
+            }
+            Map<Entry, Installation> inspected = Map.of();
+            try {
+                inspected = MaidPackDownloads.inspect(currentEntries, folder);
+            } catch (IOException problem) {
+                result = "inspect_error";
+                if (failure == null) {
+                    failure = problem;
+                } else {
+                    failure.addSuppressed(problem);
+                }
+            }
+            return new OperationResult(inspected, result, failure);
+        });
+    }
+
     @Override
     protected void keyTyped(char character, int key) {
         if (this.searchField != null && this.searchField.textboxKeyTyped(character, key)) {
-            this.search = this.searchField.getText();
-            this.page = 0;
-            initGui();
+            String value = this.searchField.getText();
+            if (!value.equals(this.search)) {
+                this.search = value;
+                this.page = 0;
+                initGui();
+            }
             return;
         }
-        if (key == Keyboard.KEY_ESCAPE && this.download == null) {
+        if (key == Keyboard.KEY_ESCAPE && !busy()) {
             this.mc.displayGuiScreen(this.parent);
         }
     }
@@ -190,6 +247,11 @@ final class GuiMaidPackDownloads extends GuiScreen {
     }
 
     @Override
+    public void onGuiClosed() {
+        Keyboard.enableRepeatEvents(false);
+    }
+
+    @Override
     public void updateScreen() {
         if (this.searchField != null) {
             this.searchField.updateCursorCounter();
@@ -197,24 +259,31 @@ final class GuiMaidPackDownloads extends GuiScreen {
         super.updateScreen();
         if (this.catalog != null && this.catalog.isDone()) {
             try {
-                this.entries = this.catalog.join();
+                CatalogSnapshot snapshot = this.catalog.join();
+                this.entries = snapshot.entries();
+                this.installations = snapshot.installations();
                 this.page = 0;
                 this.selected = null;
                 this.status = this.entries.isEmpty() ? "empty" : "";
             } catch (CompletionException failure) {
                 this.status = "load_error";
-                TouhouLittleMaid.LOGGER.warn("Failed to load maid model catalog", failure.getCause());
+                TouhouLittleMaid.LOGGER.warn("Failed to load resource pack catalog", failure.getCause());
             }
             this.catalog = null;
             initGui();
         }
         if (this.download != null && this.download.isDone()) {
             try {
-                this.status = MaidModelPacks.registerDownloadedPack(this.download.join()) ? "installed"
-                    : "no_new_models";
+                OperationResult result = this.download.join();
+                this.installations = result.installations();
+                this.status = result.status();
+                if (result.failure() != null) {
+                    TouhouLittleMaid.LOGGER.warn("Failed to manage resource pack", result.failure());
+                }
             } catch (CompletionException failure) {
-                this.status = "install_error";
-                TouhouLittleMaid.LOGGER.warn("Failed to download maid model pack", failure.getCause());
+                this.installations = Map.of();
+                this.status = "inspect_error";
+                TouhouLittleMaid.LOGGER.warn("Failed to manage resource pack", failure.getCause());
             }
             this.download = null;
             initGui();
@@ -224,56 +293,86 @@ final class GuiMaidPackDownloads extends GuiScreen {
     @Override
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
         drawDefaultBackground();
+        int left = this.width / 2 - 137;
         drawCenteredString(this.fontRendererObj, text("title"), this.width / 2, top(), 0xFFFFFF);
+        this.fontRendererObj.drawString(text("search"), left, top() + 40, 0xD0D0D0);
         if (this.searchField != null) {
             this.searchField.drawTextBox();
         }
-        String detail = this.status.isEmpty() && this.selected != null ? this.selected.description()
-            : this.status.isEmpty() ? "" : text(this.status);
-        List<String> lines = this.fontRendererObj.listFormattedStringToWidth(detail, 220);
-        for (int index = 0; index < Math.min(3, lines.size()); index++) {
-            this.fontRendererObj.drawString(lines.get(index), this.width / 2 - 137, top() + 166 + index * 9, 0xD0D0D0);
+        String detail;
+        if (!this.status.isEmpty()) {
+            detail = text(this.status);
+        } else if (localStatus(this.selected) == Status.CONFLICT) {
+            detail = text("conflict");
+        } else if (this.selected != null) {
+            detail = this.selected.description();
+        } else {
+            detail = this.visibleEntries.isEmpty() ? text("no_results") : "";
         }
+        List<String> lines = this.fontRendererObj.listFormattedStringToWidth(detail, 274);
+        for (int index = 0; index < Math.min(2, lines.size()); index++) {
+            this.fontRendererObj.drawString(lines.get(index), left, top() + 172 + index * 9, 0xD0D0D0);
+        }
+        int pages = Math.max(1, (this.visibleEntries.size() + ROWS - 1) / ROWS);
+        this.fontRendererObj.drawString((this.page + 1) + " / " + pages, left, top() + 222, 0xD0D0D0);
         super.drawScreen(mouseX, mouseY, partialTicks);
     }
 
     private int top() {
-        return Math.max(3, this.height / 2 - 115);
+        return Math.max(2, this.height / 2 - 119);
     }
 
     private List<Entry> filteredEntries() {
         String needle = this.search.trim()
             .toLowerCase(Locale.ROOT);
         return this.entries.stream()
-            .filter(entry -> this.category == Category.ALL || this.category == Category.MAID)
+            .filter(entry -> switch (this.category) {
+            case ALL -> true;
+            case MAID -> entry.types()
+                .contains(PackType.MAID);
+            case CHAIR -> entry.types()
+                .contains(PackType.CHAIR);
+            case SOUND -> entry.types()
+                .contains(PackType.SOUND);
+            case UPDATE -> localStatus(entry) == Status.OUTDATED;
+            })
             .filter(
-                entry -> needle.isEmpty() || entry.name()
-                    .toLowerCase(Locale.ROOT)
-                    .contains(needle)
-                    || entry.description()
-                        .toLowerCase(Locale.ROOT)
-                        .contains(needle)
-                    || entry.filename()
-                        .toLowerCase(Locale.ROOT)
-                        .contains(needle))
+                entry -> needle.isEmpty() || contains(entry.name(), needle)
+                    || contains(entry.description(), needle)
+                    || contains(entry.filename(), needle)
+                    || contains(entry.keyword(), needle))
             .toList();
     }
 
-    private boolean installed(Entry entry) {
-        return MaidPackDownloads.isInstalled(entry, MaidModelPacks.packDirectory());
+    private static boolean contains(String value, String needle) {
+        return value.toLowerCase(Locale.ROOT)
+            .contains(needle);
     }
 
-    private boolean archiveExists(Entry entry) {
-        return java.nio.file.Files.isRegularFile(
-            MaidModelPacks.packDirectory()
-                .resolve(entry.filename()));
+    private Status localStatus(Entry entry) {
+        if (entry == null) {
+            return null;
+        }
+        Installation installation = this.installations.get(entry);
+        return installation == null ? null : installation.status();
     }
 
-    private String actionText(Entry entry) {
-        if (installed(entry)) {
+    private String rowSuffix(Entry entry) {
+        Status installed = localStatus(entry);
+        if (installed == null || installed == Status.ABSENT) {
+            return "";
+        }
+        return " [" + text(actionText(installed)) + "]";
+    }
+
+    private static String actionText(Status installed) {
+        if (installed == Status.CURRENT) {
             return "installed_label";
         }
-        return archiveExists(entry) ? "update" : "install";
+        if (installed == Status.OUTDATED) {
+            return "update";
+        }
+        return installed == Status.CONFLICT ? "conflict_label" : "install";
     }
 
     private void openWebsite(Entry entry) {
@@ -284,7 +383,7 @@ final class GuiMaidPackDownloads extends GuiScreen {
             java.awt.Desktop.getDesktop()
                 .browse(MaidPackDownloads.websiteUri(entry));
         } catch (Exception failure) {
-            TouhouLittleMaid.LOGGER.warn("Failed to open maid model pack website", failure);
+            TouhouLittleMaid.LOGGER.warn("Failed to open resource pack website", failure);
         }
     }
 
@@ -296,7 +395,7 @@ final class GuiMaidPackDownloads extends GuiScreen {
                     MaidModelPacks.packDirectory()
                         .toFile());
         } catch (Exception failure) {
-            TouhouLittleMaid.LOGGER.warn("Failed to open maid model pack folder", failure);
+            TouhouLittleMaid.LOGGER.warn("Failed to open resource pack folder", failure);
         }
     }
 
@@ -305,7 +404,21 @@ final class GuiMaidPackDownloads extends GuiScreen {
     }
 
     private enum Category {
-        ALL,
-        MAID
+
+        ALL("all"),
+        MAID("maid"),
+        CHAIR("chair"),
+        SOUND("sound"),
+        UPDATE("updates");
+
+        private final String label;
+
+        Category(String label) {
+            this.label = label;
+        }
     }
+
+    private record CatalogSnapshot(List<Entry> entries, Map<Entry, Installation> installations) {}
+
+    private record OperationResult(Map<Entry, Installation> installations, String status, Exception failure) {}
 }

@@ -1,0 +1,71 @@
+// MIT. Offline resource-pack management checks; no Minecraft process or remote downloads.
+// Run with: gradlew.bat -I scripts/maid-pack-download-smoke.gradle maidPackDownloadSmoke
+import org.gradle.api.DefaultTask
+import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.file.RegularFileProperty
+import org.gradle.api.tasks.InputFile
+import org.gradle.api.tasks.Internal
+import org.gradle.api.tasks.TaskAction
+
+abstract class PrepareMaidPackDownloadSmoke extends DefaultTask {
+    @Internal
+    abstract DirectoryProperty getReportDirectory()
+
+    @TaskAction
+    void prepare() {
+        def directory = reportDirectory.get().asFile
+        directory.mkdirs()
+        new File(directory, 'result.txt').delete()
+    }
+}
+
+abstract class VerifyMaidPackDownloadSmoke extends DefaultTask {
+    @InputFile
+    abstract RegularFileProperty getResultFile()
+
+    @TaskAction
+    void verify() {
+        def result = resultFile.get().asFile
+        if (result.text.trim() != 'PASS') {
+            throw new GradleException("Maid pack download smoke did not report PASS; inspect ${result.parentFile}")
+        }
+    }
+}
+
+gradle.beforeProject { p ->
+    p.afterEvaluate {
+        if (p == p.rootProject) {
+            def reportRoot = p.file('_work/maid-pack-download-smoke')
+            def smoke = p.sourceSets.create('maidPackDownloadRegression')
+            smoke.java.srcDir(p.file('src/smoke/java'))
+            smoke.java.include('**/MaidPackDownloadSmoke.java')
+            smoke.compileClasspath += p.sourceSets.main.output + p.sourceSets.main.compileClasspath
+            p.tasks.named(smoke.compileJavaTaskName, JavaCompile).configure {
+                dependsOn(p.tasks.named('classes'))
+                // Only JDK 25 runs these fixtures. Avoid --release probing the sandboxed JDK's ct.sym.
+                options.release.unset()
+                sourceCompatibility = '25'
+                targetCompatibility = '25'
+                options.fork = true
+                options.compilerArgs.add('-Xlint:-options')
+                options.compilerArgs.add('-proc:none')
+            }
+            def prepare = p.tasks.register('prepareMaidPackDownloadSmoke', PrepareMaidPackDownloadSmoke) {
+                reportDirectory.set(reportRoot)
+            }
+            def verify = p.tasks.register('verifyMaidPackDownloadSmoke', VerifyMaidPackDownloadSmoke) {
+                resultFile.set(new File(reportRoot, 'result.txt'))
+            }
+            p.tasks.register('maidPackDownloadSmoke', JavaExec) {
+                dependsOn(p.tasks.named(smoke.classesTaskName), prepare)
+                classpath = smoke.output + p.sourceSets.main.output + p.sourceSets.main.compileClasspath
+                mainClass.set('com.github.tartaricacid.touhoulittlemaid.client.resource.MaidPackDownloadSmoke')
+                javaLauncher.set(p.javaToolchains.launcherFor {
+                    languageVersion = JavaLanguageVersion.of(25)
+                })
+                args(reportRoot.absolutePath)
+                finalizedBy(verify)
+            }
+        }
+    }
+}

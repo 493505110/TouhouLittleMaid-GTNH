@@ -88,6 +88,14 @@ src/main/java/.../touhoulittlemaid/
 .\gradlew.bat spotlessApply # formatting before commit
 ```
 
+Gradle configuration cache is allowed. Standard `build` and Spotless commands
+follow `org.gradle.configuration-cache=true` in `gradle.properties`; do not add
+`--no-configuration-cache` routinely. If a specific smoke test or init script
+actually fails because of configuration-cache incompatibility, disable it only
+for that invocation and record the script, command and concrete error in
+`docs/TESTING.md`. This does not imply that every smoke script is compatible.
+Keep historical validation commands as records of what was run.
+
 Use the trimmed GTNH test instance described in `docs/TESTING.md` for fast
 iteration; the full 242-mod GTNH pack is only for milestone acceptance.
 

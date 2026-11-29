@@ -6,6 +6,13 @@
 .\gradlew.bat build
 ```
 
+允许使用 Gradle configuration cache。常规 `build`、`spotlessApply` 和 `spotlessCheck`
+默认遵循 `gradle.properties` 中的 `org.gradle.configuration-cache=true`，不要求每次添加
+`--no-configuration-cache`。专项冒烟或 init 脚本应按实际兼容性运行；只有确认配置缓存
+不兼容时，才对该次调用局部禁用，并在对应验收记录中写明脚本、完整命令和具体错误。
+这项约定不代表所有冒烟脚本均已兼容。下文历史命令中的 `--no-configuration-cache`
+保留当时执行事实，不作为当前通用运行要求。
+
 使用 JDK 25。构建通过后，在 `build/libs/` 选择本次构建重混淆后的
 `touhou_little_maid-<版本>.jar`。该文件名在版本后直接以 `.jar` 结尾。
 同目录的 `-dev`、`-sources`、`-api`、`-preshadow` 和
@@ -2573,6 +2580,33 @@ $backupDir = '_work/maid-backup-smoke/fresh-run' # 首次写入须选不存在�
 适配边界：使用本端精确的 1.7.10 EntityList 注册名与 NBT，不导入 1.20 存档；
 自然生成的随机职业、装备、幼体或骑乘变种须显式用 NBT 指定。
 未覆盖真实第三方实体模组、完整 GTNH 整包或客户端自定义实体外观。
+
+## 175. P4 / P5 在线资源包分类与本地管理
+
+2026-11-30，JDK 25.0.5.1；完整构建、离线资源管理夹具和本地目录原生 GUI 夹具通过。
+
+- `build` 通过，含编译、Spotless、Checkstyle、打包和重映射。
+- 离线管理夹具 82 项通过：catalog 分类 / 语言 / 非法行隔离；改名和重复旧 CRC 识别；
+  三类及混合包安装；更新和删除旧版副本；未知同名文件冲突；校验失败保留原包；
+  ZIP entry 数据与声明 descriptor 检查。
+- 原生 GUI 客户端夹具 110 项通过：ALL / MAID / CHAIR / SOUND / UPDATE、混合分类、
+  当前 / 旧版 / 冲突按钮状态、分页行 ID、keyword 搜索、窗口尺寸变化时保留搜索光标和选区，
+  以及异步删除后的状态扫描和更新列表刷新。生成四张界面截图。
+
+```powershell
+.\gradlew.bat build
+.\gradlew.bat -I scripts/maid-pack-download-smoke.gradle maidPackDownloadSmoke
+.\gradlew.bat -PwithAngelica=false -I scripts/maid-pack-download-gui-smoke.gradle runClient --offline --no-problems-report
+```
+
+离线夹具目录 `_work/maid-pack-download-smoke/run-3140461182357142000/` 的结果为 `PASS`；
+原生客户端目录 `_work/maid-pack-download-gui-smoke/run-7143039414075256525/` 的结果为 `PASS`，
+截图位于其 `screenshots/` 子目录。GUI 运行使用 `withAngelica=false`，隔离开发客户端的
+软件 OpenGL / Angelica 组合会在初始化画面触发着色器链接崩溃；此设置不更改生产依赖或用户配置。
+
+适配边界：所有类别安装、更新和删除均在客户端重启后生效，不热重载已加载资源。
+本专项使用本地注入 catalog 和 ZIP，不访问在线目录，也没有覆盖真实 HTTP 下载 / 超时 / 重定向；
+GUI 只实际执行删除，安装 / 更新路径由离线管理夹具验证。未覆盖完整 GTNH 整包。
 
 ### 本轮共用路径回归
 

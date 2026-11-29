@@ -1,0 +1,81 @@
+// MIT. Native download-GUI checks with an injected offline catalog and isolated game directory.
+// Run with: gradlew.bat -I scripts/maid-pack-download-gui-smoke.gradle runClient
+import java.nio.file.Files
+import org.gradle.api.Action
+import org.gradle.api.DefaultTask
+import org.gradle.api.file.RegularFileProperty
+import org.gradle.api.tasks.InputFile
+import org.gradle.api.tasks.JavaExec
+import org.gradle.api.tasks.TaskAction
+
+class PrepareMaidPackGuiExecution implements Action<JavaExec>, Serializable {
+    private final File reportRoot
+
+    PrepareMaidPackGuiExecution(File reportRoot) {
+        this.reportRoot = reportRoot
+    }
+
+    @Override
+    void execute(JavaExec task) {
+        reportRoot.mkdirs()
+        new File(reportRoot, 'result.txt').delete()
+        def directory = Files.createTempDirectory(reportRoot.toPath(), 'run-').toFile()
+        task.workingDir(directory)
+        new File(directory, 'options.txt').text = 'guiScale:2\nlang:zh_CN\n'
+        def splash = new File(directory, 'config/splash.properties')
+        splash.parentFile.mkdirs()
+        splash.text = 'enabled=false\n'
+        def angelica = new File(directory, 'config/angelica-options.json')
+        angelica.parentFile.mkdirs()
+        angelica.text = '{"advanced":{"multi_draw_mode":"DIRECT"}}\n'
+        new File(reportRoot, 'result.txt').text = 'NOT RUN\n'
+        task.logger.lifecycle("Maid pack GUI smoke: directory=${directory}")
+    }
+}
+
+abstract class VerifyMaidPackGuiSmoke extends DefaultTask {
+    @InputFile
+    abstract RegularFileProperty getResultFile()
+
+    @TaskAction
+    void verify() {
+        def result = resultFile.get().asFile
+        if (result.text.trim() != 'PASS') {
+            throw new GradleException("Maid pack GUI smoke did not report PASS; inspect ${result.parentFile}/logs")
+        }
+    }
+}
+
+gradle.beforeProject { p ->
+    p.afterEvaluate {
+        if (p == p.rootProject) {
+            def reportRoot = p.file(p.findProperty('packGuiDir') ?: '_work/maid-pack-download-gui-smoke')
+            def smoke = p.sourceSets.create('maidPackGuiRegression')
+            smoke.java.srcDir(p.file('src/smoke/gui'))
+            smoke.java.include('**/MaidPackDownloadGuiSmoke.java')
+            smoke.compileClasspath += p.sourceSets.main.output + p.sourceSets.main.compileClasspath
+            p.tasks.named(smoke.compileJavaTaskName, JavaCompile).configure {
+                dependsOn(p.tasks.named('classes'))
+                // Only JDK 25 runs these fixtures. Avoid --release probing the sandboxed JDK's ct.sym.
+                options.release.unset()
+                sourceCompatibility = '25'
+                targetCompatibility = '25'
+                options.fork = true
+                options.compilerArgs.add('-Xlint:-options')
+                options.compilerArgs.add('-proc:none')
+            }
+            def verify = p.tasks.register('verifyMaidPackGuiSmoke', VerifyMaidPackGuiSmoke) {
+                resultFile.set(new File(reportRoot, 'result.txt'))
+            }
+            p.tasks.named('runClient', JavaExec).configure {
+                dependsOn(p.tasks.named(smoke.classesTaskName))
+                classpath(smoke.output)
+                workingDir(reportRoot)
+                args('--width', '854', '--height', '480')
+                systemProperty('tlm.pack.gui.reportRoot', reportRoot.absolutePath)
+                doFirst(new PrepareMaidPackGuiExecution(reportRoot))
+                finalizedBy(verify)
+            }
+        }
+    }
+}
