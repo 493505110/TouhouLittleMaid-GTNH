@@ -8,6 +8,7 @@ import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -50,7 +51,10 @@ public final class MaidPackDownloads {
                 if (hasMaid && acceptable(filename, url, size, checksum)) {
                     String localizedName = localized(item, "name", language, filename);
                     String description = localized(item, "desc", language, "");
-                    entries.add(new Entry(localizedName, description, filename, size, checksum));
+                    String website = item.has("website") && item.get("website")
+                        .isJsonPrimitive() ? item.get("website")
+                            .getAsString() : "";
+                    entries.add(new Entry(localizedName, description, filename, size, checksum, website));
                 }
             } catch (RuntimeException ignored) {
                 // A malformed catalog row should not hide the other packs.
@@ -85,13 +89,93 @@ public final class MaidPackDownloads {
     }
 
     public static Path install(Entry entry, Path folder) throws IOException {
+        return transfer(entry, folder, false);
+    }
+
+    /** Replace an existing archive after the new archive has been fully checked. */
+    public static Path update(Entry entry, Path folder) throws IOException {
+        return transfer(entry, folder, true);
+    }
+
+    /** Return the catalog download URL for the pack. */
+    public static URI downloadUri(Entry entry) {
+        try {
+            return SERVICE.resolve(new URI(null, null, "/file/" + entry.filename(), null));
+        } catch (URISyntaxException malformed) {
+            throw new IllegalArgumentException("Invalid maid model pack filename", malformed);
+        }
+    }
+
+    /** Return the catalog website when it is a safe absolute HTTP(S) URL. */
+    public static URI websiteUri(Entry entry) {
+        String website = entry.website()
+            .trim();
+        if (!website.isEmpty()) {
+            try {
+                URI uri = new URI(website);
+                String scheme = uri.getScheme();
+                if (uri.isAbsolute() && ("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme))) {
+                    return uri;
+                }
+            } catch (URISyntaxException ignored) {
+                // Fall back to the validated catalog download URL.
+            }
+        }
+        return downloadUri(entry);
+    }
+
+    /** Check a local archive without trusting its filename or extension. */
+    public static boolean isInstalled(Entry entry, Path folder) {
+        if (!acceptable(entry.filename(), "/file/" + entry.filename(), entry.size(), entry.checksum())) {
+            return false;
+        }
+        Path normalizedFolder = folder.toAbsolutePath()
+            .normalize();
+        Path target = normalizedFolder.resolve(entry.filename())
+            .normalize();
+        if (!target.getParent()
+            .equals(normalizedFolder) || !Files.isRegularFile(target)) {
+            return false;
+        }
+        CRC32 checksum = new CRC32();
+        try (InputStream input = Files.newInputStream(target)) {
+            byte[] buffer = new byte[8192];
+            int count;
+            while ((count = input.read(buffer)) >= 0) {
+                if (count > 0) {
+                    checksum.update(buffer, 0, count);
+                }
+            }
+            return Files.size(target) == entry.size() && checksum.getValue() == entry.checksum();
+        } catch (IOException failure) {
+            return false;
+        }
+    }
+
+    /** Delete only the exact catalog-named archive from the model-pack folder. */
+    public static boolean delete(Entry entry, Path folder) throws IOException {
+        if (!acceptable(entry.filename(), "/file/" + entry.filename(), entry.size(), entry.checksum())) {
+            throw new IOException("Invalid maid model pack metadata");
+        }
+        Path normalizedFolder = folder.toAbsolutePath()
+            .normalize();
+        Path target = normalizedFolder.resolve(entry.filename())
+            .normalize();
+        if (!target.getParent()
+            .equals(normalizedFolder)) {
+            throw new IOException("Invalid maid model pack filename");
+        }
+        return Files.deleteIfExists(target);
+    }
+
+    private static Path transfer(Entry entry, Path folder, boolean replace) throws IOException {
         String url = "/file/" + entry.filename();
         if (!acceptable(entry.filename(), url, entry.size(), entry.checksum())) {
             throw new IOException("Invalid maid model pack metadata");
         }
         Files.createDirectories(folder);
         Path target = folder.resolve(entry.filename());
-        if (Files.exists(target)) {
+        if (Files.exists(target) && !replace) {
             throw new IOException("A pack with that filename is already installed");
         }
         URI download;
@@ -110,7 +194,8 @@ public final class MaidPackDownloads {
         try {
             Files.write(pending, bytes);
             validateArchive(pending);
-            return Files.move(pending, target);
+            return replace ? Files.move(pending, target, StandardCopyOption.REPLACE_EXISTING)
+                : Files.move(pending, target);
         } finally {
             Files.deleteIfExists(pending);
         }
@@ -159,5 +244,5 @@ public final class MaidPackDownloads {
         }
     }
 
-    public record Entry(String name, String description, String filename, long size, long checksum) {}
+    public record Entry(String name, String description, String filename, long size, long checksum, String website) {}
 }
