@@ -4,10 +4,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
 
+import net.minecraft.entity.EntityList;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.MovingObjectPosition;
@@ -95,6 +97,53 @@ public class ItemCamera extends AbstractStoreMaidItem {
             world.playSoundEffect(player.posX, player.posY, player.posZ, InitSounds.CAMERA_USE, 1.0F, 1.0F);
             MaidAchievements.PHOTO_MAID.award(player);
         }
+    }
+
+    /** Converts a complete backup snapshot to the existing photo format without moving a live maid. */
+    public static ItemStack createMaidPhoto(World world, NBTTagCompound backupData) {
+        if (world == null || world.isRemote || backupData == null || backupData.hasNoTags()) {
+            return null;
+        }
+        Class<?> entityType = EntityList.stringToClassMapping.get(backupData.getString("id"));
+        if (entityType == null || !EntityMaid.class.isAssignableFrom(entityType)) {
+            return null;
+        }
+        EntityMaid maid = new EntityMaid(world);
+        try {
+            maid.readFromNBT((NBTTagCompound) backupData.copy());
+        } catch (RuntimeException e) {
+            return null;
+        }
+        if (!maid.isEntityAlive()) {
+            return null;
+        }
+        maid.setHomeMode(false);
+        ItemStack photo = new ItemStack(ModItems.PHOTO);
+        storeMaidData(photo, maid, writeMaidData(maid));
+        return photo;
+    }
+
+    /** Delivers a restored photo to its owner; a failed drop leaves the backup available for retry. */
+    public static boolean giveMaidPhoto(World world, NBTTagCompound backupData, EntityPlayer player) {
+        if (world == null || player == null
+            || backupData == null
+            || player.worldObj != world
+            || world.isRemote
+            || !player.getUniqueID()
+                .toString()
+                .equals(backupData.getString("OwnerUUID"))) {
+            return false;
+        }
+        ItemStack photo = createMaidPhoto(world, backupData);
+        if (photo == null) {
+            return false;
+        }
+        if (player.inventory.addItemStackToInventory(photo)) {
+            return true;
+        }
+        EntityItem dropped = new EntityItem(world, player.posX, player.posY + 0.5D, player.posZ, photo);
+        dropped.delayBeforeCanPickup = 10;
+        return world.spawnEntityInWorld(dropped);
     }
 
     /** Closest owned maid whose hitbox the player's look vector crosses. */

@@ -2228,6 +2228,15 @@ public class EntityMaid extends EntityTameable implements IMaid {
         if (!MinecraftForge.EVENT_BUS.post(new MaidTickEvent(this))) {
             super.onUpdate();
         }
+        if (!this.worldObj.isRemote && !this.isDead) {
+            long intervalTicks = Math.max(5L, GeneralConfig.maidBackupIntervalSeconds) * 20L;
+            if (this.worldObj.getTotalWorldTime() % intervalTicks == Math.floorMod(
+                (long) this.getUniqueID()
+                    .hashCode(),
+                intervalTicks)) {
+                com.github.tartaricacid.touhoulittlemaid.world.backups.MaidBackupsManager.save(this);
+            }
+        }
     }
 
     @Override

@@ -376,6 +376,17 @@ achievement.touhou_little_maid.change_chair_model.desc=Change chair skins
 message.touhou_little_maid.saddle.how_to_eject=Right click again with the saddle in hand to put the maid down
 commands.touhou_little_maid.power.get.info=%s has %s Power.
 commands.touhou_little_maid.power.handle.info=Updated Power for %s player(s).
+message.touhou_little_maid.maid_backup.usage=Usage: /tlm backup get <player> [maidUUID [file]]
+message.touhou_little_maid.maid_backup.player.separator====== %s's Maid Backups =====
+message.touhou_little_maid.maid_backup.player.no_data=No maid backup data found for player %s.
+message.touhou_little_maid.maid_backup.player.row=%s. %s %s
+message.touhou_little_maid.maid_backup.maid.separator====== %s's Backups =====
+message.touhou_little_maid.maid_backup.maid.not_found=No backup found for maid UUID %s.
+message.touhou_little_maid.maid_backup.maid.invalid_uuid=Invalid maid UUID: %s.
+message.touhou_little_maid.maid_backup.maid.no_data=No backup files found for maid %s.
+message.touhou_little_maid.maid_backup.file.not_found=Maid backup file %s was not found or could not be read.
+message.touhou_little_maid.maid_backup.file.delivery_failed=Could not give a recovery photo to %s.
+message.touhou_little_maid.maid_backup.file.success=Gave %s a recovery photo from backup %s.
 tooltips.touhou_little_maid.power_point.desc=Power points can be found in loot chests. Throw them to absorb power.
 tile.touhou_little_maid.maid_beacon.name=Shrine Lamp
 tooltips.touhou_little_maid.maid_beacon.desc=Stored power: %s

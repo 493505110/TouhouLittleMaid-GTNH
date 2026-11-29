@@ -47,6 +47,25 @@ DataWatcher 同步，NBT 保存主人/坐姿/任务/背包。路线与验收标�
 $env:GRADLE_OPTS = "-Dhttp.proxyHost=127.0.0.1 -Dhttp.proxyPort=10808 -Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=10808"
 ```
 
+## 女仆自动备份与恢复
+
+服务端会为已归属玩家且已加载的女仆自动保存完整 NBT 快照，默认每 180 秒一次、每名女仆保留 3 份。
+间隔按服务端游戏 tick 计算，卸载区块中的女仆不会新增快照。配置文件 `backup` 分类中的
+`MaidBackupIntervalSeconds`（最少 5 秒）和 `MaidBackupMaxCount`（1–64）控制间隔及份数。
+文件保存在世界目录的 `data/maid_backups/<主人UUID>/<女仆UUID>/`，随世界一起备份。
+
+管理员（权限等级 2）可为在线目标玩家查询备份、选择时间点并交付恢复照片：
+
+```text
+/tlm backup get <玩家>
+/tlm backup get <玩家> <女仆UUID>
+/tlm backup get <玩家> <女仆UUID> <备份文件名>
+```
+
+玩家聊天中的列表可以点击。恢复照片保留主人、UUID、装备、背包与任务，关闭家园模式，按照片放置位置释放女仆。
+背包满时在目标玩家附近掉落照片。原女仆仍存在时拒绝放置，并保留照片；检查会加载持久索引记录的原区块，
+避免因原女仆暂时卸载而复制库存。恢复是管理员灾难恢复工具，不能替代世界级备份。
+
 ## CraftTweaker 祭坛配方
 
 安装 CraftTweaker 3.4.8 后，在整合包的 `scripts/` 目录放入 `.zs` 文件。

@@ -16,6 +16,7 @@ import cpw.mods.fml.common.event.FMLMissingMappingsEvent;
 import cpw.mods.fml.common.event.FMLPostInitializationEvent;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 import cpw.mods.fml.common.event.FMLServerStartingEvent;
+import cpw.mods.fml.common.event.FMLServerStoppedEvent;
 import cpw.mods.fml.common.registry.GameRegistry;
 
 /**
@@ -79,5 +80,10 @@ public class TouhouLittleMaid {
     @Mod.EventHandler
     public void serverStarting(FMLServerStartingEvent event) {
         PROXY.serverStarting(event);
+    }
+
+    @Mod.EventHandler
+    public void serverStopped(FMLServerStoppedEvent event) {
+        com.github.tartaricacid.touhoulittlemaid.world.backups.MaidBackupsManager.awaitPendingWrites();
     }
 }

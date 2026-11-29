@@ -136,6 +136,36 @@ public class MaidWorldData extends WorldSavedData {
         return null;
     }
 
+    /** Loads the last known chunk before a stored maid is released, including when its owner is offline. */
+    public boolean hasLiveMaid(UUID id) {
+        Entry entry = entries.get(id);
+        if (entry == null || entry.tombstone()) {
+            return false;
+        }
+        if (!DimensionManager.isDimensionRegistered(entry.dimension())) {
+            return true;
+        }
+        if (DimensionManager.getWorld(entry.dimension()) == null) {
+            DimensionManager.initDimension(entry.dimension());
+        }
+        WorldServer world = DimensionManager.getWorld(entry.dimension());
+        if (world == null) {
+            // A temporarily unavailable dimension does not prove that the original maid is gone.
+            return true;
+        }
+        world.theChunkProviderServer.loadChunk((int) Math.floor(entry.x()) >> 4, (int) Math.floor(entry.z()) >> 4);
+        for (Object candidate : world.loadedEntityList) {
+            if (candidate instanceof EntityMaid maid && !maid.isDead
+                && maid.getUniqueID()
+                    .equals(id)) {
+                track(maid);
+                return true;
+            }
+        }
+        remove(id);
+        return false;
+    }
+
     @Override
     public void readFromNBT(NBTTagCompound tag) {
         entries.clear();

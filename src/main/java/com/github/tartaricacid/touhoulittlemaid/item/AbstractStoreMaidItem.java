@@ -94,6 +94,8 @@ public abstract class AbstractStoreMaidItem extends Item {
             MinecraftForge.EVENT_BUS.post(new MaidAndItemTransformEvent.ToMaid(maid, source, data));
         }
         maid.readFromNBT(data);
+        // PORT: 1.7.10 readFromNBT restores Dimension even when the photo is opened in another world.
+        maid.dimension = world.provider.dimensionId;
         maid.setPosition(x, y, z);
         maid.motionX = 0;
         maid.motionY = 0;
@@ -108,6 +110,10 @@ public abstract class AbstractStoreMaidItem extends Item {
         if (!maid.isEntityAlive() || !world.checkNoEntityCollision(maid.boundingBox)
             || !world.getCollidingBoundingBoxes(maid, maid.boundingBox)
                 .isEmpty()) {
+            return false;
+        }
+        var index = com.github.tartaricacid.touhoulittlemaid.world.data.MaidWorldData.get(world);
+        if (index != null && index.hasLiveMaid(maid.getUniqueID())) {
             return false;
         }
         for (net.minecraft.world.WorldServer loaded : net.minecraftforge.common.DimensionManager.getWorlds()) {

@@ -10,6 +10,7 @@ import net.minecraft.util.Vec3;
 
 import com.github.tartaricacid.touhoulittlemaid.capability.MaidNumCapability;
 import com.github.tartaricacid.touhoulittlemaid.capability.PowerCapability;
+import com.github.tartaricacid.touhoulittlemaid.command.subcommand.BackupCommand;
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.task.MaidTaskManager;
@@ -26,7 +27,8 @@ public class CommandTLM extends CommandBase {
 
     @Override
     public String getCommandUsage(ICommandSender sender) {
-        return "/tlm spawn | /tlm status | /tlm task <id> | /tlm <maid_num|power> <get|set|add|min> <player> [count]";
+        return "/tlm spawn | /tlm status | /tlm task <id> | /tlm <maid_num|power> <get|set|add|min> <player> [count]"
+            + " | /tlm backup get <player> [maidUUID [file]]";
     }
 
     @Override
@@ -36,6 +38,10 @@ public class CommandTLM extends CommandBase {
 
     @Override
     public void processCommand(ICommandSender sender, String[] args) {
+        if (args.length > 0 && "backup".equals(args[0])) {
+            BackupCommand.execute(sender, args);
+            return;
+        }
         if (args.length > 0 && "power".equals(args[0])) {
             handlePower(sender, args);
             return;

@@ -40,6 +40,17 @@
 原有直接静态注册接口继续可用，回调与直接注册写入同一份注册器。
 钓鱼类型仍通过 `FishingTypeManager.addFishingType` 注册；锁定版本上游的 `ILittleMaid` 没有对应回调。
 
+## 背包扩展边界
+
+本端 `api/backpack/IMaidBackpack.java`（位于 `src/main/java/com/github/tartaricacid/touhoulittlemaid/`）
+目前只提供 ID、物品、容量及穿脱回调。七种内置背包已有各自功能，但第三方背包的等价扩展契约仍待补齐。
+锁定上游 `ref/upstream-1.20/src/main/java/com/github/tartaricacid/touhoulittlemaid/api/backpack/IMaidBackpack.java`
+还提供专用数据、卸下产物、墓碑处理、GUI 及模型 / 纹理钩子。
+
+本端 `entity/passive/MaidBackpackInteraction.java` 与 `gui/MaidBackpackContainer.java` 仍按内置背包 ID
+处理专用数据和功能槽位；注册新背包不会自动获得上述完整能力。后续工作见 `PORTING_TODO.md`
+的“上游差距复核（2026-11-29）”节。
+
 ## 女仆任务数据
 
 扩展在 `registerTaskData` 中注册带命名空间的 `TaskDataKey`。键通过 `writeSaveData` / `readSaveData`
@@ -175,7 +186,8 @@ public final class ExampleExtension implements ILittleMaid {
 
 ## 后续对齐
 
-任务数据、气泡、容器适配、渲染层、动画状态及事件回调已按本端 API 接入，并在精简客户端和专用服完成专项验证。
+已接入的任务数据、气泡、容器适配、渲染层、动画状态及事件回调，在精简客户端和专用服完成了专项验证；
+这些验证不覆盖上文仍待补齐的背包扩展契约。
 扩展容器的实际无线 IO 搬运已通过 `TESTING.md` 第 158 节专用服专项，覆盖非 `IInventory` TileEntity
 的库存包装、侧面权限、绑定许可、打开人数、容器槽引用、取消事件和物品守恒；同次验证包含真实 IronChest 6.1.13。
 完整 GTNH 包与双客户端验收仍按 `PORTING_TODO.md` 跟踪。

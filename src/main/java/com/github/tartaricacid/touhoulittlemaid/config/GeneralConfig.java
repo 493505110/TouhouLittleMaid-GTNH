@@ -88,6 +88,8 @@ public final class GeneralConfig {
     public static int endersEnderEnchantmentId = 242;
     public static int multishotEnchantmentId = 243;
     public static int quickChargeEnchantmentId = 244;
+    public static int maidBackupIntervalSeconds = 180;
+    public static int maidBackupMaxCount = 3;
     public static final Set<Integer> fairySpawnDimensionBlacklist = new HashSet<>();
 
     private static boolean blockFairySpawnsInTwilightForest;
@@ -144,6 +146,15 @@ public final class GeneralConfig {
             0,
             Integer.MAX_VALUE,
             "Maximum cumulative survival maid acquisitions per player; death does not refund the count");
+        maidBackupIntervalSeconds = configuration.getInt(
+            "MaidBackupIntervalSeconds",
+            "backup",
+            180,
+            5,
+            Integer.MAX_VALUE,
+            "Seconds between automatic snapshots of each owned maid");
+        maidBackupMaxCount = configuration
+            .getInt("MaidBackupMaxCount", "backup", 3, 1, 64, "Maximum snapshots retained for each maid");
         maidTamedItem = configuration.getString(
             "maidTamedItem",
             CATEGORY_GENERAL,

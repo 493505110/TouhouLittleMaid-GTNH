@@ -376,6 +376,17 @@ achievement.touhou_little_maid.change_chair_model.desc=修改坐垫的模型
 message.touhou_little_maid.saddle.how_to_eject=使用鞍再次右击即可放下女仆
 commands.touhou_little_maid.power.get.info=%s 当前拥有 %s P 点。
 commands.touhou_little_maid.power.handle.info=已更新 %s 名玩家的 P 点。
+message.touhou_little_maid.maid_backup.usage=用法：/tlm backup get <玩家> [女仆UUID [文件名]]
+message.touhou_little_maid.maid_backup.player.separator====== %s 的女仆备份 =====
+message.touhou_little_maid.maid_backup.player.no_data=没有找到玩家 %s 的女仆备份数据。
+message.touhou_little_maid.maid_backup.player.row=%s. %s %s
+message.touhou_little_maid.maid_backup.maid.separator====== %s 的备份 =====
+message.touhou_little_maid.maid_backup.maid.not_found=没有找到 UUID 为 %s 的女仆备份。
+message.touhou_little_maid.maid_backup.maid.invalid_uuid=女仆 UUID 无效：%s。
+message.touhou_little_maid.maid_backup.maid.no_data=没有找到女仆 %s 的备份文件。
+message.touhou_little_maid.maid_backup.file.not_found=找不到或无法读取女仆备份文件 %s。
+message.touhou_little_maid.maid_backup.file.delivery_failed=无法将恢复照片交给 %s。
+message.touhou_little_maid.maid_backup.file.success=已将备份 %2$s 的恢复照片交给 %1$s。
 tooltips.touhou_little_maid.power_point.desc=P 点可以在战利品箱子里找到，丢出去来吸取 P 点。
 tile.touhou_little_maid.maid_beacon.name=神社庭灯
 tooltips.touhou_little_maid.maid_beacon.desc=存储P点：%s

@@ -2397,3 +2397,47 @@ Galacticraft 月球车和 Steve's Carts 座位保留原生单乘客规则。其�
 `MODEL_APPEARANCE_CHECK_PASS equal=true filterDiffs=0 imageDiffs=0`，写入 `after/result.txt=PASS`，
 完整构建 `BUILD SUCCESSFUL in 2m 2s`。前后各十张截图位于对应目录的 `screenshots/`。
 本轮验证固定姿态下对应资源的渲染一致性，不替代完整 GTNH 包和任意第三方模型包的实机验收。
+
+## 170. P6 自动女仆备份、轮换与恢复
+
+2026-11-29，JDK 25.0.4 / RFB 精简独立服务端。两个独立 JVM 共用一个新建的真实 Anvil 存档，
+使用生产 `EntityMaid`、备份管理器、已注册的 `/tlm` 命令和照片放置入口；测试类只加入专项 source set。
+
+- 写入阶段：四次快照只保留最新三份，按时间倒序读取的经验值和修订号正确；
+  入队后立即修改原实体 ForgeData 与物品 NBT，备份仍保留捕获时内容。离线主人仍可备份。
+- 真实女仆 tick 在 5 秒配置下自动备份；UUID hash 为 `Integer.MIN_VALUE` 的实体也按错峰时间触发。
+  配置使用 long tick 间隔，避免上游 int 乘法溢出和 `Math.abs` 最小整数边界。
+- 不同主人文件隔离，路径穿越、错误主人、错误 UUID、错误实体类型及损坏 gzip 被拒绝。
+  下界快照落在主世界 `data/maid_backups`，从下界查询同样使用主世界目录。
+- 单独损坏第三位主人的索引后继续写四次，仍只保留三份且最新快照可读，原损坏索引字节保持原样。
+  日志中的该组 WARN / ERROR 是故意注入故障的预期结果，索引仍需管理员修复。
+- 第二个 JVM 读取相同索引、轮换文件和实体存档。照片保留主人、UUID、生命值、好感度、经验、日程、
+  任务、模型、声音、背包、双手、护甲和带自定义 NBT 的物品；转换事件可扩展照片数据，备份原文不受影响。
+- 管理员通过真实 CommandManager 完成列表、文件列表和照片交付，可点击行存在；无权限发送者被拒绝。
+  背包满时成功掉落照片，Forge 取消掉落时报告失败，不把失败当作恢复成功；错误主人不能接收。
+- 真实照片放置先拒绝已加载的同 UUID 原女仆，照片数量不变；原实体移除后成功释放并消耗一次。
+  原女仆远处区块实际卸载后，即使 `loadChunkOnProvideRequest=false`，持久索引仍显式加载原区块并拒绝重复恢复；
+  原实体真正移除、索引过期时可恢复。下界快照在主世界实际放置后使用目标维度与坐标，原 UUID、主人及库存保留。
+
+```powershell
+$backupDir = '_work/maid-backup-smoke/fresh-run' # 首次写入须选不存在或全新的目录
+.\gradlew.bat -I scripts/maid-backup-smoke.gradle "-PbackupDir=$backupDir" -PbackupPhase=write spotlessApply build runServer --offline --no-problems-report --no-configuration-cache
+.\gradlew.bat -I scripts/maid-backup-smoke.gradle "-PbackupDir=$backupDir" -PbackupPhase=read spotlessApply build runServer --offline --no-problems-report --no-configuration-cache
+```
+
+`scripts/run-maid-milestone-smoke.ps1 -Suite Server` 已串行包含备份的 write / read 两阶段。
+初次写入验收日志 `_work/maid-backup-write.log` 输出 `MAID_BACKUP_DAMAGED_INDEX_ROTATION_PASS`、
+`MAID_BACKUP_ROTATION_SCOPE_DETACH_PASS`、`MAID_BACKUP_AUTOMATIC_MIN_HASH_PASS` 及
+`MAID_BACKUP_COMPLETE_PASS phase=write`，完整构建 `BUILD SUCCESSFUL in 1m 54s`。
+初次重启验收日志 `_work/maid-backup-read.log` 输出 `MAID_BACKUP_RESTART_PHOTO_COMMAND_PLACE_PASS`、
+`MAID_BACKUP_UNLOADED_DUPLICATE_STALE_INDEX_PASS` 及 `MAID_BACKUP_COMPLETE_PASS phase=read`，
+完整构建 `BUILD SUCCESSFUL in 35s`。目录 `_work/maid-backup-smoke/acceptance-20261129/` 的两个阶段结果均为 `PASS`。
+
+补充上述跨维度放置及关闭隐式加载边界后，使用全新目录 `_work/maid-backup-smoke/final-20261129/` 顺序复跑两阶段，
+两个结果文件均为 `PASS`。最终日志 `_work/maid-backup-final-write.log` / `_work/maid-backup-final-read.log`
+分别为 `BUILD SUCCESSFUL in 42s` / `33s`，包含全部既有标记及 `MAID_BACKUP_CROSS_DIMENSION_PHOTO_PLACE_PASS`。
+最终发布 JAR 检查不含 smoke 类；备份管理器、备份命令和相机的基础字节码均为 Java 8（major 52），
+里程碑 PowerShell 脚本通过语法解析检查，`git diff --check` 通过。
+
+适配范围：1.7.10 NBT 格式用于本端恢复，不直接导入上游 1.20 的存档；备份仅覆盖已加载并 tick 的已归属女仆。
+命令沿用等级 2 且目标玩家须在线。没有重跑完整 GTNH 整包或真实客户端聊天点击，不证明断电、磁盘损坏时的设备级持久性。

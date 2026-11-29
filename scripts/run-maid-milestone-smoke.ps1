@@ -28,6 +28,10 @@ try {
         foreach ($phase in @('write', 'read')) {
             Invoke-SmokeGradle "save-$phase" @('-I', 'scripts/maid-save-smoke.gradle', "-PsaveDir=$saveDirectory", "-PsavePhase=$phase", 'spotlessApply', 'build', 'runServer')
         }
+        $backupDirectory = Join-Path $resultDirectory 'backup'
+        foreach ($phase in @('write', 'read')) {
+            Invoke-SmokeGradle "backup-$phase" @('-I', 'scripts/maid-backup-smoke.gradle', "-PbackupDir=$backupDirectory", "-PbackupPhase=$phase", 'spotlessApply', 'build', 'runServer')
+        }
     }
     if ($Suite -in @('All', 'Client')) {
         # P0/P1/P2/P4/P5: native GL, survival altar, owner interaction, GUI and Gecko dispatch.
