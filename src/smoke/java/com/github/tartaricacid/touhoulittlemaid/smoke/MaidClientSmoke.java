@@ -275,6 +275,7 @@ public final class MaidClientSmoke {
                                     .getItem() == Items.iron_sword,
                                 "equipment reaches client");
                             GeckoKeyframeSmoke.run(clientMaid);
+                            MaidLocatorSmoke.run(clientMaid);
                             screen = new GuiMaid(mc.thePlayer.inventory, clientMaid);
                             break;
                         case 1:

@@ -2261,3 +2261,37 @@ JDK 25.0.5.1 / RFB 独立专用服输出 `MAID_WIRELESS_COMPLETE_PASS cases=39 i
 边界：本轮验证通用扩展契约及真实原版组件上的包装夹具，没有加载新的第三方复合库存模组，
 也没有重跑真实 IronChest、完整 GTNH 包、客户端画面或性能。第三方须按契约提供真实组件身份、
 完整的打开人数和已加载检查；任意未知包装器不会自动被反射展开。其他载具和模型定位尾项继续单独跟踪。
+
+## 166. P5 动画附件定位矩阵
+
+2026-11-29 对照锁定上游 `geckolib3/util/RenderUtils#prepMatrixForLocator` 和本端 `RenderMaid`：
+本端 `renderBone` 已应用动画 position，再绕 pivot 旋转 / 缩放并移回；`renderBoneLayers` 原先又在
+附件 pivot 平移中加入 position，使附件相对骨骼多移动一次。修复只移除第二次 position，保留模型网格、
+已有缩放、手持物变换及定位骨骼名称，没有修改 vendored 引擎或资源文件。
+
+仓库内新增 `MaidLocatorSmoke`，由 `maid-client-smoke.gradle` 的独立 source set 编译，接入默认 Client 套件。
+在原生客户端构造有父子关系、非零 pivot 和旋转 / 非均匀缩放的骨骼，调用实际 `RenderMaid.renderBone`，
+通过临时 Forge `IItemRenderer` 捕获物品绘制时的 GL model-view 矩阵；临时物品和渲染器不注册到生产游戏内容。
+每次检查后恢复矩阵、矩阵模式、GL 属性和临时渲染器，测试使用独立的客户端女仆对象。
+
+- 先只添加夹具运行旧生产代码：`RightHandLocator` 的 X 方向应移动 0.5 格，实际为 1.081676 格，
+  以 `AssertionError` 失败。失败日志 `_work/locator-before.log` 保留，不作为通过记录。
+- 修复后对左右手和头饰分别检查无父变换、父骨骼绕 Z 轴旋转 90 度并在 XY 放大两倍时的三轴位移。
+  局部位移为 `(0.5, -0.25, 0.125)` 格，后一场景预期为 `(0.5, 1, 0.125)` 格，误差小于 0.0001。
+- 每个定位点另检查本骨骼隐藏、零 X 缩放及父骨骼隐藏时不提交附件绘制；所有调用检查矩阵值与栈深恢复。
+  合计输出 `MAID_LOCATOR_MATRIX_PASS cases=15 hands=2 head=true`。
+- 同次祭坛、背包装卸、Gecko 关键帧及旋转复位、四种 GUI 均通过，末尾为 `MAID_CLIENT_COMPLETE_PASS mode=visual`。
+  已检查主界面持剑预览及模型选择页截图，未见模型或界面缺失。
+
+```powershell
+./gradlew.bat -I scripts/maid-client-smoke.gradle spotlessApply build runClient --offline --no-problems-report --no-configuration-cache
+```
+
+JDK 25.0.5.1、lwjgl3ify 3.0.42、Angelica 2.2.43 / DIRECT、Intel UHD Graphics P630 下，
+完整 Gradle 调用 `BUILD SUCCESSFUL in 2m 39s`，包括主代码及专项编译、Spotless 和 Checkstyle。
+外层日志为 `_work/locator-after.log`；运行目录 `_work/maid-client-smoke/visual-1795926709693/` 写入 `PASS`。
+截图位于该目录 `screenshots/2026-11-29_12.34.20.png` 和 `2026-11-29_12.34.22.png`。
+
+覆盖边界：数值验证使用原生 GL 和真实附件调用路径上的构造骨骼，不代表所有模型包的头饰高度已校准，
+也未逐项验证背包 / 横幅等共用入口的附件。锁定上游额外手部列表默认返回空且内置模型未实现，
+本次没有新增额外骨骼命名规则。日志仍有 OpenAL 音频加载告警，本专项不验证音频，也未重跑整包或性能。

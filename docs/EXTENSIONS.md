@@ -79,6 +79,12 @@
 `addHardcodeAnimation` 收到已包含内置优先级状态的 `AnimationManager`，可追加本端
 `AnimationState`，其谓词使用 1.7.10 `EntityMaid` 和 Gecko 4 事件类型。
 
+内置附件定位使用 `RightHandLocator`、`LeftHandLocator`、`Head` 和 `BackpackLocator`。
+渲染到对应骨骼时已包含祖先及本骨骼的动画位移、旋转和缩放，附件只需移到该骨骼 pivot，不能再次叠加 position。
+锁定上游的 `extraLeftHandBones` / `extraRightHandBones` 仅有返回空列表的默认接口，内置模型未提供实现；
+本端不将任意数字后缀解释为额外手部定位点。第三方若需要多手模型，应另行提供专用模型 / 渲染层适配。
+原生客户端的定位矩阵验证见 `TESTING.md` 第 166 节。
+
 `MaidTypeNameEvent` 在未设置自定义名称时参与 `EntityMaid#getCommandSenderName` 的默认名称解析。
 客户端 `RenderMaidEvent` 在原生模型绘制前发布，取消事件会跳过模型、名称标签和气泡绘制，
 监听器可在自身渲染处理中提供替代外观。

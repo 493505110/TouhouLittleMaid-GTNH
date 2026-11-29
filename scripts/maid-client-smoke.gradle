@@ -7,7 +7,7 @@ gradle.beforeProject { p ->
             def runDir = p.file("_work/maid-client-smoke/${mode}-${System.currentTimeMillis()}")
             def smoke = p.sourceSets.create('maidClientRegression')
             smoke.java.srcDir(p.file('src/smoke/java'))
-            smoke.java.include('**/MaidClientSmoke.java', '**/GeckoKeyframeSmoke.java', '**/MaidContentSmoke.java', '**/MaidVisualSmoke.java')
+            smoke.java.include('**/MaidClientSmoke.java', '**/GeckoKeyframeSmoke.java', '**/MaidContentSmoke.java', '**/MaidVisualSmoke.java', '**/MaidLocatorSmoke.java')
             smoke.compileClasspath += p.sourceSets.main.output + p.sourceSets.main.compileClasspath
             p.tasks.named(smoke.compileJavaTaskName, JavaCompile).configure {
                 dependsOn(p.tasks.named('classes'))

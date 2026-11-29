@@ -279,10 +279,9 @@ public class RenderMaid extends RendererLivingEntity {
             .pivot();
         GL11.glPushMatrix();
         try {
-            GL11.glTranslatef(
-                pivot.x * 0.0625F + bone.getPositionX() * 0.0625F,
-                pivot.y * 0.0625F + bone.getPositionY() * 0.0625F,
-                pivot.z * 0.0625F + bone.getPositionZ() * 0.0625F);
+            // PORT: upstream RenderUtils#prepMatrixForLocator applies animation translation once.
+            // renderBone already applied it; only undo the final translation away from the pivot.
+            GL11.glTranslatef(pivot.x * 0.0625F, pivot.y * 0.0625F, pivot.z * 0.0625F);
             renderBoneLayersAt(name, maid, entry);
         } finally {
             GL11.glPopMatrix();
