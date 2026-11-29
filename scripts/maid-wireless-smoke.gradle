@@ -6,10 +6,16 @@ gradle.beforeProject { p ->
             def serverDir = p.file("_work/maid-wireless-smoke/run-${System.currentTimeMillis()}")
             def smoke = p.sourceSets.create('maidWirelessRegression')
             smoke.java.srcDir(p.file('src/smoke/java'))
-            smoke.java.include('**/WirelessIOSmoke.java')
+            smoke.java.include('**/WirelessIOSmoke.java', '**/MaidCompatibilitySmoke.java')
             smoke.compileClasspath += p.sourceSets.main.output + p.sourceSets.main.compileClasspath
             def ironRuntime = p.configurations.create('maidWirelessIronRuntime')
             def ironPath = p.findProperty('ironChestJar')
+            def compatPaths = (p.findProperty('compatJars') ?: '').toString().split(';').findAll { !it.isBlank() }
+            compatPaths.each { path ->
+                def jar = p.file(path)
+                if (!jar.isFile()) throw new GradleException("Compatibility JAR not found: ${jar}")
+                p.dependencies.add(ironRuntime.name, p.modUtils.deobfuscate(p.files(jar)))
+            }
             if (ironPath) {
                 def ironJar = p.file(ironPath.toString())
                 if (!ironJar.isFile()) throw new GradleException("IronChest JAR not found: ${ironJar}")

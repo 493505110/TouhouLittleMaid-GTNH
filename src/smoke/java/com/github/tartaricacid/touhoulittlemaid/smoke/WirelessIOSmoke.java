@@ -188,8 +188,27 @@ public class WirelessIOSmoke {
 
             @Override
             public void addChatMessage(IChatComponent message) {}
+
+            @Override
+            public void setPositionAndUpdate(double x, double y, double z) {
+                // Dedicated-server FakePlayer has no network connection for native dismount relocation.
+                setPosition(x, y, z);
+            }
         };
         player.setPosition(32.5, 80, 32.5);
+        ((net.minecraft.entity.player.EntityPlayerMP) player).playerNetServerHandler = new net.minecraft.network.NetHandlerPlayServer(
+            MinecraftServer.getServer(),
+            new net.minecraft.network.NetworkManager(false),
+            (net.minecraft.entity.player.EntityPlayerMP) player) {
+
+            @Override
+            public void sendPacket(net.minecraft.network.Packet packet) {}
+
+            @Override
+            public void setPlayerLocation(double x, double y, double z, float yaw, float pitch) {
+                player.setLocationAndAngles(x, y, z, yaw, pitch);
+            }
+        };
         maid = new EntityMaid(world);
         maid.setPosition(32.5, 80, 32.5);
         maid.setMaidOwner(player);
@@ -621,6 +640,7 @@ public class WirelessIOSmoke {
                     + Loader.isModLoaded("IronChest")
                     + " java="
                     + System.getProperty("java.version"));
+            MaidCompatibilitySmoke.run(world, player);
             Files.write(Paths.get("result.txt"), "PASS".getBytes(StandardCharsets.UTF_8));
             done = true;
             MinecraftServer.getServer()
@@ -643,6 +663,11 @@ public class WirelessIOSmoke {
         @Override
         public void addChestType(ChestManager manager) {
             manager.add(new WrappedAdapter());
+        }
+
+        @Override
+        public void addMaidVehicle(com.github.tartaricacid.touhoulittlemaid.entity.ai.VehicleManager manager) {
+            manager.add(MaidCompatibilitySmoke.extensionVehicle());
         }
     }
 

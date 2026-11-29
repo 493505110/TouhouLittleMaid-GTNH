@@ -19,8 +19,8 @@ import net.minecraftforge.common.MinecraftForge;
 
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidBrainSetupEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.task.IMaidTask;
-import com.github.tartaricacid.touhoulittlemaid.compat.etfuturum.EtFuturumBoatCompat;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidPanic;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.VehicleManager;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.sensor.MaidPickupEntitiesSensor;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityBroom;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityBroomSeat;
@@ -185,7 +185,7 @@ public final class MaidBrain {
             EntityBroom broom = seat.getBroom();
             return broom == null || !(broom.riddenByEntity instanceof EntityPlayer);
         }
-        if (EtFuturumBoatCompat.hasPlayerPassenger(vehicle)) {
+        if (VehicleManager.INSTANCE.hasPlayerPassenger(vehicle)) {
             return false;
         }
         return !(vehicle.riddenByEntity instanceof EntityPlayer);

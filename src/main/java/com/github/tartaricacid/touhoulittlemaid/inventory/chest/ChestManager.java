@@ -54,6 +54,14 @@ public final class ChestManager {
         return Collections.unmodifiableList(new ArrayList<>(this.chestTypes));
     }
 
+    public synchronized IInventory getInventoryIdentity(IInventory inventory) {
+        for (int index = this.chestTypes.size() - 1; index >= 0; index--) {
+            inventory = this.chestTypes.get(index)
+                .getInventoryIdentity(inventory);
+        }
+        return inventory;
+    }
+
     public synchronized void finishRegistration() {
         this.frozen = true;
     }

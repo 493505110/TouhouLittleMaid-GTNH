@@ -38,6 +38,11 @@ public interface IChestType {
         return Collections.singletonList(inventory);
     }
 
+    /** Resolve a known GUI wrapper to its backing identity; return unknown views unchanged. */
+    default IInventory getInventoryIdentity(IInventory inventory) {
+        return inventory;
+    }
+
     /** Whether the binding player is allowed to use this chest type. */
     default boolean canOpenByPlayer(TileEntity chest, EntityPlayer player) {
         return true;

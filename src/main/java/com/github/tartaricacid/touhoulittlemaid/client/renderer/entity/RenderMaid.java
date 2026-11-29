@@ -13,6 +13,7 @@ import net.minecraft.client.model.ModelBase;
 import net.minecraft.client.renderer.RenderBlocks;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.entity.RendererLivingEntity;
+import net.minecraft.client.renderer.texture.TextureMap;
 import net.minecraft.client.renderer.tileentity.TileEntitySkullRenderer;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.entity.EntityLivingBase;
@@ -64,6 +65,7 @@ public class RenderMaid extends RendererLivingEntity {
 
     private final FloatBuffer legacyMatrix = BufferUtils.createFloatBuffer(16);
     private final List<IMaidRenderLayer> extensionLayers = new ArrayList<>();
+    private final RenderBlocks headBlocks = new RenderBlocks();
 
     public RenderMaid() {
         super(new ModelBase() {}, 0.35F);
@@ -282,13 +284,13 @@ public class RenderMaid extends RendererLivingEntity {
             // PORT: upstream RenderUtils#prepMatrixForLocator applies animation translation once.
             // renderBone already applied it; only undo the final translation away from the pivot.
             GL11.glTranslatef(pivot.x * 0.0625F, pivot.y * 0.0625F, pivot.z * 0.0625F);
-            renderBoneLayersAt(name, maid, entry);
+            renderBoneLayersAt(name, maid, entry, bone.geoBone());
         } finally {
             GL11.glPopMatrix();
         }
     }
 
-    private void renderBoneLayersAt(String name, EntityMaid maid, MaidModelEntry entry) {
+    private void renderBoneLayersAt(String name, EntityMaid maid, MaidModelEntry entry, GeoBone bone) {
         switch (name) {
             case "RightHandLocator":
                 renderHeldItem(maid, maid.getRenderedHandItem(MaidInventory.MAIN_HAND), false);
@@ -300,8 +302,8 @@ public class RenderMaid extends RendererLivingEntity {
                 if (!entry.showCustomHead()) {
                     return;
                 }
-                renderHeadItem(maid);
-                renderBackpackBlockOnHead(maid);
+                renderHeadItem(maid, HeadwearPlacement.of(bone));
+                renderBackpackBlockOnHead(maid, HeadwearPlacement.of(bone));
                 break;
             case "BackpackLocator":
                 if (!entry.showBackpack()) {
@@ -455,7 +457,7 @@ public class RenderMaid extends RendererLivingEntity {
      * items through {@code ItemRenderer}. Ordinary helmets are intentionally
      * not drawn (upstream's Gecko layer does not draw them either).
      */
-    private void renderHeadItem(EntityMaid maid) {
+    private void renderHeadItem(EntityMaid maid, HeadwearPlacement placement) {
         ItemStack stack = maid.getMaidInventory()
             .getStackInSlot(MaidInventory.HEAD);
         if (stack == null || stack.getItem() == null) {
@@ -464,16 +466,16 @@ public class RenderMaid extends RendererLivingEntity {
         GL11.glPushMatrix();
         try {
             if (stack.getItem() == Items.skull) {
-                float scale = 1.0625F;
-                // Gecko head pivots sit at the neck; lift the skull so it
-                // covers the head instead of the chin.
-                GL11.glTranslatef(0.0F, 0.3F, 0.0F);
-                GL11.glScalef(scale, -scale, -scale);
+                float scale = placement.size() * 2 * 1.0625F;
+                // ModelSkeletonHead is half a block tall. The tile renderer flips
+                // its Y axis itself; keep our Y positive and centre it on the head.
+                GL11.glTranslatef(placement.x(), placement.y() - scale * 0.25F, placement.z());
+                GL11.glScalef(scale, scale, -scale);
                 TileEntitySkullRenderer.field_147536_b
                     .func_152674_a(-0.5F, 0.0F, -0.5F, 1, 180.0F, stack.getItemDamage(), skullOwner(stack));
             } else if (stack.getItem() instanceof net.minecraft.item.ItemBlock) {
-                float scale = 0.625F;
-                GL11.glTranslatef(0.0F, -0.25F, 0.0F);
+                float scale = placement.size() * 1.25F;
+                GL11.glTranslatef(placement.x(), placement.y(), placement.z());
                 GL11.glRotatef(90.0F, 0.0F, 1.0F, 0.0F);
                 GL11.glScalef(scale, -scale, -scale);
                 Minecraft.getMinecraft().entityRenderer.itemRenderer.renderItem(maid, stack, 0);
@@ -501,7 +503,7 @@ public class RenderMaid extends RendererLivingEntity {
     }
 
     // PORT: upstream GeckoLayerMaidBipedHead draws a block from the backpack display slot above the head.
-    private void renderBackpackBlockOnHead(EntityMaid maid) {
+    private void renderBackpackBlockOnHead(EntityMaid maid, HeadwearPlacement placement) {
         ItemStack stack = maid.getBackpackShowItem();
         if (stack == null || !(stack.getItem() instanceof ItemBlock) || GeckoLayerMaidBanner.isBanner(stack)) {
             return;
@@ -510,9 +512,18 @@ public class RenderMaid extends RendererLivingEntity {
         try {
             // Upstream translates a corner-based block mesh by 0.625 after scaling.
             // The 1.7.10 equipped item renderer uses a centred mesh for 3D blocks.
-            GL11.glTranslatef(0.0F, 0.9F, 0.0F);
+            GL11.glTranslatef(placement.x(), placement.top() + 0.4F, placement.z());
             GL11.glScalef(0.8F, 0.8F, 0.8F);
-            Minecraft.getMinecraft().entityRenderer.itemRenderer.renderItem(maid, stack, 0);
+            Block block = Block.getBlockFromItem(stack.getItem());
+            if (block.getRenderType() == 1
+                && MinecraftForgeClient.getItemRenderer(stack, IItemRenderer.ItemRenderType.EQUIPPED) == null) {
+                // PORT: upstream renders the plant block, not its rotated handheld icon.
+                // Crossed-square inventory geometry is centred on (-0.5, -0.5, -0.5), like solid blocks.
+                bindTexture(TextureMap.locationBlocksTexture);
+                this.headBlocks.renderBlockAsItem(block, stack.getItemDamage(), 1);
+            } else {
+                Minecraft.getMinecraft().entityRenderer.itemRenderer.renderItem(maid, stack, 0);
+            }
         } finally {
             GL11.glPopMatrix();
         }

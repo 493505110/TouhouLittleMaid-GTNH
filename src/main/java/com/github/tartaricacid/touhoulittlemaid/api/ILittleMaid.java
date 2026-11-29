@@ -5,6 +5,7 @@ import com.github.tartaricacid.touhoulittlemaid.block.multiblock.MultiBlockManag
 import com.github.tartaricacid.touhoulittlemaid.client.animation.gecko.AnimationManager;
 import com.github.tartaricacid.touhoulittlemaid.client.overlay.MaidTipsOverlay;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.RenderMaid;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.VehicleManager;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.ExtraMaidBrainManager;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.edible.MaidEdibleBlockManager;
 import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackManager;
@@ -39,6 +40,9 @@ public interface ILittleMaid {
 
     /** Add an inventory adapter used by wireless IO. */
     default void addChestType(ChestManager manager) {}
+
+    /** Register a native multi-seat vehicle adapter. */
+    default void addMaidVehicle(VehicleManager manager) {}
 
     default void addMaidMeal(MaidMealManager manager) {}
 

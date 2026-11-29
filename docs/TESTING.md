@@ -2295,3 +2295,77 @@ JDK 25.0.5.1、lwjgl3ify 3.0.42、Angelica 2.2.43 / DIRECT、Intel UHD Graphics 
 覆盖边界：数值验证使用原生 GL 和真实附件调用路径上的构造骨骼，不代表所有模型包的头饰高度已校准，
 也未逐项验证背包 / 横幅等共用入口的附件。锁定上游额外手部列表默认返回空且内置模型未实现，
 本次没有新增额外骨骼命名规则。日志仍有 OpenAL 音频加载告警，本专项不验证音频，也未重跑整包或性能。
+
+## 167. P5 逐模型头饰及背部附件收尾
+
+2026-11-29，JDK 25.0.4、lwjgl3ify 3.0.42、Angelica 2.2.43 / DIRECT 原生开发客户端。
+复用第 166 节的真实 GL 矩阵入口，并加载本地 Et Futurum 2.6.65-GTNH 实际 JAR。
+
+- `HeadwearPlacement` 从每个 Head 骨骼的主要实体网格取得中心、尺寸和顶面。
+  原版头颅渲染器已经自行翻转 Y，移除调用方重复翻转，按原生半格模型尺寸居中。
+  帽子和头发子骨骼不参与测量；没有实体头部网格时保留标准半格回退。
+- 逐个检查 259 个已注册模型 ID，包含内置模型和纹理变体；257 个允许头饰的模型实际调用原生头颅渲染器，
+  尺寸、坐标有效且无 GL 错误。其余模型保留清单中的隐藏规则。
+- 保留左右手 / 头饰的 15 组父子变换、隐藏、零缩放和矩阵恢复回归，新增背部物品三轴单次位移及显示开关 / 隐身。
+  七种背包实际绘制后检查矩阵栈、矩阵值和 GL 状态；真实 Et Futurum 横幅使用黑白两种底色和底条图案，
+  核对不同合成纹理、矩阵恢复及无 GL 错误。
+- 图集首次复核发现头顶花朵使用手持图标路径而悬空，改用原版交叉面方块几何。
+  又发现旧模型的 `backpackPositioningBone` 未接入：补齐别名，并为没有显式点的旧人形模型增加 Body 子定位点，
+  位于模型颈部下方 3 像素。已有定位点优先，模型 ID、存档和上游资源保持原样。
+- `MaidAttachmentGallery` 在原生 FBO 绘制所有模型的头颅 / 头顶植物前视图和小背包 / 铁剑后视图，
+  输出带 ID 的 17 页 PNG；大型头部按高度缩小预览。逐页复核定位，模型自己的帽子、翅膀和其他装饰仍可遮住附件。
+
+```powershell
+$etFuturumJar = '_work/prism/instances/GT New Horizons 2.9.0/.minecraft/mods/etfuturum-2.6.65-GTNH.jar'
+.\gradlew.bat -I scripts/maid-client-smoke.gradle "-PcompatJars=$etFuturumJar" spotlessApply build runClient --offline --no-problems-report --no-configuration-cache
+```
+
+最终日志 `_work/attachments-acceptance.log`，运行目录 `_work/maid-client-smoke/visual-1795929912542/` 写入 `PASS`。
+图像为 `screenshots/attachments-0.png` 至 `attachments-16.png`。
+输出 `MAID_MODEL_HEAD_FIT_PASS models=259 heads=257`、`MAID_BACK_ATTACHMENT_PASS backpacks=7`、
+`MAID_REAL_BANNER_PASS colours=2 pattern=true` 和 `MAID_ATTACHMENT_GALLERY_PASS models=259 pages=17`。
+祭坛、背包装卸、Gecko 关键帧和四个 GUI 同次通过，末尾 `MAID_CLIENT_COMPLETE_PASS`，完整构建 `BUILD SUCCESSFUL in 1m 19s`。
+客户端测试源改用 Java 17 编译，以便在 Java 25 下访问生产代码的 record；测试源不进入发布 JAR。
+
+范围：这是当前内置包及已注册变体的定位验收，未逐一安装网上的其他资源包，未修改 vendored 引擎，
+未进行音频人工听测或重新测量第 162 节的完整包性能。
+
+## 168. P6 真实第三方库存与载具扩展
+
+2026-11-29，JDK 25.0.4 / RFB 隔离专用服，使用本地实际 JAR：IronChest 6.1.13、
+Storage Drawers 2.2.31-GTNH、EnderStorage 1.8.9 和 Et Futurum 2.6.65-GTNH。
+仅专项 init 脚本通过 `modUtils.deobfuscate` 加入运行依赖，生产依赖表不增加这些模组。
+
+- 原有无线 IO 46 组检查通过，包含原版箱子、复合包装器、IronChest、NBT、取消、权限与打开保护。
+- Storage Drawers 13 组：真实控制器、从属控制器和直接抽屉双向搬运；使用原生 ContainerDrawers 及其库存包装器，
+  打开任一抽屉时三种绑定都暂停，关闭后恢复；无效缓存组件暂停，物品数量守恒。
+  通过目标 JAR 的 `storage` / `StorageRecord.storage` 和 `controllerCoord` 核对底层集合及已加载坐标。
+  首次实现的普通字段反射触发 InventoryStorage 的客户端 RenderItem 类型解析，在专用服失败；
+  改为 `privateLookupIn(...).findGetter(...)` 只解析指定身份字段后通过，没有给服务端添加客户端类。
+- EnderStorage 6 组：同频两箱解析到同一真实库存，双向搬运；从另一箱创建原生 ContainerEnderItemStorage
+  时暂停，关闭后恢复；末影袋使用的共享库存打开计数同样生效，异频原生容器不阻止传输。
+  注意 TileEnderChest.openInventory/closeInventory 原生为空方法，真正的打开计数由共享库存及原生容器维护。
+- 真实 Et Futurum 船舶 6 组：原生服务端 tick 创建副座，主人主座后女仆通过跟随 AI 登副座，
+  满座拒绝第三名且保留主人，主人下船后女仆离座，单座箱船不被当作双人船。
+- `@LittleMaidExtension` 注册的载具适配夹具 7 组：主体 / 座位共同身份、玩家乘客查询、原生登乘、满座拒绝、
+  骑乘开关、未知单座船排除和死亡主体拒绝。该夹具验证接口，不冒充新的第三方模组实机支持。
+  FakePlayer 提供丢弃网络包的本地测试连接，并加入世界玩家列表，保留原生上下船和主人查找逻辑。
+
+```powershell
+$compatMods = '_work/prism/instances/GT New Horizons 2.9.0/.minecraft/mods'
+$compatJars = "$compatMods/StorageDrawers-2.2.31-GTNH.jar;$compatMods/etfuturum-2.6.65-GTNH.jar;$compatMods/EnderStorage-1.8.9.jar"
+.\gradlew.bat -I scripts/maid-wireless-smoke.gradle "-PcompatJars=$compatJars" "-PironChestJar=$compatMods/IronChest-6.1.13.jar" spotlessApply build runServer --offline --no-problems-report --no-configuration-cache
+# 不带这些可选模组，单独验证缺省环境。
+.\gradlew.bat -I scripts/maid-wireless-smoke.gradle build runServer --offline --no-problems-report --no-configuration-cache
+```
+
+真实模组最终日志 `_work/compat-real-final.log`，目录 `_work/maid-wireless-smoke/run-1795929786147/` 写入 `PASS`，
+输出 `MAID_STORAGE_DRAWERS_PASS cases=13`、`MAID_ENDER_STORAGE_PASS cases=6`、
+`MAID_REAL_VEHICLE_PASS cases=6` 和 `MAID_VEHICLE_EXTENSION_PASS cases=7`，`BUILD SUCCESSFUL in 1m 13s`。
+缺省环境日志 `_work/compat-absent-final.log`，目录 `_work/maid-wireless-smoke/run-1795929965446/` 写入 `PASS`，
+原有无线 IO 39 组及载具扩展 7 组通过，正常停服，`BUILD SUCCESSFUL in 57s`。
+最终发布 JAR 已检查不含 smoke 测试类；新增头饰定位、两种库存适配和载具注册器的基础 class 文件均为 Java 8 字节码。
+
+GTNH 候选载具核对：Et Futurum 双人船有原生 passenger / seat API；其箱船、Adventure Backpack 充气船、
+Galacticraft 月球车和 Steve's Carts 座位保留原生单乘客规则。其他多座载具通过 IMaidVehicle 显式接入，
+不对未知类猜测字段，也不改变单座工具的容量。本轮未替代完整包、跨维度或双客户端载具同步专项。

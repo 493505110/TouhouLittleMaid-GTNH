@@ -65,7 +65,9 @@ public final class MaidAssetLoader {
         "legLeft",
         "LeftLeg",
         "legRight",
-        "RightLeg");
+        "RightLeg",
+        "backpackPositioningBone",
+        "BackpackLocator");
 
     private MaidAssetLoader() {}
 
@@ -165,6 +167,31 @@ public final class MaidAssetLoader {
         for (Bone bone : bones.values()) {
             bone.setName(aliases.getOrDefault(bone.getName(), bone.getName()));
             bone.setParent(aliases.getOrDefault(bone.getParent(), bone.getParent()));
+        }
+        // PORT: upstream LayerMaidBackpack uses backpackPositioningBone or a default
+        // torso placement even when the legacy model has no explicit locator.
+        // Represent that default as a real child bone, so sitting and torso motion
+        // move the backpack, back item and banner together instead of drawing at the feet.
+        if (bones.values()
+            .stream()
+            .noneMatch(bone -> "BackpackLocator".equals(bone.getName()))) {
+            Bone head = bones.values()
+                .stream()
+                .filter(bone -> "Head".equals(bone.getName()))
+                .findFirst()
+                .orElse(null);
+            Bone body = bones.values()
+                .stream()
+                .filter(bone -> "Body".equals(bone.getName()))
+                .findFirst()
+                .orElse(null);
+            if (head != null && body != null) {
+                Bone locator = new Bone();
+                locator.setName("BackpackLocator");
+                locator.setParent("Body");
+                locator.setPivot(new double[] { head.getPivot()[0], head.getPivot()[1] - 3, 0 });
+                bones.put("BackpackLocator", locator);
+            }
         }
         geometry.setBones(
             bones.values()

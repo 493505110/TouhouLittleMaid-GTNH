@@ -23,8 +23,8 @@ import net.minecraftforge.client.event.RenderGameOverlayEvent;
 import org.lwjgl.opengl.GL11;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
-import com.github.tartaricacid.touhoulittlemaid.compat.etfuturum.EtFuturumBoatCompat;
 import com.github.tartaricacid.touhoulittlemaid.config.MaidTipConfig;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.VehicleManager;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityBroomSeat;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemOwnerConversionTool;
@@ -161,8 +161,8 @@ public final class MaidTipsOverlay {
         if (maidVehicle == vehicle || maidVehicle instanceof EntityBroomSeat seat && seat.getBroom() == vehicle) {
             return true;
         }
-        Entity boat = EtFuturumBoatCompat.getBoat(vehicle);
-        return boat != null && boat == EtFuturumBoatCompat.getBoat(maidVehicle);
+        Entity boat = VehicleManager.INSTANCE.getVehicle(vehicle);
+        return boat != null && boat == VehicleManager.INSTANCE.getVehicle(maidVehicle);
     }
 
     public interface TipCondition {

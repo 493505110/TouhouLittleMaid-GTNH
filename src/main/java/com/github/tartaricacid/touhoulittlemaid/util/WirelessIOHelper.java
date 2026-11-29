@@ -221,6 +221,8 @@ public final class WirelessIOHelper {
     }
 
     private static boolean sharesInventory(IInventory first, IInventory second) {
+        first = ChestManager.INSTANCE.getInventoryIdentity(first);
+        second = ChestManager.INSTANCE.getInventoryIdentity(second);
         return first == second || (first instanceof InventoryLargeChest large && large.isPartOfLargeChest(second))
             || (second instanceof InventoryLargeChest large && large.isPartOfLargeChest(first));
     }

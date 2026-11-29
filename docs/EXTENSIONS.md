@@ -26,6 +26,7 @@
 | `bindMaidBauble` | `api.bauble.BaubleManager.bind(Item, IMaidBauble)` |
 | `addMultiBlock` | `manager.add(IMultiBlock)` |
 | `addChestType` | `ChestManager.add(IChestType)` |
+| `addMaidVehicle` | `VehicleManager.add(IMaidVehicle)`（本端扩展） |
 | `addMaidMeal` | `manager.addMaidMeal(MaidMealType, IMaidMeal)` |
 | `registerTaskData` | `TaskDataRegister.register(TaskDataKey)` |
 | `registerChatBubble` | `ChatBubbleRegister.register(IMaidChatBubble)` |
@@ -66,7 +67,25 @@
 本次传输将暂停。组件清单仅用于保护判定，实际搬运仍通过 `getInventory` 的原视图，
 因此过滤器、槽位映射和 `ISidedInventory` 权限仍由该视图约束。不能通过新建库存副本代替实际对象身份。
 第三方自定义 GUI 若也使用独立包装器，需要一并提供其身份，或通过 `getOpenCount` 汇总所有组件的打开人数。
-专项验证和当前覆盖边界见 `TESTING.md` 第 165 节。
+可覆盖 `getInventoryIdentity(IInventory)`，将已知 GUI 包装器还原为同一底层库存，未知视图原样返回。
+此方法只用于共享身份判断，不替换搬运视图，也不能返回库存副本。
+内置可选适配包含 IronChest 6.1.13、Storage Drawers 2.2.31 控制器网络和 EnderStorage 1.8.9 同频库存。
+专项验证和当前覆盖边界见 `TESTING.md` 第 165、168 节。
+
+## 多座载具
+
+`IMaidVehicle` 是本端针对 1.7.10 单乘客实体关系增加的接口。扩展在 `addMaidVehicle` 中注册适配器，
+共同 postInit 结束后关闭注册；后注册的适配器优先。共同代码须在客户端和服务端都能加载。
+`getVehicle` 对载具本身及其座位返回同一个存活的主体实体，对其他实体返回 null。
+`canAddMaid` 读取原生空座状态，`addMaid` 使用模组实际登乘方法并报告成功与否，
+不能抢占已有乘客、直接改写其他乘客字段或为单座实体虚构第二个座位。
+`hasPlayerPassenger` 读取整个载具的玩家乘客，供骑乘 Brain 活动使用。
+
+跟随、满座拒绝、主人下船、骑乘 Brain 和客户端共享载具提示共用该注册器。
+登乘仅在服务端执行，检查世界、存活、骑乘开关、冷却和已有骑乘状态，并核对最终座位身份。
+内置对接 Et Futurum 2.6.65 双人船；其箱船原生只有单座，不能共乘。本端扫帚仍由专用副座处理。
+Galacticraft 月球车、Adventure Backpack 充气船和 Steve's Carts 座位等候选保留其原生单乘客规则。
+这不是对任意模组名称的自动兼容；新多座模组应提供自己的适配器。真实模组及扩展夹具见第 168 节。
 
 ## 气泡、渲染层与动画
 
@@ -84,6 +103,11 @@
 锁定上游的 `extraLeftHandBones` / `extraRightHandBones` 仅有返回空列表的默认接口，内置模型未提供实现；
 本端不将任意数字后缀解释为额外手部定位点。第三方若需要多手模型，应另行提供专用模型 / 渲染层适配。
 原生客户端的定位矩阵验证见 `TESTING.md` 第 166 节。
+
+头饰由 `HeadwearPlacement` 按 Head 上体积最大的实体方块测量，排除子骨骼上的头发、耳朵和帽子。
+头部没有实体网格时使用标准半格回退。头颅和头顶方块随骨骼变换，缓存按 GeoBone 身份保存，重新加载几何后重新测量。
+旧 Bedrock 的 `backpackPositioningBone` 作为显式背部定位点；没有显式点的旧人形模型使用随 Body 动作的默认点。
+第三方可通过现有 Head 几何及显式背部定位骨骼定义自己的位置，不修改上游资源格式。画面验证见第 167 节。
 
 `MaidTypeNameEvent` 在未设置自定义名称时参与 `EntityMaid#getCommandSenderName` 的默认名称解析。
 客户端 `RenderMaidEvent` 在原生模型绘制前发布，取消事件会跳过模型、名称标签和气泡绘制，

@@ -4,7 +4,6 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.ai.EntityAIBase;
 
-import com.github.tartaricacid.touhoulittlemaid.compat.etfuturum.EtFuturumBoatCompat;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 
 // PORT: upstream MaidFollowOwnerVehicleTask — adapt Et Futurum's extra boat seat without linking its API.
@@ -39,8 +38,8 @@ public final class EntityAIMaidFollowOwnerVehicle extends EntityAIBase {
             return false;
         }
 
-        Entity ownerVehicle = EtFuturumBoatCompat.getBoat(owner.ridingEntity);
-        Entity maidVehicle = EtFuturumBoatCompat.getBoat(this.maid.ridingEntity);
+        Entity ownerVehicle = VehicleManager.INSTANCE.getVehicle(owner.ridingEntity);
+        Entity maidVehicle = VehicleManager.INSTANCE.getVehicle(this.maid.ridingEntity);
         if (ownerVehicle != null) {
             this.ownerVehicleSeenTick = this.maid.ticksExisted;
         }
@@ -61,7 +60,8 @@ public final class EntityAIMaidFollowOwnerVehicle extends EntityAIBase {
             return false;
         }
 
-        if (ownerVehicle == null || this.maid.ridingEntity != null || !EtFuturumBoatCompat.canAddMaid(ownerVehicle)) {
+        if (ownerVehicle == null || this.maid.ridingEntity != null
+            || !VehicleManager.INSTANCE.canAddMaid(ownerVehicle)) {
             return false;
         }
         this.vehicle = ownerVehicle;
@@ -73,7 +73,7 @@ public final class EntityAIMaidFollowOwnerVehicle extends EntityAIBase {
     @Override
     public void startExecuting() {
         if (this.action == Action.BOARD) {
-            EtFuturumBoatCompat.addMaid(this.vehicle, this.maid);
+            VehicleManager.INSTANCE.addMaid(this.vehicle, this.maid);
         } else if (this.action == Action.DISMOUNT) {
             this.maid.mountEntity(null);
         } else if (this.action == Action.APPROACH) {
@@ -87,8 +87,8 @@ public final class EntityAIMaidFollowOwnerVehicle extends EntityAIBase {
         if (this.action != Action.APPROACH || !canUse(owner)) {
             return false;
         }
-        Entity ownerVehicle = EtFuturumBoatCompat.getBoat(owner.ridingEntity);
-        return ownerVehicle == this.vehicle && EtFuturumBoatCompat.canAddMaid(ownerVehicle)
+        Entity ownerVehicle = VehicleManager.INSTANCE.getVehicle(owner.ridingEntity);
+        return ownerVehicle == this.vehicle && VehicleManager.INSTANCE.canAddMaid(ownerVehicle)
             && this.maid.ridingEntity == null
             && this.maid.getDistanceSqToEntity(ownerVehicle) > STOP_DISTANCE_SQUARED;
     }
