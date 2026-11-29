@@ -2227,3 +2227,37 @@ GTNHLib 0.11.54 和 GTNHExtLib 1.0.5），加独立测试 JAR 为 244 个，Forg
 第 163 节的 `_work/visual-alignment/client-alignment-hires.log` 与 `server-regression.log` 仍存在，
 已核对视觉专项、种子 2 串行 Brain、四种死亡库存 PASS 及两次 BUILD SUCCESSFUL。
 需要恢复第 160–162 节原始证据时，使用仓库内统一入口重新运行并记录新的目录，勿生成或补写旧 PASS 文件。
+
+## 165. P6 无线 IO 复合库存身份与保护
+
+2026-11-29 在仓库内 `WirelessIOSmoke` 增加不暴露底层类型的库存包装器，底层连接两个真实原版箱子，
+通过 `@LittleMaidExtension` / `IChestType` 提供传输视图和底层库存清单。
+先只增加夹具运行旧生产代码，基本搬运通过，但底层箱子打开时仍触发搬运，
+以 `AssertionError: component viewer must pause before event` 失败；日志为 `_work/wireless-composite-before.log`。
+该失败明确复现保护缺失，不作为通过记录。
+
+修复后 `getInventoryParts` 默认返回原库存；包装器可提供真实底层身份，传输前检查组件打开人数、
+正在打开的 GUI 槽位及原版双箱共享关系，并拒绝包含女仆自身库存的传输。组件清单为空或含空成员时暂停，
+恢复有效清单后继续；实际搬运仍使用原传输视图。所用原版库存、双箱和槽位 API 已核对
+`build/rfg/minecraft-src/java/net/minecraft/inventory/` 的 1.7.10 源码。
+
+沿用第 158 节的 24 组无 IronChest 回归，新增 15 组复合库存检查：
+
+- 双向搬运守恒、部分合并、满箱、NBT 区分、取消事件以及包装器自身打开人数和 GUI 暂停。
+- 真实底层箱子的打开人数使导入 / 导出均在事件发布前暂停，关闭后恢复。
+- GUI 分别引用两个组件，或引用包含其中一个组件的另一份原版双箱视图，均暂停双向搬运；关闭后恢复。
+- 无关 GUI 不阻止传输；空组件列表及含空成员的列表暂停，恢复完整列表后继续。
+- 包装器包含女仆自身库存时，导入 / 导出均不发布事件、不修改物品数量或位置。
+
+```powershell
+./gradlew.bat -I scripts/maid-wireless-smoke.gradle spotlessApply build runServer --offline --no-problems-report --no-configuration-cache
+```
+
+JDK 25.0.5.1 / RFB 独立专用服输出 `MAID_WIRELESS_COMPLETE_PASS cases=39 ironChest=false java=25.0.5.1`，
+正常停服并写入 `PASS`；完整 Gradle 调用为 `BUILD SUCCESSFUL in 1m 38s`，包括 Spotless、主代码与专项 Checkstyle。
+外层日志为 `_work/wireless-composite-after.log`，运行目录为 `_work/maid-wireless-smoke/run-1795925778362/`。
+测试夹具只由专项 init 脚本编译，不进入生产 source set；已检查本次发布 JAR 与 dev JAR，均无 smoke 测试类。
+
+边界：本轮验证通用扩展契约及真实原版组件上的包装夹具，没有加载新的第三方复合库存模组，
+也没有重跑真实 IronChest、完整 GTNH 包、客户端画面或性能。第三方须按契约提供真实组件身份、
+完整的打开人数和已加载检查；任意未知包装器不会自动被反射展开。其他载具和模型定位尾项继续单独跟踪。

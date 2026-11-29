@@ -1,5 +1,8 @@
 package com.github.tartaricacid.touhoulittlemaid.api.bauble;
 
+import java.util.Collections;
+import java.util.List;
+
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.tileentity.TileEntity;
@@ -17,6 +20,22 @@ public interface IChestType {
      */
     default IInventory getInventory(World world, int x, int y, int z, TileEntity chest) {
         return chest instanceof IInventory inventory ? inventory : null;
+    }
+
+    /**
+     * Inventory identities backing the resolved transfer view. Composite adapters
+     * must return all independently opened backing inventories, flattening nested
+     * wrappers and using the same objects as their GUI slots. This is checked on
+     * every transfer to pause for viewers and reject aliases of the maid's own
+     * inventory; transfers still use the original view and its sided rules.
+     *
+     * <p>
+     * Resolve only loaded inventories. A null or empty list, or a null member,
+     * disables this transfer when the complete backing set is unavailable.
+     * </p>
+     */
+    default List<IInventory> getInventoryParts(TileEntity chest, IInventory inventory) {
+        return Collections.singletonList(inventory);
     }
 
     /** Whether the binding player is allowed to use this chest type. */

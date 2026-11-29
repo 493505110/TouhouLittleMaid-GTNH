@@ -1,6 +1,7 @@
 package com.github.tartaricacid.touhoulittlemaid.util;
 
 import java.util.Arrays;
+import java.util.List;
 
 import net.minecraft.block.BlockChest;
 import net.minecraft.entity.player.EntityPlayer;
@@ -86,8 +87,18 @@ public final class WirelessIOHelper {
                 return;
             }
         }
-        if (chest == maid.getMaidInventory()) {
+        if (sharesInventory(chest, maid.getMaidInventory())) {
             return;
+        }
+        List<IInventory> parts = chestType.getInventoryParts(tile, chest);
+        if (parts == null || parts.isEmpty()) {
+            return;
+        }
+        for (IInventory part : parts) {
+            if (part == null || sharesInventory(part, maid.getMaidInventory())
+                || (part != chest && isOpen(maid, part))) {
+                return;
+            }
         }
         if (isOpen(maid, chest) || isOpen(maid, maid.getMaidInventory())) {
             return;
@@ -182,6 +193,12 @@ public final class WirelessIOHelper {
     }
 
     private static boolean isOpen(EntityMaid maid, IInventory inventory) {
+        if (inventory instanceof TileEntity tile) {
+            var type = ChestManager.INSTANCE.find(tile);
+            if (type != null && type.getOpenCount(tile) > 0) {
+                return true;
+            }
+        }
         if (inventory instanceof TileEntityChest chest) {
             chest.checkForAdjacentChests();
             for (TileEntityChest half : new TileEntityChest[] { chest, chest.adjacentChestXNeg, chest.adjacentChestXPos,
@@ -195,14 +212,17 @@ public final class WirelessIOHelper {
             net.minecraft.entity.player.EntityPlayer player = (net.minecraft.entity.player.EntityPlayer) entry;
             for (Object value : player.openContainer.inventorySlots) {
                 IInventory viewed = ((net.minecraft.inventory.Slot) value).inventory;
-                if (viewed == inventory
-                    || (viewed instanceof InventoryLargeChest large && large.isPartOfLargeChest(inventory))
-                    || (inventory instanceof InventoryLargeChest large && large.isPartOfLargeChest(viewed))) {
+                if (sharesInventory(viewed, inventory)) {
                     return true;
                 }
             }
         }
         return false;
+    }
+
+    private static boolean sharesInventory(IInventory first, IInventory second) {
+        return first == second || (first instanceof InventoryLargeChest large && large.isPartOfLargeChest(second))
+            || (second instanceof InventoryLargeChest large && large.isPartOfLargeChest(first));
     }
 
     private static boolean accessible(IInventory inventory, int slot, int side) {

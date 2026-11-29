@@ -3,6 +3,9 @@ package com.github.tartaricacid.touhoulittlemaid.smoke;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockContainer;
@@ -451,6 +454,111 @@ public class WirelessIOSmoke {
         world.setBlockToAir(35, 80, 32);
     }
 
+    private void exerciseComposite() {
+        world.setBlock(36, 80, 35, Blocks.chest);
+        world.setBlock(38, 80, 35, Blocks.chest);
+        TileEntityChest first = (TileEntityChest) world.getTileEntity(36, 80, 35);
+        TileEntityChest second = (TileEntityChest) world.getTileEntity(38, 80, 35);
+        IInventory combined = new CompositeInventory(new InventoryLargeChest("compound", first, second));
+        wrapped.alias = combined;
+        wrapped.parts = Arrays.<IInventory>asList(first, second);
+        try {
+            exerciseInventory("composite", wrapped, combined);
+            for (boolean exporting : new boolean[] { true, false }) {
+                prepare(wrapped, combined, exporting);
+                (exporting ? maid.getMaidInventory() : second)
+                    .setInventorySlotContents(exporting ? STORAGE : 0, new ItemStack(Items.apple, 15));
+                second.openInventory();
+                try {
+                    pulse(combined);
+                    require(events == 0, "component viewer must pause before event");
+                    require(
+                        count(exporting ? combined : maid.getMaidInventory()) == 0,
+                        "component viewer pauses both directions");
+                } finally {
+                    second.closeInventory();
+                }
+                pulse(combined);
+                require(count(exporting ? combined : maid.getMaidInventory()) == 15, "component close resumes");
+                pass("composite component viewer " + (exporting ? "export" : "import"));
+
+                for (IInventory part : new IInventory[] { first, second,
+                    new InventoryLargeChest("overlap", first, new InventoryBasic("other", false, 9)) }) {
+                    prepare(wrapped, combined, exporting);
+                    (exporting ? maid.getMaidInventory() : second)
+                        .setInventorySlotContents(exporting ? STORAGE : 0, new ItemStack(Items.apple, 12));
+                    Container before = player.openContainer;
+                    player.openContainer = new ViewingContainer(part);
+                    world.playerEntities.add(player);
+                    try {
+                        pulse(combined);
+                        require(events == 0, "component GUI pauses before event");
+                        require(count(exporting ? combined : maid.getMaidInventory()) == 0, "component GUI pauses");
+                    } finally {
+                        world.playerEntities.remove(player);
+                        player.openContainer = before;
+                    }
+                    pulse(combined);
+                    require(count(exporting ? combined : maid.getMaidInventory()) == 12, "component GUI close resumes");
+                }
+                pass("composite component and overlapping GUI " + (exporting ? "export" : "import"));
+            }
+
+            prepare(wrapped, combined, true);
+            maid.getMaidInventory()
+                .setInventorySlotContents(STORAGE, new ItemStack(Items.apple, 9));
+            Container before = player.openContainer;
+            player.openContainer = new ViewingContainer(new InventoryBasic("unrelated", false, 9));
+            world.playerEntities.add(player);
+            try {
+                pulse(combined);
+                require(count(combined) == 9 && events == 1, "unrelated GUI permits transfer");
+            } finally {
+                world.playerEntities.remove(player);
+                player.openContainer = before;
+            }
+            pass("composite unrelated GUI remains usable");
+
+            prepare(wrapped, combined, true);
+            maid.getMaidInventory()
+                .setInventorySlotContents(STORAGE, new ItemStack(Items.apple, 10));
+            wrapped.parts = Collections.emptyList();
+            pulse(combined);
+            require(count(combined) == 0 && events == 0, "unavailable component set pauses");
+            wrapped.parts = Arrays.<IInventory>asList(first, null);
+            pulse(combined);
+            require(count(combined) == 0 && events == 0, "unloaded component pauses");
+            wrapped.parts = Arrays.<IInventory>asList(first, second);
+            pulse(combined);
+            require(count(combined) == 10 && events == 1, "recovered component set resumes");
+            pass("composite unavailable components pause and recover");
+
+            for (boolean exporting : new boolean[] { true, false }) {
+                prepare(wrapped, combined, exporting);
+                maid.getMaidInventory()
+                    .setInventorySlotContents(STORAGE, new ItemStack(Items.apple, 14));
+                wrapped.alias = new CompositeInventory(
+                    new InventoryLargeChest("self", maid.getMaidInventory(), second));
+                wrapped.parts = Arrays.<IInventory>asList(maid.getMaidInventory(), second);
+                WirelessIOHelper.tick(maid);
+                require(
+                    events == 0 && count(second) == 0
+                        && maid.getMaidInventory()
+                            .getStackInSlot(STORAGE).stackSize == 14
+                        && count(maid.getMaidInventory()) == 14,
+                    "composite self alias rejects before mutation");
+                wrapped.alias = combined;
+                wrapped.parts = Arrays.<IInventory>asList(first, second);
+                pass("composite self alias " + (exporting ? "export" : "import"));
+            }
+        } finally {
+            wrapped.alias = null;
+            wrapped.parts = null;
+            world.setBlockToAir(36, 80, 35);
+            world.setBlockToAir(38, 80, 35);
+        }
+    }
+
     private void exerciseIronChest() throws Exception {
         boolean expected = Boolean.getBoolean("tlm.wireless.expectIronChest");
         require(Loader.isModLoaded("IronChest") == expected, "optional IronChest presence");
@@ -503,6 +611,7 @@ public class WirelessIOSmoke {
             exerciseControls();
             exerciseWrapped();
             exerciseDoubleChest();
+            exerciseComposite();
             exerciseIronChest();
             clear(maid.getBaubleInventory());
             ForgeChunkManager.releaseTicket(ticket);
@@ -551,6 +660,12 @@ public class WirelessIOSmoke {
         }
 
         @Override
+        public List<IInventory> getInventoryParts(TileEntity tile, IInventory inventory) {
+            WrappedChest chest = (WrappedChest) tile;
+            return chest.parts == null ? Collections.singletonList(inventory) : chest.parts;
+        }
+
+        @Override
         public boolean canOpenByPlayer(TileEntity tile, EntityPlayer player) {
             return ((WrappedChest) tile).permitted;
         }
@@ -565,8 +680,60 @@ public class WirelessIOSmoke {
 
         private final ProbeInventory inventory = new ProbeInventory();
         private IInventory alias;
+        private List<IInventory> parts;
         private boolean permitted = true;
         private int viewers;
+    }
+
+    /** Deliberately opaque wrapper: GUI slots can refer to its backing inventories instead. */
+    public static class CompositeInventory extends InventoryBasic {
+
+        private final IInventory delegate;
+
+        public CompositeInventory(IInventory delegate) {
+            super("wireless_smoke_composite", false, 0);
+            this.delegate = delegate;
+        }
+
+        @Override
+        public int getSizeInventory() {
+            return delegate.getSizeInventory();
+        }
+
+        @Override
+        public ItemStack getStackInSlot(int slot) {
+            return delegate.getStackInSlot(slot);
+        }
+
+        @Override
+        public ItemStack decrStackSize(int slot, int amount) {
+            return delegate.decrStackSize(slot, amount);
+        }
+
+        @Override
+        public ItemStack getStackInSlotOnClosing(int slot) {
+            return delegate.getStackInSlotOnClosing(slot);
+        }
+
+        @Override
+        public void setInventorySlotContents(int slot, ItemStack stack) {
+            delegate.setInventorySlotContents(slot, stack);
+        }
+
+        @Override
+        public void markDirty() {
+            delegate.markDirty();
+        }
+
+        @Override
+        public int getInventoryStackLimit() {
+            return delegate.getInventoryStackLimit();
+        }
+
+        @Override
+        public boolean isItemValidForSlot(int slot, ItemStack stack) {
+            return delegate.isItemValidForSlot(slot, stack);
+        }
     }
 
     public static class ProbeInventory extends InventoryBasic implements ISidedInventory {
