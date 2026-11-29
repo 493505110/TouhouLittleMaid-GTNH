@@ -2,8 +2,10 @@ package com.github.tartaricacid.touhoulittlemaid.block;
 
 import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
+import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.IIcon;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
@@ -27,6 +29,8 @@ public class BlockScarecrow extends Block {
 
     private static final int UPPER_BIT = 8;
     public static int renderId;
+    private IIcon lowerModelIcon;
+    private IIcon upperModelIcon;
 
     public BlockScarecrow() {
         super(Material.wood);
@@ -41,6 +45,23 @@ public class BlockScarecrow extends Block {
     @Override
     public int getRenderType() {
         return renderId;
+    }
+
+    @Override
+    public int getRenderBlockPass() {
+        return 1;
+    }
+
+    @Override
+    public void registerBlockIcons(IIconRegister iconRegister) {
+        super.registerBlockIcons(iconRegister);
+        // The lower and upper model files intentionally reference the opposite-named texture.
+        lowerModelIcon = iconRegister.registerIcon(TouhouLittleMaid.MOD_ID + ":scarecrow_upper");
+        upperModelIcon = iconRegister.registerIcon(TouhouLittleMaid.MOD_ID + ":scarecrow_lower");
+    }
+
+    public IIcon getModelIcon(boolean upper) {
+        return upper ? upperModelIcon : lowerModelIcon;
     }
 
     @Override

@@ -42,6 +42,11 @@ read-only development reference.
 - `assets/touhou_little_maid/textures/painting/wine_fox.png` (unchanged 64×96 wine fox artwork, 32×48 logical painting pixels, from the pinned upstream
   `src/main/resources/assets/touhou_little_maid/textures/painting/`; CC BY-NC-SA 4.0, copyright (c) 2019–2025 tartaric_acid
   and the upstream asset authors credited above. The 1.7.10 atlas is composed at runtime using the active resource pack.)
+- `assets/touhou_little_maid/models/block/scarecrow_{lower,upper}.json` and
+  `assets/touhou_little_maid/textures/blocks/scarecrow_{lower,upper}.png` (upstream granite Inari fox geometry and
+  textures copied from `src/main/resources/assets/touhou_little_maid/{models/block,textures/block}/`; CC BY-NC-SA 4.0,
+  copyright (c) 2019–2025 tartaric_acid and the upstream asset authors credited above. The 1.7.10 renderer adapts the
+  per-face UVs and metadata-based facing.)
 - `assets/touhou_little_maid/tlm_custom_pack/touhou_little_maid-1.0.0/` (upstream maid and chair model packs: 234 maid-model entries and 63 chair-model entries, with geometry, textures, animations, metadata, translations, icons and contributor credits. Sound files are omitted because the port bundles its voice assets separately. CC BY-NC-SA 4.0; pinned upstream commit above.)
 - `assets/touhou_little_maid/textures/entity/danmaku.png` (unchanged upstream danmaku sprite atlas,
   [source](https://github.com/TartaricAcid/TouhouLittleMaid/blob/8a3ac5e/src/main/resources/assets/touhou_little_maid/textures/entity/danmaku.png),
