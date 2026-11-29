@@ -1,0 +1,60 @@
+// MIT. Native client: -I scripts/maid-client-smoke.gradle [-PclientMode=performance -PmaidCount=50] runClient
+
+gradle.beforeProject { p ->
+    p.afterEvaluate {
+        if (p == p.rootProject) {
+            def mode = (p.findProperty('clientMode') ?: 'visual').toString()
+            def runDir = p.file("_work/maid-client-smoke/${mode}-${System.currentTimeMillis()}")
+            def smoke = p.sourceSets.create('maidClientRegression')
+            smoke.java.srcDir(p.file('src/smoke/java'))
+            smoke.java.include('**/MaidClientSmoke.java', '**/GeckoKeyframeSmoke.java', '**/MaidContentSmoke.java')
+            smoke.compileClasspath += p.sourceSets.main.output + p.sourceSets.main.compileClasspath
+            p.tasks.named(smoke.compileJavaTaskName, JavaCompile).configure {
+                dependsOn(p.tasks.named('classes'))
+                options.release.set(8)
+                options.compilerArgs.add('-Xlint:-options')
+            }
+            def smokeDevJar = p.tasks.register('maidClientSmokeDevJar', Jar) {
+                dependsOn(p.tasks.named(smoke.classesTaskName))
+                from(smoke.output)
+                destinationDirectory.set(p.layout.projectDirectory.dir('_work/maid-client-smoke/package'))
+                archiveFileName.set('tlm-client-smoke-dev.jar')
+            }
+            def release = p.tasks.named('reobfJar').get()
+            p.tasks.register('packageMaidClientSmoke', release.class.superclass) {
+                setInputJarFromTask(smokeDevJar)
+                mcVersion.set(release.mcVersion)
+                srg.set(release.srg)
+                fieldCsv.set(release.fieldCsv)
+                methodCsv.set(release.methodCsv)
+                exceptorCfg.set(release.exceptorCfg)
+                recompMcJar.set(release.recompMcJar)
+                referenceClasspath.from(release.referenceClasspath, smoke.compileClasspath)
+                destinationDirectory.set(p.layout.projectDirectory.dir('_work/maid-client-smoke/package'))
+                archiveFileName.set('tlm-client-smoke.jar')
+            }
+            p.tasks.named('runClient', JavaExec).configure {
+                dependsOn(p.tasks.named(smoke.classesTaskName))
+                classpath(smoke.output)
+                systemProperty('tlm.client.mode', mode)
+                systemProperty('tlm.client.count', (p.findProperty('maidCount') ?: '50').toString())
+                workingDir(runDir)
+                args('--width', '854', '--height', '480')
+                doFirst {
+                    runDir.mkdirs()
+                    // Match the local acceptance profile's explicit draw mode across both client fixtures.
+                    def config = new File(runDir, 'config/angelica-options.json')
+                    config.parentFile.mkdirs()
+                    config.text = '{"advanced":{"multi_draw_mode":"DIRECT"}}\n'
+                    logger.lifecycle("Maid client smoke: mode=${mode}, directory=${runDir}")
+                }
+                doLast {
+                    def result = new File(runDir, 'result.txt')
+                    if (!result.isFile() || result.text.trim() != 'PASS') {
+                        throw new GradleException("Maid client smoke did not report PASS; inspect ${runDir}/logs")
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,325 @@
+package com.github.tartaricacid.touhoulittlemaid.smoke;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.List;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiScreen;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.init.Blocks;
+import net.minecraft.init.Items;
+import net.minecraft.item.ItemStack;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.util.ScreenShotHelper;
+import net.minecraft.world.WorldServer;
+import net.minecraft.world.WorldSettings;
+import net.minecraft.world.WorldType;
+import net.minecraftforge.common.MinecraftForge;
+
+import com.github.tartaricacid.touhoulittlemaid.api.event.client.RenderMaidEvent;
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidSchedule;
+import com.github.tartaricacid.touhoulittlemaid.gui.GuiMaid;
+import com.github.tartaricacid.touhoulittlemaid.gui.GuiMaidConfig;
+import com.github.tartaricacid.touhoulittlemaid.gui.GuiMaidSkin;
+import com.github.tartaricacid.touhoulittlemaid.gui.GuiMaidSound;
+import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
+
+import cpw.mods.fml.common.FMLCommonHandler;
+import cpw.mods.fml.common.Mod;
+import cpw.mods.fml.common.event.FMLInitializationEvent;
+import cpw.mods.fml.common.eventhandler.EventPriority;
+import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+import cpw.mods.fml.common.gameevent.TickEvent;
+
+/** MIT. Native GUI/Gecko checks and active-maid frame/tick sampling; optional full-pack execution. */
+@Mod(
+    modid = "tlm_client_smoke",
+    name = "Maid client acceptance smoke",
+    version = "1",
+    dependencies = "required-after:touhou_little_maid")
+public final class MaidClientSmoke {
+
+    private final boolean performance = "performance".equals(System.getProperty("tlm.client.mode"));
+    private final int count = Integer.getInteger("tlm.client.count", 50);
+    private final List<EntityMaid> maids = new ArrayList<>();
+    private EntityMaid maid;
+    private EntityPlayer player;
+    private WorldServer world;
+    private int clientTicks;
+    private volatile int worldTicks;
+    private int guiPhase;
+    private long tickStart;
+    private long totalTickNanos;
+    private long peakTickNanos;
+    private int samples;
+    private double[][] movement;
+    private volatile boolean sampleFrames;
+    private volatile boolean done;
+    private volatile Throwable failure;
+    private volatile int entityId = -1;
+    private volatile long frameStart;
+    private volatile long frames;
+    private volatile long maidRenderCalls;
+    private volatile long framesWithMaids;
+    private int maidsThisFrame;
+
+    @Mod.EventHandler
+    public void init(FMLInitializationEvent event) {
+        MinecraftForge.EVENT_BUS.register(this);
+        FMLCommonHandler.instance()
+            .bus()
+            .register(this);
+    }
+
+    @SubscribeEvent
+    public void server(TickEvent.ServerTickEvent event) {
+        if (done) return;
+        if (event.phase == TickEvent.Phase.START) {
+            tickStart = System.nanoTime();
+            return;
+        }
+        try {
+            world = MinecraftServer.getServer()
+                .worldServerForDimension(0);
+            if (world.playerEntities.isEmpty()) return;
+            if (maid == null) {
+                player = (EntityPlayer) world.playerEntities.get(0);
+                world.getGameRules()
+                    .setOrCreateGameRule("doMobSpawning", "false");
+                world.getGameRules()
+                    .setOrCreateGameRule("doDaylightCycle", "false");
+                world.setWorldTime(1000);
+                for (int x = -3; x <= 3; x++)
+                    for (int z = -3; z <= 3; z++) world.theChunkProviderServer.loadChunk(x, z);
+                for (int x = -28; x <= 28; x++) for (int z = -28; z <= 28; z++) world.setBlock(x, 79, z, Blocks.stone);
+                player.capabilities.isCreativeMode = true;
+                player.setPositionAndUpdate(0.5, 80, 0.5);
+                for (int index = 0; index < (performance ? count : 1); index++) {
+                    EntityMaid next = new EntityMaid(world);
+                    next.getRNG()
+                        .setSeed(index);
+                    next.setMaidOwner(player);
+                    next.setPosition((index % 10) - 4.5, 80, 5.5 + index / 10);
+                    next.setSchedule(MaidSchedule.ALL);
+                    next.setPickupEnabled(false);
+                    require(world.spawnEntityInWorld(next), "spawn client test maid");
+                    maids.add(next);
+                }
+                maid = maids.get(0);
+                entityId = maid.getEntityId();
+                if (!performance) {
+                    player.inventory.setInventorySlotContents(
+                        player.inventory.currentItem,
+                        new ItemStack(ModItems.MAID_BACKPACK_SMALL));
+                    require(maid.interact(player), "equip backpack with real owner");
+                    require(
+                        maid.getMaidBackpackId()
+                            .equals("small_backpack"),
+                        "small backpack equipped");
+                    player.capabilities.isCreativeMode = false;
+                    try {
+                        MaidContentSmoke.run(world, player);
+                        System.out.println("MAID_CONTENT_ALTAR_PASS");
+                    } finally {
+                        player.capabilities.isCreativeMode = true;
+                    }
+                }
+            }
+            ++worldTicks;
+            if (performance) {
+                double angle = worldTicks * 0.012;
+                player.setPositionAndUpdate(8 * Math.cos(angle), 80, 8 * Math.sin(angle));
+                if (worldTicks == 200) {
+                    sampleFrames = true;
+                    movement = new double[maids.size()][3];
+                    for (int index = 0; index < maids.size(); index++) {
+                        movement[index][0] = maids.get(index).posX;
+                        movement[index][1] = maids.get(index).posZ;
+                    }
+                }
+                if (worldTicks > 200 && worldTicks <= 400) {
+                    for (int index = 0; index < maids.size(); index++) {
+                        EntityMaid next = maids.get(index);
+                        double[] path = movement[index];
+                        path[2] += Math.hypot(next.posX - path[0], next.posZ - path[1]);
+                        path[0] = next.posX;
+                        path[1] = next.posZ;
+                    }
+                    long nanos = System.nanoTime() - tickStart;
+                    totalTickNanos += nanos;
+                    peakTickNanos = Math.max(peakTickNanos, nanos);
+                    samples++;
+                }
+                if (worldTicks == 400) {
+                    sampleFrames = false;
+                    int moved = 0;
+                    for (int index = 0; index < maids.size(); index++) {
+                        EntityMaid next = maids.get(index);
+                        require(next.isEntityAlive() && next.ticksExisted >= 390, "live ticking maid");
+                        // A circular path may end near its starting X; measure actual planar travel.
+                        if (movement[index][2] > 0.2) moved++;
+                    }
+                    require(moved >= Math.max(1, count * 9 / 10), "90% of maids actively follow moved=" + moved);
+                    double elapsed = (System.nanoTime() - frameStart) / 1e9;
+                    require(frames > 0 && frameStart > 0 && elapsed > 1, "client actually rendered during sampling");
+                    require(framesWithMaids >= frames * 0.8, "maids visible in at least 80% of sampled frames");
+                    String result = "count=" + count
+                        + " moved="
+                        + moved
+                        + " samples="
+                        + samples
+                        + " averageMs="
+                        + totalTickNanos / (samples * 1e6)
+                        + " peakMs="
+                        + peakTickNanos / 1e6
+                        + " fps="
+                        + frames / elapsed
+                        + " averageMaidRenders="
+                        + maidRenderCalls / (double) frames
+                        + " framesWithMaids="
+                        + framesWithMaids
+                        + " frames="
+                        + frames
+                        + " elapsedSeconds="
+                        + elapsed
+                        + " mods="
+                        + cpw.mods.fml.common.Loader.instance()
+                            .getModList()
+                            .size();
+                    System.out.println("MAID_ACTIVE_PERFORMANCE_PASS " + result);
+                    Files.write(Paths.get("metrics.txt"), result.getBytes(StandardCharsets.UTF_8));
+                    done = true;
+                }
+            } else {
+                if (worldTicks == 35) {
+                    player.inventory
+                        .setInventorySlotContents(player.inventory.currentItem, new ItemStack(Items.shears));
+                    require(maid.interact(player), "remove backpack with real owner");
+                    require(
+                        maid.getMaidBackpackType()
+                            .getId()
+                            .equals("empty"),
+                        "backpack removed");
+                    maid.getMaidInventory()
+                        .setInventorySlotContents(MaidInventory.MAIN_HAND, new ItemStack(Items.iron_sword));
+                    maid.setSitting(true);
+                    System.out.println("MAID_BACKPACK_COMPONENT_PASS");
+                }
+            }
+        } catch (Throwable error) {
+            fail(error);
+        }
+    }
+
+    @SubscribeEvent
+    public void render(TickEvent.RenderTickEvent event) {
+        if (event.phase == TickEvent.Phase.START) maidsThisFrame = 0;
+        if (sampleFrames && event.phase == TickEvent.Phase.END) {
+            if (frames++ == 0) frameStart = System.nanoTime();
+            if (maidsThisFrame > 0) framesWithMaids++;
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public void maidRendered(RenderMaidEvent event) {
+        if (sampleFrames && event.getMaid()
+            .getAnimatable()
+            .getCurrentModel() != null) {
+            maidsThisFrame++;
+            maidRenderCalls++;
+        }
+    }
+
+    @SubscribeEvent
+    public void client(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) return;
+        Minecraft mc = Minecraft.getMinecraft();
+        try {
+            mc.gameSettings.pauseOnLostFocus = false;
+            mc.gameSettings.limitFramerate = 120;
+            mc.gameSettings.renderDistanceChunks = 4;
+            if (++clientTicks == 40) {
+                mc.launchIntegratedServer(
+                    "MaidAcceptance-" + System.currentTimeMillis(),
+                    "Maid acceptance",
+                    new WorldSettings(0, WorldSettings.GameType.CREATIVE, false, false, WorldType.FLAT));
+            }
+            if (mc.theWorld != null && mc.thePlayer != null) {
+                if (performance) {
+                    mc.displayGuiScreen(null);
+                    EntityMaid focus = (EntityMaid) mc.theWorld.getEntityByID(entityId);
+                    if (focus != null) mc.thePlayer.rotationYaw = (float) Math
+                        .toDegrees(Math.atan2(focus.posZ - mc.thePlayer.posZ, focus.posX - mc.thePlayer.posX)) - 90;
+                    mc.thePlayer.rotationPitch = 10;
+                } else if (worldTicks >= 50 && clientTicks % 20 == 0) {
+                    if (guiPhase > 0) ScreenShotHelper
+                        .saveScreenshot(mc.mcDataDir, mc.displayWidth, mc.displayHeight, mc.getFramebuffer());
+                    EntityMaid clientMaid = (EntityMaid) mc.theWorld.getEntityByID(entityId);
+                    require(clientMaid != null, "spawn reaches client");
+                    GuiScreen screen;
+                    switch (guiPhase++) {
+                        case 0:
+                            require(
+                                clientMaid.getHeldItem() != null && clientMaid.getHeldItem()
+                                    .getItem() == Items.iron_sword,
+                                "equipment reaches client");
+                            GeckoKeyframeSmoke.run(clientMaid);
+                            screen = new GuiMaid(mc.thePlayer.inventory, clientMaid);
+                            break;
+                        case 1:
+                            screen = new GuiMaidConfig(mc.thePlayer.inventory, clientMaid);
+                            break;
+                        case 2:
+                            screen = new GuiMaidSkin(clientMaid);
+                            break;
+                        case 3:
+                            screen = new GuiMaidSound(clientMaid);
+                            break;
+                        default:
+                            mc.displayGuiScreen(null);
+                            done = true;
+                            screen = null;
+                            break;
+                    }
+                    if (screen != null) {
+                        mc.displayGuiScreen(screen);
+                        require(mc.currentScreen == screen, "open native GUI");
+                        System.out.println(
+                            "MAID_GUI_PASS " + screen.getClass()
+                                .getSimpleName());
+                    }
+                }
+            }
+            if (done) {
+                if (failure == null) {
+                    ScreenShotHelper
+                        .saveScreenshot(mc.mcDataDir, mc.displayWidth, mc.displayHeight, mc.getFramebuffer());
+                    Files.write(Paths.get("result.txt"), "PASS".getBytes(StandardCharsets.UTF_8));
+                    System.out
+                        .println("MAID_CLIENT_COMPLETE_PASS mode=" + System.getProperty("tlm.client.mode", "visual"));
+                }
+                mc.shutdown();
+            }
+            require(clientTicks < 18000, "client acceptance timeout");
+        } catch (Throwable error) {
+            fail(error);
+            mc.shutdown();
+        }
+    }
+
+    private void fail(Throwable error) {
+        error.printStackTrace();
+        System.out.println("MAID_CLIENT_FAIL worldTicks=" + worldTicks + " guiPhase=" + guiPhase);
+        failure = error;
+        done = true;
+    }
+
+    private static void require(boolean result, String message) {
+        if (!result) throw new AssertionError(message);
+    }
+}

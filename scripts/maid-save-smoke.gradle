@@ -1,0 +1,61 @@
+// MIT. Run with: gradlew.bat -I scripts/maid-save-smoke.gradle -PsaveSeed=0 runServer
+// Keep smoke classes out of the production source set and distribution JAR.
+gradle.beforeProject { p ->
+    p.afterEvaluate {
+        if (p == p.rootProject) {
+            def seed = Long.parseLong((p.findProperty('saveSeed') ?: '0').toString())
+            def phase = (p.findProperty('savePhase') ?: 'write').toString()
+            def serverDir = p.file(p.findProperty('saveDir') ?: '_work/maid-save-smoke/current')
+            def smoke = p.sourceSets.create('maidSaveRegression')
+            smoke.java.srcDir(p.file('src/smoke/java'))
+            smoke.java.include('**/MaidSaveSmoke.java')
+            smoke.compileClasspath += p.sourceSets.main.output + p.sourceSets.main.compileClasspath
+            p.tasks.named(smoke.compileJavaTaskName, JavaCompile).configure {
+                dependsOn(p.tasks.named('classes'))
+                options.release.set(8)
+                options.compilerArgs.add('-Xlint:-options')
+            }
+            p.tasks.named('runServer', JavaExec).configure {
+                dependsOn(p.tasks.named(smoke.classesTaskName))
+                def modernServer = p.tasks.named('runServer25').get()
+                classpath = modernServer.classpath.plus(smoke.output)
+                extraJvmArgs.addAll(modernServer.extraJvmArgs)
+                javaLauncher.set(p.javaToolchains.launcherFor {
+                    languageVersion = JavaLanguageVersion.of(25)
+                })
+                systemProperty('gradlestart.bouncerServer', 'com.gtnewhorizons.retrofuturabootstrap.Main')
+                systemProperty('tlm.save.phase', phase)
+                workingDir(serverDir)
+                doFirst {
+                    serverDir.mkdirs()
+                    new File(serverDir, "result-${phase}.txt").delete()
+                    new File(serverDir, 'eula.txt').text = 'eula=true\n'
+                    def settings = new Properties()
+                    settings.setProperty('server-port', '0')
+                    settings.setProperty('online-mode', 'false')
+                    settings.setProperty('level-name', 'world')
+                    settings.setProperty('level-type', 'FLAT')
+                    settings.setProperty('level-seed', seed.toString())
+                    settings.setProperty('generate-structures', 'false')
+                    // WorldServer removes even explicitly spawned maids when this is false.
+                    settings.setProperty('spawn-animals', 'true')
+                    settings.setProperty('spawn-monsters', 'false')
+                    settings.setProperty('difficulty', '1')
+                    settings.setProperty('spawn-npcs', 'false')
+                    settings.setProperty('view-distance', '3')
+                    settings.setProperty('snooper-enabled', 'false')
+                    new File(serverDir, 'server.properties').withOutputStream { stream ->
+                        settings.store(stream, 'Isolated maid save smoke world')
+                    }
+                    logger.lifecycle("Maid save smoke: seed=${seed}, directory=${serverDir}")
+                }
+                doLast {
+                    def result = new File(serverDir, "result-${phase}.txt")
+                    if (!result.isFile() || result.text.trim() != 'PASS') {
+                        throw new GradleException("Maid save smoke did not report PASS; inspect ${serverDir}/logs")
+                    }
+                }
+            }
+        }
+    }
+}

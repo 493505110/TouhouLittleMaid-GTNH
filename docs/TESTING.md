@@ -575,6 +575,7 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
   `MAID_BOW_CLIENT_PROJECTILE_PASS`，日志位于 `_work/brain-smoke/run-bow-ballistics-final.log`。
 - 2026-11-29 复核：弓箭边界断言及客户端同步标记通过，日志 `_work/brain-smoke/run-bow-gravity-60-tick.log`；
   同一次完整 Brain 回归在 tick 650 的后续铁剑近战伤害断言失败，因此不记作完整 Brain 回归通过。
+  后续仓库内串行夹具的通过结果及与旧场景的覆盖区别见第 160 节。
 - 弹幕外观冒烟检查同一齐射共享外观、旧存档默认外观、四种样本的存档和客户端同步。
   在 Java 25、Angelica 2.2.43 和 Mesa 26.2.6 下检查四种图集形状的游戏截图。
   通过标记 `MAID_DANMAKU_APPEARANCE_PASS`、`MAID_DANMAKU_CLIENT_APPEARANCE_PASS`，
@@ -1929,7 +1930,7 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
 - 50 名女仆、seed 3、启用 Angelica：49 名发生移动，服务端平均 `23.131 ms/tick`、峰值 `97.218 ms`，
   客户端平均 `6.5 FPS`、最低 `1 FPS`。另一次 Angelica 启动在 FML 测试 mod 初始化前以 Windows 代码
   `0xC000041D` 退出，未进入场景；随后 seed 3 场景正常通过。
-- 此结果显示当前精简客户端下 50 名活动女仆的绘制帧率很低。环境没有完整 242 模组实例，故不作为完整包验收通过。
+- 此结果显示该轮精简客户端下 50 名活动女仆的绘制帧率很低。该轮未使用完整包，后续完整包对照见第 162 节。
 
 ```powershell
 .\gradlew.bat -I _work/p6-smoke/init.gradle -Pp6Seed=2 -PmaidCount=50 -PwithAngelica=false runClient --offline --no-problems-report --no-configuration-cache
@@ -1972,7 +1973,7 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
 通过，包含 `checkstyleMaidMeleeRegression`；发布 JAR 和 dev JAR 均未包含专项测试类。
 
 此专项隔离验证近战和装备属性，不包含旧完整 Brain 场景的水下脱险、日程切换和其他任务遗留状态，
-也不替代完整 GTNH 包、双客户端或跨进程存档验收。第 30 节的完整串行回归失败仍独立跟踪。
+也不替代完整 GTNH 包、双客户端或跨进程存档验收。后续仓库内串行回归见第 160 节。
 
 ## 158. P6 无线 IO 容器实际搬运与 IronChest
 
@@ -2029,4 +2030,128 @@ $ironJar = (Resolve-Path '_work/prism/instances/GT New Horizons 2.9.0/.minecraft
 `_work/maid-swim-smoke/seed-<seed>-<timestamp>/logs/fml-server-latest.log`。
 
 该专项只验证水下绕障路线，不覆盖主人干地救援、呼吸药水、区块卸载及完整 Brain 串行状态；第 30 节的
-完整 Brain 回归仍按 tick 650 近战断言失败独立跟踪。
+历史完整 Brain 回归的 tick 650 失败与后续仓库内串行夹具的覆盖边界见第 160 节。
+
+## 160. 仓库内 P0–P6 冒烟入口与串行 Brain
+
+`scripts/run-maid-milestone-smoke.ps1` 提供 `Server`（默认）、`Client`、`Network`、`FullPack` 和 `All`。
+使用 PowerShell 7、`JAVA_HOME` 指向 JDK 25，并预先准备 Gradle 离线缓存；完整包还需已下载完整依赖的本地 Prism 实例。
+每个入口先完整构建；每个场景独立运行，断言失败、超时或缺少 PASS 文件均终止。结果与外层日志写入
+`_work/maid-milestone-smoke/<时间戳>/`。这些是代表性回归入口，不替代本文此前记录的全部功能专项。
+
+| 里程碑 | 可重复场景 | 入口 |
+| --- | --- | --- |
+| P0 | JDK 25 完整构建、真实 Forge 加载 | 所有套件 |
+| P1 | 真实实体生成、跟随、坐姿、主人交互和跨进程持久化 | Server / Client |
+| P2 | 生存祭坛结构、碰撞阻止生成、P 点与材料守恒、开箱召唤、拆除还原 | Client |
+| P3 | 同一女仆串行 Brain、18 个任务切出、真实近战、水下绕障 | Server |
+| P4 | 原生四种 GUI、双客户端权限与同步、断线重连 | Client / Network |
+| P5 | 原生模型缩略图、音效包列表、Gecko 关键帧与旋转复位 | Client |
+| P6 | 无线 IO、实际 Anvil 迁移、双客户端、完整包活动性能对照 | Server / Network / FullPack |
+
+```powershell
+.\scripts\run-maid-milestone-smoke.ps1 -Suite Server -Seed 2
+.\scripts\run-maid-milestone-smoke.ps1 -Suite Client
+.\scripts\run-maid-milestone-smoke.ps1 -Suite Network
+.\scripts\run-maid-milestone-smoke.ps1 -Suite FullPack -Instance '<本地 Prism GTNH 2.9.0 实例目录>'
+```
+
+`MaidBrainSmoke` 在独立专用服用同一个实体运行至 1320 tick。工作餐仅消耗副手食物；CORE 行为持续运行，
+WORK 在 REST / IDLE / PANIC 中退出并恢复；低氧水池脱险后保留铁剑，再由实际近战 AI 攻击正式注册的静止僵尸。
+第 650 tick 检查攻击属性、无甲目标原始伤害均为 8，僵尸两点护甲后的每次实际伤害为 7.36；保存不改变活体属性。
+随后逐个切换 18 个任务并运行 WORK / REST，检查用物状态无残留，再检查坐姿、船上和下船活动。
+末尾覆盖死亡墓碑正常生成、事件取消、生成被拒后的散落回退，以及未驯服女仆掉落的物品守恒。
+
+历史 `_work/brain-smoke` 夹具未保留在当前工作区，不能据此认定旧 tick 650 失败的具体根因。
+新的串行场景固定并公开其覆盖范围；18 个任务的切出检查并不等于每个任务都完成一次有材料的工作。
+原先只在某一 tick 要求空气恰好为 300 的断言，改为记录此前是否抵达空气、未溺水且已清除换气记忆。
+
+2026-11-29：种子 0 / 1 的串行主流程通过，最终拆分版本的种子 2 通过全部串行和四种死亡库存检查，
+记录 `coreTicks=1280 workResets=21`。最终统一服务端入口的证据目录为
+`_work/maid-milestone-smoke/20261129-101652/`，其中 `brain.log` 含 `MAID_DEATH_INVENTORY_PASS cases=4` 和
+`MAID_BRAIN_SERIAL_PASS seed=2`。此前两次外层日志为 `_work/todo-brain-ai-seed-0.log` 和
+`_work/todo-brain-component-fixed-seed-1.log`。
+
+## 161. 跨进程存档与双客户端
+
+`MaidSaveSmoke` 的 write / read 阶段使用两个独立专用服 JVM，共享同一个新建 Anvil 存档。
+写入当前格式女仆及旧 `Equipment` 五槽格式女仆；旧字段直接写入磁盘，并使用生产实体 ID，
+下一进程必须恢复为真正的 `EntityMaid`，而非测试子类。检查 UUID 唯一、离线主人、坐姿、位置、
+经验、好感度、外观 / 音效 ID、双手 / 护甲 / 储物及物品 NBT，随后确认实体实际运行。
+不可用弩任务回退到待机；再次保存只写规范 `MaidInventory`，不会重复写旧装备。
+这是支持的旧字段格式夹具，未运行历史发布二进制，也不表示跨 Minecraft 版本可迁移世界。
+
+2026-11-29 最终 write / read 均通过，日志位于
+`_work/maid-milestone-smoke/20261129-101652/save-write.log`、`save-read.log`。
+当前与旧格式各恢复一名 UUID 唯一的生产实体，攻击属性均为 9（好感等级 1 基础 3，加铁剑 6）。
+统一 Server 套件同时通过近战、水下脱险、24 组无线搬运和串行 Brain，写出 `MAID_MILESTONE_RUNNER_PASS suite=Server`。
+
+升级现有本端 1.7.10 世界时，先正常停服 / 退出客户端并备份整个世界（含玩家数据与维度目录），
+再替换旧项目 JAR，确保 mods 中只保留一个版本。在世界副本中加载，核对主人、任务、双手 / 护甲及背包，
+保存退出并重进一次后再用于正式存档。迁移在实体读取时自动执行，不需修改 NBT；
+旧 `Equipment` 转入 `MaidInventory`，不可用任务回退待机，缺失旧好感属性标记时重算属性。
+若需退回旧二进制，应恢复升级前备份；本测试没有证明旧二进制能够理解新的规范存档。
+
+```powershell
+$save = '_work/maid-save-smoke/upgrade-check-1' # write 阶段必须使用新目录
+.\gradlew.bat -I scripts/maid-save-smoke.gradle "-PsaveDir=$save" -PsavePhase=write build runServer --offline --no-problems-report --no-configuration-cache
+.\gradlew.bat -I scripts/maid-save-smoke.gradle "-PsaveDir=$save" -PsavePhase=read build runServer --offline --no-problems-report --no-configuration-cache
+.\scripts\run-maid-sync-smoke.ps1
+```
+
+双客户端入口自动启动一个专用服和两个独立原生客户端，各有独立 gameDir / 用户身份。
+观察者先发送生产任务消息并被服务端拒绝，主人再改任务和模型；双方检查坐姿、装备、音效、好感度与饥饿。
+观察者实际断线，服务端修改模型与经验后重连，双方核对快照并各写 PASS。
+Forge 1.7.10 的模组实体生成包不承诺同步实体 UUID，跨端身份通过网络实体 ID 核对；存档 UUID 由上面的磁盘场景核对。
+客户端经 `FMLClientHandler` 的正常连接入口建立 Forge 握手，不直接构造 `GuiConnecting`。
+2026-11-29 最终双客户端通过日志：`_work/todo-sync-final.log`，运行目录
+`_work/maid-sync-smoke/20261129-102336/`；专用服与双方客户端均写 PASS 并正常退出。
+
+## 162. 原生客户端、Gecko 与完整包活动性能
+
+`scripts/maid-client-smoke.gradle` 只编译客户端专项 source set；`MaidContentSmoke` 使用实际非创造玩家与
+`BlockAltar.onBlockActivated` 完成祭坛测试。随后通过主人交互装卸背包，打开女仆主界面、配置、模型和音效页面，
+每页显示后保存截图。2026-11-29 完整构建及此组检查通过，外层日志 `_work/todo-client-content.log`。
+
+`GeckoKeyframeSmoke` 在原生客户端使用真实 JSON 解析器、动画控制器和骨骼处理器，检查乱序音效关键帧排序、
+相同时间重复渲染去重、循环与重启重新派发，以及粒子的 effect / locator / script 负载。
+停止动画并跳至晚时间后，旋转回到初始姿态，保留 vendored 的零重置锚点。
+结果为 8 次音效、4 次粒子派发，旋转 0。此处验证监听器派发；没有新增默认声音 / 粒子播放器或修改 vendored 文件。
+
+完整包入口复制本地 Prism 实例的 mods / config / scripts / resourcepacks / coremods，在副本替换本项目发布 JAR，
+另放独立重映射测试 JAR。保留所有其他模组，并为每个 JAR 写 SHA-256 清单。原实例与存档不改动。
+支持 `-ReuseDirectory` 重用 `_work/maid-full-pack-smoke/` 中的隔离目录；每次清除旧结果，防止误用先前的 PASS。
+`-SkipBuild` 仅用于刚完成对应构建和 `packageMaidClientSmoke` 的本地复跑。
+
+```powershell
+.\scripts\run-maid-full-pack-smoke.ps1 -MaidCount 1
+.\scripts\run-maid-full-pack-smoke.ps1 -MaidCount 50
+```
+
+平坦世界生成活动女仆，玩家持续绕圈，预热 200 tick 后采样 200 tick，至少 90% 女仆须移动且每名保持存活并实际运行。
+服务端记录 tick 平均 / 峰值；客户端用实际 RenderTick 帧数除以采样墙钟时间计算 FPS，结束截图供检查可见实体。
+单女仆与 50 女仆顺序运行，避免两个测试客户端互相争用 GPU。短窗口数据用于回归比较，不表示所有游戏场景的持续帧率。
+镜头跟踪首名被测女仆，并通过原生 `RenderMaidEvent` 统计已加载模型的渲染调用，至少 80% 采样帧须出现女仆。
+活动判定使用采样窗口内累计的 X/Z 平面移动距离，避免圆周运动回到相近 X 坐标时误判静止。
+平均女仆渲染次数是每帧实际提交的调用数，允许正常视锥裁剪，不等于全部已加载女仆每帧都在视野中。
+
+本机配置为 Corretto 25.0.4、NVIDIA P106-100 / 582.70、LWJGL 3.4.3、Angelica 2.2.43，854×480、
+视距 4、帧率上限 120、DIRECT 绘制。隔离配置保留本地 GTNH 实例的 243 个生产 JAR（含项目 JAR、
+GTNHLib 0.11.54 和 GTNHExtLib 1.0.5），加独立测试 JAR 为 244 个，Forge 报告 325 个容器。
+该数量是本次实际清单，不能与早期 242 JAR 实例混写。最终清单及 SHA-256 保存在
+`_work/todo-fullpack-visible-manifest.json`。
+
+2026-11-29 同配置顺序测量（每组 200 tick 采样）：
+
+| 已加载女仆 | 实际移动 | 平均 tick ms | 峰值 tick ms | FPS | 每帧女仆渲染调用 | 有女仆的帧占比 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 1 | 11.501 | 311.613 | 57.18 | 0.987 | 98.7% |
+| 50 | 50 | 20.723 | 614.837 | 8.73 | 34.583 | 82.1% |
+
+两组均输出 `MAID_FULL_PACK_RUNNER_PASS`。50 名场景在 84 帧中有 69 帧绘制女仆，满足至少 80% 的夹具要求；
+截图确认镜头内同时存在大量女仆。完成此项表示回归与测量完成，不表示性能达标：同配置下 50 名场景仅 8.73 FPS，
+大量女仆同时显示时客户端帧率仍低，且服务端出现 614.837 ms 的 tick 峰值，需要后续性能分析与优化。
+此表保留峰值；短窗口内的尖峰不能用平均值掩盖。日志与原始指标为
+`_work/todo-fullpack-visible-1.log` / `todo-fullpack-visible-1-metrics.txt`，以及相应的 `50` 文件。
+隔离目录虽复用早先的 `performance-50-20261129-030822` 路径，每组实际数量由启动参数及指标中的 `count` 确认，
+每次均创建新世界并清除旧 PASS 文件。截图位于该目录的 `screenshots/`。

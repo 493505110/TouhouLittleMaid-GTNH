@@ -26,14 +26,12 @@ import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.entity.projectile.EntityArrow;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
-import net.minecraft.inventory.IInventory;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemArmor;
 import net.minecraft.item.ItemAxe;
 import net.minecraft.item.ItemFood;
 import net.minecraft.item.ItemPickaxe;
 import net.minecraft.item.ItemPotion;
-import net.minecraft.item.ItemShears;
 import net.minecraft.item.ItemSoup;
 import net.minecraft.item.ItemSpade;
 import net.minecraft.item.ItemStack;
@@ -41,9 +39,7 @@ import net.minecraft.item.ItemSword;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.potion.Potion;
-import net.minecraft.potion.PotionEffect;
 import net.minecraft.util.AxisAlignedBB;
-import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.DamageSource;
 import net.minecraft.util.MathHelper;
 import net.minecraft.util.Vec3;
@@ -53,13 +49,11 @@ import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.ForgeHooks;
 import net.minecraftforge.common.ISpecialArmor.ArmorProperties;
 import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.oredict.OreDictionary;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.api.backpack.IMaidBackpack;
 import com.github.tartaricacid.touhoulittlemaid.api.entity.IMaid;
 import com.github.tartaricacid.touhoulittlemaid.api.entity.data.TaskDataKey;
-import com.github.tartaricacid.touhoulittlemaid.api.event.InteractMaidEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidAfterEatEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidAttackEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidDamageEvent;
@@ -68,16 +62,13 @@ import com.github.tartaricacid.touhoulittlemaid.api.event.MaidFavorabilityLevelC
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidHurtTarget;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidPickupEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidPlaySoundEvent;
-import com.github.tartaricacid.touhoulittlemaid.api.event.MaidTamedEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidTickEvent;
-import com.github.tartaricacid.touhoulittlemaid.api.event.MaidTombstoneEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidTypeNameEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.task.IAttackTask;
 import com.github.tartaricacid.touhoulittlemaid.api.task.IMaidTask;
 import com.github.tartaricacid.touhoulittlemaid.api.task.IRangedAttackTask;
 import com.github.tartaricacid.touhoulittlemaid.api.task.meal.IMaidMeal;
 import com.github.tartaricacid.touhoulittlemaid.api.task.meal.MaidMealType;
-import com.github.tartaricacid.touhoulittlemaid.capability.MaidNumCapability;
 import com.github.tartaricacid.touhoulittlemaid.client.animation.MaidAnimatable;
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidAmbient;
@@ -106,15 +97,11 @@ import com.github.tartaricacid.touhoulittlemaid.entity.data.inner.AttackListData
 import com.github.tartaricacid.touhoulittlemaid.entity.favorability.FavorabilityCooldowns;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityPowerPoint;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
-import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityTombstone;
 import com.github.tartaricacid.touhoulittlemaid.entity.task.meal.MaidFoodEffects;
 import com.github.tartaricacid.touhoulittlemaid.entity.task.meal.MaidMealManager;
 import com.github.tartaricacid.touhoulittlemaid.gui.MaidGuiHandler;
 import com.github.tartaricacid.touhoulittlemaid.init.MaidAchievements;
 import com.github.tartaricacid.touhoulittlemaid.inventory.handler.BaubleInventory;
-import com.github.tartaricacid.touhoulittlemaid.item.ItemFilm;
-import com.github.tartaricacid.touhoulittlemaid.item.ItemKappaCompass;
-import com.github.tartaricacid.touhoulittlemaid.item.ItemOwnerConversionTool;
 import com.github.tartaricacid.touhoulittlemaid.model.MaidSkins;
 import com.github.tartaricacid.touhoulittlemaid.model.MaidSoundPacks;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidEquipmentMessage;
@@ -176,9 +163,6 @@ public class EntityMaid extends EntityTameable implements IMaid {
         0.0D,
         Integer.MAX_VALUE).setShouldWatch(true);
     private static final double MAX_LOCAL_PICKUP_QUERY_RANGE = 64.0D;
-    private static final int BACKPACK_COOLDOWN_TICKS = 20;
-    private static final String BACKPACK_ITEM_READY = "TLMBackpackItemReady";
-    private static final String BACKPACK_SHEARS_READY_PREFIX = "TLMBackpackShearsReady.";
     /** EntityTameable uses 16 (flags) and 17 (owner uuid). */
     private static final int DATA_TASK_ID = 18;
     private static final int DATA_FLAGS = 19;
@@ -193,11 +177,9 @@ public class EntityMaid extends EntityTameable implements IMaid {
     private static final int DATA_BACKPACK_FLUID_AMOUNT = 28;
     /** Remaining use ticks in bits 2–30; hand + 1 in bits 0–1; a new-use marker in bit 31. */
     private static final int DATA_ITEM_USE = 29;
-    private static final int NEW_ITEM_USE = Integer.MIN_VALUE;
-    private static final int MAX_ITEM_USE_DURATION = Integer.MAX_VALUE >>> 2;
     private static final int DATA_CHAT_BUBBLE = 30;
     private static final int DATA_BACK_ITEM = 31;
-    private static final byte STATUS_HEARTS = 7;
+    static final byte STATUS_HEARTS = 7;
     private static final byte STATUS_SWING_MAIN = 60;
     private static final byte STATUS_SWING_OFF = 61;
     private static final byte STATUS_GAME_WIN = 62;
@@ -206,16 +188,11 @@ public class EntityMaid extends EntityTameable implements IMaid {
     private static final byte STATUS_HEAL_MEAL_PARTICLES = 65;
     private int swingingHand = MaidInventory.MAIN_HAND;
     private byte gameStatue;
-    private ItemStack itemInUse;
-    private IMaidMeal mealInUse;
-    private int itemUseStartDuration;
-    private int itemUseSequence;
-    private boolean continuousItemUse;
+    private final MaidBackpackInteraction backpackInteraction = new MaidBackpackInteraction(this);
+    private final MaidUseItemState itemUseState = new MaidUseItemState(this, DATA_ITEM_USE);
     private final MaidShield shield = new MaidShield(this);
     private int workMealHeartDelay;
     private int healMealParticleDelay;
-    private int clientTicksUsingItem;
-    private int clientItemUseMarker;
     private int gomokuWinCount;
     public static final String FURNACE_BACKPACK_NBT = "MaidBackpackFurnace";
     public static final String TANK_BACKPACK_NBT = "MaidBackpackTank";
@@ -251,7 +228,6 @@ public class EntityMaid extends EntityTameable implements IMaid {
     private static final String HOME_MEAL_NBT = "LastMaidHomeMeal";
     private long nextHomeMeal;
     private long nextBoardingTick;
-    private int backpackDelay;
     private static final String INVULNERABLE_NBT = "MaidInvulnerable";
     private static final String SCHEDULE_POS_NBT = "MaidSchedulePos";
     private static final String SCHEDULE_WORK_NBT = "Work";
@@ -595,7 +571,7 @@ public class EntityMaid extends EntityTameable implements IMaid {
         }
         MinecraftForge.EVENT_BUS.post(new MaidAfterEatEvent(this, meal.copy()));
         playSound("random.eat", 0.6F, 1.0F);
-        returnUseContainer(meal, food instanceof ItemSoup ? Items.bowl : null);
+        this.itemUseState.returnUseContainer(meal, food instanceof ItemSoup ? Items.bowl : null);
     }
 
     private static float mealNutrition(ItemStack meal, ItemFood food) {
@@ -1199,7 +1175,7 @@ public class EntityMaid extends EntityTameable implements IMaid {
         return worldObj.getTotalWorldTime() < this.nextBoardingTick;
     }
 
-    private void dismountByOwner() {
+    void dismountByOwner() {
         // 1.7.10 mountEntity has no 1.20 boarding cooldown.
         this.nextBoardingTick = worldObj.getTotalWorldTime() + 60L;
         mountEntity(null);
@@ -1272,7 +1248,7 @@ public class EntityMaid extends EntityTameable implements IMaid {
         return dataWatcher.getWatchableObjectInt(DATA_BACKPACK_FLUID_AMOUNT);
     }
 
-    private void syncBackpackFluid() {
+    void syncBackpackFluid() {
         net.minecraftforge.fluids.FluidStack fluid = backpackTank.getFluid();
         dataWatcher.updateObject(
             DATA_BACKPACK_FLUID,
@@ -1517,34 +1493,47 @@ public class EntityMaid extends EntityTameable implements IMaid {
     }
 
     public boolean isUsingItem() {
-        return (this.dataWatcher.getWatchableObjectInt(DATA_ITEM_USE) & 3) != 0;
+        return this.itemUseState.isUsingItem();
     }
 
-    /** Tests the exact stack backing the server-side use action. */
     public boolean isUsingItem(ItemStack stack) {
-        return stack != null && this.itemInUse == stack && isUsingItem();
-    }
-
-    /** PORT: the port represents sleeping with an EntitySit attached to a maid bed. */
-    public boolean isSleeping() {
-        return this.ridingEntity instanceof EntitySit seat && EntitySit.MAID_BED.equals(seat.getJoyType());
+        return this.itemUseState.isUsingItem(stack);
     }
 
     public int getUsedItemHand() {
-        return (this.dataWatcher.getWatchableObjectInt(DATA_ITEM_USE) & 3) - 1;
+        return this.itemUseState.getUsedItemHand();
     }
 
     public int getTicksUsingItem() {
-        if (this.worldObj.isRemote) {
-            return this.clientTicksUsingItem;
-        }
-        int state = this.dataWatcher.getWatchableObjectInt(DATA_ITEM_USE);
-        return (state & 3) == 0 ? 0 : this.itemUseStartDuration - remainingUseTicks(state);
+        return this.itemUseState.getTicksUsingItem();
     }
 
-    /** PORT: upstream startUsingItem. Player-only onEaten hooks cannot be called on a maid. */
     public void startUsingItem(int hand) {
         startUsingItem(hand, 0);
+    }
+
+    public boolean startUsingItem(int hand, int minimumDuration) {
+        return this.itemUseState.start(hand, minimumDuration, false);
+    }
+
+    public boolean startChargingItem(int hand, int minimumDuration) {
+        return this.itemUseState.start(hand, minimumDuration, true);
+    }
+
+    public boolean startHoldingItem(int hand) {
+        return this.itemUseState.start(hand, 72_000, true);
+    }
+
+    public void stopUsingItem() {
+        this.itemUseState.stop();
+    }
+
+    public void applyDrinkingPotion(ItemStack stack, ItemPotion potion) {
+        this.itemUseState.applyDrinkingPotion(stack, potion);
+    }
+
+    public boolean isSleeping() {
+        return this.ridingEntity instanceof EntitySit seat && EntitySit.MAID_BED.equals(seat.getJoyType());
     }
 
     public void startWorkMeal(int hand) {
@@ -1566,7 +1555,7 @@ public class EntityMaid extends EntityTameable implements IMaid {
         }
         rule.onMaidEat(this, meal, hand);
         if (isUsingItem(meal) && getUsedItemHand() == hand) {
-            this.mealInUse = rule;
+            this.itemUseState.setMeal(rule);
         }
     }
 
@@ -1585,145 +1574,6 @@ public class EntityMaid extends EntityTameable implements IMaid {
             applyTimedFavorability("WorkMeal", points, WORK_MEAL_COOLDOWN);
             if (points > 0) {
                 this.workMealHeartDelay = meal.getMaxItemUseDuration();
-            }
-        }
-    }
-
-    /** Starts a synchronized item use action with at least the given duration. */
-    public boolean startUsingItem(int hand, int minimumDuration) {
-        return startItemUse(hand, minimumDuration, false);
-    }
-
-    /** Starts a ranged charge that waits for its goal to release the item. */
-    public boolean startChargingItem(int hand, int minimumDuration) {
-        return startItemUse(hand, minimumDuration, true);
-    }
-
-    /** Keeps a held item in use until the behavior lowers it or the stack is removed. */
-    public boolean startHoldingItem(int hand) {
-        return startItemUse(hand, 72_000, true);
-    }
-
-    private boolean startItemUse(int hand, int minimumDuration, boolean continuous) {
-        ItemStack stack = getItemInHand(hand);
-        if (this.worldObj.isRemote || isUsingItem() || stack == null || stack.stackSize <= 0) {
-            return false;
-        }
-        int duration = Math.max(stack.getMaxItemUseDuration(), minimumDuration);
-        if (duration > 0) {
-            this.itemInUse = stack;
-            this.itemUseStartDuration = Math.min(duration, MAX_ITEM_USE_DURATION);
-            this.continuousItemUse = continuous;
-            this.itemUseSequence ^= NEW_ITEM_USE;
-            this.dataWatcher
-                .updateObject(DATA_ITEM_USE, (this.itemUseStartDuration << 2) | this.itemUseSequence | (hand + 1));
-            return true;
-        }
-        return false;
-    }
-
-    public void stopUsingItem() {
-        if (!this.worldObj.isRemote) {
-            this.dataWatcher.updateObject(DATA_ITEM_USE, 0);
-        }
-        this.itemInUse = null;
-        this.mealInUse = null;
-        this.itemUseStartDuration = 0;
-        this.continuousItemUse = false;
-        this.clientTicksUsingItem = 0;
-        this.clientItemUseMarker = 0;
-    }
-
-    private void tickUsingItem() {
-        int state = this.dataWatcher.getWatchableObjectInt(DATA_ITEM_USE);
-        if (this.worldObj.isRemote) {
-            int marker = state & (NEW_ITEM_USE | 3);
-            this.clientTicksUsingItem = marker == 0 ? 0
-                : marker == this.clientItemUseMarker ? this.clientTicksUsingItem + 1 : 1;
-            this.clientItemUseMarker = marker;
-            return;
-        }
-        int hand = (state & 3) - 1;
-        if (hand < 0) {
-            return;
-        }
-        ItemStack stack = getItemInHand(hand);
-        if (!isEntityAlive() || isSleeping() || stack == null || stack != this.itemInUse || stack.stackSize <= 0) {
-            stopUsingItem();
-            return;
-        }
-        // PORT: upstream updateUsingItem consumes the integer attribute value each server tick.
-        int speed = (int) getEntityAttribute(MAID_USE_ITEM_SPEED).getAttributeValue();
-        long remaining = (long) remainingUseTicks(state) - speed;
-        if (remaining > 0 || this.continuousItemUse) {
-            int bounded = (int) Math.clamp(remaining, 1L, MAX_ITEM_USE_DURATION);
-            this.dataWatcher.updateObject(DATA_ITEM_USE, (bounded << 2) | (state & (NEW_ITEM_USE | 3)));
-        } else {
-            IMaidMeal meal = this.mealInUse;
-            stopUsingItem();
-            if (meal != null && (meal.onMaidFinishEating(this, stack, hand) || getItemInHand(hand) != stack
-                || stack.stackSize <= 0)) {
-                return;
-            }
-            if (stack.getItem() instanceof ItemFood food) {
-                finishFood(hand, food);
-            } else if (stack.getItem() instanceof ItemPotion potion && !ItemPotion.isSplash(stack.getItemDamage())) {
-                finishPotion(hand, potion);
-            }
-        }
-    }
-
-    private static int remainingUseTicks(int state) {
-        return (state >>> 2) & MAX_ITEM_USE_DURATION;
-    }
-
-    private void finishFood(int hand, ItemFood food) {
-        ItemStack consumed = this.maidInventory.decrStackSize(hand, 1);
-        MaidFoodEffects.apply(this, consumed);
-        MinecraftForge.EVENT_BUS.post(new MaidAfterEatEvent(this, consumed.copy()));
-        this.worldObj.playSoundAtEntity(this, "random.burp", 0.5F, 1.0F);
-        returnUseContainer(consumed, food instanceof ItemSoup ? Items.bowl : null);
-    }
-
-    private void finishPotion(int hand, ItemPotion potion) {
-        ItemStack consumed = this.maidInventory.decrStackSize(hand, 1);
-        applyDrinkingPotion(consumed, potion);
-        playSound("random.drink", 0.5F, 1.0F);
-        returnUseContainer(consumed, Items.glass_bottle);
-    }
-
-    public void applyDrinkingPotion(ItemStack stack, ItemPotion potion) {
-        List<PotionEffect> effects = potion.getEffects(stack);
-        if (effects != null) {
-            for (PotionEffect effect : effects) {
-                Potion type = Potion.potionTypes[effect.getPotionID()];
-                if (type != null) {
-                    if (type.isInstant()) {
-                        type.performEffect(this, effect.getAmplifier());
-                    } else {
-                        addPotionEffect(new PotionEffect(effect));
-                    }
-                }
-            }
-        }
-    }
-
-    private void returnUseContainer(ItemStack consumed, Item fallback) {
-        ItemStack remainder = consumed.getItem()
-            .getContainerItem(consumed);
-        if (remainder == null) {
-            Item configuredContainer = GeneralConfig.findConfiguredEatenReturnContainer(consumed);
-            if (configuredContainer != null) {
-                remainder = new ItemStack(configuredContainer);
-            }
-        }
-        if (remainder == null && fallback != null) {
-            remainder = new ItemStack(fallback);
-        }
-        if (remainder != null) {
-            ItemStack excess = this.maidInventory.addItemStackToInventory(remainder);
-            if (excess != null) {
-                entityDropItem(excess, 0.0F);
             }
         }
     }
@@ -2169,7 +2019,7 @@ public class EntityMaid extends EntityTameable implements IMaid {
         setFlag(0, false);
         clearActivePotions();
         reduceFavorabilityOnDeath();
-        dropMaidInventory();
+        MaidDeathInventory.drop(this);
     }
 
     private void restoreHealthAfterCancelledDeath() {
@@ -2183,55 +2033,8 @@ public class EntityMaid extends EntityTameable implements IMaid {
         // Equipment is collected with the rest of the maid inventory after death is accepted.
     }
 
-    private void dropMaidInventory() {
-        String ownerId = func_152113_b();
-        if (isTamed() && ownerId != null && !ownerId.isEmpty()) {
-            // PORT: upstream collects the maid inventory, backpack and film
-            // in an EntityTombstone, including when the owner is offline.
-            EntityTombstone tombstone = new EntityTombstone(this.worldObj, ownerId, this.posX, this.posY, this.posZ);
-            tombstone.setMaidName(getCommandSenderName());
-            for (int slot = 0; slot < MaidInventory.SIZE; slot++) {
-                ItemStack stack = this.maidInventory.getStackInSlot(slot);
-                if (stack != null) {
-                    tombstone.insertItem(stack);
-                    this.maidInventory.setInventorySlotContents(slot, null);
-                }
-            }
-            collectBaubles(tombstone::insertItem);
-            removeBackpack(tombstone::insertItem);
-            tombstone.insertItem(ItemFilm.maidToFilm(this));
-            if (MinecraftForge.EVENT_BUS.post(new MaidTombstoneEvent(this, tombstone))) {
-                return;
-            }
-            if (!this.worldObj.spawnEntityInWorld(tombstone)) {
-                // An earlier EntityJoinWorldEvent listener may already have indexed the rejected entity.
-                tombstone.setDead();
-                for (ItemStack stack : tombstone.getItems()) {
-                    if (stack != null) {
-                        entityDropItem(stack, 0.0F);
-                    }
-                }
-            }
-        } else {
-            for (int slot = 0; slot < MaidInventory.SIZE; slot++) {
-                ItemStack stack = this.maidInventory.getStackInSlot(slot);
-                if (stack != null) {
-                    entityDropItem(stack, 0.0F);
-                }
-            }
-            collectBaubles(stack -> entityDropItem(stack, 0.0F));
-            removeBackpack(stack -> entityDropItem(stack, 0.0F));
-            entityDropItem(ItemFilm.maidToFilm(this), 0.0F);
-        }
-    }
-
-    private void collectBaubles(java.util.function.Consumer<ItemStack> collect) {
-        for (int slot = 0; slot < this.baubleInventory.getSizeInventory(); slot++) {
-            ItemStack stack = this.baubleInventory.getStackInSlotOnClosing(slot);
-            if (stack != null) {
-                collect.accept(stack);
-            }
-        }
+    void removeBackpackOnDeath(Consumer<ItemStack> collect) {
+        this.backpackInteraction.remove(collect);
     }
 
     /**
@@ -2240,7 +2043,7 @@ public class EntityMaid extends EntityTameable implements IMaid {
      * each voice pack has its own name prefix ({@code maid.<pack>.<category>.<event>})
      * generated by {@code scripts/gen-sounds-json.py}.
      */
-    private String maidSound(String category, String event) {
+    String maidSound(String category, String event) {
         return MaidSoundPacks.soundName(getSoundPackId(), category, event);
     }
 
@@ -2411,14 +2214,12 @@ public class EntityMaid extends EntityTameable implements IMaid {
         updateHomeRestriction();
         this.brain.tick();
         super.onLivingUpdate();
-        tickUsingItem();
+        this.itemUseState.tick();
         if (this.playerHurtSoundCooldown > 0) {
             --this.playerHurtSoundCooldown;
         }
         if (!this.worldObj.isRemote) {
-            if (this.backpackDelay > 0) {
-                --this.backpackDelay;
-            }
+            this.backpackInteraction.tick();
             this.shield.tick();
             tickMealParticles();
             updateSwimmingPose();
@@ -2708,256 +2509,15 @@ public class EntityMaid extends EntityTameable implements IMaid {
     /** PORT: upstream EntityMaid#mobInteract/tameMaid, with persistent UUID ownership. */
     @Override
     public boolean interact(EntityPlayer player) {
-        if (player instanceof net.minecraftforge.common.util.FakePlayer) {
-            return false;
-        }
-        // getOwner() only resolves players in this world; an offline owner still owns the maid.
-        if (isTamed() && player.getUniqueID()
-            .toString()
-            .equals(func_152113_b())) {
-            if (MinecraftForge.EVENT_BUS.post(new InteractMaidEvent(player, this, player.getHeldItem()))) {
-                return true;
-            }
-            if (!worldObj.isRemote && handleBackpackInteraction(player)) {
-                return true;
-            }
-            ItemStack held = player.getHeldItem();
-            if (held != null && held.getItem() == Items.name_tag && held.hasDisplayName()) {
-                // Let vanilla apply the name from an anvil-named tag.
-                return false;
-            }
-            // PORT: upstream event/maid/DismountMaidEvent and SwitchSittingEvent run after item interactions.
-            if (player.isSneaking()) {
-                if (held != null && held.getItem() instanceof ItemKappaCompass) {
-                    // Let EntityPlayer.interactWith fall through to the compass's schedule action.
-                    return false;
-                }
-                if (ridingEntity != null || riddenByEntity != null) {
-                    if (!worldObj.isRemote) {
-                        if (ridingEntity != null) {
-                            dismountByOwner();
-                        }
-                        if (riddenByEntity instanceof EntityMaid passenger) {
-                            passenger.dismountByOwner();
-                        } else if (riddenByEntity != null) {
-                            riddenByEntity.mountEntity(null);
-                        }
-                    }
-                    return true;
-                }
-                if (!worldObj.isRemote) {
-                    setSitting(!isSitting());
-                    if (isSitting()) {
-                        getNavigator().clearPathEntity();
-                        setAttackTarget(null);
-                    }
-                    playSound("random.pop", 0.2F, ((rand.nextFloat() - rand.nextFloat()) * 0.7F + 1.0F) * 2.0F);
-                }
-                return true;
-            }
-            if (!worldObj.isRemote) {
-                openMaidGui(player);
-                return true;
-            }
-        }
-        if (worldObj.isRemote) {
-            return super.interact(player);
-        }
-        ItemStack held = player.getHeldItem();
-        boolean conversion = held != null && held.stackSize > 0 && held.getItem() instanceof ItemOwnerConversionTool;
-        if ((!isTamed() && isTamingItem(held)) || conversion) {
-            if (!MaidNumCapability.checkLimit(player)) {
-                return false;
-            }
-            setMaidOwner(player);
-            MinecraftForge.EVENT_BUS.post(new MaidTamedEvent(this, player, conversion));
-            if (!player.capabilities.isCreativeMode) {
-                --held.stackSize;
-                if (held.stackSize == 0) {
-                    player.inventory.setInventorySlotContents(player.inventory.currentItem, null);
-                }
-            }
-            MaidNumCapability.recordAcquisition(player);
-            getNavigator().clearPathEntity();
-            setAttackTarget(null);
-            worldObj.setEntityState(this, STATUS_HEARTS);
-            worldObj.playSoundAtEntity(player, maidSound("ai", "tamed"), 1.0F, 1.0F);
-            MaidAchievements.TAMED_MAID.award(player);
-            if (conversion) {
-                player.addChatMessage(
-                    new ChatComponentTranslation("message.touhou_little_maid.owner_conversion_tool.success"));
-            }
-            return true;
-        }
-        return super.interact(player);
+        return MaidInteraction.interact(this, player, () -> super.interact(player));
     }
 
     public static boolean isTemptationItem(ItemStack held) {
-        if (held == null || held.stackSize <= 0) {
-            return false;
-        }
-        String name = GeneralConfig.maidTemptationItem;
-        if (name.startsWith("#")) {
-            String ore = name.substring(1);
-            if (OreDictionary.doesOreNameExist(ore)) {
-                int acceptedId = OreDictionary.getOreID(ore);
-                for (int candidate : OreDictionary.getOreIDs(held)) {
-                    if (candidate == acceptedId) {
-                        return true;
-                    }
-                }
-                return false;
-            }
-            return held.getItem() == Items.cake;
-        }
-        Object item = Item.itemRegistry.getObject(name);
-        return held.getItem() == (item instanceof Item ? item : Items.cake);
+        return MaidInteraction.isTemptationItem(held);
     }
 
-    private static boolean isTamingItem(ItemStack held) {
-        if (held == null || held.stackSize <= 0) {
-            return false;
-        }
-        if (held.getItem() == Items.cake) {
-            return true;
-        }
-        String configured = GeneralConfig.maidTamedItem;
-        boolean oreConfigured = configured.startsWith("#");
-        for (int oreId : OreDictionary.getOreIDs(held)) {
-            String name = OreDictionary.getOreName(oreId);
-            if ("foodCake".equals(name) || oreConfigured && name.equals(configured.substring(1))) {
-                return true;
-            }
-        }
-        Object item = Item.itemRegistry.getObject(configured);
-        return !oreConfigured && held.getItem() == (item instanceof Item ? item : Items.cake);
-    }
-
-    // PORT: upstream event/maid/HandleBackpackEvent — 1.7.10 has no player item cooldown tracker.
-    private boolean handleBackpackInteraction(EntityPlayer player) {
-        ItemStack held = player.getHeldItem();
-        if (held == null || held.stackSize <= 0 || this.backpackDelay > 0) {
-            return false;
-        }
-        IMaidBackpack empty = BackpackManager.getEmptyBackpack();
-        IMaidBackpack current = getMaidBackpackType();
-        boolean shears = held.getItem() instanceof ItemShears;
-        IMaidBackpack replacement = shears ? empty : BackpackManager.find(held);
-        NBTTagCompound cooldowns = player.getEntityData();
-        long now = worldObj.getTotalWorldTime();
-        String cooldown = shears ? BACKPACK_SHEARS_READY_PREFIX + Item.itemRegistry.getNameForObject(held.getItem())
-            : BACKPACK_ITEM_READY;
-        if (replacement == null || replacement == current
-            || (!shears && replacement == empty)
-            || now < cooldowns.getLong(cooldown)) {
-            return false;
-        }
-        this.backpackDelay = BACKPACK_COOLDOWN_TICKS;
-        int firstOverflow = Math.max(MaidInventory.EQUIPMENT_SLOTS, replacement.getAvailableMaxContainerIndex());
-        if (!collectBackpackSlots(this.maidInventory, firstOverflow, stack -> dropBackpackItem(this, stack, 0.0F))
-            || !removeBackpack(
-                stack -> giveToPlayer(player, stack),
-                backpack -> backpack.onTakeOff(held, player, this))) {
-            this.backpackDelay = 0;
-            return true;
-        }
-        cooldowns.setLong(cooldown, now + BACKPACK_COOLDOWN_TICKS);
-        if (shears) {
-            held.damageItem(1, player);
-        } else {
-            equipBackpack(player, held, replacement);
-        }
-        playSound("mob.horse.leather", 0.5F, 1.0F);
-        return true;
-    }
-
-    private void equipBackpack(EntityPlayer player, ItemStack held, IMaidBackpack backpack) {
-        setMaidBackpackId(backpack.getId());
-        if ("tank_backpack".equals(backpack.getId())) {
-            backpackTank.readFromItem(held);
-            syncBackpackFluid();
-        }
-        --held.stackSize;
-        if (player.capabilities.isCreativeMode) {
-            // Replacing the stack prevents EntityPlayer.interactWith from restoring its creative count.
-            player.inventory
-                .setInventorySlotContents(player.inventory.currentItem, held.stackSize == 0 ? null : held.copy());
-        } else if (held.stackSize == 0) {
-            player.destroyCurrentEquippedItem();
-        }
-        backpack.onPutOn(held, player, this);
-        MaidAchievements.MAID_BACKPACK.award(player);
-    }
-
-    private void removeBackpack(Consumer<ItemStack> collect) {
-        removeBackpack(stack -> {
-            collect.accept(stack);
-            return true;
-        }, backpack -> {});
-    }
-
-    private boolean removeBackpack(Predicate<ItemStack> collect, Consumer<IMaidBackpack> onTakeOff) {
-        IMaidBackpack current = getMaidBackpackType();
-        if (current == null || current.getItem() == null) {
-            return true;
-        }
-        ItemStack bag = new ItemStack(current.getItem());
-        IInventory extraSlots = switch (current.getId()) {
-            case "furnace_backpack" -> this.backpackFurnace;
-            case "tank_backpack" -> this.backpackTank;
-            default -> null;
-        };
-        if (extraSlots != null && !collectBackpackSlots(extraSlots, 0, collect)) {
-            return false;
-        }
-        if (extraSlots == this.backpackTank) {
-            this.backpackTank.writeToItem(bag);
-        }
-        if (!collect.test(bag)) {
-            return false;
-        }
-        onTakeOff.accept(current);
-        if (extraSlots == this.backpackFurnace) {
-            this.backpackFurnace.resetProgress();
-        } else if (extraSlots == this.backpackTank) {
-            this.backpackTank.clearFluid();
-            syncBackpackFluid();
-        }
-        setMaidBackpackId("");
-        return true;
-    }
-
-    private static boolean collectBackpackSlots(IInventory inventory, int first, Predicate<ItemStack> collect) {
-        for (int slot = first; slot < inventory.getSizeInventory(); slot++) {
-            ItemStack stack = inventory.getStackInSlot(slot);
-            if (stack != null) {
-                if (stack.stackSize > 0 && !collect.test(stack)) {
-                    return false;
-                }
-                inventory.setInventorySlotContents(slot, null);
-            }
-        }
-        return true;
-    }
-
-    private static boolean giveToPlayer(EntityPlayer player, ItemStack stack) {
-        // InventoryPlayer can discard the remainder when a creative player's inventory is full.
-        if (!player.capabilities.isCreativeMode || player.inventory.getFirstEmptyStack() >= 0
-            && stack.stackSize <= Math.min(stack.getMaxStackSize(), player.inventory.getInventoryStackLimit())) {
-            player.inventory.addItemStackToInventory(stack);
-        }
-        return stack.stackSize <= 0 || dropBackpackItem(player, stack, 0.5F);
-    }
-
-    private static boolean dropBackpackItem(Entity source, ItemStack stack, float offsetY) {
-        EntityItem drop = new EntityItem(
-            source.worldObj,
-            source.posX,
-            source.posY + offsetY,
-            source.posZ,
-            stack.copy());
-        drop.delayBeforeCanPickup = 10;
-        return source.worldObj.spawnEntityInWorld(drop);
+    boolean interactBackpack(EntityPlayer player) {
+        return this.backpackInteraction.interact(player);
     }
 
     @Override

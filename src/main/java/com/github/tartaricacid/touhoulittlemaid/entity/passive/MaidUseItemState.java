@@ -1,0 +1,202 @@
+package com.github.tartaricacid.touhoulittlemaid.entity.passive;
+
+import java.util.List;
+
+import net.minecraft.init.Items;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemFood;
+import net.minecraft.item.ItemPotion;
+import net.minecraft.item.ItemSoup;
+import net.minecraft.item.ItemStack;
+import net.minecraft.potion.Potion;
+import net.minecraft.potion.PotionEffect;
+import net.minecraftforge.common.MinecraftForge;
+
+import com.github.tartaricacid.touhoulittlemaid.api.event.MaidAfterEatEvent;
+import com.github.tartaricacid.touhoulittlemaid.api.task.meal.IMaidMeal;
+import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
+import com.github.tartaricacid.touhoulittlemaid.entity.task.meal.MaidFoodEffects;
+
+/** MIT. PORT: upstream entity/passive/EntityMaid.java — 1.7.10 watcher-based use state and completion. */
+final class MaidUseItemState {
+
+    private final EntityMaid maid;
+    private final int watcher;
+    private ItemStack itemInUse;
+    private IMaidMeal mealInUse;
+    private int itemUseStartDuration;
+    private int itemUseSequence;
+    private boolean continuousItemUse;
+    private int clientTicksUsingItem;
+    private int clientItemUseMarker;
+    private static final int NEW_ITEM_USE = Integer.MIN_VALUE;
+    private static final int MAX_ITEM_USE_DURATION = Integer.MAX_VALUE >>> 2;
+
+    MaidUseItemState(EntityMaid maid, int watcher) {
+        this.maid = maid;
+        this.watcher = watcher;
+    }
+
+    void setMeal(IMaidMeal meal) {
+        this.mealInUse = meal;
+    }
+
+    public boolean isUsingItem() {
+        return (maid.getDataWatcher()
+            .getWatchableObjectInt(watcher) & 3) != 0;
+    }
+
+    /** Tests the exact stack backing the server-side use action. */
+    public boolean isUsingItem(ItemStack stack) {
+        return stack != null && this.itemInUse == stack && isUsingItem();
+    }
+
+    public int getUsedItemHand() {
+        return (maid.getDataWatcher()
+            .getWatchableObjectInt(watcher) & 3) - 1;
+    }
+
+    public int getTicksUsingItem() {
+        if (maid.worldObj.isRemote) {
+            return this.clientTicksUsingItem;
+        }
+        int state = maid.getDataWatcher()
+            .getWatchableObjectInt(watcher);
+        return (state & 3) == 0 ? 0 : this.itemUseStartDuration - remainingUseTicks(state);
+    }
+
+    boolean start(int hand, int minimumDuration, boolean continuous) {
+        ItemStack stack = maid.getItemInHand(hand);
+        if (maid.worldObj.isRemote || isUsingItem() || stack == null || stack.stackSize <= 0) {
+            return false;
+        }
+        int duration = Math.max(stack.getMaxItemUseDuration(), minimumDuration);
+        if (duration > 0) {
+            this.itemInUse = stack;
+            this.itemUseStartDuration = Math.min(duration, MAX_ITEM_USE_DURATION);
+            this.continuousItemUse = continuous;
+            this.itemUseSequence ^= NEW_ITEM_USE;
+            maid.getDataWatcher()
+                .updateObject(watcher, (this.itemUseStartDuration << 2) | this.itemUseSequence | (hand + 1));
+            return true;
+        }
+        return false;
+    }
+
+    void stop() {
+        if (!maid.worldObj.isRemote) {
+            maid.getDataWatcher()
+                .updateObject(watcher, 0);
+        }
+        this.itemInUse = null;
+        this.mealInUse = null;
+        this.itemUseStartDuration = 0;
+        this.continuousItemUse = false;
+        this.clientTicksUsingItem = 0;
+        this.clientItemUseMarker = 0;
+    }
+
+    void tick() {
+        int state = maid.getDataWatcher()
+            .getWatchableObjectInt(watcher);
+        if (maid.worldObj.isRemote) {
+            int marker = state & (NEW_ITEM_USE | 3);
+            this.clientTicksUsingItem = marker == 0 ? 0
+                : marker == this.clientItemUseMarker ? this.clientTicksUsingItem + 1 : 1;
+            this.clientItemUseMarker = marker;
+            return;
+        }
+        int hand = (state & 3) - 1;
+        if (hand < 0) {
+            return;
+        }
+        ItemStack stack = maid.getItemInHand(hand);
+        if (!maid.isEntityAlive() || maid.isSleeping()
+            || stack == null
+            || stack != this.itemInUse
+            || stack.stackSize <= 0) {
+            stop();
+            return;
+        }
+        // PORT: upstream updateUsingItem consumes the integer attribute value each server tick.
+        int speed = (int) maid.getEntityAttribute(EntityMaid.MAID_USE_ITEM_SPEED)
+            .getAttributeValue();
+        long remaining = (long) remainingUseTicks(state) - speed;
+        if (remaining > 0 || this.continuousItemUse) {
+            int bounded = (int) Math.clamp(remaining, 1L, MAX_ITEM_USE_DURATION);
+            maid.getDataWatcher()
+                .updateObject(watcher, (bounded << 2) | (state & (NEW_ITEM_USE | 3)));
+        } else {
+            IMaidMeal meal = this.mealInUse;
+            stop();
+            if (meal != null && (meal.onMaidFinishEating(maid, stack, hand) || maid.getItemInHand(hand) != stack
+                || stack.stackSize <= 0)) {
+                return;
+            }
+            if (stack.getItem() instanceof ItemFood food) {
+                finishFood(hand, food);
+            } else if (stack.getItem() instanceof ItemPotion potion && !ItemPotion.isSplash(stack.getItemDamage())) {
+                finishPotion(hand, potion);
+            }
+        }
+    }
+
+    private static int remainingUseTicks(int state) {
+        return (state >>> 2) & MAX_ITEM_USE_DURATION;
+    }
+
+    private void finishFood(int hand, ItemFood food) {
+        ItemStack consumed = maid.getMaidInventory()
+            .decrStackSize(hand, 1);
+        MaidFoodEffects.apply(maid, consumed);
+        MinecraftForge.EVENT_BUS.post(new MaidAfterEatEvent(maid, consumed.copy()));
+        maid.worldObj.playSoundAtEntity(maid, "random.burp", 0.5F, 1.0F);
+        returnUseContainer(consumed, food instanceof ItemSoup ? Items.bowl : null);
+    }
+
+    private void finishPotion(int hand, ItemPotion potion) {
+        ItemStack consumed = maid.getMaidInventory()
+            .decrStackSize(hand, 1);
+        applyDrinkingPotion(consumed, potion);
+        maid.playSound("random.drink", 0.5F, 1.0F);
+        returnUseContainer(consumed, Items.glass_bottle);
+    }
+
+    public void applyDrinkingPotion(ItemStack stack, ItemPotion potion) {
+        List<PotionEffect> effects = potion.getEffects(stack);
+        if (effects != null) {
+            for (PotionEffect effect : effects) {
+                Potion type = Potion.potionTypes[effect.getPotionID()];
+                if (type != null) {
+                    if (type.isInstant()) {
+                        type.performEffect(maid, effect.getAmplifier());
+                    } else {
+                        maid.addPotionEffect(new PotionEffect(effect));
+                    }
+                }
+            }
+        }
+    }
+
+    void returnUseContainer(ItemStack consumed, Item fallback) {
+        ItemStack remainder = consumed.getItem()
+            .getContainerItem(consumed);
+        if (remainder == null) {
+            Item configuredContainer = GeneralConfig.findConfiguredEatenReturnContainer(consumed);
+            if (configuredContainer != null) {
+                remainder = new ItemStack(configuredContainer);
+            }
+        }
+        if (remainder == null && fallback != null) {
+            remainder = new ItemStack(fallback);
+        }
+        if (remainder != null) {
+            ItemStack excess = maid.getMaidInventory()
+                .addItemStackToInventory(remainder);
+            if (excess != null) {
+                maid.entityDropItem(excess, 0.0F);
+            }
+        }
+    }
+
+}
