@@ -12,6 +12,9 @@
     "StructureChestMixin",
     "WeightedChestLootMixin"
   ],
-  "client": [],
+  "client": [
+    "client.HumanoidModelMixin",
+    "client.PaintingRendererMixin"
+  ],
   "server": []
 }

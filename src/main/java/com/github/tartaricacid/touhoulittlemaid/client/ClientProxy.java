@@ -411,6 +411,8 @@ public class ClientProxy extends CommonProxy {
         resources.registerReloadListener(manager -> ConditionManager.clearEntityTags());
         resources.registerReloadListener(manager -> StaticGeoModelLoader.clearCache());
         resources.registerReloadListener(EmojiResources.INSTANCE);
+        resources.registerReloadListener(
+            com.github.tartaricacid.touhoulittlemaid.client.resource.WineFoxPaintingTexture.INSTANCE);
         var renderer = new MaidBeaconItemRenderer();
         // GTNHLib registers its default item renderer when it reloads the blockstate model.
         resources.registerReloadListener(

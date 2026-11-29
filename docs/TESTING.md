@@ -2155,3 +2155,35 @@ GTNHLib 0.11.54 和 GTNHExtLib 1.0.5），加独立测试 JAR 为 244 个，Forg
 `_work/todo-fullpack-visible-1.log` / `todo-fullpack-visible-1-metrics.txt`，以及相应的 `50` 文件。
 隔离目录虽复用早先的 `performance-50-20261129-030822` 路径，每组实际数量由启动参数及指标中的 `count` 确认，
 每次均创建新世界并清除旧 PASS 文件。截图位于该目录的 `screenshots/`。
+
+## 163. P5 / P6 酒狐挂画、鱼竿与背负姿势
+
+仓库内 `MaidVisualSmoke` 复用精简原生客户端入口，仅在 `alignment` 模式下运行；测试类不进入生产 source set。
+2026-11-29 使用 JDK 25、RFB / lwjgl3ify 3.0.42 和 Angelica 2.2.43 完成完整构建及本节专项。
+
+```powershell
+.\gradlew.bat -I scripts/maid-client-smoke.gradle -PclientMode=alignment spotlessApply build runClient --offline --no-problems-report --no-configuration-cache
+```
+
+- 鱼竿：实际服务端女仆在坐垫上运行钓鱼 AI，客户端收到原生鱼钩及主人 watcher 后，主手使用 cast 图标。
+  同时检查副手和展示副本不切换；切出钓鱼任务、鱼钩销毁后主手恢复。
+- 背负：实际骑乘同步后检查变换过的 `ModelBiped`，双臂俯仰为 -65°、左右偏航为 +10° / -10°；
+  护甲模型同样生效。下车后复用同一模型恢复，非女仆乘客及非玩家载体不触发。
+- 挂画：通过原版 `EntityPainting` 随机候选选中酒狐，四个朝向均通过实体尺寸、表面检查、NBT 实体重建及
+  `S10PacketSpawnPainting` 编解码，客户端实际收到四幅正确画作；无支撑墙面拒绝放置，生存伤害掉落一张原版挂画。
+- 图集：原图文件与锁定上游的 SHA-256 一致；64×96 图片的 6144 个像素逐点与动态图集核对。
+  原生 `RenderPainting` 只为酒狐切换图集，普通画作保留原路径。完整资源重载后动态纹理复用且仍可渲染。
+  本次使用默认资源，未逐一验证第三方高清资源包；代码按图片分辨率扩大图集，不将原图缩成 32×48。
+
+最终运行目录：`_work/maid-client-smoke/alignment-1795923420466/`；外层日志：
+`_work/visual-alignment/client-alignment-hires.log`。该次输出 `MAID_VISUAL_ALIGNMENT_PASS` 并正常保存世界、退出客户端，
+完整 Gradle 调用通过。`screenshots/01-rod-uncast.png`、`02-rod-cast.png`、`03-rod-retracted.png`、
+`04-carry-pose.png` 和 `05-wine-fox-painting.png` 保留各阶段画面；已检查抛竿、背负及挂画截图。
+
+专项初次运行暴露了测试事件类必须为 public，以及原图分辨率不能等同于挂画逻辑尺寸的问题；
+前者只修改测试夹具，后者修正生产图集并重新完整构建、运行通过。历史失败日志保留，不作为通过证据。
+本节未运行完整 GTNH 整包，也未做性能优化或重新进行性能采样。
+
+同日补跑 `scripts/maid-brain-smoke.gradle` 的种子 2 专用服回归与完整构建，通过
+`MAID_BRAIN_SERIAL_PASS seed=2 coreTicks=1280 workResets=21` 及四种死亡库存守恒检查，
+确认共同侧的鱼钩引用和画作注册未引入客户端类加载问题。日志为 `_work/visual-alignment/server-regression.log`。

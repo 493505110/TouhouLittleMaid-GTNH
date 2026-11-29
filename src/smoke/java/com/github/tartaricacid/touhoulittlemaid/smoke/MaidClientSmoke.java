@@ -70,6 +70,12 @@ public final class MaidClientSmoke {
 
     @Mod.EventHandler
     public void init(FMLInitializationEvent event) {
+        if ("alignment".equals(System.getProperty("tlm.client.mode"))) {
+            FMLCommonHandler.instance()
+                .bus()
+                .register(new MaidVisualSmoke());
+            return;
+        }
         MinecraftForge.EVENT_BUS.register(this);
         FMLCommonHandler.instance()
             .bus()

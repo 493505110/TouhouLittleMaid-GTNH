@@ -70,8 +70,8 @@
 | `ThrownTridentMixin` | 删除：三叉戟实体及对应任务不在移植范围。 |
 | `client/ClientPacketListenerMixin` | 改写为 1.7.10 骑乘包、扫帚副座实体和 `MaidCarryHint`。 |
 | `client/compat/InvTweaksMixin` | 删除：目标包无该新版 Inventory Tweaks GUI API。 |
-| `client/HumanoidModelMixin` | 未移植纯视觉细节：玩家载有女仆时双臂的特殊摆姿。 |
-| `client/ItemPropertiesMixin` | 未移植 1.20 物品属性覆盖：女仆钓鱼竿的 cast 模型状态；1.7.10 无原版 item property override。 |
+| `client/HumanoidModelMixin` | 已改写为 `ModelBiped#setRotationAngles` 末尾注入：玩家载有女仆时，双臂俯仰 -65°，左右偏航 +10° / -10°；护甲共用，离座后恢复。 |
+| `client/ItemPropertiesMixin` | 已改写为女仆的 `getItemIcon`：主手原版鱼竿有存活鱼钩时使用原版 cast 图标，副手与展示副本保持原样；不引入 1.20 物品属性 API。 |
 | `client/LanguageMixin` | 改写为 Forge `.lang` 资源与本端语言回退。 |
 | `client/LivingEntityRendererMixin` | 改写为本端 GL11 / Tessellator 女仆渲染与名称标签路径。 |
 | `accessor/ArrowAccessor` | 不需要 mixin：1.7.10 箭实体公开字段和方法由本端箭任务直接读取。 |
@@ -80,8 +80,9 @@
 | `accessor/FenceGateBlockAccessor` | 不需要 mixin：门状态与寻路通过 1.7.10 方块 API 处理。 |
 | `accessor/LivingEntityAccessor` | 不需要 mixin：目标版本移动和跳跃状态通过本端实体 API 读取。 |
 
-本端保留 5 个目标版本专用 mixin：4 个战利品 mixin 覆盖普通箱 / 发射器、出生奖励箱、下界要塞走廊和钓鱼，
-另一个用于 Et Futurum 霜冰甘蔗兼容。它们不是照搬上游 Mixin；1.20 的战利品修饰器已按 Forge 1.7.10 入口重写。
+本端保留 5 个共同 mixin：4 个战利品 mixin 覆盖普通箱 / 发射器、出生奖励箱、下界要塞走廊和钓鱼，
+另一个用于 Et Futurum 霜冰甘蔗兼容；另有 2 个仅客户端 mixin，分别处理背负姿势和酒狐挂画纹理。
+它们按目标版本 API 适配；1.20 的战利品修饰器已按 Forge 1.7.10 入口重写。
 
 ## JSON 资源清点
 
@@ -114,8 +115,11 @@
   `EntityTFLich#attackEntityFrom` 按“投射物伤害且伤害值大于 2”减少护盾。本端普通弹幕走
   `DamageSource.causeThrownDamage`，`MaidRangedShot` 以系数 1.0 调用弹幕任务，默认攻击力 2 会得到大于 2 的伤害；
   末影终结者的特殊来源仅用于末影人 / 末影龙，命中巫妖仍使用投射物来源。此结论由目标 JAR 字节码和本端调用路径核对。
-- 酒狐画作是 1.20 的 32×48 `PaintingVariant` 与独立纹理。1.7.10 本端没有自定义画作注册 / 渲染适配，属于已确认的
-  纯装饰内容差异，未把上游画作资源带入 JAR。
+- 酒狐画作在 1.20 中是 32×48 逻辑像素的 `PaintingVariant`，实际独立图片为 64×96 像素。
+  本端用 Forge `EnumHelper.addArt` 注册 2×3 格原版挂画候选；内部画名 `tlm_wine_fox` 保持在原版生成包的
+  13 字符限制内，原版物品、表面检测、NBT 和掉落继续生效。仅该画作使用按资源分辨率生成的图集，
+  保留 64×96 原图、当前资源包的画背与边框，并支持资源重载。原图和 CC BY-NC-SA 4.0 署名已纳入分发，
+  四向同步、逐像素检查及原生画面验证见 `TESTING.md` 第 163 节。
 - `EntityMaid` 原为 125,351 bytes / 3,048 行。2026-11-29 将交互、背包、用物状态和死亡物品收集提取为四个包内组件，
   主类降至 105,526 bytes；保留实体继承、公开 API、watcher 编号及 NBT 格式。组件拆分的运行验证见 `TESTING.md` 第 160–162 节。
 
@@ -126,6 +130,6 @@
 - `gradlew.bat spotlessApply` 与 JDK 25 `gradlew.bat build --offline --no-problems-report --no-configuration-cache` 通过。
 - 弓箭重力边界及客户端发射者同步断言通过，日志 `_work/brain-smoke/run-bow-gravity-60-tick.log`；
   同次完整 Brain 冒烟在后续 tick 650 近战伤害断言失败，不作为完整回归通过记录。
-- IronChest 无线 IO 的实际库存搬运已通过第 158 节专用服专项；酒狐画作与女仆钓鱼竿 cast 外观仍为明确记录的视觉缺项。
+- IronChest 无线 IO 的实际库存搬运已通过第 158 节专用服专项；酒狐画作、女仆钓鱼竿 cast 外观和背负姿势已由第 163 节专项补齐。
 - 后续补充仓库内 P0–P6 代表性冒烟入口，覆盖串行 Brain、存档迁移、原生祭坛 / GUI / Gecko、双客户端及完整包性能对照，
   详见 `TESTING.md` 第 160–162 节。历史 tick 650 的失败没有可用原夹具用于确定根因；新串行夹具单独明确伤害与护甲断言。

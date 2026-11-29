@@ -69,13 +69,16 @@ public class MaidFishingHook extends Entity {
     @Override
     public void onUpdate() {
         super.onUpdate();
+        EntityMaid maid = getMaidOwner();
+        if (maid != null) {
+            maid.setFishingHook(this);
+        }
         if (worldObj.isRemote) {
             if (dataWatcher.getWatchableObjectByte(DATA_BITING) != 0) {
                 worldObj.spawnParticle("bubble", posX, posY, posZ, 0, 0.05D, 0);
             }
             return;
         }
-        EntityMaid maid = getMaidOwner();
         if (!validOwner(maid)) {
             setDead();
             return;

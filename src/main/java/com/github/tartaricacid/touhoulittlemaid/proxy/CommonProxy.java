@@ -147,6 +147,7 @@ public class CommonProxy {
             .register(saddleMaid);
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(new MaidEquipmentMessage.Tracker());
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(new MaidTaskDataMessage.Tracker());
+        com.github.tartaricacid.touhoulittlemaid.init.InitPainting.register();
         registerEntities();
         com.github.tartaricacid.touhoulittlemaid.item.enchantment.ModEnchantments.register();
         ModItems.register();

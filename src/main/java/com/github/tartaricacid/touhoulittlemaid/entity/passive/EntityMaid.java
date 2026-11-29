@@ -41,6 +41,7 @@ import net.minecraft.nbt.NBTTagList;
 import net.minecraft.potion.Potion;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.DamageSource;
+import net.minecraft.util.IIcon;
 import net.minecraft.util.MathHelper;
 import net.minecraft.util.Vec3;
 import net.minecraft.world.ChunkCoordIntPair;
@@ -97,6 +98,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.data.inner.AttackListData
 import com.github.tartaricacid.touhoulittlemaid.entity.favorability.FavorabilityCooldowns;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityPowerPoint;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
+import com.github.tartaricacid.touhoulittlemaid.entity.projectile.MaidFishingHook;
 import com.github.tartaricacid.touhoulittlemaid.entity.task.meal.MaidFoodEffects;
 import com.github.tartaricacid.touhoulittlemaid.entity.task.meal.MaidMealManager;
 import com.github.tartaricacid.touhoulittlemaid.gui.MaidGuiHandler;
@@ -191,6 +193,7 @@ public class EntityMaid extends EntityTameable implements IMaid {
     private final MaidBackpackInteraction backpackInteraction = new MaidBackpackInteraction(this);
     private final MaidUseItemState itemUseState = new MaidUseItemState(this, DATA_ITEM_USE);
     private final MaidShield shield = new MaidShield(this);
+    private MaidFishingHook fishingHook;
     private int workMealHeartDelay;
     private int healMealParticleDelay;
     private int gomokuWinCount;
@@ -1460,6 +1463,26 @@ public class EntityMaid extends EntityTameable implements IMaid {
                     .setEntityState(this, hand == MaidInventory.MAIN_HAND ? STATUS_SWING_MAIN : STATUS_SWING_OFF);
             }
         }
+    }
+
+    public void setFishingHook(MaidFishingHook hook) {
+        this.fishingHook = hook;
+    }
+
+    public boolean hasFishingHook() {
+        return this.fishingHook != null && !this.fishingHook.isDead
+            && this.fishingHook.worldObj == this.worldObj
+            && this.fishingHook.getMaidOwner() == this;
+    }
+
+    // PORT: upstream mixin/client/ItemPropertiesMixin — 1.7.10 ItemRenderer asks the entity for its icon.
+    @Override
+    @SideOnly(Side.CLIENT)
+    public IIcon getItemIcon(ItemStack stack, int pass) {
+        if (stack == getHeldItem() && stack.getItem() == Items.fishing_rod && hasFishingHook()) {
+            return Items.fishing_rod.func_94597_g();
+        }
+        return super.getItemIcon(stack, pass);
     }
 
     private void beginHandSwing(int hand) {
