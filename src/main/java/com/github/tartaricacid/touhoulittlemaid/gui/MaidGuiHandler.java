@@ -3,6 +3,7 @@ package com.github.tartaricacid.touhoulittlemaid.gui;
 import net.minecraft.client.gui.inventory.GuiChest;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.inventory.Container;
 import net.minecraft.inventory.ContainerChest;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -114,7 +115,9 @@ public class MaidGuiHandler implements IGuiHandler {
                     && maid.isEntityAlive()
                     && maid.isOwnedBy(player)
                     && player.getDistanceSqToEntity(maid) <= 64.0D) {
-                    return new MaidBackpackContainer(player.inventory, maid, backpack);
+                    Container custom = backpack.createContainer(player, maid);
+                    return custom == null ? new MaidBackpackContainer(player.inventory, maid, backpack)
+                        : custom.canInteractWith(player) ? custom : null;
                 }
                 return null;
             default:
@@ -171,7 +174,15 @@ public class MaidGuiHandler implements IGuiHandler {
                 return new GuiMaidConfig(player.inventory, maid);
             case BACKPACK:
                 IMaidBackpack backpack = BackpackManager.find(Item.getItemById(y));
-                return backpack == null ? null : new GuiMaid(player.inventory, maid, backpack);
+                if (backpack == null || !backpack.getId()
+                    .equals(maid.getMaidBackpackId())
+                    || !maid.isEntityAlive()
+                    || !maid.isOwnedBy(player)
+                    || player.getDistanceSqToEntity(maid) > 64.0D) {
+                    return null;
+                }
+                Object custom = backpack.createClientGui(player, maid);
+                return custom == null ? new GuiMaid(player.inventory, maid, backpack) : custom;
             default:
                 return null;
         }

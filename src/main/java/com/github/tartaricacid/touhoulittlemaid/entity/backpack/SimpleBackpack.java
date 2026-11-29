@@ -1,7 +1,9 @@
 package com.github.tartaricacid.touhoulittlemaid.entity.backpack;
 
 import net.minecraft.item.Item;
+import net.minecraft.util.ResourceLocation;
 
+import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.api.backpack.IMaidBackpack;
 
 /**
@@ -35,5 +37,18 @@ public final class SimpleBackpack implements IMaidBackpack {
     @Override
     public int getAvailableMaxContainerIndex() {
         return this.availableMaxContainerIndex;
+    }
+
+    @Override
+    public ResourceLocation getBackpackModel() {
+        if (item == null) return null;
+        String geometry = "ender_chest_backpack".equals(id) ? "end_chest_backpack" : id;
+        return new ResourceLocation(TouhouLittleMaid.MOD_ID, "models/bedrock/entity/backpack/" + geometry + ".json");
+    }
+
+    @Override
+    public ResourceLocation getBackpackTexture() {
+        return item == null ? null
+            : new ResourceLocation(TouhouLittleMaid.MOD_ID, "textures/bedrock/entity/backpack/" + id + ".png");
     }
 }

@@ -1,7 +1,7 @@
 # MIT. Reproducible representative P0-P6 acceptance; fixtures never enter the release source set.
 [CmdletBinding()]
 param(
-    [ValidateSet('All', 'Server', 'Client', 'Network', 'FullPack')][string]$Suite = 'Server',
+    [ValidateSet('All', 'Server', 'Client', 'Network', 'FullPack', 'Extensions')][string]$Suite = 'Server',
     [long]$Seed = 2,
     [string]$Instance = '_work/prism/instances/GT New Horizons 2.9.0'
 )
@@ -39,6 +39,16 @@ try {
     }
     if ($Suite -in @('All', 'Network')) {
         & .\scripts\run-maid-sync-smoke.ps1 *> (Join-Path $resultDirectory 'network.log')
+    }
+    if ($Suite -in @('All', 'Extensions')) {
+        # Separate processes preserve client/server classloading checks and isolate custom content.
+        Invoke-SmokeGradle 'home-meal' @('-I', 'scripts/maid-home-meal-smoke.gradle', "-PhomeMealSeed=$Seed", 'spotlessApply', 'build', 'runServer')
+        Invoke-SmokeGradle 'backpack-extension-server' @('-I', 'scripts/maid-backpack-extension-smoke.gradle', 'build', 'runServer')
+        Invoke-SmokeGradle 'backpack-extension-client' @('-I', 'scripts/maid-backpack-extension-smoke.gradle', 'runClient')
+        Invoke-SmokeGradle 'box' @('-I', 'scripts/maid-box-smoke.gradle', 'build', 'runClient')
+        # The altar init script extracts only IC2 API classes from the local GTNH JAR for CraftTweaker.
+        $ic2 = Join-Path $Instance '.minecraft/mods/industrialcraft-2-2.2.828-experimental.jar'
+        Invoke-SmokeGradle 'altar-entity' @('-I', 'scripts/maid-altar-entity-smoke.gradle', "-PaltarIc2Jar=$ic2", 'build', 'runServer')
     }
     if ($Suite -in @('All', 'FullPack')) {
         # P6: sequential runs avoid two test clients competing for the GPU.

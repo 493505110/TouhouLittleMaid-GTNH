@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTBase;
+import net.minecraft.nbt.NBTTagCompound;
 import net.minecraftforge.oredict.OreDictionary;
 
 import com.github.tartaricacid.touhoulittlemaid.capability.PowerCapability;
@@ -13,6 +15,7 @@ import com.github.tartaricacid.touhoulittlemaid.crafting.AltarRecipes;
 
 import minetweaker.IUndoableAction;
 import minetweaker.MineTweakerAPI;
+import minetweaker.api.data.IData;
 import minetweaker.api.item.IIngredient;
 import minetweaker.api.item.IItemStack;
 import minetweaker.api.minecraft.MineTweakerMC;
@@ -38,6 +41,31 @@ public final class AltarTweaker {
             || result.getItemDamage() == OreDictionary.WILDCARD_VALUE) {
             throw new IllegalArgumentException("Altar recipe " + id + " needs a concrete item output");
         }
+        AltarIngredient[] ingredients = validateRecipe(id, power, inputs);
+        MineTweakerAPI.apply(new EditRecipe(id, AltarRecipe.ofItem(id, power, result.copy(), ingredients)));
+    }
+
+    @ZenMethod
+    public static void addEntityRecipe(String id, String entityName, IData data, float power, IIngredient[] inputs) {
+        addEntityRecipe(id, entityName, data, power, inputs, null, "");
+    }
+
+    /** PORT: upstream AltarRecipeSerializer entity data, copyInput and copyTag. */
+    @ZenMethod
+    public static void addEntityRecipe(String id, String entityName, IData data, float power, IIngredient[] inputs,
+        IIngredient copyInput, String copyTag) {
+        AltarIngredient[] ingredients = validateRecipe(id, power, inputs);
+        NBTBase raw = data == null ? new NBTTagCompound() : MineTweakerMC.getNBT(data);
+        if (!(raw instanceof NBTTagCompound tag)) {
+            throw new IllegalArgumentException("Altar entity output data must be an NBT compound");
+        }
+        AltarIngredient source = copyInput == null ? null : toIngredient(id, copyInput);
+        MineTweakerAPI
+            .apply(new EditRecipe(id, AltarRecipe.ofEntity(id, power, entityName, tag, source, copyTag, ingredients)));
+    }
+
+    private static AltarIngredient[] validateRecipe(String id, float power, IIngredient[] inputs) {
+        validateId(id);
         if (!Float.isFinite(power) || power < 0 || power > PowerCapability.MAX_POWER) {
             throw new IllegalArgumentException(
                 "Altar recipe " + id + " needs power between 0 and " + PowerCapability.MAX_POWER);
@@ -47,19 +75,21 @@ public final class AltarTweaker {
         }
         AltarIngredient[] ingredients = new AltarIngredient[inputs.length];
         for (int i = 0; i < inputs.length; i++) {
-            IIngredient input = inputs[i];
-            if (input == null || input.getAmount() != 1
-                || input.hasTransformers()
-                || !input.getLiquids()
-                    .isEmpty()) {
-                throw new IllegalArgumentException(
-                    "Altar recipe " + id + " ingredient " + (i + 1) + " must consume one item without a transformer");
-            }
-            ingredients[i] = AltarIngredient.matching(
-                stack -> input.matches(MineTweakerMC.getIItemStack(stack.copy())),
-                () -> displayStacks(input));
+            ingredients[i] = toIngredient(id, inputs[i]);
         }
-        MineTweakerAPI.apply(new EditRecipe(id, AltarRecipe.ofItem(id, power, result.copy(), ingredients)));
+        return ingredients;
+    }
+
+    private static AltarIngredient toIngredient(String id, IIngredient input) {
+        if (input == null || input.getAmount() != 1
+            || input.hasTransformers()
+            || !input.getLiquids()
+                .isEmpty()) {
+            throw new IllegalArgumentException(
+                "Altar recipe " + id + " ingredients must consume one item without a transformer");
+        }
+        return AltarIngredient
+            .matching(stack -> input.matches(MineTweakerMC.getIItemStack(stack.copy())), () -> displayStacks(input));
     }
 
     @ZenMethod

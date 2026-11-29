@@ -29,7 +29,7 @@ final class MaidDeathInventory {
                 }
             }
             collectBaubles(maid, tombstone::insertItem);
-            maid.removeBackpackOnDeath(tombstone::insertItem);
+            maid.removeBackpackOnDeath(tombstone, tombstone::insertItem);
             tombstone.insertItem(ItemFilm.maidToFilm(maid));
             if (MinecraftForge.EVENT_BUS.post(new MaidTombstoneEvent(maid, tombstone))) {
                 return;
@@ -52,7 +52,12 @@ final class MaidDeathInventory {
                 }
             }
             collectBaubles(maid, stack -> maid.entityDropItem(stack, 0.0F));
-            maid.removeBackpackOnDeath(stack -> maid.entityDropItem(stack, 0.0F));
+            // Extension inventories use the same collection hook when no physical grave is created.
+            EntityTombstone collected = new EntityTombstone(maid.worldObj, "", maid.posX, maid.posY, maid.posZ);
+            maid.removeBackpackOnDeath(collected, stack -> maid.entityDropItem(stack, 0.0F));
+            for (ItemStack stack : collected.getItems()) {
+                if (stack != null) maid.entityDropItem(stack, 0.0F);
+            }
             maid.entityDropItem(ItemFilm.maidToFilm(maid), 0.0F);
         }
     }

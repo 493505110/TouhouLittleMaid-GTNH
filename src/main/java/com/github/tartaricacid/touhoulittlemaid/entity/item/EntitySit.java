@@ -125,7 +125,7 @@ public class EntitySit extends Entity {
             if (wrongActivity || missing
                 || maid.hurtTime > 0
                 || !maid.isEntityAlive()
-                || (!bed && maidSeatTicks >= 100)) {
+                || (!bed && maidSeatTicks >= 100 && !maid.isUsingItem())) {
                 maid.mountEntity(null);
                 setDead();
                 return;

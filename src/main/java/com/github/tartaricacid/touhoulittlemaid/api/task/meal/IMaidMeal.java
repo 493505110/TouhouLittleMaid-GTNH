@@ -7,7 +7,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 /** PORT: upstream api/task/meal/IMaidMeal — use maid equipment slot indices for hands. */
 public interface IMaidMeal {
 
-    /** Immediate home meals receive one portion directly from their container. */
+    /** Legacy sentinel for extensions that check food outside a hand; new home meals receive a real hand. */
     int NO_HAND = -1;
 
     /** Tests a nonempty candidate without changing inventory or maid state. */
@@ -16,7 +16,7 @@ public interface IMaidMeal {
     /**
      * Runs on the server. For a hand meal, the stack is already in the given
      * hand and the rule can consume it immediately or call {@code maid.startUsingItem(hand)}.
-     * For a home meal, the stack is the portion already removed from the container.
+     * Home meals also use a real hand, holding one portion borrowed from their container.
      */
     void onMaidEat(EntityMaid maid, ItemStack stack, int hand);
 

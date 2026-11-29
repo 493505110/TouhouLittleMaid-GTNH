@@ -28,8 +28,8 @@ public class TileEntityPicnicMat extends TileEntity implements IInventory {
 
     public static final int SLOT_COUNT = 9;
 
-    /** Slots rendered as food on the mat (the first three hide model parts). */
-    public static final int FIRST_FOOD_SLOT = 3;
+    /** All nine slots hold food; the first three also control built-in model decorations. */
+    public static final int FIRST_FOOD_SLOT = 0;
 
     private static final String CENTER_POS_TAG = "CenterPos";
     private static final String ITEMS_TAG = "Items";

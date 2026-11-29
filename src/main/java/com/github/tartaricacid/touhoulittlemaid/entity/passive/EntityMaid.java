@@ -52,6 +52,7 @@ import net.minecraftforge.common.ISpecialArmor.ArmorProperties;
 import net.minecraftforge.common.MinecraftForge;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
+import com.github.tartaricacid.touhoulittlemaid.api.backpack.IBackpackData;
 import com.github.tartaricacid.touhoulittlemaid.api.backpack.IMaidBackpack;
 import com.github.tartaricacid.touhoulittlemaid.api.entity.IMaid;
 import com.github.tartaricacid.touhoulittlemaid.api.entity.data.TaskDataKey;
@@ -201,6 +202,9 @@ public class EntityMaid extends EntityTameable implements IMaid {
     public static final String TANK_BACKPACK_NBT = "MaidBackpackTank";
     private final BackpackFurnace backpackFurnace = new BackpackFurnace();
     private final BackpackTank backpackTank = new BackpackTank();
+    private String backpackDataId;
+    private IBackpackData backpackData;
+    public static final String BACKPACK_DATA_NBT = "MaidBackpackData";
     private static final int FLAG_HOME = 1;
     private static final int FLAG_PICKUP = 2;
     private static final int FLAG_RIDEABLE = 4;
@@ -569,9 +573,6 @@ public class EntityMaid extends EntityTameable implements IMaid {
     public void consumeDefaultHomeMeal(ItemStack meal, ItemFood food) {
         heal(food.func_150905_g(meal));
         MaidFoodEffects.apply(this, meal);
-        if (this.ridingEntity instanceof EntitySit seat && EntitySit.HOME_MEAL.equals(seat.getJoyType())) {
-            recordPicnicMeal(meal, food);
-        }
         MinecraftForge.EVENT_BUS.post(new MaidAfterEatEvent(this, meal.copy()));
         playSound("random.eat", 0.6F, 1.0F);
         this.itemUseState.returnUseContainer(meal, food instanceof ItemSoup ? Items.bowl : null);
@@ -1232,7 +1233,23 @@ public class EntityMaid extends EntityTameable implements IMaid {
     }
 
     public void setMaidBackpackId(String id) {
-        this.dataWatcher.updateObject(DATA_BACKPACK, id == null ? "" : id);
+        String next = id == null ? "" : id;
+        if (!next.equals(getMaidBackpackId())) {
+            backpackDataId = null;
+            backpackData = null;
+        }
+        this.dataWatcher.updateObject(DATA_BACKPACK, next);
+    }
+
+    /** Per-maid state; an extension's factory never shares state between different entities. */
+    public IBackpackData getBackpackData() {
+        String id = getMaidBackpackId();
+        if (!id.equals(backpackDataId)) {
+            backpackDataId = id;
+            IMaidBackpack backpack = getMaidBackpackType();
+            backpackData = backpack != null && backpack.hasBackpackData() ? backpack.getBackpackData(this) : null;
+        }
+        return backpackData;
     }
 
     public BackpackFurnace getBackpackFurnace() {
@@ -1564,7 +1581,7 @@ public class EntityMaid extends EntityTameable implements IMaid {
     }
 
     public void startMeal(int hand, MaidMealType mealType) {
-        if (worldObj.isRemote || isUsingItem() || mealType == MaidMealType.HOME_MEAL) {
+        if (worldObj.isRemote || isUsingItem()) {
             return;
         }
         ItemStack meal = getItemInHand(hand);
@@ -1598,7 +1615,14 @@ public class EntityMaid extends EntityTameable implements IMaid {
             if (points > 0) {
                 this.workMealHeartDelay = meal.getMaxItemUseDuration();
             }
-        }
+        } else if (mealType == MaidMealType.HOME_MEAL && this.ridingEntity instanceof EntitySit seat
+            && EntitySit.HOME_MEAL.equals(seat.getJoyType())) {
+                int previous = getFavorability();
+                recordPicnicMeal(meal, food);
+                if (getFavorability() > previous) {
+                    this.workMealHeartDelay = meal.getMaxItemUseDuration();
+                }
+            }
     }
 
     private static void checkHand(int hand) {
@@ -1848,6 +1872,14 @@ public class EntityMaid extends EntityTameable implements IMaid {
         tag.setString(SKIN_NBT, getSkinId());
         tag.setString(SOUND_PACK_NBT, getSoundPackId());
         tag.setString(BACKPACK_NBT, getMaidBackpackId());
+        IBackpackData customBackpack = getBackpackData();
+        if (customBackpack != null) {
+            NBTTagCompound backpackTag = new NBTTagCompound();
+            customBackpack.save(backpackTag, this);
+            tag.setTag(BACKPACK_DATA_NBT, backpackTag);
+        } else {
+            tag.removeTag(BACKPACK_DATA_NBT);
+        }
         tag.setLong(HOME_MEAL_NBT, Math.max(0L, nextHomeMeal - worldObj.getTotalWorldTime()));
         if ("furnace_backpack".equals(getMaidBackpackId())) {
             NBTTagCompound furnace = new NBTTagCompound();
@@ -1914,8 +1946,12 @@ public class EntityMaid extends EntityTameable implements IMaid {
         }
         String backpack = tag.getString(BACKPACK_NBT);
         nextHomeMeal = worldObj.getTotalWorldTime() + Math.min(600L, Math.max(0L, tag.getLong(HOME_MEAL_NBT)));
-        if (BackpackManager.find(backpack) != null) {
-            this.dataWatcher.updateObject(DATA_BACKPACK, backpack);
+        setMaidBackpackId(BackpackManager.find(backpack) == null ? "" : backpack);
+        // Reading into an existing entity must also replace an earlier instance's custom data.
+        backpackDataId = null;
+        IBackpackData customBackpack = getBackpackData();
+        if (customBackpack != null && tag.hasKey(BACKPACK_DATA_NBT, 10)) {
+            customBackpack.load(tag.getCompoundTag(BACKPACK_DATA_NBT), this);
         }
         if ("furnace_backpack".equals(getMaidBackpackId())) {
             backpackFurnace.readFromNBT(tag.getCompoundTag(FURNACE_BACKPACK_NBT));
@@ -2056,8 +2092,9 @@ public class EntityMaid extends EntityTameable implements IMaid {
         // Equipment is collected with the rest of the maid inventory after death is accepted.
     }
 
-    void removeBackpackOnDeath(Consumer<ItemStack> collect) {
-        this.backpackInteraction.remove(collect);
+    void removeBackpackOnDeath(com.github.tartaricacid.touhoulittlemaid.entity.item.EntityTombstone tombstone,
+        Consumer<ItemStack> collect) {
+        this.backpackInteraction.remove(tombstone, collect);
     }
 
     /**
@@ -2252,6 +2289,10 @@ public class EntityMaid extends EntityTameable implements IMaid {
         }
         if (!this.worldObj.isRemote) {
             this.backpackInteraction.tick();
+            IBackpackData customBackpack = getBackpackData();
+            if (customBackpack != null) {
+                customBackpack.serverTick(this);
+            }
             this.shield.tick();
             tickMealParticles();
             updateSwimmingPose();
@@ -2281,6 +2322,8 @@ public class EntityMaid extends EntityTameable implements IMaid {
                 syncBackpackFluid();
             }
         } else {
+            // Network DataWatcher changes also detach/recreate the client-side extension state.
+            getBackpackData();
             spawnInvulnerableParticles();
             this.previousSwimAmount = this.swimAmount;
             this.swimAmount = MathHelper.clamp_float(this.swimAmount + (isMaidSwimming() ? 0.15F : -0.15F), 0, 1);

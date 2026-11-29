@@ -1023,3 +1023,5 @@ pack.touhou_little_maid.sound.desc=This voice was delivered by Amitoro's Voice M
 pack.touhou_little_maid.sound.name=Default Sound
 sound_pack.littlemaid_peco.desc=This is a sound pack of the energetic hungry maid
 sound_pack.littlemaid_peco.name=LittleMaid PECO
+chat_bubble.touhou_little_maid.inner.home_meal.two_hand_is_full=I need a free hand or enough backpack space before I can eat.
+chat_bubble.touhou_little_maid.inner.home_meal.meal_is_empty=There is no suitable food left for my meal.

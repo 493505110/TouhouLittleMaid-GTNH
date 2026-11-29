@@ -1021,3 +1021,5 @@ pack.touhou_little_maid.sound.desc=§7使用的音效由 あみたろの声素�
 pack.touhou_little_maid.sound.name=默认音效
 sound_pack.littlemaid_peco.desc=这是一个饥肠辘辘但却活力四射的女仆音效包。 ——“这么美味的食物！爱你哦主人”
 sound_pack.littlemaid_peco.name=LittleMaid PECO 音效包
+chat_bubble.touhou_little_maid.inner.home_meal.two_hand_is_full=双手都占着，背包也放不下手里的东西，没法吃饭了。
+chat_bubble.touhou_little_maid.inner.home_meal.meal_is_empty=没有可以吃的饭菜了。

@@ -63,6 +63,9 @@ callback 将调用定位到 `MultiDrawElementsIndirect`。把本地
 
 ## 4. P0 验收清单
 
+本节保留早期验收快照，未勾选不代表当前重新发现故障。后续实际 GTNH 独立服务端、
+完整客户端及仓库代表性套件结果分别见第 154、160 节；当前未完成工作以 `PORTING_TODO.md` 为准。
+
 - [ ] 客户端 FML 日志包含 `Touhou Little Maid <版本> (GTNH 1.7.10 port) preInit`
 - [ ] 无 `NoClassDefFoundError` / `NoSuchMethodError` / `ClassCastException`
 - [ ] `required-after:gtnhlib` 依赖被正确解析
@@ -87,9 +90,9 @@ callback 将调用定位到 `MultiDrawElementsIndirect`。把本地
 - [x] 女仆语音（2026-11-21 人工验证）：两个语音包 435 个 ogg 注册为 57 个
       字符串音效事件；待机/受伤/死亡/驯服/环境音效正常；`GuiMaidSound`
       可切换语音包并试听
-- [ ] 存档退出重进 → 位置/状态/模型保留（NBT 往返已验证 owner/sitting，
-      真实重载待测）
-- [ ] 双客户端 → 另一方看到同步动画
+- [x] 存档退出重进 → 位置/状态/模型保留。后续独立进程真实重载已覆盖，见第 161 节；
+      不再沿用早期“真实重载待测”状态。
+- [x] 双客户端 → 另一方看到同步动画。后续专用服与双客户端验收、重连及快照核对见第 161 节。
 - [ ] F3 帧率无明显下降（单女仆 < 1 ms/tick 客户端）
 
 ### 5.1 从仓库复验基础交互
@@ -2034,7 +2037,7 @@ $ironJar = (Resolve-Path '_work/prism/instances/GT New Horizons 2.9.0/.minecraft
 
 ## 160. 仓库内 P0–P6 冒烟入口与串行 Brain
 
-`scripts/run-maid-milestone-smoke.ps1` 提供 `Server`（默认）、`Client`、`Network`、`FullPack` 和 `All`。
+`scripts/run-maid-milestone-smoke.ps1` 提供 `Server`（默认）、`Client`、`Network`、`FullPack`、`Extensions` 和 `All`。
 使用 PowerShell 7、`JAVA_HOME` 指向 JDK 25，并预先准备 Gradle 离线缓存；完整包还需已下载完整依赖的本地 Prism 实例。
 每个入口先完整构建；每个场景独立运行，断言失败、超时或缺少 PASS 文件均终止。结果与外层日志写入
 `_work/maid-milestone-smoke/<时间戳>/`。这些是代表性回归入口，不替代本文此前记录的全部功能专项。
@@ -2048,11 +2051,13 @@ $ironJar = (Resolve-Path '_work/prism/instances/GT New Horizons 2.9.0/.minecraft
 | P4 | 原生四种 GUI、双客户端权限与同步、断线重连 | Client / Network |
 | P5 | 原生模型缩略图、音效包列表、Gecko 关键帧与旋转复位 | Client |
 | P6 | 无线 IO、实际 Anvil 迁移、双客户端、完整包活动性能对照 | Server / Network / FullPack |
+| P2 / P3 / P5 / P6 | 家庭餐、第三方背包、召唤箱及 CraftTweaker 自定义实体产出 | Extensions |
 
 ```powershell
 .\scripts\run-maid-milestone-smoke.ps1 -Suite Server -Seed 2
 .\scripts\run-maid-milestone-smoke.ps1 -Suite Client
 .\scripts\run-maid-milestone-smoke.ps1 -Suite Network
+.\scripts\run-maid-milestone-smoke.ps1 -Suite Extensions
 .\scripts\run-maid-milestone-smoke.ps1 -Suite FullPack -Instance '<本地 Prism GTNH 2.9.0 实例目录>'
 ```
 
@@ -2441,3 +2446,159 @@ $backupDir = '_work/maid-backup-smoke/fresh-run' # 首次写入须选不存在�
 
 适配范围：1.7.10 NBT 格式用于本端恢复，不直接导入上游 1.20 的存档；备份仅覆盖已加载并 tick 的已归属女仆。
 命令沿用等级 2 且目标玩家须在线。没有重跑完整 GTNH 整包或真实客户端聊天点击，不证明断电、磁盘损坏时的设备级持久性。
+
+## 171. P2 / P5 召唤箱专用模型与展开动画
+
+2026-11-29，JDK 25.0.4 / RFB、Angelica 2.2.43 原生精简客户端。
+`scripts/maid-box-smoke.gradle` 单独编译 `MaidBoxSmoke`，不加入生产 source set。
+
+- 采用锁定上游 `models/bedrock/entity/cake_box.json` 与 `cake_box_0..7.png`，
+  九个文件 SHA-256 均与 `ref/upstream-1.20/` 相同，资产归属和 CC BY-NC-SA 4.0 已列入 `NOTICE.md`。
+- 实际 FBO 绘制八种纹理各四种状态：闭盖、开盖、展开 50%、展开 100%。
+  32 个画面核对真实源纹理色板、像素覆盖、阶段 / 纹理差异及 GL 状态恢复。
+- 真实集成服务端只召唤一名女仆；三阶段交互、手动清理与自动清理各掉落一张纸。
+  24 tick 中途 NBT 恢复、44 次动画进度采样、晚追踪及 partialTicks 插值通过。
+- 首轮夹具要求采样色数大于 8，但纹理 6 原图本身仅有 8 种 RGBA 色，导致误报。
+  最终改为匹配实际源色板和覆盖量，继续保留全部差异断言；另保存该纹理四阶段诊断图。
+  首轮失败日志 `_work/remaining-box.log` 保留，没有补写旧 PASS。
+
+```powershell
+.\gradlew.bat -I scripts/maid-box-smoke.gradle spotlessApply build runClient --offline --no-problems-report --no-configuration-cache
+```
+
+最终日志 `_work/remaining-box-final.log` 含 `MAID_BOX_RENDER_PASS`、`MAID_BOX_NBT_RESTORE_PASS`、
+`MAID_BOX_ANIMATION_SYNC_PASS`、`MAID_BOX_INTERACTION_PASS` 和 `MAID_BOX_SMOKE_PASS`，
+完整构建 `BUILD SUCCESSFUL in 2m 26s`。
+目录 `_work/maid-box-smoke/1795938390215/` 的 `result.txt` 为 `PASS`，
+`screenshots/box-stages.png` 的 32 格画面已人工查看，几何、纹理和逐步展开可见。
+
+适配边界：按同步游戏 tick 驱动动画，暂停时不推进；保留本端 `1.6 × 1.6` 交互碰撞箱。
+本轮没有重跑完整 GTNH 整包。新建精简实例仍有既有 NEI 翻译配置、GTNH 团队和音频告警，
+不将本专项通过扩大为这些系统的验收。
+
+## 172. P3 / P5 家庭餐与野餐完整使用流程
+
+2026-11-29，JDK 25.0.4 / RFB 精简独立服务端。`maid-home-meal-smoke.gradle`
+仅编译独立的 `MaidHomeMealSmoke`，调用实际女仆用物状态和家庭 AI。
+
+- 默认食物随机选取一个候选槽，借一份到真实主 / 副手，按完整使用时长消费后回血、应用药效、
+  返还容器并发布一次 `MaidAfterEatEvent`。同时覆盖自定义即时消费及定时完成回调。
+- 原持物可暂存到多个部分堆叠，使用完毕按实际剩余物恢复；无足够存储空间时拒绝开始并显示气泡。
+  换手或受伤中断时不覆盖玩家新物品，源柜失效时将未吃食物退回可用库存或掉落。
+- 包满且 Forge 取消食物掉落时，保留未吃食物在真实手位、原持物在真实背包，
+  两种初始手位场景均验证 NBT 往返，取消操作不结算回血或完成事件。
+- 九个野餐槽均可选食；160 tick 食物完成前不会因旧 100 tick 座位计时而离座。
+  好感、野餐成就及冷却沿用上游在开始用餐时结算，与完成时的消费和药效分开。
+
+```powershell
+.\gradlew.bat -I scripts/maid-home-meal-smoke.gradle -PhomeMealSeed=0 spotlessApply build runServer --offline --no-problems-report --no-configuration-cache
+```
+
+上一会话最终日志 `_work/remaining-home-meal-final.log` 输出
+`MAID_HOME_MEAL_PASS checks=696 eatEvents=5`，`BUILD SUCCESSFUL in 33s`；
+目录 `_work/maid-home-meal-smoke/seed-0-1795938672925/` 的 `result.txt` 为 `PASS`。
+
+接续复核发现空野餐垫原先被选址预过滤，使“无食物”气泡只在直接调用夹具时可达。
+修正为正常入座后检查，并在失败后等待 200 tick 再选择用餐目标；空零食柜仍不作为疗伤目标，
+床和娱乐目标不受重试间隔影响。新增真实 AI 入口检查空垫提示、双手不动、101 tick 正常离座、
+补食后 199 tick 内不重试、200 tick 后重新选择及完整消费 / 原物归位。
+本轮日志 `_work/continue-home-meal-final.log` 输出 `MAID_HOME_MEAL_PASS checks=805 eatEvents=6`，
+`BUILD SUCCESSFUL in 1m 10s`，目录 `_work/maid-home-meal-smoke/seed-0-1795941233982/` 结果为 `PASS`。
+
+适配边界：普通默认食物通过本端非玩家回调完成，不能通用调用要求 `EntityPlayer` 的任意模组食用钩子。
+进行中存档只保存真实手和背包库存，重载停止本次用餐，不恢复使用计时或自动将暂存原物换回手中。
+此专项没有覆盖用餐中死亡或完整 GTNH 整包，也不替代客户端进食动画的人工验收。
+
+## 173. P2 / P6 第三方功能背包契约
+
+2026-11-29，JDK 25.0.4 / RFB 独立精简专用服与 Angelica 原生客户端。
+`maid-backpack-extension-smoke.gradle` 仅在独立 source set 注册扩展背包夹具。
+
+- 实际实体 tick 执行专用数据回调；NBT 恢复数值和自定义库存，旧存档缺标签时保留工厂默认值，
+  背包更换或客户端 ID 同步后重建对应实例。七种内置背包与旧熔炉 / 储罐数据路径保留。
+- 真实 FML GUI 入口检查归属、距离、当前包 ID；标准页字段从 456 同步到 789。
+  客户端实际调用模型 / 纹理和展示物偏移，检查三轴单次变换与矩阵恢复。
+- 穿脱回调和自定义卸下物品保留数据；墓碑、取消墓碑生成后的散落、未驯服死亡三种路径，
+  分别只收集一份背包、三颗绿宝石及一份胶片，回调仅执行一次。
+- 背包满且 Forge 拒绝卸下物品掉落时，保留装备及专用库存。
+  另验证卸下产物为两件、已有 63 件时生存 / 创造模式均不部分插入或重复物品；
+  已有 62 件时准确合并至 64，并成功卸下一次。
+- 上一会话末轮 `actual server entity ticks invoke data callback` 失败来自夹具缺少完整 32 格已加载邻域。
+  本轮保留断言并显式加载 5×5 区块；没有通过手动调用数据回调绕开实体更新。
+
+```powershell
+.\gradlew.bat -I scripts/maid-backpack-extension-smoke.gradle spotlessApply build runServer --offline --no-problems-report --no-configuration-cache
+.\gradlew.bat -I scripts/maid-backpack-extension-smoke.gradle runClient --offline --no-problems-report --no-configuration-cache
+```
+
+服务端日志 `_work/continue-backpack-server-final.log` 输出
+`MAID_BACKPACK_EXTENSION_NBT_GUI_LEGACY_PASS`、
+`MAID_BACKPACK_EXTENSION_CANCELLED_RETURN_PASS partialMerge=true creative=true`、
+`MAID_BACKPACK_EXTENSION_DEATH_PASS cases=3` 和 `MAID_BACKPACK_EXTENSION_SERVER_PASS`，
+`BUILD SUCCESSFUL in 1m 56s`；目录 `_work/backpack-extension-smoke/server-1795939936289/` 的结果为 `PASS`。
+客户端日志 `_work/continue-backpack-client.log` 输出 `MAID_BACKPACK_EXTENSION_GL_MODEL_OFFSET_PASS`
+及 `MAID_BACKPACK_EXTENSION_CLIENT_PASS models=33 textures=32 offsets=2`，
+`BUILD SUCCESSFUL in 1m 41s`；目录 `_work/backpack-extension-smoke/client-1795940087900/` 的结果为 `PASS`。
+已查看该目录 `screenshots/2026-11-29_16.16.24.png`，女仆预览、背包页及物品图标正常。
+
+适配边界：本端使用原生 1.7.10 Container / GuiScreen 与 Bedrock ResourceLocation，
+标准页字段是最多 256 项有符号 16 位 progress 值，不自动同步整个 NBT。
+卸下快照先于墓碑回调，扩展应只选择一处保存专用库存；后续清空不会撤销快照。
+此专项验证显式注册的扩展夹具，没有新增真实第三方背包模组或完整 GTNH 整包验收。
+
+## 174. P2 / P6 祭坛自定义实体与 NBT 产出
+
+2026-11-29，JDK 25.0.4 / RFB 精简专用服，运行真实 CraftTweaker 3.4.8。
+专项从本地 GTNH IC2 JAR 提取 API，仅供 CraftTweaker 的原料解析加载；不新增生产硬依赖。
+
+- 附加 NBT、指定子标签与完整根标签复制，递归保留 ForgeData；输入和配方 NBT 不被修改。
+  新 UUID、位置、维度和缺省生命值保留；未知实体、碰撞和损坏 NBT 被拒绝。
+- 不通用调用可能生成骑手的 `onSpawnWithEgg`，成功 / 取消 / 碰撞均没有该初始化副作用。
+- 挂画四方向、缺省画作、旧 `Dir` 转换、物品框内容及绳结边界通过；
+  没有支持表面、方向非法或绳结重复时拒绝生成。
+- 实际 ZenScript 解析两种参数重载，连续两次 reload 后均为 43 条内置加 2 条脚本配方，
+  物品实体的显示产物为副本。实际多方块祭坛失败保留精确材料和 P 点，成功只消费一次。
+
+```powershell
+.\gradlew.bat -I scripts/maid-altar-entity-smoke.gradle spotlessApply build runServer --offline --no-problems-report --no-configuration-cache
+```
+
+日志 `_work/remaining-altar-entity-final.log` 输出 `ALTAR_ENTITY_NBT_UUID_COLLISION_PASS`、
+`ALTAR_ENTITY_NO_SPAWN_SIDE_EFFECT_PASS`、`ALTAR_ENTITY_HANGING_PASS`、
+`ALTAR_ENTITY_ZENSCRIPT_RELOAD_PASS`、`ALTAR_ENTITY_REAL_ALTAR_CONSERVATION_PASS`
+和 `ALTAR_ENTITY_COMPLETE_PASS`，`BUILD SUCCESSFUL in 43s`。
+目录 `_work/maid-altar-entity-smoke/run-1795938630016/` 的 `result.txt` 为 `PASS`。
+日志中损坏 `DropChances` 和非法挂画方向的 ERROR 是故意注入的失败，不是未处理的验收故障。
+
+适配边界：使用本端精确的 1.7.10 EntityList 注册名与 NBT，不导入 1.20 存档；
+自然生成的随机职业、装备、幼体或骑乘变种须显式用 NBT 指定。
+未覆盖真实第三方实体模组、完整 GTNH 整包或客户端自定义实体外观。
+
+### 本轮共用路径回归
+
+接续完成四项切片后，使用同一份生产源码运行既有串行 Brain：
+
+```powershell
+.\gradlew.bat -I scripts/maid-brain-smoke.gradle -PbrainSeed=2 runServer --offline --no-problems-report --no-configuration-cache
+```
+
+日志 `_work/continue-brain-final.log` 输出 `MAID_BRAIN_SERIAL_PASS seed=2 coreTicks=1280 workResets=21`
+和 `MAID_DEATH_INVENTORY_PASS cases=4`，`BUILD SUCCESSFUL in 1m 39s`；
+目录 `_work/maid-brain-smoke/seed-2-1795941305149/` 的 `result.txt` 为 `PASS`。
+覆盖 1320 tick 的既有任务切换、用物状态、活动切换及四种死亡库存路径。
+
+同一份源码的原生客户端回归命令：
+
+```powershell
+.\gradlew.bat -I scripts/maid-client-smoke.gradle runClient --offline --no-problems-report --no-configuration-cache
+```
+
+日志 `_work/continue-client-final.log` 输出祭坛、背包组件、Gecko 关键帧、15 组附件矩阵、
+七种背包、259 个模型及四种 GUI 的通过标记，末尾为 `MAID_CLIENT_COMPLETE_PASS mode=visual`，
+`BUILD SUCCESSFUL in 1m 11s`；目录 `_work/maid-client-smoke/visual-1795941404585/` 的结果为 `PASS`。
+本轮客户端仍有既有音频 / 配置告警，退出末尾还有未附堆栈的 `Client Shutdown Thread` 提示，
+没有将功能专项通过扩大为这些日志问题已解决或音频人工验收。
+
+已检查本轮发布 JAR 不含 smoke 测试类，包含九个召唤箱资源及 `META-INF/licenses/NOTICE.md` 署名；
+`IBackpackData`、`IMaidBackpack`、`EntityBoxModel`、`MaidHomeMeal`、`AltarRecipe` 的基础 class 均为 Java 8（major 52）。
+九个召唤箱资源与锁定上游 SHA-256 一致，里程碑 PowerShell 脚本语法检查及 `git diff --check` 通过。

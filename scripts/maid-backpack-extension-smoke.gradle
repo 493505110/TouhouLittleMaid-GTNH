@@ -1,0 +1,53 @@
+// MIT. Third-party backpack server/client contract: -I this-file runServer or runClient.
+gradle.beforeProject { p ->
+    p.afterEvaluate {
+        if (p == p.rootProject) {
+            def smoke = p.sourceSets.create('maidBackpackExtensionRegression')
+            smoke.java.srcDir(p.file('src/smoke/java'))
+            smoke.java.include('**/BackpackExtensionSmoke.java', '**/BackpackExtensionFixture.java', '**/BackpackExtensionClientSmoke.java')
+            smoke.compileClasspath += p.sourceSets.main.output + p.sourceSets.main.compileClasspath
+            p.tasks.named(smoke.compileJavaTaskName, JavaCompile).configure {
+                dependsOn(p.tasks.named('classes'))
+                options.release.set(17)
+            }
+            p.tasks.named('runServer', JavaExec).configure {
+                dependsOn(p.tasks.named(smoke.classesTaskName))
+                def modern = p.tasks.named('runServer25').get()
+                classpath = modern.classpath.plus(smoke.output)
+                extraJvmArgs.addAll(modern.extraJvmArgs)
+                javaLauncher.set(p.javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) })
+                systemProperty('gradlestart.bouncerServer', 'com.gtnewhorizons.retrofuturabootstrap.Main')
+                def runDir = p.file("_work/backpack-extension-smoke/server-${System.currentTimeMillis()}")
+                workingDir(runDir)
+                doFirst {
+                    runDir.mkdirs()
+                    new File(runDir, 'eula.txt').text = 'eula=true\n'
+                    new File(runDir, 'server.properties').text = 'server-port=0\nonline-mode=false\nlevel-name=world\nlevel-type=FLAT\nspawn-animals=true\nspawn-monsters=false\nspawn-npcs=false\nview-distance=3\nsnooper-enabled=false\n'
+                    logger.lifecycle("Backpack extension server smoke: ${runDir}")
+                }
+                doLast {
+                    def result = new File(runDir, 'result.txt')
+                    if (!result.isFile() || result.text.trim() != 'PASS') throw new GradleException("Backpack extension smoke missing PASS: ${runDir}")
+                }
+            }
+            p.tasks.named('runClient', JavaExec).configure {
+                dependsOn(p.tasks.named(smoke.classesTaskName))
+                classpath(smoke.output)
+                def runDir = p.file("_work/backpack-extension-smoke/client-${System.currentTimeMillis()}")
+                workingDir(runDir)
+                args('--width', '854', '--height', '480')
+                doFirst {
+                    runDir.mkdirs()
+                    def config = new File(runDir, 'config/angelica-options.json')
+                    config.parentFile.mkdirs()
+                    config.text = '{"advanced":{"multi_draw_mode":"DIRECT"}}\n'
+                    logger.lifecycle("Backpack extension client smoke: ${runDir}")
+                }
+                doLast {
+                    def result = new File(runDir, 'result.txt')
+                    if (!result.isFile() || result.text.trim() != 'PASS') throw new GradleException("Backpack extension client smoke missing PASS: ${runDir}")
+                }
+            }
+        }
+    }
+}

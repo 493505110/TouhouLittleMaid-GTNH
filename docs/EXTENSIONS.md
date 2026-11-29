@@ -40,16 +40,30 @@
 原有直接静态注册接口继续可用，回调与直接注册写入同一份注册器。
 钓鱼类型仍通过 `FishingTypeManager.addFishingType` 注册；锁定版本上游的 `ILittleMaid` 没有对应回调。
 
-## 背包扩展边界
+## 第三方功能背包
 
-本端 `api/backpack/IMaidBackpack.java`（位于 `src/main/java/com/github/tartaricacid/touhoulittlemaid/`）
-目前只提供 ID、物品、容量及穿脱回调。七种内置背包已有各自功能，但第三方背包的等价扩展契约仍待补齐。
-锁定上游 `ref/upstream-1.20/src/main/java/com/github/tartaricacid/touhoulittlemaid/api/backpack/IMaidBackpack.java`
-还提供专用数据、卸下产物、墓碑处理、GUI 及模型 / 纹理钩子。
+通过 `addMaidBackpack` 注册 `api/backpack/IMaidBackpack`。原有 ID、物品、容量与穿脱回调保持可用，
+新增入口均有默认实现，原有简单背包无需补实现。七种内置背包及旧熔炉 / 储罐 NBT 保持原路径。
 
-本端 `entity/passive/MaidBackpackInteraction.java` 与 `gui/MaidBackpackContainer.java` 仍按内置背包 ID
-处理专用数据和功能槽位；注册新背包不会自动获得上述完整能力。后续工作见 `PORTING_TODO.md`
-的“上游差距复核（2026-11-29）”节。
+- `getTakeOffItemStack` 返回自定义卸下物品，可将数据写入产物 NBT；死亡时玩家与替换物品参数可为空。
+- 死亡时先生成 `getTakeOffItemStack` 快照，再在数据分离前调用 `onSpawnTombstone`；
+  无实际墓碑的死亡路径也先执行收集再散落。此顺序与锁定上游一致。
+  专用库存应只由卸下物品 NBT 或墓碑中的一处持有；可根据 `player == null` 区分死亡快照。
+  墓碑回调随后清空库存不会修改已生成的物品快照，扩展须避免两处重复保存同一批物品。
+- `hasBackpackData` / `getBackpackData` 创建 `IBackpackData`。实例按女仆和当前背包缓存，
+  通过 `EntityMaid#getBackpackData` 读取，不要重复调用工厂。`load` / `save` 对应实体的
+  `MaidBackpackData` 标签，`serverTick` 只在当前包装备期间运行；旧存档缺标签时保留工厂默认值。
+- `createContainer` / `createClientGui` 提供配对的原生 1.7.10 容器与界面；空值回退标准背包页。
+  客户端回调返回 `Object` 并标注 `@SideOnly(CLIENT)`，避免公共接口描述符加载客户端 GUI 类。
+  入口检查归属、距离和当前背包；自定义容器仍应在 `canInteractWith` 中持续检查权限和包 ID。
+- 标准 `MaidBackpackContainer` 将 `IBackpackData` 最多 256 个字段通过原版 progress 包同步，
+  编号从 16 开始，值为有符号 16 位。自定义容器可定义自己的同步协议；此接口不自动同步整个 NBT。
+- `getBackpackModel` / `getBackpackTexture` 返回本端 Bedrock JSON 和纹理的 `ResourceLocation`，
+  替代上游烘焙模型类型；空模型不绘制包体。客户端 `offsetBackpackItem` 在保护的 GL 矩阵内
+  调整背部展示物，保留现有定位骨骼、隐藏与动画规则。
+
+这些是本端 1.7.10 扩展契约，不提供上游 1.20 的二进制兼容。新增数据只按当前已注册背包保存，
+卸载提供该背包的附属模组前应先备份并取下背包，避免失去扩展专用数据。
 
 ## 女仆任务数据
 

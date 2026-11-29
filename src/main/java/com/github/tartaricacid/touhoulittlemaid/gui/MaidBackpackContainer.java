@@ -13,6 +13,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.item.crafting.CraftingManager;
 import net.minecraft.item.crafting.FurnaceRecipes;
 
+import com.github.tartaricacid.touhoulittlemaid.api.backpack.IBackpackData;
 import com.github.tartaricacid.touhoulittlemaid.api.backpack.IMaidBackpack;
 import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackFurnace;
 import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackTank;
@@ -27,12 +28,17 @@ public class MaidBackpackContainer extends MaidContainer {
     private final InventoryCrafting grid;
     private final IInventory result;
     private final BackpackFurnace furnace;
+    private final IBackpackData customData;
+    private final int[] customFields;
+    private static final int CUSTOM_FIELD_OFFSET = 16;
     private int flame;
     private int cooking;
 
     public MaidBackpackContainer(InventoryPlayer player, EntityMaid maid, IMaidBackpack backpack) {
         super(player, maid, !"ender_chest_backpack".equals(backpack.getId()));
         this.backpackId = backpack.getId();
+        this.customData = maid.getBackpackData();
+        this.customFields = new int[customData == null ? 0 : Math.max(0, Math.min(256, customData.getFieldCount()))];
         boolean ender = "ender_chest_backpack".equals(backpackId);
         int size = ender ? player.player.getInventoryEnderChest()
             .getSizeInventory() : backpack.getAvailableMaxContainerIndex() - MaidInventory.EQUIPMENT_SLOTS - 6;
@@ -136,14 +142,27 @@ public class MaidBackpackContainer extends MaidContainer {
             listener.sendProgressBarUpdate(this, 0, flame);
             listener.sendProgressBarUpdate(this, 1, cooking);
         }
+        for (int i = 0; i < customFields.length; i++) {
+            listener.sendProgressBarUpdate(this, CUSTOM_FIELD_OFFSET + i, customData.getField(i));
+        }
     }
 
     @Override
     public void detectAndSendChanges() {
         super.detectAndSendChanges();
-        if (furnace == null || maid.worldObj.isRemote) {
+        if (maid.worldObj.isRemote || !backpackId.equals(maid.getMaidBackpackId())) {
             return;
         }
+        for (int i = 0; i < customFields.length; i++) {
+            int value = customData.getField(i);
+            if (value != customFields[i]) {
+                for (Object entry : crafters) {
+                    ((ICrafting) entry).sendProgressBarUpdate(this, CUSTOM_FIELD_OFFSET + i, value);
+                }
+                customFields[i] = value;
+            }
+        }
+        if (furnace == null) return;
         int nextFlame = furnace.isBurning() ? 1 + furnace.getBurnTimeRemainingScaled(12) : 0;
         int nextCooking = furnace.getCookProgressScaled(24);
         for (Object entry : crafters) {
@@ -165,6 +184,8 @@ public class MaidBackpackContainer extends MaidContainer {
             flame = value;
         } else if (id == 1) {
             cooking = value;
+        } else if (id >= CUSTOM_FIELD_OFFSET && id - CUSTOM_FIELD_OFFSET < customFields.length) {
+            customData.setField(id - CUSTOM_FIELD_OFFSET, value);
         }
     }
 

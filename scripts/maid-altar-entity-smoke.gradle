@@ -1,0 +1,57 @@
+// MIT. Real CraftTweaker parsing/reload and arbitrary entity altar output on a JDK 25 dedicated server.
+gradle.beforeProject { p ->
+    p.afterEvaluate {
+        if (p == p.rootProject) {
+            def runDir = p.file(p.findProperty('altarEntityDir') ?: "_work/maid-altar-entity-smoke/run-${System.currentTimeMillis()}")
+            def smoke = p.sourceSets.create('altarEntityRegression')
+            smoke.java.srcDir(p.file('src/smoke/java'))
+            smoke.java.include('**/AltarEntitySmoke.java')
+            smoke.compileClasspath += p.sourceSets.main.output + p.sourceSets.main.compileClasspath
+            def runtime = p.configurations.create('altarEntityRuntime')
+            p.dependencies.add(runtime.name, 'com.github.GTNewHorizons:CraftTweaker:3.4.8:dev') { transitive = false }
+            // CraftTweaker's vanilla ingredients reference IC2 API types even without IC2 running.
+            def ic2 = p.file(p.findProperty('altarIc2Jar') ?: '_work/prism/instances/GT New Horizons 2.9.0/.minecraft/mods/industrialcraft-2-2.2.828-experimental.jar')
+            def ic2Api = p.tasks.register('altarEntityIc2ApiJar', Jar) {
+                from({ p.zipTree(ic2) }) { include('ic2/api/**') }
+                destinationDirectory.set(p.layout.projectDirectory.dir('_work/maid-altar-entity-smoke/api'))
+                archiveFileName.set('ic2-api-only.jar')
+                doFirst { if (!ic2.isFile()) throw new GradleException("Supply -PaltarIc2Jar=<GTNH IC2 jar>: ${ic2}") }
+            }
+            p.tasks.named(smoke.compileJavaTaskName, JavaCompile).configure {
+                dependsOn(p.tasks.named('classes'))
+                options.release.set(8)
+                options.compilerArgs.add('-Xlint:-options')
+            }
+            p.tasks.named('runServer', JavaExec).configure {
+                dependsOn(p.tasks.named(smoke.classesTaskName), ic2Api)
+                def modern = p.tasks.named('runServer25').get()
+                classpath = modern.classpath.plus(smoke.output).plus(runtime).plus(p.files(ic2Api.flatMap { it.archiveFile }))
+                extraJvmArgs.addAll(modern.extraJvmArgs)
+                javaLauncher.set(p.javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) })
+                systemProperty('gradlestart.bouncerServer', 'com.gtnewhorizons.retrofuturabootstrap.Main')
+                workingDir(runDir)
+                doFirst {
+                    runDir.mkdirs()
+                    new File(runDir, 'result.txt').delete()
+                    new File(runDir, 'eula.txt').text = 'eula=true\n'
+                    def settings = new Properties()
+                    ['server-port':'0', 'online-mode':'false', 'level-name':'world', 'level-type':'FLAT',
+                     'level-seed':'0', 'generate-structures':'false', 'spawn-animals':'true', 'spawn-monsters':'false',
+                     'difficulty':'1', 'spawn-npcs':'false', 'view-distance':'3', 'snooper-enabled':'false'].each { k,v -> settings.setProperty(k,v) }
+                    new File(runDir, 'server.properties').withOutputStream { settings.store(it, 'Isolated altar entity smoke') }
+                    def scripts = new File(runDir, 'scripts')
+                    scripts.mkdirs()
+                    new File(scripts, 'altar-entity-smoke.zs').text = '''import mods.touhoulittlemaid.Altar;
+Altar.addEntityRecipe("smoke:pig", "Pig", {Saddle: true}, 0.1, [<minecraft:carrot>], <minecraft:carrot>, "Payload");
+Altar.addEntityRecipe("smoke:entity_item", "Item", {Item: {id: 264 as short, Count: 2 as byte, Damage: 0 as short}}, 0.2, [<minecraft:stick>]);
+'''
+                    logger.lifecycle("Altar entity smoke: directory=${runDir}")
+                }
+                doLast {
+                    def result = new File(runDir, 'result.txt')
+                    if (!result.isFile() || result.text.trim() != 'PASS') throw new GradleException("Altar entity smoke did not report PASS; inspect ${runDir}/logs")
+                }
+            }
+        }
+    }
+}

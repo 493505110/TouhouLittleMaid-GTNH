@@ -14,6 +14,7 @@ import net.minecraft.nbt.NBTTagCompound;
 
 import com.github.tartaricacid.touhoulittlemaid.api.backpack.IMaidBackpack;
 import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackManager;
+import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityTombstone;
 import com.github.tartaricacid.touhoulittlemaid.init.MaidAchievements;
 
 /** MIT. PORT: upstream event/maid/HandleBackpackEvent — per-maid equipment and item cooldowns. */
@@ -56,6 +57,9 @@ final class MaidBackpackInteraction {
         int firstOverflow = Math.max(MaidInventory.EQUIPMENT_SLOTS, replacement.getAvailableMaxContainerIndex());
         if (!collectBackpackSlots(maid.getMaidInventory(), firstOverflow, stack -> dropBackpackItem(maid, stack, 0.0F))
             || !removeBackpack(
+                held,
+                player,
+                null,
                 stack -> giveToPlayer(player, stack),
                 backpack -> backpack.onTakeOff(held, player, maid))) {
             this.delay = 0;
@@ -72,6 +76,8 @@ final class MaidBackpackInteraction {
     }
 
     private void equipBackpack(EntityPlayer player, ItemStack held, IMaidBackpack backpack) {
+        ItemStack equipped = held.copy();
+        equipped.stackSize = 1;
         maid.setMaidBackpackId(backpack.getId());
         if ("tank_backpack".equals(backpack.getId())) {
             maid.getBackpackTank()
@@ -86,23 +92,27 @@ final class MaidBackpackInteraction {
         } else if (held.stackSize == 0) {
             player.destroyCurrentEquippedItem();
         }
-        backpack.onPutOn(held, player, maid);
+        backpack.onPutOn(equipped, player, maid);
         MaidAchievements.MAID_BACKPACK.award(player);
     }
 
-    void remove(Consumer<ItemStack> collect) {
-        removeBackpack(stack -> {
+    void remove(EntityTombstone tombstone, Consumer<ItemStack> collect) {
+        removeBackpack(null, null, tombstone, stack -> {
             collect.accept(stack);
             return true;
         }, backpack -> {});
     }
 
-    private boolean removeBackpack(Predicate<ItemStack> collect, Consumer<IMaidBackpack> onTakeOff) {
+    private boolean removeBackpack(ItemStack replacement, EntityPlayer player, EntityTombstone tombstone,
+        Predicate<ItemStack> collect, Consumer<IMaidBackpack> onTakeOff) {
         IMaidBackpack current = maid.getMaidBackpackType();
-        if (current == null || current.getItem() == null) {
+        if (current == null) {
             return true;
         }
-        ItemStack bag = new ItemStack(current.getItem());
+        ItemStack bag = current.getTakeOffItemStack(replacement, player, maid);
+        if (bag != null) {
+            bag = bag.copy();
+        }
         IInventory extraSlots = switch (current.getId()) {
             case "furnace_backpack" -> maid.getBackpackFurnace();
             case "tank_backpack" -> maid.getBackpackTank();
@@ -111,12 +121,15 @@ final class MaidBackpackInteraction {
         if (extraSlots != null && !collectBackpackSlots(extraSlots, 0, collect)) {
             return false;
         }
-        if (extraSlots == maid.getBackpackTank()) {
+        if (bag != null && extraSlots == maid.getBackpackTank()) {
             maid.getBackpackTank()
                 .writeToItem(bag);
         }
-        if (!collect.test(bag)) {
+        if (bag != null && bag.stackSize > 0 && !collect.test(bag)) {
             return false;
+        }
+        if (tombstone != null) {
+            current.onSpawnTombstone(maid, tombstone);
         }
         onTakeOff.accept(current);
         if (extraSlots == maid.getBackpackFurnace()) {
@@ -145,12 +158,32 @@ final class MaidBackpackInteraction {
     }
 
     private static boolean giveToPlayer(EntityPlayer player, ItemStack stack) {
-        // InventoryPlayer can discard the remainder when a creative player's inventory is full.
-        if (!player.capabilities.isCreativeMode || player.inventory.getFirstEmptyStack() >= 0
-            && stack.stackSize <= Math.min(stack.getMaxStackSize(), player.inventory.getInventoryStackLimit())) {
+        // A removal stack is a snapshot of the still-equipped backpack. Partial insertion
+        // followed by a cancelled drop would leave both those items and the original data.
+        // Check the vanilla insertion capacity before changing the player's inventory.
+        if (canFitReturn(player, stack)) {
             player.inventory.addItemStackToInventory(stack);
         }
         return stack.stackSize <= 0 || dropBackpackItem(player, stack, 0.5F);
+    }
+
+    private static boolean canFitReturn(EntityPlayer player, ItemStack stack) {
+        if (stack.isItemDamaged() || stack.getMaxStackSize() == 1) {
+            return player.inventory.getFirstEmptyStack() >= 0;
+        }
+        int remaining = stack.stackSize;
+        for (ItemStack slot : player.inventory.mainInventory) {
+            int limit = Math.min(stack.getMaxStackSize(), player.inventory.getInventoryStackLimit());
+            if (slot == null) {
+                remaining -= limit;
+            } else if (slot.getItem() == stack.getItem() && slot.isStackable()
+                && (!slot.getHasSubtypes() || slot.getItemDamage() == stack.getItemDamage())
+                && ItemStack.areItemStackTagsEqual(slot, stack)) {
+                    remaining -= Math.max(0, Math.min(slot.getMaxStackSize(), limit) - slot.stackSize);
+                }
+            if (remaining <= 0) return true;
+        }
+        return false;
     }
 
     private static boolean dropBackpackItem(Entity source, ItemStack stack, float offsetY) {

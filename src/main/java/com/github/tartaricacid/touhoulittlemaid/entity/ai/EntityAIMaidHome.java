@@ -5,34 +5,31 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.ai.EntityAIBase;
 import net.minecraft.inventory.IInventory;
-import net.minecraft.item.ItemStack;
 import net.minecraft.pathfinding.PathEntity;
 import net.minecraft.pathfinding.PathPoint;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
 
-import com.github.tartaricacid.touhoulittlemaid.api.task.meal.IMaidMeal;
-import com.github.tartaricacid.touhoulittlemaid.api.task.meal.MaidMealType;
 import com.github.tartaricacid.touhoulittlemaid.block.BlockJoy;
 import com.github.tartaricacid.touhoulittlemaid.block.BlockMaidBed;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidActivity;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
-import com.github.tartaricacid.touhoulittlemaid.entity.task.meal.MaidMealManager;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityJoy;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityMaidBed;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityPicnicMat;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntitySnackCabinet;
-import com.github.tartaricacid.touhoulittlemaid.util.MaidBaubleHelper;
 
 // PORT: upstream MaidBedTask / MaidHomeMealTask — look for nearby loaded tile entities.
 public class EntityAIMaidHome extends EntityAIBase {
 
     private static final int SEARCH_RANGE = 12;
     private static final int CHECK_INTERVAL = 5;
+    private static final int MEAL_RETRY_DELAY = 200;
     private static final double HOME_ACTIVITY_SPEED = EntityMaid.TASK_SPEED;
     private static final double REACH_SQ = 2.25D;
     private static final double CENTER_REACH_SQ = 4.0D;
@@ -40,6 +37,10 @@ public class EntityAIMaidHome extends EntityAIBase {
     private static final int[][] ADJACENT = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } };
 
     private final EntityMaid maid;
+    private final MaidHomeMeal meal;
+    private boolean takingMeal;
+    private Entity mealMount;
+    private MaidActivity mealActivity;
     private TileEntity target;
     private PathEntity path;
     private MaidActivity activity;
@@ -52,10 +53,12 @@ public class EntityAIMaidHome extends EntityAIBase {
     private double reachZ;
     private double reachSq;
     private int cooldown;
+    private int nextMealAttempt;
     private boolean finished;
 
     public EntityAIMaidHome(EntityMaid maid) {
         this.maid = maid;
+        this.meal = new MaidHomeMeal(maid);
         setMutexBits(3);
     }
 
@@ -115,6 +118,7 @@ public class EntityAIMaidHome extends EntityAIBase {
         MaidActivity current = maid.getBrain()
             .getActivity();
         return maid.isTamed() && !maid.isSitting()
+            && !maid.isUsingItem()
             && maid.ridingEntity == null
             && !maid.getLeashed()
             && current != null
@@ -234,29 +238,18 @@ public class EntityAIMaidHome extends EntityAIBase {
             return activity == MaidActivity.IDLE && tile.getBlockType() instanceof BlockJoy joy
                 && !EntitySit.hasSeat(maid.worldObj, tile.xCoord, tile.yCoord, tile.zCoord, joy.joyType());
         }
-        if (tile instanceof TileEntitySnackCabinet cabinet) {
-            return maid.canTakeHomeMeal() && maid.getHealth() < maid.getMaxHealth() && foodSlot(cabinet, 0) >= 0;
-        }
-        if (!maid.canTakeHomeMeal()) {
+        if (!maid.canTakeHomeMeal() || maid.ticksExisted - nextMealAttempt < 0) {
             return false;
+        }
+        if (tile instanceof TileEntitySnackCabinet cabinet) {
+            return maid.getHealth() < maid.getMaxHealth() && meal.hasFood(cabinet, 0);
         }
         if (tile instanceof TileEntityPicnicMat mat) {
             return activity == MaidActivity.IDLE && maid.canTakePicnicMeal()
                 && mat.isCenter()
-                && foodSlot(mat, TileEntityPicnicMat.FIRST_FOOD_SLOT) >= 0
                 && mat.findFreeSeat() != null;
         }
         return false;
-    }
-
-    private int foodSlot(IInventory inventory, int start) {
-        for (int i = start; i < inventory.getSizeInventory(); i++) {
-            ItemStack stack = inventory.getStackInSlot(i);
-            if (MaidMealManager.findMeal(MaidMealType.HOME_MEAL, maid, stack, IMaidMeal.NO_HAND) != null) {
-                return i;
-            }
-        }
-        return -1;
     }
 
     private boolean occupied(TileEntity tile, String kind) {
@@ -273,6 +266,19 @@ public class EntityAIMaidHome extends EntityAIBase {
 
     @Override
     public boolean continueExecuting() {
+        if (takingMeal) {
+            return meal.isActive() && maid.isEntityAlive()
+                && !maid.isSitting()
+                && !maid.isSleeping()
+                && maid.hurtTime == 0
+                && maid.ridingEntity == mealMount
+                && maid.getBrain()
+                    .getBaseActivity() == mealActivity
+                && target != null
+                && !target.isInvalid()
+                && maid.worldObj.blockExists(target.xCoord, target.yCoord, target.zCoord)
+                && maid.worldObj.getTileEntity(target.xCoord, target.yCoord, target.zCoord) == target;
+        }
         return !finished && canMove()
             && activity == maid.getBrain()
                 .getActivity()
@@ -283,6 +289,9 @@ public class EntityAIMaidHome extends EntityAIBase {
 
     @Override
     public void updateTask() {
+        if (takingMeal) {
+            return;
+        }
         if (maid.getDistanceSq(reachX, reachY, reachZ) > reachSq) {
             return;
         }
@@ -341,28 +350,25 @@ public class EntityAIMaidHome extends EntityAIBase {
     }
 
     private void eat(IInventory inventory, int start) {
-        int slot = foodSlot(inventory, start);
-        if (slot < 0) {
-            return;
-        }
-        IMaidMeal rule = MaidMealManager
-            .findMeal(MaidMealType.HOME_MEAL, maid, inventory.getStackInSlot(slot), IMaidMeal.NO_HAND);
-        if (rule == null) {
-            return;
-        }
-        ItemStack meal = inventory.decrStackSize(slot, 1);
-        if (meal != null) {
-            MaidBaubleHelper.onMaidEat(maid, meal, MaidMealType.HOME_MEAL);
-            rule.onMaidEat(maid, meal, IMaidMeal.NO_HAND);
-            maid.recordHomeMeal();
-            if (inventory instanceof TileEntityPicnicMat && maid.canTakePicnicMeal()) {
-                maid.recordPicnicMeal(0);
-            }
+        takingMeal = meal.start(inventory, start);
+        if (takingMeal) {
+            mealMount = maid.ridingEntity;
+            mealActivity = maid.getBrain()
+                .getBaseActivity();
+            finished = false;
+        } else {
+            // PORT: upstream checks food after sitting, so an empty mat can show its feedback bubble.
+            // Wait before choosing another meal target when food or storage space was unavailable.
+            nextMealAttempt = maid.ticksExisted + MEAL_RETRY_DELAY;
         }
     }
 
     @Override
     public void resetTask() {
+        meal.reset();
+        takingMeal = false;
+        mealMount = null;
+        mealActivity = null;
         target = null;
         path = null;
         maid.getNavigator()

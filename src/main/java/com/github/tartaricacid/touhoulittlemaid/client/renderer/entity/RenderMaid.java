@@ -382,6 +382,10 @@ public class RenderMaid extends RendererLivingEntity {
         GL11.glPushMatrix();
         try {
             GL11.glTranslatef(0.03F, 0.05F, wearingBackpack ? 0.25F : 0.16F);
+            if (wearingBackpack) {
+                maid.getMaidBackpackType()
+                    .offsetBackpackItem(maid);
+            }
             GL11.glRotatef(-28.0F, 0.0F, 0.0F, 1.0F);
             GL11.glRotatef(180.0F, 0.0F, 1.0F, 0.0F);
             GL11.glScalef(0.7F, 0.7F, 0.7F);

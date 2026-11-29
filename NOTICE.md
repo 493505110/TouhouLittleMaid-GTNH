@@ -34,6 +34,11 @@ read-only development reference.
 
 ## Bundled assets
 
+- `assets/touhou_little_maid/models/bedrock/entity/cake_box.json` and
+  `assets/touhou_little_maid/textures/bedrock/entity/cake_box/cake_box_{0..7}.png`
+  (summoning cake-box geometry and eight original 256×256 textures, copied unchanged from the
+  pinned upstream `src/main/resources/` paths; CC BY-NC-SA 4.0, copyright (c) 2019–2025
+  tartaric_acid and the upstream asset authors credited above. Animation is implemented in port code.)
 - `assets/touhou_little_maid/textures/painting/wine_fox.png` (unchanged 64×96 wine fox artwork, 32×48 logical painting pixels, from the pinned upstream
   `src/main/resources/assets/touhou_little_maid/textures/painting/`; CC BY-NC-SA 4.0, copyright (c) 2019–2025 tartaric_acid
   and the upstream asset authors credited above. The 1.7.10 atlas is composed at runtime using the active resource pack.)

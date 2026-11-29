@@ -70,7 +70,7 @@ public final class MaidMealManager {
                     stack,
                     GeneralConfig.maidHealMealsBlockList,
                     GeneralConfig.maidHealMealsBlockListRegex);
-                case HOME_MEAL -> !GeneralConfig.matchesMealBlacklist(
+                case HOME_MEAL -> stack.getMaxItemUseDuration() > 0 && !GeneralConfig.matchesMealBlacklist(
                     stack,
                     GeneralConfig.maidHomeMealsBlockList,
                     GeneralConfig.maidHomeMealsBlockListRegex);
@@ -79,11 +79,18 @@ public final class MaidMealManager {
 
         @Override
         public void onMaidEat(EntityMaid maid, ItemStack stack, int hand) {
-            if (this.type == MaidMealType.HOME_MEAL) {
-                maid.consumeDefaultHomeMeal(stack, (ItemFood) stack.getItem());
-            } else {
-                maid.startDefaultMeal(hand, this.type);
+            maid.startDefaultMeal(hand, this.type);
+        }
+
+        @Override
+        public boolean onMaidFinishEating(EntityMaid maid, ItemStack stack, int hand) {
+            if (this.type != MaidMealType.HOME_MEAL) {
+                return false;
             }
+            ItemStack consumed = maid.getMaidInventory()
+                .decrStackSize(hand, 1);
+            maid.consumeDefaultHomeMeal(consumed, (ItemFood) consumed.getItem());
+            return true;
         }
     }
 }

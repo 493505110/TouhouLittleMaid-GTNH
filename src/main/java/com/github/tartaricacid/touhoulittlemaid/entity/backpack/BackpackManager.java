@@ -11,9 +11,8 @@ import com.github.tartaricacid.touhoulittlemaid.item.BackpackLevel;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 
 /**
- * PORT: upstream {@code entity/backpack/BackpackManager}. Only the server-side
- * registry (id -> backpack, item -> backpack) is needed on 1.7.10; the client
- * model map is deferred until backpack rendering lands.
+ * PORT: upstream {@code entity/backpack/BackpackManager}. The shared registry
+ * resolves equipment, persistence, GUI providers and client model resources.
  *
  * <p>
  * Must be called after {@link ModItems#register()}.
