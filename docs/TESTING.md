@@ -2369,3 +2369,31 @@ $compatJars = "$compatMods/StorageDrawers-2.2.31-GTNH.jar;$compatMods/etfuturum-
 GTNH 候选载具核对：Et Futurum 双人船有原生 passenger / seat API；其箱船、Adventure Backpack 充气船、
 Galacticraft 月球车和 Steve's Carts 座位保留原生单乘客规则。其他多座载具通过 IMaidVehicle 显式接入，
 不对未知类猜测字段，也不改变单座工具的容量。本轮未替代完整包、跨维度或双客户端载具同步专项。
+
+## 169. P5 内置与 Gecko 包同名模型外观对照
+
+2026-11-29 检查五组 `winefox`、`winefox_blue`、`winefox_matured`、`winefox_jk`、`winefox_hanfu`
+及对应 `geckolib:` 条目。五张 PNG 的 SHA-256 完全一致，四个独立几何 JSON、九个动画 JSON
+的内容也一致；不同 JSON 的字节差异仅为 CRLF / LF。几何选择、动画覆盖顺序及实体缩放一致。
+
+原生 Java 25 / Angelica 客户端夹具位于 `_work/model-appearance-check/`。
+采样修复前读取真实 GL_TEXTURE_MIN_FILTER / MAG_FILTER：五款内置均为 GL_NEAREST（9728），
+目录模型包及 ByteArrayTexture 的 ZIP 上传路径均为 GL_LINEAR（9729）。
+固定正交投影、视角、光照状态及 512×512 FBO 下，每组静态渲染差异分别为
+35320、35042、41082、33344、41710 像素，复现同图不同采样导致的模糊和接缝。
+这次采样基线已包含成熟版 / JK 的静态辅助骨骼隐藏修正。
+
+修正两类上传为上游目录 / ZIP 纹理使用的 blur=false、clamp=false；静态隐藏规则按基础模型键
+匹配内置与 Gecko 两套条目，纹理变体复用同一基础键。修复后五组 min / mag 均为 9728，
+五组静态 RGBA 对照的差异像素全部为 0，ZIP 上传路径的 min / mag 也均为 9728。
+
+```powershell
+.\gradlew.bat -I _work/model-appearance-check/init.gradle -PappearancePhase=after spotlessApply build runClient --offline --no-problems-report --no-configuration-cache
+```
+
+基线日志 `_work/model-appearance-check/before-run.log` 输出
+`MODEL_APPEARANCE_CHECK_PASS equal=false filterDiffs=5 imageDiffs=5`。
+最终日志 `_work/model-appearance-check/after-run.log` 输出
+`MODEL_APPEARANCE_CHECK_PASS equal=true filterDiffs=0 imageDiffs=0`，写入 `after/result.txt=PASS`，
+完整构建 `BUILD SUCCESSFUL in 2m 2s`。前后各十张截图位于对应目录的 `screenshots/`。
+本轮验证固定姿态下对应资源的渲染一致性，不替代完整 GTNH 包和任意第三方模型包的实机验收。

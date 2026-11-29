@@ -32,7 +32,8 @@ public class FilePackTexture extends AbstractTexture {
             throw new IOException("Not a readable image: " + this.file);
         }
         try {
-            TextureUtil.uploadTextureImageAllocate(getGlTextureId(), image, true, false);
+            // PORT: upstream FilePackTexture uploads with blur=false and clamp=false.
+            TextureUtil.uploadTextureImageAllocate(getGlTextureId(), image, false, false);
         } catch (RuntimeException e) {
             TouhouLittleMaid.LOGGER.error("Failed to upload texture {}", this.file, e);
         }

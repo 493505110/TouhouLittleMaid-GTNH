@@ -65,9 +65,11 @@ public final class MaidPreviewRenderer {
                     .getTextureManager()
                     .bindTexture(entry.texture());
             }
-            Set<String> hiddenBones = switch (entry.id()) {
-                case "winefox_matured" -> MATURED_HIDDEN_BONES;
-                case "winefox_jk" -> JK_HIDDEN_BONES;
+            // Texture variants reuse the base model key, including namespaced pack entries.
+            Set<String> hiddenBones = switch (entry.model()
+                .toString()) {
+                case "touhou_little_maid:geo/entity/winefox_matured.json", "geckolib:winefox_matured" -> MATURED_HIDDEN_BONES;
+                case "touhou_little_maid:geo/entity/winefox_jk.json", "geckolib:winefox_jk" -> JK_HIDDEN_BONES;
                 default -> HIDDEN_BONES;
             };
             StaticGeoModelRenderer.renderBound(model, hiddenBones);

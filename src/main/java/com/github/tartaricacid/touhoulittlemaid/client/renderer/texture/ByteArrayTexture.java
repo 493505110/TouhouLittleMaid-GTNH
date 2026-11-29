@@ -33,7 +33,8 @@ public class ByteArrayTexture extends AbstractTexture {
             throw new IOException("Not a readable image: " + this.name);
         }
         try {
-            TextureUtil.uploadTextureImageAllocate(getGlTextureId(), image, true, false);
+            // PORT: upstream ZipPackTexture uploads with blur=false and clamp=false.
+            TextureUtil.uploadTextureImageAllocate(getGlTextureId(), image, false, false);
         } catch (RuntimeException e) {
             TouhouLittleMaid.LOGGER.error("Failed to upload texture {}", this.name, e);
         }
