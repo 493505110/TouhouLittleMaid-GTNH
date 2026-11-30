@@ -57,7 +57,6 @@ public final class GuiMaidSkin extends GuiScreen {
     private static final int ROWS = 5;
     private static final int PREVIOUS_PAGE = -1;
     private static final int NEXT_PAGE = -2;
-    private static final int DOWNLOAD = -3;
 
     private final EntityMaid preview;
     private final EntityMaid thumbnailPreview;
@@ -135,7 +134,6 @@ public final class GuiMaidSkin extends GuiScreen {
         next.enabled = firstPack() + PACKS_PER_PAGE < this.packs.size();
         this.buttonList.add(previous);
         this.buttonList.add(next);
-        this.buttonList.add(new GuiButton(DOWNLOAD, this.startX + 122, this.startY + 100, 21, 20, "\u2193"));
         for (int index = firstPack(); index < packPageEnd(); index++) {
             final int selected = index;
             boolean active = !this.searchMode && index == this.packIndex;
@@ -320,8 +318,6 @@ public final class GuiMaidSkin extends GuiScreen {
     protected void actionPerformed(GuiButton button) {
         if (button.id == PREVIOUS_PAGE || button.id == NEXT_PAGE) {
             openPack(firstPack() + (button.id == PREVIOUS_PAGE ? -PACKS_PER_PAGE : PACKS_PER_PAGE));
-        } else if (button.id == DOWNLOAD) {
-            this.mc.displayGuiScreen(new GuiMaidPackDownloads(this));
         }
     }
 
@@ -471,12 +467,6 @@ public final class GuiMaidSkin extends GuiScreen {
     }
 
     private void drawTooltips(int mouseX, int mouseY) {
-        if (mouseX >= this.startX + 122 && mouseX < this.startX + 143
-            && mouseY >= this.startY + 100
-            && mouseY < this.startY + 120) {
-            drawHoveringText(List.of(translate("download.title")), mouseX, mouseY, this.fontRendererObj);
-            return;
-        }
         if (mouseY >= this.startY - 108 && mouseY < this.startY - 80) {
             for (int index = firstPack(); index < packPageEnd(); index++) {
                 if (mouseX >= packX(index) && mouseX < packX(index) + 28) {

@@ -2808,3 +2808,39 @@ TileEntityModelSwitcher 的基础 class 均为 major 52。此前六张背包纹�
 本轮未运行上游1.20客户端逐像素对比、多客户端并发或完整 GTNH 整包；切换器实例 UUID 不是并发内容版本，
 多个已授权窗口的整表提交仍为后提交覆盖前提交。日志仍有既有开发环境 / 音频 / stencil 提示，
 以及被本地网络权限阻止的玩家皮肤请求；部分退出仍有未附堆栈的 `Client Shutdown Thread` 提示，均未列为已修复。
+
+## 178. P4 / P5 UI-07 子切片：资源包删除与外链确认
+
+2026-11-30，JDK 25.0.5.1。资源包下载页在执行删除或打开外链前显示原生 1.7.10 确认页：
+删除使用 `GuiYesNo`，外链使用 `GuiConfirmOpenLink`；取消返回下载页，只有确认后才继续操作。
+客户端关闭链接的设置会禁用网站按钮。外链仍经 `MaidPackDownloads.websiteUri` 的 HTTP(S) 校验与回退逻辑。
+
+```powershell
+.\gradlew.bat spotlessApply
+.\gradlew.bat build --offline --no-problems-report
+.\gradlew.bat -PwithAngelica=false -I scripts/maid-pack-download-gui-smoke.gradle runClient --offline --no-problems-report
+```
+
+格式化成功；完整构建 `BUILD SUCCESSFUL in 5m 28s`。GUI 夹具输出
+`MAID_PACK_DOWNLOAD_GUI_PASS checks=124`，`BUILD SUCCESSFUL in 2m 38s`；
+结果文件 `_work/maid-pack-download-gui-smoke/run-10730251776748670699/result.txt` 为 `PASS`。
+
+- 取消删除后，已安装 ZIP 仍存在且后台操作没有启动；确认删除后执行真实异步删除，并复核安装状态、旧版 ZIP 与冲突文件。
+- 外链确认覆盖取消不调用 opener、确认将校验后的 URI 交给注入 opener，以及关闭链接设置禁用网站按钮。夹具不访问在线目录、不启动系统浏览器。
+- 本次验证交互回调，没有完成 GUI 像素对齐验收。第175节记录的截图尺寸恢复和目标页渲染屏障问题仍在；本轮生成的截图未作为视觉通过证据。
+
+## 179. P4 / P5：移除在线资源包下载
+
+2026-12-01，按用户决定放弃在线资源包下载。移除模型浏览器的下载按钮与提示、
+`GuiMaidPackDownloads`、`MaidPackDownloads`、下载后注册入口及对应的两个 smoke 类和 Gradle init 脚本。
+专用下载翻译与手册中的下载界面操作说明同步清理；外部模型、坐垫和语音包继续从
+`tlm_custom_pack/` 的本地文件夹或 ZIP 加载。
+
+第175、178节及更早的在线下载验证保留为历史记录，其中已删除脚本的命令不再适用于当前版本。
+UI-07 下载页布局、进度显示和旧截图夹具问题退出验收范围。
+
+JDK 25 执行 `.\gradlew.bat spotlessApply build --offline --no-problems-report`，
+完整构建 `BUILD SUCCESSFUL in 7m 19s`，配置缓存正常保存；日志为 `_work/remove-online-download-build.log`。
+发布 JAR 及编译输出均不含下载器和下载页类；发布 JAR 保留本地模型 / 坐垫加载器和许可文件，
+中文手册已使用「本地模型包」，无下载页专用翻译。`git diff --check` 通过。
+本轮为功能移除、静态复核和打包验证，未重新运行客户端或完整 GTNH 整包验收。

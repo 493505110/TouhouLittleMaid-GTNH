@@ -130,16 +130,6 @@ public final class MaidModelPacks {
             .resolve(PACK_FOLDER);
     }
 
-    /** Called on the client render thread after installing an archive. */
-    public static boolean registerDownloadedPack(Path archive) {
-        int before = PACKS.size();
-        int chairs = ChairModelLoader.getAllInfos()
-            .size();
-        loadZip(archive.toFile());
-        return PACKS.size() > before || ChairModelLoader.getAllInfos()
-            .size() > chairs;
-    }
-
     public static MaidModelEntry get(String id) {
         if (ENTRIES.isEmpty()) {
             // Renderers may be reached before ClientProxy#init on some paths.

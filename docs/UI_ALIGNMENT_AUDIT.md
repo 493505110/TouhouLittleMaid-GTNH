@@ -5,7 +5,14 @@
 本报告检查界面布局、控件、入口、提交及容器同步，并补查 HUD 和图形 tooltip。
 “基本对齐”指静态源码中的主要结构和操作对应，不表示像素、运行效果或多人交互已经验收。
 静态审计本身不修改生产代码；发现的差距在 `PORTING_TODO.md` 的 GUI / 网络节跟踪。
-后续资源包管理切片已补充到 UI-07，当前状态与验证范围见下方复核记录。
+后续资源包管理切片的历史记录已补充到 UI-07；2026-12-01用户决定放弃在线下载，当前范围见下节。
+
+## 2026-12-01 范围变更：放弃在线下载
+
+在线资源包目录、下载页和安装 / 更新 / 删除流程已退出范围，服务端指定 URL 下载一并放弃。
+UI-07 的布局、详情、数值进度及旧下载截图夹具修复不再作为后续 UI 待办；下载入口随功能移除。
+保留 `tlm_custom_pack` 本地文件夹 / ZIP 的模型、坐垫和音效包加载及选择界面。
+下方下载页审计和 `TESTING.md` 第175、178节均保留为移除前的历史证据，不代表当前版本仍提供在线下载。
 
 ## 2026-11-30 复核
 
@@ -15,7 +22,7 @@
 - UI-01 至 UI-06、UI-08 至 UI-12 的既有缺口仍在；尤其功能背包正常入口仍未分派当前装备背包，
   不能将直接构造背包界面的旧冒烟结果视为玩家入口已通过。
 - UI-07 的三类资源包分类、搜索、安装状态、更新和删除已经补齐；六条文字列表仍未对齐上游
-  四卡片及完整详情 / 数值进度，删除确认和外链确认也仍有交互差异，见下文。
+  四卡片及完整详情 / 数值进度。初审发现的删除和外链确认差异已在后续子切片补齐，见下文与第178节。
 - GUI 纹理复核仍为上游49个、本端同路径21个且全部一致、缺28个、本端额外2个；
   排除 AI / Curios 后的八个缺路径与原报告相同，不能只按资源数量推算 UI 完成率。
 - 既有下载 GUI 夹具的 `PASS` 可支持控件和异步删除断言，但四张截图不能作为完整视觉验收：
@@ -77,9 +84,9 @@
 主界面框架、女仆配置、默认任务页、攻击配置、语音包、隙间、庭灯、野餐篮和命名牌的主要布局与操作已有对应实现。
 功能背包正常入口、末影箱基础槽及背包布局已在首个实施切片补齐。
 UI-03 / UI-04 / UI-05 / UI-09 的生产实现已补齐，并通过本地原生客户端专项，见 `TESTING.md` 第177节。
-模型详情、坐垫、模型切换器、下载和狐卷轴的外观或交互仍有明显差距，不能整体标为“完全对齐”；
+模型详情、坐垫、模型切换器和狐卷轴的外观或交互仍有明显差距，不能整体标为“完全对齐”；
 五子棋非零战绩同步也没有因提示格式修复而完成。
-AI / Curios / YSM 等范围排除，以及内置 Cloth / 手册替代缺依赖警告页，单独说明，不计入应补齐的 UI 缺陷。
+在线下载、AI / Curios / YSM 等范围排除，以及内置 Cloth / 手册替代缺依赖警告页，单独说明，不计入应补齐的 UI 缺陷。
 
 以下路径缩写均相对 `com/github/tartaricacid/touhoulittlemaid/`：
 
@@ -91,7 +98,7 @@ AI / Curios / YSM 等范围排除，以及内置 Cloth / 手册替代缺依赖�
 
 | 上游界面 | 本端对应 | 状态与具体边界 |
 |---|---|---|
-| `entity/maid/AbstractMaidContainerGui` | `gui/AbstractMaidContainerGui` | 基本框架对齐：256×256 底板、人物预览、四状态条、12 项任务分页、家园/拾取/骑乘、日程、顶部三页签；UI-03 提示格式已修复并通过本地原生客户端专项，见第177节，非零战绩同步仍有限制。侧栏、下载入口和扩展钩子差距见 UI-10。 |
+| `entity/maid/AbstractMaidContainerGui` | `gui/AbstractMaidContainerGui` | 基本框架对齐：256×256 底板、人物预览、四状态条、12 项任务分页、家园/拾取/骑乘、日程、顶部三页签；UI-03 提示格式已修复并通过本地原生客户端专项，见第177节，非零战绩同步仍有限制。侧栏和扩展钩子差距见 UI-10；在线下载入口已按范围决定移除。 |
 | `backpack/EmptyBackpackContainerScreen` | 普通 `GuiMaid` + `MaidContainer` | 基本对齐：165×128 背包分区、三组锁定区和六个基础储物槽。这里的 backpack 路径属于 `entity/maid/`。 |
 | `backpack/SmallBackpackContainerScreen` | `GuiMaid` + `MaidBackpackContainer` | 入口已接通；扩展行 y=59，余区锁定遮罩恢复。 |
 | `backpack/MiddleBackpackContainerScreen` | 同上 | 入口已接通；扩展行 y=59/82/100，下区锁定遮罩恢复。 |
@@ -110,7 +117,7 @@ AI / Curios / YSM 等范围排除，以及内置 Cloth / 手册替代缺依赖�
 | `entity/model/ChairModelGui` | `client/gui/GuiChair` 浏览模式 | 功能适配：深色自适应面板、112px 侧栏、分页网格；未复刻模型选择页外观。 |
 | `entity/detail/ChairModelDetailsGui` | `GuiChair` 详情模式 | 合并在同一个 Forge 窗口内；具备旋转/平移/缩放/地板/乘客及应用按钮；默认关闭地板，上游默认开启。 |
 | `entity/cache/CacheScreen`、`CacheIconManager` | `client/gui/entity/cache/MaidThumbnailCache` | 有意改写为可见女仆图标后台缓存，每帧最多五张、最多192张，FBO 不可用时实时渲染；无独立进度页，坐垫未接缓存。 |
-| `entity/ModelDownloadGui` | `gui/GuiMaidPackDownloads` | 三类包分类、搜索、安装状态、更新/删除及网站/目录入口已补齐；四卡片、完整详情、数值进度及删除/外链确认仍缺，见 UI-07。 |
+| `entity/ModelDownloadGui` | 已移除（原 `gui/GuiMaidPackDownloads`） | 2026-12-01按用户决定放弃在线下载及管理页，UI-07 退出范围；历史实现及验证见该节。 |
 | `sound/MaidSoundPackGui` | `gui/GuiMaidSound` | 基本对齐：400×220 双栏、四包/页、13音效/页、应用、网站确认、试听、作者/版本/日期及动画图标。 |
 | `block/ModelSwitcherGui` | `client/gui/GuiModelSwitcher` | UI-05 生产实现已补齐：新增空预设、整表草稿、保存/应用/关闭提交及显式取消；通过本地原生客户端专项，见第177节。布局仍重绘，未像素对齐。 |
 | `block/ModelSwitcherModelGui` | `GuiMaidSkin` 的回调模式 | 复用模型浏览、详情和返回；只改切换器草稿，不直接切换真实女仆。 |
@@ -209,7 +216,10 @@ U `client/gui/entity/maid/AbstractMaidContainerGui.java:541`。
   证据：L `client/gui/GuiChair.java:124`/`:140`/`:470`、`client/gui/entity/cache/MaidThumbnailCache.java:36`；
   U `client/gui/entity/model/ChairModelGui.java:38`、`client/gui/entity/cache/CacheScreen.java:72`/`:99`。
 
-### UI-07（中，P5）：下载页管理与布局尚未完整对齐
+### UI-07（已放弃，P5）：下载页历史审计
+
+2026-12-01按用户决定移除在线下载及管理页，以下内容保留为移除前的审计与验证记录。
+四卡片布局、数值进度、完整详情及下载截图夹具修复均退出待办，服务端指定下载也不再移植。
 
 上游为420×240、四卡片/页、详情区、搜索、全部/女仆/坐垫/声音/更新分类，以及网站、更新/删除和打开目录。
 本端保留六条文字按钮和最多两行说明。接续子切片已补齐 ALL/MAID/CHAIR/SOUND/UPDATE 分类，
@@ -217,12 +227,12 @@ U `client/gui/entity/maid/AbstractMaidContainerGui.java:541`。
 改名或多份旧 ZIP 统一关联，当前 CRC 优先；同名未知文件显示冲突并禁用覆盖/删除。
 状态扫描和文件操作在后台执行，界面缓存结果，成功或失败后重扫；第二页资源行与分类按钮 ID 分离。
 仍缺四卡片布局、数值进度和完整详情；下载时不能返回，已有全页下载状态提示。
-交互复核还确认：本端删除按钮直接调用 `changePack(true)`，外链直接调用 `Desktop.browse`，
-没有上游删除前的 `ConfirmScreen` 和外链的 `ConfirmLinkScreen`。
+删除使用 1.7.10 `GuiYesNo`，外链使用 `GuiConfirmOpenLink`；只有确认后才启动删除或打开浏览器。
+取消删除不启动文件操作，外链使用经注入的 URL opener 检查确认回调；原生专项见 `TESTING.md` 第178节。
 三类安装、更新和删除均须重启客户端加载，成功提示已注明此适配边界；功能专项见 `TESTING.md` 第175节。
-服务端指定资源包下载仍由既有总待办跟踪，本页也不能因本地管理功能补齐而标记整体完成。
+上述管理功能曾补齐，但没有完成全页视觉验收；现已放弃，不标记为上游全页对齐完成。
 
-证据：L `gui/GuiMaidPackDownloads.java:29`/`:166`/`:312`/`:378`、`client/resource/MaidPackDownloads.java`；
+历史证据（本端文件现已移除）：L `gui/GuiMaidPackDownloads.java:29`/`:166`/`:312`/`:378`、`client/resource/MaidPackDownloads.java`；
 U `client/gui/entity/ModelDownloadGui.java:62`/`:80`/`:92`/`:142`/`:363`/`:375`。
 
 ### UI-08（中，P4）：狐卷轴缺维度分组与距离信息
@@ -249,7 +259,7 @@ U `inventory/container/other/WirelessIOContainer.java:108`。
 ### UI-10（中，P4/P5）：主界面侧栏和扩展事件
 
 手册/全局设置从上游(+251,+37)起的26×24侧页签改成(+258,+4)/(+258,+29)的16×16图标，
-不画侧栏底板，窄屏时直接不添加。下载入口已明确搬到模型浏览器。
+不画侧栏底板，窄屏时直接不添加。下载入口曾搬到模型浏览器，现已随2026-12-01范围决定移除。
 上游 `MaidContainerGuiEvent.Init/Render/Tooltip` 及按钮映射在本端没有对应 API/事件发布，影响附属扩展。
 
 证据：L `gui/AbstractMaidContainerGui.java:410`/`:435`；
@@ -277,6 +287,7 @@ U `client/gui/entity/maid/AbstractMaidContainerGui.java:136`/`:176`/`:180`/`:484
   L `patchouli/client/book/gui/GuiBook.java:41`/`:73`/`:171`、`BookPages.java:85`/`:178`；
   配方/物品 ID 按本端改写，世界投影、进度锁、编辑器、通用第三方书籍 API 已在待办说明。
 - `entity/maid/ai/` 的聊天、历史、设定、LLM/TTS/STT 设置中心、服务站点编辑及配置页遵守 PLAN 非目标，不另列待实现 UI。
+- `entity/ModelDownloadGui` 及在线目录 / 服务端 URL 下载按2026-12-01用户决定放弃；下载页 UI-07 不另列待实现 UI。
 - `compat/curios/client/CuriosContainerScreen`、YSM 专用模型入口与现代模组集成按 PLAN 排除；独立女仆饰品页已单独审计。
 - `mod/OptifineScreen` 没有移植，目标渲染栈使用 Angelica；这是兼容提示差异，不要求为视觉对齐引入 OptiFine。
 - 1.20 声音字幕、旁白和文本组件/渲染 API 的差异属于平台边界；1.7.10 的等价消息、容器、声音路径不能按类名缺失计为功能缺失。
@@ -301,6 +312,7 @@ U `client/gui/entity/maid/AbstractMaidContainerGui.java:136`/`:176`/`:180`/`:484
 首个实施切片增加四张原始 GUI 纹理后，同路径文件为25个且全部一致，缺24个，其中20个仍为 AI / Curios；
 其余缺路径为 `altar_icon.png`、`download_background.png`、`model_switcher.png`、`skin_detail.png`。
 另外增加两张原始储罐槽图标，六张新增资源均逐一核对 SHA-256。
+2026-12-01下载功能退出范围后，历史清单中的 `download_background.png` 不再作为待补资源。
 
 本轮验证：逐屏静态对照、主要消息和容器链复核、资源哈希核对；JDK 25 执行
 `gradlew.bat build --offline --no-problems-report --no-configuration-cache`，
@@ -312,5 +324,5 @@ U `client/gui/entity/maid/AbstractMaidContainerGui.java:136`/`:176`/`:180`/`:484
 检查当前 screen 对象并截图；该结果不能扩大为所有页面、正常入口和像素对齐通过。
 
 本轮 UI-03/04/05/09 已补生产实现，并通过第177节本地原生客户端专项及相应截图复核；UI-05 外观仍待对齐。
-下一切片从模型/下载/狐卷轴 → HUD/tooltip/扩展事件继续拆为可编译切片。
+下一切片从模型/狐卷轴 → HUD/tooltip/扩展事件继续拆为可编译切片；在线下载已退出范围。
 运行验收应覆盖实际道具/实体入口、返回链、resize 草稿、GUI 比例、长文本、资源重载及服务端往返。
