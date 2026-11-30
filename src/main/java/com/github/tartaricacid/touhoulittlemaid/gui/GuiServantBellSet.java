@@ -1,9 +1,13 @@
 package com.github.tartaricacid.touhoulittlemaid.gui;
 
+import java.util.UUID;
+
 import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.gui.GuiTextField;
 import net.minecraft.util.StatCollector;
+
+import org.lwjgl.input.Keyboard;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.network.ServantBellSetMessage;
@@ -12,37 +16,53 @@ import com.github.tartaricacid.touhoulittlemaid.proxy.CommonProxy;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 
+// PORT: upstream client/gui/item/ServantBellSetScreen — 1.7.10 text field and keyboard lifecycle.
 @SideOnly(Side.CLIENT)
 public final class GuiServantBellSet extends GuiScreen {
 
     private final int maidId;
-    private final String initialName;
+    private final UUID maidUuid;
     private GuiTextField nameField;
 
     public GuiServantBellSet(EntityMaid maid) {
         this.maidId = maid.getEntityId();
-        this.initialName = maid.getCommandSenderName();
+        this.maidUuid = maid.getUniqueID();
     }
 
     @Override
     public void initGui() {
         int centerX = this.width / 2;
         int centerY = this.height / 2;
-        this.nameField = new GuiTextField(this.fontRendererObj, centerX - 100, centerY - 24, 200, 20);
+        String draft = this.nameField == null ? "" : this.nameField.getText();
+        this.nameField = new GuiTextField(this.fontRendererObj, centerX - 99, centerY - 26, 200, 20);
         this.nameField.setMaxStringLength(32);
-        this.nameField.setText(this.initialName);
+        this.nameField.setText(draft);
+        this.nameField.setFocused(true);
         this.buttonList.clear();
         this.buttonList
-            .add(new GuiButton(0, centerX - 100, centerY + 8, 98, 20, StatCollector.translateToLocal("gui.done")));
+            .add(new GuiButton(0, centerX - 100, centerY + 10, 98, 20, StatCollector.translateToLocal("gui.done")));
         this.buttonList
-            .add(new GuiButton(1, centerX + 2, centerY + 8, 98, 20, StatCollector.translateToLocal("gui.cancel")));
+            .add(new GuiButton(1, centerX + 4, centerY + 10, 98, 20, StatCollector.translateToLocal("gui.cancel")));
+        Keyboard.enableRepeatEvents(true);
+    }
+
+    @Override
+    public void onGuiClosed() {
+        Keyboard.enableRepeatEvents(false);
+    }
+
+    @Override
+    public void updateScreen() {
+        this.nameField.updateCursorCounter();
     }
 
     @Override
     protected void actionPerformed(GuiButton button) {
-        if (button.id == 0 && !this.nameField.getText()
-            .isBlank()) {
-            CommonProxy.NETWORK.sendToServer(new ServantBellSetMessage(this.maidId, this.nameField.getText()));
+        if (button.id == 0) {
+            String name = this.nameField.getText();
+            if (!name.isBlank()) {
+                CommonProxy.NETWORK.sendToServer(new ServantBellSetMessage(this.maidId, name));
+            }
             this.mc.displayGuiScreen(null);
         } else if (button.id == 1) {
             this.mc.displayGuiScreen(null);
@@ -51,10 +71,7 @@ public final class GuiServantBellSet extends GuiScreen {
 
     @Override
     protected void keyTyped(char character, int key) {
-        if (key == 1) {
-            this.mc.displayGuiScreen(null);
-        } else {
-            this.nameField.textboxKeyTyped(character, key);
+        if (!this.nameField.textboxKeyTyped(character, key)) {
             super.keyTyped(character, key);
         }
     }
@@ -68,13 +85,24 @@ public final class GuiServantBellSet extends GuiScreen {
     @Override
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
         drawDefaultBackground();
+        int centerX = this.width / 2;
+        int centerY = this.height / 2;
+        this.nameField.drawTextBox();
+        if (this.nameField.getText()
+            .isEmpty()) {
+            this.fontRendererObj.drawString(
+                "§o" + StatCollector.translateToLocal("gui.touhou_little_maid.servant_bell.edit_box"),
+                centerX - 94,
+                centerY - 20,
+                0x555555);
+        }
         drawCenteredString(
             this.fontRendererObj,
-            StatCollector.translateToLocal("gui.touhou_little_maid.servant_bell.edit_box"),
-            this.width / 2,
-            this.height / 2 - 44,
+            StatCollector
+                .translateToLocalFormatted("tooltips.touhou_little_maid.servant_bell.uuid", this.maidUuid.toString()),
+            centerX,
+            centerY - 50,
             0xFFFFFF);
-        this.nameField.drawTextBox();
         super.drawScreen(mouseX, mouseY, partialTicks);
     }
 }

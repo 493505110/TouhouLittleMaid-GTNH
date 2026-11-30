@@ -3,6 +3,7 @@ package com.github.tartaricacid.touhoulittlemaid.entity.passive;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
@@ -115,8 +116,10 @@ import com.github.tartaricacid.touhoulittlemaid.task.TaskIdle;
 import com.github.tartaricacid.touhoulittlemaid.util.MaidBaubleHelper;
 import com.github.tartaricacid.touhoulittlemaid.util.WirelessIOHelper;
 
+import cpw.mods.fml.common.registry.IEntityAdditionalSpawnData;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import io.netty.buffer.ByteBuf;
 
 /**
  * Minimal maid entity for milestone P1.
@@ -132,7 +135,7 @@ import cpw.mods.fml.relauncher.SideOnly;
  * PORT: upstream {@code entity/passive/EntityMaid.java}.
  * </p>
  */
-public class EntityMaid extends EntityTameable implements IMaid {
+public class EntityMaid extends EntityTameable implements IMaid, IEntityAdditionalSpawnData {
 
     /** Upstream {@code MaidFollowOwnerTask(0.5f, 2)} on a 0.7 base speed. */
     public static final double FOLLOW_SPEED = 1.0D;
@@ -345,6 +348,19 @@ public class EntityMaid extends EntityTameable implements IMaid {
         this.dataWatcher.addObject(DATA_ITEM_USE, 0);
         this.dataWatcher.addObject(DATA_CHAT_BUBBLE, "");
         this.dataWatcher.addObjectByDataType(DATA_BACK_ITEM, 5);
+    }
+
+    // PORT: 1.7.10's mod entity spawn packet omits UUID; UI identity must use the server's value.
+    @Override
+    public void writeSpawnData(ByteBuf buffer) {
+        UUID uuid = getUniqueID();
+        buffer.writeLong(uuid.getMostSignificantBits());
+        buffer.writeLong(uuid.getLeastSignificantBits());
+    }
+
+    @Override
+    public void readSpawnData(ByteBuf buffer) {
+        this.entityUniqueID = new UUID(buffer.readLong(), buffer.readLong());
     }
 
     /** Upstream {@code DATA_SOUND_PACK_ID}. */
@@ -1191,7 +1207,12 @@ public class EntityMaid extends EntityTameable implements IMaid {
     }
 
     public void openMaidGui(EntityPlayer player) {
-        player.openGui(TouhouLittleMaid.INSTANCE, MaidGuiHandler.MAIN, worldObj, getEntityId(), 0, 0);
+        // PORT: upstream EntityMaid#getGuiProvider — MAIN uses the currently equipped backpack's provider.
+        IMaidBackpack backpack = getMaidBackpackType();
+        Item item = backpack == null ? null : backpack.getItem();
+        int guiId = item == null ? MaidGuiHandler.MAIN : MaidGuiHandler.BACKPACK;
+        int type = item == null ? 0 : Item.getIdFromItem(item);
+        player.openGui(TouhouLittleMaid.INSTANCE, guiId, worldObj, getEntityId(), type, 0);
     }
 
     public MaidInventory getMaidInventory() {

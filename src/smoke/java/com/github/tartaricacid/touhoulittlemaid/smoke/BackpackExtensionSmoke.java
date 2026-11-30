@@ -75,7 +75,13 @@ public final class BackpackExtensionSmoke {
         if (FMLCommonHandler.instance()
             .getSide()
             .isClient()) {
-            BackpackExtensionClientSmoke.install();
+            switch (System.getProperty("tlm.backpack.mode", "extension")) {
+                case "ui" -> MaidUiEntrySmoke.install();
+                case "ui-input" -> MaidUiInputSmoke.install();
+                case "ui-switcher" -> MaidUiSwitcherSmoke.install();
+                case "ui-filter" -> MaidUiFilterSmoke.install();
+                default -> BackpackExtensionClientSmoke.install();
+            }
         } else {
             FMLCommonHandler.instance()
                 .bus()

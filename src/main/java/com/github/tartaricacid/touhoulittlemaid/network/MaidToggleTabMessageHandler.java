@@ -36,6 +36,10 @@ public class MaidToggleTabMessageHandler implements IMessageHandler<MaidToggleTa
         if (!maid.isEntityAlive() || !maid.isOwnedBy(player) || player.getDistanceSqToEntity(maid) > 64.0D) {
             return;
         }
+        if (message.tab == MaidGuiHandler.MAIN) {
+            maid.openMaidGui(player);
+            return;
+        }
         int type = 0;
         if (message.tab == MaidGuiHandler.BACKPACK) {
             IMaidBackpack backpack = maid.getMaidBackpackType();

@@ -35,7 +35,7 @@ public class MaidBackpackContainer extends MaidContainer {
     private int cooking;
 
     public MaidBackpackContainer(InventoryPlayer player, EntityMaid maid, IMaidBackpack backpack) {
-        super(player, maid, !"ender_chest_backpack".equals(backpack.getId()));
+        super(player, maid);
         this.backpackId = backpack.getId();
         this.customData = maid.getBackpackData();
         this.customFields = new int[customData == null ? 0 : Math.max(0, Math.min(256, customData.getFieldCount()))];
@@ -46,8 +46,18 @@ public class MaidBackpackContainer extends MaidContainer {
         // The six base storage slots remain in the top row, above the expanded backpack.
         int offset = ender ? 0 : MaidInventory.EQUIPMENT_SLOTS + 6;
         for (int i = 0; i < size; i++) {
-            Slot slot = ender ? new MaidSlot(storage, offset + i, 143 + 18 * (i % 6), 57 + 18 * (i / 6))
-                : new MaidBackpackSlot(maid, offset + i, 143 + 18 * (i % 6), 57 + 18 * (i / 6));
+            int x = 143 + 18 * (i % 6);
+            int y = 57 + 18 * (i / 6);
+            if (ender) {
+                // PORT: upstream EnderChestBackpackContainer — six / five / five / five / six slots.
+                x = i < 6 ? 143 + 18 * i : i >= 21 ? 143 + 18 * (i - 21) : 161 + 18 * ((i - 6) % 5);
+                y = i < 6 ? 61 : i >= 21 ? 133 : 79 + 18 * ((i - 6) / 5);
+            } else if ("small_backpack".equals(backpackId) || "middle_backpack".equals(backpackId)
+                || "big_backpack".equals(backpackId)) {
+                    int row = i / 6;
+                    y = 59 + 18 * row + (row >= 1 ? 5 : 0) + (row >= 3 ? 5 : 0);
+                }
+            Slot slot = ender ? new MaidSlot(storage, offset + i, x, y) : new MaidBackpackSlot(maid, offset + i, x, y);
             addSlotToContainer(slot);
         }
         storageEnd = inventorySlots.size();
@@ -163,7 +173,7 @@ public class MaidBackpackContainer extends MaidContainer {
             }
         }
         if (furnace == null) return;
-        int nextFlame = furnace.isBurning() ? 1 + furnace.getBurnTimeRemainingScaled(12) : 0;
+        int nextFlame = furnace.isBurning() ? 1 + furnace.getBurnTimeRemainingScaled(13) : 0;
         int nextCooking = furnace.getCookProgressScaled(24);
         for (Object entry : crafters) {
             ICrafting listener = (ICrafting) entry;

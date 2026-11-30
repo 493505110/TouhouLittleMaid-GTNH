@@ -2608,6 +2608,21 @@ $backupDir = '_work/maid-backup-smoke/fresh-run' # 首次写入须选不存在�
 本专项使用本地注入 catalog 和 ZIP，不访问在线目录，也没有覆盖真实 HTTP 下载 / 超时 / 重定向；
 GUI 只实际执行删除，安装 / 更新路径由离线管理夹具验证。未覆盖完整 GTNH 整包。
 
+### 截图证据复核（2026-11-30）
+
+本次查看上述客户端目录的四张原图，`01-download-all.png` 实际为主菜单，
+其余三张下载页在右侧保留主菜单区域。因此“生成截图”不代表截图内容已通过视觉验收，
+本节原有110项控件 / 异步删除断言的 `PASS` 仍保留，不扩大为全页布局通过。
+
+夹具 `src/smoke/gui/MaidPackDownloadGuiSmoke.java:191` 在 resize 检查中调用
+`gui.setWorldAndResolution(mc, 320, 240)`，检查结束未恢复；启动脚本实际使用854×480窗口和
+GUI比例2，正常逻辑尺寸应为427×240。截图按完整窗口尺寸保存（同文件`:297`至`:299`），
+所以背景只覆盖左640px。截图从 `ClientTickEvent` 的 END 阶段发起（`:63`、`:77`、`:82`、
+`:88`、`:110`），延迟按 tick 计数，没有确认目标页面已完成一帧渲染；首图主菜单旧帧说明
+该等待不足以保证截图有效。修复夹具后须重拍核对，不能把这个尺寸差异当作生产 GUI 缺陷。
+
+此次只复核现有源码、结果文件和截图，没有重新执行客户端夹具或新增鼠标点击验收。
+
 ### 本轮共用路径回归
 
 接续完成四项切片后，使用同一份生产源码运行既有串行 Brain：
@@ -2636,3 +2651,160 @@ GUI 只实际执行删除，安装 / 更新路径由离线管理夹具验证。�
 已检查本轮发布 JAR 不含 smoke 测试类，包含九个召唤箱资源及 `META-INF/licenses/NOTICE.md` 署名；
 `IBackpackData`、`IMaidBackpack`、`EntityBoxModel`、`MaidHomeMeal`、`AltarRecipe` 的基础 class 均为 Java 8（major 52）。
 九个召唤箱资源与锁定上游 SHA-256 一致，里程碑 PowerShell 脚本语法检查及 `git diff --check` 通过。
+
+## 176. P4 / P5 UI 首个切片：功能背包入口、基础槽与布局
+
+2026-11-30，JDK 25.0.5.1。UI-01 的独立完整构建日志 `_work/ui-01-build.log` 为
+`BUILD SUCCESSFUL in 3m 3s`。接续背包布局、末影六基础格和测试夹具后，执行：
+
+```powershell
+.\gradlew.bat -PwithAngelica=false -I scripts/maid-backpack-extension-smoke.gradle -PbackpackMode=ui -PbackpackSmokeNativeJdk=true build runClient --offline --no-problems-report
+```
+
+日志 `_work/ui-backpack-native-jdk.log` 为 `BUILD SUCCESSFUL in 3m 6s`，包含生产及专项编译、
+Spotless / Checkstyle、降级、打包和原生客户端；目录
+`_work/backpack-extension-smoke/ui-client-1795973246003/` 的 `result.txt` 为 `PASS`。
+最终标记 `MAID_UI_ENTRY_COMPLETE_PASS backpacks=9 screenshots=9`，没有 `MAID_UI_ENTRY_FAIL`。
+
+- 新夹具 `MaidUiEntrySmoke` 通过客户端 `playerController.interactWithEntitySendPacket` 正常空手、非潜行右击。
+  覆盖空背包、小 / 中 / 大 / 工作台 / 熔炉 / 储罐 / 末影箱及自定义 provider；不是直接构造目标 GUI。
+- 每种背包均从女仆配置、任务配置、饰品关闭和模型 ESC 返回 MAIN，调用实际生产控件回调并经过网络。
+  核对两端容器类型、windowId、槽位数量、当前背包及 MAIN 选中不可点击状态。
+  预期槽数依次为48 / 54 / 66 / 78 / 70 / 63 / 62 / 75 / 54；末影额外核对六基础格和27个私人末影格。
+- 小背包经原生 `windowClick` 将三枚绿宝石 shift 移入玩家，再移回女仆，双端核对数量守恒。
+  三个错误打开场景（非主人、超距、过期背包物品 ID）均拒绝；打开扩展包后换成空背包会关闭已失效窗口。
+- 全部九页使用实际854×480窗口、GUI比例1；同一目标 screen 完成两次 RenderTick END 后截图，
+  同时核对实际逻辑尺寸，没有沿用下载页旧夹具的 resize / 旧帧做法。
+  已逐张检查 `screenshots/01-ui-empty.png` 至 `09-ui-extension.png`，未见主菜单旧帧、底图缺失或槽框错位。
+  熔炉等待火焰和烹饪进度同步后抓帧，储罐等待5000 mB水同步后抓帧。
+- 四张专用底图与两张储罐槽图标均与锁定上游 SHA-256 一致，`NOTICE.md` 登记来源和 CC BY-NC-SA 4.0。
+  发布 JAR 包含全部六张新资源及署名，不含专项测试类；本轮涉及的 EntityMaid、GuiMaid、
+  MaidBackpackContainer、MaidToggleTabMessageHandler 基础 class 均为 major 52。
+
+同一源码另运行既有扩展背包回归，保持默认 `backpackMode=extension`：
+
+```powershell
+.\gradlew.bat -PwithAngelica=false -I scripts/maid-backpack-extension-smoke.gradle -PbackpackSmokeNativeJdk=true runClient --offline --no-problems-report
+```
+
+`_work/ui-backpack-extension-regression.log` 输出 `MAID_BACKPACK_EXTENSION_GL_MODEL_OFFSET_PASS`
+和 `MAID_BACKPACK_EXTENSION_CLIENT_PASS models=20 textures=19 offsets=2`，
+`BUILD SUCCESSFUL in 1m 54s`。目录 `_work/backpack-extension-smoke/extension-client-1795973499840/`
+结果为 `PASS`；覆盖既有模型 / GL 矩阵、扩展 GUI 工厂及字段456→789同步，默认扩展测试未被新 UI 模式替代。
+
+### 专项编译环境与验证边界
+
+默认 `--release 17` 专项编译报“致命错误: 无法关闭编译器资源”。仅针对该 JavaCompile 增加临时 `-XDdev`
+后，在 `_work/ui-backpack-javac-cause.log` 定位为
+`java.nio.file.AccessDeniedException: C:\Users\zhou2008\AppData\Local\Programs\Temurin\jdk-25.0.5.1+2\lib\ct.sym`，
+来自 ZipFileSystemProvider.removeFileSystem 的路径解析；单目标编译也复现，不能归因于并行降级。
+尝试 `--release 25` 仍复现，申请的沙箱外调用因自动权限审核超时没有执行。
+
+最终脚本新增显式 `-PbackpackSmokeNativeJdk=true`：只对专项 source set 取消 `--release`，
+使用当前 JDK API、source / target 17 编译。默认专项仍保留 `--release 17`，生产发布 / API JAR 的
+JvmDowngrader 配置不变。此运行不构成 Java 17 客户端兼容验收。所有调用继续使用配置缓存，
+没有加入 `--no-configuration-cache`；这不是配置缓存不兼容的例外记录。
+
+`withAngelica=false` 沿用第175节的本地软件 OpenGL 隔离策略，不改变生产依赖。
+实际渲染器为 Mesa llvmpipe；仍有既有无 OpenAL 设备、开发环境 FML / Mixin 和 stencil buffer 提示。
+两次客户端退出末尾仍有未附堆栈的 `Client Shutdown Thread` 提示，本轮没有将其列为已修复。
+控件通过其真实 mousePressed / keyTyped 回调执行，没有模拟硬件鼠标或 Forge 的整条点击事件链。
+本专项未运行上游1.20客户端同屏逐像素对比、多人独立客户端或完整 GTNH 整包；储罐截图覆盖半满水，
+没有将此扩大为其他流体、容量极值或 tooltip 边缘位置的运行验收。
+
+## 177. P4 / P5 UI 接续切片：信息、仆人铃、切换器与隙间过滤
+
+2026-11-30，JDK 25.0.5.1 / RFB 精简客户端。接续上一会话未完成的 UI-03 / UI-04 / UI-05 / UI-09，
+保留此前背包入口与布局切片；所有命令沿用配置缓存，没有添加 `--no-configuration-cache`。
+
+### 信息提示与仆人铃
+
+```powershell
+.\gradlew.bat -PwithAngelica=false -I scripts/maid-backpack-extension-smoke.gradle -PbackpackMode=ui-input -PbackpackSmokeNativeJdk=true spotlessApply build runClient --offline --no-problems-report
+```
+
+日志 `_work/continue-ui-input.log` 为 `BUILD SUCCESSFUL in 3m 57s`，含生产完整构建、专项编译及客户端。
+目录 `_work/backpack-extension-smoke/ui-input-client-1796018005742/` 的 `result.txt` 为 `PASS`，
+最终标记 `MAID_UI_INPUT_COMPLETE_PASS languages=2 cancelCases=4 screenshots=4`。
+
+- 使用实际中英语言资源，分别检查本地预览的 0 / 9 战绩及段位；五子棋名称只翻译一次，没有 `%d` 或翻译键泄露。
+  这四项检查使用隔离预览实体，**不验证真实女仆非零战绩同步**；`gomokuWinCount` 仅存取 NBT 的既有限制仍在。
+- 通过 `playerController.interactWithEntitySendPacket` 持铃正常右击自家女仆，核对客户端与服务端实体 UUID。
+  确认编辑页覆盖普通玩家库存；关闭后服务端处理实体交互也没有另开 MAIN。
+- 默认输入为空并聚焦，开启按键重复和光标计时；经文本事件及生产 `keyTyped` 输入中文 / 英文、删除、
+  非空 / 空草稿 resize、32 字符上限和达到上限后的继续编辑均通过。Enter 不增加提交行为。
+- Done 恰好发送 / 接收一条真实 FML 绑定消息，两端铃铛 UUID / 名称 NBT 一致，保留额外 `UiSentinel` 标签。
+  空串、纯空格 Done、Cancel 和 ESC 四条路径均不发送额外消息，不改客户端 / 服务端 NBT，并关闭按键重复。
+- 已查看 `screenshots/01-gomoku-info-en.png`、`02-gomoku-info-zh.png`、`03-bell-empty-uuid.png`、
+  `04-bell-draft-after-resize.png`；均为目标页面，提示、UUID 与草稿位于对应控件区域，没有主菜单旧帧或尺寸遗留。
+
+旧夹具失败原因及修正：临时信息页是 `GuiContainer`，本地关闭须走 `thePlayer.closeScreen()` 恢复原生玩家容器，
+不能仅隐藏画面后开始真实交互；lwjgl3ify 3.0.42 又将输入框写字重定向至 SDL 文本缓冲。
+日志先重现只有 `keyTyped` 不产生文字的空缓冲，再经实际公开 `InputEvents.injectTextEvent(TextEvent)`
+进入已注册监听器，随后调用 GUI 按键回调。没有用 `setText` 绕过仆人铃输入断言，未改生产代码的输入方式。
+
+### 模型切换器
+
+```powershell
+.\gradlew.bat -PwithAngelica=false -I scripts/maid-backpack-extension-smoke.gradle -PbackpackMode=ui-switcher -PbackpackSmokeNativeJdk=true runClient --offline --no-problems-report
+```
+
+日志 `_work/continue-ui-switcher.log` 为 `BUILD SUCCESSFUL in 2m`，输出
+`MAID_UI_SWITCHER_CLOSE_ORDER_PASS presets=2`、`MAID_UI_SWITCHER_DRAFT_APPLY_CANCEL_PASS`、
+`MAID_UI_SWITCHER_SERVER_VALIDATION_PASS invalidLists=6 ownership=1 distance=1 replacement=1` 及
+`MAID_UI_SWITCHER_COMPLETE_PASS checks=301 packets=6 screenshots=3`。
+目录 `_work/backpack-extension-smoke/ui-switcher-client-1796018295178/` 的 `result.txt` 为 `PASS`。
+
+- 真实方块入口、绑定女仆未加载时新增空预设，前后切换、resize、进入模型浏览器的选择 / ESC 返回均保留整表草稿。
+  重复 S35 不覆盖本地草稿，打开或退出模型浏览器不会提前提交。
+- 玩家原生 `closeScreen()` 先发送关闭包、后触发 `onGuiClosed`，整表仍成功提交；重开读取已保存的选中项。
+  显式 Save、无已加载女仆的 Apply、加载真实女仆后 Capture / Apply 均通过，客户端绑定查找使用同步后的真实 UUID。
+- Cancel 丢弃修改及新增 / 删除，16 项上限、删除释放容量、清空整表、背包键关闭保存、失效会话 ESC 退出、
+  非法草稿保留待改及未收到服务端会话时禁用编辑均通过；原生客户端共发送六条生产快照。
+- 服务端经消息编解码检查六类非法列表，以及非法索引 / 会话、非主人、超距和原坐标替换实例，均拒绝且不部分写入。
+  这些拒绝路径直接驱动服务端消息处理和任务队列，不冒充另一个真实网络客户端。
+- 已逐张查看 `01-switcher-unsaved-drafts.png`、`02-switcher-applied.png`、`03-switcher-waiting-for-server.png`；
+  草稿、按钮和等待提示均位于目标页，无旧帧或底板错位。仍使用本端重绘布局，未声称上游像素对齐。
+
+### 隙间过滤槽与客户端物品引用
+
+首次接续执行 `spotlessApply build runClient` 的 UI-09 专项在 `_work/continue-ui-filter.log` 为
+`BUILD SUCCESSFUL in 3m 54s`，九槽过滤、正常 / Shift 拒收和 NBT 一致通过。
+随后补齐 window 0 热栏更新的引用重绑，并运行最终相同源码验证：
+
+```powershell
+.\gradlew.bat build --offline --no-problems-report
+.\gradlew.bat -PwithAngelica=false -I scripts/maid-backpack-extension-smoke.gradle -PbackpackMode=ui-filter -PbackpackSmokeNativeJdk=true runClient --offline --no-problems-report
+```
+
+常规无 init 脚本构建日志 `_work/continue-ui-final-build.log` 为 `BUILD SUCCESSFUL in 18s`，
+含编译、Spotless / Checkstyle、降级、打包和重映射任务；复用未变更任务不代表重新运行所有任务。
+最终过滤日志 `_work/continue-ui-filter-final.log` 为 `BUILD SUCCESSFUL in 1m 56s`，输出
+`MAID_UI_FILTER_HOTBAR_RESYNC_PASS clientServerNbt=true` 以及
+`MAID_UI_FILTER_COMPLETE_PASS normalReject=true shiftReject=true singleSlots=9 conservation=16 filterModes=2`。
+目录 `_work/backpack-extension-smoke/ui-filter-client-1796018468757/` 的 `result.txt` 为 `PASS`。
+
+- 实际手持物品入口及 `playerController.windowClick`，正常放入和 Shift 均拒绝临时黑名单中的四个苹果，
+  光标 / 玩家 / 过滤槽合计始终不变；十二枚绿宝石 Shift 填满九个单物品过滤槽后保留三枚，满槽不截断或丢失。
+- Shift 取出、光标正常放回、再次填满及清空九槽均核对两端数量、单格上限和物品 NBT。
+  过滤名单的白名单 / 黑名单匹配另直接调用既有传输匹配函数，未冒充完整世界传输测试。
+- 服务端实际发送 window 0 热栏 S2F，等待客户端手持物品对象确实被替换后继续真实取出 / 放回；
+  客户端过滤容器、手持物品和服务端 NBT 仍一致，最终十二枚绿宝石及四个苹果全部回到玩家。
+  该包经过真实本地网络；夹具主动触发同步，不依赖外部模组恰好产生一次热栏更新。
+- 旧版成功点击可能更新服务端容器缓存同时抑制槽同步；本轮修复客户端写入当前物品的引用，
+  没有靠放宽 NBT 断言或延长等待把错误改成通过。服务端没有自动接纳替换的另一件隙间。
+
+发布 JAR 检查不含 smoke 类，并包含 `META-INF/licenses/NOTICE.md`；EntityMaid、MaidInteraction、
+GuiServantBellSet、WirelessIOContainer、WirelessIOInventory、GuiModelSwitcher、ModelSwitcherMessage 和
+TileEntityModelSwitcher 的基础 class 均为 major 52。此前六张背包纹理再次核对与锁定上游 SHA-256 一致。
+`git diff --check` 通过。没有新增资源或更改上游资产许可。
+
+### 共同验证边界
+
+截图等待同一目标 screen 完成两次 RenderTick END，并校验实际逻辑尺寸；实际窗口854×480，GUI比例1。
+控件通过真实生产回调驱动，非硬件鼠标 / 键盘自动化；输入覆盖 BMP 中文，未覆盖操作系统 IME 组合或代理对。
+运行继续使用第176节的 `backpackSmokeNativeJdk=true` 专项编译选项，不构成 Java 17 运行验收；
+`withAngelica=false` 沿用本地软件 OpenGL 隔离设置，没有改变生产依赖。
+本轮未运行上游1.20客户端逐像素对比、多客户端并发或完整 GTNH 整包；切换器实例 UUID 不是并发内容版本，
+多个已授权窗口的整表提交仍为后提交覆盖前提交。日志仍有既有开发环境 / 音频 / stencil 提示，
+以及被本地网络权限阻止的玩家皮肤请求；部分退出仍有未附堆栈的 `Client Shutdown Thread` 提示，均未列为已修复。

@@ -15,6 +15,7 @@ import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.init.MaidAchievements;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemKappaCompass;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemOwnerConversionTool;
+import com.github.tartaricacid.touhoulittlemaid.item.ItemServantBell;
 
 /** MIT. PORT: upstream entity/passive/EntityMaid.java — owner checks, taming and 1.7.10 interaction routing. */
 final class MaidInteraction {
@@ -36,6 +37,10 @@ final class MaidInteraction {
                 return true;
             }
             ItemStack held = player.getHeldItem();
+            if (held != null && held.getItem() instanceof ItemServantBell) {
+                // 1.7.10 invokes itemInteractionForEntity only after the entity returns false.
+                return false;
+            }
             if (held != null && held.getItem() == Items.name_tag && held.hasDisplayName()) {
                 // Let vanilla apply the name from an anvil-named tag.
                 return false;

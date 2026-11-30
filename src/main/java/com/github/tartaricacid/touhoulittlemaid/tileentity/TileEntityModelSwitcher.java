@@ -15,10 +15,14 @@ import net.minecraft.tileentity.TileEntity;
  */
 public class TileEntityModelSwitcher extends TileEntity {
 
+    public static final int MAX_PRESETS = 16;
     public static final String ENTITY_UUID = "entity_uuid";
     public static final String LIST_INDEX = "list_index";
     private static final String POWERED_TAG = "powered";
+    private static final String EDIT_SESSION_TAG = "edit_session";
 
+    private final UUID editSessionId = UUID.randomUUID();
+    private UUID remoteEditSessionId;
     private String uuid;
     private int index;
     private boolean powered;
@@ -27,6 +31,27 @@ public class TileEntityModelSwitcher extends TileEntity {
 
     public java.util.List<Preset> getPresets() {
         return java.util.Collections.unmodifiableList(presets);
+    }
+
+    /** Identifies this live block entity, never a restored item or a replacement at the same coordinates. */
+    public UUID getEditSessionId() {
+        return worldObj != null && worldObj.isRemote ? remoteEditSessionId : editSessionId;
+    }
+
+    public boolean replacePresets(java.util.List<Preset> replacement, int selectedIndex) {
+        if (replacement == null || replacement.size() > MAX_PRESETS
+            || selectedIndex < 0
+            || (replacement.isEmpty() ? selectedIndex != 0 : selectedIndex >= replacement.size())
+            || replacement.stream()
+                .anyMatch(preset -> preset == null || !preset.valid())) {
+            return false;
+        }
+        java.util.List<Preset> copy = new java.util.ArrayList<>(replacement);
+        presets.clear();
+        presets.addAll(copy);
+        index = selectedIndex;
+        refresh();
+        return true;
     }
 
     public void setOwner(String owner) {
@@ -61,7 +86,7 @@ public class TileEntityModelSwitcher extends TileEntity {
     }
 
     public void savePreset(int slot, Preset preset) {
-        if (!preset.valid() || slot < 0 || slot > presets.size() || slot >= 16) {
+        if (!preset.valid() || slot < 0 || slot > presets.size() || slot >= MAX_PRESETS) {
             return;
         }
         if (slot == presets.size()) {
@@ -138,7 +163,7 @@ public class TileEntityModelSwitcher extends TileEntity {
         index = compound.getInteger(LIST_INDEX);
         presets.clear();
         net.minecraft.nbt.NBTTagList list = compound.getTagList("info_list", 10);
-        for (int i = 0; i < list.tagCount() && i < 16; i++) {
+        for (int i = 0; i < list.tagCount() && i < MAX_PRESETS; i++) {
             NBTTagCompound tag = list.getCompoundTagAt(i);
             Preset preset = new Preset(tag.getString("Model"), tag.getString("Name"), tag.getInteger("Facing"));
             if (preset.valid()) {
@@ -220,11 +245,18 @@ public class TileEntityModelSwitcher extends TileEntity {
     public Packet getDescriptionPacket() {
         NBTTagCompound compound = new NBTTagCompound();
         writeToNBT(compound);
+        compound.setString(EDIT_SESSION_TAG, editSessionId.toString());
         return new S35PacketUpdateTileEntity(this.xCoord, this.yCoord, this.zCoord, 1, compound);
     }
 
     @Override
     public void onDataPacket(NetworkManager net, S35PacketUpdateTileEntity packet) {
-        readFromNBT(packet.func_148857_g());
+        NBTTagCompound compound = packet.func_148857_g();
+        readFromNBT(compound);
+        try {
+            remoteEditSessionId = UUID.fromString(compound.getString(EDIT_SESSION_TAG));
+        } catch (IllegalArgumentException ignored) {
+            remoteEditSessionId = null;
+        }
     }
 }

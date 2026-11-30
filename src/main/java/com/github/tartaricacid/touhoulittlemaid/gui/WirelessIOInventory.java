@@ -4,6 +4,7 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
 
+import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemWirelessIO;
 
 /**
@@ -14,7 +15,7 @@ import com.github.tartaricacid.touhoulittlemaid.item.ItemWirelessIO;
  */
 public class WirelessIOInventory implements IInventory {
 
-    private final ItemStack wirelessIO;
+    private ItemStack wirelessIO;
     private final ItemStack[] stacks = new ItemStack[ItemWirelessIO.FILTER_LIST_SIZE];
 
     public WirelessIOInventory(ItemStack wirelessIO) {
@@ -25,6 +26,10 @@ public class WirelessIOInventory implements IInventory {
 
     public ItemStack getWirelessIO() {
         return this.wirelessIO;
+    }
+
+    void rebindWirelessIO(ItemStack wirelessIO) {
+        this.wirelessIO = wirelessIO;
     }
 
     private void save() {
@@ -101,6 +106,9 @@ public class WirelessIOInventory implements IInventory {
 
     @Override
     public boolean isItemValidForSlot(int index, ItemStack stack) {
-        return true;
+        return index >= 0 && index < this.stacks.length
+            && stack != null
+            && stack.stackSize > 0
+            && !GeneralConfig.containsItem(GeneralConfig.maidBackpackBlacklist, stack);
     }
 }

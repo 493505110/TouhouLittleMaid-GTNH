@@ -1,9 +1,14 @@
 package com.github.tartaricacid.touhoulittlemaid.gui;
 
+import java.util.Arrays;
 import java.util.Collections;
 
+import net.minecraft.client.renderer.Tessellator;
+import net.minecraft.client.renderer.texture.TextureMap;
 import net.minecraft.entity.player.InventoryPlayer;
 import net.minecraft.inventory.Slot;
+import net.minecraft.util.EnumChatFormatting;
+import net.minecraft.util.IIcon;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.StatCollector;
 import net.minecraftforge.fluids.Fluid;
@@ -29,6 +34,24 @@ public class GuiMaid extends AbstractMaidContainerGui {
     private static final ResourceLocation BACKPACK = new ResourceLocation(
         TouhouLittleMaid.MOD_ID,
         "textures/gui/maid_gui_backpack.png");
+    private static final ResourceLocation CRAFTING = new ResourceLocation(
+        TouhouLittleMaid.MOD_ID,
+        "textures/gui/maid_crafting_table.png");
+    private static final ResourceLocation FURNACE = new ResourceLocation(
+        TouhouLittleMaid.MOD_ID,
+        "textures/gui/maid_furnace.png");
+    private static final ResourceLocation TANK = new ResourceLocation(
+        TouhouLittleMaid.MOD_ID,
+        "textures/gui/maid_tank.png");
+    private static final ResourceLocation ENDER = new ResourceLocation(
+        TouhouLittleMaid.MOD_ID,
+        "textures/gui/maid_ender_chest.png");
+    private static final ResourceLocation TANK_INPUT = new ResourceLocation(
+        TouhouLittleMaid.MOD_ID,
+        "textures/slot/tank_input_slot.png");
+    private static final ResourceLocation TANK_OUTPUT = new ResourceLocation(
+        TouhouLittleMaid.MOD_ID,
+        "textures/slot/tank_output_slot.png");
     private static final ResourceLocation BACK_SLOT = new ResourceLocation(
         TouhouLittleMaid.MOD_ID,
         "textures/slot/empty_back_show_slot.png");
@@ -68,7 +91,7 @@ public class GuiMaid extends AbstractMaidContainerGui {
         if (this.inventorySlots instanceof MaidBaubleContainer) {
             return MaidGuiHandler.BAUBLE;
         }
-        return this.inventorySlots instanceof MaidBackpackContainer ? MaidGuiHandler.BACKPACK : MaidGuiHandler.MAIN;
+        return MaidGuiHandler.MAIN;
     }
 
     @Override
@@ -99,18 +122,58 @@ public class GuiMaid extends AbstractMaidContainerGui {
             renderBaubleBackground(bauble.getUnlockedSlots());
             return;
         }
+        String id = inventorySlots instanceof MaidBackpackContainer backpack ? backpack.getBackpackId() : "empty";
+        ResourceLocation texture = getBackpackTexture(id);
         this.mc.getTextureManager()
-            .bindTexture(BACKPACK);
+            .bindTexture(texture == null ? BACKPACK : texture);
         GL11.glColor4f(1, 1, 1, 1);
-        if (inventorySlots instanceof MaidBackpackContainer) {
-            // Functional backpacks keep their existing server slot coordinates and machine controls.
+        if (texture == null) {
+            // Extension backpacks retain their generic slot frames and existing container coordinates.
             drawTexturedModalRect(this.guiLeft + 85, this.guiTop + 36, 0, 0, 54, 58);
         } else {
-            // PORT: upstream EmptyBackpackContainerScreen — locked regions are visual, never clickable slots.
             drawTexturedModalRect(this.guiLeft + 85, this.guiTop + 36, 0, 0, 165, 128);
+        }
+        if ("empty".equals(id)) {
             drawLockedRegion(58, 18, 62);
+        }
+        if ("empty".equals(id) || "small_backpack".equals(id)) {
             drawLockedRegion(81, 36, 92);
+        }
+        if ("empty".equals(id) || "small_backpack".equals(id) || "middle_backpack".equals(id)) {
             drawLockedRegion(122, 36, 133);
+        }
+        if ("furnace_backpack".equals(id) && inventorySlots instanceof MaidBackpackContainer backpack) {
+            // PORT: upstream FurnaceBackpackContainerScreen — animated atlas flame and cooking arrow.
+            int flame = backpack.getFlame();
+            if (flame > 0) {
+                drawTexturedModalRect(this.guiLeft + 161, this.guiTop + 135 - flame, 165, 13 - flame, 14, flame);
+            }
+            drawTexturedModalRect(this.guiLeft + 184, this.guiTop + 120, 165, 14, backpack.getCooking() + 1, 16);
+        } else if ("tank_backpack".equals(id)) {
+            drawTankFluid();
+            this.mc.getTextureManager()
+                .bindTexture(TANK);
+            drawTexturedModalRect(this.guiLeft + 197, this.guiTop + 104, 165, 0, 34, 50);
+        }
+    }
+
+    private static ResourceLocation getBackpackTexture(String id) {
+        return switch (id) {
+            case "empty", "small_backpack", "middle_backpack", "big_backpack" -> BACKPACK;
+            case "crafting_table_backpack" -> CRAFTING;
+            case "furnace_backpack" -> FURNACE;
+            case "tank_backpack" -> TANK;
+            case "ender_chest_backpack" -> ENDER;
+            default -> null;
+        };
+    }
+
+    @Override
+    protected void drawMaidSlots() {
+        // Built-in atlases already contain the slot borders, including the ender chest decoration.
+        if (inventorySlots instanceof MaidBackpackContainer backpack
+            && getBackpackTexture(backpack.getBackpackId()) == null) {
+            super.drawMaidSlots();
         }
     }
 
@@ -137,6 +200,27 @@ public class GuiMaid extends AbstractMaidContainerGui {
         super.drawScreen(mouseX, mouseY, partialTicks);
         int x = mouseX - this.guiLeft;
         int y = mouseY - this.guiTop;
+        if (inventorySlots instanceof MaidBackpackContainer backpack && "tank_backpack".equals(backpack.getBackpackId())
+            && x >= 196
+            && x < 229
+            && y >= 108
+            && y < 158) {
+            int amount = maid.getBackpackFluidAmount();
+            Fluid fluid = FluidRegistry.getFluid(maid.getBackpackFluidName());
+            String name = amount <= 0 || fluid == null
+                ? StatCollector.translateToLocal("tooltips.touhou_little_maid.tank_backpack.empty_fluid")
+                : fluid.getLocalizedName(new FluidStack(fluid, amount));
+            drawHoveringText(
+                Arrays.asList(
+                    EnumChatFormatting.GRAY + StatCollector
+                        .translateToLocalFormatted("tooltips.touhou_little_maid.tank_backpack.fluid", name, amount),
+                    EnumChatFormatting.GRAY + StatCollector.translateToLocalFormatted(
+                        "tooltips.touhou_little_maid.tank_backpack.capacity",
+                        BackpackTank.CAPACITY)),
+                mouseX,
+                mouseY,
+                this.fontRendererObj);
+        }
         if (inventorySlots instanceof MaidBaubleContainer bauble && x >= 152 && x < 240 && y >= 81 && y < 151) {
             int level = 2 + (y - 81) / 36;
             if (bauble.getUnlockedSlots() < level * 10 && (y - 81) % 36 < 34) {
@@ -182,7 +266,7 @@ public class GuiMaid extends AbstractMaidContainerGui {
                         }
                     }
                 }
-            } else if (!(inventorySlots instanceof MaidBackpackContainer) && x == 233 && y == 37) {
+            } else if (index == MaidInventory.BACK_ITEM_SLOT) {
                 drawSlotTexture(BACK_SLOT, x, y);
             }
         }
@@ -199,34 +283,53 @@ public class GuiMaid extends AbstractMaidContainerGui {
     @Override
     protected void renderAddition(float partialTicks, int mouseX, int mouseY) {
         drawEmptySlotIcons();
-        if (!(inventorySlots instanceof MaidBackpackContainer backpack)) {
-            return;
-        }
-        switch (backpack.getBackpackId()) {
-            case "crafting_table_backpack" -> this.fontRendererObj.drawString(">", 212, 123, 0x404040);
-            case "furnace_backpack" -> {
-                drawRect(164, 120, 174, 134, 0xFF605B58);
-                drawRect(164, 134 - backpack.getFlame(), 174, 134, 0xFFFF9B31);
-                drawRect(183, 125, 207, 132, 0xFF605B58);
-                drawRect(183, 125, 183 + backpack.getCooking(), 132, 0xFFD6D69E);
-            }
-            case "tank_backpack" -> {
-                this.fontRendererObj.drawString("+", 149, 105, 0x404040);
-                this.fontRendererObj.drawString("-", 149, 144, 0x404040);
-                int amount = maid.getBackpackFluidAmount();
-                Fluid fluid = FluidRegistry.getFluid(maid.getBackpackFluidName());
-                String name = fluid == null
-                    ? StatCollector.translateToLocal("tooltips.touhou_little_maid.tank_backpack.empty_fluid")
-                    : fluid.getLocalizedName(new FluidStack(fluid, amount));
-                int barFill = amount * 62 / BackpackTank.CAPACITY;
-                drawRect(181, 117, 245, 126, 0xFF605B58);
-                if (barFill > 0 && fluid != null) {
-                    drawRect(182, 118, 182 + barFill, 125, 0xFF000000 | fluid.getColor());
+        if (inventorySlots instanceof MaidBackpackContainer backpack
+            && "tank_backpack".equals(backpack.getBackpackId())) {
+            for (Object entry : inventorySlots.inventorySlots) {
+                Slot slot = (Slot) entry;
+                if (!slot.getHasStack() && slot.inventory == maid.getBackpackTank()) {
+                    drawSlotTexture(
+                        slot.getSlotIndex() == 0 ? TANK_INPUT : TANK_OUTPUT,
+                        slot.xDisplayPosition,
+                        slot.yDisplayPosition);
                 }
-                this.fontRendererObj.drawString(this.fontRendererObj.trimStringToWidth(name, 64), 181, 105, 0x404040);
-                this.fontRendererObj.drawString(amount + " mB", 181, 132, 0x404040);
             }
-            default -> {}
         }
+    }
+
+    /** MIT. 1.7.10 atlas tiles cropped from the bottom, in the upstream tank's 29 by 50 pixel viewport. */
+    private void drawTankFluid() {
+        int amount = maid.getBackpackFluidAmount();
+        Fluid fluid = FluidRegistry.getFluid(maid.getBackpackFluidName());
+        if (amount <= 0 || fluid == null) return;
+        FluidStack stack = new FluidStack(fluid, amount);
+        IIcon icon = fluid.getIcon(stack);
+        if (icon == null) return;
+        int height = (int) Math.clamp((long) amount * 50 / BackpackTank.CAPACITY, 1, 50);
+        int color = fluid.getColor(stack);
+        this.mc.getTextureManager()
+            .bindTexture(TextureMap.locationBlocksTexture);
+        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_CURRENT_BIT);
+        GL11.glEnable(GL11.GL_BLEND);
+        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+        GL11.glColor4f((color >> 16 & 255) / 255.0F, (color >> 8 & 255) / 255.0F, (color & 255) / 255.0F, 1);
+        Tessellator tessellator = Tessellator.instance;
+        tessellator.startDrawingQuads();
+        for (int x = 0; x < 29; x += 16) {
+            int width = Math.min(16, 29 - x);
+            for (int y = 0; y < height; y += 16) {
+                int tileHeight = Math.min(16, height - y);
+                int left = this.guiLeft + 200 + x;
+                int bottom = this.guiTop + 158 - y;
+                double u = icon.getInterpolatedU(width);
+                double v = icon.getInterpolatedV(16 - tileHeight);
+                tessellator.addVertexWithUV(left, bottom, zLevel, icon.getMinU(), icon.getMaxV());
+                tessellator.addVertexWithUV(left + width, bottom, zLevel, u, icon.getMaxV());
+                tessellator.addVertexWithUV(left + width, bottom - tileHeight, zLevel, u, v);
+                tessellator.addVertexWithUV(left, bottom - tileHeight, zLevel, icon.getMinU(), v);
+            }
+        }
+        tessellator.draw();
+        GL11.glPopAttrib();
     }
 }

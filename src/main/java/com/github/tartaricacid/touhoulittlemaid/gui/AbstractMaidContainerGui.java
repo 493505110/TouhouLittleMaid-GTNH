@@ -30,6 +30,7 @@ import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.api.event.client.OpenPatchouliBookEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.task.IMaidTask;
 import com.github.tartaricacid.touhoulittlemaid.api.task.IMaidTask.Condition;
+import com.github.tartaricacid.touhoulittlemaid.block.ModBlocks;
 import com.github.tartaricacid.touhoulittlemaid.client.resource.MaidModelPacks;
 import com.github.tartaricacid.touhoulittlemaid.compat.cloth.MenuIntegration;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.MaidGomokuAI;
@@ -479,12 +480,12 @@ public abstract class AbstractMaidContainerGui extends GuiContainer {
         list.add(maidInfoLine("favorability", this.maid.getFavorability()));
         int gomokuWins = this.maid.getGomokuWinCount();
         list.add(
-            maidInfoLine(
-                "game_skill.gomoku",
-                StatCollector.translateToLocalFormatted(
+            "§a█ §b" + ModBlocks.GOMOKU.getLocalizedName()
+                + ": §r"
+                + StatCollector.translateToLocalFormatted(
                     "tooltips.touhou_little_maid.info.game_skill.gomoku",
                     gomokuWins,
-                    MaidGomokuAI.getRank(gomokuWins))));
+                    MaidGomokuAI.getRank(gomokuWins)));
         return list;
     }
 
@@ -682,7 +683,7 @@ public abstract class AbstractMaidContainerGui extends GuiContainer {
     }
 
     /** Slot frames use the vanilla sheet; empty equipment icons are drawn by the main page. */
-    private void drawMaidSlots() {
+    protected void drawMaidSlots() {
         if (!(this.inventorySlots instanceof MaidContainer)) {
             return;
         }

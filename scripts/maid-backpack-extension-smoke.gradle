@@ -4,11 +4,19 @@ gradle.beforeProject { p ->
         if (p == p.rootProject) {
             def smoke = p.sourceSets.create('maidBackpackExtensionRegression')
             smoke.java.srcDir(p.file('src/smoke/java'))
-            smoke.java.include('**/BackpackExtensionSmoke.java', '**/BackpackExtensionFixture.java', '**/BackpackExtensionClientSmoke.java')
+            smoke.java.include('**/BackpackExtensionSmoke.java', '**/BackpackExtensionFixture.java', '**/BackpackExtensionClientSmoke.java', '**/MaidUiEntrySmoke.java', '**/MaidUiInputSmoke.java', '**/MaidUiSwitcherSmoke.java', '**/MaidUiFilterSmoke.java')
             smoke.compileClasspath += p.sourceSets.main.output + p.sourceSets.main.compileClasspath
             p.tasks.named(smoke.compileJavaTaskName, JavaCompile).configure {
                 dependsOn(p.tasks.named('classes'))
-                options.release.set(17)
+                if ((p.findProperty('backpackSmokeNativeJdk') ?: 'false').toString().toBoolean()) {
+                    // Restricted Windows hosts can deny ct.sym path resolution used by --release.
+                    // This opt-in fixture uses the running JDK's APIs; distribution settings are unchanged.
+                    options.release.unset()
+                    sourceCompatibility = '17'
+                    targetCompatibility = '17'
+                } else {
+                    options.release.set(17)
+                }
             }
             p.tasks.named('runServer', JavaExec).configure {
                 dependsOn(p.tasks.named(smoke.classesTaskName))
@@ -33,7 +41,9 @@ gradle.beforeProject { p ->
             p.tasks.named('runClient', JavaExec).configure {
                 dependsOn(p.tasks.named(smoke.classesTaskName))
                 classpath(smoke.output)
-                def runDir = p.file("_work/backpack-extension-smoke/client-${System.currentTimeMillis()}")
+                def mode = p.findProperty('backpackMode') ?: 'extension'
+                systemProperty('tlm.backpack.mode', mode.toString())
+                def runDir = p.file("_work/backpack-extension-smoke/${mode}-client-${System.currentTimeMillis()}")
                 workingDir(runDir)
                 args('--width', '854', '--height', '480')
                 doFirst {

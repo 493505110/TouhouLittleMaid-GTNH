@@ -86,6 +86,10 @@ read-only development reference.
   metadata for the pack-selection GUI)
 - `assets/touhou_little_maid/textures/sound_icon.png` (unchanged built-in voice pack icon from upstream `assets/touhou_little_maid/tlm_custom_pack/touhou_little_maid-1.0.0/`, CC BY-NC-SA 4.0)
 - `assets/touhou_little_maid/textures/gui/maid_gui_{main,side,button,task,backpack,config}.png`
+- `assets/touhou_little_maid/textures/gui/maid_{crafting_table,furnace,tank,ender_chest}.png` and
+  `assets/touhou_little_maid/textures/slot/tank_{input,output}_slot.png` (functional backpack interface atlases
+  and fluid slot icons, copied unchanged from the pinned upstream resource paths; CC BY-NC-SA 4.0,
+  copyright (c) 2019–2025 tartaric_acid and the upstream asset authors credited above)
 - `assets/touhou_little_maid/textures/gui/{default_task_config,skin_select,skin_select_side,maid_custom_sound,wireless_io}.png`
 - `assets/touhou_little_maid/textures/gui/wireless_io_slot_config.png` (unchanged upstream slot configuration atlas,
   [source](https://github.com/TartaricAcid/TouhouLittleMaid/blob/8a3ac5e/src/main/resources/assets/touhou_little_maid/textures/gui/wireless_io_slot_config.png),
