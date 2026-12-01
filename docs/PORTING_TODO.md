@@ -1206,8 +1206,9 @@
       采用 GTNHLib tooltip hook 与 Forge 1.7.10 `RenderItem`，客户端五场景验收和完整构建见 `TESTING.md` 第188节。
 - [x] P4（UI-12）：照片、已填充魂符和其他女仆存储物品在 tooltip 中显示模型名 / 自定义名与旋转女仆预览；
       采用模型包缩放和复用的客户端预览实体；原生六场景验收和完整构建见 `TESTING.md` 第189节。
-- [ ] P4 / P5（UI-10 / UI-12）：主界面侧栏位置/底板及窄屏入口、
-      `MaidContainerGuiEvent.Init/Render/Tooltip` 扩展事件及上游 YSM 存储模型 tooltip 仍未对齐。
+- [x] P4（UI-10 扩展事件）：恢复 `MaidContainerGuiEvent.Init/Render/Tooltip`，使用 1.7.10 `GuiButton`、
+      唯一按钮 ID 和点击回调替代现代 widget；真实打开 `GuiMaid` 验证三阶段顺序、按钮注入 / 点击和完整构建见 `TESTING.md` 第190节。
+- [ ] P4 / P5（UI-10 / UI-12）：主界面侧栏位置/底板及窄屏入口、上游 YSM 存储模型 tooltip 仍未对齐。
 
 ### 既有实现与适配记录
 

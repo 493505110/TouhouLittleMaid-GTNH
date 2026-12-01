@@ -258,7 +258,10 @@ U `inventory/container/other/WirelessIOContainer.java:108`。
 
 手册/全局设置从上游(+251,+37)起的26×24侧页签改成(+258,+4)/(+258,+29)的16×16图标，
 不画侧栏底板，窄屏时直接不添加。下载入口曾搬到模型浏览器，现已随2026-12-01范围决定移除。
-上游 `MaidContainerGuiEvent.Init/Render/Tooltip` 及按钮映射在本端没有对应 API/事件发布，影响附属扩展。
+已恢复 `MaidContainerGuiEvent.Init/Render/Tooltip` 与命名按钮映射；使用 1.7.10 `GuiButton`，初始化事件为附属按钮分配唯一 ID，
+并可登记点击回调。渲染事件提供屏幕坐标、鼠标坐标和 partial ticks；上游 `GuiGraphics` 改为旧版即时绘制环境。
+真实 `GuiMaid` 的初始化、连续帧事件、按钮列表与点击回调经精简客户端验收，见 `TESTING.md` 第190节。
+侧页签位置 / 底板及窄屏入口差异仍存在。
 
 证据：L `gui/AbstractMaidContainerGui.java:410`/`:435`；
 U `client/gui/entity/maid/AbstractMaidContainerGui.java:136`/`:176`/`:180`/`:484`/`:735`/`:744`、

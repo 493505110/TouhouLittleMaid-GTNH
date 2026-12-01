@@ -196,8 +196,7 @@ public class GuiMaid extends AbstractMaidContainerGui {
     }
 
     @Override
-    public void drawScreen(int mouseX, int mouseY, float partialTicks) {
-        super.drawScreen(mouseX, mouseY, partialTicks);
+    protected void renderAdditionTooltip(int mouseX, int mouseY) {
         int x = mouseX - this.guiLeft;
         int y = mouseY - this.guiTop;
         if (inventorySlots instanceof MaidBackpackContainer backpack && "tank_backpack".equals(backpack.getBackpackId())

@@ -131,6 +131,7 @@ public final class GuiMaidAttackConfig extends AbstractMaidContainerGui {
 
     @Override
     protected void actionPerformed(GuiButton button) {
+        super.actionPerformed(button);
         if (button == this.add) {
             addEntity();
         }
@@ -239,8 +240,7 @@ public final class GuiMaidAttackConfig extends AbstractMaidContainerGui {
     }
 
     @Override
-    public void drawScreen(int mouseX, int mouseY, float partialTicks) {
-        super.drawScreen(mouseX, mouseY, partialTicks);
+    protected void renderAdditionTooltip(int mouseX, int mouseY) {
         this.input.drawTextBox();
         if (this.input.getText()
             .isEmpty() && !this.input.isFocused()) {

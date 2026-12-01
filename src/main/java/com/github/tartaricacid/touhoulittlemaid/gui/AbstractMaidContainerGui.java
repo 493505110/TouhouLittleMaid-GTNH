@@ -4,7 +4,10 @@ import java.text.DecimalFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiButton;
@@ -27,6 +30,7 @@ import org.lwjgl.opengl.GL11;
 
 import com.github.tartaricacid.touhoulittlemaid.Tags;
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
+import com.github.tartaricacid.touhoulittlemaid.api.event.client.MaidContainerGuiEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.event.client.OpenPatchouliBookEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.task.IMaidTask;
 import com.github.tartaricacid.touhoulittlemaid.api.task.IMaidTask.Condition;
@@ -86,6 +90,8 @@ public abstract class AbstractMaidContainerGui extends GuiContainer {
     protected final EntityMaid maid;
     protected final List<IMaidTask> notHiddenTasks;
     private final List<ITooltipButton> tooltipButtons = new ArrayList<>();
+    private final LinkedHashMap<String, GuiButton> eventButtons = new LinkedHashMap<>();
+    private final Map<GuiButton, Runnable> eventButtonActions = new IdentityHashMap<>();
 
     private StateButton home;
     private StateButton pick;
@@ -120,6 +126,8 @@ public abstract class AbstractMaidContainerGui extends GuiContainer {
         super.initGui();
         this.buttonList.clear();
         this.tooltipButtons.clear();
+        this.eventButtons.clear();
+        this.eventButtonActions.clear();
         this.nextButtonId = 0;
         if (this.maid == null) {
             return;
@@ -128,6 +136,11 @@ public abstract class AbstractMaidContainerGui extends GuiContainer {
         initAdditionData();
         initBaseWidgets();
         initAdditionWidgets();
+        MinecraftForge.EVENT_BUS
+            .post(new MaidContainerGuiEvent.Init(this, this.guiLeft, this.guiTop, this.eventButtons));
+        for (GuiButton button : this.eventButtons.values()) {
+            addWidget(button);
+        }
     }
 
     protected void initBaseData() {}
@@ -140,6 +153,8 @@ public abstract class AbstractMaidContainerGui extends GuiContainer {
 
     protected void renderAddition(float partialTicks, int mouseX, int mouseY) {}
 
+    protected void renderAdditionTooltip(int mouseX, int mouseY) {}
+
     protected int id() {
         return this.nextButtonId++;
     }
@@ -148,6 +163,31 @@ public abstract class AbstractMaidContainerGui extends GuiContainer {
         this.buttonList.add(button);
         if (button instanceof ITooltipButton) {
             this.tooltipButtons.add((ITooltipButton) button);
+        }
+    }
+
+    /** Buttons supplied by client extensions during {@link MaidContainerGuiEvent.Init}. */
+    public Map<String, GuiButton> getEventAddButtons() {
+        return this.eventButtons;
+    }
+
+    /** Assigns a unique 1.7.10 GuiButton ID after all built-in widgets. */
+    public int nextEventButtonId() {
+        return id();
+    }
+
+    /** Registers the click action associated with a button added by a GUI extension. */
+    public void setEventButtonAction(GuiButton button, Runnable onPress) {
+        if (button != null && onPress != null) {
+            this.eventButtonActions.put(button, onPress);
+        }
+    }
+
+    @Override
+    protected void actionPerformed(GuiButton button) {
+        Runnable onPress = this.eventButtonActions.get(button);
+        if (onPress != null) {
+            onPress.run();
         }
     }
 
@@ -601,7 +641,26 @@ public abstract class AbstractMaidContainerGui extends GuiContainer {
     @Override
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
         super.drawScreen(mouseX, mouseY, partialTicks);
+        MinecraftForge.EVENT_BUS.post(
+            new MaidContainerGuiEvent.Render(
+                this,
+                this.guiLeft,
+                this.guiTop,
+                this.eventButtons,
+                mouseX,
+                mouseY,
+                partialTicks));
         drawButtonTooltips(mouseX, mouseY);
+        renderAdditionTooltip(mouseX, mouseY);
+        MinecraftForge.EVENT_BUS.post(
+            new MaidContainerGuiEvent.Tooltip(
+                this,
+                this.guiLeft,
+                this.guiTop,
+                this.eventButtons,
+                mouseX,
+                mouseY,
+                partialTicks));
     }
 
     @Override

@@ -3090,3 +3090,20 @@ OpenAL 无默认设备时回退静音，退出后仍有 `Client Shutdown Thread`
 最终专项目录 `_work/maid-stored-maid-tooltip-smoke/entity-acceptance/` 的 `result.txt` 为 `PASS`，日志输出 `MAID_STORED_MAID_TOOLTIP_PASS scenarios=6`。六个场景覆盖有自定义名的照片、已填充魂符、空照片、空魂符、无效模型 ID 照片和普通钻石；各截图检查事件 / 替代渲染器状态、模型图像像素、NBT 与物品数量守恒。已抽查照片、魂符两张模型图及空照片截图；标准/自定义模型预览可见，空照片仍显示原红色无数据提示。原生客户端运行任务成功；编译和完整构建结果在此节更新。
 
 这是 `withAngelica=false` 的精简集成客户端验收，不代表完整 GTNH 整包、外部 YSM、其他 GUI 缩放或所有模型包 / 语言的人工验收；沿用该设备的 OpenAL 静音回退。
+
+## 190. P4：女仆主界面扩展事件（UI-10）
+
+2026-12-02，JDK 25.0.5.1。对照上游 `api/event/client/MaidContainerGuiEvent` 与 `AbstractMaidContainerGui`：`initGui` 在基础 / 附加控件创建后发布 `Init`，之后把命名按钮加入 1.7.10 `buttonList`；每帧先完成基础与子类渲染，再发布 `Render`，绘制普通按钮及子类 tooltip hook 后最后发布 `Tooltip`。三个阶段共用同一命名按钮映射，提供屏幕起点、鼠标坐标和 partial ticks。
+
+核对 Forge 1.7.10 `GuiButton`、`GuiScreen.buttonList`、`GuiScreen.actionPerformed` 与 `MinecraftForge.EVENT_BUS`。`GuiButton` 没有现代 widget 的内置 press callback，因此 `Init.addButton(name, button, onPress)` 提供等价回调，按钮 ID 由 GUI 分配以避免与内置控件冲突。现代 `GuiGraphics` 在旧版即时绘制 API 中没有对应对象，渲染事件保留 GUI、坐标和时序供订阅者自行绘制。主界面与实体 ID 配置页的自有 tooltip 均在最后事件前绘制。
+
+```powershell
+# 原生主界面事件与按钮专项：
+.\gradlew.bat -PwithAngelica=false -I scripts/maid-gui-event-smoke.gradle -PmaidGuiEventNativeJdk=true -PmaidGuiEventDir=_work/maid-gui-event-smoke/event-acceptance runClient --offline --no-problems-report
+# 格式化并执行完整生产构建：
+.\gradlew.bat spotlessApply build --offline --no-problems-report
+```
+
+精简客户端目录 `_work/maid-gui-event-smoke/event-acceptance/` 的 `result.txt` 为 `PASS`，日志 `MAID_GUI_EVENTS_PASS init=1 render=4 tooltip=4 button=29`。真实创建并打开 `GuiMaid`，验证 `Init → Render → Tooltip` 顺序、三个事件共享的 live map、按钮进入 `buttonList`、ID 唯一及模拟鼠标点击后回调恰好执行一次；同时确认 `Tooltip` 在子类 tooltip hook 之后发布。JDK 25 完整构建和 `git diff --check` 通过。
+
+这是 `withAngelica=false` 的精简集成客户端验收，不代表完整 GTNH 整包或任意第三方扩展的视觉设计；旧版渲染事件不提供 `GuiGraphics` 实例。
