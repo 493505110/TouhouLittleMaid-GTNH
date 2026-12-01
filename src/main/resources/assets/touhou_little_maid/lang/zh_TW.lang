@@ -1,3 +1,21 @@
+gui.touhou_little_maid.skin.text.version=版本：%s
+gui.touhou_little_maid.skin.tooltips.maid_use_sound_pack_id=使用聲音包：%s
+gui.touhou_little_maid.skin.enable_cache=圖示快取
+gui.touhou_little_maid.custom_model_details_gui.title=自訂模型詳情介面
+gui.touhou_little_maid.skin_details.beg=祈求狀態
+gui.touhou_little_maid.skin_details.walk=行走狀態
+gui.touhou_little_maid.skin_details.sit=待命狀態
+gui.touhou_little_maid.skin_details.ride=普通騎乘狀態
+gui.touhou_little_maid.skin_details.helmet=顯示頭盔
+gui.touhou_little_maid.skin_details.chest_plate=顯示胸甲
+gui.touhou_little_maid.skin_details.leggings=顯示護腿
+gui.touhou_little_maid.skin_details.boots=顯示靴子
+gui.touhou_little_maid.skin_details.main_hand=顯示主手物品
+gui.touhou_little_maid.skin_details.off_hand=顯示副手物品
+gui.touhou_little_maid.skin_details.show_passenger=顯示乘客
+gui.touhou_little_maid.skin_details.left_mouse=滑鼠左鍵：旋轉
+gui.touhou_little_maid.skin_details.right_mouse=滑鼠右鍵：移動
+gui.touhou_little_maid.skin_details.mouse_wheel=滑鼠滾輪：縮放
 # Touhou Little Maid 1.5.3 translations, CC BY-NC-SA 4.0. See NOTICE.md.
 entity.touhou_little_maid.maid.name=小女僕
 entity.maid.name=小女僕

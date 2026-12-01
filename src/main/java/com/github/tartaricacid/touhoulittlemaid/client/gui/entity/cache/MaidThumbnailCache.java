@@ -7,7 +7,9 @@ import java.util.Map;
 
 import net.minecraft.client.gui.inventory.GuiInventory;
 import net.minecraft.client.renderer.OpenGlHelper;
+import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.client.renderer.Tessellator;
+import net.minecraft.client.renderer.entity.Render;
 import net.minecraft.client.renderer.entity.RenderManager;
 import net.minecraft.client.renderer.texture.TextureUtil;
 import net.minecraft.util.MathHelper;
@@ -20,8 +22,11 @@ import org.lwjgl.opengl.GL30;
 import org.lwjgl.opengl.GLContext;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
+import com.github.tartaricacid.touhoulittlemaid.client.model.chair.ChairModelLoader;
+import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.RenderEntityChair;
 import com.github.tartaricacid.touhoulittlemaid.client.resource.MaidModelEntry;
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
+import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityChair;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 
 // PORT: upstream client/gui/entity/cache/CacheScreen.java — bake visible icons into client GPU textures.
@@ -29,67 +34,84 @@ public final class MaidThumbnailCache {
 
     private static final int WIDTH = 20;
     private static final int HEIGHT = 30;
-    private static final int PIXEL_WIDTH = WIDTH * 4;
-    private static final int PIXEL_HEIGHT = HEIGHT * 4;
+
+    private record Icon(int texture, int width, int height) {}
+
     private static final int PER_FRAME = 5;
     private static final int CAPACITY = 192;
-    private static final Map<String, Integer> TEXTURES = new LinkedHashMap<>(16, 0.75F, true);
+    private static final Map<String, Icon> TEXTURES = new LinkedHashMap<>(16, 0.75F, true);
     private static int framebuffer;
     private static int depthBuffer;
     private static boolean unavailable;
+    private static int targetWidth;
+    private static int targetHeight;
 
     private MaidThumbnailCache() {}
 
     public static void prepare(List<MaidModelEntry> models, EntityMaid preview) {
-        if (!GeneralConfig.enableModelIconCache || unavailable || !OpenGlHelper.isFramebufferEnabled()) {
-            return;
-        }
         int remaining = PER_FRAME;
         for (MaidModelEntry entry : models) {
-            if (TEXTURES.containsKey(entry.id())) {
-                continue;
-            }
-            try {
-                TEXTURES.put(entry.id(), render(entry, preview));
-            } catch (RuntimeException failure) {
-                clear();
-                unavailable = true;
-                TouhouLittleMaid.LOGGER.warn("Could not cache maid model thumbnails; using live previews", failure);
-                return;
-            }
-            if (TEXTURES.size() > CAPACITY) {
-                var oldest = TEXTURES.values()
-                    .iterator();
-                TextureUtil.deleteTexture(oldest.next());
-                oldest.remove();
-            }
-            if (--remaining == 0) {
-                return;
-            }
+            String key = "maid:" + entry.id();
+            if (TEXTURES.containsKey(key)) continue;
+            if (!cache(key, WIDTH, HEIGHT, () -> renderMaid(entry, preview)) || --remaining == 0) return;
         }
     }
 
+    public static void prepareChairs(List<ChairModelLoader.Info> models, EntityChair preview) {
+        int remaining = PER_FRAME;
+        for (ChairModelLoader.Info entry : models) {
+            String key = "chair:" + entry.getModelId();
+            if (TEXTURES.containsKey(key)) continue;
+            if (!cache(key, 24, 24, () -> renderChair(entry, preview)) || --remaining == 0) return;
+        }
+    }
+
+    private static boolean cache(String key, int width, int height, Runnable draw) {
+        if (!GeneralConfig.enableModelIconCache || unavailable || !OpenGlHelper.isFramebufferEnabled()) return false;
+        try {
+            TEXTURES.put(key, new Icon(render(width, height, draw), width, height));
+        } catch (RuntimeException failure) {
+            clear();
+            unavailable = true;
+            TouhouLittleMaid.LOGGER.warn("Could not cache model thumbnails; using live previews", failure);
+            return false;
+        }
+        if (TEXTURES.size() > CAPACITY) {
+            var oldest = TEXTURES.values()
+                .iterator();
+            TextureUtil.deleteTexture(
+                oldest.next()
+                    .texture());
+            oldest.remove();
+        }
+        return true;
+    }
+
     public static boolean draw(String modelId, int x, int y) {
-        if (!GeneralConfig.enableModelIconCache || !OpenGlHelper.isFramebufferEnabled()) {
-            return false;
-        }
-        Integer texture = TEXTURES.get(modelId);
-        if (texture == null) {
-            return false;
-        }
+        return drawKey("maid:" + modelId, x, y);
+    }
+
+    public static boolean drawChair(String modelId, int x, int y) {
+        return drawKey("chair:" + modelId, x, y);
+    }
+
+    private static boolean drawKey(String key, int x, int y) {
+        if (!GeneralConfig.enableModelIconCache || !OpenGlHelper.isFramebufferEnabled()) return false;
+        Icon icon = TEXTURES.get(key);
+        if (icon == null) return false;
         GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_CURRENT_BIT | GL11.GL_TEXTURE_BIT);
         try {
             GL11.glDisable(GL11.GL_LIGHTING);
             GL11.glEnable(GL11.GL_TEXTURE_2D);
             GL11.glEnable(GL11.GL_BLEND);
             OpenGlHelper.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ZERO);
-            GL11.glBindTexture(GL11.GL_TEXTURE_2D, texture);
+            GL11.glBindTexture(GL11.GL_TEXTURE_2D, icon.texture());
             GL11.glColor4f(1, 1, 1, 1);
             Tessellator quad = Tessellator.instance;
             quad.startDrawingQuads();
-            quad.addVertexWithUV(x, y + HEIGHT, 0, 0, 0);
-            quad.addVertexWithUV(x + WIDTH, y + HEIGHT, 0, 1, 0);
-            quad.addVertexWithUV(x + WIDTH, y, 0, 1, 1);
+            quad.addVertexWithUV(x, y + icon.height(), 0, 0, 0);
+            quad.addVertexWithUV(x + icon.width(), y + icon.height(), 0, 1, 0);
+            quad.addVertexWithUV(x + icon.width(), y, 0, 1, 1);
             quad.addVertexWithUV(x, y, 0, 0, 1);
             quad.draw();
         } finally {
@@ -100,7 +122,7 @@ public final class MaidThumbnailCache {
 
     public static void clear() {
         TEXTURES.values()
-            .forEach(TextureUtil::deleteTexture);
+            .forEach(icon -> TextureUtil.deleteTexture(icon.texture()));
         TEXTURES.clear();
         if (framebuffer != 0) {
             OpenGlHelper.func_153174_h(framebuffer);
@@ -111,9 +133,11 @@ public final class MaidThumbnailCache {
             depthBuffer = 0;
         }
         unavailable = false;
+        targetWidth = 0;
+        targetHeight = 0;
     }
 
-    private static int render(MaidModelEntry entry, EntityMaid preview) {
+    private static int render(int width, int height, Runnable draw) {
         ContextCapabilities capabilities = GLContext.getCapabilities();
         // With GL 3 or ARB FBO, leave the read framebuffer alone. EXT only has a combined binding.
         int target = capabilities.OpenGL30 || capabilities.GL_ARB_framebuffer_object ? GL30.GL_DRAW_FRAMEBUFFER
@@ -137,7 +161,7 @@ public final class MaidThumbnailCache {
             if (texture == 0) {
                 throw new IllegalStateException("Could not allocate a maid thumbnail texture");
             }
-            bindTarget(target);
+            bindTarget(target, width * 4, height * 4);
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, texture);
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
@@ -147,8 +171,8 @@ public final class MaidThumbnailCache {
                 GL11.GL_TEXTURE_2D,
                 0,
                 GL11.GL_RGBA8,
-                PIXEL_WIDTH,
-                PIXEL_HEIGHT,
+                width * 4,
+                height * 4,
                 0,
                 GL11.GL_RGBA,
                 GL11.GL_UNSIGNED_BYTE,
@@ -159,7 +183,7 @@ public final class MaidThumbnailCache {
                 if (status != OpenGlHelper.field_153202_i) {
                     throw new IllegalStateException("Maid thumbnail framebuffer status: " + status);
                 }
-                renderModel(entry, preview);
+                renderModel(width, height, draw);
             } finally {
                 attachColor(target, 0);
             }
@@ -181,28 +205,29 @@ public final class MaidThumbnailCache {
         }
     }
 
-    private static void bindTarget(int target) {
-        if (framebuffer != 0) {
-            OpenGlHelper.func_153171_g(target, framebuffer);
-            return;
-        }
-        framebuffer = OpenGlHelper.func_153165_e();
-        depthBuffer = OpenGlHelper.func_153185_f();
-        if (framebuffer == 0 || depthBuffer == 0) {
-            throw new IllegalStateException("Could not allocate the maid thumbnail framebuffer");
+    private static void bindTarget(int target, int pixelWidth, int pixelHeight) {
+        if (framebuffer == 0) {
+            framebuffer = OpenGlHelper.func_153165_e();
+            depthBuffer = OpenGlHelper.func_153185_f();
+            if (framebuffer == 0 || depthBuffer == 0)
+                throw new IllegalStateException("Could not allocate the thumbnail framebuffer");
         }
         OpenGlHelper.func_153171_g(target, framebuffer);
-        OpenGlHelper.func_153176_h(OpenGlHelper.field_153199_f, depthBuffer);
-        OpenGlHelper.func_153186_a(OpenGlHelper.field_153199_f, GL14.GL_DEPTH_COMPONENT24, PIXEL_WIDTH, PIXEL_HEIGHT);
-        OpenGlHelper.func_153190_b(target, OpenGlHelper.field_153201_h, OpenGlHelper.field_153199_f, depthBuffer);
+        if (targetWidth != pixelWidth || targetHeight != pixelHeight) {
+            OpenGlHelper.func_153176_h(OpenGlHelper.field_153199_f, depthBuffer);
+            OpenGlHelper.func_153186_a(OpenGlHelper.field_153199_f, GL14.GL_DEPTH_COMPONENT24, pixelWidth, pixelHeight);
+            OpenGlHelper.func_153190_b(target, OpenGlHelper.field_153201_h, OpenGlHelper.field_153199_f, depthBuffer);
+            targetWidth = pixelWidth;
+            targetHeight = pixelHeight;
+        }
     }
 
     private static void attachColor(int target, int texture) {
         OpenGlHelper.func_153188_a(target, OpenGlHelper.field_153200_g, GL11.GL_TEXTURE_2D, texture, 0);
     }
 
-    private static void renderModel(MaidModelEntry entry, EntityMaid preview) {
-        GL11.glViewport(0, 0, PIXEL_WIDTH, PIXEL_HEIGHT);
+    private static void renderModel(int width, int height, Runnable draw) {
+        GL11.glViewport(0, 0, width * 4, height * 4);
         GL11.glDisable(GL11.GL_SCISSOR_TEST);
         GL11.glDisable(GL11.GL_BLEND);
         GL11.glEnable(GL11.GL_DEPTH_TEST);
@@ -214,11 +239,15 @@ public final class MaidThumbnailCache {
         GL11.glClear(GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT);
         GL11.glMatrixMode(GL11.GL_PROJECTION);
         GL11.glLoadIdentity();
-        GL11.glOrtho(0, WIDTH, HEIGHT, 0, 1000, 3000);
+        GL11.glOrtho(0, width, height, 0, 1000, 3000);
         GL11.glMatrixMode(GL11.GL_MODELVIEW);
         GL11.glLoadIdentity();
         GL11.glTranslatef(0, 0, -2000);
         OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, 240, 240);
+        draw.run();
+    }
+
+    private static void renderMaid(MaidModelEntry entry, EntityMaid preview) {
         preview.setSkinId(entry.id());
         GuiInventory.func_147046_a(
             WIDTH / 2,
@@ -228,4 +257,23 @@ public final class MaidThumbnailCache {
             -20,
             preview);
     }
+
+    private static void renderChair(ChairModelLoader.Info entry, EntityChair preview) {
+        preview.applyModelData(entry.itemData());
+        GL11.glPushMatrix();
+        try {
+            GL11.glTranslatef(12, 24, 50);
+            GL11.glRotatef(-10, 1, 0, 0);
+            GL11.glRotatef(30, 0, 1, 0);
+            float scale = MathHelper.clamp_float(12 * entry.getRenderItemScale(), 1, 24);
+            GL11.glScalef(scale, -scale, scale);
+            RenderHelper.enableStandardItemLighting();
+            Render renderer = RenderManager.instance.getEntityRenderObject(preview);
+            if (renderer instanceof RenderEntityChair chairRenderer) chairRenderer.renderPreview(preview, 0);
+            else if (renderer != null) renderer.doRender(preview, 0, 0, 0, 0, 0);
+        } finally {
+            GL11.glPopMatrix();
+        }
+    }
+
 }

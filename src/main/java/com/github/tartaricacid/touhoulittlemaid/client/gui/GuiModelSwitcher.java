@@ -4,17 +4,24 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.GuiTextField;
 import net.minecraft.client.gui.inventory.GuiContainer;
+import net.minecraft.client.gui.inventory.GuiInventory;
 import net.minecraft.util.MathHelper;
+import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.StatCollector;
 
 import org.lwjgl.input.Keyboard;
+import org.lwjgl.opengl.GL11;
 
+import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
+import com.github.tartaricacid.touhoulittlemaid.client.resource.MaidModelPacks;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.gui.GuiMaidSkin;
 import com.github.tartaricacid.touhoulittlemaid.gui.ModelSwitcherContainer;
+import com.github.tartaricacid.touhoulittlemaid.gui.widget.TextureButton;
 import com.github.tartaricacid.touhoulittlemaid.network.ModelSwitcherMessage;
 import com.github.tartaricacid.touhoulittlemaid.proxy.CommonProxy;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityModelSwitcher;
@@ -26,6 +33,14 @@ public class GuiModelSwitcher extends GuiContainer {
     private static final int BROWSE_MODELS = 7;
     private static final int ADD_PRESET = 8;
     private static final int CANCEL = 9;
+    private static final int RELOAD = 10;
+    private static final int PAGE_PREVIOUS = 11;
+    private static final int PAGE_NEXT = 12;
+    private static final int LIST_FIRST = 100;
+    private static final int ROWS = 6;
+    private static final ResourceLocation BACKGROUND = new ResourceLocation(
+        TouhouLittleMaid.MOD_ID,
+        "textures/gui/model_switcher.png");
     private static final String DEFAULT_MODEL = "touhou_little_maid:hakurei_reimu";
     private final TileEntityModelSwitcher tile;
     private final List<Preset> presets = new ArrayList<>();
@@ -33,15 +48,20 @@ public class GuiModelSwitcher extends GuiContainer {
     private GuiTextField name;
     private int facing;
     private int selectedIndex = -1;
+    private int page;
+    private EntityMaid preview;
     private UUID editSessionId;
+    private long editRevision;
+    private List<Preset> pendingPresets;
+    private int pendingIndex;
     private boolean browsingModels;
     private boolean submittedClose;
 
     public GuiModelSwitcher(TileEntityModelSwitcher tile) {
         super(new ModelSwitcherContainer(tile));
         this.tile = tile;
-        xSize = 260;
-        ySize = 198;
+        xSize = 256;
+        ySize = 166;
         receiveInitialSettings();
     }
 
@@ -50,8 +70,10 @@ public class GuiModelSwitcher extends GuiContainer {
             return false;
         }
         editSessionId = tile.getEditSessionId();
+        editRevision = tile.getEditRevision();
         presets.addAll(tile.getPresets());
         selectedIndex = presets.isEmpty() ? -1 : Math.max(0, Math.min(tile.getIndex(), presets.size() - 1));
+        page = Math.max(0, selectedIndex / ROWS);
         return true;
     }
 
@@ -62,41 +84,52 @@ public class GuiModelSwitcher extends GuiContainer {
         receiveInitialSettings();
         super.initGui();
         buttonList.clear();
-        model = new GuiTextField(fontRendererObj, guiLeft + 10, guiTop + 42, 240, 20);
-        model.setMaxStringLength(128);
-        name = new GuiTextField(fontRendererObj, guiLeft + 10, guiTop + 86, 240, 20);
-        name.setMaxStringLength(64);
-        String[] keys = { "save", "capture", "delete", "apply", "previous", "next", "facing" };
-        for (int i = 0; i < keys.length; i++) {
-            buttonList.add(
-                new GuiButton(
-                    i,
-                    guiLeft + 10 + i % 3 * 82,
-                    guiTop + 116 + i / 3 * 24,
-                    76,
-                    20,
-                    StatCollector.translateToLocal("gui.touhou_little_maid.switcher." + keys[i])));
+        if (preview == null && mc.theWorld != null) {
+            preview = new EntityMaid(mc.theWorld);
+            preview.setMaidOwner(mc.thePlayer);
         }
+        model = new GuiTextField(fontRendererObj, guiLeft + 12, guiTop + 111, 119, 14);
+        model.setMaxStringLength(128);
+        name = new GuiTextField(fontRendererObj, guiLeft + 12, guiTop + 65, 119, 20);
+        name.setMaxStringLength(64);
+        addButton(0, 12, 135, 121, 20, "save");
+        addButton(1, 12, 88, 57, 16, "capture");
+        addButton(2, 196, 139, 53, 20, "delete");
+        addButton(3, 74, 88, 57, 16, "apply");
+        addButton(4, 12, 170, 76, 20, "previous");
+        addButton(5, 94, 170, 76, 20, "next");
+        addButton(6, 55, 38, 76, 20, "facing");
+        addButton(BROWSE_MODELS, 55, 15, 76, 20, "browse_models");
+        addButton(ADD_PRESET, 141, 139, 53, 20, "add");
+        addButton(RELOAD, 12, 135, 121, 20, "reload");
         buttonList.add(
-            new GuiButton(
-                BROWSE_MODELS,
-                guiLeft + 166,
-                guiTop + 18,
-                84,
-                20,
-                StatCollector.translateToLocal("gui.touhou_little_maid.switcher.browse_models")));
-        buttonList.add(
-            new GuiButton(
-                ADD_PRESET,
-                guiLeft + 174,
-                guiTop + 164,
-                76,
-                20,
-                StatCollector.translateToLocal("gui.touhou_little_maid.switcher.add")));
-        buttonList.add(
-            new GuiButton(CANCEL, guiLeft + 92, guiTop + 164, 76, 20, StatCollector.translateToLocal("gui.cancel")));
+            new GuiButton(CANCEL, guiLeft + 176, guiTop + 170, 73, 20, StatCollector.translateToLocal("gui.cancel")));
+        buttonList
+            .add(new TextureButton(PAGE_PREVIOUS, guiLeft + 141, guiTop + 7, 13, 16, 0, 204, 16, BACKGROUND, null));
+        buttonList.add(new TextureButton(PAGE_NEXT, guiLeft + 236, guiTop + 7, 13, 16, 13, 204, 16, BACKGROUND, null));
         loadFields();
         Keyboard.enableRepeatEvents(true);
+    }
+
+    @SuppressWarnings("unchecked")
+    private void addButton(int id, int x, int y, int width, int height, String key) {
+        buttonList.add(
+            new GuiButton(
+                id,
+                guiLeft + x,
+                guiTop + y,
+                width,
+                height,
+                StatCollector.translateToLocal("gui.touhou_little_maid.switcher." + key)));
+    }
+
+    @SuppressWarnings("unchecked")
+    private void rebuildListButtons() {
+        buttonList.removeIf(value -> ((GuiButton) value).id >= LIST_FIRST);
+        page = Math.max(0, Math.min(page, Math.max(0, (presets.size() - 1) / ROWS)));
+        for (int row = 0; row < ROWS && page * ROWS + row < presets.size(); row++) {
+            buttonList.add(new PresetButton(page * ROWS + row, guiLeft + 141, guiTop + 24 + row * 19));
+        }
     }
 
     private void saveFields() {
@@ -110,14 +143,28 @@ public class GuiModelSwitcher extends GuiContainer {
         model.setText(preset == null ? DEFAULT_MODEL : preset.model());
         name.setText(preset == null ? "" : preset.name());
         facing = preset == null ? 2 : preset.facing();
+        rebuildListButtons();
         updateButtons();
     }
 
     private boolean sessionReady() {
+        acknowledgeSubmission();
         return editSessionId != null && editSessionId.equals(tile.getEditSessionId())
+            && editRevision == tile.getEditRevision()
+            && pendingPresets == null
             && !tile.isInvalid()
             && tile.getWorldObj() == mc.theWorld
             && mc.theWorld.getTileEntity(tile.xCoord, tile.yCoord, tile.zCoord) == tile;
+    }
+
+    private void acknowledgeSubmission() {
+        if (pendingPresets != null && editRevision != tile.getEditRevision()) {
+            if (editSessionId.equals(tile.getEditSessionId()) && pendingPresets.equals(tile.getPresets())
+                && pendingIndex == tile.getIndex()) {
+                editRevision = tile.getEditRevision();
+            }
+            pendingPresets = null;
+        }
     }
 
     private void updateButtons() {
@@ -129,9 +176,23 @@ public class GuiModelSwitcher extends GuiContainer {
         name.setEnabled(ready && selected);
         for (Object value : buttonList) {
             GuiButton button = (GuiButton) value;
+            if (button.id >= LIST_FIRST) {
+                button.enabled = ready;
+                continue;
+            }
             if (button.id == 6) {
                 button.displayString = StatCollector.translateToLocal("gui.touhou_little_maid.switcher.facing") + ": "
                     + new String[] { "S", "W", "N", "E" }[facing];
+            }
+            if (button.id == RELOAD) {
+                button.visible = editSessionId != null && pendingPresets == null
+                    && editRevision != tile.getEditRevision();
+                button.enabled = button.visible && editSessionId.equals(tile.getEditSessionId());
+                continue;
+            }
+            if (button.id == 0) {
+                button.visible = !(editSessionId != null && pendingPresets == null
+                    && editRevision != tile.getEditRevision());
             }
             button.enabled = button.id == CANCEL || ready && switch (button.id) {
                 case 0 -> valid;
@@ -140,6 +201,8 @@ public class GuiModelSwitcher extends GuiContainer {
                 case 3 -> selected && valid;
                 case 4, 5 -> presets.size() > 1;
                 case ADD_PRESET -> presets.size() < TileEntityModelSwitcher.MAX_PRESETS;
+                case PAGE_PREVIOUS -> page > 0;
+                case PAGE_NEXT -> (page + 1) * ROWS < presets.size();
                 default -> false;
             };
         }
@@ -159,6 +222,14 @@ public class GuiModelSwitcher extends GuiContainer {
 
     @Override
     protected void actionPerformed(GuiButton button) {
+        if (button.id == RELOAD && button.enabled) {
+            presets.clear();
+            presets.addAll(tile.getPresets());
+            editRevision = tile.getEditRevision();
+            selectedIndex = presets.isEmpty() ? -1 : Math.max(0, Math.min(tile.getIndex(), presets.size() - 1));
+            loadFields();
+            return;
+        }
         if (button.id == CANCEL && button.enabled) {
             submittedClose = true;
             this.mc.thePlayer.closeScreen();
@@ -168,6 +239,12 @@ public class GuiModelSwitcher extends GuiContainer {
             return;
         }
         saveFields();
+        if (button.id >= LIST_FIRST) {
+            int index = button.id - LIST_FIRST;
+            selectedIndex = selectedIndex == index ? -1 : index;
+            loadFields();
+            return;
+        }
         switch (button.id) {
             case 0 -> sendDraft(false);
             case 1 -> {
@@ -179,6 +256,7 @@ public class GuiModelSwitcher extends GuiContainer {
                             maid.hasCustomNameTag() ? maid.getCustomNameTag() : "",
                             MathHelper.floor_double(maid.rotationYaw / 90 + 0.5D) & 3));
                     selectedIndex = presets.size() - 1;
+                    page = selectedIndex / ROWS;
                     loadFields();
                 }
             }
@@ -190,6 +268,7 @@ public class GuiModelSwitcher extends GuiContainer {
             case 3 -> sendDraft(true);
             case 4, 5 -> {
                 selectedIndex = Math.floorMod(selectedIndex + (button.id == 4 ? -1 : 1), presets.size());
+                page = selectedIndex / ROWS;
                 loadFields();
             }
             case 6 -> facing = (facing + 1) & 3;
@@ -204,7 +283,12 @@ public class GuiModelSwitcher extends GuiContainer {
             case ADD_PRESET -> {
                 presets.add(new Preset(DEFAULT_MODEL, "", 2));
                 selectedIndex = presets.size() - 1;
+                page = selectedIndex / ROWS;
                 loadFields();
+            }
+            case PAGE_PREVIOUS, PAGE_NEXT -> {
+                page += button.id == PAGE_PREVIOUS ? -1 : 1;
+                rebuildListButtons();
             }
             default -> {}
         }
@@ -228,8 +312,12 @@ public class GuiModelSwitcher extends GuiContainer {
                 apply ? ModelSwitcherMessage.APPLY_DRAFT : ModelSwitcherMessage.SAVE_DRAFT,
                 tile,
                 editSessionId,
+                editRevision,
                 presets,
                 Math.max(0, selectedIndex)));
+        pendingPresets = List.copyOf(presets);
+        pendingIndex = Math.max(0, selectedIndex);
+        updateButtons();
         return true;
     }
 
@@ -265,35 +353,85 @@ public class GuiModelSwitcher extends GuiContainer {
 
     @Override
     protected void drawGuiContainerBackgroundLayer(float partialTicks, int mouseX, int mouseY) {
-        drawRect(guiLeft, guiTop, guiLeft + xSize, guiTop + ySize, 0xFF303038);
-        model.drawTextBox();
-        name.drawTextBox();
+        GL11.glColor4f(1, 1, 1, 1);
+        mc.getTextureManager()
+            .bindTexture(BACKGROUND);
+        drawTexturedModalRect(guiLeft, guiTop, 0, 0, xSize, ySize);
+        if (selectedIndex >= 0 && selectedIndex < presets.size()) {
+            if (preview != null && presets.get(selectedIndex)
+                .valid()) {
+                preview.setSkinId(model.getText());
+                GuiInventory.func_147046_a(guiLeft + 30, guiTop + 60, 25, -25, -20, preview);
+            }
+            model.drawTextBox();
+            name.drawTextBox();
+        }
     }
 
     @Override
     protected void drawGuiContainerForegroundLayer(int mouseX, int mouseY) {
-        fontRendererObj.drawString(
-            StatCollector.translateToLocal("tile.touhou_little_maid.model_switcher.name") + " "
-                + (selectedIndex + 1)
-                + "/"
-                + presets.size(),
-            10,
-            9,
+        String binding = tile.getUuid() == null
+            ? StatCollector.translateToLocal("gui.touhou_little_maid.model_switcher.uuid.empty")
+            : tile.getUuid()
+                .toString();
+        drawCenteredString(fontRendererObj, binding, 128, -10, 0xFFFFFF);
+        drawCenteredString(
+            fontRendererObj,
+            (page + 1) + "/" + (Math.max(0, (presets.size() - 1) / ROWS) + 1),
+            193,
+            12,
             0xFFFFFF);
-        fontRendererObj
-            .drawString(StatCollector.translateToLocal("gui.touhou_little_maid.switcher.model"), 10, 28, 0xCCCCCC);
-        fontRendererObj
-            .drawString(StatCollector.translateToLocal("gui.touhou_little_maid.switcher.name"), 10, 72, 0xCCCCCC);
-        String status = editSessionId == null ? "waiting"
+        if (selectedIndex >= 0) fontRendererObj
+            .drawString(StatCollector.translateToLocal("gui.touhou_little_maid.switcher.model"), 12, 102, 0xCCCCCC);
+        String status = editSessionId == null || pendingPresets != null ? "waiting"
             : !sessionReady() ? "stale"
                 : presets.stream()
                     .allMatch(Preset::valid) ? "" : "invalid";
         if (!status.isEmpty()) {
             fontRendererObj.drawString(
                 StatCollector.translateToLocal("gui.touhou_little_maid.switcher." + status),
-                10,
-                188,
+                12,
+                194,
                 0xFFAAAA);
+        }
+    }
+
+    private final class PresetButton extends GuiButton {
+
+        private final int index;
+
+        private PresetButton(int index, int x, int y) {
+            super(LIST_FIRST + index, x, y, 108, 19, "");
+            this.index = index;
+        }
+
+        @Override
+        public void drawButton(Minecraft minecraft, int mouseX, int mouseY) {
+            if (!visible || index >= presets.size()) return;
+            boolean selected = selectedIndex == index;
+            boolean hovered = mouseX >= xPosition && mouseY >= yPosition
+                && mouseX < xPosition + width
+                && mouseY < yPosition + height;
+            minecraft.getTextureManager()
+                .bindTexture(BACKGROUND);
+            float light = enabled ? 1.0F : 0.55F;
+            GL11.glColor4f(light, light, light, 1);
+            drawTexturedModalRect(
+                xPosition,
+                yPosition,
+                selected ? 108 : 0,
+                166 + (!selected && hovered && enabled ? 19 : 0),
+                width,
+                height);
+            Preset preset = presets.get(index);
+            String label = preset.valid() ? MaidModelPacks.getDisplayName(preset.model()) : preset.model();
+            drawCenteredString(
+                minecraft.fontRenderer,
+                minecraft.fontRenderer.trimStringToWidth(label, 100),
+                xPosition + width / 2,
+                yPosition + 5,
+                0xFFFFFF);
+            GL11.glColor4f(1, 1, 1, 1);
         }
     }
 }

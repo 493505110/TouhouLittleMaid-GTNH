@@ -3,12 +3,16 @@ package com.github.tartaricacid.touhoulittlemaid.entity.ai;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
+import net.minecraft.inventory.IInventory;
 import net.minecraft.inventory.InventoryBasic;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemFood;
@@ -16,19 +20,24 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.potion.Potion;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.util.DamageSource;
 import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.entity.EntityJoinWorldEvent;
 
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidAfterEatEvent;
+import com.github.tartaricacid.touhoulittlemaid.api.event.MaidTombstoneEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.task.meal.IMaidMeal;
 import com.github.tartaricacid.touhoulittlemaid.api.task.meal.MaidMealType;
 import com.github.tartaricacid.touhoulittlemaid.block.ModBlocks;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
+import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityTombstone;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidSchedule;
 import com.github.tartaricacid.touhoulittlemaid.entity.task.meal.MaidMealManager;
+import com.github.tartaricacid.touhoulittlemaid.item.ItemFilm;
+import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityPicnicMat;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntitySnackCabinet;
 
@@ -64,6 +73,12 @@ public final class MaidHomeMealSmoke {
     private boolean cancelMealDrops;
     private int cancelledMealDrops;
     private EntityItem rejectedMealDrop;
+    private EntityMaid deathProbe;
+    private int deathMode = -1;
+    private EntityTombstone deathGrave;
+    private int deathGraveEvents;
+    private int deathGraveJoins;
+    private final List<EntityItem> deathDrops = new ArrayList<EntityItem>();
     private boolean done;
 
     @Mod.EventHandler
@@ -111,12 +126,33 @@ public final class MaidHomeMealSmoke {
 
     @SubscribeEvent
     public void joining(EntityJoinWorldEvent event) {
+        if (deathProbe != null) {
+            if (event.entity instanceof EntityTombstone) {
+                deathGraveJoins++;
+                if (deathMode == 2) {
+                    event.setCanceled(true);
+                }
+            } else if (event.entity instanceof EntityItem) {
+                deathDrops.add((EntityItem) event.entity);
+            }
+        }
         if (cancelMealDrops && event.entity instanceof EntityItem) {
             EntityItem item = (EntityItem) event.entity;
             if (item.getEntityItem()
                 .getItem() == Items.bread) {
                 rejectedMealDrop = item;
                 cancelledMealDrops++;
+                event.setCanceled(true);
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public void tombstone(MaidTombstoneEvent event) {
+        if (event.getMaid() == deathProbe) {
+            deathGrave = event.getTombstone();
+            deathGraveEvents++;
+            if (deathMode == 1) {
                 event.setCanceled(true);
             }
         }
@@ -153,6 +189,8 @@ public final class MaidHomeMealSmoke {
             cancelledDropRetainsFood(true);
             soupAndFoodEffects();
             customMealCallbacks();
+            inProgressReload();
+            deathDuringMeal();
             randomSelection();
             cabinetGoal();
             emptyPicnicGoalAndRetry();
@@ -591,6 +629,282 @@ public final class MaidHomeMealSmoke {
         seat.onUpdate();
         require(seat.isDead && maid.ridingEntity == null, "long meal seat releases after completion");
         world.setBlockToAir(32, 80, 32);
+    }
+
+    private void inProgressReload() {
+        for (int kind = 0; kind < 2; kind++) {
+            Item foodItem = kind == 0 ? Items.golden_apple : Items.paper;
+            EntityMaid original = maid();
+            prepareSplitHand(original);
+            InventoryBasic table = food(foodItem, 3);
+            table.setInventorySlotContents(0, tagged(foodItem, 3));
+            List<ItemStack> before = materials(original.getMaidInventory(), table);
+            MaidHomeMeal running = new MaidHomeMeal(original);
+            int eventsBefore = eatEvents;
+            int completionsBefore = customCompletions;
+            float healthBefore = original.getHealth();
+            require(running.start(table, 0), "reload starts real meal kind=" + kind);
+            int progress = kind == 0 ? 7 : 3;
+            int duration = kind == 0 ? foodItem.getMaxItemUseDuration(new ItemStack(foodItem)) : 8;
+            for (int tick = 0; tick < progress; tick++) {
+                original.onUpdate();
+                require(running.isActive(), "still using before NBT tick=" + tick + " kind=" + kind);
+                noPrematureMealEffects(original, eventsBefore, completionsBefore, "before NBT kind=" + kind);
+            }
+            require(original.getTicksUsingItem() == progress, "capture nonzero unfinished use progress kind=" + kind);
+            require(original.getUsedItemHand() == MaidInventory.OFF_HAND, "capture actual offhand use kind=" + kind);
+            require(
+                original.getMaidInventory()
+                    .getStackInSlot(MaidInventory.EQUIPMENT_SLOTS).stackSize == 64
+                    && original.getMaidInventory()
+                        .getStackInSlot(MaidInventory.EQUIPMENT_SLOTS + 1).stackSize == 64,
+                "original hand is split across two real partial stacks before NBT kind=" + kind);
+            NBTTagCompound saved = new NBTTagCompound();
+            // Do not reset/stop the goal before writing: this is the actual in-progress inventory and use state.
+            original.writeToNBT(saved);
+            require(
+                running.isActive() && original.getTicksUsingItem() == progress,
+                "saving does not cancel use kind=" + kind);
+            EntityMaid restored = maid();
+            restored.readFromNBT(saved);
+            original.setDead();
+            require(
+                !restored.isUsingItem() && restored.getTicksUsingItem() == 0,
+                "reload stops unpersisted use timer kind=" + kind);
+            require(
+                ItemStack.areItemStacksEqual(tagged(foodItem, 1), restored.getItemInHand(MaidInventory.OFF_HAND)),
+                "borrowed uneaten food and NBT remain in real offhand kind=" + kind);
+            require(
+                count(restored.getMaidInventory(), Items.stick) == 128
+                    && count(restored.getMaidInventory(), Items.iron_sword) == 1,
+                "parked original and other hand survive in-progress NBT kind=" + kind);
+            requireMaterials(before, materials(restored.getMaidInventory(), table), "in-progress reload kind=" + kind);
+            for (int tick = 0; tick <= duration + 2; tick++) {
+                restored.onUpdate();
+                require(!restored.isUsingItem(), "reload does not silently resume discarded timer kind=" + kind);
+                noPrematureMealEffects(
+                    restored,
+                    eventsBefore,
+                    completionsBefore,
+                    "after NBT tick=" + tick + " kind=" + kind);
+            }
+            require(restored.getHealth() == healthBefore, "incomplete reloaded meal does not heal kind=" + kind);
+            requireMaterials(before, materials(restored.getMaidInventory(), table), "idle after reload kind=" + kind);
+            restored.setDead();
+        }
+        System.out.println("MAID_HOME_MEAL_IN_PROGRESS_NBT_PASS cases=2");
+    }
+
+    private void deathDuringMeal() {
+        for (int mode = 0; mode < 4; mode++) {
+            for (int kind = 0; kind < 2; kind++) {
+                Item foodItem = kind == 0 ? Items.golden_apple : Items.paper;
+                EntityMaid dying = maid();
+                if (mode < 3) {
+                    dying.setTamed(true);
+                    dying.func_152115_b(new UUID(0L, 172L).toString());
+                }
+                prepareSplitHand(dying);
+                InventoryBasic table = food(foodItem, 3);
+                table.setInventorySlotContents(0, tagged(foodItem, 3));
+                List<ItemStack> expected = materials(dying.getMaidInventory(), table);
+                addMaterial(expected, new ItemStack(ModItems.MAID_BACKPACK_SMALL));
+                MaidHomeMeal running = new MaidHomeMeal(dying);
+                int eventsBefore = eatEvents;
+                int completionsBefore = customCompletions;
+                float healthBefore = dying.getHealth();
+                require(running.start(table, 0), "death meal starts mode=" + mode + " kind=" + kind);
+                for (int tick = 0; tick < 3; tick++) {
+                    dying.onUpdate();
+                    require(running.isActive(), "meal actually unfinished at death mode=" + mode + " kind=" + kind);
+                    noPrematureMealEffects(
+                        dying,
+                        eventsBefore,
+                        completionsBefore,
+                        "before death mode=" + mode + " kind=" + kind);
+                    require(
+                        dying.getHealth() == healthBefore,
+                        "no early healing before death mode=" + mode + " kind=" + kind);
+                }
+                require(
+                    dying.getTicksUsingItem() == 3,
+                    "death happens after real use ticks mode=" + mode + " kind=" + kind);
+                require(table.getStackInSlot(0).stackSize == 2, "one portion is really borrowed before death");
+                deathProbe = dying;
+                deathMode = mode;
+                deathGrave = null;
+                deathDrops.clear();
+                deathGraveEvents = 0;
+                deathGraveJoins = 0;
+                try {
+                    dying.setHealth(0.0F);
+                    dying.onDeath(DamageSource.outOfWorld);
+                    require(!dying.isEntityAlive(), "death accepted mode=" + mode + " kind=" + kind);
+                    require(deathGraveEvents == (mode < 3 ? 1 : 0), "one tombstone collection event only when owned");
+                    require(
+                        deathGraveJoins == (mode == 0 || mode == 2 ? 1 : 0),
+                        "tombstone spawn follows cancellation policy");
+                    if (mode == 0) {
+                        require(
+                            deathGrave != null && world.loadedEntityList.contains(deathGrave),
+                            "normal grave spawned");
+                    } else if (mode == 1) {
+                        require(
+                            deathGrave != null && !world.loadedEntityList.contains(deathGrave),
+                            "cancelled grave retained by listener");
+                    } else if (mode == 2) {
+                        require(
+                            deathGrave != null && deathGrave.isDead && !world.loadedEntityList.contains(deathGrave),
+                            "rejected grave removed before loose fallback");
+                    } else {
+                        require(deathGrave == null, "untamed death uses loose drops without grave event");
+                    }
+                    if (mode < 2) {
+                        require(deathDrops.isEmpty(), "normal/cancelled graves do not duplicate loose drops");
+                    } else {
+                        require(!deathDrops.isEmpty(), "rejected/untamed death actually spawns loose items");
+                    }
+                    requireDeathMaterials(expected, table, mode, kind, "before goal cleanup");
+                    // The AI's ordinary reset must not mutate ItemStacks already transferred to death loot.
+                    running.reset();
+                    require(!dying.isUsingItem(), "death cleanup stops use without completing it");
+                    requireDeathMaterials(expected, table, mode, kind, "after goal cleanup");
+                    running.reset();
+                    dying.onDeath(DamageSource.outOfWorld);
+                    dying.onUpdate();
+                    requireDeathMaterials(expected, table, mode, kind, "after repeated cleanup and death");
+                    noPrematureMealEffects(
+                        dying,
+                        eventsBefore,
+                        completionsBefore,
+                        "after death mode=" + mode + " kind=" + kind);
+                    require(dying.getHealth() <= 0.0F, "unfinished meal cannot heal a dead maid");
+                    require(
+                        table.getStackInSlot(0).stackSize == 2,
+                        "death never returns an already dropped portion to the source");
+                    require(
+                        materials(dying.getMaidInventory()).isEmpty(),
+                        "dead inventory no longer owns transferred loot");
+                } finally {
+                    deathProbe = null;
+                    deathMode = -1;
+                    if (deathGrave != null) {
+                        deathGrave.setDead();
+                    }
+                    for (EntityItem drop : deathDrops) {
+                        drop.setDead();
+                    }
+                    dying.setDead();
+                }
+            }
+        }
+        System.out.println("MAID_HOME_MEAL_DEATH_IN_PROGRESS_PASS cases=8");
+    }
+
+    private void prepareSplitHand(EntityMaid maid) {
+        maid.setHealth(maid.getMaxHealth() - 10.0F);
+        maid.setMaidBackpackId("small_backpack");
+        MaidInventory inventory = maid.getMaidInventory();
+        ItemStack sword = new ItemStack(Items.iron_sword, 1, 17);
+        NBTTagCompound swordTag = new NBTTagCompound();
+        swordTag.setString("meal_sword", "keep damage and tag");
+        sword.setTagCompound(swordTag);
+        inventory.setInventorySlotContents(MaidInventory.MAIN_HAND, sword);
+        inventory.setInventorySlotContents(MaidInventory.OFF_HAND, tagged(Items.stick, 16));
+        fill(inventory);
+        inventory.setInventorySlotContents(MaidInventory.EQUIPMENT_SLOTS, tagged(Items.stick, 60));
+        inventory.setInventorySlotContents(MaidInventory.EQUIPMENT_SLOTS + 1, tagged(Items.stick, 52));
+    }
+
+    private void noPrematureMealEffects(EntityMaid maid, int events, int completions, String label) {
+        require(eatEvents == events && customCompletions == completions, "no finish callback/event " + label);
+        require(
+            !maid.isPotionActive(Potion.regeneration) && maid.getAbsorptionAmount() == 0.0F,
+            "no unearned apple effects " + label);
+        require(
+            count(maid.getMaidInventory(), Items.bowl) == 0 && count(maid.getMaidInventory(), Items.glass_bottle) == 0,
+            "no early container " + label);
+    }
+
+    private void requireDeathMaterials(List<ItemStack> expected, InventoryBasic table, int mode, int kind,
+        String phase) {
+        List<ItemStack> actual = new ArrayList<ItemStack>();
+        int films = 0;
+        if (mode < 2) {
+            for (ItemStack stack : deathGrave.getItems()) {
+                if (stack != null && stack.getItem() == ModItems.FILM) {
+                    films += stack.stackSize;
+                    requireCleanFilm(stack);
+                } else {
+                    addMaterial(actual, stack);
+                }
+            }
+        } else {
+            for (EntityItem drop : deathDrops) {
+                require(world.loadedEntityList.contains(drop) && !drop.isDead, "count actual accepted loose entity");
+                // Read the live entity stack again after reset: an event-time copy would miss aliasing
+                // loss/duplication.
+                ItemStack stack = drop.getEntityItem();
+                if (stack.getItem() == ModItems.FILM) {
+                    films += stack.stackSize;
+                    requireCleanFilm(stack);
+                } else {
+                    addMaterial(actual, stack);
+                }
+            }
+        }
+        require(films == 1, "exactly one stripped film mode=" + mode + " kind=" + kind + " " + phase);
+        for (int slot = 0; slot < table.getSizeInventory(); slot++) {
+            addMaterial(actual, table.getStackInSlot(slot));
+        }
+        requireMaterials(expected, actual, "death mode=" + mode + " kind=" + kind + " " + phase);
+    }
+
+    private void requireCleanFilm(ItemStack film) {
+        NBTTagCompound reborn = ItemFilm.getRebornData(film);
+        require(
+            !reborn.hasKey("MaidInventory") && !reborn.hasKey("Equipment"),
+            "film cannot duplicate transferred inventory");
+        require(!reborn.hasKey("ActiveEffects"), "film cannot grant unfinished meal effects");
+    }
+
+    private static List<ItemStack> materials(IInventory... inventories) {
+        List<ItemStack> result = new ArrayList<ItemStack>();
+        for (IInventory inventory : inventories) {
+            for (int slot = 0; slot < inventory.getSizeInventory(); slot++) {
+                addMaterial(result, inventory.getStackInSlot(slot));
+            }
+        }
+        return result;
+    }
+
+    private static void addMaterial(List<ItemStack> totals, ItemStack incoming) {
+        if (incoming == null || incoming.stackSize <= 0) {
+            return;
+        }
+        for (ItemStack total : totals) {
+            if (total.isItemEqual(incoming) && ItemStack.areItemStackTagsEqual(total, incoming)) {
+                total.stackSize += incoming.stackSize;
+                return;
+            }
+        }
+        totals.add(incoming.copy());
+    }
+
+    private void requireMaterials(List<ItemStack> expected, List<ItemStack> actual, String label) {
+        require(expected.size() == actual.size(), "all material/NBT kinds preserved " + label);
+        for (ItemStack wanted : expected) {
+            ItemStack found = null;
+            for (ItemStack candidate : actual) {
+                if (wanted.isItemEqual(candidate) && ItemStack.areItemStackTagsEqual(wanted, candidate)) {
+                    found = candidate;
+                    break;
+                }
+            }
+            require(
+                found != null && found.stackSize == wanted.stackSize,
+                "exact material count " + wanted + " " + label);
+        }
     }
 
     private static InventoryBasic food(Item food, int count) {

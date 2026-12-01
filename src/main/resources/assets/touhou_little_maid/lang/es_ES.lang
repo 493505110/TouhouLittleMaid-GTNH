@@ -1,3 +1,21 @@
+gui.touhou_little_maid.skin.text.version=Versión: %s
+gui.touhou_little_maid.skin.tooltips.maid_use_sound_pack_id=Usar paquete de sonido: %s
+gui.touhou_little_maid.skin.enable_cache=Caché de iconos
+gui.touhou_little_maid.custom_model_details_gui.title=GUI de Detalles para la personalizacion de modelos
+gui.touhou_little_maid.skin_details.beg=Estado de begging
+gui.touhou_little_maid.skin_details.walk=Estado de la caminata
+gui.touhou_little_maid.skin_details.sit=Estado sentado
+gui.touhou_little_maid.skin_details.ride=Estado Montado
+gui.touhou_little_maid.skin_details.helmet=Mostrar Casco
+gui.touhou_little_maid.skin_details.chest_plate=Mostrar Pechera
+gui.touhou_little_maid.skin_details.leggings=Mostrar Pantalones
+gui.touhou_little_maid.skin_details.boots=Mostrar Botas
+gui.touhou_little_maid.skin_details.main_hand=Mostrar Objeto en Mano Principal
+gui.touhou_little_maid.skin_details.off_hand=Mostrar Objeto en Mano Secundaria
+gui.touhou_little_maid.skin_details.show_passenger=Mostrar Pasajero
+gui.touhou_little_maid.skin_details.left_mouse=Raton izquierdo: Rotar
+gui.touhou_little_maid.skin_details.right_mouse=Raton Derecho: Mover
+gui.touhou_little_maid.skin_details.mouse_wheel=Rueda del Raton: Zoom
 # Touhou Little Maid 1.5.3 translations, CC BY-NC-SA 4.0. See NOTICE.md.
 entity.touhou_little_maid.maid.name=Sirvienta
 entity.maid.name=Sirvienta

@@ -1,3 +1,21 @@
+gui.touhou_little_maid.skin.text.version=Version: %s
+gui.touhou_little_maid.skin.tooltips.maid_use_sound_pack_id=Utilisez le Pack de Sons : %s
+gui.touhou_little_maid.skin.enable_cache=Affichage des Icones
+gui.touhou_little_maid.custom_model_details_gui.title=Détails du Modèle Personnalisé
+gui.touhou_little_maid.skin_details.beg=Animation Tête Inclinée
+gui.touhou_little_maid.skin_details.walk=Animation de Marche
+gui.touhou_little_maid.skin_details.sit=Animation Assis
+gui.touhou_little_maid.skin_details.ride=Animation en Monture
+gui.touhou_little_maid.skin_details.helmet=Afficher le Casque
+gui.touhou_little_maid.skin_details.chest_plate=Afficher le Plastron
+gui.touhou_little_maid.skin_details.leggings=Afficher les Jambières
+gui.touhou_little_maid.skin_details.boots=Afficher les Bottes
+gui.touhou_little_maid.skin_details.main_hand=Objet Main Principale
+gui.touhou_little_maid.skin_details.off_hand=Objet Main Secondaire
+gui.touhou_little_maid.skin_details.show_passenger=Afficher Personnage
+gui.touhou_little_maid.skin_details.left_mouse=Clic Gauche : Rotation
+gui.touhou_little_maid.skin_details.right_mouse=Clic Droit : Déplacer
+gui.touhou_little_maid.skin_details.mouse_wheel=Molette : Zoomer
 # Touhou Little Maid 1.5.3 translations, CC BY-NC-SA 4.0. See NOTICE.md.
 entity.touhou_little_maid.maid.name=Maid
 entity.maid.name=Maid

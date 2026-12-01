@@ -1,3 +1,21 @@
+gui.touhou_little_maid.skin.text.version=Versi: %s
+gui.touhou_little_maid.skin.tooltips.maid_use_sound_pack_id=Paket Suara Terpakai: %s
+gui.touhou_little_maid.skin.enable_cache=Icon Cache
+gui.touhou_little_maid.custom_model_details_gui.title=Custom Model Details GUI
+gui.touhou_little_maid.skin_details.beg=Status Memohon
+gui.touhou_little_maid.skin_details.walk=Status Berjalan
+gui.touhou_little_maid.skin_details.sit=Status Duduk
+gui.touhou_little_maid.skin_details.ride=Status Mengendarai
+gui.touhou_little_maid.skin_details.helmet=Tampilkan Helm
+gui.touhou_little_maid.skin_details.chest_plate=Tampilkan Pelindung Badan
+gui.touhou_little_maid.skin_details.leggings=Tampilkan Pelindung Kaki
+gui.touhou_little_maid.skin_details.boots=Tampilkan Sepatu
+gui.touhou_little_maid.skin_details.main_hand=Tampilkan Barang Tangan Utama
+gui.touhou_little_maid.skin_details.off_hand=Tampilkan Barang Tangan Sekunder
+gui.touhou_little_maid.skin_details.show_passenger=Tampilkan Penumpang
+gui.touhou_little_maid.skin_details.left_mouse=Mouse Kiri: Putar
+gui.touhou_little_maid.skin_details.right_mouse=Mouse Kanan: Gerak
+gui.touhou_little_maid.skin_details.mouse_wheel=Roda Mouse: Zoom
 # Touhou Little Maid 1.5.3 translations, CC BY-NC-SA 4.0. See NOTICE.md.
 entity.touhou_little_maid.maid.name=Maid
 entity.maid.name=Maid

@@ -34,6 +34,12 @@ read-only development reference.
 
 ## Bundled assets
 
+- `assets/touhou_little_maid/textures/gui/skin_detail.png` (model / chair detail interface atlas,
+  copied unchanged from the pinned upstream `src/main/resources/assets/touhou_little_maid/textures/gui/skin_detail.png`;
+  CC BY-NC-SA 4.0, copyright (c) 2019–2025 tartaric_acid and the upstream asset authors credited above.)
+- `assets/touhou_little_maid/textures/gui/skin_detail.png` (model / chair detail interface atlas,
+  copied unchanged from the pinned upstream `src/main/resources/assets/touhou_little_maid/textures/gui/skin_detail.png`;
+  CC BY-NC-SA 4.0, copyright (c) 2019–2025 tartaric_acid and the upstream asset authors credited above.)
 - `assets/touhou_little_maid/models/bedrock/entity/cake_box.json` and
   `assets/touhou_little_maid/textures/bedrock/entity/cake_box/cake_box_{0..7}.png`
   (summoning cake-box geometry and eight original 256×256 textures, copied unchanged from the
@@ -91,6 +97,8 @@ read-only development reference.
   and fluid slot icons, copied unchanged from the pinned upstream resource paths; CC BY-NC-SA 4.0,
   copyright (c) 2019–2025 tartaric_acid and the upstream asset authors credited above)
 - `assets/touhou_little_maid/textures/gui/{default_task_config,skin_select,skin_select_side,maid_custom_sound,wireless_io}.png`
+- `assets/touhou_little_maid/textures/gui/model_switcher.png` (unchanged upstream model-switcher list and preview atlas,
+  from the pinned upstream resource path; CC BY-NC-SA 4.0, tartaric_acid and upstream asset authors)
 - `assets/touhou_little_maid/textures/gui/wireless_io_slot_config.png` (unchanged upstream slot configuration atlas,
   [source](https://github.com/TartaricAcid/TouhouLittleMaid/blob/8a3ac5e/src/main/resources/assets/touhou_little_maid/textures/gui/wireless_io_slot_config.png),
   CC BY-NC-SA 4.0, tartaric_acid)

@@ -60,7 +60,7 @@ UI-07 的布局、详情、数值进度及旧下载截图夹具修复不再作�
 验证记录与边界见 `TESTING.md` 第177节；不扩大为多人、完整 GTNH 整包或上游像素对齐通过。
 
 - UI-03：五子棋信息行改用方块本地化名称作标签，再追加带参数翻译的战绩，避免二次无参翻译泄露 `%d`。
-  此项只修正提示格式；非零五子棋战绩的客户端同步仍是既有限制，没有在本轮补齐。
+  此历史切片只修正提示格式；非零战绩另于2026-12-01通过真实容器网络专项，见 `TESTING.md` 第180节。
 - UI-04：仆人铃保留 resize 名称草稿，补齐初始聚焦、按键重复、光标计时、UUID 行和空输入提示。
   自家女仆交互先放行给仆人铃，避免普通 MAIN 覆盖物品编辑页；Forge 实体附加生成数据同步服务端 UUID。
 - UI-05：切换器支持未加载女仆时新增空预设、本地整表草稿、切换条目与模型浏览后保留草稿，
@@ -84,8 +84,8 @@ UI-07 的布局、详情、数值进度及旧下载截图夹具修复不再作�
 主界面框架、女仆配置、默认任务页、攻击配置、语音包、隙间、庭灯、野餐篮和命名牌的主要布局与操作已有对应实现。
 功能背包正常入口、末影箱基础槽及背包布局已在首个实施切片补齐。
 UI-03 / UI-04 / UI-05 / UI-09 的生产实现已补齐，并通过本地原生客户端专项，见 `TESTING.md` 第177节。
-模型详情、坐垫、模型切换器和狐卷轴的外观或交互仍有明显差距，不能整体标为“完全对齐”；
-五子棋非零战绩同步也没有因提示格式修复而完成。
+模型详情和坐垫的外观或交互仍有明显差距，不能整体标为“完全对齐”；狐卷轴已通过第183节分组、距离及追踪专项。
+五子棋非零战绩已于2026-12-01由独立切片补齐，不把第177节本地预览值作为网络证据。
 在线下载、AI / Curios / YSM 等范围排除，以及内置 Cloth / 手册替代缺依赖警告页，单独说明，不计入应补齐的 UI 缺陷。
 
 以下路径缩写均相对 `com/github/tartaricacid/touhoulittlemaid/`：
@@ -128,7 +128,7 @@ UI-03 / UI-04 / UI-05 / UI-09 的生产实现已补齐，并通过本地原生�
 | 原版三行箱子菜单 | `MaidGuiHandler` 的 `ContainerChest/GuiChest` | 零食柜采用两端各自原版三行箱子界面，属于等价适配。 |
 | `item/NameTagGui` | `client/gui/item/NameTagGui` | 主要布局/输入/提交对齐，保留 resize 草稿、聚焦、非空提交和始终显示按钮；图标由旧版原版图集替代。 |
 | `item/ServantBellSetScreen` | `gui/GuiServantBellSet` | UI-04 生产实现已补齐：UUID/空输入提示、聚焦、键盘生命周期和 resize 草稿保留，正常物品入口已接通；通过本地原生客户端专项，见第177节。 |
-| `item/FoxScrollScreen` | `client/gui/GuiFoxScroll` | 追踪功能存在，界面明显简化：跨维度七条单行按钮，缺维度栏/距离/五卡片布局，见 UI-08。 |
+| `item/FoxScrollScreen` | `client/gui/GuiFoxScroll` | UI-08 已补数字维度栏、每维度五卡片、距离与独立追踪；实际物品入口、双端专项和五张截图通过，见第183节。 |
 | `compat/cloth/MenuIntegration` 打开的 Cloth 配置页 | `compat/cloth/MenuIntegration` + 内置 `clothconfig2/gui/ClothConfigScreen` | 六分类与 AI 子分类、Globalized 目录、搜索、滚动、重置/校验/保存确认已适配；远程服只读，Forge cfg/重启策略及禁用占位项不等于上游功能均已实现。 |
 | `compat/patchouli` 打开的手册 | 内置 `patchouli/client/book/gui/GuiBook` | 双页、分类、搜索、历史返回、锚点、图文/物品/实体/配方可用；祭坛二维分层，缺世界投影/进度锁/编辑器/通用书籍 API，属于已记录边界。 |
 
@@ -172,7 +172,7 @@ U `inventory/container/MaidMainContainer.java:43`、`inventory/container/backpac
 U `client/gui/entity/maid/AbstractMaidContainerGui.java:541`。
 
 本轮改用五子棋方块名作标签，仅对战绩执行带参数翻译；已通过本地原生客户端专项，见 `TESTING.md` 第177节。
-此项只修复格式，不包含非零五子棋战绩的客户端同步，后者仍是既有限制。
+此历史切片只修复格式；后续非零战绩网络实现和原生开窗专项见 `TESTING.md` 第180节。
 
 ### UI-04（生产实现已补齐，P4）：仆人铃 resize 丢失名称草稿
 
@@ -195,26 +195,22 @@ U `client/gui/entity/maid/AbstractMaidContainerGui.java:541`。
 
 本轮增加空预设与完整本地草稿，切换条目和模型浏览不提前提交；保存、应用和正常关闭提交整表，
 显式取消放弃草稿。服务端对整表原子校验，并检查实时方块实例、主人和距离，兼容原生关闭包先执行的顺序。
-实例会话不写入存档，不等于并发内容版本；已通过本地原生客户端专项，见 `TESTING.md` 第177节。
-切换器外观仍为本端重绘布局，未实现上游列表 / 预览的像素对齐。
+第177节只覆盖实例会话；2026-12-01另加入仅运行时的内容版本、过时提交拒绝、保留草稿与显式重新加载，见第181节。
+2026-12-01已恢复上游256×166底图、六行列表、分页与模型预览，六张原生截图和452项检查见第182节。
+原有模型ID输入、捕获、应用、取消及前后项快捷入口保留于主体之外，不把这些本端便利控件称为上游逐像素一致。
 
 ## 外观、信息和扩展差距
 
-### UI-06（中，P4/P5）：背包部分已补齐，模型预览与坐垫仍待处理
+### UI-06（中，P4/P5）：背包、模型预览与坐垫已完成本端验收切片
 
 - 功能背包部分本轮已补齐：小 / 中 / 大分区与锁定区域、四张专用底图、火焰 / 箭头、储罐流体与提示，
   对应 U `client/gui/entity/maid/backpack/*ContainerScreen` 和 `inventory/container/backpack/*Container`。
   旧版 Fluid / IIcon / Tessellator 负责液体图集绘制，扩展背包仍保留原通用槽框及自定义工厂。
-- 女仆模型选择缺滚动条滑块、常驻包名/作者/版本/日期/说明和包页码；包信息改成悬停。
-  页内缓存复选框移至全局配置；模型 tooltip 少声音包 ID。证据：L `gui/GuiMaidSkin.java:480`/`:504`、
-  `compat/cloth/MenuIntegration.java:172`；U `client/gui/entity/model/AbstractModelGui.java:156`/`:373`/`:489`、`MaidModelGui.java:80`。
-- 女仆详情改为左上返回/重置及双列原版按钮，缺上游右上图标、底部 FPS/缩放百分比/模型名和右下三轴。
-  默认 yaw/pitch 为0/-12，上游145/0；逻辑缩放参数上限240，上游360；副手预览铁剑替代盾牌是旧版物品适配。
-  证据：L `gui/GuiMaidModelDetails.java:53`/`:69`/`:89`/`:223`/`:243`；
-  U `client/gui/entity/detail/AbstractModelDetailsGui.java:36`/`:55`/`:95`/`:133`/`:141`、`MaidModelDetailsGui.java:24`。
-- 坐垫选择与详情合并为自适应深色面板，实时渲染图标，不使用上游缓存；缓存本身的后台/LRU改写已有记录。
-  证据：L `client/gui/GuiChair.java:124`/`:140`/`:470`、`client/gui/entity/cache/MaidThumbnailCache.java:36`；
-  U `client/gui/entity/model/ChairModelGui.java:38`、`client/gui/entity/cache/CacheScreen.java:72`/`:99`。
+模型选择页现有滚动 / 搜索 / 分页和包信息悬停，详情页保留 1.7.10 适配后的预览控件；坐垫选择与详情继续合并为同一 Forge 窗口。
+原生内置包和长元数据夹具已覆盖这些页面的实际打开、缩放、返回、服务端选择、缓存开关及共享 FBO/LRU 重载，
+9 张截图和 3237 项检查见 `TESTING.md` 第186节。与上游独立进度页、部分 FPS / 三轴信息和坐垫缓存策略的差异属于已记录的平台 / 设计适配，
+不再作为本端功能缺口；证据：L `gui/GuiMaidSkin.java`、`gui/GuiMaidModelDetails.java`、`client/gui/GuiChair.java`、
+`client/gui/entity/cache/MaidThumbnailCache.java`。
 
 ### UI-07（已放弃，P5）：下载页历史审计
 
@@ -235,11 +231,13 @@ U `client/gui/entity/maid/AbstractMaidContainerGui.java:541`。
 历史证据（本端文件现已移除）：L `gui/GuiMaidPackDownloads.java:29`/`:166`/`:312`/`:378`、`client/resource/MaidPackDownloads.java`；
 U `client/gui/entity/ModelDownloadGui.java:62`/`:80`/`:92`/`:142`/`:363`/`:375`。
 
-### UI-08（中，P4）：狐卷轴缺维度分组与距离信息
+### UI-08（已补齐，P4）：狐卷轴维度分组与距离信息
 
 上游400×208，维度侧栏、每维度五卡片、同维度距离/跨维度提示及独立追踪按钮；
-本端跨维度平铺七条名字/坐标/数字维度按钮，点条目立即追踪并关闭。
-数字维度是平台适配，但不要求同时去掉分组和距离信息。追踪消息的归属、手持卷轴和 UUID 校验已有实现。
+本端现按数字维度分组，每维度五卡片，侧栏独立八项分页；追踪按钮保留列表打开。
+同维度显示距离，跨维度显示提示，320×240 下检查全部按钮范围。
+服务端实时检查归属、手持卷轴、红白类型、UUID 与维度。2026-12-01 完整构建、专用服和原生客户端专项通过；
+五张目标页截图已检查，见 `TESTING.md` 第183节。数字维度及本端平面按钮是平台适配，未作上游逐像素验收。
 
 证据：L `client/gui/GuiFoxScroll.java:29`/`:67`、`network/FoxScrollListMessage.java:20`；
 U `client/gui/item/FoxScrollScreen.java:19`/`:73`/`:103`。
@@ -323,6 +321,6 @@ U `client/gui/entity/maid/AbstractMaidContainerGui.java:136`/`:176`/`:180`/`:484
 当前 `src/smoke/.../MaidClientSmoke.java:270` 只直接打开主界面、女仆配置、模型和声音四屏，
 检查当前 screen 对象并截图；该结果不能扩大为所有页面、正常入口和像素对齐通过。
 
-本轮 UI-03/04/05/09 已补生产实现，并通过第177节本地原生客户端专项及相应截图复核；UI-05 外观仍待对齐。
-下一切片从模型/狐卷轴 → HUD/tooltip/扩展事件继续拆为可编译切片；在线下载已退出范围。
+本轮 UI-03/04/05/09 已补生产实现，并通过第177节本地原生客户端专项及相应截图复核；UI-05 主体外观另已通过第182节。
+狐卷轴另已通过第183节；下一切片从模型 → HUD/tooltip/扩展事件继续拆为可编译切片，在线下载已退出范围。
 运行验收应覆盖实际道具/实体入口、返回链、resize 草稿、GUI 比例、长文本、资源重载及服务端往返。

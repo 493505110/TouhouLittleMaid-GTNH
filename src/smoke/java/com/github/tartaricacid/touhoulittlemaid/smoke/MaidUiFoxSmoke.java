@@ -1,0 +1,342 @@
+package com.github.tartaricacid.touhoulittlemaid.smoke;
+
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.List;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiButton;
+import net.minecraft.client.gui.GuiScreen;
+import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.util.ScreenShotHelper;
+import net.minecraft.util.StatCollector;
+import net.minecraft.world.WorldServer;
+import net.minecraft.world.WorldSettings;
+import net.minecraft.world.WorldType;
+
+import com.github.tartaricacid.touhoulittlemaid.client.gui.GuiFoxScroll;
+import com.github.tartaricacid.touhoulittlemaid.item.ItemFoxScroll;
+import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
+import com.github.tartaricacid.touhoulittlemaid.network.FoxScrollListMessage;
+import com.github.tartaricacid.touhoulittlemaid.network.FoxScrollMessage;
+import com.github.tartaricacid.touhoulittlemaid.proxy.CommonProxy;
+import com.github.tartaricacid.touhoulittlemaid.world.data.MaidWorldData;
+
+import cpw.mods.fml.common.FMLCommonHandler;
+import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+import cpw.mods.fml.common.gameevent.TickEvent;
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
+
+/** MIT. Native item opening, FML requests, dimension/card paging and screenshot checks for UI-08. */
+@SideOnly(Side.CLIENT)
+public final class MaidUiFoxSmoke {
+
+    private volatile boolean prepared;
+    private volatile boolean done;
+    private volatile boolean clearIndex;
+    private volatile boolean cleared;
+    private volatile Throwable serverFailure;
+    private volatile ItemFoxScroll.TrackInfo tracked;
+    private int ticks;
+    private int phase;
+    private int phaseTick;
+    private int checks;
+    private GuiScreen trackedScreen;
+    private ItemFoxScroll.TrackInfo expectedTrack;
+    private GuiScreen screenshotScreen;
+    private String screenshotName;
+    private int screenshotFrames;
+
+    public static void install() {
+        FMLCommonHandler.instance()
+            .bus()
+            .register(new MaidUiFoxSmoke());
+    }
+
+    @SubscribeEvent
+    public void server(TickEvent.ServerTickEvent event) {
+        if (done || event.phase != TickEvent.Phase.END) return;
+        try {
+            WorldServer world = MinecraftServer.getServer()
+                .worldServerForDimension(0);
+            if (world.playerEntities.isEmpty()) return;
+            EntityPlayerMP owner = (EntityPlayerMP) world.playerEntities.get(0);
+            if (!prepared) {
+                world.getGameRules()
+                    .setOrCreateGameRule("doMobSpawning", "false");
+                world.getGameRules()
+                    .setOrCreateGameRule("doDaylightCycle", "false");
+                world.setWorldTime(1000);
+                FoxScrollServerSmoke.verify(world, owner);
+                FoxScrollServerSmoke.populate(world, owner);
+                owner.inventory.currentItem = 0;
+                owner.inventory.setInventorySlotContents(0, new ItemStack(ModItems.RED_FOX_SCROLL));
+                owner.inventoryContainer.detectAndSendChanges();
+                prepared = true;
+            }
+            if (clearIndex && !cleared) {
+                MaidWorldData.get(world)
+                    .readFromNBT(new NBTTagCompound());
+                CommonProxy.NETWORK.sendTo(new FoxScrollListMessage(owner, false, 0), owner);
+                cleared = true;
+            }
+            tracked = ItemFoxScroll.getTrackInfo(owner.getHeldItem());
+        } catch (Throwable failure) {
+            serverFailure = failure;
+        }
+    }
+
+    @SubscribeEvent
+    public void client(TickEvent.ClientTickEvent event) {
+        if (done || event.phase != TickEvent.Phase.END) return;
+        Minecraft mc = Minecraft.getMinecraft();
+        try {
+            ++ticks;
+            mc.gameSettings.guiScale = 1;
+            mc.gameSettings.pauseOnLostFocus = false;
+            mc.gameSettings.limitFramerate = 120;
+            mc.gameSettings.renderDistanceChunks = 3;
+            if (ticks == 40) mc.launchIntegratedServer(
+                "MaidUiFox-" + System.currentTimeMillis(),
+                "Maid UI fox",
+                new WorldSettings(0, WorldSettings.GameType.SURVIVAL, false, false, WorldType.FLAT));
+            require(ticks < 12000, "UI fox global timeout");
+            if (serverFailure != null) throw new AssertionError("UI fox integrated server", serverFailure);
+            if (!prepared || mc.theWorld == null || mc.thePlayer == null) return;
+            if (phase == 0) {
+                if (mc.currentScreen != null || mc.thePlayer.getHeldItem() == null
+                    || mc.thePlayer.getHeldItem()
+                        .getItem() != ModItems.RED_FOX_SCROLL)
+                    return;
+                mc.playerController.sendUseItem(mc.thePlayer, mc.theWorld, mc.thePlayer.getHeldItem());
+                next(1);
+                return;
+            }
+            require(ticks - phaseTick < 600, "UI fox phase timeout " + phase);
+            if (screenshotScreen != null) return;
+            switch (phase) {
+                case 1 -> {
+                    if (!page(mc, 0, 0)) return;
+                    NBTTagCompound data = data(mc.currentScreen);
+                    require(
+                        data.getTagList("Entries", 10)
+                            .tagCount() == 5,
+                        "five native cards");
+                    require(
+                        data.getTagList("Dimensions", 10)
+                            .tagCount() == 12,
+                        "all dimension summaries received");
+                    require(
+                        buttons(mc.currentScreen).stream()
+                            .filter(b -> b.id >= 100)
+                            .count() == 8,
+                        "dimension sidebar is independently paged");
+                    checkBounds(mc.currentScreen);
+                    checkNarrow(mc, data);
+                    String distance = distance(
+                        mc.currentScreen,
+                        data.getTagList("Entries", 10)
+                            .getCompoundTagAt(0));
+                    require(
+                        !distance.contains("%") && !distance.contains("gui.touhou"),
+                        "formatted same-dimension distance");
+                    screenshot(mc, "ui-fox-overworld-page1.png");
+                    next(2);
+                }
+                case 2 -> {
+                    click(mc, -2);
+                    next(3);
+                }
+                case 3 -> {
+                    if (!page(mc, 0, 1)) return;
+                    require(
+                        data(mc.currentScreen).getTagList("Entries", 10)
+                            .tagCount() == 2,
+                        "second page has remaining cards");
+                    screenshot(mc, "ui-fox-overworld-page2.png");
+                    next(4);
+                }
+                case 4 -> {
+                    click(mc, -4);
+                    require((Integer) field(mc.currentScreen, "dimensionPage") == 1, "next dimension page");
+                    require(
+                        buttons(mc.currentScreen).stream()
+                            .filter(b -> b.id >= 100)
+                            .count() == 4,
+                        "last dimension page contains remaining dimensions");
+                    screenshot(mc, "ui-fox-dimensions-page2.png");
+                    next(5);
+                }
+                case 5 -> {
+                    click(mc, 100);
+                    next(6);
+                }
+                case 6 -> {
+                    if (!page(mc, 7, 0)) return;
+                    NBTTagCompound entry = data(mc.currentScreen).getTagList("Entries", 10)
+                        .getCompoundTagAt(0);
+                    require(
+                        distance(mc.currentScreen, entry).equals(
+                            StatCollector
+                                .translateToLocal("gui.touhou_little_maid.fox_scroll.distance.different_dimension")),
+                        "cross-dimension hint");
+                    expectedTrack = new ItemFoxScroll.TrackInfo(
+                        7,
+                        (int) Math.floor(entry.getDouble("X")),
+                        (int) Math.floor(entry.getDouble("Y")),
+                        (int) Math.floor(entry.getDouble("Z")));
+                    screenshot(mc, "ui-fox-cross-dimension.png");
+                    next(7);
+                }
+                case 7 -> {
+                    trackedScreen = mc.currentScreen;
+                    click(mc, 0);
+                    require(mc.currentScreen == trackedScreen, "track click retains native screen");
+                    next(8);
+                }
+                case 8 -> {
+                    if (!expectedTrack.equals(tracked)) return;
+                    require(mc.currentScreen == trackedScreen, "server tracking write retains native screen");
+                    CommonProxy.NETWORK.sendToServer(
+                        new FoxScrollMessage(
+                            0,
+                            FoxScrollServerSmoke.id(90)
+                                .toString(),
+                            0));
+                    next(9);
+                }
+                case 9 -> {
+                    if (ticks - phaseTick < 15) return;
+                    require(expectedTrack.equals(tracked), "actual FML request cannot track a foreign UUID");
+                    require(mc.currentScreen == trackedScreen, "rejected tracking leaves native screen usable");
+                    clearIndex = true;
+                    next(10);
+                }
+                case 10 -> {
+                    if (!cleared || !(mc.currentScreen instanceof GuiFoxScroll)
+                        || data(mc.currentScreen).getTagList("Entries", 10)
+                            .tagCount() != 0)
+                        return;
+                    require(
+                        data(mc.currentScreen).getTagList("Dimensions", 10)
+                            .tagCount() == 0,
+                        "empty sidebar");
+                    require(
+                        buttons(mc.currentScreen).stream()
+                            .filter(b -> b.id >= 0)
+                            .count() == 0,
+                        "no phantom track buttons");
+                    checkBounds(mc.currentScreen);
+                    screenshot(mc, "ui-fox-empty.png");
+                    next(11);
+                }
+                case 11 -> {
+                    click(mc, -6);
+                    require(mc.currentScreen == null, "native close button");
+                    done = true;
+                    System.out.println(
+                        "MAID_UI_FOX_NATIVE_PASS checks=" + checks + " screenshots=5 nativeOpen=true nativeTrack=true");
+                    Files.write(
+                        mc.mcDataDir.toPath()
+                            .resolve("result.txt"),
+                        "PASS".getBytes(StandardCharsets.UTF_8));
+                    mc.shutdown();
+                }
+                default -> throw new AssertionError("unknown UI fox phase " + phase);
+            }
+        } catch (Throwable failure) {
+            done = true;
+            failure.printStackTrace();
+            System.out.println("MAID_UI_FOX_NATIVE_FAIL phase=" + phase);
+            mc.shutdown();
+        }
+    }
+
+    private void next(int nextPhase) {
+        phase = nextPhase;
+        phaseTick = ticks;
+    }
+
+    private static boolean page(Minecraft mc, int dimension, int page) throws Exception {
+        return mc.currentScreen instanceof GuiFoxScroll && data(mc.currentScreen).getInteger("Dimension") == dimension
+            && data(mc.currentScreen).getInteger("Page") == page;
+    }
+
+    private void checkNarrow(Minecraft mc, NBTTagCompound data) throws Exception {
+        FoxScrollListMessage message = new FoxScrollListMessage();
+        message.data = data;
+        GuiFoxScroll narrow = new GuiFoxScroll(message);
+        narrow.setWorldAndResolution(mc, 320, 240);
+        checkBounds(narrow);
+    }
+
+    private void checkBounds(GuiScreen screen) throws Exception {
+        for (GuiButton button : buttons(screen)) require(
+            button.xPosition >= 0 && button.yPosition >= 0
+                && button.xPosition + button.width <= screen.width
+                && button.yPosition + button.height <= screen.height,
+            "button fits actual viewport id=" + button.id);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<GuiButton> buttons(GuiScreen screen) throws Exception {
+        Field field = GuiScreen.class.getDeclaredField("buttonList");
+        field.setAccessible(true);
+        return (List<GuiButton>) field.get(screen);
+    }
+
+    private static NBTTagCompound data(GuiScreen screen) throws Exception {
+        return (NBTTagCompound) field(screen, "data");
+    }
+
+    private static Object field(GuiScreen screen, String name) throws Exception {
+        Field field = GuiFoxScroll.class.getDeclaredField(name);
+        field.setAccessible(true);
+        return field.get(screen);
+    }
+
+    private static String distance(GuiScreen screen, NBTTagCompound entry) throws Exception {
+        Method distance = GuiFoxScroll.class.getDeclaredMethod("distance", NBTTagCompound.class);
+        distance.setAccessible(true);
+        return (String) distance.invoke(screen, entry);
+    }
+
+    private void click(Minecraft mc, int id) throws Exception {
+        GuiButton button = buttons(mc.currentScreen).stream()
+            .filter(b -> b.id == id)
+            .findFirst()
+            .orElseThrow();
+        require(button.enabled, "native button enabled id=" + id);
+        Method click = GuiScreen.class.getDeclaredMethod("mouseClicked", int.class, int.class, int.class);
+        click.setAccessible(true);
+        click.invoke(mc.currentScreen, button.xPosition + 2, button.yPosition + 2, 0);
+    }
+
+    private void screenshot(Minecraft mc, String name) {
+        screenshotScreen = mc.currentScreen;
+        screenshotName = name;
+        screenshotFrames = 0;
+    }
+
+    @SubscribeEvent
+    public void render(TickEvent.RenderTickEvent event) {
+        if (done || event.phase != TickEvent.Phase.END || screenshotScreen == null) return;
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc.currentScreen != screenshotScreen || ++screenshotFrames < 2) return;
+        ScreenShotHelper
+            .saveScreenshot(mc.mcDataDir, screenshotName, mc.displayWidth, mc.displayHeight, mc.getFramebuffer());
+        System.out.println("MAID_UI_FOX_SCREENSHOT_PASS " + screenshotName);
+        screenshotScreen = null;
+    }
+
+    private void require(boolean condition, String message) {
+        ++checks;
+        if (!condition) throw new AssertionError(message);
+    }
+}

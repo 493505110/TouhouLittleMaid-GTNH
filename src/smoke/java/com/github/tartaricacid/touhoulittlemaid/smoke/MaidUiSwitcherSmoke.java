@@ -71,6 +71,7 @@ public final class MaidUiSwitcherSmoke {
     private int phase;
     private int phaseTick;
     private int noSubmitBaseline;
+    private long conflictRevision;
     private GuiModelSwitcher editor;
     private String selectedModel;
     private GuiScreen screenshotScreen;
@@ -152,6 +153,13 @@ public final class MaidUiSwitcherSmoke {
                         serverTile.setUuid(serverMaid.getUniqueID());
                     }
                     case 4 -> serverValidation(world, owner);
+                    case 5 -> serverTile.savePreset(0, new Preset("winefox", "Concurrent edit", 0));
+                    case 6 -> {
+                        List<Preset> visual = new ArrayList<>();
+                        for (int i = 0; i < 7; i++) visual
+                            .add(new Preset(i % 2 == 0 ? "winefox" : "winefox_blue", "Preview " + (i + 1), i % 4));
+                        require(serverTile.replacePresets(visual, 6), "prepare seven visual presets");
+                    }
                     default -> throw new AssertionError("unknown server command " + command);
                 }
                 completedCommand = command;
@@ -514,6 +522,109 @@ public final class MaidUiSwitcherSmoke {
                         mc.currentScreen == null && !Keyboard.areRepeatEventsEnabled(),
                         "pending ESC closes and clears repeat events");
                     require(sent.get() == 6, "only six explicit or closing production snapshots were sent");
+                    openBlock(mc);
+                    next(22);
+                }
+                case 22 -> {
+                    if (!(mc.currentScreen instanceof GuiModelSwitcher gui) || !button(gui, 8).enabled) return;
+                    editor = gui;
+                    field(editor, "name").setText("Keep local conflict draft");
+                    conflictRevision = (long) get(editor, "editRevision");
+                    command = 5;
+                    next(23);
+                }
+                case 23 -> {
+                    if (completedCommand < 5 || !current.presets.get(0)
+                        .name()
+                        .equals("Concurrent edit")
+                        || !clientTile(mc).getPresets()
+                            .equals(current.presets))
+                        return;
+                    editor.updateScreen();
+                    require(
+                        field(editor, "name").getText()
+                            .equals("Keep local conflict draft"),
+                        "remote commit preserves the unsaved local draft for review");
+                    require(
+                        !button(editor, 0).enabled && !button(editor, 3).enabled && button(editor, 10).enabled,
+                        "outdated draft cannot save or apply and offers an explicit reload");
+                    screenshot(mc, "04-switcher-concurrent-conflict.png");
+                    TileEntityModelSwitcher tile = clientTile(mc);
+                    CommonProxy.NETWORK.sendToServer(
+                        new ModelSwitcherMessage(
+                            ModelSwitcherMessage.APPLY_DRAFT,
+                            tile,
+                            tile.getEditSessionId(),
+                            conflictRevision,
+                            List.of(new Preset("winefox_blue", "Stale overwrite", 1)),
+                            0));
+                    next(24);
+                }
+                case 24 -> {
+                    if (ticks - phaseTick < 20 || screenshotScreen != null) return;
+                    require(
+                        current.presets.get(0)
+                            .name()
+                            .equals("Concurrent edit"),
+                        "native stale packet cannot overwrite the newer server list");
+                    click(mc, 10);
+                    require(
+                        drafts(editor).equals(current.presets) && button(editor, 0).enabled,
+                        "explicit reload adopts the current revision and restores editing");
+                    click(mc, 9);
+                    next(25);
+                }
+                case 25 -> {
+                    if (!closed(mc) || ticks - phaseTick < 8) return;
+                    require(sent.get() == 7, "six intended snapshots plus one deliberately stale wire request");
+                    System.out
+                        .println("MAID_UI_SWITCHER_CONCURRENCY_PASS staleRejected=true draftRetained=true reload=true");
+                    command = 6;
+                    next(26);
+                }
+                case 26 -> {
+                    if (completedCommand < 6 || current.presets.size() != 7
+                        || !clientTile(mc).getPresets()
+                            .equals(current.presets))
+                        return;
+                    openBlock(mc);
+                    next(27);
+                }
+                case 27 -> {
+                    if (!(mc.currentScreen instanceof GuiModelSwitcher gui) || !button(gui, 8).enabled) return;
+                    editor = gui;
+                    require(
+                        (int) get(editor, "page") == 1 && button(editor, 106).visible
+                            && button(editor, 11).enabled
+                            && !button(editor, 12).enabled,
+                        "six-row list opens the selected seventh preset on page two");
+                    screenshot(mc, "05-switcher-list-page2.png");
+                    next(28);
+                }
+                case 28 -> {
+                    if (screenshotScreen != null) return;
+                    click(mc, 11);
+                    require(
+                        (int) get(editor, "page") == 0 && button(editor, 100).visible
+                            && button(editor, 105).visible
+                            && button(editor, 12).enabled,
+                        "page navigation exposes six real preset rows");
+                    click(mc, 100);
+                    require(
+                        (int) get(editor, "selectedIndex") == 0 && field(editor, "name").getText()
+                            .equals("Preview 1"),
+                        "list selection updates the preview editor without sending a snapshot");
+                    screenshot(mc, "06-switcher-list-page1.png");
+                    next(29);
+                }
+                case 29 -> {
+                    if (screenshotScreen != null) return;
+                    click(mc, 9);
+                    next(30);
+                }
+                case 30 -> {
+                    if (!closed(mc) || ticks - phaseTick < 8) return;
+                    require(sent.get() == 7, "list paging, selection and cancel do not submit edits");
                     Files.writeString(
                         mc.mcDataDir.toPath()
                             .resolve("result.txt"),
@@ -523,7 +634,7 @@ public final class MaidUiSwitcherSmoke {
                         "MAID_UI_SWITCHER_COMPLETE_PASS checks=" + CHECKS.get()
                             + " packets="
                             + sent.get()
-                            + " screenshots=3");
+                            + " screenshots=6");
                     done = true;
                     mc.shutdown();
                 }
@@ -539,6 +650,33 @@ public final class MaidUiSwitcherSmoke {
         int beforeIndex = serverTile.getIndex();
         UUID session = serverTile.getEditSessionId();
         UUID bound = serverTile.getUuid();
+        long baseRevision = serverTile.getEditRevision();
+        ModelSwitcherMessage first = new ModelSwitcherMessage(
+            ModelSwitcherMessage.SAVE_DRAFT,
+            serverTile,
+            session,
+            baseRevision,
+            List.of(new Preset("winefox", "First concurrent commit", 0)),
+            0);
+        ModelSwitcherMessage second = new ModelSwitcherMessage(
+            ModelSwitcherMessage.APPLY_DRAFT,
+            serverTile,
+            session,
+            baseRevision,
+            List.of(new Preset("winefox_blue", "Stale second commit", 1)),
+            0);
+        applyEncoded(owner, first);
+        applyEncoded(owner, second);
+        require(
+            serverTile.getPresets()
+                .equals(List.of(new Preset("winefox", "First concurrent commit", 0))),
+            "two snapshots based on the same version cannot silently overwrite each other");
+        require(serverTile.replacePresets(before, beforeIndex), "restore state after isolated concurrency probe");
+        long refreshedRevision = serverTile.getEditRevision();
+        serverTile.refresh();
+        require(
+            serverTile.getEditRevision() == refreshedRevision,
+            "repeated S35 publication is not a content mutation");
         List<List<Preset>> invalid = new ArrayList<>();
         invalid.add(List.of(new Preset("winefox", "Changed valid prefix", 0), new Preset("bad model", "Invalid", 0)));
         invalid.add(List.of(new Preset("winefox", "bad\nname", 0)));
@@ -599,6 +737,7 @@ public final class MaidUiSwitcherSmoke {
         NBTTagCompound saved = new NBTTagCompound();
         serverTile.writeToNBT(saved);
         require(!saved.hasKey("edit_session"), "edit session is not persisted into block or item settings");
+        require(!saved.hasKey("edit_revision"), "runtime edit version is not persisted into block or item settings");
         TileEntityModelSwitcher old = serverTile;
         ModelSwitcherMessage stale = new ModelSwitcherMessage(
             ModelSwitcherMessage.SAVE_DRAFT,

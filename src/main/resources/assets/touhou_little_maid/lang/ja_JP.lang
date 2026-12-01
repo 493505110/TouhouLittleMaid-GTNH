@@ -1,3 +1,21 @@
+gui.touhou_little_maid.skin.text.version=バージョン: %s
+gui.touhou_little_maid.skin.tooltips.maid_use_sound_pack_id=サウンドパックを使用： %s
+gui.touhou_little_maid.skin.enable_cache=Icon Cache
+gui.touhou_little_maid.custom_model_details_gui.title=カスタムモデル詳細GUI
+gui.touhou_little_maid.skin_details.beg=首を傾げている状態
+gui.touhou_little_maid.skin_details.walk=歩いている状態
+gui.touhou_little_maid.skin_details.sit=座っている状態
+gui.touhou_little_maid.skin_details.ride=騎乗状態
+gui.touhou_little_maid.skin_details.helmet=ヘルメットを表示
+gui.touhou_little_maid.skin_details.chest_plate=チェストプレートを表示
+gui.touhou_little_maid.skin_details.leggings=レギンスを表示
+gui.touhou_little_maid.skin_details.boots=ブーツを表示
+gui.touhou_little_maid.skin_details.main_hand=右手のアイテムを表示
+gui.touhou_little_maid.skin_details.off_hand=左手のアイテムを表示
+gui.touhou_little_maid.skin_details.show_passenger=騎乗者を表示
+gui.touhou_little_maid.skin_details.left_mouse=左クリック：回転
+gui.touhou_little_maid.skin_details.right_mouse=右クリック：移動
+gui.touhou_little_maid.skin_details.mouse_wheel=マウスホイール: ズーム
 # Touhou Little Maid 1.5.3 translations, CC BY-NC-SA 4.0. See NOTICE.md.
 entity.touhou_little_maid.maid.name=メイド
 entity.maid.name=メイド

@@ -78,6 +78,7 @@ public final class BackpackExtensionSmoke {
             switch (System.getProperty("tlm.backpack.mode", "extension")) {
                 case "ui" -> MaidUiEntrySmoke.install();
                 case "ui-input" -> MaidUiInputSmoke.install();
+                case "ui-gomoku" -> MaidGomokuSyncSmoke.install();
                 case "ui-switcher" -> MaidUiSwitcherSmoke.install();
                 case "ui-filter" -> MaidUiFilterSmoke.install();
                 default -> BackpackExtensionClientSmoke.install();

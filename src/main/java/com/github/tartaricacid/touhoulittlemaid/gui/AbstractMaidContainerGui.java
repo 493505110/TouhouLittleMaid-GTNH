@@ -478,7 +478,7 @@ public abstract class AbstractMaidContainerGui extends GuiContainer {
         list.add(maidInfoLine("model_name", MaidModelPacks.getDisplayName(this.maid.getSkinId())));
         list.add(maidInfoLine("experience", this.maid.getExperience()));
         list.add(maidInfoLine("favorability", this.maid.getFavorability()));
-        int gomokuWins = this.maid.getGomokuWinCount();
+        int gomokuWins = this.status == null ? this.maid.getGomokuWinCount() : this.status.getGomokuWinCount();
         list.add(
             "§a█ §b" + ModBlocks.GOMOKU.getLocalizedName()
                 + ": §r"

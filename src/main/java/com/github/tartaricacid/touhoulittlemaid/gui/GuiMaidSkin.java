@@ -26,6 +26,7 @@ import com.github.tartaricacid.touhoulittlemaid.client.resource.MaidModelEntry;
 import com.github.tartaricacid.touhoulittlemaid.client.resource.MaidModelPack;
 import com.github.tartaricacid.touhoulittlemaid.client.resource.MaidModelPacks;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.gui.widget.ModelBrowserWidgets;
 import com.github.tartaricacid.touhoulittlemaid.gui.widget.TextureButton;
 import com.github.tartaricacid.touhoulittlemaid.model.MaidSoundPacks;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidSkinMessage;
@@ -33,6 +34,7 @@ import com.github.tartaricacid.touhoulittlemaid.network.MaidSoundPackMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidToggleTabMessage;
 import com.github.tartaricacid.touhoulittlemaid.proxy.CommonProxy;
 
+import cpw.mods.fml.client.config.GuiCheckBox;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 
@@ -57,6 +59,7 @@ public final class GuiMaidSkin extends GuiScreen {
     private static final int ROWS = 5;
     private static final int PREVIOUS_PAGE = -1;
     private static final int NEXT_PAGE = -2;
+    private static final int CACHE = 104;
 
     private final EntityMaid preview;
     private final EntityMaid thumbnailPreview;
@@ -76,6 +79,8 @@ public final class GuiMaidSkin extends GuiScreen {
     private int startX;
     private int startY;
     private int ticks;
+    private boolean draggingScroll;
+    private int scrollGrabOffset;
 
     public GuiMaidSkin(EntityMaid maid) {
         this(
@@ -118,6 +123,7 @@ public final class GuiMaidSkin extends GuiScreen {
                 pack -> pack.models()
                     .stream())
             .toList();
+        this.packIndex = MathHelper.clamp_int(this.packIndex, 0, this.packs.size() - 1);
         this.buttonList.clear();
         this.modelButtons.clear();
         this.startX = Math.min(this.width / 2 + 50, this.width - 145);
@@ -165,6 +171,7 @@ public final class GuiMaidSkin extends GuiScreen {
                 0,
                 BG,
                 this::openSearch));
+        this.buttonList.add(ModelBrowserWidgets.cacheCheckBox(CACHE, (this.startX - 128) / 2, this.startY - 101));
         refreshModels();
     }
 
@@ -318,15 +325,41 @@ public final class GuiMaidSkin extends GuiScreen {
     protected void actionPerformed(GuiButton button) {
         if (button.id == PREVIOUS_PAGE || button.id == NEXT_PAGE) {
             openPack(firstPack() + (button.id == PREVIOUS_PAGE ? -PACKS_PER_PAGE : PACKS_PER_PAGE));
+        } else if (button.id == CACHE && button instanceof GuiCheckBox checkbox) {
+            ModelBrowserWidgets.setCacheEnabled(checkbox.isChecked());
         }
     }
 
     @Override
     protected void mouseClicked(int x, int y, int button) {
+        if (button == 0 && maxRow() > 0 && ModelBrowserWidgets.overScrollbar(x, y, this.startX, this.startY)) {
+            int thumbY = ModelBrowserWidgets.thumbY(this.startY, this.row, maxRow());
+            this.scrollGrabOffset = y >= thumbY && y < thumbY + 15 ? y - thumbY : 7;
+            this.draggingScroll = true;
+            dragScrollbar(y);
+            return;
+        }
         if (this.searchMode) {
             this.searchBox.mouseClicked(x, y, button);
         }
         super.mouseClicked(x, y, button);
+    }
+
+    private void dragScrollbar(int y) {
+        this.row = ModelBrowserWidgets.rowAt(y - this.scrollGrabOffset, this.startY, maxRow());
+        rebuildModelButtons();
+    }
+
+    @Override
+    protected void mouseClickMove(int x, int y, int button, long held) {
+        if (this.draggingScroll && button == 0) dragScrollbar(y);
+        else super.mouseClickMove(x, y, button, held);
+    }
+
+    @Override
+    protected void mouseMovedOrUp(int x, int y, int button) {
+        if (button == 0) this.draggingScroll = false;
+        super.mouseMovedOrUp(x, y, button);
     }
 
     @Override
@@ -378,18 +411,30 @@ public final class GuiMaidSkin extends GuiScreen {
         this.mc.getTextureManager()
             .bindTexture(SIDE);
         drawTexturedModalRect(this.startX + 122, this.startY - 80, 0, 0, 24, 180);
+        ModelBrowserWidgets.drawScrollbar(this.mc, this.startX, this.startY, this.row, maxRow());
         super.drawScreen(mouseX, mouseY, partialTicks);
 
-        String title = this.searchMode ? translate("search")
-            : this.packs.get(this.packIndex)
-                .displayName();
-        this.fontRendererObj.drawString(
-            this.fontRendererObj.trimStringToWidth(title, 226),
-            this.startX - 118,
-            this.startY - 71,
-            0xE0E0E0);
         String selected = this.selectedModel.get();
         drawPreview(mouseX, mouseY, selected);
+        if (!this.searchMode) {
+            MaidModelPack pack = this.packs.get(this.packIndex);
+            ModelBrowserWidgets.drawPackInfo(
+                this.mc,
+                this.startX,
+                this.startY,
+                pack.displayName(),
+                pack.authors(),
+                pack.description(),
+                pack.version(),
+                pack.date());
+        }
+        drawCenteredString(
+            this.fontRendererObj,
+            (firstPack() / PACKS_PER_PAGE + 1) + "/"
+                + Math.max(1, (this.packs.size() + PACKS_PER_PAGE - 1) / PACKS_PER_PAGE),
+            this.startX,
+            this.startY - 118,
+            0xFFFFFF);
         MaidThumbnailCache.prepare(this.visibleModels, this.thumbnailPreview);
         for (int index = 0; index < this.visibleModels.size(); index++) {
             MaidModelEntry entry = this.visibleModels.get(index);
@@ -497,15 +542,23 @@ public final class GuiMaidSkin extends GuiScreen {
                 MaidModelEntry entry = this.visibleModels.get(index);
                 var lines = new ArrayList<String>();
                 lines.add(MaidModelPacks.getDisplayName(entry.id()));
-                if (entry.easterEgg()) {
-                    entry.description()
-                        .forEach(hint -> lines.add(MaidModelPacks.translate(hint, hint)));
-                    if (this.mc.gameSettings.advancedItemTooltips) {
-                        lines.add(entry.id());
+                entry.description()
+                    .forEach(hint -> lines.add(MaidModelPacks.translate(hint, hint)));
+                if (!entry.soundPack()
+                    .isEmpty()) {
+                    lines.add(
+                        "\u00a76" + StatCollector.translateToLocalFormatted(
+                            "gui.touhou_little_maid.skin.tooltips.maid_use_sound_pack_id",
+                            entry.soundPack()));
+                }
+                if (!entry.easterEgg()) lines.add("\u00a75" + translate("details"));
+                if (this.mc.gameSettings.advancedItemTooltips) lines.add("\u00a78" + entry.id());
+                for (MaidModelPack pack : this.packs) {
+                    if (pack.models()
+                        .contains(entry)) {
+                        lines.add("\u00a79" + pack.displayName());
+                        break;
                     }
-                } else {
-                    lines.add(entry.id());
-                    lines.add(translate("details"));
                 }
                 drawHoveringText(lines, mouseX, mouseY, this.fontRendererObj);
                 return;

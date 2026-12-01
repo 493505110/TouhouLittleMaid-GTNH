@@ -45,8 +45,9 @@ final class MaidDeathInventory {
             }
         } else {
             for (int slot = 0; slot < MaidInventory.SIZE; slot++) {
+                // Transfer ownership before spawning: a home-meal goal can still hold the same stack references.
                 ItemStack stack = maid.getMaidInventory()
-                    .getStackInSlot(slot);
+                    .getStackInSlotOnClosing(slot);
                 if (stack != null) {
                     maid.entityDropItem(stack, 0.0F);
                 }

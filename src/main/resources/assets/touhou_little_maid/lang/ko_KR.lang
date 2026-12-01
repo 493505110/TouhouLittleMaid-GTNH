@@ -1,3 +1,21 @@
+gui.touhou_little_maid.skin.text.version=버전: %s
+gui.touhou_little_maid.skin.tooltips.maid_use_sound_pack_id=사운드 팩 사용: %s
+gui.touhou_little_maid.skin.enable_cache=아이콘 캐시
+gui.touhou_little_maid.custom_model_details_gui.title=커스텀 모델 상세 화면(GUI)
+gui.touhou_little_maid.skin_details.beg=요청 상태
+gui.touhou_little_maid.skin_details.walk=걷기 상태
+gui.touhou_little_maid.skin_details.sit=앉은 상태
+gui.touhou_little_maid.skin_details.ride=탑승 상태
+gui.touhou_little_maid.skin_details.helmet=투구 보이기
+gui.touhou_little_maid.skin_details.chest_plate=흉갑 보이기
+gui.touhou_little_maid.skin_details.leggings=레깅스 보이기
+gui.touhou_little_maid.skin_details.boots=부츠 보이기
+gui.touhou_little_maid.skin_details.main_hand=오른손 아이템 보이기
+gui.touhou_little_maid.skin_details.off_hand=왼손 아이템 보이기
+gui.touhou_little_maid.skin_details.show_passenger=탑승자 보이기
+gui.touhou_little_maid.skin_details.left_mouse=왼쪽 클릭: 회전
+gui.touhou_little_maid.skin_details.right_mouse=오른쪽 클릭: 이동
+gui.touhou_little_maid.skin_details.mouse_wheel=마우스 휠: 줌
 # Touhou Little Maid 1.5.3 translations, CC BY-NC-SA 4.0. See NOTICE.md.
 entity.touhou_little_maid.maid.name=메이드
 entity.maid.name=메이드

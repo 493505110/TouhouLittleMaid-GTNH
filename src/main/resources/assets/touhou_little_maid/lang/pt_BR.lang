@@ -1,3 +1,21 @@
+gui.touhou_little_maid.skin.text.version=Versão: %s
+gui.touhou_little_maid.skin.tooltips.maid_use_sound_pack_id=Use Sound Pack: %s
+gui.touhou_little_maid.skin.enable_cache=Icon Cache
+gui.touhou_little_maid.custom_model_details_gui.title=Detalhe da Interface de Modelos Personalizados
+gui.touhou_little_maid.skin_details.beg=Status da Mochila
+gui.touhou_little_maid.skin_details.walk=Estado Andando
+gui.touhou_little_maid.skin_details.sit=Estado Sentada
+gui.touhou_little_maid.skin_details.ride=Estado Montada
+gui.touhou_little_maid.skin_details.helmet=Mostrar Capacete
+gui.touhou_little_maid.skin_details.chest_plate=Mostrar Peitoral
+gui.touhou_little_maid.skin_details.leggings=Mostrar Calças
+gui.touhou_little_maid.skin_details.boots=Mostrar Botas
+gui.touhou_little_maid.skin_details.main_hand=Mostrar Item da Mão Principal
+gui.touhou_little_maid.skin_details.off_hand=Mostrar Item da Mão Secundária
+gui.touhou_little_maid.skin_details.show_passenger=Mostrar Passageiro
+gui.touhou_little_maid.skin_details.left_mouse=Mouse Esquerdo: Rotacionar
+gui.touhou_little_maid.skin_details.right_mouse=Mouse Direito: Mover
+gui.touhou_little_maid.skin_details.mouse_wheel=Roda do Mouse: Zoom
 # Touhou Little Maid 1.5.3 translations, CC BY-NC-SA 4.0. See NOTICE.md.
 entity.touhou_little_maid.maid.name=Faxineira
 entity.maid.name=Faxineira

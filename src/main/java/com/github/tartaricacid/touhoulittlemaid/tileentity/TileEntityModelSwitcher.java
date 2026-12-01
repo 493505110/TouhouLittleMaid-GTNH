@@ -20,9 +20,11 @@ public class TileEntityModelSwitcher extends TileEntity {
     public static final String LIST_INDEX = "list_index";
     private static final String POWERED_TAG = "powered";
     private static final String EDIT_SESSION_TAG = "edit_session";
+    private static final String EDIT_REVISION_TAG = "edit_revision";
 
     private final UUID editSessionId = UUID.randomUUID();
     private UUID remoteEditSessionId;
+    private long editRevision;
     private String uuid;
     private int index;
     private boolean powered;
@@ -38,6 +40,11 @@ public class TileEntityModelSwitcher extends TileEntity {
         return worldObj != null && worldObj.isRemote ? remoteEditSessionId : editSessionId;
     }
 
+    /** Runtime-only optimistic version; block replacement is independently guarded by the session UUID. */
+    public long getEditRevision() {
+        return editRevision;
+    }
+
     public boolean replacePresets(java.util.List<Preset> replacement, int selectedIndex) {
         if (replacement == null || replacement.size() > MAX_PRESETS
             || selectedIndex < 0
@@ -50,6 +57,7 @@ public class TileEntityModelSwitcher extends TileEntity {
         presets.clear();
         presets.addAll(copy);
         index = selectedIndex;
+        editRevision++;
         refresh();
         return true;
     }
@@ -94,6 +102,7 @@ public class TileEntityModelSwitcher extends TileEntity {
         } else {
             presets.set(slot, preset);
         }
+        editRevision++;
         setIndex(slot);
     }
 
@@ -112,6 +121,7 @@ public class TileEntityModelSwitcher extends TileEntity {
     public void removePreset() {
         if (index >= 0 && index < presets.size()) {
             presets.remove(index);
+            editRevision++;
             setIndex(Math.max(0, Math.min(index, presets.size() - 1)));
         }
     }
@@ -129,6 +139,7 @@ public class TileEntityModelSwitcher extends TileEntity {
         }
         if (next) {
             index = (index + 1) % presets.size();
+            editRevision++;
         }
         Preset preset = presets.get(Math.floorMod(index, presets.size()));
         maid.setSkinId(preset.model());
@@ -158,6 +169,7 @@ public class TileEntityModelSwitcher extends TileEntity {
     }
 
     public void readSettings(NBTTagCompound compound) {
+        editRevision++;
         uuid = compound.getString(ENTITY_UUID);
         owner = compound.getString("Owner");
         index = compound.getInteger(LIST_INDEX);
@@ -207,6 +219,7 @@ public class TileEntityModelSwitcher extends TileEntity {
     }
 
     public void setIndex(int index) {
+        if (this.index != index) editRevision++;
         this.index = index;
         refresh();
     }
@@ -246,6 +259,7 @@ public class TileEntityModelSwitcher extends TileEntity {
         NBTTagCompound compound = new NBTTagCompound();
         writeToNBT(compound);
         compound.setString(EDIT_SESSION_TAG, editSessionId.toString());
+        compound.setLong(EDIT_REVISION_TAG, editRevision);
         return new S35PacketUpdateTileEntity(this.xCoord, this.yCoord, this.zCoord, 1, compound);
     }
 
@@ -253,6 +267,7 @@ public class TileEntityModelSwitcher extends TileEntity {
     public void onDataPacket(NetworkManager net, S35PacketUpdateTileEntity packet) {
         NBTTagCompound compound = packet.func_148857_g();
         readFromNBT(compound);
+        editRevision = compound.getLong(EDIT_REVISION_TAG);
         try {
             remoteEditSessionId = UUID.fromString(compound.getString(EDIT_SESSION_TAG));
         } catch (IllegalArgumentException ignored) {

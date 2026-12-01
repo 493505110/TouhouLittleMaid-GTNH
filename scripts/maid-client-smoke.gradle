@@ -17,7 +17,15 @@ gradle.beforeProject { p ->
             smoke.compileClasspath += p.sourceSets.main.output + p.sourceSets.main.compileClasspath
             p.tasks.named(smoke.compileJavaTaskName, JavaCompile).configure {
                 dependsOn(p.tasks.named('classes'))
-                options.release.set(17)
+                if ((p.findProperty('clientSmokeNativeJdk') ?: 'false').toString().toBoolean()) {
+                    // Same opt-in as the backpack fixture: restricted hosts may deny ct.sym access.
+                    // This is not a Java 17 API check; release-JAR runtime verification remains separate.
+                    options.release.unset()
+                    sourceCompatibility = '17'
+                    targetCompatibility = '17'
+                } else {
+                    options.release.set(17)
+                }
                 options.compilerArgs.add('-Xlint:-options')
             }
             def smokeDevJar = p.tasks.register('maidClientSmokeDevJar', Jar) {

@@ -26,6 +26,9 @@ import com.github.tartaricacid.touhoulittlemaid.client.resource.MaidModelPacks;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityChair;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
+import com.github.tartaricacid.touhoulittlemaid.gui.widget.ModelDetailsFrame;
+import com.github.tartaricacid.touhoulittlemaid.gui.widget.ModelDetailsToggle;
+import com.github.tartaricacid.touhoulittlemaid.gui.widget.TextureButton;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -43,7 +46,8 @@ public final class GuiMaidModelDetails extends GuiScreen {
     private static final int RIDE = 5;
     private static final int FLOOR = 6;
     private static final int EQUIPMENT = 7;
-    private static final float DEFAULT_PITCH = -12.0F;
+    private static final int CLOSE = 13;
+    private static final float DEFAULT_PITCH = 0.0F;
     private static final String STOOL_MODEL = "touhou_little_maid:low_stool";
     private static final ResourceLocation FLOOR_TEXTURE = new ResourceLocation(
         TouhouLittleMaid.MOD_ID,
@@ -60,13 +64,14 @@ public final class GuiMaidModelDetails extends GuiScreen {
     private final EntityChair stool;
     private boolean walking;
     private boolean showFloor = true;
-    private int scale = 80;
+    private float scale = 80;
     private int panX;
-    private int panY;
+    private int panY = 25;
     private int lastX;
     private int lastY;
     private boolean dragging;
-    private float yaw;
+    private float yaw = 145.0F;
+    private final ModelDetailsFrame frame = new ModelDetailsFrame();
     private float pitch = DEFAULT_PITCH;
 
     public GuiMaidModelDetails(GuiMaidSkin parent, World world, MaidModelEntry entry) {
@@ -86,43 +91,46 @@ public final class GuiMaidModelDetails extends GuiScreen {
     @Override
     public void initGui() {
         this.buttonList.clear();
-        this.buttonList.add(new GuiButton(BACK, 4, 4, 60, 18, tr("back")));
-        this.buttonList.add(new GuiButton(RESET, 68, 4, 60, 18, tr("reset")));
-        this.buttonList.add(toggle(WALK, 0, tr("walk"), this.walking));
-        this.buttonList.add(toggle(SIT, 1, tr("sit"), this.preview.isSitting()));
-        this.buttonList.add(toggle(BEG, 2, tr("beg"), this.preview.isBegging()));
-        this.buttonList.add(toggle(RIDE, 3, tr("ride"), this.preview.ridingEntity == this.stool));
-        this.buttonList.add(toggle(FLOOR, 10, tr("floor"), this.showFloor));
+        this.buttonList
+            .add(new TextureButton(CLOSE, this.width - 15, 0, 15, 15, 0, 24, 15, ModelDetailsFrame.TEXTURE, null));
+        this.buttonList
+            .add(new TextureButton(FLOOR, this.width - 30, 0, 15, 15, 30, 24, 15, ModelDetailsFrame.TEXTURE, null));
+        this.buttonList
+            .add(new TextureButton(BACK, this.width - 45, 0, 15, 15, 15, 24, 15, ModelDetailsFrame.TEXTURE, null));
+        this.buttonList.add(toggle(BEG, 0, "beg", this.preview.isBegging()));
+        this.buttonList.add(toggle(WALK, 1, "walk", this.walking));
+        this.buttonList.add(toggle(SIT, 2, "sit", this.preview.isSitting()));
+        this.buttonList.add(toggle(RIDE, 3, "ride", this.preview.ridingEntity == this.stool));
         for (int i = 0; i < SLOTS.length; i++) {
+            String label = switch (i) {
+                case 1 -> "chest_plate";
+                case 2 -> "leggings";
+                default -> LABELS[i];
+            };
             this.buttonList.add(
                 toggle(
                     EQUIPMENT + i,
                     i + 4,
-                    tr(LABELS[i]),
+                    label,
                     this.preview.getMaidInventory()
                         .getStackInSlot(SLOTS[i]) != null));
         }
     }
 
     private GuiButton toggle(int id, int position, String label, boolean active) {
-        return new GuiButton(
-            id,
-            4 + (position % 2) * 64,
-            54 + (position / 2) * 20,
-            60,
-            18,
-            active ? "\u00a7a" + label : label);
+        return new ModelDetailsToggle(id, 2, 17 + 13 * position, label, active);
     }
 
     @Override
     protected void actionPerformed(GuiButton button) {
         switch (button.id) {
             case BACK -> this.mc.displayGuiScreen(this.parent);
+            case CLOSE -> this.mc.thePlayer.closeScreen();
             case RESET -> {
                 this.scale = 80;
                 this.panX = 0;
-                this.panY = 0;
-                this.yaw = 0;
+                this.panY = 25;
+                this.yaw = 145.0F;
                 this.pitch = DEFAULT_PITCH;
             }
             case WALK -> {
@@ -167,6 +175,7 @@ public final class GuiMaidModelDetails extends GuiScreen {
             }
             default -> {
                 int index = button.id - EQUIPMENT;
+                if (index < 0 || index >= SLOTS.length) return;
                 MaidInventory inventory = this.preview.getMaidInventory();
                 int slot = SLOTS[index];
                 inventory.setInventorySlotContents(
@@ -184,15 +193,23 @@ public final class GuiMaidModelDetails extends GuiScreen {
     }
 
     @Override
+    public void onGuiClosed() {
+        setRiding(false);
+        super.onGuiClosed();
+    }
+
+    @Override
     protected void keyTyped(char c, int key) {
         if (key == Keyboard.KEY_ESCAPE) {
             this.mc.displayGuiScreen(this.parent);
+        } else if (key == Keyboard.KEY_R) {
+            actionPerformed(new GuiButton(RESET, 0, 0, ""));
         }
     }
 
     @Override
     protected void mouseClicked(int x, int y, int button) {
-        this.dragging = x >= SIDEBAR && y >= 18 && y < this.height - 16;
+        this.dragging = (button == 0 || button == 1) && ModelDetailsFrame.inView(this.width, this.height, x, y);
         this.lastX = x;
         this.lastY = y;
         super.mouseClicked(x, y, button);
@@ -204,7 +221,7 @@ public final class GuiMaidModelDetails extends GuiScreen {
             int dx = x - this.lastX;
             int dy = y - this.lastY;
             if (button == 0) {
-                this.yaw = (this.yaw + dx * 2.0F) % 360.0F;
+                this.yaw = (this.yaw + dx) % 360.0F;
                 this.pitch = MathHelper.clamp_float(this.pitch - dy, -90, 90);
             } else if (button == 1) {
                 this.panX = MathHelper.clamp_int(this.panX + dx, -this.width, this.width);
@@ -216,11 +233,19 @@ public final class GuiMaidModelDetails extends GuiScreen {
     }
 
     @Override
+    protected void mouseMovedOrUp(int x, int y, int button) {
+        if (button == 0 || button == 1) this.dragging = false;
+        super.mouseMovedOrUp(x, y, button);
+    }
+
+    @Override
     public void handleMouseInput() {
         super.handleMouseInput();
         int delta = Mouse.getEventDWheel();
-        if (delta != 0 && Mouse.getEventX() * this.width / this.mc.displayWidth >= SIDEBAR) {
-            this.scale = MathHelper.clamp_int(this.scale + (delta > 0 ? 8 : -8), 18, 240);
+        int x = Mouse.getEventX() * this.width / this.mc.displayWidth;
+        int y = this.height - Mouse.getEventY() * this.height / this.mc.displayHeight - 1;
+        if (delta != 0 && ModelDetailsFrame.inView(this.width, this.height, x, y)) {
+            this.scale = MathHelper.clamp_float(this.scale * (delta > 0 ? 1.07F : 0.93F), 18, 360);
         }
     }
 
@@ -234,29 +259,16 @@ public final class GuiMaidModelDetails extends GuiScreen {
 
     @Override
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
-        drawRect(0, 0, this.width, this.height, 0xFF17191D);
+        this.frame.drawBackground(this.mc, this.width, this.height);
         drawModel(partialTicks);
-        drawRect(0, 0, SIDEBAR, this.height, 0xFF21252B);
-        drawRect(SIDEBAR, 0, this.width, 16, 0xFF282C34);
-        drawRect(SIDEBAR, this.height - 16, this.width, this.height, 0xFF282C34);
-        this.fontRendererObj.drawString(tr("model_details"), SIDEBAR + 6, 4, 0xAAAAAA);
-        String caption = this.fontRendererObj.trimStringToWidth(this.entry.id(), this.width - SIDEBAR - 12);
-        this.fontRendererObj.drawString(caption, SIDEBAR + 6, this.height - 12, 0xCACAD4);
-        this.fontRendererObj
-            .drawSplitString(tr("camera_controls"), SIDEBAR + 6, 21, this.width - SIDEBAR - 12, 0xAAAAAA);
-        String name = MaidModelPacks.getDisplayName(this.entry.id());
-        this.fontRendererObj.drawString(this.fontRendererObj.trimStringToWidth(name, 120), 6, 30, 0xFFFFFF);
-        int y = 178;
-        for (String description : this.entry.description()) {
-            String line = MaidModelPacks.translate(description, "");
-            for (String wrapped : this.fontRendererObj.listFormattedStringToWidth(line, 120)) {
-                if (y + this.fontRendererObj.FONT_HEIGHT > this.height - 5) {
-                    break;
-                }
-                this.fontRendererObj.drawString(wrapped, 6, y, 0xB8BAC0);
-                y += this.fontRendererObj.FONT_HEIGHT + 2;
-            }
-        }
+        this.frame.drawOverlay(
+            this.mc,
+            this.width,
+            this.height,
+            MaidModelPacks.getDisplayName(this.entry.id()),
+            this.scale,
+            this.yaw,
+            this.pitch);
         super.drawScreen(mouseX, mouseY, partialTicks);
     }
 
@@ -274,10 +286,10 @@ public final class GuiMaidModelDetails extends GuiScreen {
                 16 * guiScale,
                 (this.width - SIDEBAR) * guiScale,
                 this.mc.displayHeight - 32 * guiScale);
-            GL11.glTranslatef((this.width + SIDEBAR) / 2.0F + this.panX, this.height / 2.0F + 64 + this.panY, 50);
+            GL11.glTranslatef((this.width + SIDEBAR) / 2.0F + this.panX, this.height / 2.0F + 50 + this.panY, 50);
             GL11.glRotatef(this.pitch, 1, 0, 0);
             GL11.glRotatef(this.yaw, 0, 1, 0);
-            float modelScale = MathHelper.clamp_float(this.scale * this.entry.itemScale(), 1, 360);
+            float modelScale = MathHelper.clamp_float(this.scale, 18, 360);
             GL11.glScalef(modelScale, -modelScale, modelScale);
             GL11.glEnable(GL11.GL_DEPTH_TEST);
             GL11.glDepthMask(true);

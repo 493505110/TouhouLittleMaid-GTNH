@@ -26,6 +26,7 @@ public class MaidStatusMessage implements IMessage {
     private int windowId;
     private int maidId;
     private boolean invulnerable;
+    private int gomokuWinCount;
     private final List<Effect> effects = new ArrayList<>();
     private final Map<String, TaskStatus> tasks = new HashMap<>();
 
@@ -35,6 +36,7 @@ public class MaidStatusMessage implements IMessage {
         this.windowId = windowId;
         this.maidId = maid.getEntityId();
         this.invulnerable = maid.isEntityInvulnerable();
+        this.gomokuWinCount = maid.getGomokuWinCount();
         for (PotionEffect effect : maid.getActivePotionEffects()) {
             this.effects.add(new Effect(effect.getPotionID(), effect.getAmplifier(), effect.getDuration()));
         }
@@ -57,6 +59,10 @@ public class MaidStatusMessage implements IMessage {
         return this.invulnerable;
     }
 
+    public int getGomokuWinCount() {
+        return this.gomokuWinCount;
+    }
+
     public List<Effect> getEffects() {
         return this.effects;
     }
@@ -70,6 +76,7 @@ public class MaidStatusMessage implements IMessage {
         this.windowId = buf.readInt();
         this.maidId = buf.readInt();
         this.invulnerable = buf.readBoolean();
+        this.gomokuWinCount = Math.max(0, buf.readInt());
         int effectCount = buf.readUnsignedShort();
         for (int i = 0; i < effectCount; i++) {
             this.effects.add(new Effect(buf.readInt(), buf.readInt(), buf.readInt()));
@@ -87,6 +94,7 @@ public class MaidStatusMessage implements IMessage {
         buf.writeInt(this.windowId);
         buf.writeInt(this.maidId);
         buf.writeBoolean(this.invulnerable);
+        buf.writeInt(this.gomokuWinCount);
         buf.writeShort(this.effects.size());
         for (Effect effect : this.effects) {
             buf.writeInt(effect.id());

@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.UUID;
 
 import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.util.ChatComponentTranslation;
 
 import com.github.tartaricacid.touhoulittlemaid.gui.ModelSwitcherContainer;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityModelSwitcher;
@@ -28,6 +29,7 @@ public class ModelSwitcherMessage implements IMessage {
     private int y;
     private int z;
     private UUID editSessionId;
+    private long editRevision;
     private int selectedIndex;
     private List<TileEntityModelSwitcher.Preset> presets = List.of();
     private boolean validSnapshot = true;
@@ -43,11 +45,17 @@ public class ModelSwitcherMessage implements IMessage {
 
     public ModelSwitcherMessage(int action, TileEntityModelSwitcher tile, UUID editSessionId,
         List<TileEntityModelSwitcher.Preset> presets, int selectedIndex) {
+        this(action, tile, editSessionId, tile.getEditRevision(), presets, selectedIndex);
+    }
+
+    public ModelSwitcherMessage(int action, TileEntityModelSwitcher tile, UUID editSessionId, long editRevision,
+        List<TileEntityModelSwitcher.Preset> presets, int selectedIndex) {
         this.action = action;
         this.x = tile.xCoord;
         this.y = tile.yCoord;
         this.z = tile.zCoord;
         this.editSessionId = editSessionId;
+        this.editRevision = editRevision;
         this.presets = List.copyOf(presets);
         this.selectedIndex = selectedIndex;
     }
@@ -60,6 +68,7 @@ public class ModelSwitcherMessage implements IMessage {
             y = buf.readInt();
             z = buf.readInt();
             editSessionId = new UUID(buf.readLong(), buf.readLong());
+            editRevision = buf.readLong();
             selectedIndex = buf.readInt();
             int count = buf.readInt();
             if (count < 0 || count > TileEntityModelSwitcher.MAX_PRESETS) {
@@ -91,6 +100,7 @@ public class ModelSwitcherMessage implements IMessage {
             buf.writeInt(z);
             buf.writeLong(editSessionId.getMostSignificantBits());
             buf.writeLong(editSessionId.getLeastSignificantBits());
+            buf.writeLong(editRevision);
             buf.writeInt(selectedIndex);
             buf.writeInt(presets.size());
             for (TileEntityModelSwitcher.Preset preset : presets) {
@@ -158,10 +168,15 @@ public class ModelSwitcherMessage implements IMessage {
                 || tile.isInvalid()
                 || !tile.getEditSessionId()
                     .equals(message.editSessionId)
-                || !tile.canEdit(player)
-                || !tile.replacePresets(message.presets, message.selectedIndex)) {
+                || !tile.canEdit(player)) {
                 return;
             }
+            if (message.editRevision != tile.getEditRevision()) {
+                player.addChatMessage(new ChatComponentTranslation("gui.touhou_little_maid.switcher.conflict"));
+                player.playerNetServerHandler.sendPacket(tile.getDescriptionPacket());
+                return;
+            }
+            if (!tile.replacePresets(message.presets, message.selectedIndex)) return;
             if (message.action == APPLY_DRAFT) {
                 tile.applyPreset(false);
             }

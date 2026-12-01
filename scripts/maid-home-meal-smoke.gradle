@@ -11,7 +11,14 @@ gradle.beforeProject { p ->
             smoke.compileClasspath += p.sourceSets.main.output + p.sourceSets.main.compileClasspath
             p.tasks.named(smoke.compileJavaTaskName, JavaCompile).configure {
                 dependsOn(p.tasks.named('classes'))
-                options.release.set(8)
+                if ((p.findProperty('homeMealSmokeNativeJdk') ?: 'false').toString().toBoolean()) {
+                    // Local opt-in for restricted ct.sym access; not Java 8 or Java 17 API/runtime evidence.
+                    options.release.unset()
+                    sourceCompatibility = '17'
+                    targetCompatibility = '17'
+                } else {
+                    options.release.set(8)
+                }
                 options.compilerArgs.add('-Xlint:-options')
             }
             p.tasks.named('runServer', JavaExec).configure {

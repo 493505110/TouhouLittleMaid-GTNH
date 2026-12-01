@@ -1,3 +1,21 @@
+gui.touhou_little_maid.skin.text.version=Версия %s
+gui.touhou_little_maid.skin.tooltips.maid_use_sound_pack_id=Использовать набор звуков: %s
+gui.touhou_little_maid.skin.enable_cache=Кэш иконок
+gui.touhou_little_maid.custom_model_details_gui.title=Интерфейс пользовательских деталей модели
+gui.touhou_little_maid.skin_details.beg=Статус лёжа
+gui.touhou_little_maid.skin_details.walk=Статус ходьбы
+gui.touhou_little_maid.skin_details.sit=Статус сидя
+gui.touhou_little_maid.skin_details.ride=Статус езды
+gui.touhou_little_maid.skin_details.helmet=Показать Шлем
+gui.touhou_little_maid.skin_details.chest_plate=Показать нагрудник
+gui.touhou_little_maid.skin_details.leggings=Показать поножи
+gui.touhou_little_maid.skin_details.boots=Показать Ботинки
+gui.touhou_little_maid.skin_details.main_hand=Показать вещь в основной руке
+gui.touhou_little_maid.skin_details.off_hand=Показать вещь во второй руке
+gui.touhou_little_maid.skin_details.show_passenger=Показать Пассажира
+gui.touhou_little_maid.skin_details.left_mouse=ЛК Мыши: Вращать
+gui.touhou_little_maid.skin_details.right_mouse=ПК Мыши: Перемещение
+gui.touhou_little_maid.skin_details.mouse_wheel=Колесо мыши: Зум
 # Touhou Little Maid 1.5.3 translations, CC BY-NC-SA 4.0. See NOTICE.md.
 entity.touhou_little_maid.maid.name=Горничная
 entity.maid.name=Горничная

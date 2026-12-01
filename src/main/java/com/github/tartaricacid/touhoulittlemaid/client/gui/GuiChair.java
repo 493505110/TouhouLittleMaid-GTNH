@@ -1,5 +1,6 @@
 package com.github.tartaricacid.touhoulittlemaid.client.gui;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
@@ -21,6 +22,7 @@ import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
+import com.github.tartaricacid.touhoulittlemaid.client.gui.entity.cache.MaidThumbnailCache;
 import com.github.tartaricacid.touhoulittlemaid.client.model.chair.ChairModelLoader;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.RenderEntityChair;
 import com.github.tartaricacid.touhoulittlemaid.client.resource.ChairModelPack;
@@ -30,10 +32,19 @@ import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityChair;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.gui.ChairContainer;
 import com.github.tartaricacid.touhoulittlemaid.gui.GuiMaidModelDetails;
+import com.github.tartaricacid.touhoulittlemaid.gui.widget.ModelBrowserWidgets;
+import com.github.tartaricacid.touhoulittlemaid.gui.widget.ModelDetailsFrame;
+import com.github.tartaricacid.touhoulittlemaid.gui.widget.ModelDetailsToggle;
+import com.github.tartaricacid.touhoulittlemaid.gui.widget.TextureButton;
 import com.github.tartaricacid.touhoulittlemaid.network.ChairModelMessage;
 import com.github.tartaricacid.touhoulittlemaid.proxy.CommonProxy;
 
-/** PORT: upstream ChairModelGui and ChairModelDetailsGui, sharing one Forge window. */
+import cpw.mods.fml.client.config.GuiCheckBox;
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
+
+/** MIT. PORT: upstream ChairModelGui / ChairModelDetailsGui — preserve one 1.7.10 container session. */
+@SideOnly(Side.CLIENT)
 public final class GuiChair extends GuiContainer {
 
     private static final ResourceLocation BUILTIN_ICON = new ResourceLocation(
@@ -42,50 +53,46 @@ public final class GuiChair extends GuiContainer {
     private static final ResourceLocation EMPTY_ICON = new ResourceLocation(
         TouhouLittleMaid.MOD_ID,
         "textures/gui/empty_model_pack_icon.png");
-    private static final int SIDEBAR = 112;
-    private static final int TAB_WIDTH = 22;
-    private static final int CELL_WIDTH = 28;
-    private static final int CELL_HEIGHT = 31;
-    private static final int GRID_TOP = 83;
-    private static final int PANEL_COLOR = 0xFF272B32;
-    private static final int PREVIEW_COLOR = 0xFF191D23;
-    private static final int LABEL_COLOR = 0xE4E6EC;
-    private static final int MUTED_COLOR = 0xBABFC9;
-
-    private static final int PACK_PREV = 1;
-    private static final int PACK_NEXT = 2;
-    private static final int PAGE_PREV = 3;
-    private static final int PAGE_NEXT = 4;
-    private static final int OPEN_DETAILS = 5;
-    private static final int RETURN = 6;
-    private static final int PASSENGER = 7;
-    private static final int APPLY = 8;
-    private static final int CLOSE = 9;
-    private static final int FLOOR = 10;
+    private static final int PACKS_PER_PAGE = 7;
+    private static final int COLUMNS = 11;
+    private static final int ROWS = 5;
+    private static final int PACK_PREV = -1;
+    private static final int PACK_NEXT = -2;
+    private static final int CLOSE = 100;
+    private static final int CACHE = 104;
+    private static final int RETURN = 105;
+    private static final int PASSENGER = 106;
+    private static final int APPLY = 107;
+    private static final int FLOOR = 108;
 
     private final EntityChair chair;
     private final EntityChair preview;
     private final EntityChair thumbnail;
     private final EntityMaid rider;
-    private final List<ChairModelPack> packs;
-    private final List<ChairModelLoader.Info> allModels;
+    private final ModelDetailsFrame frame = new ModelDetailsFrame();
+    private final List<TextureButton> modelButtons = new ArrayList<>();
+    private List<ChairModelPack> packs;
+    private List<ChairModelLoader.Info> allModels;
     private List<ChairModelLoader.Info> shown = List.of();
+    private List<ChairModelLoader.Info> visibleModels = List.of();
     private ChairModelLoader.Info detail;
     private GuiTextField search;
     private String query = "";
+    private boolean searchMode;
     private int packIndex;
-    private int firstPack;
-    private int page;
-    private int columns;
-    private int perPage;
+    private int row;
+    private int startX;
+    private int startY;
     private int ticks;
-    private float yaw = 32.0F;
-    private float pitch = -12.0F;
-    private float zoom = 1.0F;
+    private float yaw = 145;
+    private float pitch;
+    private float scale = 80;
     private int panX;
-    private int panY;
-    private boolean showFloor;
+    private int panY = 25;
+    private boolean showFloor = true;
     private boolean dragging;
+    private boolean draggingScroll;
+    private int scrollGrabOffset;
     private int lastMouseX;
     private int lastMouseY;
 
@@ -96,24 +103,22 @@ public final class GuiChair extends GuiContainer {
         this.thumbnail = new EntityChair(chair.worldObj);
         this.rider = new EntityMaid(chair.worldObj);
         this.rider.onGround = true;
-        String riderModel = "authors_and_credits:wine_fox_maid";
-        if (MaidModelPacks.exists(riderModel)) {
-            this.rider.setSkinId(riderModel);
-        }
+        if (MaidModelPacks.exists("authors_and_credits:wine_fox_maid"))
+            this.rider.setSkinId("authors_and_credits:wine_fox_maid");
         this.packs = ChairModelLoader.packs();
         this.allModels = this.packs.stream()
             .flatMap(
                 pack -> pack.models()
                     .stream())
             .toList();
-        for (int i = 0; i < this.packs.size(); i++) {
-            if (this.packs.get(i)
+        for (int index = 0; index < this.packs.size(); index++) {
+            if (this.packs.get(index)
                 .models()
                 .stream()
                 .anyMatch(
                     info -> info.getModelId()
                         .equals(chair.getModelId()))) {
-                this.packIndex = i;
+                this.packIndex = index;
                 break;
             }
         }
@@ -121,15 +126,22 @@ public final class GuiChair extends GuiContainer {
 
     @Override
     public void initGui() {
-        this.xSize = Math.min(this.width - 16, 416);
-        this.ySize = Math.min(this.height - 14, 235);
+        this.xSize = this.width;
+        this.ySize = this.height;
         super.initGui();
-        this.columns = Math.max(1, (this.xSize - SIDEBAR - 16) / CELL_WIDTH);
-        this.perPage = this.columns * Math.max(1, (this.ySize - GRID_TOP - 28) / CELL_HEIGHT);
-        this.firstPack = this.packIndex / tabsPerPage() * tabsPerPage();
-        this.search = new GuiTextField(this.fontRendererObj, gridX(), this.guiTop + 60, this.xSize - SIDEBAR - 18, 16);
+        this.startX = Math.min(this.width / 2 + 50, this.width - 145);
+        this.startY = Math.min(this.height / 2, this.height - 122);
+        this.packs = ChairModelLoader.packs();
+        this.allModels = this.packs.stream()
+            .flatMap(
+                pack -> pack.models()
+                    .stream())
+            .toList();
+        this.packIndex = MathHelper.clamp_int(this.packIndex, 0, this.packs.size() - 1);
+        this.search = new GuiTextField(this.fontRendererObj, this.startX - 96, this.startY + 101, 216, 18);
         this.search.setMaxStringLength(48);
         this.search.setText(this.query);
+        this.search.setFocused(this.searchMode && this.detail == null);
         Keyboard.enableRepeatEvents(true);
         refreshModels();
         rebuildButtons();
@@ -137,117 +149,200 @@ public final class GuiChair extends GuiContainer {
 
     private void rebuildButtons() {
         this.buttonList.clear();
+        this.modelButtons.clear();
         if (this.detail != null) {
-            button(RETURN, 7, 24, SIDEBAR - 14, text("back"), true);
-            button(
-                PASSENGER,
-                7,
-                49,
-                SIDEBAR - 14,
-                text(this.rider.ridingEntity == this.preview ? "hide_passenger" : "show_passenger"),
-                true);
-            button(APPLY, 7, 74, SIDEBAR - 14, text("apply"), true);
-            button(FLOOR, 7, 99, SIDEBAR - 14, text(this.showFloor ? "hide_floor" : "show_floor"), true);
+            this.buttonList
+                .add(new TextureButton(CLOSE, this.width - 15, 0, 15, 15, 0, 24, 15, ModelDetailsFrame.TEXTURE, null));
+            this.buttonList
+                .add(new TextureButton(FLOOR, this.width - 30, 0, 15, 15, 30, 24, 15, ModelDetailsFrame.TEXTURE, null));
+            this.buttonList.add(
+                new TextureButton(RETURN, this.width - 45, 0, 15, 15, 15, 24, 15, ModelDetailsFrame.TEXTURE, null));
+            this.buttonList.add(
+                new ModelDetailsToggle(PASSENGER, 2, 17, "show_passenger", this.rider.ridingEntity == this.preview));
+            this.buttonList.add(new ModelDetailsToggle(APPLY, 2, 43, "gui.touhou_little_maid.chair.apply", false));
             return;
         }
-        button(CLOSE, this.xSize - 27, 3, 20, "×", true);
-        button(PACK_PREV, SIDEBAR + 8, 24, 18, "<", this.firstPack > 0);
-        button(PACK_NEXT, this.xSize - 27, 24, 18, ">", lastPack() < this.packs.size());
-        button(OPEN_DETAILS, 7, this.ySize - 26, SIDEBAR - 14, text("details"), true);
-        button(PAGE_PREV, SIDEBAR + 8, this.ySize - 24, 18, "<", this.page > 0);
-        button(PAGE_NEXT, this.xSize - 27, this.ySize - 24, 18, ">", this.page + 1 < pages());
+        GuiButton previous = new GuiButton(PACK_PREV, this.startX - 119, this.startY - 101, 20, 20, "<");
+        GuiButton next = new GuiButton(PACK_NEXT, this.startX + 99, this.startY - 101, 20, 20, ">");
+        previous.enabled = firstPack() > 0;
+        next.enabled = lastPack() < this.packs.size();
+        this.buttonList.add(previous);
+        this.buttonList.add(next);
+        for (int index = firstPack(); index < lastPack(); index++) {
+            final int selected = index;
+            boolean active = !this.searchMode && index == this.packIndex;
+            this.buttonList.add(
+                new TextureButton(
+                    index,
+                    packX(index),
+                    this.startY + (active ? -108 : -105),
+                    28,
+                    active ? 31 : 25,
+                    116,
+                    active ? 224 : 194,
+                    0,
+                    ModelBrowserWidgets.BACKGROUND,
+                    () -> openPack(selected)));
+        }
+        this.buttonList.add(
+            new TextureButton(
+                CLOSE,
+                this.startX + 122,
+                this.startY - 97,
+                21,
+                17,
+                58,
+                201,
+                18,
+                ModelBrowserWidgets.BACKGROUND,
+                null));
+        this.buttonList.add(
+            new TextureButton(
+                101,
+                this.startX - 121,
+                this.startY + (this.searchMode ? 96 : 100),
+                24,
+                this.searchMode ? 26 : 21,
+                145,
+                this.searchMode ? 194 : 220,
+                0,
+                ModelBrowserWidgets.BACKGROUND,
+                () -> {
+                    this.searchMode = true;
+                    this.row = 0;
+                    initGui();
+                }));
+        this.buttonList.add(ModelBrowserWidgets.cacheCheckBox(CACHE, (this.startX - 128) / 2, this.startY - 101));
+        rebuildModelButtons();
     }
 
-    private void button(int id, int x, int y, int width, String title, boolean enabled) {
-        GuiButton button = new GuiButton(id, this.guiLeft + x, this.guiTop + y, width, 20, title);
-        button.enabled = enabled;
-        this.buttonList.add(button);
-    }
-
-    private int tabsPerPage() {
-        return Math.max(1, (this.xSize - SIDEBAR - 56) / TAB_WIDTH);
+    private int firstPack() {
+        return this.packIndex / PACKS_PER_PAGE * PACKS_PER_PAGE;
     }
 
     private int lastPack() {
-        return Math.min(this.firstPack + tabsPerPage(), this.packs.size());
+        return Math.min(firstPack() + PACKS_PER_PAGE, this.packs.size());
     }
 
-    private int tabX(int index) {
-        return gridX() + 24 + (index - this.firstPack) * TAB_WIDTH;
-    }
-
-    private int gridX() {
-        return this.guiLeft + SIDEBAR + 8;
+    private int packX(int index) {
+        return this.startX - 98 + (index - firstPack()) * 28;
     }
 
     private int modelX(int index) {
-        return gridX() + index % this.columns * CELL_WIDTH;
+        return this.startX - 108 + index % COLUMNS * 20;
     }
 
     private int modelY(int index) {
-        return this.guiTop + GRID_TOP + index / this.columns * CELL_HEIGHT;
+        return this.startY - 61 + index / COLUMNS * 30;
     }
 
-    private int pages() {
-        return Math.max(1, (this.shown.size() + this.perPage - 1) / this.perPage);
-    }
-
-    private List<ChairModelLoader.Info> visibleModels() {
-        int start = this.page * this.perPage;
-        return this.shown.subList(start, Math.min(start + this.perPage, this.shown.size()));
+    private int maxRow() {
+        return Math.max(0, (this.shown.size() + COLUMNS - 1) / COLUMNS - ROWS);
     }
 
     private void refreshModels() {
-        String filter = this.query.trim()
+        String lower = this.query.trim()
             .toLowerCase(Locale.ROOT);
-        this.shown = filter.isEmpty() ? this.packs.get(this.packIndex)
+        this.shown = !this.searchMode ? this.packs.get(this.packIndex)
             .models()
-            : this.allModels.stream()
-                .filter(info -> matches(info, filter))
-                .toList();
-        this.page = Math.min(this.page, pages() - 1);
+            : lower.isEmpty() ? this.allModels
+                : this.allModels.stream()
+                    .filter(info -> matches(info, lower))
+                    .toList();
+        this.row = MathHelper.clamp_int(this.row, 0, maxRow());
+        int start = this.row * COLUMNS;
+        this.visibleModels = this.shown.subList(start, Math.min(start + COLUMNS * ROWS, this.shown.size()));
     }
 
-    private static boolean matches(ChairModelLoader.Info info, String filter) {
+    private static boolean matches(ChairModelLoader.Info info, String lower) {
         return info.getModelId()
             .toLowerCase(Locale.ROOT)
-            .contains(filter)
+            .contains(lower)
             || info.displayName()
                 .toLowerCase(Locale.ROOT)
-                .contains(filter)
+                .contains(lower)
             || info.description()
                 .stream()
-                .map(line -> MaidModelPacks.translate(line, line))
                 .anyMatch(
-                    line -> line.toLowerCase(Locale.ROOT)
-                        .contains(filter));
+                    line -> MaidModelPacks.translate(line, line)
+                        .toLowerCase(Locale.ROOT)
+                        .contains(lower));
+    }
+
+    private void rebuildModelButtons() {
+        this.buttonList.removeAll(this.modelButtons);
+        this.modelButtons.clear();
+        refreshModels();
+        for (int index = 0; index < this.visibleModels.size(); index++) {
+            ChairModelLoader.Info info = this.visibleModels.get(index);
+            this.modelButtons.add(
+                new TextureButton(
+                    200 + index,
+                    modelX(index),
+                    modelY(index),
+                    15,
+                    24,
+                    41,
+                    201,
+                    24,
+                    ModelBrowserWidgets.BACKGROUND,
+                    () -> {
+                        if (isShiftKeyDown()) openDetails(info);
+                        else select(info);
+                    }));
+        }
+        TextureButton up = new TextureButton(
+            102,
+            this.startX + 125,
+            this.startY - 73,
+            14,
+            10,
+            24,
+            15,
+            10,
+            ModelBrowserWidgets.SIDE,
+            () -> scroll(-1));
+        TextureButton down = new TextureButton(
+            103,
+            this.startX + 125,
+            this.startY + 83,
+            14,
+            10,
+            38,
+            15,
+            10,
+            ModelBrowserWidgets.SIDE,
+            () -> scroll(1));
+        up.enabled = this.row > 0;
+        down.enabled = this.row < maxRow();
+        this.modelButtons.add(up);
+        this.modelButtons.add(down);
+        this.buttonList.addAll(this.modelButtons);
+    }
+
+    private void scroll(int amount) {
+        this.row = MathHelper.clamp_int(this.row + amount, 0, maxRow());
+        rebuildModelButtons();
     }
 
     private void openPack(int index) {
-        this.packIndex = index;
-        this.firstPack = index / tabsPerPage() * tabsPerPage();
+        this.packIndex = MathHelper.clamp_int(index, 0, this.packs.size() - 1);
         this.query = "";
-        this.search.setText("");
-        this.search.setFocused(false);
-        this.page = 0;
-        refreshModels();
-        rebuildButtons();
-    }
-
-    private void changePage(int amount) {
-        this.page = MathHelper.clamp_int(this.page + amount, 0, pages() - 1);
-        rebuildButtons();
+        this.searchMode = false;
+        this.row = 0;
+        initGui();
     }
 
     private void openDetails(ChairModelLoader.Info info) {
         this.detail = info;
         this.preview.applyModelData(info.itemData());
         this.search.setFocused(false);
-        this.yaw = 32.0F;
-        this.pitch = -12.0F;
-        this.zoom = 1.0F;
+        this.yaw = 145;
+        this.pitch = 0;
+        this.scale = 80;
         this.panX = 0;
-        this.panY = 0;
+        this.panY = 25;
+        this.showFloor = true;
         rebuildButtons();
     }
 
@@ -270,11 +365,8 @@ public final class GuiChair extends GuiContainer {
     @Override
     protected void actionPerformed(GuiButton button) {
         switch (button.id) {
-            case PACK_PREV -> openPack(this.firstPack - tabsPerPage());
+            case PACK_PREV -> openPack(firstPack() - PACKS_PER_PAGE);
             case PACK_NEXT -> openPack(lastPack());
-            case PAGE_PREV -> changePage(-1);
-            case PAGE_NEXT -> changePage(1);
-            case OPEN_DETAILS -> openDetails(ChairModelLoader.getInfo(this.chair.getModelId()));
             case RETURN -> backToModels();
             case PASSENGER -> {
                 setPassenger(this.rider.ridingEntity == null);
@@ -285,9 +377,9 @@ public final class GuiChair extends GuiContainer {
                 backToModels();
             }
             case CLOSE -> this.mc.thePlayer.closeScreen();
-            case FLOOR -> {
-                this.showFloor = !this.showFloor;
-                rebuildButtons();
+            case FLOOR -> this.showFloor = !this.showFloor;
+            case CACHE -> {
+                if (button instanceof GuiCheckBox checkbox) ModelBrowserWidgets.setCacheEnabled(checkbox.isChecked());
             }
             default -> {}
         }
@@ -296,46 +388,45 @@ public final class GuiChair extends GuiContainer {
     @Override
     protected void mouseClicked(int x, int y, int button) {
         if (this.detail == null) {
-            this.search.mouseClicked(x, y, button);
-            if (button == 0) {
-                for (int i = this.firstPack; i < lastPack(); i++) {
-                    if (inside(x, y, tabX(i), this.guiTop + 24, TAB_WIDTH, 20)) {
-                        openPack(i);
-                        return;
-                    }
-                }
-            }
-            int model = hoveredModel(x, y);
-            if (model >= 0 && (button == 0 || button == 1)) {
-                ChairModelLoader.Info info = visibleModels().get(model);
-                if (button == 1 || isShiftKeyDown()) {
-                    openDetails(info);
-                } else {
-                    select(info);
-                }
+            if (button == 0 && maxRow() > 0 && ModelBrowserWidgets.overScrollbar(x, y, this.startX, this.startY)) {
+                int thumbY = ModelBrowserWidgets.thumbY(this.startY, this.row, maxRow());
+                this.scrollGrabOffset = y >= thumbY && y < thumbY + 15 ? y - thumbY : 7;
+                this.draggingScroll = true;
+                dragScrollbar(y);
                 return;
             }
-        } else if ((button == 0 || button == 1)
-            && inside(x, y, gridX(), this.guiTop + 24, this.xSize - SIDEBAR - 16, this.ySize - 38)) {
-                this.dragging = true;
-                this.lastMouseX = x;
-                this.lastMouseY = y;
-                return;
+            if (this.searchMode) this.search.mouseClicked(x, y, button);
+            if (button == 1) {
+                int index = hoveredModel(x, y);
+                if (index >= 0) {
+                    openDetails(this.visibleModels.get(index));
+                    return;
+                }
             }
-        if (inside(x, y, this.guiLeft, this.guiTop, this.xSize, this.ySize)) {
-            super.mouseClicked(x, y, button);
+        } else if ((button == 0 || button == 1) && ModelDetailsFrame.inView(this.width, this.height, x, y)) {
+            this.dragging = true;
+            this.lastMouseX = x;
+            this.lastMouseY = y;
+            return;
         }
+        super.mouseClicked(x, y, button);
+    }
+
+    private void dragScrollbar(int y) {
+        this.row = ModelBrowserWidgets.rowAt(y - this.scrollGrabOffset, this.startY, maxRow());
+        rebuildModelButtons();
     }
 
     @Override
     protected void mouseClickMove(int x, int y, int button, long held) {
+        if (this.draggingScroll && button == 0) dragScrollbar(y);
         if (this.detail != null && this.dragging) {
             if (button == 0) {
-                this.yaw = (this.yaw + (x - this.lastMouseX) * 2.0F) % 360.0F;
-                this.pitch = MathHelper.clamp_float(this.pitch - y + this.lastMouseY, -90.0F, 90.0F);
+                this.yaw = (this.yaw + x - this.lastMouseX) % 360;
+                this.pitch = MathHelper.clamp_float(this.pitch - y + this.lastMouseY, -90, 90);
             } else if (button == 1) {
-                this.panX = MathHelper.clamp_int(this.panX + x - this.lastMouseX, -this.xSize, this.xSize);
-                this.panY = MathHelper.clamp_int(this.panY + y - this.lastMouseY, -this.ySize, this.ySize);
+                this.panX = MathHelper.clamp_int(this.panX + x - this.lastMouseX, -this.width, this.width);
+                this.panY = MathHelper.clamp_int(this.panY + y - this.lastMouseY, -this.height, this.height);
             }
             this.lastMouseX = x;
             this.lastMouseY = y;
@@ -346,6 +437,7 @@ public final class GuiChair extends GuiContainer {
     protected void mouseMovedOrUp(int x, int y, int button) {
         if (button == 0 || button == 1) {
             this.dragging = false;
+            this.draggingScroll = false;
         }
         super.mouseMovedOrUp(x, y, button);
     }
@@ -356,33 +448,25 @@ public final class GuiChair extends GuiContainer {
         int delta = Mouse.getEventDWheel();
         int x = Mouse.getEventX() * this.width / this.mc.displayWidth;
         int y = this.height - Mouse.getEventY() * this.height / this.mc.displayHeight - 1;
-        if (delta != 0 && inside(
-            x,
-            y,
-            gridX(),
-            this.guiTop + (this.detail == null ? GRID_TOP : 24),
-            this.xSize - SIDEBAR - 16,
-            this.ySize - (this.detail == null ? GRID_TOP + 24 : 38))) {
-            if (this.detail == null) {
-                changePage(delta > 0 ? -1 : 1);
-            } else {
-                this.zoom = MathHelper.clamp_float(this.zoom + (delta > 0 ? 0.12F : -0.12F), 0.28F, 2.5F);
-            }
-        }
+        if (delta == 0) return;
+        if (this.detail == null && x >= this.startX - 128
+            && x < this.startX + 143
+            && y >= this.startY - 80
+            && y < this.startY + 100) scroll(delta > 0 ? -1 : 1);
+        else if (this.detail != null && ModelDetailsFrame.inView(this.width, this.height, x, y))
+            this.scale = MathHelper.clamp_float(this.scale * (delta > 0 ? 1.07F : 0.93F), 18, 360);
     }
 
     @Override
     protected void keyTyped(char character, int key) {
-        if (key == Keyboard.KEY_ESCAPE && this.detail != null) {
-            backToModels();
-        } else if (key != Keyboard.KEY_ESCAPE && this.detail == null && this.search.textboxKeyTyped(character, key)) {
-            this.query = this.search.getText();
-            this.page = 0;
-            refreshModels();
-            rebuildButtons();
-        } else {
-            super.keyTyped(character, key);
-        }
+        if (key == Keyboard.KEY_ESCAPE && this.detail != null) backToModels();
+        else if (key != Keyboard.KEY_ESCAPE && this.detail == null
+            && this.searchMode
+            && this.search.textboxKeyTyped(character, key)) {
+                this.query = this.search.getText();
+                this.row = 0;
+                rebuildModelButtons();
+            } else super.keyTyped(character, key);
     }
 
     @Override
@@ -392,186 +476,160 @@ public final class GuiChair extends GuiContainer {
         this.preview.ticksExisted++;
         this.thumbnail.ticksExisted++;
         this.rider.ticksExisted++;
-        this.search.updateCursorCounter();
+        if (this.search != null) this.search.updateCursorCounter();
     }
 
     @Override
     public void onGuiClosed() {
         Keyboard.enableRepeatEvents(false);
-        if (this.search != null) {
-            this.search.setFocused(false);
-        }
+        if (this.search != null) this.search.setFocused(false);
         setPassenger(false);
         super.onGuiClosed();
     }
 
     @Override
     protected void drawGuiContainerBackgroundLayer(float partialTicks, int mouseX, int mouseY) {
-        int right = this.guiLeft + this.xSize;
-        int bottom = this.guiTop + this.ySize;
-        drawRect(this.guiLeft, this.guiTop, right, bottom, PANEL_COLOR);
-        drawRect(this.guiLeft, this.guiTop, right, this.guiTop + 22, 0xFF353A43);
-        drawRect(this.guiLeft + SIDEBAR, this.guiTop + 22, this.guiLeft + SIDEBAR + 1, bottom, 0xFF444951);
-        this.fontRendererObj.drawString(
-            text(this.detail == null ? "title" : "details"),
-            this.guiLeft + 7,
-            this.guiTop + 7,
-            LABEL_COLOR);
+        // No inventory slots: drawScreen owns both full-screen modes while retaining this server window.
+    }
+
+    @Override
+    public void drawScreen(int mouseX, int mouseY, float partialTicks) {
+        if (this.detail == null) drawBrowser(mouseX, mouseY, partialTicks);
+        else {
+            this.frame.drawBackground(this.mc, this.width, this.height);
+            drawClippedPreview(
+                132,
+                15,
+                this.width - 132,
+                this.height - 31,
+                (this.width + 132) / 2 + this.panX,
+                this.height / 2 + 50 + this.panY,
+                this.scale,
+                this.yaw,
+                this.pitch,
+                this.rider.ridingEntity == this.preview,
+                this.showFloor,
+                partialTicks);
+            this.frame.drawOverlay(
+                this.mc,
+                this.width,
+                this.height,
+                this.detail.displayName(),
+                this.scale,
+                this.yaw,
+                this.pitch);
+        }
+        if (this.detail != null) drawButtons(mouseX, mouseY);
         if (this.detail == null) {
-            drawBrowser(partialTicks);
-        } else {
-            drawDetails(partialTicks);
+            drawPackIcons();
+            drawTooltips(mouseX, mouseY);
         }
     }
 
-    private void drawBrowser(float partialTicks) {
+    private void drawButtons(int mouseX, int mouseY) {
+        for (Object object : this.buttonList)
+            if (object instanceof GuiButton button) button.drawButton(this.mc, mouseX, mouseY);
+    }
+
+    private void drawBrowser(int mouseX, int mouseY, float partialTicks) {
+        drawDefaultBackground();
+        this.mc.getTextureManager()
+            .bindTexture(ModelBrowserWidgets.BACKGROUND);
+        GL11.glColor4f(1, 1, 1, 1);
+        drawTexturedModalRect(this.startX - 128, this.startY - 80, 0, 0, 256, 180);
+        this.mc.getTextureManager()
+            .bindTexture(ModelBrowserWidgets.SIDE);
+        drawTexturedModalRect(this.startX + 122, this.startY - 80, 0, 0, 24, 180);
+        ModelBrowserWidgets.drawScrollbar(this.mc, this.startX, this.startY, this.row, maxRow());
+        drawButtons(mouseX, mouseY);
         ChairModelLoader.Info current = ChairModelLoader.getInfo(this.chair.getModelId());
-        if (!this.preview.getModelId()
-            .equals(current.getModelId())) {
-            this.preview.applyModelData(current.itemData());
-        }
-        drawName(current.displayName(), this.guiTop + 32);
-        drawPreview(
-            this.preview,
+        this.preview.applyModelData(current.itemData());
+        int paneWidth = this.startX - 128;
+        if (paneWidth > 0) drawClippedPreview(
+            0,
+            0,
+            paneWidth,
+            this.height,
+            paneWidth / 2,
+            this.startY + 80,
+            Math.max(1, Math.min(45, paneWidth / 2) * current.getRenderItemScale()),
+            30,
+            -10,
             false,
-            this.guiLeft + 6,
-            this.guiTop + 49,
-            SIDEBAR - 12,
-            this.ySize - 81,
-            44.0F * current.getRenderItemScale(),
-            30.0F,
-            -10.0F,
+            false,
             partialTicks);
-        for (int i = this.firstPack; i < lastPack(); i++) {
-            drawPackTab(i);
-        }
-        String title = this.query.trim()
-            .isEmpty()
-                ? this.packs.get(this.packIndex)
-                    .displayName()
-                : text("search_results");
-        this.fontRendererObj.drawString(
-            this.fontRendererObj.trimStringToWidth(title, this.xSize - SIDEBAR - 16),
-            gridX(),
-            this.guiTop + 48,
-            LABEL_COLOR);
-        this.search.drawTextBox();
-        if (this.search.getText()
-            .isEmpty() && !this.search.isFocused()) {
-            this.fontRendererObj.drawString(text("search"), gridX() + 4, this.guiTop + 64, MUTED_COLOR);
+        if (!this.searchMode) {
+            ChairModelPack pack = this.packs.get(this.packIndex);
+            ModelBrowserWidgets.drawPackInfo(
+                this.mc,
+                this.startX,
+                this.startY,
+                pack.displayName(),
+                pack.authors(),
+                pack.description(),
+                pack.version(),
+                pack.date());
         }
         drawCenteredString(
             this.fontRendererObj,
-            StatCollector.translateToLocalFormatted("gui.touhou_little_maid.chair.page", this.page + 1, pages()),
-            (gridX() + this.guiLeft + this.xSize) / 2,
-            this.guiTop + this.ySize - 18,
-            MUTED_COLOR);
-        List<ChairModelLoader.Info> models = visibleModels();
-        for (int i = 0; i < models.size(); i++) {
-            ChairModelLoader.Info info = models.get(i);
-            int x = modelX(i);
-            int y = modelY(i);
-            boolean selected = info.getModelId()
-                .equals(this.chair.getModelId());
-            drawRect(x, y, x + CELL_WIDTH - 2, y + CELL_HEIGHT - 2, selected ? 0xFFD7B96F : 0xFF454A53);
-            this.thumbnail.setModelId(info.getModelId());
-            drawPreview(
-                this.thumbnail,
-                false,
-                x + 1,
-                y + 1,
-                CELL_WIDTH - 4,
-                CELL_HEIGHT - 4,
-                14.0F * info.getRenderItemScale(),
-                30.0F,
-                -10.0F,
-                partialTicks);
-        }
-        if (models.isEmpty()) {
-            drawCenteredString(
-                this.fontRendererObj,
-                text("no_results"),
-                (gridX() + this.guiLeft + this.xSize) / 2,
-                this.guiTop + GRID_TOP + 9,
-                MUTED_COLOR);
-        }
-    }
-
-    private void drawPackTab(int index) {
-        int x = tabX(index);
-        int y = this.guiTop + 24;
-        drawRect(
-            x,
-            y,
-            x + TAB_WIDTH - 2,
-            y + 20,
-            index == this.packIndex && this.query.trim()
-                .isEmpty() ? 0xFF746143 : 0xFF454A53);
-        GL11.glEnable(GL11.GL_TEXTURE_2D);
-        GL11.glColor4f(1, 1, 1, 1);
-        MaidModelPack.Icon icon = this.packs.get(index)
-            .icon();
-        int frame = 0;
-        int frames = 1;
-        if (icon == null) {
-            this.mc.getTextureManager()
-                .bindTexture(index == 0 ? BUILTIN_ICON : EMPTY_ICON);
-        } else {
-            GL11.glBindTexture(GL11.GL_TEXTURE_2D, icon.textureId());
-            frames = icon.frames();
-            frame = Math.floorMod(this.ticks / icon.delay(), frames);
-        }
-        func_146110_a(x + 2, y + 2, 0, frame * 16, 16, 16, 16, frames * 16);
-    }
-
-    private void drawDetails(float partialTicks) {
-        drawName(this.detail.displayName(), this.guiTop + 126);
-        int y = this.guiTop + 141;
-        for (String description : this.detail.description()) {
-            for (String line : this.fontRendererObj
-                .listFormattedStringToWidth(MaidModelPacks.translate(description, ""), SIDEBAR - 14)) {
-                if (y + this.fontRendererObj.FONT_HEIGHT > this.guiTop + this.ySize - 5) {
-                    break;
-                }
-                this.fontRendererObj.drawString(line, this.guiLeft + 7, y, MUTED_COLOR);
-                y += this.fontRendererObj.FONT_HEIGHT + 2;
+            (firstPack() / PACKS_PER_PAGE + 1) + "/"
+                + Math.max(1, (this.packs.size() + PACKS_PER_PAGE - 1) / PACKS_PER_PAGE),
+            this.startX,
+            this.startY - 118,
+            0xFFFFFF);
+        MaidThumbnailCache.prepareChairs(this.visibleModels, this.thumbnail);
+        for (int index = 0; index < this.visibleModels.size(); index++) {
+            ChairModelLoader.Info info = this.visibleModels.get(index);
+            int x = modelX(index), y = modelY(index);
+            if (info.getModelId()
+                .equals(current.getModelId())) {
+                drawHorizontalLine(x, x + 14, y, 0xFFDEBC62);
+                drawHorizontalLine(x, x + 14, y + 23, 0xFFDEBC62);
+                drawVerticalLine(x, y, y + 23, 0xFFDEBC62);
+                drawVerticalLine(x + 14, y, y + 23, 0xFFDEBC62);
+            }
+            if (!MaidThumbnailCache.drawChair(info.getModelId(), x - 5, y)) {
+                this.thumbnail.applyModelData(info.itemData());
+                drawPreview(
+                    this.thumbnail,
+                    x + 7,
+                    y + 24,
+                    MathHelper.clamp_float(12 * info.getRenderItemScale(), 1, 24),
+                    30,
+                    -10,
+                    false,
+                    false,
+                    partialTicks);
             }
         }
-        drawPreview(
-            this.preview,
-            this.rider.ridingEntity == this.preview,
-            gridX(),
-            this.guiTop + 24,
-            this.xSize - SIDEBAR - 16,
-            this.ySize - 40,
-            68.0F * this.detail.getRenderItemScale() * this.zoom,
-            this.yaw,
-            this.pitch,
-            partialTicks);
-        String controls = StatCollector.translateToLocal("gui.touhou_little_maid.skin.camera_controls");
-        this.fontRendererObj
-            .drawSplitString(controls, gridX() + 5, this.guiTop + 30, this.xSize - SIDEBAR - 26, MUTED_COLOR);
-        this.fontRendererObj.drawString(
-            this.fontRendererObj.trimStringToWidth(this.detail.getModelId(), this.xSize - SIDEBAR - 16),
-            gridX(),
-            this.guiTop + this.ySize - 13,
-            MUTED_COLOR);
+        if (this.searchMode) {
+            this.search.drawTextBox();
+            if (this.shown.isEmpty())
+                drawCenteredString(this.fontRendererObj, text("no_results"), this.startX, this.startY, 0xFFFFFF);
+        }
     }
 
-    private void drawName(String name, int y) {
-        this.fontRendererObj
-            .drawString(this.fontRendererObj.trimStringToWidth(name, SIDEBAR - 14), this.guiLeft + 7, y, LABEL_COLOR);
+    private void drawPackIcons() {
+        GL11.glColor4f(1, 1, 1, 1);
+        for (int index = firstPack(); index < lastPack(); index++) {
+            MaidModelPack.Icon icon = this.packs.get(index)
+                .icon();
+            int frame = 0, frames = 1;
+            if (icon == null) this.mc.getTextureManager()
+                .bindTexture(index == 0 ? BUILTIN_ICON : EMPTY_ICON);
+            else {
+                GL11.glBindTexture(GL11.GL_TEXTURE_2D, icon.textureId());
+                frames = icon.frames();
+                frame = Math.floorMod(this.ticks / icon.delay(), frames);
+            }
+            func_146110_a(packX(index) + 6, this.startY - 98, 0, frame * 16, 16, 16, 16, frames * 16);
+        }
     }
 
-    private void drawPreview(EntityChair entity, boolean showRider, int x, int y, int width, int height, float size,
-        float rotation, float tilt, float partialTicks) {
-        drawRect(x, y, x + width, y + height, PREVIEW_COLOR);
+    private void drawClippedPreview(int x, int y, int width, int height, int centerX, int bottomY, float size,
+        float yaw, float pitch, boolean passenger, boolean floor, float partialTicks) {
         int guiScale = new ScaledResolution(this.mc, this.mc.displayWidth, this.mc.displayHeight).getScaleFactor();
-        float lightX = OpenGlHelper.lastBrightnessX;
-        float lightY = OpenGlHelper.lastBrightnessY;
-        RenderManager manager = RenderManager.instance;
-        GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
-        GL11.glPushMatrix();
+        GL11.glPushAttrib(GL11.GL_SCISSOR_BIT);
         try {
             GL11.glEnable(GL11.GL_SCISSOR_TEST);
             GL11.glScissor(
@@ -579,36 +637,35 @@ public final class GuiChair extends GuiContainer {
                 this.mc.displayHeight - (y + height) * guiScale,
                 width * guiScale,
                 height * guiScale);
+            drawPreview(this.preview, centerX, bottomY, size, yaw, pitch, passenger, floor, partialTicks);
+        } finally {
+            GL11.glPopAttrib();
+        }
+    }
+
+    private void drawPreview(EntityChair entity, int x, int y, float size, float rotation, float tilt,
+        boolean passenger, boolean floor, float partialTicks) {
+        float lightX = OpenGlHelper.lastBrightnessX, lightY = OpenGlHelper.lastBrightnessY;
+        GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
+        GL11.glPushMatrix();
+        try {
+            GL11.glTranslatef(x, y, 50);
+            GL11.glRotatef(tilt, 1, 0, 0);
+            GL11.glRotatef(rotation, 0, 1, 0);
+            GL11.glScalef(size, -size, size);
             GL11.glEnable(GL11.GL_DEPTH_TEST);
             GL11.glDepthMask(true);
-            GL11.glClear(GL11.GL_DEPTH_BUFFER_BIT);
             GL11.glEnable(GL11.GL_TEXTURE_2D);
             GL11.glEnable(GL12.GL_RESCALE_NORMAL);
             GL11.glEnable(GL11.GL_COLOR_MATERIAL);
-            boolean details = this.detail != null;
-            GL11.glTranslatef(
-                x + width / 2.0F + (details ? this.panX : 0),
-                y + height * (details ? 0.74F : 0.83F) + (details ? this.panY : 0),
-                50.0F);
-            GL11.glRotatef(tilt, 1.0F, 0.0F, 0.0F);
-            GL11.glRotatef(rotation, 0.0F, 1.0F, 0.0F);
-            float scale = MathHelper.clamp_float(size, 1.0F, 240.0F);
-            GL11.glScalef(scale, -scale, scale);
             OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, 240, 240);
-            if (details && this.showFloor) {
-                GuiMaidModelDetails.drawPreviewFloor(this.mc);
-            }
+            if (floor) GuiMaidModelDetails.drawPreviewFloor(this.mc);
             RenderHelper.enableStandardItemLighting();
-            Render renderer = manager.getEntityRenderObject(entity);
-            if (renderer instanceof RenderEntityChair chairRenderer) {
-                chairRenderer.renderPreview(entity, partialTicks);
-            } else if (renderer != null) {
-                renderer.doRender(entity, 0, 0, 0, 0, partialTicks);
-            }
-            if (showRider) {
-                manager.getEntityRenderObject(this.rider)
-                    .doRender(this.rider, 0, entity.getMountedHeight() - 0.375F, 0, 0, partialTicks);
-            }
+            Render renderer = RenderManager.instance.getEntityRenderObject(entity);
+            if (renderer instanceof RenderEntityChair chairRenderer) chairRenderer.renderPreview(entity, partialTicks);
+            else if (renderer != null) renderer.doRender(entity, 0, 0, 0, 0, partialTicks);
+            if (passenger) RenderManager.instance.getEntityRenderObject(this.rider)
+                .doRender(this.rider, 0, entity.getMountedHeight() - 0.375F, 0, 0, partialTicks);
         } finally {
             OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, lightX, lightY);
             GL11.glPopMatrix();
@@ -616,46 +673,41 @@ public final class GuiChair extends GuiContainer {
         }
     }
 
-    @Override
-    public void drawScreen(int mouseX, int mouseY, float partialTicks) {
-        super.drawScreen(mouseX, mouseY, partialTicks);
-        if (this.detail != null) {
-            return;
-        }
-        for (int i = this.firstPack; i < lastPack(); i++) {
-            if (inside(mouseX, mouseY, tabX(i), this.guiTop + 24, TAB_WIDTH, 20)) {
+    private void drawTooltips(int x, int y) {
+        if (y >= this.startY - 108 && y < this.startY - 80) {
+            for (int index = firstPack(); index < lastPack(); index++) if (x >= packX(index) && x < packX(index) + 28) {
                 drawHoveringText(
-                    this.packs.get(i)
+                    this.packs.get(index)
                         .tooltip(),
-                    mouseX,
-                    mouseY,
+                    x,
+                    y,
                     this.fontRendererObj);
                 return;
             }
         }
-        int model = hoveredModel(mouseX, mouseY);
-        if (model >= 0) {
-            ChairModelLoader.Info info = visibleModels().get(model);
-            drawHoveringText(
-                List.of(info.displayName(), info.getModelId(), text("open_details")),
-                mouseX,
-                mouseY,
-                this.fontRendererObj);
+        int index = hoveredModel(x, y);
+        if (index >= 0) {
+            ChairModelLoader.Info info = this.visibleModels.get(index);
+            List<String> lines = new ArrayList<>();
+            lines.add(info.displayName());
+            info.description()
+                .forEach(line -> lines.add(MaidModelPacks.translate(line, line)));
+            lines.add("\u00a75" + text("open_details"));
+            if (this.mc.gameSettings.advancedItemTooltips) lines.add("\u00a78" + info.getModelId());
+            for (ChairModelPack pack : this.packs) if (pack.models()
+                .contains(info)) {
+                    lines.add("\u00a79" + pack.displayName());
+                    break;
+                }
+            drawHoveringText(lines, x, y, this.fontRendererObj);
         }
     }
 
     private int hoveredModel(int x, int y) {
-        List<ChairModelLoader.Info> models = visibleModels();
-        for (int i = 0; i < models.size(); i++) {
-            if (inside(x, y, modelX(i), modelY(i), CELL_WIDTH - 2, CELL_HEIGHT - 2)) {
-                return i;
-            }
-        }
+        for (int index = 0; index < this.visibleModels.size(); index++)
+            if (x >= modelX(index) && x < modelX(index) + 15 && y >= modelY(index) && y < modelY(index) + 24)
+                return index;
         return -1;
-    }
-
-    private static boolean inside(int x, int y, int left, int top, int width, int height) {
-        return x >= left && x < left + width && y >= top && y < top + height;
     }
 
     private static String text(String key) {

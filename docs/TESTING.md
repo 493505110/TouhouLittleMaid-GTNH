@@ -2839,8 +2839,178 @@ TileEntityModelSwitcher 的基础 class 均为 major 52。此前六张背包纹�
 第175、178节及更早的在线下载验证保留为历史记录，其中已删除脚本的命令不再适用于当前版本。
 UI-07 下载页布局、进度显示和旧截图夹具问题退出验收范围。
 
+## 180. P4：真实五子棋战绩同步
+
+2026-12-01，JDK 25.0.5.1。`MaidStatusMessage` 在原有容器授权、窗口 / 女仆 ID 校验及 20 tick 刷新路径内
+携带非负战绩；信息页读取已收到的服务器快照。没有增加每实体常驻包或改变存档格式。
+
+```powershell
+.\gradlew.bat -PwithAngelica=false -I scripts/maid-backpack-extension-smoke.gradle -PbackpackMode=ui-gomoku -PbackpackSmokeNativeJdk=true spotlessApply build runClient --offline --no-problems-report
+```
+
+日志 `_work/goal-gomoku-sync.log` 为 `BUILD SUCCESSFUL in 4m 43s`，含生产与专项编译、Spotless、Checkstyle 和打包。
+新夹具 `MaidGomokuSyncSmoke` 通过真实服务端 FML 开窗、原生编码 / 网络 / 客户端处理及开窗中变化，输出：
+`MAID_GOMOKU_SYNC_PASS records=0,9,10 languages=2 reopen=true screenshots=2`。
+客户端实体的本地战绩始终为 0，而实际信息页正确显示服务器的 9 / 10 次，避免再次使用本地修改冒充同步。
+
+运行目录 `_work/backpack-extension-smoke/ui-gomoku-client-1796058903528/` 的 `result.txt` 为 `PASS`。
+已人工查看 `screenshots/01-gomoku-network-en.png` 与 `02-gomoku-network-zh.png`，标签、非零次数和段位可见。
+本次是精简集成服双端，不替代两个独立客户端或完整 GTNH 验收；`backpackSmokeNativeJdk=true` 仍非 Java 17 运行证据。
+既有 OpenAL 设备不可用、皮肤请求受网络权限限制及退出 `Client Shutdown Thread` 提示没有在本切片修复。
+
+## 181. P4 / P6：模型切换器过时提交保护
+
+2026-12-01，JDK 25.0.5.1。整表提交在原有实例 UUID / 主人 / 距离检查之外携带运行时内容版本，
+两个基于同一版本的快照只允许先提交者生效。客户端收到别处的新版本时保留本地草稿、停用保存 / 应用并提供显式重新加载；
+已经发出的过时包仍由服务端拒绝，返回本地化聊天提示及当前 S35 快照。成功提交等待实际快照确认后才能再次提交。
+内容版本不写入方块 / 物品 NBT，重复发布 S35 不增加版本；绑定与权限仍实时检查，不把只改绑定当作预设内容冲突。
+
+```powershell
+.\gradlew.bat -PwithAngelica=false -I scripts/maid-backpack-extension-smoke.gradle -PbackpackMode=ui-switcher -PbackpackSmokeNativeJdk=true spotlessApply build runClient --offline --no-problems-report
+```
+
+日志 `_work/goal-switcher-concurrency.log` 为 `BUILD SUCCESSFUL in 3m 51s`，
+输出 `MAID_UI_SWITCHER_CONCURRENCY_PASS staleRejected=true draftRetained=true reload=true` 和
+`MAID_UI_SWITCHER_COMPLETE_PASS checks=376 packets=7 screenshots=4`。
+原有整表草稿、浏览返回、关闭包先到、保存 / 应用 / 取消、无效列表、权限、距离及同坐标替换检查均保留。
+新增用例既编码两个同版本快照，也通过真实 FML 网络故意发送一个过时应用包，确认没有覆盖更新后的服务端列表。
+已查看 `_work/backpack-extension-smoke/ui-switcher-client-1796059542370/screenshots/04-switcher-concurrent-conflict.png`，
+保留草稿、禁用按钮、Reload 和冲突提示均可见，运行目录 `result.txt` 为 `PASS`。
+
+该证据是精简集成服双端和两个逻辑编辑快照，不冒充两个独立物理客户端；后续 UI-05 外观另行取证。
+既有无输出设备、受限皮肤请求和退出提示仍保留，不将其列为本切片已修复。
+
+## 182. P4 / P5：切换器列表与预览外观
+
+2026-12-01，沿用第181节命令和JDK25，日志 `_work/goal-switcher-visual.log` 为 `BUILD SUCCESSFUL in 3m 50s`。
+实际标记 `MAID_UI_SWITCHER_COMPLETE_PASS checks=452 packets=7 screenshots=6`，并保留并发、草稿及安全检查的全部标记。
+
+主体恢复上游256×166底图、右侧每页六条模型列表、选中态、独立翻页、绑定UUID及左侧模型预览。
+原模型ID输入、捕获/应用、取消和前后项快捷控件继续可用；其附加布局是本端便利入口，不声称整屏与上游逐像素相同。
+新增原生用例由服务端同步七条预设，验证第七条初始打开第二页、上一页六条、点击列表更新预览且不提前发包。
+原生resize、浏览返回、保存/应用、正常关闭、取消、过时草稿保留与重新加载均继续通过。
+
+`textures/gui/model_switcher.png` 逐字节复制锁定上游，SHA-256为
+`F5E34D1FCC9412E2950919C1C88286380EA0C2DB74A183CD7DCC0BB2F71CFDE1`，署名和CC BY-NC-SA4.0已记入`NOTICE.md`。
+运行目录 `_work/backpack-extension-smoke/ui-switcher-client-1796060169461/` 的 `result.txt` 为 `PASS`。
+已查看截图 `04-switcher-concurrent-conflict.png`、`05-switcher-list-page2.png`、`06-switcher-list-page1.png`，
+主体背景、实际模型、两页列表、选中态及冲突入口可见，没有用主菜单旧帧冒充GUI取证。
+本专项仍为精简集成服，不替代完整包、独立双客户端和Java17验收。
+
 JDK 25 执行 `.\gradlew.bat spotlessApply build --offline --no-problems-report`，
 完整构建 `BUILD SUCCESSFUL in 7m 19s`，配置缓存正常保存；日志为 `_work/remove-online-download-build.log`。
 发布 JAR 及编译输出均不含下载器和下载页类；发布 JAR 保留本地模型 / 坐垫加载器和许可文件，
 中文手册已使用「本地模型包」，无下载页专用翻译。`git diff --check` 通过。
 本轮为功能移除、静态复核和打包验证，未重新运行客户端或完整 GTNH 整包验收。
+
+## 183. P4：狐卷轴维度列表与原生追踪
+
+2026-12-01，JDK 25.0.5.1。狐卷轴按数字维度分组，维度侧栏每页八项，目标每页五卡片，
+显示名称、坐标、同维度距离 / 跨维度提示；独立追踪不会关闭列表。服务端保留实时主人、手持卷轴、
+红白类型与 UUID 检查，并拒绝目标维度过时的追踪请求。不加载未注册维度来生成列表。
+
+```powershell
+.\gradlew.bat -I scripts/maid-fox-scroll-smoke.gradle -PfoxSmokeNativeJdk=true spotlessApply build runServer --offline --no-problems-report
+.\gradlew.bat -PwithAngelica=false -I scripts/maid-fox-scroll-smoke.gradle -PfoxSmokeNativeJdk=true runClient --offline --no-problems-report
+.\gradlew.bat -PwithAngelica=false -I scripts/maid-fox-scroll-smoke.gradle -PfoxSmokeNativeJdk=true spotlessApply build runClient --offline --no-problems-report
+```
+
+专用服日志 `_work/continue-fox-server.log` 为 `BUILD SUCCESSFUL in 4m 29s`，
+`MAID_UI_FOX_SERVER_PASS checks=87 dimensions=12 maxCards=5 codecs=2`；
+目录 `_work/fox-scroll-smoke/server-1796104341945/result.txt` 为 `PASS`。
+首次客户端 `_work/continue-fox-client.log` 为 `BUILD SUCCESSFUL in 3m 1s`，203 项检查和五图通过。
+截图发现原版字体的 Unicode 翻页箭头不清，改用 `^` / `v` 后重新完整构建及运行；
+最终日志 `_work/continue-fox-final.log` 为 `BUILD SUCCESSFUL in 3m 17s`，
+`MAID_UI_FOX_NATIVE_PASS checks=188 screenshots=5 nativeOpen=true nativeTrack=true`。
+检查数包含按 tick 执行的断言，次数可随时序变化，不是固定用例数量。
+最终目录 `_work/fox-scroll-smoke/client-1796104872928/result.txt` 为 `PASS`。
+
+原生 `sendUseItem` 开卷轴和真实 FML 请求覆盖 12 维度、主世界七条 5+2、维度翻页、追踪 NBT 与保持开窗、
+空列表和 320×240 控件边界。专用服覆盖负数 / 极大页、陌生主人、红白隔离、未持卷轴、非法 UUID 及已变维度。
+最终五图 `ui-fox-overworld-page1.png`、`ui-fox-overworld-page2.png`、`ui-fox-dimensions-page2.png`、
+`ui-fox-cross-dimension.png`、`ui-fox-empty.png` 已逐张检查，卡片、翻页、距离及空状态均来自目标页面。
+
+协议新增维度字段，客户端与服务端须同版本；数字维度替代上游 ResourceKey，没有引入现代 API 或新增资产。
+这是精简专用服和集成客户端验证，不替代完整 GTNH、Java 17、第三方维度模组或物理鼠标验收。
+本轮 OpenAL 实际初始化成功并启动声音引擎；仍不能据此声称已完成人工听测。
+
+## 184. 接续验收的运行环境诊断
+
+2026-12-01，恢复上一会话的完整包采样时，确认旧目录
+`_work/maid-full-pack-smoke/comparison-1-50-20261201-014816-151/` 在依赖加载阶段失败：
+`FalsePatternLib Deploader` 因 `java.awt.AWTError: no screen devices` 退出，没有生成有效性能数据。
+隔离实例缺少源实例的 `falsepattern/` 缓存，旧启动参数还显式关闭 AWT headless。
+运行脚本现在复制该依赖缓存；复用目录时只补缺失缓存文件。
+保留原测试包只读来源，不以缺少采样结果推测帧率。
+
+独立的 Mesa 预加载 agent 在初次恢复时另报原生 DLL 依赖缺失。
+`run-maid-full-pack-smoke.ps1` 新增显式 `NativeLibraryDirectory` 参数，仅在启动子进程时前置到 PATH，
+随后恢复调用方 PATH，并将目录记录到 `runtime.json`。实际启动选项和性能结果在后续验收节记录。
+这些调整用于本地隔离环境，不进入模组发布 JAR。
+
+系统输入法预检使用已安装的 Windows computer-use 技能和 `@oai/sky`。
+`list_apps` 连续两次返回 `computer-use request timed out: list_apps`；按技能恢复流程重置 JavaScript 会话、
+重新初始化后再次返回相同错误。未取得任何目标窗口，未发送应用输入，停止该自动化路径。
+因此本次没有系统 IME 组合、候选选择或焦点切换证据，也不据此判定游戏输入法本身存在故障。
+SDL 完整文本提交和代理项边界仍由独立的原生客户端专项验证，不能替代该人工 / 系统操作验收。
+
+## 185. P3 / P6：进行中用餐存档及死亡物品守恒
+
+2026-12-01，JDK 25.0.5.1。先仅加入回归夹具，在旧生产代码上运行，随后应用最小修复并重跑。
+未驯服女仆死亡时，原代码把库存 `ItemStack` 直接交给掉落实体但未清空原槽，
+用餐目标清理仍能操作同一对象。修复为使用已有 `getStackInSlotOnClosing` 移交物品所有权后再掉落，
+不改已驯服女仆的墓碑流程或食用时机。
+
+```powershell
+.\gradlew.bat -I scripts/maid-home-meal-smoke.gradle -PhomeMealSeed=0 spotlessApply build --offline --no-problems-report
+.\gradlew.bat -I scripts/maid-home-meal-smoke.gradle -PhomeMealSeed=0 -PhomeMealSmokeNativeJdk=true spotlessApply build --offline --no-problems-report
+.\gradlew.bat -I scripts/maid-home-meal-smoke.gradle -PhomeMealSeed=0 -PhomeMealSmokeNativeJdk=true runServer --offline --no-problems-report
+# 应用 MaidDeathInventory 的所有权移交修复后：
+.\gradlew.bat -I scripts/maid-home-meal-smoke.gradle -PhomeMealSeed=0 -PhomeMealSmokeNativeJdk=true spotlessApply build runServer --offline --no-problems-report
+```
+
+首条命令的 `_work/continue-meal-build.log` 在 `compileMaidHomeMealRegressionJava` 以
+“致命错误: 无法关闭编译器资源”失败，沿用第176节已记录的本地 `ct.sym` 限制。
+脚本仅新增显式 `homeMealSmokeNativeJdk=true` 选项，解除专项编译的 release 并以 source / target17 编译；
+默认 `--release8`、正式发布字节码与配置缓存设置均未改变。该选项不证明 Java8 / Java17 API 或运行兼容。
+原代码下专项构建 `_work/continue-meal-native-build.log` 为 `BUILD SUCCESSFUL in 31s`。
+
+实际缺陷复现日志 `_work/continue-meal-before-fix.log`：
+`MAID_HOME_MEAL_IN_PROGRESS_NBT_PASS cases=2` 后，
+`exact material count 128xitem.stick@0 death mode=3 kind=0 after goal cleanup` 断言失败，
+未生成 PASS，Gradle 正确以 `BUILD FAILED in 1m 7s` 结束。
+失败目录 `_work/maid-home-meal-smoke/seed-0-1796106019153/` 保留。
+
+修复后 `_work/continue-meal-after-fix.log` 为 `BUILD SUCCESSFUL in 3m 36s`，包含正式编译、
+Spotless / Checkstyle、降级、打包与专用服执行，输出：
+`MAID_HOME_MEAL_IN_PROGRESS_NBT_PASS cases=2`、`MAID_HOME_MEAL_DEATH_IN_PROGRESS_PASS cases=8`、
+`MAID_HOME_MEAL_PASS checks=1725 eatEvents=6`。
+目录 `_work/maid-home-meal-smoke/seed-0-1796106110985/result.txt` 已读取为 `PASS`。
+
+两类食物为原版金苹果及扩展计时食物。存档在真实非零使用进度、双手占用、原物分存两格时写出；
+重新构造生产实体并加载 NBT 后不恢复计时，食物与原物仍在真实库存，不产生完成回调、容器或药效。
+死亡八例为两类食物分别覆盖正常墓碑、事件接管墓碑、拒绝墓碑生成后的实际散落和未驯服散落。
+清理前后及重复死亡 / 清理均重新读取实际掉落实体的物品，核对 NBT 与总量，不使用事件时的副本掩盖引用变化；
+复生胶片不得重复保存已转移库存或未完成食物效果。
+本切片是精简专用服回归，不代替完整 GTNH、外部食物模组或真实玩家操作验收。
+## 186. P4 / P5：模型浏览器、详情页与缓存原生验收
+
+2026-12-01，JDK 25.0.5.1。使用未修改的内置女仆模型包作为真实目录来源，另在隔离运行目录生成八个本地长元数据 / 分页夹具；夹具只复制上游模型和纹理，不进入发布资源。
+
+```powershell
+# Angelica 路径在本机 Mesa llvmpipe 启动阶段因 FFP shader invariant 冲突退出；未进入夹具逻辑。
+.\gradlew.bat -I scripts/maid-model-ui-smoke.gradle -PmodelUiNativeJdk=true runClient --offline --no-problems-report
+# 使用与其它 UI 专项一致的无 Angelica 客户端路径：
+.\gradlew.bat -PwithAngelica=false -I scripts/maid-model-ui-smoke.gradle -PmodelUiNativeJdk=true runClient --offline --no-problems-report
+```
+
+最终日志为成功的 Gradle `runClient`，运行目录
+`_work/model-ui-smoke/run-1796119686781/` 的 `result.txt` 为 `PASS`；输出
+`MAID_MODEL_UI_COMPLETE_PASS checks=3237 screenshots=9 java=25.0.5.1`。
+原生夹具实际打开女仆和座椅浏览器，检查真实模型包数量、长描述换行、八页 / 七页目录、模型详情、Shift 入口、选择包后的服务端模型包、缩放到 GUI scale 2、返回链、缓存开启 / 关闭及共享 FBO/LRU 重载。
+
+已生成 9 张目标页截图，并抽查模型列表、女仆详情和坐垫详情页面：`01-model-list.png`、`02-model-list-long.png`、
+`03-model-list-scale2-long.png`、`04-model-details.png`、`05-chair-list.png`、
+`06-chair-list-scale2-long.png`、`07-chair-details.png`、
+`08-chair-list-cache-after-reload.png`、`09-chair-list-cache-off.png`。
+本次为精简集成客户端 + 内置模型包验收，不替代完整 GTNH 包、独立双客户端或 Java 17 运行；OpenAL 无默认设备时由客户端切换静音，网络皮肤请求仍受本机权限限制。
