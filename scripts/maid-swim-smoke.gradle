@@ -11,7 +11,15 @@ gradle.beforeProject { p ->
             smoke.compileClasspath += p.sourceSets.main.output + p.sourceSets.main.compileClasspath
             p.tasks.named(smoke.compileJavaTaskName, JavaCompile).configure {
                 dependsOn(p.tasks.named('classes'))
-                options.release.set(8)
+                if ((p.findProperty('swimSmokeNativeJdk') ?: 'false').toString().toBoolean()) {
+                    // Restricted Windows hosts may fail to resolve ct.sym while compiling with --release.
+                    // The smoke fixture uses Java 8 APIs and keeps Java 8 bytecode; production settings are unchanged.
+                    options.release.unset()
+                    sourceCompatibility = '1.8'
+                    targetCompatibility = '1.8'
+                } else {
+                    options.release.set(8)
+                }
                 options.compilerArgs.add('-Xlint:-options')
             }
             p.tasks.named('runServer', JavaExec).configure {

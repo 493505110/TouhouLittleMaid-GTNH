@@ -3175,3 +3175,19 @@ $javaExe = (Get-Command java.exe).Source
 ```
 
 客户端日志 `_work/fishing-open-water-smoke/run-native-8.log` 含 `TLM_MAID_OPEN_WATER_GEOMETRY_PASS source=vanilla-water lily=1 sticky=1 reset=1 custom=preserved`、`TLM_MAID_OPEN_WATER_DRY_GRACE_PASS reentry=1 survive=10 expire=11` 和 `TLM_MAID_OPEN_WATER_PASS`。完整构建 `BUILD SUCCESSFUL in 1m 53s`（34 项任务，12 项执行）。专项使用 `withAngelica=false` 的精简客户端，音频回退到静音模式；在线认证 / Forge 版本查询因环境网络限制失败，但不影响集成断言。这不代表完整 GTNH 整包或所有第三方流体的验收。
+
+## 195. P3：水下脱险搜索范围与遍历完整性
+
+2026-12-02，JDK 25.0.5.1。对照上游 `MaidBreathAirTask` / `MaidPathFindingBFS`：`AIR_SEARCH_RANGE=16` 同时作为水平半径和垂直搜索范围，实际域为 `dx²+dz²≤256`、`|dy|≤16`；队列遍历至空气目标或范围内的可达节点耗尽，没有 24 步或 1024 次出队限制。核对目标编译产物的 Forge 1.7.10 API 签名：`World#blockExists`、`checkChunksExist`、`func_147461_a`、`isMaterialInBB`、`getActualHeight` 及 `PathPoint#distanceToSquared` 均存在。本端空气搜索继续用六轴邻接和实体碰撞盒扫描，并只读取已加载区块；上游 `MaidUnderWaterNodeEvaluator` 的邻接规则及找不到空气后的海平面回退仍是独立差异。普通水下目标导航保留自己的三维球形半径与访问上限。
+
+专用服专项先直接运行生产 `MaidSwimPathFinder.findAir()`：一格宽蛇形水道要求路径超过 24 步；横向 12、垂直 12 的空气出口验证上游圆柱边界（平方距离 288）；密闭 11 层水池中的唯一出口为 21 步、位移平方距离 221，且其前方可达搜索层至少包含 4,926 个节点，验证目标能越过原有 1024 次出队截断。随后再运行真实低氧女仆水池脱险，检查绕隔墙、从偏移出口到空气、恢复氧气且不掉血。
+
+```powershell
+# 完整生产构建、专项编译及真实服务端脱险（首个种子）：
+.\gradlew.bat -I scripts/maid-swim-smoke.gradle -PswimSmokeNativeJdk=true -PswimSeed=0 spotlessApply build runServer --offline --no-problems-report
+# 其余位置 / 随机状态种子：
+.\gradlew.bat -I scripts/maid-swim-smoke.gradle -PswimSmokeNativeJdk=true -PswimSeed=1 runServer --offline --no-problems-report
+.\gradlew.bat -I scripts/maid-swim-smoke.gradle -PswimSmokeNativeJdk=true -PswimSeed=2 runServer --offline --no-problems-report
+```
+
+本机 JDK 25 默认的专项 `--release 8` 编译在解析 `ct.sym` 时失败；`swimSmokeNativeJdk=true` 仅将 smoke source set 改为 `source/target=1.8` 并保留 Java 8 字节码，不改变正式源码的编译设置。三次运行目录 `_work/maid-swim-smoke/seed-0-1796165027963/`、`seed-1-1796165173221/`、`seed-2-1796165262181/` 的 `result.txt` 均为 `PASS`；各自 `logs/fml-server-latest.log` 都含上述搜索标记。真实脱险分别为 seed 0：75 tick、最低空气值 6、生命值 20；seed 1：90 tick、最低空气值 -9、生命值 20；seed 2：85 tick、最低空气值 -4、生命值 20。完整 `spotlessApply build runServer`（seed 0）为 `BUILD SUCCESSFUL in 1m 43s`；seed 2 的独立 `runServer` 为 `BUILD SUCCESSFUL in 1m 11s`。此专项验证本端已加载 1.7.10 区块内的路径范围，不代表完整 `MaidUnderWaterNodeEvaluator` 等价、区块未加载行为或完整 GTNH 整包验收。

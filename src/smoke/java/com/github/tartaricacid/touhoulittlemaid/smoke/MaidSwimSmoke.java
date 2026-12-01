@@ -3,16 +3,19 @@ package com.github.tartaricacid.touhoulittlemaid.smoke;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
+import java.util.Deque;
 import java.util.Random;
 
 import net.minecraft.block.material.Material;
 import net.minecraft.init.Blocks;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.util.Vec3;
 import net.minecraft.world.ChunkCoordIntPair;
 import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.ForgeChunkManager;
 import net.minecraftforge.common.MinecraftForge;
 
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.navigation.MaidSwimPathFinder;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 
 import cpw.mods.fml.common.FMLCommonHandler;
@@ -81,6 +84,7 @@ public final class MaidSwimSmoke {
             }
         }
 
+        testAirSearchBounds();
         buildPool();
         Random random = new Random(seed);
         maid = new EntityMaid(world);
@@ -95,6 +99,106 @@ public final class MaidSwimSmoke {
         started = true;
         System.out
             .println("MAID_SWIM_START seed=" + seed + " x=" + maid.posX + " z=" + maid.posZ + " air=" + maid.getAir());
+    }
+
+    private void testAirSearchBounds() {
+        testLongAirRoute();
+        testHorizontalAndVerticalRange();
+        testSearchBeyondVisitCutoff();
+        System.out.println("MAID_SWIM_UPSTREAM_SEARCH_PASS routeSteps>24 range=horizontal16/vertical16 visits>1024");
+    }
+
+    private void testLongAirRoute() {
+        for (int x = 26; x <= 40; x++) {
+            for (int z = 40; z <= 50; z++) {
+                world.setBlock(x, 79, z, Blocks.stone);
+                for (int y = 80; y <= 82; y++) world.setBlock(x, y, z, Blocks.stone);
+            }
+        }
+        for (int x = 28; x <= 38; x++) {
+            for (int y = 80; y <= 81; y++) {
+                world.setBlock(x, y, 42, Blocks.water);
+                world.setBlock(x, y, 44, Blocks.water);
+                world.setBlock(x, y, 46, Blocks.water);
+                world.setBlock(x, y, 48, Blocks.water);
+            }
+        }
+        for (int y = 80; y <= 81; y++) {
+            world.setBlock(38, y, 43, Blocks.water);
+            world.setBlock(28, y, 45, Blocks.water);
+            world.setBlock(38, y, 47, Blocks.water);
+            world.setBlock(27, y, 48, Blocks.air);
+        }
+
+        EntityMaid probe = new EntityMaid(world);
+        probe.setPosition(28.5D, 80.0D, 42.5D);
+        Deque<Vec3> route = new MaidSwimPathFinder(probe).findAir();
+        require(route.size() > 24, "upstream air search must keep a winding route longer than 24 steps");
+        Vec3 end = route.getLast();
+        require(end.xCoord < 28.0D && end.zCoord > 47.0D, "long route ends at the only air exit");
+        for (int x = 26; x <= 40; x++) {
+            for (int z = 40; z <= 50; z++) {
+                for (int y = 79; y <= 82; y++) world.setBlock(x, y, z, Blocks.air);
+            }
+        }
+    }
+
+    private void testHorizontalAndVerticalRange() {
+        for (int x = 31; x <= 45; x++) {
+            for (int z = 52; z <= 54; z++) {
+                world.setBlock(x, 79, z, Blocks.stone);
+                for (int y = 80; y <= 94; y++) world.setBlock(x, y, z, Blocks.stone);
+            }
+        }
+        for (int x = 32; x <= 44; x++) {
+            world.setBlock(x, 80, 53, Blocks.water);
+            world.setBlock(x, 81, 53, Blocks.water);
+        }
+        for (int y = 82; y <= 92; y++) world.setBlock(44, y, 53, Blocks.water);
+        world.setBlock(44, 93, 53, Blocks.air);
+        world.setBlock(44, 94, 53, Blocks.air);
+
+        EntityMaid probe = new EntityMaid(world);
+        probe.setPosition(32.5D, 80.0D, 53.5D);
+        Deque<Vec3> route = new MaidSwimPathFinder(probe).findAir();
+        require(route.size() == 24, "air search accepts horizontal 12 plus vertical 12 inside the upstream cylinder");
+        Vec3 end = route.getLast();
+        require(
+            end.xCoord > 43.0D && end.yCoord == 92.0D && end.zCoord == 53.5D,
+            "cylinder-range route reaches the upper air exit");
+        for (int x = 31; x <= 45; x++) {
+            for (int z = 52; z <= 54; z++) {
+                for (int y = 79; y <= 94; y++) world.setBlock(x, y, z, Blocks.air);
+            }
+        }
+    }
+
+    private void testSearchBeyondVisitCutoff() {
+        for (int x = 17; x <= 47; x++) {
+            for (int z = 17; z <= 47; z++) {
+                world.setBlock(x, 79, z, Blocks.stone);
+                world.setBlock(x, 91, z, Blocks.stone);
+                boolean wall = x == 17 || x == 47 || z == 17 || z == 47;
+                for (int y = 80; y <= 90; y++) world.setBlock(x, y, z, wall ? Blocks.stone : Blocks.water);
+            }
+        }
+        world.setBlock(43, 91, 32, Blocks.air);
+        world.setBlock(43, 92, 32, Blocks.air);
+
+        EntityMaid probe = new EntityMaid(world);
+        probe.setPosition(32.5D, 80.0D, 32.5D);
+        Deque<Vec3> route = new MaidSwimPathFinder(probe).findAir();
+        require(route.size() == 21, "reachability search continues past 1024 visited water cells");
+        Vec3 end = route.getLast();
+        require(
+            end.xCoord == 43.5D && end.yCoord == 90.0D,
+            "uncapped search reaches the only upper air cell at squared distance 221");
+
+        for (int x = 17; x <= 47; x++) {
+            for (int z = 17; z <= 47; z++) {
+                for (int y = 79; y <= 93; y++) world.setBlock(x, y, z, Blocks.air);
+            }
+        }
     }
 
     private void buildPool() {

@@ -27,6 +27,7 @@ public final class MaidSwimPathFinder {
     private static final int MAX_VISITS = 1024;
     private static final int MAX_STEPS = 24;
     private static final int RANGE = 16;
+    private static final int UNLIMITED = -1;
     private static final ForgeDirection[] DIRECTIONS = { ForgeDirection.UP, ForgeDirection.NORTH, ForgeDirection.SOUTH,
         ForgeDirection.WEST, ForgeDirection.EAST, ForgeDirection.DOWN };
 
@@ -52,7 +53,12 @@ public final class MaidSwimPathFinder {
         if (surface != null) {
             return routeTo(surface);
         }
-        Node end = search(new ArrayDeque<>(), node -> eyeMaterial(node) == Material.air);
+        Node end = search(
+            new ArrayDeque<>(),
+            node -> eyeMaterial(node) == Material.air,
+            this::withinAirSearchBounds,
+            UNLIMITED,
+            UNLIMITED);
         return end == null ? new ArrayDeque<>() : routeTo(end);
     }
 
@@ -66,7 +72,12 @@ public final class MaidSwimPathFinder {
                 node -> node.steps + Math.abs(node.cell.xCoord - goal.xCoord)
                     + Math.abs(node.cell.yCoord - goal.yCoord)
                     + Math.abs(node.cell.zCoord - goal.zCoord)));
-        Node end = search(pending, node -> node.cell.equals(goal));
+        Node end = search(
+            pending,
+            node -> node.cell.equals(goal),
+            cell -> this.start.cell.distanceToSquared(cell) <= RANGE * RANGE,
+            MAX_VISITS,
+            MAX_STEPS);
         if (end == null) {
             return null;
         }
@@ -79,11 +90,12 @@ public final class MaidSwimPathFinder {
         return new SwimPath(points, positions);
     }
 
-    private Node search(Queue<Node> pending, Predicate<Node> goal) {
+    private Node search(Queue<Node> pending, Predicate<Node> goal, Predicate<PathPoint> inBounds, int maxVisits,
+        int maxSteps) {
         Map<PathPoint, Node> visited = new HashMap<>();
         pending.add(this.start);
         visited.put(this.start.cell, this.start);
-        for (int visits = 0; visits < MAX_VISITS && !pending.isEmpty(); visits++) {
+        for (int visits = 0; !pending.isEmpty() && (maxVisits == UNLIMITED || visits < maxVisits); visits++) {
             Node node = pending.remove();
             if (visited.get(node.cell) != node) {
                 continue;
@@ -91,7 +103,7 @@ public final class MaidSwimPathFinder {
             if (node.previous != null && goal.test(node)) {
                 return node;
             }
-            if (node.steps >= MAX_STEPS) {
+            if (maxSteps != UNLIMITED && node.steps >= maxSteps) {
                 continue;
             }
             for (ForgeDirection direction : DIRECTIONS) {
@@ -100,8 +112,7 @@ public final class MaidSwimPathFinder {
                     node.cell.yCoord + direction.offsetY,
                     node.cell.zCoord + direction.offsetZ);
                 Node previous = visited.get(cell);
-                if (previous != null && previous.steps <= node.steps + 1
-                    || this.start.cell.distanceToSquared(cell) > RANGE * RANGE) {
+                if (previous != null && previous.steps <= node.steps + 1 || !inBounds.test(cell)) {
                     continue;
                 }
                 Node next = step(node, direction, cell);
@@ -112,6 +123,13 @@ public final class MaidSwimPathFinder {
             }
         }
         return null;
+    }
+
+    private boolean withinAirSearchBounds(PathPoint cell) {
+        int dx = cell.xCoord - this.start.cell.xCoord;
+        int dy = cell.yCoord - this.start.cell.yCoord;
+        int dz = cell.zCoord - this.start.cell.zCoord;
+        return dx * dx + dz * dz <= RANGE * RANGE && Math.abs(dy) <= RANGE;
     }
 
     private Node findStraightSurface() {
