@@ -765,3 +765,5 @@ tooltips.touhou_little_maid.custom_sound.credit=播放一個聲音包的備註�
 tooltips.touhou_little_maid.custom_sound.open_url=打開聲音包的網路連結
 tooltips.touhou_little_maid.custom_sound.play_sound=點擊播放聲音
 message.touhou_little_maid.broom.unable_fly=你需要一個女僕也坐在掃帚上才能使用它
+
+tooltips.touhou_little_maid.item_container.empty=空

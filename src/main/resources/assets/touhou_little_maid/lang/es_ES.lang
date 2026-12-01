@@ -764,3 +764,5 @@ tooltips.touhou_little_maid.custom_sound.credit=Reproducir un sonido de crédito
 tooltips.touhou_little_maid.custom_sound.open_url=Abrir la url del paquete de sonido
 tooltips.touhou_little_maid.custom_sound.play_sound=Haz clic para reproducir el sonido
 message.touhou_little_maid.broom.unable_fly=Necesitas una Maid para sentarte en tu escoba antes de poder usarla
+
+tooltips.touhou_little_maid.item_container.empty=Vacío

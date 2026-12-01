@@ -3052,3 +3052,25 @@ OpenAL 无默认设备时回退静音，退出后仍有 `Client Shutdown Thread`
 日志 `_work/broom-hud-build.log` 为 `BUILD SUCCESSFUL in 15s`，Spotless / Checkstyle 均通过。
 检查发布 JAR 已包含 `BroomTipsOverlay.class` 及独立警告图标，没有打入两个客户端 smoke 类；
 `git diff --check` 通过。
+
+## 188. P4：野餐篮物品图形 tooltip（UI-12）
+
+2026-12-01，JDK 25.0.5.1。对照上游 `client/tooltip/ClientItemContainerTooltip`：按容器槽位顺序列出非空物品、绘制 20px 间距的物品图标和堆叠数量；空容器显示本地化灰色 `Empty`。
+1.7.10 端先核对 Forge `GuiScreen` tooltip 调用、`Gui` / `FontRenderer`、`RenderItem#renderItemAndEffectIntoGUI` 与 `renderItemOverlayIntoGUI`，以及 GTNHLib 0.11.54 的 `RenderTooltipEvent` (`itemStack`、`gui`、坐标、字体和 `alternativeRenderer`)；不使用 1.20 tooltip component、`ItemStack.EMPTY` 或现代 GUI API。
+本端以 `ClientProxy` 注册客户端事件监听器，在原版 tooltip 中保留野餐篮标题、已存格数和说明，并在中间绘制物品预览；空篮的 `tooltips.touhou_little_maid.item_container.empty` 已覆盖全部 18 个现有语言文件。预览只读 NBT，不改篮子堆叠数或内容。
+
+```powershell
+# 专项原生客户端：
+.\gradlew.bat -PwithAngelica=false -I scripts/maid-item-tooltip-smoke.gradle -PitemTooltipNativeJdk=true -PitemTooltipDir=_work/maid-item-tooltip-smoke/frame-acceptance runClient --offline --no-problems-report
+# 格式化并执行完整生产构建：
+.\gradlew.bat spotlessApply build --offline --no-problems-report
+```
+
+最初的客户端夹具按客户端 tick 计数后立即截图，场景切换时可能读到前一帧：稀疏篮断言没有收到 tooltip 事件，截图与前一场景逐字节相同。夹具现按实际 `TooltipScreen.drawScreen` 帧数等待四帧后再截图，并断言当前场景、屏幕坐标和绘制帧一致。
+最终专项日志 `_work/maid-item-tooltip-smoke/frame-acceptance/logs/fml-client-latest.log` 输出 `MAID_ITEM_TOOLTIP_PASS scenarios=5`；各场景均收到 4 次 tooltip 事件。`result.txt` 为 `PASS`，Gradle `runClient` 为 `BUILD SUCCESSFUL`。
+
+五张 PNG 均存在、尺寸符合窗口，且已逐张抽查空篮、稀疏篮、满篮及普通物品画面。满篮在 320×240 窗口内显示九格物品与数量；堆叠带 NBT 的苹果显示 32 个数量覆盖；稀疏槽按顺序显示三个物品；空篮无物品图标并显示空态；普通钻石仍走原版 tooltip。夹具对五种情形检查内容 NBT / 篮子数量不变、tooltip 事件及替代渲染器调用，发布 JAR 不包含 smoke 类。
+
+随后以默认生产依赖配置执行 `spotlessApply build --offline --no-problems-report`，Gradle `BUILD SUCCESSFUL in 27s`（34 项任务中 2 项执行、32 项为最新）。检查发布 JAR 包含 `ClientItemContainerTooltip.class`，不含 `MaidItemTooltipSmoke.class`；`git diff --check` 通过。
+
+这是 `withAngelica=false` 的精简集成客户端验收，不代表完整 GTNH 整包、其他渲染器 / GUI 缩放或所有语言的人工验收；运行目录沿用该设备的 OpenAL 静音回退。

@@ -274,7 +274,7 @@ U `client/gui/entity/maid/AbstractMaidContainerGui.java:136`/`:176`/`:180`/`:484
 | 抱起女仆提示 | actionbar 文案及触发已有对应；旧版无 Narrator。L `client/event/MaidCarryHint.java:21`；U `event/maid/SaddleMaidEvent.java:49`。 |
 | 棋谱预览 | 五子棋/象棋/国际象棋的 Shift 图形预览通过 GTNHLib tooltip 事件实现；将棋排除。L `client/event/BoardStateTooltip.java:27`/`:54`；U `client/tooltip/ClientBoardStateTooltip.java:58`。 |
 | 照片/魂符的女仆图形预览（UI-12，中，P4/P5） | 本端未接上游70px人物模型+名称图形 tooltip，照片主要保留空数据提示、魂符保留文本。L `item/ItemPhoto.java:71`、`item/ItemSmartSlab.java:197`、`item/AbstractStoreMaidItem`；U `item/AbstractStoreMaidItem.java:56`、`client/tooltip/ClientMaidTooltip.java:63`/`:73`。 |
-| 野餐篮内容预览（UI-12） | 上游横向显示已存物品图标，本端仅显示食物格数和说明。L `item/ItemPicnicBasket.java:161`；U `item/ItemPicnicBasket.java:69`、`client/tooltip/ClientItemContainerTooltip.java:52`。 |
+| 野餐篮内容预览（UI-12，P4） | 已实现：真实悬停提示在名称、数量和说明间显示保存物品图标及数量覆盖层；空篮显示本地化空态。使用 GTNHLib tooltip hook 和 1.7.10 `RenderItem`，不写入篮子 NBT。精简原生客户端及屏幕边界验收见 `TESTING.md` 第188节。L `client/tooltip/ClientItemContainerTooltip.java`、`item/ItemPicnicBasket.java:161`；U `item/ItemPicnicBasket.java:69`、`client/tooltip/ClientItemContainerTooltip.java:52`。 |
 
 ## 已有适配边界和排除项
 

@@ -1045,3 +1045,5 @@ gui.touhou_little_maid.fox_scroll.position=坐标：%s
 gui.touhou_little_maid.fox_scroll.distance.same_dimension=距离：%s 米
 gui.touhou_little_maid.fox_scroll.distance.different_dimension=位于其他维度
 message.touhou_little_maid.broom.unable_fly=你需要一个女仆也坐在扫帚上才能使用它
+
+tooltips.touhou_little_maid.item_container.empty=空

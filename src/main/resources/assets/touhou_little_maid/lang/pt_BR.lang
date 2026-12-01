@@ -255,3 +255,5 @@ gui.touhou_little_maid.skin.text.date=Data: %s
 tooltips.touhou_little_maid.custom_sound.credit=Tocar o som dos créditos
 tooltips.touhou_little_maid.custom_sound.play_sound=Clique para tocar o som
 message.touhou_little_maid.broom.unable_fly=You need a maid to sit on your broom before you can use it
+
+tooltips.touhou_little_maid.item_container.empty=Vazio

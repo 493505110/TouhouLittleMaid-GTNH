@@ -89,3 +89,5 @@ patchouli.touhou_little_maid.book.entries.overview.what_is_touhou.name=Touhou Pr
 patchouli.touhou_little_maid.book.entries.overview.world_spawn.name=Weltspawn
 gui.touhou_little_maid.skin.text.date=Datum: %s
 message.touhou_little_maid.broom.unable_fly=You need a maid to sit on your broom before you can use it
+
+tooltips.touhou_little_maid.item_container.empty=Leer

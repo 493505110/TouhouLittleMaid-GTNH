@@ -702,3 +702,5 @@ tooltips.touhou_little_maid.custom_sound.credit=奏一音囊之注
 tooltips.touhou_little_maid.custom_sound.open_url=啟音囊之網絡鏈
 tooltips.touhou_little_maid.custom_sound.play_sound=擊以奏樂
 message.touhou_little_maid.broom.unable_fly=君應有一丫鬟臥其上以之
+
+tooltips.touhou_little_maid.item_container.empty=空

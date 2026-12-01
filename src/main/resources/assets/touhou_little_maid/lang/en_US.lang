@@ -1047,3 +1047,5 @@ gui.touhou_little_maid.fox_scroll.position=Pos: %s
 gui.touhou_little_maid.fox_scroll.distance.same_dimension=Distance: %s m
 gui.touhou_little_maid.fox_scroll.distance.different_dimension=In another dimension
 message.touhou_little_maid.broom.unable_fly=You need a maid to sit on your broom before you can use it
+
+tooltips.touhou_little_maid.item_container.empty=Empty

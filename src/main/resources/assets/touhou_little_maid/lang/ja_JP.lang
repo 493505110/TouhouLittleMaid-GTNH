@@ -632,3 +632,5 @@ tooltips.touhou_little_maid.custom_sound.credit=クレジットサウンドを�
 tooltips.touhou_little_maid.custom_sound.open_url=サウンドパックのURLを開く
 tooltips.touhou_little_maid.custom_sound.play_sound=クリックして音を再生
 message.touhou_little_maid.broom.unable_fly=メイドさんと一緒に乗る必要があります！
+
+tooltips.touhou_little_maid.item_container.empty=空

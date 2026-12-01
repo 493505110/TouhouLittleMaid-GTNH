@@ -40,3 +40,5 @@ patchouli.touhou_little_maid.book.entries.maid.substitute_jizo.name=Substituto d
 patchouli.touhou_little_maid.book.entries.other.extinguisher.name=Extintor
 patchouli.touhou_little_maid.book.entries.other.maid_bed.name=Cama de Maid
 message.touhou_little_maid.broom.unable_fly=You need a maid to sit on your broom before you can use it
+
+tooltips.touhou_little_maid.item_container.empty=Vazio

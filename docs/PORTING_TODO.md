@@ -1202,8 +1202,10 @@
 - [x] P4（UI-11）：玩家独自骑乘扫帚时，在十字准星上方显示上游提示图标和 150px 换行文案；
       使用 1.7.10 Forge `RenderGameOverlayEvent.Post` 与客户端扫帚座位查询，不增加网络状态。
       实际独乘 / 共乘、隐藏 HUD / 恢复的客户端截图、事件帧计数与限制见 `TESTING.md` 第187节。
+- [x] P4（UI-12）：野餐篮 tooltip 按槽位显示已存物品图标和堆叠数，空篮显示本地化提示；
+      采用 GTNHLib tooltip hook 与 Forge 1.7.10 `RenderItem`，客户端五场景验收和完整构建见 `TESTING.md` 第188节。
 - [ ] P4 / P5（UI-10 / UI-12）：主界面侧栏位置/底板及窄屏入口、
-      `MaidContainerGuiEvent.Init/Render/Tooltip` 扩展事件、照片/魂符人物与野餐篮内容图形 tooltip 仍未对齐。
+      `MaidContainerGuiEvent.Init/Render/Tooltip` 扩展事件、照片/魂符人物图形 tooltip 仍未对齐。
 
 ### 既有实现与适配记录
 
