@@ -72,7 +72,7 @@ public final class ClientStoredMaidTooltip extends Gui {
         List<String> name = wrap(event.font, List.of(displayName), maxWidth);
         int portraitWidth = Math.max(50, textWidth(event.font, name));
         int width = Math.max(portraitWidth, Math.max(textWidth(event.font, title), textWidth(event.font, details)));
-        int portraitY = title.size() * 10 + 2;
+        int portraitY = (title.size() + name.size()) * 10 + 2;
         int detailsY = portraitY + 70 + 2;
         int height = detailsY + details.size() * 10;
         int x = event.x + 12;
