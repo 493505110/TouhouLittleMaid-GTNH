@@ -1208,7 +1208,9 @@
       采用模型包缩放和复用的客户端预览实体；原生六场景验收和完整构建见 `TESTING.md` 第189节。
 - [x] P4（UI-10 扩展事件）：恢复 `MaidContainerGuiEvent.Init/Render/Tooltip`，使用 1.7.10 `GuiButton`、
       唯一按钮 ID 和点击回调替代现代 widget；真实打开 `GuiMaid` 验证三阶段顺序、按钮注入 / 点击和完整构建见 `TESTING.md` 第190节。
-- [ ] P4 / P5（UI-10 / UI-12）：主界面侧栏位置/底板及窄屏入口、上游 YSM 存储模型 tooltip 仍未对齐。
+- [x] P4（UI-10）：恢复上游 26×24 主界面侧栏按钮、21×50 底板、双行 tooltip 与窄屏裁切下仍可点击的入口；
+      使用 Forge 1.7.10 `GuiButton` 和 `drawTexturedModalRect`，原生常规 / 窄屏客户端及两个入口点击见 `TESTING.md` 第191节。
+- [ ] P5（UI-12）：上游 YSM 存储模型 tooltip 尚未移植；本端继续使用 GeckoLib 模型包渲染器。
 
 ### 既有实现与适配记录
 

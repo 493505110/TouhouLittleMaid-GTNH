@@ -41,6 +41,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.ai.MaidGomokuAI;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidSchedule;
 import com.github.tartaricacid.touhoulittlemaid.gui.widget.ITooltipButton;
+import com.github.tartaricacid.touhoulittlemaid.gui.widget.MaidSideTabButton;
 import com.github.tartaricacid.touhoulittlemaid.gui.widget.MaidTabButton;
 import com.github.tartaricacid.touhoulittlemaid.gui.widget.ScheduleButton;
 import com.github.tartaricacid.touhoulittlemaid.gui.widget.StateButton;
@@ -442,22 +443,11 @@ public abstract class AbstractMaidContainerGui extends GuiContainer {
 
     // PORT: upstream client/gui/entity/maid/MaidSideTabs.java — open the built-in task entry.
     private void addGuideBookButton() {
-        if (this.guiLeft + this.xSize + 20 > this.width) {
-            return;
-        }
         addWidget(
-            new TextureButton(
-                id(),
-                this.guiLeft + this.xSize + 2,
-                this.guiTop + 4,
-                16,
-                16,
-                193,
-                111,
-                0,
-                SIDE,
-                this::openGuideBook)
-                    .tooltip(List.of(StatCollector.translateToLocal("gui.touhou_little_maid.guide.task_book"))));
+            new MaidSideTabButton(id(), this.guiLeft + 251, this.guiTop + 37, 0, SIDE, this::openGuideBook).tooltip(
+                Arrays.asList(
+                    StatCollector.translateToLocal("gui.touhou_little_maid.button.task_book"),
+                    StatCollector.translateToLocal("gui.touhou_little_maid.button.task_book.desc"))));
     }
 
     private void openGuideBook() {
@@ -469,16 +459,15 @@ public abstract class AbstractMaidContainerGui extends GuiContainer {
 
     // PORT: upstream client/gui/entity/maid/MaidSideTabs.java — open the embedded global config screen.
     private void addGlobalConfigButton() {
-        if (this.guiLeft + this.xSize + 20 > this.width) {
-            return;
-        }
-        addWidget(
-            new TextureButton(id(), this.guiLeft + this.xSize + 2, this.guiTop + 29, 16, 16, 193, 136, 0, SIDE, () -> {
-                var config = MenuIntegration.getConfigBuilder(null)
-                    .build();
-                this.mc.thePlayer.closeScreen();
-                this.mc.displayGuiScreen(config);
-            }).tooltip(List.of(StatCollector.translateToLocal("config.touhou_little_maid.title"))));
+        addWidget(new MaidSideTabButton(id(), this.guiLeft + 251, this.guiTop + 62, 1, SIDE, () -> {
+            var config = MenuIntegration.getConfigBuilder(null)
+                .build();
+            this.mc.thePlayer.closeScreen();
+            this.mc.displayGuiScreen(config);
+        }).tooltip(
+            Arrays.asList(
+                StatCollector.translateToLocal("gui.touhou_little_maid.button.global_config"),
+                StatCollector.translateToLocal("gui.touhou_little_maid.button.global_config.desc"))));
     }
 
     protected final void sendTab(int tab) {
@@ -598,6 +587,14 @@ public abstract class AbstractMaidContainerGui extends GuiContainer {
         drawMaidCharacter(mouseX, mouseY);
         drawBaseInfo();
         drawTaskListBackground();
+        drawSideTabBackground();
+    }
+
+    private void drawSideTabBackground() {
+        this.mc.getTextureManager()
+            .bindTexture(SIDE);
+        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+        drawTexturedModalRect(this.guiLeft + 256, this.guiTop + 37, 235, 107, 21, 50);
     }
 
     @Override

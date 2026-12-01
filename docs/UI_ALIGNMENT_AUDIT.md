@@ -98,7 +98,7 @@ UI-03 / UI-04 / UI-05 / UI-09 的生产实现已补齐，并通过本地原生�
 
 | 上游界面 | 本端对应 | 状态与具体边界 |
 |---|---|---|
-| `entity/maid/AbstractMaidContainerGui` | `gui/AbstractMaidContainerGui` | 基本框架对齐：256×256 底板、人物预览、四状态条、12 项任务分页、家园/拾取/骑乘、日程、顶部三页签；UI-03 提示格式已修复并通过本地原生客户端专项，见第177节，非零战绩同步仍有限制。侧栏和扩展钩子差距见 UI-10；在线下载入口已按范围决定移除。 |
+| `entity/maid/AbstractMaidContainerGui` | `gui/AbstractMaidContainerGui` | 基本框架对齐：256×256 底板、人物预览、四状态条、12 项任务分页、家园/拾取/骑乘、日程、顶部三页签；UI-03 提示格式已修复并通过本地原生客户端专项，见第177节，非零战绩同步仍有限制。UI-10 侧栏位置/底板/窄屏入口与扩展事件已恢复，见第190–191节；在线下载入口已按范围决定移除。 |
 | `backpack/EmptyBackpackContainerScreen` | 普通 `GuiMaid` + `MaidContainer` | 基本对齐：165×128 背包分区、三组锁定区和六个基础储物槽。这里的 backpack 路径属于 `entity/maid/`。 |
 | `backpack/SmallBackpackContainerScreen` | `GuiMaid` + `MaidBackpackContainer` | 入口已接通；扩展行 y=59，余区锁定遮罩恢复。 |
 | `backpack/MiddleBackpackContainerScreen` | 同上 | 入口已接通；扩展行 y=59/82/100，下区锁定遮罩恢复。 |
@@ -256,15 +256,16 @@ U `inventory/container/other/WirelessIOContainer.java:108`。
 
 ### UI-10（中，P4/P5）：主界面侧栏和扩展事件
 
-手册/全局设置从上游(+251,+37)起的26×24侧页签改成(+258,+4)/(+258,+29)的16×16图标，
-不画侧栏底板，窄屏时直接不添加。下载入口曾搬到模型浏览器，现已随2026-12-01范围决定移除。
+手册/全局设置现恢复上游(+251,+37)起的26×24按钮、(+256,+37)起21×50底板、双行 tooltip 和窄屏裁切下仍可点击的入口，
+原生截图/纹理像素与两个入口点击见 `TESTING.md` 第191节。下载入口曾搬到模型浏览器，现已随2026-12-01范围决定移除。
 已恢复 `MaidContainerGuiEvent.Init/Render/Tooltip` 与命名按钮映射；使用 1.7.10 `GuiButton`，初始化事件为附属按钮分配唯一 ID，
 并可登记点击回调。渲染事件提供屏幕坐标、鼠标坐标和 partial ticks；上游 `GuiGraphics` 改为旧版即时绘制环境。
 真实 `GuiMaid` 的初始化、连续帧事件、按钮列表与点击回调经精简客户端验收，见 `TESTING.md` 第190节。
-侧页签位置 / 底板及窄屏入口差异仍存在。
+剩余差异为 UI-12 上游 YSM 存储模型 tooltip，仍使用本端 GeckoLib 模型包预览。
 
-证据：L `gui/AbstractMaidContainerGui.java:410`/`:435`；
-U `client/gui/entity/maid/AbstractMaidContainerGui.java:136`/`:176`/`:180`/`:484`/`:735`/`:744`、
+证据：L `gui/AbstractMaidContainerGui.java:445`/`:461`/`:593`、`gui/widget/MaidSideTabButton.java:19`；
+U `client/gui/entity/maid/MaidSideTabs.java:21`/`:58`/`:63`、`client/gui/widget/button/MaidSideTabButton.java:30`、
+`client/gui/entity/maid/AbstractMaidContainerGui.java:735`/`:743`、
 `api/event/client/MaidContainerGuiEvent.java:13`。
 
 ## HUD 与物品悬停预览

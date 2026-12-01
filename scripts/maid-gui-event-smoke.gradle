@@ -23,7 +23,9 @@ gradle.beforeProject { p ->
                 classpath(smoke.output)
                 systemProperty('tlm.client.mode', 'maid-gui-events')
                 workingDir(runDir)
-                args('--width', '854', '--height', '480')
+                args(
+                    '--width', (p.findProperty('maidGuiEventWidth') ?: '854').toString(),
+                    '--height', (p.findProperty('maidGuiEventHeight') ?: '480').toString())
                 doFirst {
                     runDir.mkdirs()
                     new File(runDir, 'result.txt').delete()

@@ -3107,3 +3107,24 @@ OpenAL 无默认设备时回退静音，退出后仍有 `Client Shutdown Thread`
 精简客户端目录 `_work/maid-gui-event-smoke/event-acceptance/` 的 `result.txt` 为 `PASS`，日志 `MAID_GUI_EVENTS_PASS init=1 render=4 tooltip=4 button=29`。真实创建并打开 `GuiMaid`，验证 `Init → Render → Tooltip` 顺序、三个事件共享的 live map、按钮进入 `buttonList`、ID 唯一及模拟鼠标点击后回调恰好执行一次；同时确认 `Tooltip` 在子类 tooltip hook 之后发布。JDK 25 完整构建和 `git diff --check` 通过。
 
 这是 `withAngelica=false` 的精简集成客户端验收，不代表完整 GTNH 整包或任意第三方扩展的视觉设计；旧版渲染事件不提供 `GuiGraphics` 实例。
+
+## 191. P4：女仆主界面侧栏（UI-10）
+
+2026-12-02，JDK 25.0.5.1。恢复上游 `MaidSideTabs` / `MaidSideTabButton` 布局：26×24按钮从 GUI 左上角 (+251,+37) 起，第二项下移25px；21×50底板从 (+256,+37) 起，贴图 UV 为 (235,107)，图标在按钮内 (+6,+4) 并从 V=`107+index×25+4`（111 / 136）取16×16。入口无屏宽条件，延续上游由屏幕边界裁切的行为。
+
+核对 Forge 1.7.10 `GuiButton` / `GuiContainer.drawTexturedModalRect` 与现有 `TextureButton`：旧版按钮可设为26×24并在 `drawButton` 绘制旧纹理，无需现代屏幕 API 或新资源。侧栏采用独立 `MaidSideTabButton` 绘制 16×16 图标、为禁用状态保留页签背景，并沿用现有 `ITooltipButton` 处理双行标题 / 说明。补齐简体中文和英文翻译；当前 `maid_gui_side.png` 与上游资源一致。
+
+```powershell
+# 常规窗口：
+.\gradlew.bat -PwithAngelica=false -I scripts/maid-gui-event-smoke.gradle -PmaidGuiEventNativeJdk=true -PmaidGuiEventDir=_work/maid-gui-event-smoke/side-tabs-854 -PmaidGuiEventWidth=854 -PmaidGuiEventHeight=480 runClient --offline --no-problems-report
+# 窄窗口保留部分图标：
+.\gradlew.bat -PwithAngelica=false -I scripts/maid-gui-event-smoke.gradle -PmaidGuiEventNativeJdk=true -PmaidGuiEventDir=_work/maid-gui-event-smoke/side-tabs-280 -PmaidGuiEventWidth=280 -PmaidGuiEventHeight=480 runClient --offline --no-problems-report
+# 仅露出按钮命中区的极窄窗口：
+.\gradlew.bat -PwithAngelica=false -I scripts/maid-gui-event-smoke.gradle -PmaidGuiEventNativeJdk=true -PmaidGuiEventDir=_work/maid-gui-event-smoke/side-tabs-256 -PmaidGuiEventWidth=256 -PmaidGuiEventHeight=480 runClient --offline --no-problems-report
+# 格式化并执行完整生产构建：
+.\gradlew.bat spotlessApply build --offline --no-problems-report
+```
+
+三个精简客户端的 `result.txt` 均为 `PASS`，日志分别为 `MAID_GUI_EVENTS_PASS init=2 render=8 tooltip=8 button=29 sideTabs=2`（854×480）、`init=2 render=9 tooltip=9 button=29 sideTabs=2`（280×480）和 `init=2 render=8 tooltip=8 button=29 sideTabs=2`（256×480）。专项验证按钮坐标、尺寸、始终可见、两行本地化提示、ID 唯一；对 854×480 和 280×480 截图，将底板及两个图标不透明纹理像素逐一与图集对照。256×480 时两图标完全在屏外，但两个按钮的窄屏可见命中边缘仍分别打开内置手册和 `ClothConfigScreen`。截图位于 `_work/maid-gui-event-smoke/side-tabs-{854,280,256}/screenshots/maid-gui-events.png`。
+
+本专项运行时 Forge / Mojang 的在线版本查询及 NEI 缺省配置输出了网络 / 缺省文件日志，但客户端正常启动，三个断言集均通过；不代表完整 GTNH 整包或其它 GUI 缩放下的人工验收。
