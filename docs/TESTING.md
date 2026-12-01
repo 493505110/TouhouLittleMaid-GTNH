@@ -3074,3 +3074,19 @@ OpenAL 无默认设备时回退静音，退出后仍有 `Client Shutdown Thread`
 随后以默认生产依赖配置执行 `spotlessApply build --offline --no-problems-report`，Gradle `BUILD SUCCESSFUL in 27s`（34 项任务中 2 项执行、32 项为最新）。检查发布 JAR 包含 `ClientItemContainerTooltip.class`，不含 `MaidItemTooltipSmoke.class`；`git diff --check` 通过。
 
 这是 `withAngelica=false` 的精简集成客户端验收，不代表完整 GTNH 整包、其他渲染器 / GUI 缩放或所有语言的人工验收；运行目录沿用该设备的 OpenAL 静音回退。
+
+## 189. P4：已存女仆物品图形 tooltip（UI-12）
+
+2026-12-01，JDK 25.0.5.1。对照上游 `AbstractStoreMaidItem#getTooltipImage` 和 `ClientMaidTooltip`：只在 `MaidInfo` 含有效模型 ID 时追加 70px 组件，优先显示自定义名，否则显示模型翻译，并按模型的 `render_item_scale` 绘制旋转预览。照片、已填充魂符以及继承 `AbstractStoreMaidItem` 的其他存储物品共用此行为；空魂符、无模型数据和未知模型维持原 tooltip。
+核对 Forge 1.7.10 `GuiInventory.func_147046_a`、`RenderManager#renderEntityWithPosYaw`、`RenderHelper` 与 GTNHLib 0.11.54 `RenderTooltipEvent`。在替代 tooltip 回调里复用客户端预览 `EntityMaid`，用本地模型包及 GL11 状态栈绘制；不还原物品 NBT 到世界实体、不修改数据或堆叠数。上游 YSM 存储模型路径暂未移植；本地内置与 `tlm_custom_pack` 模型均使用现有模型渲染器。
+
+```powershell
+# 原生照片 / 魂符客户端：
+.\gradlew.bat -PwithAngelica=false -I scripts/maid-stored-maid-tooltip-smoke.gradle -PstoredMaidTooltipNativeJdk=true -PstoredMaidTooltipDir=_work/maid-stored-maid-tooltip-smoke/entity-acceptance runClient --offline --no-problems-report
+# 格式化并执行完整生产构建：
+.\gradlew.bat spotlessApply build --offline --no-problems-report
+```
+
+最终专项目录 `_work/maid-stored-maid-tooltip-smoke/entity-acceptance/` 的 `result.txt` 为 `PASS`，日志输出 `MAID_STORED_MAID_TOOLTIP_PASS scenarios=6`。六个场景覆盖有自定义名的照片、已填充魂符、空照片、空魂符、无效模型 ID 照片和普通钻石；各截图检查事件 / 替代渲染器状态、模型图像像素、NBT 与物品数量守恒。已抽查照片、魂符两张模型图及空照片截图；标准/自定义模型预览可见，空照片仍显示原红色无数据提示。原生客户端运行任务成功；编译和完整构建结果在此节更新。
+
+这是 `withAngelica=false` 的精简集成客户端验收，不代表完整 GTNH 整包、外部 YSM、其他 GUI 缩放或所有模型包 / 语言的人工验收；沿用该设备的 OpenAL 静音回退。

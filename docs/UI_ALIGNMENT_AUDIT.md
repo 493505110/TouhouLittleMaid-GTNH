@@ -273,7 +273,7 @@ U `client/gui/entity/maid/AbstractMaidContainerGui.java:136`/`:176`/`:180`/`:484
 | 扫帚无法飞行提示（UI-11，P4） | 已实现：玩家单骑且没有女仆乘客时，在十字准星上方绘制独立警告图标及 150px 居中文案；GUI 隐藏时不显示。1.7.10 通过 `RenderGameOverlayEvent.Post` 实现；Native rider-only / 共乘画面见 `TESTING.md` 第187节。U `client/overlay/BroomTipsOverlay.java:34`；L `client/overlay/BroomTipsOverlay.java`。 |
 | 抱起女仆提示 | actionbar 文案及触发已有对应；旧版无 Narrator。L `client/event/MaidCarryHint.java:21`；U `event/maid/SaddleMaidEvent.java:49`。 |
 | 棋谱预览 | 五子棋/象棋/国际象棋的 Shift 图形预览通过 GTNHLib tooltip 事件实现；将棋排除。L `client/event/BoardStateTooltip.java:27`/`:54`；U `client/tooltip/ClientBoardStateTooltip.java:58`。 |
-| 照片/魂符的女仆图形预览（UI-12，中，P4/P5） | 本端未接上游70px人物模型+名称图形 tooltip，照片主要保留空数据提示、魂符保留文本。L `item/ItemPhoto.java:71`、`item/ItemSmartSlab.java:197`、`item/AbstractStoreMaidItem`；U `item/AbstractStoreMaidItem.java:56`、`client/tooltip/ClientMaidTooltip.java:63`/`:73`。 |
+| 照片/魂符的女仆图形预览（UI-12，中，P4/P5） | 已实现标准及自定义模型包：模型名 / 自定义名和旋转女仆图形，按上游 70px 组件与模型 item scale 布局；空数据及未知模型不替换普通 tooltip。使用 GTNHLib hook 与 Forge 1.7.10 `RenderManager`，详见 `TESTING.md` 第189节。上游 YSM 存储模型兼容仍未移植。L `client/tooltip/ClientStoredMaidTooltip.java`、`item/AbstractStoreMaidItem.java`；U `item/AbstractStoreMaidItem.java:56`、`client/tooltip/ClientMaidTooltip.java:63`/`:73`。 |
 | 野餐篮内容预览（UI-12，P4） | 已实现：真实悬停提示在名称、数量和说明间显示保存物品图标及数量覆盖层；空篮显示本地化空态。使用 GTNHLib tooltip hook 和 1.7.10 `RenderItem`，不写入篮子 NBT。精简原生客户端及屏幕边界验收见 `TESTING.md` 第188节。L `client/tooltip/ClientItemContainerTooltip.java`、`item/ItemPicnicBasket.java:161`；U `item/ItemPicnicBasket.java:69`、`client/tooltip/ClientItemContainerTooltip.java:52`。 |
 
 ## 已有适配边界和排除项

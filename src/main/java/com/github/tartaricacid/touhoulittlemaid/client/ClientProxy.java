@@ -75,6 +75,7 @@ import com.github.tartaricacid.touhoulittlemaid.client.resource.MaidModelPacks;
 import com.github.tartaricacid.touhoulittlemaid.client.resource.MaidSoundResourcePack;
 import com.github.tartaricacid.touhoulittlemaid.client.resource.VanillaAppearancePack;
 import com.github.tartaricacid.touhoulittlemaid.client.tooltip.ClientItemContainerTooltip;
+import com.github.tartaricacid.touhoulittlemaid.client.tooltip.ClientStoredMaidTooltip;
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityBox;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityBroom;
@@ -321,6 +322,7 @@ public class ClientProxy extends CommonProxy {
         MinecraftForge.EVENT_BUS.register(new ScrollRenderEvent());
         MinecraftForge.EVENT_BUS.register(new BoardStateTooltip());
         MinecraftForge.EVENT_BUS.register(new ClientItemContainerTooltip());
+        MinecraftForge.EVENT_BUS.register(new ClientStoredMaidTooltip());
         FMLCommonHandler.instance()
             .bus()
             .register(new BroomInventoryKey());

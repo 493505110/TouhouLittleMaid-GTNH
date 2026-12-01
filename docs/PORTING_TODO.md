@@ -1204,8 +1204,10 @@
       实际独乘 / 共乘、隐藏 HUD / 恢复的客户端截图、事件帧计数与限制见 `TESTING.md` 第187节。
 - [x] P4（UI-12）：野餐篮 tooltip 按槽位显示已存物品图标和堆叠数，空篮显示本地化提示；
       采用 GTNHLib tooltip hook 与 Forge 1.7.10 `RenderItem`，客户端五场景验收和完整构建见 `TESTING.md` 第188节。
+- [x] P4（UI-12）：照片、已填充魂符和其他女仆存储物品在 tooltip 中显示模型名 / 自定义名与旋转女仆预览；
+      采用模型包缩放和复用的客户端预览实体；原生六场景验收和完整构建见 `TESTING.md` 第189节。
 - [ ] P4 / P5（UI-10 / UI-12）：主界面侧栏位置/底板及窄屏入口、
-      `MaidContainerGuiEvent.Init/Render/Tooltip` 扩展事件、照片/魂符人物图形 tooltip 仍未对齐。
+      `MaidContainerGuiEvent.Init/Render/Tooltip` 扩展事件及上游 YSM 存储模型 tooltip 仍未对齐。
 
 ### 既有实现与适配记录
 
