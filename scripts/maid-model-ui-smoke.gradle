@@ -53,7 +53,8 @@ gradle.beforeProject { p ->
                         new File(assets, 'maid_model.json').text = JsonOutput.prettyPrint(JsonOutput.toJson(maid))
                         def chair = new LinkedHashMap(metadata)
                         chair.model_list = (0..<(index == 0 ? 80 : 1)).collect { seat ->
-                            [model_id: ns + ':seat_' + seat, name: 'UI06 chair ' + index + ' / ' + seat,
+                            [model_id: ns + ':seat_' + seat,
+                                name: index == 0 && seat == 0 ? 'UI06 chair 😀 / ' + seat : 'UI06 chair ' + index + ' / ' + seat,
                                 model: ns + ':models/entity/cushion.json', texture: ns + ':textures/entity/cushion.png', mounted_height: 3]
                         }
                         new File(assets, 'maid_chair.json').text = JsonOutput.prettyPrint(JsonOutput.toJson(chair))

@@ -3148,7 +3148,7 @@ OpenAL 无默认设备时回退静音，退出后仍有 `Client Shutdown Thread`
 
 ## 193. P4：名称输入的代理对安全编辑
 
-2026-12-02，JDK 25.0.5.1。对照上游名称输入与 Forge 1.7.10 `GuiTextField` 反编译实现：旧字段对 `String` 截断、光标位移和删除按 UTF-16 单元处理，SDL 整段输入可能在插入 / 编辑 / 长度边界留下孤立代理项。新增客户端 `UnicodeTextField`，仅替换仆人铃备注、女仆名牌和模型切换器预设名；保留各自 32 / 32 / 64 的 UTF-16 长度上限。整段 `writeText`、光标和选区定位、左右移动、退格、删除及截断均维护完整码点；网络消息及切换器预设校验拒绝未配对代理项。模型 ID 和搜索框继续使用原字段。
+2026-12-02，JDK 25.0.5.1。对照上游名称输入与 Forge 1.7.10 `GuiTextField` 反编译实现：旧字段对 `String` 截断、光标位移和删除按 UTF-16 单元处理，SDL 整段输入可能在插入 / 编辑 / 长度边界留下孤立代理项。新增客户端 `UnicodeTextField`，仅替换仆人铃备注、女仆名牌和模型切换器预设名；保留各自 32 / 32 / 64 的 UTF-16 长度上限。整段 `writeText`、光标和选区定位、左右移动、退格、删除及截断均维护完整码点；网络消息及切换器预设校验拒绝未配对代理项。模型 ID 和当时未纳入该专项的女仆椅搜索框继续使用原字段；椅子搜索框后续适配见第 196 节。
 
 核对目标环境实际 lwjgl3ify 3.0.42 `InputEvents.injectTextEvent(TextEvent)`：注入会同步通知已注册监听器，随后 GUI 键盘回调消费文本缓冲；专项只在测试夹具中反射使用此公开测试入口，不给生产代码添加 lwjgl3ify API 依赖。完整编辑过程在铃铛 GUI 上驱动真实生产输入回调；名牌和切换器覆盖共用字段赋值、服务端校验及切换器 NBT 往返。操作系统 IME 的组合、候选选择及焦点切换不由该专项覆盖，单独列为人工验收。
 
@@ -3191,3 +3191,15 @@ $javaExe = (Get-Command java.exe).Source
 ```
 
 本机 JDK 25 默认的专项 `--release 8` 编译在解析 `ct.sym` 时失败；`swimSmokeNativeJdk=true` 仅将 smoke source set 改为 `source/target=1.8` 并保留 Java 8 字节码，不改变正式源码的编译设置。三次运行目录 `_work/maid-swim-smoke/seed-0-1796165027963/`、`seed-1-1796165173221/`、`seed-2-1796165262181/` 的 `result.txt` 均为 `PASS`；各自 `logs/fml-server-latest.log` 都含上述搜索标记。真实脱险分别为 seed 0：75 tick、最低空气值 6、生命值 20；seed 1：90 tick、最低空气值 -9、生命值 20；seed 2：85 tick、最低空气值 -4、生命值 20。完整 `spotlessApply build runServer`（seed 0）为 `BUILD SUCCESSFUL in 1m 43s`；seed 2 的独立 `runServer` 为 `BUILD SUCCESSFUL in 1m 11s`。此专项验证本端已加载 1.7.10 区块内的路径范围，不代表完整 `MaidUnderWaterNodeEvaluator` 等价、区块未加载行为或完整 GTNH 整包验收。
+
+## 196. P5：女仆椅模型搜索的完整 Unicode 编辑
+
+2026-12-02，JDK 25.0.5.1。对照上游 `AbstractModelGui` 使用的 `EditBox`：搜索长度上限 48，文本变化会立即刷新跨包结果。目标 Forge 1.7.10 `GuiTextField` 的实际反编译签名提供本端所用的 `setText`、`setMaxStringLength`、`getMaxStringLength`、`textboxKeyTyped` 和 `drawTextBox`；已有 `UnicodeTextField` 继承该 API，按完整码点处理写入、光标、退格及删除。将 `GuiChair.search` 切换为该字段，保持筛选逻辑及 48 个 UTF-16 单元上限不变。
+
+模型 UI 客户端专项为临时椅子目录加入一个 emoji 显示名，并通过 lwjgl3ify 完整文本事件驱动真实 `GuiChair.keyTyped`：验证字段类型、搜索文本不拆代理对、emoji 筛选精确命中、退格恢复结果及既有 ASCII 正负搜索。
+
+```powershell
+.\gradlew.bat -PwithAngelica=false -I scripts/maid-model-ui-smoke.gradle -PmodelUiNativeJdk=true spotlessApply build runClient --offline --no-problems-report
+```
+
+2026-12-02 执行目录 `_work/model-ui-smoke/run-1796166368958/` 的 `result.txt` 为 `PASS`；`logs/fml-client-latest.log` 含 `MAID_MODEL_UI_CHAIR_UNICODE_SEARCH_PASS input=1 filter=1 backspace=1 maxUnits=48`、`MAID_MODEL_UI_BROWSER_CONTROLS_PASS type=chair maxRow=3 packs=11` 及 `MAID_MODEL_UI_COMPLETE_PASS checks=3221 screenshots=9 java=25.0.5.1`。完整 `spotlessApply build runClient` 为 `BUILD SUCCESSFUL in 4m 37s`（40 项任务，20 项执行）。客户端在无 OpenAL 设备时回退静音，在线 profile 查询受网络限制失败，但专项通过。此测试覆盖当前 lwjgl3ify 完整 SDL 文本事件和真实椅子搜索过滤，不代表操作系统 IME、任意输入法或完整 GTNH 整包验收。

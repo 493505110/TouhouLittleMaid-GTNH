@@ -31,6 +31,7 @@ import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL30;
 
 import com.github.tartaricacid.touhoulittlemaid.client.gui.GuiChair;
+import com.github.tartaricacid.touhoulittlemaid.client.gui.UnicodeTextField;
 import com.github.tartaricacid.touhoulittlemaid.client.gui.entity.cache.MaidThumbnailCache;
 import com.github.tartaricacid.touhoulittlemaid.client.model.chair.ChairModelLoader;
 import com.github.tartaricacid.touhoulittlemaid.client.resource.ChairModelPack;
@@ -535,6 +536,23 @@ public final class MaidModelUiSmoke {
         String field = chair ? "search" : "searchBox";
         GuiTextField input = (GuiTextField) get(screen, field);
         ModelUiNativeInput.clickAt(screen, x - 80, y + 108, 0);
+        if (chair) {
+            require(input instanceof UnicodeTextField, "chair search uses code-point-safe text editing");
+            require(input.getMaxStringLength() == 48, "chair search preserves upstream 48-unit limit");
+            ModelUiNativeInput.typeTextEvent(screen, "😀");
+            require("😀".equals(input.getText()), "complete SDL text event preserves a non-BMP query");
+            List<?> unicodeMatches = (List<?>) get(screen, "shown");
+            require(
+                unicodeMatches.size() == 1 && ((ChairModelLoader.Info) unicodeMatches.get(0)).displayName()
+                    .contains("😀"),
+                "non-BMP chair search filters to its matching fixture model");
+            ModelUiNativeInput.key(screen, '\b', Keyboard.KEY_BACK);
+            require(
+                input.getText()
+                    .isEmpty() && ((List<?>) get(screen, "shown")).size() > 1,
+                "code-point backspace restores all chair search results");
+            System.out.println("MAID_MODEL_UI_CHAIR_UNICODE_SEARCH_PASS input=1 filter=1 backspace=1 maxUnits=48");
+        }
         ModelUiNativeInput.type(screen, "ui06_pack_0");
         require(
             input.getText()

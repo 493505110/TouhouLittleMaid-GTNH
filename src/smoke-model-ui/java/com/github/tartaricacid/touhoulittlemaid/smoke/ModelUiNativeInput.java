@@ -98,6 +98,17 @@ final class ModelUiNativeInput {
         for (char character : text.toCharArray()) key(screen, character, 0);
     }
 
+    static void typeTextEvent(GuiScreen screen, String text) throws Exception {
+        if (text.isEmpty()) throw new IllegalArgumentException("text event must not be empty");
+        Class<?> event = Class.forName("me.eigenraven.lwjgl3ify.api.InputEvents$TextEvent");
+        Object textEvent = event.getConstructor(String.class)
+            .newInstance(text);
+        Class.forName("me.eigenraven.lwjgl3ify.api.InputEvents")
+            .getMethod("injectTextEvent", event)
+            .invoke(null, textEvent);
+        call(screen, "keyTyped", new Class<?>[] { char.class, int.class }, text.charAt(0), 0);
+    }
+
     static void wheel(Minecraft mc, GuiScreen screen, int x, int y, int sign) throws Exception {
         MaidModelUiChecks
             .require(!Mouse.isButtonDown(0) && !Mouse.isButtonDown(1), "no physical mouse drag during wheel injection");

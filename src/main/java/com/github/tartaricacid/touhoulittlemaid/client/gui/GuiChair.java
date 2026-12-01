@@ -5,7 +5,6 @@ import java.util.List;
 import java.util.Locale;
 
 import net.minecraft.client.gui.GuiButton;
-import net.minecraft.client.gui.GuiTextField;
 import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.gui.inventory.GuiContainer;
 import net.minecraft.client.renderer.OpenGlHelper;
@@ -76,7 +75,7 @@ public final class GuiChair extends GuiContainer {
     private List<ChairModelLoader.Info> shown = List.of();
     private List<ChairModelLoader.Info> visibleModels = List.of();
     private ChairModelLoader.Info detail;
-    private GuiTextField search;
+    private UnicodeTextField search;
     private String query = "";
     private boolean searchMode;
     private int packIndex;
@@ -138,7 +137,7 @@ public final class GuiChair extends GuiContainer {
                     .stream())
             .toList();
         this.packIndex = MathHelper.clamp_int(this.packIndex, 0, this.packs.size() - 1);
-        this.search = new GuiTextField(this.fontRendererObj, this.startX - 96, this.startY + 101, 216, 18);
+        this.search = new UnicodeTextField(this.fontRendererObj, this.startX - 96, this.startY + 101, 216, 18);
         this.search.setMaxStringLength(48);
         this.search.setText(this.query);
         this.search.setFocused(this.searchMode && this.detail == null);
