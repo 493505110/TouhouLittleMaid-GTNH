@@ -23,8 +23,10 @@ import net.minecraft.potion.Potion;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.StatCollector;
 import net.minecraft.util.StringUtils;
+import net.minecraftforge.client.event.GuiScreenEvent.ActionPerformedEvent;
 import net.minecraftforge.common.MinecraftForge;
 
+import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
 import org.lwjgl.opengl.GL11;
 
@@ -104,6 +106,7 @@ public abstract class AbstractMaidContainerGui extends GuiContainer {
     private ScheduleButton scheduleButton;
     private int nextButtonId;
     private MaidStatusMessage status;
+    private GuiButton keyboardFocusedButton;
 
     protected AbstractMaidContainerGui(Container container, EntityMaid maid) {
         super(container);
@@ -130,6 +133,7 @@ public abstract class AbstractMaidContainerGui extends GuiContainer {
         this.eventButtons.clear();
         this.eventButtonActions.clear();
         this.nextButtonId = 0;
+        this.keyboardFocusedButton = null;
         if (this.maid == null) {
             return;
         }
@@ -658,6 +662,154 @@ public abstract class AbstractMaidContainerGui extends GuiContainer {
                 mouseX,
                 mouseY,
                 partialTicks));
+        drawKeyboardFocus();
+    }
+
+    @Override
+    protected void keyTyped(char typedChar, int keyCode) {
+        if (this.mc.currentScreen != this) {
+            return;
+        }
+        if (keyCode == Keyboard.KEY_TAB) {
+            focusNextButton(isShiftKeyDown());
+            return;
+        } else if (keyCode == Keyboard.KEY_RETURN || keyCode == Keyboard.KEY_NUMPADENTER
+            || keyCode == Keyboard.KEY_SPACE) {
+                activateFocusedButton();
+                return;
+            }
+        super.keyTyped(typedChar, keyCode);
+    }
+
+    @Override
+    protected void mouseClicked(int mouseX, int mouseY, int mouseButton) {
+        super.mouseClicked(mouseX, mouseY, mouseButton);
+        if (mouseButton != 0 || this.mc.currentScreen != this) {
+            return;
+        }
+        this.keyboardFocusedButton = null;
+        for (GuiButton button : this.buttonList) {
+            if (isKeyboardFocusable(button) && mouseX >= button.xPosition
+                && mouseY >= button.yPosition
+                && mouseX < button.xPosition + button.width
+                && mouseY < button.yPosition + button.height) {
+                this.keyboardFocusedButton = button;
+                break;
+            }
+        }
+    }
+
+    /** Exposed for native GUI regression checks; focus remains local to this screen. */
+    public GuiButton getKeyboardFocusedButton() {
+        return this.keyboardFocusedButton;
+    }
+
+    /** Clears keyboard focus when a child GUI consumes a click outside its buttons. */
+    protected final void clearKeyboardFocus() {
+        this.keyboardFocusedButton = null;
+    }
+
+    private void focusNextButton(boolean backwards) {
+        List<GuiButton> focusable = new ArrayList<>();
+        for (GuiButton button : this.buttonList) {
+            if (isKeyboardFocusable(button)) {
+                focusable.add(button);
+            }
+        }
+        if (focusable.isEmpty()) {
+            this.keyboardFocusedButton = null;
+            return;
+        }
+        int current = focusable.indexOf(this.keyboardFocusedButton);
+        if (current < 0) {
+            current = backwards ? 0 : -1;
+        }
+        int next = Math.floorMod(current + (backwards ? -1 : 1), focusable.size());
+        this.keyboardFocusedButton = focusable.get(next);
+    }
+
+    private boolean isKeyboardFocusable(GuiButton button) {
+        return button != null && button.visible
+            && button.enabled
+            && button.width > 0
+            && button.height > 0
+            && button.xPosition < this.width
+            && button.yPosition < this.height
+            && button.xPosition + button.width > 0
+            && button.yPosition + button.height > 0;
+    }
+
+    private void activateFocusedButton() {
+        GuiButton button = this.keyboardFocusedButton;
+        if (!isKeyboardFocusable(button)) {
+            this.keyboardFocusedButton = null;
+            return;
+        }
+        int mouseX = Math.max(0, button.xPosition)
+            + (Math.min(this.width, button.xPosition + button.width) - Math.max(0, button.xPosition)) / 2;
+        int mouseY = Math.max(0, button.yPosition)
+            + (Math.min(this.height, button.yPosition + button.height) - Math.max(0, button.yPosition)) / 2;
+        if (!button.mousePressed(this.mc, mouseX, mouseY)) {
+            return;
+        }
+        ActionPerformedEvent.Pre event = new ActionPerformedEvent.Pre(this, button, this.buttonList);
+        if (MinecraftForge.EVENT_BUS.post(event)) {
+            return;
+        }
+        event.button.func_146113_a(this.mc.getSoundHandler());
+        actionPerformed(event.button);
+        if (this.equals(this.mc.currentScreen)) {
+            MinecraftForge.EVENT_BUS.post(new ActionPerformedEvent.Post(this, event.button, this.buttonList));
+        }
+        if (this.mc.currentScreen != this) {
+            this.keyboardFocusedButton = null;
+        }
+    }
+
+    private void drawKeyboardFocus() {
+        GuiButton button = this.keyboardFocusedButton;
+        if (!isKeyboardFocusable(button)) {
+            return;
+        }
+        int left = Math.max(0, button.xPosition - 2);
+        int top = Math.max(0, button.yPosition - 2);
+        int right = Math.min(this.width, button.xPosition + button.width + 2);
+        int bottom = Math.min(this.height, button.yPosition + button.height + 2);
+        boolean depthEnabled = GL11.glIsEnabled(GL11.GL_DEPTH_TEST);
+        boolean textureEnabled = GL11.glIsEnabled(GL11.GL_TEXTURE_2D);
+        boolean lightingEnabled = GL11.glIsEnabled(GL11.GL_LIGHTING);
+        boolean blendEnabled = GL11.glIsEnabled(GL11.GL_BLEND);
+        GL11.glDisable(GL11.GL_DEPTH_TEST);
+        GL11.glDisable(GL11.GL_TEXTURE_2D);
+        GL11.glDisable(GL11.GL_LIGHTING);
+        GL11.glDisable(GL11.GL_BLEND);
+        GL11.glColor4f(1.0F, 0.83F, 0.29F, 1.0F);
+        drawKeyboardFocusQuad(left, top, right, top + 1);
+        drawKeyboardFocusQuad(left, bottom - 1, right, bottom);
+        drawKeyboardFocusQuad(left, top + 1, left + 1, bottom - 1);
+        drawKeyboardFocusQuad(right - 1, top + 1, right, bottom - 1);
+        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+        if (depthEnabled) {
+            GL11.glEnable(GL11.GL_DEPTH_TEST);
+        }
+        if (textureEnabled) {
+            GL11.glEnable(GL11.GL_TEXTURE_2D);
+        }
+        if (lightingEnabled) {
+            GL11.glEnable(GL11.GL_LIGHTING);
+        }
+        if (blendEnabled) {
+            GL11.glEnable(GL11.GL_BLEND);
+        }
+    }
+
+    private static void drawKeyboardFocusQuad(int left, int top, int right, int bottom) {
+        GL11.glBegin(GL11.GL_QUADS);
+        GL11.glVertex2f(left, top);
+        GL11.glVertex2f(right, top);
+        GL11.glVertex2f(right, bottom);
+        GL11.glVertex2f(left, bottom);
+        GL11.glEnd();
     }
 
     @Override

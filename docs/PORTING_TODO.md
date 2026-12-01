@@ -1212,6 +1212,10 @@
       使用 Forge 1.7.10 `GuiButton` 和 `drawTexturedModalRect`，补齐上游提供的西班牙语、法语、印尼语、意大利语、
       日语、韩语、文言、俄语、越南语和繁体中文 tooltip；本地化与原生常规 / 窄屏客户端及两个入口点击见 `TESTING.md` 第191节。
       未擅自为上游没有提供文案的其它 locale 造译。
+- [x] P4（UI-10）：恢复女仆容器 GUI 的键盘按钮焦点导航；用 Tab / Shift+Tab 轮转可见且启用的 1.7.10 `GuiButton`，
+      用 Enter / 小键盘 Enter / Space 激活并显示焦点框。原生 `GuiScreen` 默认只处理 Escape，`GuiButton` 没有焦点 API；
+      通过 `GuiScreenEvent.ActionPerformedEvent` 保留 Forge 按钮事件，不模拟鼠标或落入容器快捷键处理以免操作物品槽位。攻击任务配置的文本框继续消费字符与 Enter，
+      Tab 则将焦点移交按钮导航；真实客户端与像素检查见 `TESTING.md` 第192节。
 
 范围排除（P5 / UI-12）：上游 YSM 存储模型 tooltip 依赖目标环境没有的 YSM 专用 API，按 `COMPATIBILITY_AUDIT.md`
 和本节范围声明不移植；本端继续使用 GeckoLib 模型包渲染器，不作为未完成 UI 差距。

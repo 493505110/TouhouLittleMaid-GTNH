@@ -14,6 +14,7 @@ import javax.imageio.ImageIO;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.GuiScreen;
+import net.minecraft.client.gui.GuiTextField;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Blocks;
 import net.minecraft.server.MinecraftServer;
@@ -24,11 +25,14 @@ import net.minecraft.world.WorldSettings;
 import net.minecraft.world.WorldType;
 import net.minecraftforge.common.MinecraftForge;
 
+import org.lwjgl.input.Keyboard;
+
 import com.github.tartaricacid.touhoulittlemaid.api.event.client.MaidContainerGuiEvent;
 import com.github.tartaricacid.touhoulittlemaid.clothconfig2.gui.ClothConfigScreen;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.gui.AbstractMaidContainerGui;
 import com.github.tartaricacid.touhoulittlemaid.gui.GuiMaid;
+import com.github.tartaricacid.touhoulittlemaid.gui.GuiMaidAttackConfig;
 import com.github.tartaricacid.touhoulittlemaid.gui.widget.MaidSideTabButton;
 import com.github.tartaricacid.touhoulittlemaid.patchouli.client.book.gui.GuiBook;
 
@@ -56,6 +60,8 @@ public final class MaidGuiEventSmoke {
     private static final int WAIT_TASK_BOOK = 2;
     private static final int CLICK_GLOBAL_CONFIG = 3;
     private static final int WAIT_GLOBAL_CONFIG = 4;
+    private static final int CHECK_ATTACK_CONFIG_FOCUS = 5;
+    private static final int CHECK_TASK_BOOK_FOCUS = 6;
 
     private int ticks;
     private int initEvents;
@@ -66,6 +72,7 @@ public final class MaidGuiEventSmoke {
     private int firstInitTop;
     private int buttonClicks;
     private int stage;
+    private int focusOutlineCheckAfter;
     private int secondGuiRenderBaseline;
     private boolean mapButtonSeen;
     private boolean buttonListSeen;
@@ -74,6 +81,7 @@ public final class MaidGuiEventSmoke {
     private EntityMaid serverMaid;
     private int entityId = -1;
     private GuiMaid gui;
+    private GuiMaidAttackConfig attackConfigGui;
     private GuiButton injectedButton;
 
     @Mod.EventHandler
@@ -137,15 +145,48 @@ public final class MaidGuiEventSmoke {
             if (this.stage == WAIT_TASK_BOOK) {
                 require(mc.currentScreen instanceof GuiBook, "task book side tab opens the built-in guide");
                 this.secondGuiRenderBaseline = this.renderEvents;
+                this.attackConfigGui = new GuiMaidAttackConfig(mc.thePlayer.inventory, maid);
+                mc.displayGuiScreen(this.attackConfigGui);
+                require(mc.currentScreen == this.attackConfigGui, "open attack task configuration GUI");
+                this.stage = CHECK_ATTACK_CONFIG_FOCUS;
+                return;
+            }
+            if (this.stage == CHECK_ATTACK_CONFIG_FOCUS) {
+                require(mc.currentScreen == this.attackConfigGui, "attack config GUI remains open");
+                GuiTextField input = attackConfigInput(this.attackConfigGui);
+                require(input != null, "attack config input field is initialized");
+                input.setFocused(true);
+                pressKey(this.attackConfigGui, Keyboard.KEY_RETURN, '\n');
+                require(input.isFocused(), "Enter remains handled by the focused attack config input");
+                require(
+                    this.attackConfigGui.getKeyboardFocusedButton() == null,
+                    "Enter in the text field does not activate an unrelated GUI button");
+                pressKey(this.attackConfigGui, Keyboard.KEY_TAB, '\t');
+                require(!input.isFocused(), "Tab moves focus out of the attack config input");
+                require(
+                    this.attackConfigGui.getKeyboardFocusedButton() != null,
+                    "Tab moves focus from the input field to a GUI button");
                 this.gui = createGui(mc, maid);
                 mc.displayGuiScreen(this.gui);
-                require(mc.currentScreen == this.gui, "reopen maid GUI after task guide");
+                require(mc.currentScreen == this.gui, "reopen maid GUI after task guide and input focus check");
                 this.stage = CLICK_GLOBAL_CONFIG;
                 return;
             }
             if (this.stage == WAIT_GLOBAL_CONFIG) {
                 require(mc.currentScreen instanceof ClothConfigScreen, "global config side tab opens config screen");
                 finish(mc);
+                return;
+            }
+            if (this.stage == CHECK_TASK_BOOK_FOCUS) {
+                if (this.ticks < this.focusOutlineCheckAfter) return;
+                require(mc.currentScreen == this.gui, "maid GUI remains open with task book focused");
+                MaidSideTabButton taskBook = findSideTab(this.gui, this.firstInitLeft + 251, this.firstInitTop + 37);
+                require(
+                    this.gui.getKeyboardFocusedButton() == taskBook,
+                    "task book remains keyboard-focused for the visible focus check");
+                checkFocusOutline(mc, taskBook);
+                pressKey(this.gui, Keyboard.KEY_RETURN, '\n');
+                this.stage = WAIT_TASK_BOOK;
                 return;
             }
             if (this.gui == null) {
@@ -173,8 +214,10 @@ public final class MaidGuiEventSmoke {
             if (this.stage == CLICK_TASK_BOOK) {
                 require(this.buttonClicks == 1, "injected button click callback runs exactly once");
                 MaidSideTabButton taskBook = findSideTab(this.gui, this.firstInitLeft + 251, this.firstInitTop + 37);
-                clickButton(this.gui, taskBook, mc.displayWidth);
-                this.stage = WAIT_TASK_BOOK;
+                focusButton(this.gui, taskBook);
+                require(this.gui.getKeyboardFocusedButton() == taskBook, "Tab traversal focuses task book side tab");
+                this.focusOutlineCheckAfter = this.ticks + 5;
+                this.stage = CHECK_TASK_BOOK_FOCUS;
                 return;
             }
             if (this.stage == CLICK_GLOBAL_CONFIG) {
@@ -187,7 +230,11 @@ public final class MaidGuiEventSmoke {
                     this.gui,
                     this.firstInitLeft + 251,
                     this.firstInitTop + 62);
-                clickButton(this.gui, globalConfig, mc.displayWidth);
+                focusButton(this.gui, globalConfig);
+                require(
+                    this.gui.getKeyboardFocusedButton() == globalConfig,
+                    "Tab traversal focuses global config side tab");
+                pressKey(this.gui, Keyboard.KEY_SPACE, ' ');
                 this.stage = WAIT_GLOBAL_CONFIG;
                 return;
             }
@@ -241,6 +288,40 @@ public final class MaidGuiEventSmoke {
         throw new AssertionError("missing visible side tab at " + expectedX + "," + expectedY);
     }
 
+    private static void focusButton(GuiMaid gui, GuiButton target) throws Exception {
+        int attempts = buttonList(gui).size() + 1;
+        for (int attempt = 0; attempt < attempts; attempt++) {
+            pressKey(gui, Keyboard.KEY_TAB, '\t');
+            if (gui.getKeyboardFocusedButton() == target) {
+                return;
+            }
+        }
+        throw new AssertionError("Tab traversal did not reach button " + target.id);
+    }
+
+    private static void pressKey(GuiMaid gui, int keyCode, char character) throws Exception {
+        pressKey((AbstractMaidContainerGui) gui, keyCode, character);
+    }
+
+    private static void pressKey(AbstractMaidContainerGui gui, int keyCode, char character) throws Exception {
+        java.lang.reflect.Method keyTyped = null;
+        for (Class<?> type = gui.getClass(); type != null; type = type.getSuperclass()) {
+            try {
+                keyTyped = type.getDeclaredMethod("keyTyped", char.class, int.class);
+                break;
+            } catch (NoSuchMethodException ignored) {}
+        }
+        require(keyTyped != null, "find GUI keyTyped handler");
+        keyTyped.setAccessible(true);
+        keyTyped.invoke(gui, character, keyCode);
+    }
+
+    private static GuiTextField attackConfigInput(GuiMaidAttackConfig gui) throws Exception {
+        Field field = GuiMaidAttackConfig.class.getDeclaredField("input");
+        field.setAccessible(true);
+        return (GuiTextField) field.get(gui);
+    }
+
     private static void clickButton(GuiScreen screen, GuiButton button, int screenWidth) throws Exception {
         require(button != null && button.visible && button.enabled, "clickable GUI button is present");
         int mouseX = Math.min(button.xPosition + button.width / 2, screenWidth - 1);
@@ -254,15 +335,37 @@ public final class MaidGuiEventSmoke {
     }
 
     private static void saveScreenshot(Minecraft mc) throws Exception {
+        saveScreenshot(mc, "maid-gui-events.png");
+    }
+
+    private static void checkFocusOutline(Minecraft mc, GuiButton button) throws Exception {
+        String filename = "maid-gui-keyboard-focus.png";
+        saveScreenshot(mc, filename);
+        Path screenshotPath = mc.mcDataDir.toPath()
+            .resolve("screenshots")
+            .resolve(filename);
+        require(Files.isRegularFile(screenshotPath), "keyboard focus screenshot exists");
+        BufferedImage screenshot = ImageIO.read(screenshotPath.toFile());
+        int x = button.xPosition + button.width / 2;
+        int y = Math.max(0, button.yPosition - 2);
+        int focus = screenshot.getRGB(x, y);
+        int below = screenshot.getRGB(x, Math.min(screenshot.getHeight() - 1, y + 1));
+        int red = focus >> 16 & 255;
+        int green = focus >> 8 & 255;
+        int blue = focus & 255;
+        require(
+            red > 70 && green > 60 && blue < 50 && red - (below >> 16 & 255) > 40,
+            "keyboard focus outline is visible in the framebuffer (focus pixel 0x" + Integer.toHexString(focus)
+                + ", below pixel 0x"
+                + Integer.toHexString(below)
+                + ")");
+    }
+
+    private static void saveScreenshot(Minecraft mc, String filename) throws Exception {
         Path screenshot = mc.mcDataDir.toPath()
             .resolve("screenshots")
-            .resolve("maid-gui-events.png");
-        ScreenShotHelper.saveScreenshot(
-            mc.mcDataDir,
-            "maid-gui-events.png",
-            mc.displayWidth,
-            mc.displayHeight,
-            mc.getFramebuffer());
+            .resolve(filename);
+        ScreenShotHelper.saveScreenshot(mc.mcDataDir, filename, mc.displayWidth, mc.displayHeight, mc.getFramebuffer());
         require(Files.isRegularFile(screenshot), "GUI event screenshot exists");
     }
 

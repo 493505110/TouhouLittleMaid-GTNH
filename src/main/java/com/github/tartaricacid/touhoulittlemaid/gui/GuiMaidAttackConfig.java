@@ -152,6 +152,11 @@ public final class GuiMaidAttackConfig extends AbstractMaidContainerGui {
 
     @Override
     protected void keyTyped(char character, int key) {
+        if (this.input.isFocused() && key == Keyboard.KEY_TAB) {
+            this.input.setFocused(false);
+            super.keyTyped(character, key);
+            return;
+        }
         if (this.input.isFocused() && key != Keyboard.KEY_ESCAPE) {
             if (key == Keyboard.KEY_RETURN || key == Keyboard.KEY_NUMPADENTER) {
                 addEntity();
@@ -172,6 +177,7 @@ public final class GuiMaidAttackConfig extends AbstractMaidContainerGui {
             int index = this.page * ROWS + y / ROW_HEIGHT;
             Edit edit = rowEdit(x);
             if (edit != null && index < this.orderedTypes.size()) {
+                clearKeyboardFocus();
                 sendEdit(this.orderedTypes.get(index), edit);
                 return;
             }

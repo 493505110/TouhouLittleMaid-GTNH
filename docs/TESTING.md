@@ -3130,3 +3130,18 @@ OpenAL 无默认设备时回退静音，退出后仍有 `Client Shutdown Thread`
 本专项运行时 Forge / Mojang 的在线版本查询及 NEI 缺省配置输出了网络 / 缺省文件日志，但客户端正常启动，三个断言集均通过；不代表完整 GTNH 整包或其它 GUI 缩放下的人工验收。
 
 2026-12-02 补齐西班牙语、法语、印尼语、意大利语、日语、韩语、文言、俄语、越南语和繁体中文侧栏文案。逐项对照锁定上游 locale JSON：上游为侧栏提供文案的12种语言共44个键值均在本地 `.lang` 中一致；其它语言的上游未提供这些键。现有调用继续使用 Forge 1.7.10 `StatCollector.translateToLocal`，没有引入新运行时 API。资源比较输出 `PASS: 44 upstream-provided values match across 12 locales.`；构建资源目录也包含新增本地化。运行 `.\gradlew.bat spotlessApply build --offline --no-problems-report`（JDK 25.0.5.1），完整构建 `BUILD SUCCESSFUL in 3m 30s`。
+
+## 192. P4：女仆界面键盘焦点导航（UI-10）
+
+2026-12-02，JDK 25.0.5.1。对照上游女仆界面的可聚焦 `Button` 与 Forge 1.7.10 反编译源码：旧版 `GuiScreen.keyTyped` 默认只处理 Escape，`GuiButton` 没有焦点接口；`GuiContainer.mouseClicked` 会继续处理物品槽位，`GuiContainer.keyTyped` 会处理快捷栏键。主界面和配置页现以 Tab / Shift+Tab 轮转屏内可见且启用的按钮，显示键盘焦点框，并以 Enter / 小键盘 Enter / Space 激活。三个导航键在容器快捷键前处理；激活直接使用 `GuiButton.mousePressed` 和 Forge `ActionPerformedEvent.Pre/Post`，不走容器鼠标处理路径。焦点框在容器绘制后暂时禁用深度测试并恢复原状态，确保旧版容器的深度缓冲不会遮住轮廓。
+
+攻击任务配置页的 `GuiTextField` 保留字符输入与 Enter 添加行为；输入框聚焦时按 Tab 会清除输入焦点并进入按钮循环。原生专项真实创建 `GuiMaid` 与攻击配置页，验证侧栏 Tab 聚焦、焦点框帧缓冲像素、文本框 Enter 不触发无关按钮、Tab 离开输入框，以及 Enter / Space 分别打开内置手册和全局配置。
+
+```powershell
+# 原生键盘焦点专项：
+.\gradlew.bat -PwithAngelica=false -I scripts/maid-gui-event-smoke.gradle -PmaidGuiEventNativeJdk=true -PmaidGuiEventDir=_work/maid-gui-event-smoke/keyboard-focus-delayed -PmaidGuiEventWidth=854 -PmaidGuiEventHeight=480 runClient --offline --no-problems-report
+# 格式化并执行完整生产构建：
+.\gradlew.bat spotlessApply build --offline --no-problems-report
+```
+
+精简客户端 `result.txt` 为 `PASS`，日志输出 `MAID_GUI_EVENTS_PASS init=2 render=11 tooltip=11 button=29 sideTabs=2`。截图 `screenshots/maid-gui-keyboard-focus.png` 为 854×480；焦点框采样像素与其相邻背景有明显对比。专项同时验证扩展按钮原有点击回调、侧栏尺寸 / 本地化 tooltip 与配置界面跳转。专项运行时使用 OpenAL 静音回退；Forge / Mojang 在线查询在本环境因网络权限不可用，但不影响集成客户端断言。
