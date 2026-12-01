@@ -8,6 +8,8 @@ import net.minecraft.network.Packet;
 import net.minecraft.network.play.server.S35PacketUpdateTileEntity;
 import net.minecraft.tileentity.TileEntity;
 
+import com.github.tartaricacid.touhoulittlemaid.util.Utf16Text;
+
 /**
  * PORT: upstream {@code TileEntityModelSwitcher.java}. Upstream keeps a list
  * of model/name/facing presets edited through a GUI. The port uses NBT
@@ -192,6 +194,7 @@ public class TileEntityModelSwitcher extends TileEntity {
                 && model.matches("[a-z0-9_.-]+(:[a-z0-9_./-]+)?")
                 && name != null
                 && name.length() <= 64
+                && Utf16Text.isWellFormed(name)
                 && !name.matches("(?s).*[\\p{Cntrl}\\u00a7].*")
                 && facing >= 0
                 && facing < 4;

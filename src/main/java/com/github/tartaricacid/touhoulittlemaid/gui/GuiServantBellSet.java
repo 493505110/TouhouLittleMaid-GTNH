@@ -4,11 +4,11 @@ import java.util.UUID;
 
 import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.GuiScreen;
-import net.minecraft.client.gui.GuiTextField;
 import net.minecraft.util.StatCollector;
 
 import org.lwjgl.input.Keyboard;
 
+import com.github.tartaricacid.touhoulittlemaid.client.gui.UnicodeTextField;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.network.ServantBellSetMessage;
 import com.github.tartaricacid.touhoulittlemaid.proxy.CommonProxy;
@@ -22,7 +22,7 @@ public final class GuiServantBellSet extends GuiScreen {
 
     private final int maidId;
     private final UUID maidUuid;
-    private GuiTextField nameField;
+    private UnicodeTextField nameField;
 
     public GuiServantBellSet(EntityMaid maid) {
         this.maidId = maid.getEntityId();
@@ -34,7 +34,7 @@ public final class GuiServantBellSet extends GuiScreen {
         int centerX = this.width / 2;
         int centerY = this.height / 2;
         String draft = this.nameField == null ? "" : this.nameField.getText();
-        this.nameField = new GuiTextField(this.fontRendererObj, centerX - 99, centerY - 26, 200, 20);
+        this.nameField = new UnicodeTextField(this.fontRendererObj, centerX - 99, centerY - 26, 200, 20);
         this.nameField.setMaxStringLength(32);
         this.nameField.setText(draft);
         this.nameField.setFocused(true);

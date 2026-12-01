@@ -3145,3 +3145,17 @@ OpenAL 无默认设备时回退静音，退出后仍有 `Client Shutdown Thread`
 ```
 
 精简客户端 `result.txt` 为 `PASS`，日志输出 `MAID_GUI_EVENTS_PASS init=2 render=11 tooltip=11 button=29 sideTabs=2`。截图 `screenshots/maid-gui-keyboard-focus.png` 为 854×480；焦点框采样像素与其相邻背景有明显对比。专项同时验证扩展按钮原有点击回调、侧栏尺寸 / 本地化 tooltip 与配置界面跳转。专项运行时使用 OpenAL 静音回退；Forge / Mojang 在线查询在本环境因网络权限不可用，但不影响集成客户端断言。
+
+## 193. P4：名称输入的代理对安全编辑
+
+2026-12-02，JDK 25.0.5.1。对照上游名称输入与 Forge 1.7.10 `GuiTextField` 反编译实现：旧字段对 `String` 截断、光标位移和删除按 UTF-16 单元处理，SDL 整段输入可能在插入 / 编辑 / 长度边界留下孤立代理项。新增客户端 `UnicodeTextField`，仅替换仆人铃备注、女仆名牌和模型切换器预设名；保留各自 32 / 32 / 64 的 UTF-16 长度上限。整段 `writeText`、光标和选区定位、左右移动、退格、删除及截断均维护完整码点；网络消息及切换器预设校验拒绝未配对代理项。模型 ID 和搜索框继续使用原字段。
+
+核对目标环境实际 lwjgl3ify 3.0.42 `InputEvents.injectTextEvent(TextEvent)`：注入会同步通知已注册监听器，随后 GUI 键盘回调消费文本缓冲；专项只在测试夹具中反射使用此公开测试入口，不给生产代码添加 lwjgl3ify API 依赖。完整编辑过程在铃铛 GUI 上驱动真实生产输入回调；名牌和切换器覆盖共用字段赋值、服务端校验及切换器 NBT 往返。操作系统 IME 的组合、候选选择及焦点切换不由该专项覆盖，单独列为人工验收。
+
+```powershell
+.\gradlew.bat -PwithAngelica=false -I scripts/maid-backpack-extension-smoke.gradle -PbackpackMode=ui-input -PbackpackSmokeNativeJdk=true spotlessApply build runClient --offline --no-problems-report
+```
+
+首轮目录 `_work/backpack-extension-smoke/ui-input-client-1796156133986/` 的 smoke 暴露预期串写错（代理项过滤后应为 `XZMY`），修正测试断言后复跑。最终日志 `_work/backpack-extension-smoke/ui-input-client-1796156415002/logs/fml-client-latest.log` 输出 `MAID_UI_UNICODE_EDIT_PASS arrows=2 delete=1 backspace=1 selection=1 malformed=discard limits=32/64 nbt=1`、`MAID_UI_INPUT_DRAFT_PASS` 和 `MAID_UI_INPUT_COMPLETE_PASS languages=2 cancelCases=4 screenshots=4`；`result.txt` 为 `PASS`。最终 `spotlessApply build runClient` 的完整 Gradle 构建成功（39 项任务，2m 20s）。检查本轮发布 JAR 包含 `UnicodeTextField` 与 `Utf16Text`、不含 smoke 测试类，基础 `UnicodeTextField.class` 为 Java 8 major version 52。
+
+专项使用 `withAngelica=false` 的精简集成客户端；四张截图均为目标界面。它覆盖公开 SDL 完整文本事件与生产键盘回调，不代表硬件输入、操作系统 IME、所有第三方输入法、任意 GUI 缩放或完整 GTNH 整包验收。

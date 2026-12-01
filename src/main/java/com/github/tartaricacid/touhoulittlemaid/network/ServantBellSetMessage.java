@@ -6,6 +6,7 @@ import net.minecraft.util.ChatAllowedCharacters;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemServantBell;
+import com.github.tartaricacid.touhoulittlemaid.util.Utf16Text;
 
 import cpw.mods.fml.common.network.ByteBufUtils;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
@@ -50,7 +51,8 @@ public final class ServantBellSetMessage implements IMessage {
         }
 
         private static boolean validTip(String tip) {
-            return tip != null && !tip.isBlank()
+            return tip != null && Utf16Text.isWellFormed(tip)
+                && !tip.isBlank()
                 && tip.length() <= 32
                 && tip.chars()
                     .allMatch(character -> ChatAllowedCharacters.isAllowedCharacter((char) character));

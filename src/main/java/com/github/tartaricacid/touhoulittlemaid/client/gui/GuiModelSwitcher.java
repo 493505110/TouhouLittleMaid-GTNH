@@ -45,7 +45,7 @@ public class GuiModelSwitcher extends GuiContainer {
     private final TileEntityModelSwitcher tile;
     private final List<Preset> presets = new ArrayList<>();
     private GuiTextField model;
-    private GuiTextField name;
+    private UnicodeTextField name;
     private int facing;
     private int selectedIndex = -1;
     private int page;
@@ -90,7 +90,7 @@ public class GuiModelSwitcher extends GuiContainer {
         }
         model = new GuiTextField(fontRendererObj, guiLeft + 12, guiTop + 111, 119, 14);
         model.setMaxStringLength(128);
-        name = new GuiTextField(fontRendererObj, guiLeft + 12, guiTop + 65, 119, 20);
+        name = new UnicodeTextField(fontRendererObj, guiLeft + 12, guiTop + 65, 119, 20);
         name.setMaxStringLength(64);
         addButton(0, 12, 135, 121, 20, "save");
         addButton(1, 12, 88, 57, 16, "capture");

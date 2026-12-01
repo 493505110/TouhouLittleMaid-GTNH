@@ -4,13 +4,13 @@ import java.util.List;
 
 import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.GuiScreen;
-import net.minecraft.client.gui.GuiTextField;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.util.ResourceLocation;
 
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.opengl.GL11;
 
+import com.github.tartaricacid.touhoulittlemaid.client.gui.UnicodeTextField;
 import com.github.tartaricacid.touhoulittlemaid.network.SendNameTagMessage;
 import com.github.tartaricacid.touhoulittlemaid.proxy.CommonProxy;
 
@@ -19,7 +19,7 @@ public final class NameTagGui extends GuiScreen {
 
     private static final ResourceLocation BEACON = new ResourceLocation("textures/gui/container/beacon.png");
     private final int maidId;
-    private GuiTextField textField;
+    private UnicodeTextField textField;
     private boolean alwaysShow;
 
     public NameTagGui(int maidId) {
@@ -31,7 +31,7 @@ public final class NameTagGui extends GuiScreen {
         int x = width / 2;
         int y = height / 2;
         String draft = this.textField == null ? "" : this.textField.getText();
-        this.textField = new GuiTextField(fontRendererObj, x - 99, y - 26, 176, 20);
+        this.textField = new UnicodeTextField(fontRendererObj, x - 99, y - 26, 176, 20);
         this.textField.setMaxStringLength(SendNameTagMessage.MAX_NAME_LENGTH);
         this.textField.setText(draft);
         this.textField.setCanLoseFocus(false);

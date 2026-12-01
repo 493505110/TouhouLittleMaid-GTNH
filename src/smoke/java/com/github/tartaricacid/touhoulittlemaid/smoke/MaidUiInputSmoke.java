@@ -18,6 +18,7 @@ import net.minecraft.client.resources.Language;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Blocks;
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.ScreenShotHelper;
 import net.minecraft.util.StatCollector;
@@ -31,6 +32,7 @@ import net.minecraftforge.event.entity.player.EntityInteractEvent;
 import org.lwjgl.input.Keyboard;
 
 import com.github.tartaricacid.touhoulittlemaid.block.ModBlocks;
+import com.github.tartaricacid.touhoulittlemaid.client.gui.UnicodeTextField;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.MaidGomokuAI;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.gui.GuiMaid;
@@ -38,8 +40,10 @@ import com.github.tartaricacid.touhoulittlemaid.gui.GuiServantBellSet;
 import com.github.tartaricacid.touhoulittlemaid.gui.widget.ITooltipButton;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemServantBell;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
+import com.github.tartaricacid.touhoulittlemaid.network.SendNameTagMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.ServantBellSetMessage;
 import com.github.tartaricacid.touhoulittlemaid.proxy.CommonProxy;
+import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityModelSwitcher;
 
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
@@ -58,7 +62,7 @@ import io.netty.channel.ChannelPromise;
 @SideOnly(Side.CLIENT)
 public final class MaidUiInputSmoke {
 
-    private static final String NEW_NAME = "新的铃铛 UI";
+    private static final String NEW_NAME = "新的铃铛 🧧 UI";
     private final AtomicInteger sent = new AtomicInteger();
     private final AtomicInteger received = new AtomicInteger();
     private final AtomicInteger serverInteractions = new AtomicInteger();
@@ -397,6 +401,8 @@ public final class MaidUiInputSmoke {
     private void exerciseDraft(Minecraft mc) throws Exception {
         GuiTextField name = field(mc);
         System.out.println("MAID_UI_INPUT_DRAFT_BEGIN " + inputState(name));
+        require(name instanceof UnicodeTextField, "bell name uses the code point-safe field");
+        exerciseUnicodeEditing((UnicodeTextField) name);
         // The default-focus assertion ran before the screenshot. Begin controlled typing with a native field click,
         // so an unrelated physical mouse event between frames cannot silently invalidate the typing precondition.
         Method click = GuiServantBellSet.class.getDeclaredMethod("mouseClicked", int.class, int.class, int.class);
@@ -451,7 +457,7 @@ public final class MaidUiInputSmoke {
         key(mc, '\r', Keyboard.KEY_RETURN);
         require(mc.currentScreen == screen && sent.get() == 0, "Enter does not introduce a new submit behavior");
         clear(mc);
-        type(mc, NEW_NAME);
+        typeFullTextEvent(mc, NEW_NAME);
         require(NEW_NAME.equals(field(mc).getText()), "valid localized draft ready for Done");
         checkEditor(mc);
         System.out.println("MAID_UI_INPUT_DRAFT_PASS resizeNonempty=true resizeEmpty=true length=32 cursor=true");
@@ -474,6 +480,98 @@ public final class MaidUiInputSmoke {
 
     private static void type(Minecraft mc, String text) throws Exception {
         for (char character : text.toCharArray()) key(mc, character, 0);
+    }
+
+    private static void typeFullTextEvent(Minecraft mc, String text) throws Exception {
+        if (!hasLwjglTextInput()) throw new AssertionError("full SDL text insertion requires lwjgl3ify");
+        Class<?> event = Class.forName("me.eigenraven.lwjgl3ify.api.InputEvents$TextEvent");
+        Object textEvent = event.getConstructor(String.class)
+            .newInstance(text);
+        Class<?> events = Class.forName("me.eigenraven.lwjgl3ify.api.InputEvents");
+        events.getMethod("injectTextEvent", event)
+            .invoke(null, textEvent);
+        dispatchKey(mc, text.charAt(0), 0, false);
+    }
+
+    private static void exerciseUnicodeEditing(UnicodeTextField field) throws Exception {
+        Method typed = GuiServantBellSet.class.getDeclaredMethod("keyTyped", char.class, int.class);
+        typed.setAccessible(true);
+        field.setText("A😀B");
+        typed.invoke(Minecraft.getMinecraft().currentScreen, '\0', Keyboard.KEY_LEFT);
+        require(field.getCursorPosition() == 3, "left moves before B without splitting a surrogate pair");
+        typed.invoke(Minecraft.getMinecraft().currentScreen, '\0', Keyboard.KEY_LEFT);
+        require(field.getCursorPosition() == 1, "left moves across the complete emoji");
+        typed.invoke(Minecraft.getMinecraft().currentScreen, '\0', Keyboard.KEY_DELETE);
+        require("AB".equals(field.getText()), "Delete removes one complete code point");
+
+        field.setText("A😀B");
+        field.setCursorPosition(3);
+        typed.invoke(Minecraft.getMinecraft().currentScreen, '\0', Keyboard.KEY_BACK);
+        require("AB".equals(field.getText()), "Backspace removes one complete code point");
+
+        field.setText("X😀Y");
+        field.setCursorPosition(3);
+        field.setSelectionPos(2);
+        require(field.getSelectionEnd() == 1, "selection endpoint inside a pair snaps to its boundary");
+        field.writeText("Z");
+        require("XZY".equals(field.getText()), "replacement preserves surrounding Unicode text");
+
+        field.writeText("\uD800M\uDC00");
+        require("XZMY".equals(field.getText()), "unpaired surrogate input is discarded safely");
+        field.setMaxStringLength(3);
+        field.setText("A😀B");
+        require("A😀".equals(field.getText()) && wellFormed(field.getText()), "length truncation keeps a full pair");
+        field.setMaxStringLength(2);
+        field.setText("A😀B");
+        require("A".equals(field.getText()), "length boundary never admits half a pair");
+        field.setMaxStringLength(32);
+        field.setText("");
+        validateUtf16Persistence();
+        System.out.println(
+            "MAID_UI_UNICODE_EDIT_PASS arrows=2 delete=1 backspace=1 selection=1 malformed=discard limits=32/64 nbt=1");
+    }
+
+    private static void validateUtf16Persistence() throws Exception {
+        Method validBell = ServantBellSetMessage.Handler.class.getDeclaredMethod("validTip", String.class);
+        validBell.setAccessible(true);
+        require((boolean) validBell.invoke(null, NEW_NAME), "bell accepts a well-formed non-BMP name");
+        require(!(boolean) validBell.invoke(null, "bad\uD800"), "bell rejects an unpaired high surrogate");
+        Method validNameTag = SendNameTagMessage.Handler.class.getDeclaredMethod("isValidName", String.class);
+        validNameTag.setAccessible(true);
+        require((boolean) validNameTag.invoke(null, NEW_NAME), "name tag accepts a well-formed non-BMP name");
+        require(!(boolean) validNameTag.invoke(null, "bad\uDC00"), "name tag rejects an unpaired low surrogate");
+
+        TileEntityModelSwitcher.Preset preset = new TileEntityModelSwitcher.Preset(
+            "touhou_little_maid:hakurei_reimu",
+            NEW_NAME,
+            0);
+        require(preset.valid(), "switcher accepts a well-formed non-BMP preset name");
+        require(
+            !new TileEntityModelSwitcher.Preset(preset.model(), "bad\uD800", 0).valid(),
+            "switcher rejects malformed preset names");
+        TileEntityModelSwitcher original = new TileEntityModelSwitcher();
+        require(original.replacePresets(List.of(preset), 0), "switcher accepts Unicode preset");
+        NBTTagCompound saved = new NBTTagCompound();
+        original.writeToNBT(saved);
+        TileEntityModelSwitcher restored = new TileEntityModelSwitcher();
+        restored.readFromNBT(saved);
+        require(
+            restored.getPresets()
+                .equals(List.of(preset)),
+            "switcher NBT round-trips the Unicode preset name");
+    }
+
+    private static boolean wellFormed(String text) {
+        for (int index = 0; index < text.length(); index++) {
+            char current = text.charAt(index);
+            if (Character.isHighSurrogate(current)) {
+                if (index + 1 >= text.length() || !Character.isLowSurrogate(text.charAt(index + 1))) return false;
+                index++;
+            } else if (Character.isLowSurrogate(current)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static void clear(Minecraft mc) throws Exception {

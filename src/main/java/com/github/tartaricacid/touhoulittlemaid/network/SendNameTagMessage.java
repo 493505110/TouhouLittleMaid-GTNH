@@ -6,6 +6,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.util.ChatAllowedCharacters;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.util.Utf16Text;
 
 import cpw.mods.fml.common.network.ByteBufUtils;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
@@ -48,14 +49,18 @@ public final class SendNameTagMessage implements IMessage {
 
         @Override
         public IMessage onMessage(SendNameTagMessage message, MessageContext context) {
-            if (context.side.isServer() && !message.name.isBlank()
-                && message.name.length() <= MAX_NAME_LENGTH
-                && message.name.chars()
-                    .allMatch(character -> ChatAllowedCharacters.isAllowedCharacter((char) character))) {
+            if (context.side.isServer() && isValidName(message.name)) {
                 EntityPlayerMP player = context.getServerHandler().playerEntity;
                 ServerTasks.submit(() -> apply(message, player));
             }
             return null;
+        }
+
+        private static boolean isValidName(String name) {
+            return Utf16Text.isWellFormed(name) && !name.isBlank()
+                && name.length() <= MAX_NAME_LENGTH
+                && name.chars()
+                    .allMatch(character -> ChatAllowedCharacters.isAllowedCharacter((char) character));
         }
 
         private static void apply(SendNameTagMessage message, EntityPlayerMP player) {
