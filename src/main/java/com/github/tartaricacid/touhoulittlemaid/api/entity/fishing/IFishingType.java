@@ -19,6 +19,11 @@ public interface IFishingType {
             .getMaterial() == Material.water && world.isAirBlock(x, y + 1, z);
     }
 
+    /** Whether this type keeps a default water hook alive briefly when its water surface disappears. */
+    default boolean allowsTemporaryOutOfWater() {
+        return false;
+    }
+
     /** Creates a hook for the maid's equipped rod. The caller spawns the returned entity. */
     MaidFishingHook getFishingHook(EntityMaid maid, World world, ItemStack rod, Vec3 position);
 }

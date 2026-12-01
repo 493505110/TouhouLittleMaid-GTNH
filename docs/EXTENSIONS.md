@@ -39,6 +39,8 @@
 
 原有直接静态注册接口继续可用，回调与直接注册写入同一份注册器。
 钓鱼类型仍通过 `FishingTypeManager.addFishingType` 注册；锁定版本上游的 `ILittleMaid` 没有对应回调。
+`IFishingType.suitableFishingHook` 同时检查可投放位置与已存在鱼钩的有效位置；自定义类型默认不接受短暂离水宽限，
+可覆写 `allowsTemporaryOutOfWater()` 显式启用。默认原版钓鱼类型已启用该宽限。
 
 ## 第三方功能背包
 

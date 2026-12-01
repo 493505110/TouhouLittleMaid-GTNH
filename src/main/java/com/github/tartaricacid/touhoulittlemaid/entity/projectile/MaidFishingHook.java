@@ -3,10 +3,13 @@ package com.github.tartaricacid.touhoulittlemaid.entity.projectile;
 import java.util.ArrayList;
 import java.util.List;
 
+import net.minecraft.block.Block;
+import net.minecraft.block.material.Material;
 import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.item.EntityXPOrb;
+import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
@@ -28,13 +31,16 @@ import com.github.tartaricacid.touhoulittlemaid.task.TaskFishing;
 // PORT: upstream entity/projectile/MaidFishingHook — Forge FishingHooks replaces 1.20 fishing loot tables.
 public class MaidFishingHook extends Entity {
 
+    private static final int MAX_OUT_OF_WATER_TICKS = 10;
     private static final int DATA_OWNER = 20;
     private static final int DATA_BITING = 21;
     private int waitTicks;
     private int approachTicks;
     private int biteTicks;
+    private int outOfWaterTicks;
     private int lure;
     private int luck;
+    private boolean openWater = true;
     private ItemStack castRod;
     private IFishingType fishingType;
 
@@ -86,10 +92,19 @@ public class MaidFishingHook extends Entity {
         int x = MathHelper.floor_double(posX);
         int y = MathHelper.floor_double(posY);
         int z = MathHelper.floor_double(posZ);
-        if (!worldObj.blockExists(x, y, z) || !fishingType.suitableFishingHook(maid, worldObj, castRod, x, y, z)) {
+        if (!worldObj.blockExists(x, y, z)) {
             setDead();
             return;
         }
+        boolean onWaterSurface = worldObj.getBlock(x, y, z)
+            .getMaterial() == Material.water;
+        updateOpenWater(x, y, z);
+        boolean suitable = fishingType.suitableFishingHook(maid, worldObj, castRod, x, y, z);
+        if (!suitable && !allowsTemporaryDrySurface(x, y, z)) {
+            setDead();
+            return;
+        }
+        updateOutOfWaterTicks(onWaterSurface);
         if (biteTicks > 0) {
             if (--biteTicks == 0) {
                 retrieve(maid);
@@ -110,6 +125,76 @@ public class MaidFishingHook extends Entity {
                 approachTicks = 20 + rand.nextInt(61);
             }
         }
+    }
+
+    private void updateOutOfWaterTicks(boolean onWaterSurface) {
+        if (onWaterSurface) {
+            outOfWaterTicks = Math.max(0, outOfWaterTicks - 1);
+        } else {
+            outOfWaterTicks = Math.min(MAX_OUT_OF_WATER_TICKS, outOfWaterTicks + 1);
+        }
+    }
+
+    private boolean allowsTemporaryDrySurface(int x, int y, int z) {
+        return fishingType.allowsTemporaryOutOfWater() && worldObj.isAirBlock(x, y, z)
+            && outOfWaterTicks < MAX_OUT_OF_WATER_TICKS;
+    }
+
+    private void updateOpenWater(int x, int y, int z) {
+        if (biteTicks <= 0 && approachTicks <= 0) {
+            openWater = true;
+            return;
+        }
+        openWater = openWater && outOfWaterTicks < MAX_OUT_OF_WATER_TICKS && calculateOpenWater(x, y, z);
+    }
+
+    private boolean calculateOpenWater(int x, int y, int z) {
+        OpenWaterType previousLayer = OpenWaterType.INVALID;
+        for (int dy = -1; dy <= 2; dy++) {
+            OpenWaterType layer = getOpenWaterTypeForArea(x, y + dy, z);
+            if (layer == OpenWaterType.INVALID
+                || (layer == OpenWaterType.ABOVE_WATER && previousLayer == OpenWaterType.INVALID)
+                || (layer == OpenWaterType.INSIDE_WATER && previousLayer == OpenWaterType.ABOVE_WATER)) {
+                return false;
+            }
+            previousLayer = layer;
+        }
+        return true;
+    }
+
+    private OpenWaterType getOpenWaterTypeForArea(int centerX, int y, int centerZ) {
+        OpenWaterType areaType = null;
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dz = -2; dz <= 2; dz++) {
+                int x = centerX + dx;
+                int z = centerZ + dz;
+                OpenWaterType blockType = getOpenWaterTypeForBlock(x, y, z);
+                if (blockType == OpenWaterType.INVALID || (areaType != null && blockType != areaType)) {
+                    return OpenWaterType.INVALID;
+                }
+                areaType = blockType;
+            }
+        }
+        return areaType == null ? OpenWaterType.INVALID : areaType;
+    }
+
+    private OpenWaterType getOpenWaterTypeForBlock(int x, int y, int z) {
+        if (!worldObj.blockExists(x, y, z)) {
+            return OpenWaterType.INVALID;
+        }
+        Block block = worldObj.getBlock(x, y, z);
+        if (worldObj.isAirBlock(x, y, z) || block == Blocks.waterlily) {
+            return OpenWaterType.ABOVE_WATER;
+        }
+        if ((block == Blocks.water || block == Blocks.flowing_water) && worldObj.getBlockMetadata(x, y, z) == 0
+            && block.getCollisionBoundingBoxFromPool(worldObj, x, y, z) == null) {
+            return OpenWaterType.INSIDE_WATER;
+        }
+        return OpenWaterType.INVALID;
+    }
+
+    public boolean isOpenWaterFishing() {
+        return openWater;
     }
 
     private boolean validOwner(EntityMaid maid) {
@@ -194,4 +279,10 @@ public class MaidFishingHook extends Entity {
 
     @Override
     protected void writeEntityToNBT(NBTTagCompound tag) {}
+
+    private enum OpenWaterType {
+        ABOVE_WATER,
+        INSIDE_WATER,
+        INVALID
+    }
 }

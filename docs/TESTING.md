@@ -3159,3 +3159,19 @@ OpenAL 无默认设备时回退静音，退出后仍有 `Client Shutdown Thread`
 首轮目录 `_work/backpack-extension-smoke/ui-input-client-1796156133986/` 的 smoke 暴露预期串写错（代理项过滤后应为 `XZMY`），修正测试断言后复跑。最终日志 `_work/backpack-extension-smoke/ui-input-client-1796156415002/logs/fml-client-latest.log` 输出 `MAID_UI_UNICODE_EDIT_PASS arrows=2 delete=1 backspace=1 selection=1 malformed=discard limits=32/64 nbt=1`、`MAID_UI_INPUT_DRAFT_PASS` 和 `MAID_UI_INPUT_COMPLETE_PASS languages=2 cancelCases=4 screenshots=4`；`result.txt` 为 `PASS`。最终 `spotlessApply build runClient` 的完整 Gradle 构建成功（39 项任务，2m 20s）。检查本轮发布 JAR 包含 `UnicodeTextField` 与 `Utf16Text`、不含 smoke 测试类，基础 `UnicodeTextField.class` 为 Java 8 major version 52。
 
 专项使用 `withAngelica=false` 的精简集成客户端；四张截图均为目标界面。它覆盖公开 SDL 完整文本事件与生产键盘回调，不代表硬件输入、操作系统 IME、所有第三方输入法、任意 GUI 缩放或完整 GTNH 整包验收。
+
+## 194. P3：女仆钓鱼开阔水域判定
+
+2026-12-02，JDK 25.0.5.1。对照上游 `MaidFishingHook#calculateOpenWater` 与目标环境 Forge / Minecraft 1.7.10 反编译 API：确认 `World#blockExists/getBlock/getBlockMetadata`、`Block#getCollisionBoundingBoxFromPool` 及 `Blocks.water/flowing_water/waterlily` 可用。判定扫描钩点周围 5×5、y −1 至 +2 的四层区域，层内方块必须一致；水层先于任何空气 / 睡莲层。空气 / 睡莲视为水面上方；只有原版静止水或 metadata 0 的流动水且碰撞盒为空才视为源水。等待阶段每 tick 重置结果，靠近 / 咬钩阶段遇到无效池域后保持失败。离水计数在本 tick 判定后更新，与上游先检查 `< 10`、再增加计数的顺序一致；默认钓鱼类型允许 10 个连续干燥 tick，第 11 tick 清理鱼钩，自定义 `IFishingType` 默认不启用宽限。`IFluidBlock` 未提供通用源块判定 API，因此不把模组液体纳入池域。
+
+精简集成客户端覆盖有效双层源水与空气、侧面遮挡、水平混合层、池底空气、非源流动水、metadata 0 流动水、完整睡莲层、睡莲层混入固体、阶段状态粘性 / 重置，以及自定义钓鱼类型的原有生命周期。测试确认默认鱼钩离水 10 tick 仍有效、连续第 11 tick 清理，并验证重新接触水后的宽限计数回退。开阔水域标志不改变现有 `PowerPointLoot` 战利品结算。
+
+```powershell
+# 精简集成客户端专项（测试夹具与发布 JAR 位于 _work/fishing-open-water-smoke）：
+$javaExe = (Get-Command java.exe).Source
+& $javaExe '@_work/fishing-open-water-smoke/launch-native.args' *> '_work/fishing-open-water-smoke/run-native-8.log'
+# 格式化并执行完整生产构建：
+.\gradlew.bat spotlessApply build --offline --no-problems-report
+```
+
+客户端日志 `_work/fishing-open-water-smoke/run-native-8.log` 含 `TLM_MAID_OPEN_WATER_GEOMETRY_PASS source=vanilla-water lily=1 sticky=1 reset=1 custom=preserved`、`TLM_MAID_OPEN_WATER_DRY_GRACE_PASS reentry=1 survive=10 expire=11` 和 `TLM_MAID_OPEN_WATER_PASS`。完整构建 `BUILD SUCCESSFUL in 1m 53s`（34 项任务，12 项执行）。专项使用 `withAngelica=false` 的精简客户端，音频回退到静音模式；在线认证 / Forge 版本查询因环境网络限制失败，但不影响集成断言。这不代表完整 GTNH 整包或所有第三方流体的验收。

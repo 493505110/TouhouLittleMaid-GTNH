@@ -25,6 +25,11 @@ public final class FishingTypeManager {
         }
 
         @Override
+        public boolean allowsTemporaryOutOfWater() {
+            return true;
+        }
+
+        @Override
         public MaidFishingHook getFishingHook(EntityMaid maid, World world, ItemStack rod, Vec3 position) {
             return new MaidFishingHook(maid, position);
         }
