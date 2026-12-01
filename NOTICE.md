@@ -34,6 +34,7 @@ read-only development reference.
 
 ## Bundled assets
 
+- `assets/touhou_little_maid/textures/gui/broom_warning.png` (16×16 warning icon cropped from the pinned upstream `textures/gui/download_background.png`, UV 48,16; CC BY-NC-SA 4.0, copyright (c) 2019–2025 tartaric_acid and the upstream asset authors credited above.)
 - `assets/touhou_little_maid/textures/gui/skin_detail.png` (model / chair detail interface atlas,
   copied unchanged from the pinned upstream `src/main/resources/assets/touhou_little_maid/textures/gui/skin_detail.png`;
   CC BY-NC-SA 4.0, copyright (c) 2019–2025 tartaric_acid and the upstream asset authors credited above.)

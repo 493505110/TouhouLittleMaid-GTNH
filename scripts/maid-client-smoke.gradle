@@ -7,7 +7,7 @@ gradle.beforeProject { p ->
             def runDir = p.file("_work/maid-client-smoke/${mode}-${System.currentTimeMillis()}")
             def smoke = p.sourceSets.create('maidClientRegression')
             smoke.java.srcDir(p.file('src/smoke/java'))
-            smoke.java.include('**/MaidClientSmoke.java', '**/GeckoKeyframeSmoke.java', '**/MaidContentSmoke.java', '**/MaidVisualSmoke.java', '**/MaidLocatorSmoke.java', '**/MaidAttachmentGallery.java')
+            smoke.java.include('**/MaidClientSmoke.java', '**/MaidBroomHudSmoke.java', '**/GeckoKeyframeSmoke.java', '**/MaidContentSmoke.java', '**/MaidVisualSmoke.java', '**/MaidLocatorSmoke.java', '**/MaidAttachmentGallery.java')
             def compatRuntime = p.configurations.create('maidClientCompatRuntime')
             (p.findProperty('compatJars') ?: '').toString().split(';').findAll { !it.isBlank() }.each { path ->
                 def jar = p.file(path)

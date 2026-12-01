@@ -3014,3 +3014,41 @@ Spotless / Checkstyle、降级、打包与专用服执行，输出：
 `06-chair-list-scale2-long.png`、`07-chair-details.png`、
 `08-chair-list-cache-after-reload.png`、`09-chair-list-cache-off.png`。
 本次为精简集成客户端 + 内置模型包验收，不替代完整 GTNH 包、独立双客户端或 Java 17 运行；OpenAL 无默认设备时由客户端切换静音，网络皮肤请求仍受本机权限限制。
+
+## 187. P4：扫帚独乘无法飞行 HUD（UI-11）
+
+2026-12-01，JDK 25.0.5.1。核对锁定上游 `client/overlay/BroomTipsOverlay`，以及本地 Forge 1.7.10
+`GuiIngameForge#renderCrosshairs`、`RenderGameOverlayEvent.Post`、`Gui.func_146110_a` 和字体换行接口。
+玩家骑乘扫帚而客户端没有女仆乘客时，绘制 16×16 警告图标及 150px 换行居中文案；隐藏 HUD 时跳过。
+使用已有 `EntityBroom#getMaidPassenger` 读取同步座位，不新增网络字段。
+独立图标裁自锁定上游 `download_background.png` 的 (48,16) 区域，署名及 CC BY-NC-SA 4.0 见 `NOTICE.md`。
+17 个现有语言文件均保留同一提示键；上游缺少译文的六种语言回退上游英文。
+
+```powershell
+.\gradlew.bat -PwithAngelica=false -I scripts/maid-client-smoke.gradle -PclientMode=broom-hud -PclientSmokeNativeJdk=true runClient --offline --no-problems-report
+# 改用原生交互骑乘后，并追加隐藏 / 恢复 HUD 及截图文件检查：
+.\gradlew.bat -PwithAngelica=false -I scripts/maid-client-smoke.gradle -PclientMode=broom-hud -PclientSmokeNativeJdk=true spotlessApply build runClient --offline --no-problems-report
+```
+
+首轮目录 `_work/maid-client-smoke/broom-hud-1796122921443/` 在 phase 0 超时，Gradle 正确报错，未生成 PASS。
+夹具在服务端 spawn 同 tick 直接 mount，S1B 骑乘包早于客户端实体出现；该失败不作为 HUD 验收通过。
+经核对 `EntityPlayerMP#mountEntity`、`EntityTrackerEntry`、`NetHandlerPlayClient#handleEntityAttach` 与
+`PlayerControllerMP#interactWithEntitySendPacket`，改为等客户端收到扫帚实体后发送原生交互包。
+新夹具仅在 `broom-hud` 模式注册，原夹具在该模式跳过，防止其它客户端专项被重复启动世界。
+
+最终日志 `_work/broom-hud-acceptance.log` 为 `BUILD SUCCESSFUL in 2m 32s`，配置缓存正常保存；
+输出 `MAID_BROOM_HUD_PASS emptyFrames=46 occupiedFrames=20`。
+运行目录 `_work/maid-client-smoke/broom-hud-1796124231370/` 的 `result.txt` 为 `PASS`。
+客户端确认独乘、设置 `hideGUI=true`、恢复 HUD，再由服务端生成所属女仆并通过生产逻辑自动登乘。
+夹具检查四张 PNG 均存在、可解码且与 framebuffer 尺寸一致。
+已逐张查看 `broom-hud-empty.png`、`broom-hud-hidden.png`、`broom-hud-restored.png`、`broom-hud-occupied.png`：
+英文图标 / 文案在独乘及恢复时可见，隐藏及共乘时消失。帧计数只证明状态事件发生，显示结论来自实际截图。
+
+这是精简集成客户端的程序化交互及英文显示验收，不替代完整 GTNH、独立双客户端、Java 17、
+其它语言 / GUI 缩放或物理 F1 按键验收。沿用无 Angelica 路径以避开第186节记录的 Mesa shader 初始化失败；
+OpenAL 无默认设备时回退静音，退出后仍有 `Client Shutdown Thread` 提示，不据此声称已修复环境问题。
+
+随后以默认依赖配置运行 `.\gradlew.bat build --offline --no-problems-report`，
+日志 `_work/broom-hud-build.log` 为 `BUILD SUCCESSFUL in 15s`，Spotless / Checkstyle 均通过。
+检查发布 JAR 已包含 `BroomTipsOverlay.class` 及独立警告图标，没有打入两个客户端 smoke 类；
+`git diff --check` 通过。

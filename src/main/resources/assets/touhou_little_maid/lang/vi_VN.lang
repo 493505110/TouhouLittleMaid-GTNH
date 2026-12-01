@@ -769,3 +769,4 @@ gui.touhou_little_maid.skin.text.date=Ngày tạo %s
 tooltips.touhou_little_maid.custom_sound.credit=Phát credit gói giọng nói
 tooltips.touhou_little_maid.custom_sound.open_url=Mở url của gói giọng nói
 tooltips.touhou_little_maid.custom_sound.play_sound=Nhấn để phát giọng nói
+message.touhou_little_maid.broom.unable_fly=Bạn cần maid ngồi trên chổi mới có thể sử dụng

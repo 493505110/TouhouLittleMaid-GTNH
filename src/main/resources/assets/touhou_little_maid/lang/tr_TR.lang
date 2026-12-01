@@ -67,3 +67,4 @@ patchouli.touhou_little_maid.book.entries.maid.maid_sound.name=Maid Sesi
 patchouli.touhou_little_maid.book.entries.maid.maid_task.name=Maid Görevi
 patchouli.touhou_little_maid.book.entries.maid.mute_bauble.name=Bauble Aksesuarını Sustur
 patchouli.touhou_little_maid.book.entries.maid.naming_eggs.name=Yumurtaları İsimlendirmek
+message.touhou_little_maid.broom.unable_fly=You need a maid to sit on your broom before you can use it

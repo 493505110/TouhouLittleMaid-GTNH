@@ -1199,9 +1199,11 @@
       原生正常 / Shift 点击、满槽拒收、数量守恒及 NBT 一致通过，见第177节。
       S30 / S2F 和 window 0 热栏更新后正确重绑客户端物品，保留服务端引用锁定；
       此完成标记不代表现代容器嵌套 API 或完整整包传输验收。
-- [ ] P4 / P5（UI-10 / UI-11 / UI-12）：主界面侧栏位置/底板及窄屏入口、
-      `MaidContainerGuiEvent.Init/Render/Tooltip` 扩展事件、扫帚无女仆时的无法飞行 HUD、
-      照片/魂符人物与野餐篮内容图形 tooltip 仍未对齐。
+- [x] P4（UI-11）：玩家独自骑乘扫帚时，在十字准星上方显示上游提示图标和 150px 换行文案；
+      使用 1.7.10 Forge `RenderGameOverlayEvent.Post` 与客户端扫帚座位查询，不增加网络状态。
+      实际独乘 / 共乘、隐藏 HUD / 恢复的客户端截图、事件帧计数与限制见 `TESTING.md` 第187节。
+- [ ] P4 / P5（UI-10 / UI-12）：主界面侧栏位置/底板及窄屏入口、
+      `MaidContainerGuiEvent.Init/Render/Tooltip` 扩展事件、照片/魂符人物与野餐篮内容图形 tooltip 仍未对齐。
 
 ### 既有实现与适配记录
 

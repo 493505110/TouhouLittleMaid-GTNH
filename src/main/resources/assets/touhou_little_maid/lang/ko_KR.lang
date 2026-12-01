@@ -705,3 +705,4 @@ gui.touhou_little_maid.skin.text.date=날짜: %s
 tooltips.touhou_little_maid.custom_sound.credit=크레딧 사운드 재생
 tooltips.touhou_little_maid.custom_sound.open_url=사운드 팩의 url 열기
 tooltips.touhou_little_maid.custom_sound.play_sound=클릭하여 사운드 재생
+message.touhou_little_maid.broom.unable_fly=빗자루를 사용하기 전에 메이드가 빗자루 위에 앉아야 합니다

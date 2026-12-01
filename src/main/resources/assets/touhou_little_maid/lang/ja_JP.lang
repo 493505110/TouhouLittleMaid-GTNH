@@ -631,3 +631,4 @@ gui.touhou_little_maid.skin.text.date=更新日: %s
 tooltips.touhou_little_maid.custom_sound.credit=クレジットサウンドを鳴らす
 tooltips.touhou_little_maid.custom_sound.open_url=サウンドパックのURLを開く
 tooltips.touhou_little_maid.custom_sound.play_sound=クリックして音を再生
+message.touhou_little_maid.broom.unable_fly=メイドさんと一緒に乗る必要があります！

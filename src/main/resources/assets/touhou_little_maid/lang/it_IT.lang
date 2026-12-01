@@ -274,3 +274,4 @@ board_state.touhou_little_maid.chess.default=Fine partita - Scacchi
 tooltips.touhou_little_maid.custom_sound.credit=Emette un suono di credito
 tooltips.touhou_little_maid.custom_sound.open_url=Apri l'Url del pacchetto audio
 tooltips.touhou_little_maid.custom_sound.play_sound=Clicca per riprodurre il suono
+message.touhou_little_maid.broom.unable_fly=You need a maid to sit on your broom before you can use it

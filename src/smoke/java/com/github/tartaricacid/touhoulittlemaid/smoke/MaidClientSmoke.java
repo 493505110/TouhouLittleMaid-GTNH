@@ -70,6 +70,7 @@ public final class MaidClientSmoke {
 
     @Mod.EventHandler
     public void init(FMLInitializationEvent event) {
+        if ("broom-hud".equals(System.getProperty("tlm.client.mode"))) return;
         if ("alignment".equals(System.getProperty("tlm.client.mode"))) {
             FMLCommonHandler.instance()
                 .bus()

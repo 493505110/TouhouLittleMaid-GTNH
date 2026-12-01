@@ -684,3 +684,4 @@ gui.touhou_little_maid.skin.text.date=Date: %s
 tooltips.touhou_little_maid.custom_sound.credit=Jouer un son de crédit
 tooltips.touhou_little_maid.custom_sound.open_url=Ouvrir l'url du pack de sons
 tooltips.touhou_little_maid.custom_sound.play_sound=Cliquez pour jouer le son
+message.touhou_little_maid.broom.unable_fly=Votre Maid doit être assise avec vous pour pouvoir vous envolez.

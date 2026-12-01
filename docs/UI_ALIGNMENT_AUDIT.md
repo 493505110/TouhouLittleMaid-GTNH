@@ -270,7 +270,7 @@ U `client/gui/entity/maid/AbstractMaidContainerGui.java:136`/`:176`/`:180`/`:484
 |---|---|
 | 女仆交互提示 | 基本布局对应：准星右侧物品+图标+换行文本，九类配置及特殊提示已有实现；旧版无调试棒/旁观模式，KubeJS 排除。L `client/overlay/MaidTipsOverlay.java:48`/`:61`/`:77`；U 同路径 `:49`/`:98`。 |
 | P 点 HUD | 基本对齐：手持御币时在(5,5)画图标，(20,10)画两位小数数值。L `client/event/ShowPowerEvent.java:25`；U 同路径 `:27`。 |
-| 扫帚无法飞行提示（UI-11，中，P4） | 缺失上游无女仆乘客时的中央图标+150px提示。U `client/overlay/BroomTipsOverlay.java:34`；L 无对应实现，`ClientProxy.java:322` 注册的背包键/下车键/携带提示不能替代该 HUD。 |
+| 扫帚无法飞行提示（UI-11，P4） | 已实现：玩家单骑且没有女仆乘客时，在十字准星上方绘制独立警告图标及 150px 居中文案；GUI 隐藏时不显示。1.7.10 通过 `RenderGameOverlayEvent.Post` 实现；Native rider-only / 共乘画面见 `TESTING.md` 第187节。U `client/overlay/BroomTipsOverlay.java:34`；L `client/overlay/BroomTipsOverlay.java`。 |
 | 抱起女仆提示 | actionbar 文案及触发已有对应；旧版无 Narrator。L `client/event/MaidCarryHint.java:21`；U `event/maid/SaddleMaidEvent.java:49`。 |
 | 棋谱预览 | 五子棋/象棋/国际象棋的 Shift 图形预览通过 GTNHLib tooltip 事件实现；将棋排除。L `client/event/BoardStateTooltip.java:27`/`:54`；U `client/tooltip/ClientBoardStateTooltip.java:58`。 |
 | 照片/魂符的女仆图形预览（UI-12，中，P4/P5） | 本端未接上游70px人物模型+名称图形 tooltip，照片主要保留空数据提示、魂符保留文本。L `item/ItemPhoto.java:71`、`item/ItemSmartSlab.java:197`、`item/AbstractStoreMaidItem`；U `item/AbstractStoreMaidItem.java:56`、`client/tooltip/ClientMaidTooltip.java:63`/`:73`。 |

@@ -769,3 +769,4 @@ gui.touhou_little_maid.skin.text.date=Дата: %s
 tooltips.touhou_little_maid.custom_sound.credit=
 tooltips.touhou_little_maid.custom_sound.open_url=Открыть url набора звуков
 tooltips.touhou_little_maid.custom_sound.play_sound=Нажмите, чтобы воспроизвести звук
+message.touhou_little_maid.broom.unable_fly=Перед тем, как использовать, нужна горничная сидящая на метле

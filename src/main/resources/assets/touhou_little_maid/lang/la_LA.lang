@@ -51,3 +51,4 @@ patchouli.touhou_little_maid.book.entries.overview.what_is_touhou.name=Toho Ince
 patchouli.touhou_little_maid.book.entries.overview.what_is_touhou.pages.0.text=Toho Inceptum ludus series Iaponiae dozinis Solo ZYNE, qui est in Iugo Sianharum Alis, de pampinis est.
 patchouli.touhou_little_maid.book.name=Memoria de Gensocio
 gui.touhou_little_maid.skin.text.date=Dies: %s
+message.touhou_little_maid.broom.unable_fly=You need a maid to sit on your broom before you can use it

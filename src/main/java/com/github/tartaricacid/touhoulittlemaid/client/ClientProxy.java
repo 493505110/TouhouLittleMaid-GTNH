@@ -40,6 +40,7 @@ import com.github.tartaricacid.touhoulittlemaid.client.gui.entity.cache.MaidThum
 import com.github.tartaricacid.touhoulittlemaid.client.gui.item.NameTagGui;
 import com.github.tartaricacid.touhoulittlemaid.client.model.bedrock.StaticGeoModelLoader;
 import com.github.tartaricacid.touhoulittlemaid.client.model.chair.ChairModelLoader;
+import com.github.tartaricacid.touhoulittlemaid.client.overlay.BroomTipsOverlay;
 import com.github.tartaricacid.touhoulittlemaid.client.overlay.MaidTipsOverlay;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.block.ScarecrowRenderer;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.RenderDanmaku;
@@ -314,6 +315,7 @@ public class ClientProxy extends CommonProxy {
         MinecraftForge.EVENT_BUS.register(new ShowPowerEvent());
         this.maidTips = new MaidTipsOverlay();
         MinecraftForge.EVENT_BUS.register(this.maidTips);
+        MinecraftForge.EVENT_BUS.register(new BroomTipsOverlay());
         MinecraftForge.EVENT_BUS.register(new MaidAreaRenderEvent());
         MinecraftForge.EVENT_BUS.register(new ScrollRenderEvent());
         MinecraftForge.EVENT_BUS.register(new BoardStateTooltip());
