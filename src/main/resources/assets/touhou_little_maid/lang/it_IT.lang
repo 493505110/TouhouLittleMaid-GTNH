@@ -277,3 +277,5 @@ tooltips.touhou_little_maid.custom_sound.play_sound=Clicca per riprodurre il suo
 message.touhou_little_maid.broom.unable_fly=You need a maid to sit on your broom before you can use it
 
 tooltips.touhou_little_maid.item_container.empty=Vuoto
+gui.touhou_little_maid.button.global_config=Configurazioni Globali
+gui.touhou_little_maid.button.global_config.desc=-§a Clicca per navigare alla schermata di configurazione della mod

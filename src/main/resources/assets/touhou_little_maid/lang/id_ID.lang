@@ -590,3 +590,5 @@ tooltips.touhou_little_maid.custom_sound.play_sound=Klik untuk mainkan suara
 message.touhou_little_maid.broom.unable_fly=Anda membutuhkan Maid untuk duduk pada sapu sebelum Anda dapat menggunakannya
 
 tooltips.touhou_little_maid.item_container.empty=Kosong
+gui.touhou_little_maid.button.task_book=Buku Tugas
+gui.touhou_little_maid.button.global_config=Konfigurasi Global

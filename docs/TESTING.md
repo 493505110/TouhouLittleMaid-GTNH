@@ -3112,7 +3112,7 @@ OpenAL 无默认设备时回退静音，退出后仍有 `Client Shutdown Thread`
 
 2026-12-02，JDK 25.0.5.1。恢复上游 `MaidSideTabs` / `MaidSideTabButton` 布局：26×24按钮从 GUI 左上角 (+251,+37) 起，第二项下移25px；21×50底板从 (+256,+37) 起，贴图 UV 为 (235,107)，图标在按钮内 (+6,+4) 并从 V=`107+index×25+4`（111 / 136）取16×16。入口无屏宽条件，延续上游由屏幕边界裁切的行为。
 
-核对 Forge 1.7.10 `GuiButton` / `GuiContainer.drawTexturedModalRect` 与现有 `TextureButton`：旧版按钮可设为26×24并在 `drawButton` 绘制旧纹理，无需现代屏幕 API 或新资源。侧栏采用独立 `MaidSideTabButton` 绘制 16×16 图标、为禁用状态保留页签背景，并沿用现有 `ITooltipButton` 处理双行标题 / 说明。补齐简体中文和英文翻译；当前 `maid_gui_side.png` 与上游资源一致。
+核对 Forge 1.7.10 `GuiButton` / `GuiContainer.drawTexturedModalRect` 与现有 `TextureButton`：旧版按钮可设为26×24并在 `drawButton` 绘制旧纹理，无需现代屏幕 API 或新资源。侧栏采用独立 `MaidSideTabButton` 绘制 16×16 图标、为禁用状态保留页签背景，并沿用现有 `ITooltipButton` 处理双行标题 / 说明。补齐上游已提供的侧栏译文；当前 `maid_gui_side.png` 与上游资源一致。
 
 ```powershell
 # 常规窗口：
@@ -3128,3 +3128,5 @@ OpenAL 无默认设备时回退静音，退出后仍有 `Client Shutdown Thread`
 三个精简客户端的 `result.txt` 均为 `PASS`，日志分别为 `MAID_GUI_EVENTS_PASS init=2 render=8 tooltip=8 button=29 sideTabs=2`（854×480）、`init=2 render=9 tooltip=9 button=29 sideTabs=2`（280×480）和 `init=2 render=8 tooltip=8 button=29 sideTabs=2`（256×480）。专项验证按钮坐标、尺寸、始终可见、两行本地化提示、ID 唯一；对 854×480 和 280×480 截图，将底板及两个图标不透明纹理像素逐一与图集对照。256×480 时两图标完全在屏外，但两个按钮的窄屏可见命中边缘仍分别打开内置手册和 `ClothConfigScreen`。截图位于 `_work/maid-gui-event-smoke/side-tabs-{854,280,256}/screenshots/maid-gui-events.png`。
 
 本专项运行时 Forge / Mojang 的在线版本查询及 NEI 缺省配置输出了网络 / 缺省文件日志，但客户端正常启动，三个断言集均通过；不代表完整 GTNH 整包或其它 GUI 缩放下的人工验收。
+
+2026-12-02 补齐西班牙语、法语、印尼语、意大利语、日语、韩语、文言、俄语、越南语和繁体中文侧栏文案。逐项对照锁定上游 locale JSON：上游为侧栏提供文案的12种语言共44个键值均在本地 `.lang` 中一致；其它语言的上游未提供这些键。现有调用继续使用 Forge 1.7.10 `StatCollector.translateToLocal`，没有引入新运行时 API。资源比较输出 `PASS: 44 upstream-provided values match across 12 locales.`；构建资源目录也包含新增本地化。运行 `.\gradlew.bat spotlessApply build --offline --no-problems-report`（JDK 25.0.5.1），完整构建 `BUILD SUCCESSFUL in 3m 30s`。

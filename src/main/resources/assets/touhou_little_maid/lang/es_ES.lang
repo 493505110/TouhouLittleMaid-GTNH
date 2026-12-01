@@ -766,3 +766,7 @@ tooltips.touhou_little_maid.custom_sound.play_sound=Haz clic para reproducir el 
 message.touhou_little_maid.broom.unable_fly=Necesitas una Maid para sentarte en tu escoba antes de poder usarla
 
 tooltips.touhou_little_maid.item_container.empty=Vacío
+gui.touhou_little_maid.button.task_book=Libro de tareas
+gui.touhou_little_maid.button.task_book.desc= -§a Usado para abrir la entrada del libro de tareas de Gensokyo Memorizable
+gui.touhou_little_maid.button.global_config=Configuración global
+gui.touhou_little_maid.button.global_config.desc= -§a Click para navegar a la pantalla de configuración de ropa

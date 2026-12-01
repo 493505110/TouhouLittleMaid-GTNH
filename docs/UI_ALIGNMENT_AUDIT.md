@@ -112,7 +112,7 @@ UI-03 / UI-04 / UI-05 / UI-09 的生产实现已补齐，并通过本地原生�
 | `entity/maid/task/DefaultMaidTaskConfigGui` | `gui/GuiMaidTaskConfig` | 基本对齐：底图 (80,28)、说明 (88,38)、160px 换行区域。任务页基类合入共用界面。 |
 | `entity/maid/task/AttackTaskConfigGui` | `gui/GuiMaidAttackConfig` | 基本对齐：每页七条、添加、删除、三态、翻页；本端按操作立即提交，使用 1.7.10 实体注册名，属于交互/数据适配。 |
 | `entity/maid/other/CheckSchedulePosGui` | `gui/GuiSchedulePosWarning` | 基本对齐：300px 换行、返回按钮及父页面返回；服务端警告消息链存在。 |
-| `entity/model/AbstractModelGui`、`MaidModelGui` | `gui/GuiMaidSkin` | 主要布局对齐：七包页签、11×5 网格、逐行滚动、搜索、Shift 详情、模型关联声音；缺滑块和常驻包信息，见 UI-06。 |
+| `entity/model/AbstractModelGui`、`MaidModelGui` | `gui/GuiMaidSkin` | 主要布局对齐：七包页签、11×5 网格、逐行滚动、拖动滚动条、搜索、Shift 详情、模型关联声音及包信息；详情页控件位置、信息栏和默认视角仍有差异，见 UI-06。 |
 | `entity/detail/AbstractModelDetailsGui`、`MaidModelDetailsGui` | `gui/GuiMaidModelDetails` | 预览动作和相机操作已有实现；控件位置、信息栏、默认视角均不同，见 UI-06。 |
 | `entity/model/ChairModelGui` | `client/gui/GuiChair` 浏览模式 | 功能适配：深色自适应面板、112px 侧栏、分页网格；未复刻模型选择页外观。 |
 | `entity/detail/ChairModelDetailsGui` | `GuiChair` 详情模式 | 合并在同一个 Forge 窗口内；具备旋转/平移/缩放/地板/乘客及应用按钮；默认关闭地板，上游默认开启。 |
@@ -256,12 +256,12 @@ U `inventory/container/other/WirelessIOContainer.java:108`。
 
 ### UI-10（中，P4/P5）：主界面侧栏和扩展事件
 
-手册/全局设置现恢复上游(+251,+37)起的26×24按钮、(+256,+37)起21×50底板、双行 tooltip 和窄屏裁切下仍可点击的入口，
-原生截图/纹理像素与两个入口点击见 `TESTING.md` 第191节。下载入口曾搬到模型浏览器，现已随2026-12-01范围决定移除。
+手册/全局设置现恢复上游(+251,+37)起的26×24按钮、(+256,+37)起21×50底板、双行 tooltip 和窄屏裁切下仍可点击的入口；
+补齐上游已有的十种 locale 文案，原生截图/纹理像素与两个入口点击见 `TESTING.md` 第191节。下载入口曾搬到模型浏览器，现已随2026-12-01范围决定移除。
 已恢复 `MaidContainerGuiEvent.Init/Render/Tooltip` 与命名按钮映射；使用 1.7.10 `GuiButton`，初始化事件为附属按钮分配唯一 ID，
 并可登记点击回调。渲染事件提供屏幕坐标、鼠标坐标和 partial ticks；上游 `GuiGraphics` 改为旧版即时绘制环境。
 真实 `GuiMaid` 的初始化、连续帧事件、按钮列表与点击回调经精简客户端验收，见 `TESTING.md` 第190节。
-剩余差异为 UI-12 上游 YSM 存储模型 tooltip，仍使用本端 GeckoLib 模型包预览。
+YSM 存储模型 tooltip 属于明确排除的集成，不计入剩余 UI 缺口；本端按范围继续使用 GeckoLib 模型包预览。
 
 证据：L `gui/AbstractMaidContainerGui.java:445`/`:461`/`:593`、`gui/widget/MaidSideTabButton.java:19`；
 U `client/gui/entity/maid/MaidSideTabs.java:21`/`:58`/`:63`、`client/gui/widget/button/MaidSideTabButton.java:30`、
@@ -277,7 +277,7 @@ U `client/gui/entity/maid/MaidSideTabs.java:21`/`:58`/`:63`、`client/gui/widget
 | 扫帚无法飞行提示（UI-11，P4） | 已实现：玩家单骑且没有女仆乘客时，在十字准星上方绘制独立警告图标及 150px 居中文案；GUI 隐藏时不显示。1.7.10 通过 `RenderGameOverlayEvent.Post` 实现；Native rider-only / 共乘画面见 `TESTING.md` 第187节。U `client/overlay/BroomTipsOverlay.java:34`；L `client/overlay/BroomTipsOverlay.java`。 |
 | 抱起女仆提示 | actionbar 文案及触发已有对应；旧版无 Narrator。L `client/event/MaidCarryHint.java:21`；U `event/maid/SaddleMaidEvent.java:49`。 |
 | 棋谱预览 | 五子棋/象棋/国际象棋的 Shift 图形预览通过 GTNHLib tooltip 事件实现；将棋排除。L `client/event/BoardStateTooltip.java:27`/`:54`；U `client/tooltip/ClientBoardStateTooltip.java:58`。 |
-| 照片/魂符的女仆图形预览（UI-12，中，P4/P5） | 已实现标准及自定义模型包：模型名 / 自定义名和旋转女仆图形，按上游 70px 组件与模型 item scale 布局；空数据及未知模型不替换普通 tooltip。使用 GTNHLib hook 与 Forge 1.7.10 `RenderManager`，详见 `TESTING.md` 第189节。上游 YSM 存储模型兼容仍未移植。L `client/tooltip/ClientStoredMaidTooltip.java`、`item/AbstractStoreMaidItem.java`；U `item/AbstractStoreMaidItem.java:56`、`client/tooltip/ClientMaidTooltip.java:63`/`:73`。 |
+| 照片/魂符的女仆图形预览（UI-12，中，P4/P5） | 已实现标准及自定义模型包：模型名 / 自定义名和旋转女仆图形，按上游 70px 组件与模型 item scale 布局；空数据及未知模型不替换普通 tooltip。使用 GTNHLib hook 与 Forge 1.7.10 `RenderManager`，详见 `TESTING.md` 第189节。YSM 存储模型路径依赖范围排除的专用集成，不计入 UI 缺口。L `client/tooltip/ClientStoredMaidTooltip.java`、`item/AbstractStoreMaidItem.java`；U `item/AbstractStoreMaidItem.java:56`、`client/tooltip/ClientMaidTooltip.java:63`/`:73`。 |
 | 野餐篮内容预览（UI-12，P4） | 已实现：真实悬停提示在名称、数量和说明间显示保存物品图标及数量覆盖层；空篮显示本地化空态。使用 GTNHLib tooltip hook 和 1.7.10 `RenderItem`，不写入篮子 NBT。精简原生客户端及屏幕边界验收见 `TESTING.md` 第188节。L `client/tooltip/ClientItemContainerTooltip.java`、`item/ItemPicnicBasket.java:161`；U `item/ItemPicnicBasket.java:69`、`client/tooltip/ClientItemContainerTooltip.java:52`。 |
 
 ## 已有适配边界和排除项

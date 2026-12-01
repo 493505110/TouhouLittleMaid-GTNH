@@ -767,3 +767,7 @@ tooltips.touhou_little_maid.custom_sound.play_sound=點擊播放聲音
 message.touhou_little_maid.broom.unable_fly=你需要一個女僕也坐在掃帚上才能使用它
 
 tooltips.touhou_little_maid.item_container.empty=空
+gui.touhou_little_maid.button.task_book=任務手冊
+gui.touhou_little_maid.button.task_book.desc= -§a 用於跳轉到手冊對應的章節
+gui.touhou_little_maid.button.global_config=全域設置
+gui.touhou_little_maid.button.global_config.desc= -§a 點擊跳轉模組設置介面

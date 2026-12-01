@@ -772,3 +772,7 @@ tooltips.touhou_little_maid.custom_sound.play_sound=Нажмите, чтобы �
 message.touhou_little_maid.broom.unable_fly=Перед тем, как использовать, нужна горничная сидящая на метле
 
 tooltips.touhou_little_maid.item_container.empty=Пусто
+gui.touhou_little_maid.button.task_book=Книга задач
+gui.touhou_little_maid.button.task_book.desc= -§a Используется для открытия записи из Запомнившийся Генсокё
+gui.touhou_little_maid.button.global_config=Глобальные параметры
+gui.touhou_little_maid.button.global_config.desc= -§a Нажатие для перехода на экран конфигурации мода

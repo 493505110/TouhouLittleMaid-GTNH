@@ -687,3 +687,7 @@ tooltips.touhou_little_maid.custom_sound.play_sound=Cliquez pour jouer le son
 message.touhou_little_maid.broom.unable_fly=Votre Maid doit être assise avec vous pour pouvoir vous envolez.
 
 tooltips.touhou_little_maid.item_container.empty=Vide
+gui.touhou_little_maid.button.task_book=Mémoire de Gensokyo
+gui.touhou_little_maid.button.task_book.desc= -§a Ouvre votre Mémoire de Gensokyo
+gui.touhou_little_maid.button.global_config=Configuration Globale
+gui.touhou_little_maid.button.global_config.desc= -§a Ouvre le menu des options du mod

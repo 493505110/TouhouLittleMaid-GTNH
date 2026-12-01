@@ -772,3 +772,7 @@ tooltips.touhou_little_maid.custom_sound.play_sound=Nhấn để phát giọng n
 message.touhou_little_maid.broom.unable_fly=Bạn cần maid ngồi trên chổi mới có thể sử dụng
 
 tooltips.touhou_little_maid.item_container.empty=Trống
+gui.touhou_little_maid.button.task_book=Sách Nhiệm Vụ
+gui.touhou_little_maid.button.task_book.desc= -§a Dùng để chuyển tới chương tương ứng trong Gensokyo Ký Ức
+gui.touhou_little_maid.button.global_config=Cài Đặt Chung
+gui.touhou_little_maid.button.global_config.desc= -§a Nhấn để chuyển tới giao diện cấu hình mod

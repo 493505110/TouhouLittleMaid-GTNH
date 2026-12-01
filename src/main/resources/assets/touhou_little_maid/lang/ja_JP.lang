@@ -634,3 +634,7 @@ tooltips.touhou_little_maid.custom_sound.play_sound=クリックして音を再�
 message.touhou_little_maid.broom.unable_fly=メイドさんと一緒に乗る必要があります！
 
 tooltips.touhou_little_maid.item_container.empty=空
+gui.touhou_little_maid.button.task_book=覚えやすい幻想郷は読みましたか？
+gui.touhou_little_maid.button.task_book.desc= -§aこのmodの説明書である「覚えやすい幻想郷」について教えてくれます。
+gui.touhou_little_maid.button.global_config=グローバル設定
+gui.touhou_little_maid.button.global_config.desc= -§aクリックすると詳細設定画面に移動します

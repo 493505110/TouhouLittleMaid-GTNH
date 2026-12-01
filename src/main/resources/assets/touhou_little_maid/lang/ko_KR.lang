@@ -708,3 +708,7 @@ tooltips.touhou_little_maid.custom_sound.play_sound=클릭하여 사운드 재�
 message.touhou_little_maid.broom.unable_fly=빗자루를 사용하기 전에 메이드가 빗자루 위에 앉아야 합니다
 
 tooltips.touhou_little_maid.item_container.empty=비어 있음
+gui.touhou_little_maid.button.task_book=작업 책
+gui.touhou_little_maid.button.task_book.desc= -§a "환상향의 기억"으로부터 작업 책 항목을 여는 데 사용됩니다
+gui.touhou_little_maid.button.global_config=글로벌 설정
+gui.touhou_little_maid.button.global_config.desc=-§a 클릭하여 모드 설정 화면으로 이동합니다

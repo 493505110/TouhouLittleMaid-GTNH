@@ -704,3 +704,7 @@ tooltips.touhou_little_maid.custom_sound.play_sound=擊以奏樂
 message.touhou_little_maid.broom.unable_fly=君應有一丫鬟臥其上以之
 
 tooltips.touhou_little_maid.item_container.empty=空
+gui.touhou_little_maid.button.task_book=工務冊
+gui.touhou_little_maid.button.task_book.desc= -§a 以以略冊之應章
+gui.touhou_little_maid.button.global_config=天下置設
+gui.touhou_little_maid.button.global_config.desc= -§a 擊以略義補之置設

@@ -1209,8 +1209,12 @@
 - [x] P4（UI-10 扩展事件）：恢复 `MaidContainerGuiEvent.Init/Render/Tooltip`，使用 1.7.10 `GuiButton`、
       唯一按钮 ID 和点击回调替代现代 widget；真实打开 `GuiMaid` 验证三阶段顺序、按钮注入 / 点击和完整构建见 `TESTING.md` 第190节。
 - [x] P4（UI-10）：恢复上游 26×24 主界面侧栏按钮、21×50 底板、双行 tooltip 与窄屏裁切下仍可点击的入口；
-      使用 Forge 1.7.10 `GuiButton` 和 `drawTexturedModalRect`，原生常规 / 窄屏客户端及两个入口点击见 `TESTING.md` 第191节。
-- [ ] P5（UI-12）：上游 YSM 存储模型 tooltip 尚未移植；本端继续使用 GeckoLib 模型包渲染器。
+      使用 Forge 1.7.10 `GuiButton` 和 `drawTexturedModalRect`，补齐上游提供的西班牙语、法语、印尼语、意大利语、
+      日语、韩语、文言、俄语、越南语和繁体中文 tooltip；本地化与原生常规 / 窄屏客户端及两个入口点击见 `TESTING.md` 第191节。
+      未擅自为上游没有提供文案的其它 locale 造译。
+
+范围排除（P5 / UI-12）：上游 YSM 存储模型 tooltip 依赖目标环境没有的 YSM 专用 API，按 `COMPATIBILITY_AUDIT.md`
+和本节范围声明不移植；本端继续使用 GeckoLib 模型包渲染器，不作为未完成 UI 差距。
 
 ### 既有实现与适配记录
 
