@@ -81,7 +81,7 @@ public final class MaidFishingSmoke {
         setWater(world, 53, 79, 50);
 
         EntityMaid maid = mountedMaid(world, centerX + 0.5D, centerY, centerZ + 0.5D);
-        castOnce(maid, 51.5D, 79.85D, 53.5D, "horizontal scan returns the first point in ring order");
+        castOnce(maid, 51.5D, 79.5D, 53.5D, "horizontal scan returns the first point in ring order");
     }
 
     private void verifyVerticalLayerOrder(WorldServer world) {
@@ -93,7 +93,7 @@ public final class MaidFishingSmoke {
         setWater(world, 93, 79, 50);
 
         EntityMaid maid = mountedMaid(world, centerX + 0.5D, centerY, centerZ + 0.5D);
-        castOnce(maid, 93.5D, 79.85D, 50.5D, "zero vertical offset is scanned before the closer upper layer");
+        castOnce(maid, 93.5D, 79.5D, 50.5D, "zero vertical offset is scanned before the closer upper layer");
     }
 
     private void verifyHomeRestrictionAnchor(WorldServer world) {
@@ -116,7 +116,7 @@ public final class MaidFishingSmoke {
         require(
             maid.getDistanceSq(126.0D, 79.0D, 50.0D) < 36.0D && maid.getDistanceSq(135.0D, 79.0D, 50.0D) < 36.0D,
             "both candidate water points remain inside the maid's six-block range");
-        castOnce(maid, 126.5D, 79.85D, 50.5D, "home restriction center anchors the water scan");
+        castOnce(maid, 126.5D, 79.5D, 50.5D, "home restriction center anchors the water scan");
     }
 
     private void verifySeatWithoutNearbyWater(WorldServer world) {

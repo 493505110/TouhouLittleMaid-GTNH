@@ -3518,3 +3518,26 @@ A 位于第 5 环；以限制中心为中心时 A 在第 4 环，早于 B 的第
 `MAID_FISHING_SEAT_PHASE_PASS seat=chair water=none mounted=true` 及全部扫描顺序回归标记。
 完整 `spotlessApply build runServer` 成功（37 项任务，20 项执行，2m 51s），服务端专项与 smoke Checkstyle 通过；
 发布 JAR 不含 `MaidFishingSmoke`。此项只拆分选座和找水前提，不声称本端座位搜索范围 / 排序已与上游 Brain 完全相同。
+
+## 214. P3：鱼钩落在水格中心
+
+2026-12-03，JDK 25.0.5.1。上游 `MaidRideFindWaterTask#start` 使用 `Vec3.atCenterOf(waterPos)` 创建鱼钩，
+因此位置为 `(x+0.5, y+0.5, z+0.5)`。本端 `MaidFishingHook(EntityMaid, Vec3)` 将 Forge 1.7.10 `Vec3` 的
+三个坐标直接传给 `Entity#setPosition`；1.7.10 实体 setter 按传入坐标更新实体位置，没有额外的高度偏移。
+现将选中水格的鱼钩 Y 坐标从 `y+0.85` 调整为 `y+0.5`，保留原有水点扫描、视线与适宜性判断。
+
+精简专用服驱动真实 `EntityAIMaidFishing`，并检查其生成的 `MaidFishingHook` 坐标。水平环序、纵向扫描层序、
+home restriction 搜索中心三个场景分别命中原目标水格中心；既有干燥椅子登座场景仍回归。
+烟测夹具只存在于 smoke source set，不进入发布 JAR。
+
+```powershell
+.\gradlew.bat -I scripts/maid-fishing-smoke.gradle -PmaidFishingSmokeNativeJdk=true spotlessApply build runServer --offline --no-problems-report
+```
+
+目标 Forge 1.7.10 反编译源 `build/rfg/minecraft-src/java/net/minecraft/entity/Entity.java:345-352` 确认
+`setPosition` 将参数直接写入 `posX/Y/Z`，再按实体尺寸更新包围盒。精简服务端运行目录
+`_work/maid-fishing-smoke/run-1796232141427/` 的结果文件为 `PASS`，日志含
+`MAID_FISHING_SCAN_ORDER_PASS horizontal=51,79,53 nearest=53,79,50 vertical=83,79,50 above=80,80,50 home=126,79,50 nearer=135,79,50 seatWithoutWater=true`；
+干燥椅子用例也输出 `MAID_FISHING_SEAT_PHASE_PASS seat=chair water=none mounted=true`。完整
+`spotlessApply build runServer` 成功（37 项任务，20 项执行，耗时 2m 49s），专用服与 smoke Checkstyle 通过；
+发布 JAR 不含 `MaidFishingSmoke`。

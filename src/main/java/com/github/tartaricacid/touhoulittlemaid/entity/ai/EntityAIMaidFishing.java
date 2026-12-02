@@ -162,7 +162,7 @@ public class EntityAIMaidFishing extends EntityAIBase {
                         }
                         Vec3 surface = Vec3.createVectorHelper(wx + 0.5D, wy + 1.05D, wz + 0.5D);
                         if (maid.worldObj.rayTraceBlocks(eye, surface) == null) {
-                            return Vec3.createVectorHelper(wx + 0.5D, wy + 0.85D, wz + 0.5D);
+                            return Vec3.createVectorHelper(wx + 0.5D, wy + 0.5D, wz + 0.5D);
                         }
                     }
                 }
