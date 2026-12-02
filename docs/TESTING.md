@@ -397,6 +397,7 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
 - 精简 Java 25 客户端和集成服通过真实世界 tick 验证拾雪状态和雪球实体同步、主副手选择、
   命中无伤害与惊慌、切换任务清理临时雪球、双手占用时不启动，以及临时状态不写入 NBT。
 - 本地冒烟脚本和结果见 `_work/snowball-smoke/verified.log` 所在目录。该实例关闭 Angelica。
+- 1/32 随机停止、真实 1.7.10 任务调度器重置与后续主调度检查重选见第 199 节。
 
 ## 19. 好感度等级属性
 
@@ -3233,3 +3234,15 @@ $javaExe = (Get-Command java.exe).Source
 ```
 
 目录 `_work/maid-swim-smoke/seed-0-1796170823852/` 的 `result.txt` 为 `PASS`；日志含 `MAID_SWIM_TARGET_PATH_PASS steps=46 range=16`、既有空气搜索范围标记和 `MAID_SWIM_PASS seed=0 ticks=75 minAir=6 health=20.0`。`spotlessApply build runServer` 成功（37 项任务，6 项执行，1m 18s），包含生产编译、测试类 Checkstyle、完整构建及真实服务端专项。测试覆盖当前已加载区域和单个受限水道，不代表上游寻路器完全等价、复杂动态障碍下任意路径性能或完整 GTNH 整包验收。
+
+## 199. P3：待机雪球战斗随机停止
+
+2026-12-02，JDK 25.0.5.1。对照上游 `MaidSnowballTargetTask#canStillUse` 与 `chanceStop`：每次继续判断先调用女仆 RNG，`nextFloat() <= 1/32F` 时停止并由 `stop` 清除 `ATTACK_TARGET`。目标 Forge 1.7.10 反编译源码确认 `Entity#getRNG` 可用；活动任务每 tick 检查 `continueExecuting`，主启动检查每三 tick 一次。主启动检查中若目标停止，同轮会再次调用 `shouldExecute`；本端将刚释放的目标排除到当前实体 tick 结束，防止同轮立即重选。无论在哪个分支停止，仍有效的目标都可在后续主启动检查中重选，间隔最多三 tick。
+
+受控专用服夹具铺设冰原雪层并生成同主女仆，直接将生产雪球目标加入真实 `EntityAITasks`，每次调度均推进真实实体 tick 计数。它用确定性种子覆盖 `nextFloat() > 1/32` 的继续分支，随后覆盖 `<= 1/32` 的停止分支，检查真实调度重置清除拾雪姿势、同轮不重选和后续主启动检查恢复。夹具只存在于 smoke source set，不进入发布 JAR。
+
+```powershell
+.\gradlew.bat -I scripts/maid-snowball-smoke.gradle -PsnowballSmokeNativeJdk=true spotlessApply build runServer --offline --no-problems-report
+```
+
+逐 tick 推进后的运行目录 `_work/maid-snowball-smoke/run-1796173152339/` 的 `result.txt` 为 `PASS`，服务端日志含 `MAID_SNOWBALL_STOP_PASS chance=1/32 schedulerReset=1 reacquire=nextScheduledCheck`。完整 `spotlessApply build runServer` 成功（37 项任务，6 项执行，1m 8s），包含生产编译、专项 Checkstyle、完整生产构建和专用服测试。`snowballSmokeNativeJdk=true` 让本机 JDK 25 的 smoke source set 使用 `source/target=1.8`，保持 Java 8 字节码而不修改生产编译设置。检查本次 dirty 发布 JAR 不含 `MaidSnowballFightSmoke`。该项验证目标有效且可见时的随机停止，不代表完整 GTNH 整包或双客户端验收。

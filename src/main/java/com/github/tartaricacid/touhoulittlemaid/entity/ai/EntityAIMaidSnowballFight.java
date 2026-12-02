@@ -17,12 +17,15 @@ import com.github.tartaricacid.touhoulittlemaid.entity.projectile.EntityMaidSnow
 public final class EntityAIMaidSnowballFight extends EntityAIBase {
 
     private static final double SEARCH_RANGE = 16.0D;
+    private static final float CHANCE_STOPPING = 1.0F / 32.0F;
     private static final int THROW_INTERVAL = 50;
     private static final int PICKUP_DELAY = 25;
     private static final int PICKUP_TICKS = 35;
 
     private final EntityMaid maid;
     private EntityLivingBase target;
+    private EntityLivingBase releasedTarget;
+    private int releasedTargetTick = -1;
     private int hand;
     private int ticksToThrow;
     private int pickupStart;
@@ -47,10 +50,16 @@ public final class EntityAIMaidSnowballFight extends EntityAIBase {
             EntityLivingBase.class,
             this.maid.boundingBox.expand(SEARCH_RANGE, SEARCH_RANGE, SEARCH_RANGE));
         this.target = null;
+        // The 1.7.10 scheduler may retry shouldExecute in the same update that stops this goal.
+        EntityLivingBase skipTarget = this.releasedTargetTick == this.maid.ticksExisted ? this.releasedTarget : null;
+        if (this.releasedTargetTick != this.maid.ticksExisted) {
+            this.releasedTarget = null;
+            this.releasedTargetTick = -1;
+        }
         double closestDistance = SEARCH_RANGE * SEARCH_RANGE;
         for (EntityLivingBase candidate : candidates) {
             double distance = this.maid.getDistanceSqToEntity(candidate);
-            if (distance < closestDistance && validTarget(candidate)) {
+            if (candidate != skipTarget && distance < closestDistance && validTarget(candidate)) {
                 this.target = candidate;
                 closestDistance = distance;
             }
@@ -60,6 +69,13 @@ public final class EntityAIMaidSnowballFight extends EntityAIBase {
 
     @Override
     public boolean continueExecuting() {
+        if (this.maid.getRNG()
+            .nextFloat() <= CHANCE_STOPPING) {
+            // Keep the same target from being selected again by that same scheduler update.
+            this.releasedTarget = this.target;
+            this.releasedTargetTick = this.maid.ticksExisted;
+            return false;
+        }
         return canPlay() && canUseHand(this.maid.getItemInHand(this.hand))
             && validTarget(this.target)
             && this.maid.getDistanceSqToEntity(this.target) < SEARCH_RANGE * SEARCH_RANGE;
