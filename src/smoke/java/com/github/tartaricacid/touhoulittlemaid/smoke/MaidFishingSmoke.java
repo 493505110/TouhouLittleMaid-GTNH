@@ -1,0 +1,169 @@
+package com.github.tartaricacid.touhoulittlemaid.smoke;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Paths;
+
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.item.EntityBoat;
+import net.minecraft.init.Blocks;
+import net.minecraft.init.Items;
+import net.minecraft.item.ItemStack;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.WorldServer;
+
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidFishing;
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
+import com.github.tartaricacid.touhoulittlemaid.entity.projectile.MaidFishingHook;
+
+import cpw.mods.fml.common.FMLCommonHandler;
+import cpw.mods.fml.common.Mod;
+import cpw.mods.fml.common.event.FMLInitializationEvent;
+import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+import cpw.mods.fml.common.gameevent.TickEvent;
+
+/** MIT. Dedicated-server regression for the upstream fishing-water scan order. */
+@Mod(
+    modid = "tlm_maid_fishing_smoke",
+    name = "Maid fishing smoke",
+    version = "1",
+    dependencies = "required-after:touhou_little_maid")
+public final class MaidFishingSmoke {
+
+    private int ticks;
+    private boolean done;
+
+    @Mod.EventHandler
+    public void init(FMLInitializationEvent event) {
+        FMLCommonHandler.instance()
+            .bus()
+            .register(this);
+    }
+
+    @SubscribeEvent
+    public void tick(TickEvent.ServerTickEvent event) {
+        if (done || event.phase != TickEvent.Phase.END || ++ticks < 40) {
+            return;
+        }
+        try {
+            WorldServer world = MinecraftServer.getServer()
+                .worldServerForDimension(0);
+            world.getGameRules()
+                .setOrCreateGameRule("doMobSpawning", "false");
+            world.theChunkProviderServer.loadChunk(3, 3);
+            world.theChunkProviderServer.loadChunk(5, 3);
+
+            verifyHorizontalRingOrder(world);
+            verifyVerticalLayerOrder(world);
+            complete("PASS");
+            System.out.println(
+                "MAID_FISHING_SCAN_ORDER_PASS horizontal=51,79,53 nearest=53,79,50 vertical=83,79,50 above=80,80,50");
+        } catch (Throwable failure) {
+            failure.printStackTrace();
+            complete("FAIL");
+            System.err.println("MAID_FISHING_SCAN_ORDER_FAIL " + failure);
+        }
+    }
+
+    private void verifyHorizontalRingOrder(WorldServer world) {
+        int centerX = 50;
+        int centerY = 80;
+        int centerZ = 50;
+        clearTestArea(world, centerX, centerY, centerZ);
+        setWater(world, 51, 79, 53);
+        setWater(world, 53, 79, 50);
+
+        EntityMaid maid = mountedMaid(world, centerX + 0.5D, centerY, centerZ + 0.5D);
+        castOnce(maid, 51.5D, 79.85D, 53.5D, "horizontal scan returns the first point in ring order");
+    }
+
+    private void verifyVerticalLayerOrder(WorldServer world) {
+        int centerX = 90;
+        int centerY = 80;
+        int centerZ = 50;
+        clearTestArea(world, centerX, centerY, centerZ);
+        setWater(world, 90, 80, 50);
+        setWater(world, 93, 79, 50);
+
+        EntityMaid maid = mountedMaid(world, centerX + 0.5D, centerY, centerZ + 0.5D);
+        castOnce(maid, 93.5D, 79.85D, 50.5D, "zero vertical offset is scanned before the closer upper layer");
+    }
+
+    private static void clearTestArea(WorldServer world, int centerX, int centerY, int centerZ) {
+        for (int x = centerX - 6; x <= centerX + 6; x++) {
+            for (int y = centerY - 1; y <= centerY + 2; y++) {
+                for (int z = centerZ - 6; z <= centerZ + 6; z++) {
+                    world.setBlock(x, y, z, Blocks.air);
+                }
+            }
+        }
+    }
+
+    private static void setWater(WorldServer world, int x, int y, int z) {
+        world.setBlock(x, y, z, Blocks.water);
+        world.setBlock(x, y + 1, z, Blocks.air);
+    }
+
+    private static EntityMaid mountedMaid(WorldServer world, double x, double y, double z) {
+        EntityMaid maid = new EntityMaid(world);
+        maid.setPosition(x, y, z);
+        maid.setTamed(true);
+        maid.setRideable(true);
+        maid.getMaidInventory()
+            .setInventorySlotContents(MaidInventory.MAIN_HAND, new ItemStack(Items.fishing_rod));
+        require(world.spawnEntityInWorld(maid), "spawn fishing maid");
+
+        EntityBoat boat = new EntityBoat(world);
+        boat.setPosition(x, y, z);
+        require(world.spawnEntityInWorld(boat), "spawn fishing boat");
+        maid.mountEntity(boat);
+        require(maid.ridingEntity == boat, "maid mounts the prepared boat");
+        return maid;
+    }
+
+    private static void castOnce(EntityMaid maid, double expectedX, double expectedY, double expectedZ,
+        String message) {
+        EntityAIMaidFishing fishing = new EntityAIMaidFishing(maid);
+        require(fishing.shouldExecute(), "mounted maid starts the fishing task");
+        fishing.updateTask();
+
+        MaidFishingHook found = null;
+        for (Object value : maid.worldObj.loadedEntityList) {
+            if (value instanceof MaidFishingHook) {
+                MaidFishingHook hook = (MaidFishingHook) value;
+                if (!hook.isDead && hook.getMaidOwner() == maid) {
+                    found = hook;
+                    break;
+                }
+            }
+        }
+        require(found != null, "fishing task spawns a hook");
+        require(
+            Math.abs(found.posX - expectedX) < 0.001D && Math.abs(found.posY - expectedY) < 0.001D
+                && Math.abs(found.posZ - expectedZ) < 0.001D,
+            message + ": actual=" + found.posX + "," + found.posY + "," + found.posZ);
+        Entity seat = maid.ridingEntity;
+        found.setDead();
+        maid.mountEntity(null);
+        maid.setDead();
+        seat.setDead();
+    }
+
+    private void complete(String result) {
+        done = true;
+        try {
+            Files.write(Paths.get("result.txt"), result.getBytes(StandardCharsets.UTF_8));
+        } catch (Exception failure) {
+            throw new IllegalStateException("write fishing smoke result", failure);
+        }
+        MinecraftServer.getServer()
+            .initiateShutdown();
+    }
+
+    private static void require(boolean condition, String message) {
+        if (!condition) {
+            throw new AssertionError(message);
+        }
+    }
+}

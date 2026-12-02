@@ -136,29 +136,28 @@ public class EntityAIMaidFishing extends EntityAIBase {
         int x = MathHelper.floor_double(center.posX);
         int y = MathHelper.floor_double(center.posY);
         int z = MathHelper.floor_double(center.posZ);
-        Vec3 best = null;
-        double distance = 36.0D;
-        for (int dy = -3; dy <= 3; dy++) {
-            for (int dx = -6; dx <= 6; dx++) {
-                for (int dz = -6; dz <= 6; dz++) {
-                    int wx = x + dx;
-                    int wy = y + dy;
-                    int wz = z + dz;
-                    if (!maid.worldObj.blockExists(wx, wy, wz) || !maid.isWithinHomeDistance(wx, wy, wz)
-                        || !type.suitableFishingHook(maid, maid.worldObj, rod, wx, wy, wz)) {
-                        continue;
-                    }
-                    double nextDistance = center.getDistanceSq(wx + 0.5D, wy + 0.85D, wz + 0.5D);
-                    Vec3 eye = Vec3.createVectorHelper(center.posX, center.posY + center.getEyeHeight(), center.posZ);
-                    Vec3 surface = Vec3.createVectorHelper(wx + 0.5D, wy + 1.05D, wz + 0.5D);
-                    if (nextDistance < distance && maid.worldObj.rayTraceBlocks(eye, surface) == null) {
-                        best = Vec3.createVectorHelper(wx + 0.5D, wy + 0.85D, wz + 0.5D);
-                        distance = nextDistance;
+        Vec3 eye = Vec3.createVectorHelper(center.posX, center.posY + center.getEyeHeight(), center.posZ);
+        for (int dy = 0; dy <= 3; dy = dy > 0 ? -dy : 1 - dy) {
+            for (int ring = 0; ring < 6; ring++) {
+                for (int dx = 0; dx <= ring; dx = dx > 0 ? -dx : 1 - dx) {
+                    int startZ = dx < ring && dx > -ring ? ring : 0;
+                    for (int dz = startZ; dz <= ring; dz = dz > 0 ? -dz : 1 - dz) {
+                        int wx = x + dx;
+                        int wy = y + dy - 1;
+                        int wz = z + dz;
+                        if (!maid.worldObj.blockExists(wx, wy, wz) || !maid.isWithinHomeDistance(wx, wy, wz)
+                            || !type.suitableFishingHook(maid, maid.worldObj, rod, wx, wy, wz)) {
+                            continue;
+                        }
+                        Vec3 surface = Vec3.createVectorHelper(wx + 0.5D, wy + 1.05D, wz + 0.5D);
+                        if (maid.worldObj.rayTraceBlocks(eye, surface) == null) {
+                            return Vec3.createVectorHelper(wx + 0.5D, wy + 0.85D, wz + 0.5D);
+                        }
                     }
                 }
             }
         }
-        return best;
+        return null;
     }
 
     @Override

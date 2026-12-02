@@ -3452,3 +3452,27 @@ Y=81；同时回归上岸偏置、起点 Y/X/Z、46 步水道、海平面回退�
 `MAID_ITEM_INTERACTION_PASS callback=before-gui compass=write/clear/no-data creative=copy fallback=gui`。
 `spotlessApply build runServer` 成功（37 项任务，19 项执行，4m 5s）；发布 JAR 不含
 `MaidItemInteractionSmoke`。此项验证主人交互回调顺序和 Forge 1.7.10 物品栈语义，不代表完整 GTNH 整包验收。
+
+## 211. P3：钓鱼水点扫描顺序
+
+2026-12-03，JDK 25.0.5.1。上游 `MaidRideFindWaterTask(6, 3)` 从 `getBrainSearchPos()` 开始，
+垂直偏移按 `0,+1,-1,+2,-2,+3,-3` 遍历；每层扫描水平半径 0 到 5 的方形环，并返回首个通过
+`IFishingType` 检查的水点。本端原先扫描 `[-6,+6]` 方框、选欧氏距离最近点；现改为对应偏移与环序、
+首个合格点返回。Forge 1.7.10 的 `MathHelper#floor_double`、`World#blockExists`、
+`EntityCreature#isWithinHomeDistance` 和 `World#rayTraceBlocks` 均在目标编译源中可用；
+`IFishingType#suitableFishingHook` 使用 1.7.10 方块坐标签名。
+
+专用服务端预置真实船只、主手鱼竿及两处水面，直接驱动骑乘中的 `EntityAIMaidFishing` 并检查新生成的
+`MaidFishingHook`。水平场景中 A `(51,79,53)` 比 B `(53,79,50)` 更远，但按第 3 环顺序先遇到 A；
+跨层场景中较近的上层水 `(90,80,50)` 晚于第 0 垂直偏移扫描出的 `(93,79,50)`，两项都断言钩点坐标。
+夹具仅编译到独立 smoke source set，不进入发布 JAR。此切片保留本端额外视线检查及钩点相对水格 `y+0.85`
+的差异，也尚未迁移上游家园限制中心和先寻座、后骑乘寻水的阶段行为。
+
+```powershell
+.\gradlew.bat -I scripts/maid-fishing-smoke.gradle -PmaidFishingSmokeNativeJdk=true spotlessApply build runServer --offline --no-problems-report
+```
+
+精简服务端 `_work/maid-fishing-smoke/run-1796228722341/` 的 `result.txt` 为 `PASS`，日志含
+`MAID_FISHING_SCAN_ORDER_PASS horizontal=51,79,53 nearest=53,79,50 vertical=83,79,50 above=80,80,50`。
+JDK 25 `spotlessApply build runServer` 成功（37 项任务，10 项执行，3m 59s），
+独立 smoke source set 的 Checkstyle 通过；发布 JAR 不含 `MaidFishingSmoke`。
