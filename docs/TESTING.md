@@ -3292,3 +3292,15 @@ Et Futurum 运行目录 `_work/maid-mending-smoke/run-1796178764246/` 与无 Et 
 ```
 
 目录 `_work/maid-swim-smoke/seed-0-1796182542077/` 的 `result.txt` 为 `PASS`；日志含 `MAID_SWIM_SEA_LEVEL_FALLBACK_PASS centerSteps=25 square=5x5 y=5`、扩展后的 `MAID_SWIM_UPSTREAM_SEARCH_PASS`、`MAID_SWIM_TARGET_PATH_PASS steps=46` 和 `MAID_SWIM_PASS seed=0 ticks=75 minAir=6 health=20.0`。完整 `spotlessApply build runServer` 成功（37 项任务，14 项执行，2m 52s）；发布 JAR 不含 `MaidSwimSmoke`。该切片不移植上游水下节点评估器的完整邻接规则，也不证明自定义维度高度等同真实海平面或完整 GTNH 整包行为。
+
+## 203. P3：女仆死亡墓碑高度边界
+
+2026-12-02，JDK 25.0.5.1。对照上游 `EntityMaid#dropEquipment`：墓碑 Y 坐标限制在 `minBuildHeight + 5` 至 `maxBuildHeight`。Forge 1.7.10 没有负构建高度，实际编译目标的 `World#getActualHeight()` 可用；本端据此将 Y 限制在 5 至世界实际高度，避免低于世界边界的墓碑下一 tick 销毁并从索引移除，造成库存无法取回。
+
+Brain 专项对已驯服女仆分别设置虚空位置和超过世界顶端的位置，触发真实死亡库存移交，验证墓碑生成于边界坐标、钻石 / 背包 / 胶片都保全、没有重复散落物，且更新后仍存活。夹具只存在于 smoke source set，不进入生产 JAR。
+
+```powershell
+.\gradlew.bat -I scripts/maid-brain-smoke.gradle -PbrainSmokeNativeJdk=true -PbrainSeed=0 spotlessApply build runServer --offline --no-problems-report
+```
+
+精简服务端 `_work/maid-brain-smoke/seed-0-1796187758708/` 的 `result.txt` 为 `PASS`；日志含 `MAID_TOMBSTONE_HEIGHT_PASS cases=2 lower=5 upper=256`、`MAID_DEATH_INVENTORY_PASS cases=4` 和 `MAID_BRAIN_SERIAL_PASS`。`spotlessApply build runServer` 成功（37 项任务，1 项执行、36 项最新，2m 12s）。JDK 25 默认 `--release 8` 编译该 source set 会报“无法关闭编译器资源”，开关仅对专项改用 `source/target=1.8`，保持 Java 8 字节码且不改变生产编译设置。发布 JAR 不含 `MaidBrainSmoke`。此项验证新死亡位置的夹紧，不迁移既有范围外墓碑，也不代表完整 GTNH 整包验收。

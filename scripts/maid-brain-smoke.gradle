@@ -1,4 +1,4 @@
-// MIT. Run with: gradlew.bat -I scripts/maid-brain-smoke.gradle -PbrainSeed=0 runServer
+// MIT. Run with: gradlew.bat -I scripts/maid-brain-smoke.gradle -PbrainSmokeNativeJdk=true -PbrainSeed=0 runServer
 // Keep smoke classes out of the production source set and distribution JAR.
 gradle.beforeProject { p ->
     p.afterEvaluate {
@@ -11,7 +11,15 @@ gradle.beforeProject { p ->
             smoke.compileClasspath += p.sourceSets.main.output + p.sourceSets.main.compileClasspath
             p.tasks.named(smoke.compileJavaTaskName, JavaCompile).configure {
                 dependsOn(p.tasks.named('classes'))
-                options.release.set(8)
+                if ((p.findProperty('brainSmokeNativeJdk') ?: 'false').toString().toBoolean()) {
+                    // JDK 25 in this environment reports a compiler resource-close error with --release.
+                    // Compile this Java 8 API-compatible fixture with equivalent source/target bytecode settings.
+                    options.release.unset()
+                    sourceCompatibility = '1.8'
+                    targetCompatibility = '1.8'
+                } else {
+                    options.release.set(8)
+                }
                 options.compilerArgs.add('-Xlint:-options')
             }
             p.tasks.named('runServer', JavaExec).configure {

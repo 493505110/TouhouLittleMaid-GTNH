@@ -17,7 +17,9 @@ final class MaidDeathInventory {
         if (maid.isTamed() && ownerId != null && !ownerId.isEmpty()) {
             // PORT: upstream collects the maid inventory, backpack and film
             // in an EntityTombstone, including when the owner is offline.
-            EntityTombstone tombstone = new EntityTombstone(maid.worldObj, ownerId, maid.posX, maid.posY, maid.posZ);
+            // Forge 1.7.10 starts at Y=0; keep the tombstone above the bedrock layer and below the world ceiling.
+            double tombstoneY = Math.max(5.0D, Math.min(maid.worldObj.getActualHeight(), maid.posY));
+            EntityTombstone tombstone = new EntityTombstone(maid.worldObj, ownerId, maid.posX, tombstoneY, maid.posZ);
             tombstone.setMaidName(maid.getCommandSenderName());
             for (int slot = 0; slot < MaidInventory.SIZE; slot++) {
                 ItemStack stack = maid.getMaidInventory()

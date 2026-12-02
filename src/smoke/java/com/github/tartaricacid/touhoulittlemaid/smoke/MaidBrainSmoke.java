@@ -135,6 +135,48 @@ public final class MaidBrainSmoke {
         System.out.println("MAID_DEATH_INVENTORY_PASS cases=4");
     }
 
+    private void checkTombstoneHeightBounds() {
+        int actualHeight = world.getActualHeight();
+        double[] startHeights = { -100.0D, actualHeight + 20.0D };
+        double[] expectedHeights = { 5.0D, actualHeight };
+        for (int i = 0; i < startHeights.length; i++) {
+            deathDrops.clear();
+            collectedTombstone = null;
+            deathMode = 0;
+            deathProbe = new EntityMaid(world);
+            deathProbe.setPosition(30.5D, startHeights[i], 30.5D);
+            deathProbe.setTamed(true);
+            deathProbe.func_152115_b(
+                UUID.randomUUID()
+                    .toString());
+            deathProbe.setMaidBackpackId("small_backpack");
+            deathProbe.getMaidInventory()
+                .setInventorySlotContents(MaidInventory.OFF_HAND, new ItemStack(Items.diamond, 3));
+            deathProbe.setHealth(0.0F);
+            deathProbe.onDeath(DamageSource.outOfWorld);
+
+            EntityTombstone tombstone = collectedTombstone;
+            require(tombstone != null && world.loadedEntityList.contains(tombstone), "bounded grave spawns case=" + i);
+            require(tombstone.posY == expectedHeights[i], "grave y clamped case=" + i + " y=" + tombstone.posY);
+            int diamonds = 0;
+            int backpacks = 0;
+            int films = 0;
+            for (ItemStack stack : tombstone.getItems()) {
+                if (stack == null) continue;
+                if (stack.getItem() == Items.diamond) diamonds += stack.stackSize;
+                if (stack.getItem() == ModItems.MAID_BACKPACK_SMALL) backpacks += stack.stackSize;
+                if (stack.getItem() == ModItems.FILM) films += stack.stackSize;
+            }
+            require(diamonds == 3 && backpacks == 1 && films == 1, "grave contents survive clamp case=" + i);
+            require(deathDrops.isEmpty(), "clamped grave does not duplicate loose drops case=" + i);
+            tombstone.onUpdate();
+            require(tombstone.isEntityAlive(), "clamped grave survives update case=" + i);
+            tombstone.setDead();
+            deathProbe = null;
+        }
+        System.out.println("MAID_TOMBSTONE_HEIGHT_PASS cases=2 lower=5 upper=" + actualHeight);
+    }
+
     @Mod.EventHandler
     public void init(FMLInitializationEvent event) {
         EntityRegistry.registerModEntity(BrainTarget.class, "brain_target", 0, this, 64, 1, false);
@@ -349,6 +391,7 @@ public final class MaidBrainSmoke {
                     activity(MaidActivity.WORK);
                     require(maid.getAttackTarget() == null && !maid.isUsingItem(), "no final task state");
                     checkDeathInventory();
+                    checkTombstoneHeightBounds();
                     System.out.println(
                         "MAID_BRAIN_SERIAL_PASS seed=" + Long
                             .getLong("tlm.brain.seed", 0) + " coreTicks=" + coreTicks + " workResets=" + workResets);
