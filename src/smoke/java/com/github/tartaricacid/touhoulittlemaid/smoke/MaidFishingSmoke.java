@@ -53,12 +53,15 @@ public final class MaidFishingSmoke {
                 .setOrCreateGameRule("doMobSpawning", "false");
             world.theChunkProviderServer.loadChunk(3, 3);
             world.theChunkProviderServer.loadChunk(5, 3);
+            world.theChunkProviderServer.loadChunk(7, 3);
+            world.theChunkProviderServer.loadChunk(8, 3);
 
             verifyHorizontalRingOrder(world);
             verifyVerticalLayerOrder(world);
+            verifyHomeRestrictionAnchor(world);
             complete("PASS");
             System.out.println(
-                "MAID_FISHING_SCAN_ORDER_PASS horizontal=51,79,53 nearest=53,79,50 vertical=83,79,50 above=80,80,50");
+                "MAID_FISHING_SCAN_ORDER_PASS horizontal=51,79,53 nearest=53,79,50 vertical=83,79,50 above=80,80,50 home=126,79,50 nearer=135,79,50");
         } catch (Throwable failure) {
             failure.printStackTrace();
             complete("FAIL");
@@ -88,6 +91,29 @@ public final class MaidFishingSmoke {
 
         EntityMaid maid = mountedMaid(world, centerX + 0.5D, centerY, centerZ + 0.5D);
         castOnce(maid, 93.5D, 79.85D, 50.5D, "zero vertical offset is scanned before the closer upper layer");
+    }
+
+    private void verifyHomeRestrictionAnchor(WorldServer world) {
+        int homeX = 130;
+        int centerY = 80;
+        int homeZ = 50;
+        clearTestArea(world, homeX, centerY, homeZ);
+        setWater(world, 126, 79, 50);
+        setWater(world, 135, 79, 50);
+
+        EntityMaid maid = mountedMaid(world, 131.5D, centerY, 50.5D);
+        maid.setHomeMode(true);
+        maid.setHomeArea(homeX, centerY, homeZ, 16);
+        require(
+            maid.isHomeMode() && maid.hasHome() && maid.getHomePosition().posX == homeX,
+            "home restriction is enabled at the requested search origin");
+        require(
+            maid.isWithinHomeDistance(126, 79, 50) && maid.isWithinHomeDistance(135, 79, 50),
+            "both home-centered water candidates satisfy the home restriction");
+        require(
+            maid.getDistanceSq(126.0D, 79.0D, 50.0D) < 36.0D && maid.getDistanceSq(135.0D, 79.0D, 50.0D) < 36.0D,
+            "both candidate water points remain inside the maid's six-block range");
+        castOnce(maid, 126.5D, 79.85D, 50.5D, "home restriction center anchors the water scan");
     }
 
     private static void clearTestArea(WorldServer world, int centerX, int centerY, int centerZ) {

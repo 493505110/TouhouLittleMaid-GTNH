@@ -3476,3 +3476,24 @@ Y=81；同时回归上岸偏置、起点 Y/X/Z、46 步水道、海平面回退�
 `MAID_FISHING_SCAN_ORDER_PASS horizontal=51,79,53 nearest=53,79,50 vertical=83,79,50 above=80,80,50`。
 JDK 25 `spotlessApply build runServer` 成功（37 项任务，10 项执行，3m 59s），
 独立 smoke source set 的 Checkstyle 通过；发布 JAR 不含 `MaidFishingSmoke`。
+
+## 212. P3：钓鱼 home restriction 搜索中心
+
+2026-12-03，JDK 25.0.5.1。上游 `EntityMaid#getBrainSearchPos()` 在 home restriction 生效时返回限制中心，
+否则返回实体方块位置。1.7.10 反编译的 `EntityCreature` 确认 `setHomeArea` 设置 `ChunkCoordinates` 家园点，
+`getHomePosition/hasHome/isWithinHomeDistance` 均可用；本端通过 `isHomeMode() && hasHome()` 选家园点，
+其余情况继续取实体坐标向下取整。家园点仍使用本端既有 home restriction / `isWithinHomeDistance` 检查。
+
+专用服务端让骑船女仆位于 `(131.5,80,50.5)`，限制中心设为 `(130,80,50)`，预置水点 A `(126,79,50)`、
+B `(135,79,50)`。两点都在女仆的严格 6 格水点距离和 16 格家园半径内；以实体方块位置为中心时 B 较近且在第 4 环，
+A 位于第 5 环；以限制中心为中心时 A 在第 4 环，早于 B 的第 5 环。真实 AI 生成的钩点断言命中 A。
+该行为仍不覆盖上游和本端在未骑乘时的寻座阶段差异，也不改变附加视线检查或钩点高度。
+
+```powershell
+.\gradlew.bat -I scripts/maid-fishing-smoke.gradle -PmaidFishingSmokeNativeJdk=true spotlessApply build runServer --offline --no-problems-report
+```
+
+精简服务端运行目录 `_work/maid-fishing-smoke/run-1796229833302/` 的 `result.txt` 为 `PASS`，日志含
+`MAID_FISHING_SCAN_ORDER_PASS horizontal=51,79,53 nearest=53,79,50 vertical=83,79,50 above=80,80,50 home=126,79,50 nearer=135,79,50`。
+完整 `spotlessApply build runServer` 成功（37 项任务，19 项执行，3m 6s），专用服和 smoke Checkstyle 通过；
+发布 JAR 不含 `MaidFishingSmoke`。这项验证家园限制开启时的搜索中心，不代表其他搜索阶段已完全等价。

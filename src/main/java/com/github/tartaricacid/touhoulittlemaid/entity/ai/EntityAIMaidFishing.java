@@ -6,6 +6,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.ai.EntityAIBase;
 import net.minecraft.entity.item.EntityBoat;
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.ChunkCoordinates;
 import net.minecraft.util.MathHelper;
 import net.minecraft.util.Vec3;
 
@@ -133,9 +134,20 @@ public class EntityAIMaidFishing extends EntityAIBase {
     }
 
     private Vec3 findFishingSpot(Entity center, ItemStack rod, IFishingType type) {
-        int x = MathHelper.floor_double(center.posX);
-        int y = MathHelper.floor_double(center.posY);
-        int z = MathHelper.floor_double(center.posZ);
+        int x;
+        int y;
+        int z;
+        if (maid.isHomeMode() && maid.hasHome()) {
+            // PORT: upstream EntityMaid#getBrainSearchPos — the active home restriction is the search origin.
+            ChunkCoordinates home = maid.getHomePosition();
+            x = home.posX;
+            y = home.posY;
+            z = home.posZ;
+        } else {
+            x = MathHelper.floor_double(center.posX);
+            y = MathHelper.floor_double(center.posY);
+            z = MathHelper.floor_double(center.posZ);
+        }
         Vec3 eye = Vec3.createVectorHelper(center.posX, center.posY + center.getEyeHeight(), center.posZ);
         for (int dy = 0; dy <= 3; dy = dy > 0 ? -dy : 1 - dy) {
             for (int ring = 0; ring < 6; ring++) {

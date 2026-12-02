@@ -85,6 +85,10 @@
       1.7.10 `MathHelper#floor_double`、`World#blockExists`、`EntityCreature#isWithinHomeDistance`、
       `IFishingType#suitableFishingHook` 与 `World#rayTraceBlocks` 均由本端编译及专用服验证；
       水平双候选与垂直跨层用例见 `TESTING.md` 第 211 节。该切片不表示钓鱼整体已与上游等价。
+- [x] P3：钓鱼在 home mode 生效时以 `EntityMaid#getHomePosition()` 为水点搜索中心，对齐上游
+      `getBrainSearchPos()` 的限制中心分支；无 home restriction 时仍以当前实体方块位置为中心。
+      1.7.10 `isHomeMode/hasHome/getHomePosition/setHomeArea` 及限制距离 API 已核对，家园点与实体位置分离的真实鱼钩位置见
+      `TESTING.md` 第 212 节。
 - [x] P3：死亡墓碑 Y 坐标限制在 Forge 1.7.10 世界高度范围内，按上游使用世界下界 +5 和上界夹紧；
       1.7.10 世界下界为 0，使用 `World#getActualHeight()`，避免虚空下方的墓碑在下一 tick 销毁并丢失内容。
       虚空死亡、超高死亡的墓碑生成、库存 / 背包 / 胶片保全及后续存活由 `TESTING.md` 第 203 节验证。
@@ -119,8 +123,8 @@
 - P3：钓鱼继续使用 1.7.10 Forge 鱼获池和简化状态机；开阔水域标志不替代 Forge 鱼获池的类别与战利品选择。
   池域只认原版静止 / 流动水源方块，模组液体须通过 `IFishingType` 定制。默认鱼钩在空气中有 10 tick 宽限，
   连续第 11 tick 清理；定制钓鱼类型默认保留自身落点生命周期，需要短暂离水容忍时可显式启用。
-  已对齐水点纵向偏移和水平环的首个匹配顺序；其余差异包括上游用家园限制中心（无家园限制时用方块位置），
-  本端仍以选中座位 / 女仆实体位置为搜索中心；本端还保留上游没有的视线检查，并以水面上方 0.85 格而非方块中心抛钩。
+  已对齐水点纵向偏移、水平环的首个匹配顺序和启用 home mode 时的家园限制搜索中心；
+  非 home mode 下搜索锚点仍使用选中座位 / 女仆实体位置。本端还保留上游没有的视线检查，并以水面上方 0.85 格而非方块中心抛钩。
   未骑乘时先按候选座位附近水点筛座位的阶段顺序也仍与上游分开寻座、骑乘后找水不同，后续逐项验证。
   水下脱险空气搜索使用水平半径 16、垂直 ±16 的已加载区块范围，并遍历至目标或范围耗尽；若未找到路线，
   以 `WorldProvider#getAverageGroundLevel() + 1` 近似上游海平面目标，再扫描当前位置上方 5×5 空气点并求路。
