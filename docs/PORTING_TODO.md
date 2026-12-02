@@ -2082,6 +2082,8 @@
       已核对，分叉路线的干燥 / 水中目标选择分别见 `TESTING.md` 第 205 节。
 - [x] P3：水下目标寻路的起点 Y 对齐上游 `MaidUnderWaterNodeEvaluator#getStart`，以 `floor(minY + 0.5)`
       取整；仅影响普通水下目标导航，不改变脱险 BFS 的起点。小数高度边界及 16 格可达性见 `TESTING.md` 第 206 节。
+- [x] P3：水下目标寻路起点 X/Z 改用碰撞箱 `minX/minZ` 取整，完成上游 `getStart` 三轴坐标映射；
+      Forge 1.7.10 `AxisAlignedBB` 实际反编译源确认这些字段为公开 double。整数实体坐标的中心格目标路径见 `TESTING.md` 第 207 节。
 - [x] P3：替身地藏改由 `InteractMaidEvent` 在女仆默认界面前处理；主人使用时同步无敌状态、
       消耗一件并取消 GUI，已无敌时保留物品并继续常规交互。1.7.10 实际 `EntityPlayer#interactWith`
       会在成功 `interactFirst` 后恢复创造模式物品数量；见 `TESTING.md` 第 204 节。

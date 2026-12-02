@@ -172,9 +172,9 @@ public final class MaidSwimPathFinder {
     /** Finds an exact destination in water, or a place to stand at its edge. */
     PathEntity findPath(PathPoint goal) {
         PathPoint startCell = new PathPoint(
-            this.start.cell.xCoord,
+            MathHelper.floor_double(this.bounds.minX),
             MathHelper.floor_double(this.bounds.minY + 0.5D),
-            this.start.cell.zCoord);
+            MathHelper.floor_double(this.bounds.minZ));
         Node searchStart = new Node(startCell, null, this.start.x, this.start.y, this.start.z, 0);
         if (searchStart.cell.distanceToSquared(goal) > RANGE * RANGE) {
             return null;

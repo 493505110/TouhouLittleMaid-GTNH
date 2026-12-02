@@ -111,6 +111,7 @@ public final class MaidSwimSmoke {
         testTargetPathBeyondStepLimit();
         testBoardingTargetBias();
         testBoardingStartOffset();
+        testBoardingHorizontalStartOffset();
         System.out.println(
             "MAID_SWIM_UPSTREAM_SEARCH_PASS airSteps>24 range=horizontal16/vertical16 airVisits>1024"
                 + " seaLevelCenter=1 seaLevelSquare=1 targetSteps>24");
@@ -314,6 +315,44 @@ public final class MaidSwimSmoke {
         System.out.println("MAID_SWIM_BOARDING_START_PASS startY=80.5 nodeY=81 goalY=97 range=16");
 
         for (int y = 78; y <= 98; y++) world.setBlock(x, y, z, Blocks.air);
+    }
+
+    private void testBoardingHorizontalStartOffset() {
+        int x = 44;
+        int y = 80;
+        int z = 62;
+        for (int blockX = x - 2; blockX <= x + 2; blockX++) {
+            for (int blockZ = z - 2; blockZ <= z + 2; blockZ++) {
+                for (int blockY = 74; blockY <= 90; blockY++) {
+                    world.setBlock(blockX, blockY, blockZ, Blocks.water);
+                }
+            }
+        }
+
+        EntityMaid probe = new EntityMaid(world);
+        probe.setPosition(x, y, z);
+        require(probe.handleWaterMovement() && probe.isInWater(), "integer horizontal probe starts submerged");
+        PathEntity path = probe.getNavigator()
+            .getPathToXYZ(x + 0.5D, y, z + 0.5D);
+        require(
+            path != null && "SwimPath".equals(
+                path.getClass()
+                    .getSimpleName()),
+            "bounding-box horizontal start reaches a target in the entity center cells");
+        require(
+            path.getCurrentPathLength() == 2 && path.getFinalPathPoint().xCoord == x
+                && path.getFinalPathPoint().yCoord == y
+                && path.getFinalPathPoint().zCoord == z,
+            "horizontal start offset produces the two-node route from minX/minZ to center target");
+        System.out.println("MAID_SWIM_BOARDING_START_XZ_PASS start=43,80,61 goal=44,80,62 steps=2");
+
+        for (int blockX = x - 2; blockX <= x + 2; blockX++) {
+            for (int blockZ = z - 2; blockZ <= z + 2; blockZ++) {
+                for (int blockY = 74; blockY <= 90; blockY++) {
+                    world.setBlock(blockX, blockY, blockZ, Blocks.air);
+                }
+            }
+        }
     }
 
     private void carveSwimCell(int x, int y, int z) {

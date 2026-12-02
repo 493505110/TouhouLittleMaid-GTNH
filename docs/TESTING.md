@@ -3366,3 +3366,20 @@ Brain 专项对已驯服女仆分别设置虚空位置和超过世界顶端的�
 `MAID_SWIM_BOARDING_START_PASS startY=80.5 nodeY=81 goalY=97 range=16`、上岸偏置、46 步水道和真实低氧脱险通过标记。
 完整 `spotlessApply build runServer` 成功（37 项任务，19 项执行，3m 30s），最新发布 JAR 不含 `MaidSwimSmoke`。
 该专项验证水下网格起点的 Y 取整边界，不改变游泳碰撞箱、X/Z 起点策略或六轴邻接规则。
+
+## 207. P3：水下寻路起点 X/Z 对齐
+
+2026-12-02，JDK 25.0.5.1。上游 `MaidUnderWaterNodeEvaluator#getStart` 以碰撞箱 `minX/minZ` 向下取整，
+本端之前仍按实体中心 `posX/posZ` 取整。Forge 1.7.10 实际反编译源
+`build/rfg/minecraft-src/java/net/minecraft/util/AxisAlignedBB.java` 确认 `minX/minZ` 是公开 `double` 字段；
+本端 `EntityMaid` 宽 0.6，在整数坐标处其包围箱跨入前一 X/Z 方块。
+
+专用服在 `(44,80,62)` 水域放置整数坐标探针，请求到实体中心格 `(44,80,62)`。上游起点取整为
+`(43,80,61)`，真实水下寻路返回两节点 `SwimPath`；此前起点与目标格相同，搜索因起点不作为终点而无法产生该路径。
+测试同时回归 y=80.5 到 y=97 的垂直边界场景及前述上岸偏置、长路径、海平面回退和低氧脱险。
+
+```powershell
+.\gradlew.bat -I scripts/maid-swim-smoke.gradle -PswimSmokeNativeJdk=true -PswimSeed=0 spotlessApply build runServer --offline --no-problems-report
+```
+
+该切片只更改普通水下目标搜索的水平起点格，不改变实体碰撞箱、脱险 BFS 起点或六轴邻接。
