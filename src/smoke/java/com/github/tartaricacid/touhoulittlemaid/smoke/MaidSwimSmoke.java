@@ -112,6 +112,7 @@ public final class MaidSwimSmoke {
         testBoardingTargetBias();
         testBoardingStartOffset();
         testBoardingHorizontalStartOffset();
+        testBoardingDiagonalTarget();
         testBoardingTargetYOffset();
         System.out.println(
             "MAID_SWIM_UPSTREAM_SEARCH_PASS airSteps>24 range=horizontal16/vertical16 airVisits>1024"
@@ -334,18 +335,18 @@ public final class MaidSwimSmoke {
         probe.setPosition(x, y, z);
         require(probe.handleWaterMovement() && probe.isInWater(), "integer horizontal probe starts submerged");
         PathEntity path = probe.getNavigator()
-            .getPathToXYZ(x + 0.5D, y, z + 0.5D);
+            .getPathToXYZ(x + 1.5D, y, z - 0.5D);
         require(
             path != null && "SwimPath".equals(
                 path.getClass()
                     .getSimpleName()),
             "bounding-box horizontal start reaches a target in the entity center cells");
         require(
-            path.getCurrentPathLength() == 2 && path.getFinalPathPoint().xCoord == x
+            path.getCurrentPathLength() == 2 && path.getFinalPathPoint().xCoord == x + 1
                 && path.getFinalPathPoint().yCoord == y
-                && path.getFinalPathPoint().zCoord == z,
-            "horizontal start offset produces the two-node route from minX/minZ to center target");
-        System.out.println("MAID_SWIM_BOARDING_START_XZ_PASS start=43,80,61 goal=44,80,62 steps=2");
+                && path.getFinalPathPoint().zCoord == z - 1,
+            "horizontal start offset reaches a two-node cardinal target from minX/minZ");
+        System.out.println("MAID_SWIM_BOARDING_START_XZ_PASS start=43,80,61 goal=45,80,61 steps=2");
 
         for (int blockX = x - 2; blockX <= x + 2; blockX++) {
             for (int blockZ = z - 2; blockZ <= z + 2; blockZ++) {
@@ -386,6 +387,57 @@ public final class MaidSwimSmoke {
         for (int blockX = x - 1; blockX <= x + 1; blockX++) {
             for (int blockZ = z - 1; blockZ <= z + 1; blockZ++) {
                 for (int blockY = 78; blockY <= 85; blockY++) {
+                    world.setBlock(blockX, blockY, blockZ, Blocks.air);
+                }
+            }
+        }
+    }
+
+    private void testBoardingDiagonalTarget() {
+        int x = 44;
+        int y = 80;
+        int z = 62;
+        for (int blockX = x - 2; blockX <= x + 2; blockX++) {
+            for (int blockZ = z - 2; blockZ <= z + 2; blockZ++) {
+                for (int blockY = 74; blockY <= 90; blockY++) {
+                    world.setBlock(blockX, blockY, blockZ, Blocks.water);
+                }
+            }
+        }
+
+        EntityMaid probe = new EntityMaid(world);
+        probe.setPosition(x, y, z);
+        require(probe.handleWaterMovement() && probe.isInWater(), "diagonal target probe starts submerged");
+        PathEntity path = probe.getNavigator()
+            .getPathToXYZ(x + 0.5D, y, z + 0.5D);
+        require(
+            path != null && "SwimPath".equals(
+                path.getClass()
+                    .getSimpleName()),
+            "ordinary water target accepts a horizontal diagonal neighbor");
+        require(
+            path.getCurrentPathLength() == 1 && path.getFinalPathPoint().xCoord == x
+                && path.getFinalPathPoint().yCoord == y
+                && path.getFinalPathPoint().zCoord == z,
+            "horizontal diagonal target is reached in one node");
+        System.out.println(
+            "MAID_SWIM_DIAGONAL_TARGET_PASS start=" + (x - 1)
+                + ","
+                + y
+                + ","
+                + (z - 1)
+                + " goal="
+                + x
+                + ","
+                + y
+                + ","
+                + z
+                + " steps="
+                + path.getCurrentPathLength());
+
+        for (int blockX = x - 2; blockX <= x + 2; blockX++) {
+            for (int blockZ = z - 2; blockZ <= z + 2; blockZ++) {
+                for (int blockY = 74; blockY <= 90; blockY++) {
                     world.setBlock(blockX, blockY, blockZ, Blocks.air);
                 }
             }

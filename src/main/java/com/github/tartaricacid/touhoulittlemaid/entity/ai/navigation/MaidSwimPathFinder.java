@@ -30,8 +30,15 @@ public final class MaidSwimPathFinder {
     private static final int MAX_FALLBACK_VISITS = 65_536;
     private static final int RANGE = 16;
     private static final int UNLIMITED = -1;
-    private static final ForgeDirection[] DIRECTIONS = { ForgeDirection.UP, ForgeDirection.NORTH, ForgeDirection.SOUTH,
-        ForgeDirection.WEST, ForgeDirection.EAST, ForgeDirection.DOWN };
+    private static final DirectionStep[] DIRECTIONS = { new DirectionStep(0, 1, 0), new DirectionStep(0, 0, -1),
+        new DirectionStep(0, 0, 1), new DirectionStep(-1, 0, 0), new DirectionStep(1, 0, 0),
+        new DirectionStep(0, -1, 0) };
+    // Ordinary target paths follow the upstream amphibious evaluator's horizontal diagonals.
+    // Air-search and sea-level fallback keep six-axis movement for their escape semantics.
+    private static final DirectionStep[] TARGET_DIRECTIONS = { new DirectionStep(0, 1, 0), new DirectionStep(0, 0, -1),
+        new DirectionStep(0, 0, 1), new DirectionStep(-1, 0, 0), new DirectionStep(1, 0, 0),
+        new DirectionStep(0, -1, 0), new DirectionStep(-1, 0, -1), new DirectionStep(-1, 0, 1),
+        new DirectionStep(1, 0, -1), new DirectionStep(1, 0, 1) };
 
     private final World world;
     private final AxisAlignedBB bounds;
@@ -132,11 +139,11 @@ public final class MaidSwimPathFinder {
             if (node.previous != null && node.cell.equals(goal)) {
                 return node;
             }
-            for (ForgeDirection direction : DIRECTIONS) {
+            for (DirectionStep direction : DIRECTIONS) {
                 PathPoint cell = new PathPoint(
-                    node.cell.xCoord + direction.offsetX,
-                    node.cell.yCoord + direction.offsetY,
-                    node.cell.zCoord + direction.offsetZ);
+                    node.cell.xCoord + direction.x,
+                    node.cell.yCoord + direction.y,
+                    node.cell.zCoord + direction.z);
                 Node previous = visited.get(cell);
                 int dx = cell.xCoord - this.start.cell.xCoord;
                 int dz = cell.zCoord - this.start.cell.zCoord;
@@ -145,7 +152,7 @@ public final class MaidSwimPathFinder {
                     || cell.yCoord > maxY) {
                     continue;
                 }
-                Node next = step(node, direction, cell);
+                Node next = step(node, direction.x, direction.y, direction.z, cell);
                 if (canEnter(next)) {
                     visited.put(cell, next);
                     pending.add(next);
@@ -187,6 +194,7 @@ public final class MaidSwimPathFinder {
             pending,
             node -> node.cell.equals(goal),
             cell -> searchStart.cell.distanceToSquared(cell) <= RANGE * RANGE,
+            TARGET_DIRECTIONS,
             MAX_VISITS);
         if (end == null) {
             return null;
@@ -219,11 +227,16 @@ public final class MaidSwimPathFinder {
     }
 
     private Node search(Queue<Node> pending, Predicate<Node> goal, Predicate<PathPoint> inBounds, int maxVisits) {
-        return search(this.start, pending, goal, inBounds, maxVisits);
+        return search(this.start, pending, goal, inBounds, DIRECTIONS, maxVisits);
     }
 
     private Node search(Node searchStart, Queue<Node> pending, Predicate<Node> goal, Predicate<PathPoint> inBounds,
         int maxVisits) {
+        return search(searchStart, pending, goal, inBounds, DIRECTIONS, maxVisits);
+    }
+
+    private Node search(Node searchStart, Queue<Node> pending, Predicate<Node> goal, Predicate<PathPoint> inBounds,
+        DirectionStep[] directions, int maxVisits) {
         Map<PathPoint, Node> visited = new HashMap<>();
         pending.add(searchStart);
         visited.put(searchStart.cell, searchStart);
@@ -235,16 +248,16 @@ public final class MaidSwimPathFinder {
             if (node.previous != null && goal.test(node)) {
                 return node;
             }
-            for (ForgeDirection direction : DIRECTIONS) {
+            for (DirectionStep direction : directions) {
                 PathPoint cell = new PathPoint(
-                    node.cell.xCoord + direction.offsetX,
-                    node.cell.yCoord + direction.offsetY,
-                    node.cell.zCoord + direction.offsetZ);
+                    node.cell.xCoord + direction.x,
+                    node.cell.yCoord + direction.y,
+                    node.cell.zCoord + direction.z);
                 Node previous = visited.get(cell);
                 if (previous != null && previous.steps <= node.steps + 1 || !inBounds.test(cell)) {
                     continue;
                 }
-                Node next = step(node, direction, cell);
+                Node next = step(node, direction.x, direction.y, direction.z, cell);
                 if (canEnter(next)) {
                     visited.put(cell, next);
                     pending.add(next);
@@ -277,10 +290,15 @@ public final class MaidSwimPathFinder {
     }
 
     private static Node step(Node node, ForgeDirection direction, PathPoint cell) {
-        return direction.offsetY == 0
-            ? new Node(cell, node, cell.xCoord + 0.5D, node.y, cell.zCoord + 0.5D, node.steps + 1)
+        return step(node, direction.offsetX, direction.offsetY, direction.offsetZ, cell);
+    }
+
+    private static Node step(Node node, int offsetX, int offsetY, int offsetZ, PathPoint cell) {
+        return offsetY == 0 ? new Node(cell, node, cell.xCoord + 0.5D, node.y, cell.zCoord + 0.5D, node.steps + 1)
             : new Node(cell, node, node.x, cell.yCoord, node.z, node.steps + 1);
     }
+
+    private record DirectionStep(int x, int y, int z) {}
 
     private boolean canEnter(Node next) {
         int eyeY = MathHelper.floor_double(next.y + this.eyeHeight);

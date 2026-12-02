@@ -3375,7 +3375,9 @@ Brain 专项对已驯服女仆分别设置虚空位置和超过世界顶端的�
 本端 `EntityMaid` 宽 0.6，在整数坐标处其包围箱跨入前一 X/Z 方块。
 
 专用服在 `(44,80,62)` 水域放置整数坐标探针，请求到实体中心格 `(44,80,62)`。上游起点取整为
-`(43,80,61)`，真实水下寻路返回两节点 `SwimPath`；此前起点与目标格相同，搜索因起点不作为终点而无法产生该路径。
+`(43,80,61)`；在第 209 节补齐水平对角邻接后，该中心目标现在由独立对角专项以一步
+`SwimPath` 验证，起点 X/Z 适配的现行回归则请求两格外的同层目标并保留两步路线。
+此前起点与目标格相同，搜索因起点不作为终点而无法产生该路径。
 测试同时回归 y=80.5 到 y=97 的垂直边界场景及前述上岸偏置、长路径、海平面回退和低氧脱险。
 
 ```powershell
@@ -3400,3 +3402,29 @@ Y=81；同时回归上岸偏置、起点 Y/X/Z、46 步水道、海平面回退�
 ```
 
 该专项验证目标坐标映射，不改变游泳碰撞箱、六轴邻接或上浮代价差异。
+
+## 209. P3：普通水下目标水平对角邻接
+
+2026-12-02，JDK 25.0.5.1。对照上游 `AmphibiousNodeEvaluator` 的水平八邻居，
+核对 Forge 1.7.10 实际 API：`ForgeDirection` 只有六个轴向枚举，`PathPoint` 提供坐标和
+`distanceTo` / `distanceToSquared`，没有现代 `Direction` 或 `costMalus` 字段。本端为普通目标
+路径加入四个水平对角方向，使用自定义坐标步；脱险空气搜索和海平面回退继续六轴，避免改变
+已验证的空气范围与回退路线。上浮节点的 `costMalus++` 仍因 1.7.10 `PathPoint` 缺少代价字段而
+独立暂缓。
+
+复用起点包围盒偏置夹具：独立对角探针的网格起点为 `(43,80,61)`，目标中心格为 `(44,80,62)`。
+加入对角邻接后，真实 `MaidNavigate#getPathToXYZ` 返回长度 1 的 `SwimPath`；日志标记
+`MAID_SWIM_DIAGONAL_TARGET_PASS start=43,80,61 goal=44,80,62 steps=1`。同一专项还保留
+起点 X/Z、起点 Y、目标 Y、上岸偏置、46 步水道、海平面回退和真实低氧脱险回归。
+
+```powershell
+.\gradlew.bat -I scripts/maid-swim-smoke.gradle -PswimSmokeNativeJdk=true -PswimSeed=0 spotlessApply build runServer --offline --no-problems-report
+```
+
+运行目录 `_work/maid-swim-smoke/seed-0-1796216050949/` 的 `result.txt` 为 `PASS`；日志同时含
+`MAID_SWIM_BOARDING_START_XZ_PASS start=43,80,61 goal=45,80,61 steps=2`、
+`MAID_SWIM_DIAGONAL_TARGET_PASS start=43,80,61 goal=44,80,62 steps=1`、
+`MAID_SWIM_TARGET_PATH_PASS steps=46`、`MAID_SWIM_SEA_LEVEL_FALLBACK_PASS` 及
+`MAID_SWIM_PASS seed=0 ticks=75 minAir=6 health=20.0`。完整 `spotlessApply build runServer`
+成功（37 项任务，6 项执行，1m 14s），发布 JAR 不含 `MaidSwimSmoke`。该专项证明普通目标
+路径的对角邻接，不代表上浮 `costMalus`、游泳碰撞箱或完整 GTNH 整包验收。
