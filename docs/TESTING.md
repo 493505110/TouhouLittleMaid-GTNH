@@ -3346,3 +3346,23 @@ Brain 专项对已驯服女仆分别设置虚空位置和超过世界顶端的�
 专项日志包含 `MAID_SWIM_BOARDING_BIAS_PASS landMinY=81 waterMinY=77`，并回归 46 步目标路径、
 海平面回退、上浮搜索及真实低氧脱险；`spotlessApply build runServer` 全部通过。该测试覆盖本端
 单目标选择差异，不代表已移植上游水下节点评估器的邻接规则或完整 GTNH 整包行为。
+
+## 206. P3：水下寻路起点 Y 对齐
+
+2026-12-02，JDK 25.0.5.1。上游 `MaidUnderWaterNodeEvaluator#getStart` 使用
+`floor(boundingBox.minY + 0.5)` 生成起始节点；本端此前直接向下取整。Forge 1.7.10 反编译源码及现有编译目标
+确认 `AxisAlignedBB#minY`、`MathHelper#floor_double` 可用。本端仅在普通 `findPath` 中按上游方式调整搜索网格起点，
+保留 `findAir()` 的脱险 BFS 坐标及限制。
+
+专用服将未入世界的女仆放在 y=80.5 的水柱内，经真实导航接口请求其上方 y=97 的干燥目标。旧起点 y=80 会使
+目标超出 16 格球形搜索范围；上游取整得到节点 y=81 后，目标回到 16 格边界内。专项断言导航返回 `SwimPath` 并抵达
+目标，同时保留水中 / 干燥分支偏置、46 步水道、海平面回退及真实低氧脱险回归。
+
+```powershell
+.\gradlew.bat -I scripts/maid-swim-smoke.gradle -PswimSmokeNativeJdk=true -PswimSeed=0 spotlessApply build runServer --offline --no-problems-report
+```
+
+运行目录 `_work/maid-swim-smoke/seed-0-1796200130707/` 的 `result.txt` 为 `PASS`；日志包含
+`MAID_SWIM_BOARDING_START_PASS startY=80.5 nodeY=81 goalY=97 range=16`、上岸偏置、46 步水道和真实低氧脱险通过标记。
+完整 `spotlessApply build runServer` 成功（37 项任务，19 项执行，3m 30s），最新发布 JAR 不含 `MaidSwimSmoke`。
+该专项验证水下网格起点的 Y 取整边界，不改变游泳碰撞箱、X/Z 起点策略或六轴邻接规则。

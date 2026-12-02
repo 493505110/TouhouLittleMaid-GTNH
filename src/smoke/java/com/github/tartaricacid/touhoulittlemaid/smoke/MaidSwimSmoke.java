@@ -110,6 +110,7 @@ public final class MaidSwimSmoke {
         testSeaLevelFallback();
         testTargetPathBeyondStepLimit();
         testBoardingTargetBias();
+        testBoardingStartOffset();
         System.out.println(
             "MAID_SWIM_UPSTREAM_SEARCH_PASS airSteps>24 range=horizontal16/vertical16 airVisits>1024"
                 + " seaLevelCenter=1 seaLevelSquare=1 targetSteps>24");
@@ -287,6 +288,32 @@ public final class MaidSwimSmoke {
             minimum = Math.min(minimum, path.getPathPointFromIndex(index).yCoord);
         }
         return minimum;
+    }
+
+    private void testBoardingStartOffset() {
+        int x = 68;
+        int z = 62;
+        for (int y = 78; y <= 96; y++) {
+            world.setBlock(x, y, z, Blocks.water);
+        }
+
+        EntityMaid probe = new EntityMaid(world);
+        probe.setPosition(x + 0.5D, 80.5D, z + 0.5D);
+        require(probe.handleWaterMovement() && probe.isInWater(), "fractional boarding probe starts submerged");
+        PathEntity path = probe.getNavigator()
+            .getPathToXYZ(x + 0.5D, 97, z + 0.5D);
+        require(
+            path != null && "SwimPath".equals(
+                path.getClass()
+                    .getSimpleName()),
+            "rounded underwater start keeps a dry target at the 16-block boundary in swim range");
+        require(
+            path.getFinalPathPoint().xCoord == x && path.getFinalPathPoint().yCoord == 97
+                && path.getFinalPathPoint().zCoord == z,
+            "rounded underwater start reaches the dry endpoint");
+        System.out.println("MAID_SWIM_BOARDING_START_PASS startY=80.5 nodeY=81 goalY=97 range=16");
+
+        for (int y = 78; y <= 98; y++) world.setBlock(x, y, z, Blocks.air);
     }
 
     private void carveSwimCell(int x, int y, int z) {

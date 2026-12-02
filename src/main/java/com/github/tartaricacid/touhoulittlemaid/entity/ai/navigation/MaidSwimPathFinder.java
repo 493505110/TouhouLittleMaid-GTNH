@@ -171,16 +171,22 @@ public final class MaidSwimPathFinder {
 
     /** Finds an exact destination in water, or a place to stand at its edge. */
     PathEntity findPath(PathPoint goal) {
-        if (this.start.cell.distanceToSquared(goal) > RANGE * RANGE) {
+        PathPoint startCell = new PathPoint(
+            this.start.cell.xCoord,
+            MathHelper.floor_double(this.bounds.minY + 0.5D),
+            this.start.cell.zCoord);
+        Node searchStart = new Node(startCell, null, this.start.x, this.start.y, this.start.z, 0);
+        if (searchStart.cell.distanceToSquared(goal) > RANGE * RANGE) {
             return null;
         }
         boolean boarding = isBoardingTarget(goal);
         Queue<Node> pending = new PriorityQueue<>(
             Comparator.comparingDouble((Node node) -> node.steps + pathHeuristic(node.cell, goal, boarding)));
         Node end = search(
+            searchStart,
             pending,
             node -> node.cell.equals(goal),
-            cell -> this.start.cell.distanceToSquared(cell) <= RANGE * RANGE,
+            cell -> searchStart.cell.distanceToSquared(cell) <= RANGE * RANGE,
             MAX_VISITS);
         if (end == null) {
             return null;
@@ -213,9 +219,14 @@ public final class MaidSwimPathFinder {
     }
 
     private Node search(Queue<Node> pending, Predicate<Node> goal, Predicate<PathPoint> inBounds, int maxVisits) {
+        return search(this.start, pending, goal, inBounds, maxVisits);
+    }
+
+    private Node search(Node searchStart, Queue<Node> pending, Predicate<Node> goal, Predicate<PathPoint> inBounds,
+        int maxVisits) {
         Map<PathPoint, Node> visited = new HashMap<>();
-        pending.add(this.start);
-        visited.put(this.start.cell, this.start);
+        pending.add(searchStart);
+        visited.put(searchStart.cell, searchStart);
         for (int visits = 0; !pending.isEmpty() && (maxVisits == UNLIMITED || visits < maxVisits); visits++) {
             Node node = pending.remove();
             if (visited.get(node.cell) != node) {
