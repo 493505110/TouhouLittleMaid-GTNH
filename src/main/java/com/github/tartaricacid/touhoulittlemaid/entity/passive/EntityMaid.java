@@ -9,6 +9,8 @@ import java.util.function.Predicate;
 
 import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
+import net.minecraft.enchantment.Enchantment;
+import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityAgeable;
 import net.minecraft.entity.EntityLiving;
@@ -73,6 +75,7 @@ import com.github.tartaricacid.touhoulittlemaid.api.task.IRangedAttackTask;
 import com.github.tartaricacid.touhoulittlemaid.api.task.meal.IMaidMeal;
 import com.github.tartaricacid.touhoulittlemaid.api.task.meal.MaidMealType;
 import com.github.tartaricacid.touhoulittlemaid.client.animation.MaidAnimatable;
+import com.github.tartaricacid.touhoulittlemaid.compat.etfuturum.EtFuturumMendingCompat;
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidAmbient;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidBeg;
@@ -1074,7 +1077,10 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
             return false;
         }
         onItemPickup(orb, 1);
-        setExperience(getExperience() + orb.xpValue);
+        int remainingExperience = repairMendingEquipment(orb.xpValue, false);
+        if (remainingExperience > 0) {
+            setExperience(getExperience() + remainingExperience);
+        }
         orb.setDead();
         tryPlayMaidPickupSound();
         return true;
@@ -1124,9 +1130,56 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
         if (MinecraftForge.EVENT_BUS.post(new MaidPickupEvent.PowerPointResult(this, point, false))) {
             return;
         }
-        setExperience(getExperience() + EntityPowerPoint.transPowerValueToXpValue(point.getValue()));
+        int experience = EntityPowerPoint.transPowerValueToXpValue(point.getValue());
+        int remainingExperience = repairMendingEquipment(experience, true);
+        if (remainingExperience > 0) {
+            setExperience(getExperience() + remainingExperience);
+        }
         point.collect(this);
         tryPlayMaidPickupSound();
+    }
+
+    private int repairMendingEquipment(int experience, boolean includeStorage) {
+        if (experience <= 0) {
+            return experience;
+        }
+        Enchantment mending = EtFuturumMendingCompat.getMendingEnchantment();
+        if (mending == null) {
+            return experience;
+        }
+
+        List<ItemStack> candidates = new ArrayList<>();
+        for (int slot = 0; slot < MaidInventory.EQUIPMENT_SLOTS; slot++) {
+            addMendingCandidate(candidates, this.maidInventory.getStackInSlot(slot), mending.effectId);
+        }
+        if (includeStorage) {
+            for (int slot = MaidInventory.EQUIPMENT_SLOTS; slot < this.maidInventory.getAvailableMaxIndex(); slot++) {
+                addMendingCandidate(candidates, this.maidInventory.getStackInSlot(slot), mending.effectId);
+            }
+        }
+        for (int slot = 0; slot < BaubleInventory.SIZE; slot++) {
+            addMendingCandidate(candidates, this.baubleInventory.getStackInSlot(slot), mending.effectId);
+        }
+        if (candidates.isEmpty()) {
+            return experience;
+        }
+
+        ItemStack item = candidates.get(this.rand.nextInt(candidates.size()));
+        int damage = item.getItemDamage();
+        int repair = (int) Math.min((long) experience * 2L, damage);
+        item.setItemDamage(damage - repair);
+        this.maidInventory.markDirty();
+        this.baubleInventory.markDirty();
+        return experience - repair / 2;
+    }
+
+    private static void addMendingCandidate(List<ItemStack> candidates, ItemStack item, int mendingId) {
+        if (item != null && item.stackSize > 0
+            && !GeneralConfig.containsItem(GeneralConfig.maidMendingBlocklist, item)
+            && item.getItemDamage() > 0
+            && EnchantmentHelper.getEnchantmentLevel(mendingId, item) > 0) {
+            candidates.add(item);
+        }
     }
 
     private void tryPlayMaidPickupSound() {

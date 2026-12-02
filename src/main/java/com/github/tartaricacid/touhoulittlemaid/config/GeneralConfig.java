@@ -28,6 +28,8 @@ public final class GeneralConfig {
     public static final List<String> DEFAULT_MEAL_BLACKLIST = List
         .of("minecraft:poisonous_potato", "minecraft:rotten_flesh", "minecraft:spider_eye");
     public static final List<String> DEFAULT_MAID_ATTACK_IGNORE = List.of("mekanism:robit");
+    public static final List<String> DEFAULT_MAID_MENDING_BLOCKLIST = List
+        .of("touhou_little_maid:ultramarine_orb_elixir");
 
     /** Enables verbose logging for porting diagnostics. */
     public static boolean debugLog = false;
@@ -64,6 +66,7 @@ public final class GeneralConfig {
     public static boolean chairChangeModel = true;
     public static boolean chairCanDestroyedByAnyone = true;
     public static Set<String> maidBackpackBlacklist = Set.of();
+    public static Set<String> maidMendingBlocklist = Set.copyOf(DEFAULT_MAID_MENDING_BLOCKLIST);
     public static Set<String> maidAttackIgnore = Set.copyOf(DEFAULT_MAID_ATTACK_IGNORE);
     public static Set<String> maidRangedAttackIgnore = Set.of();
     public static Set<String> maidWorkMealsBlockList = Set.copyOf(DEFAULT_MEAL_BLACKLIST);
@@ -186,6 +189,10 @@ public final class GeneralConfig {
             "maidBackpackBlacklist",
             "Item registry names rejected by maid backpack slots and pickups",
             List.of());
+        maidMendingBlocklist = readList(
+            "maidMendingBlocklist",
+            "Item registry names excluded from maid Mending repair (1.7.10 equivalent of the upstream item tag)",
+            DEFAULT_MAID_MENDING_BLOCKLIST);
         maidAttackIgnore = readList(
             "maidAttackIgnore",
             "Entity IDs from the Entity ID Copy item to ignore as attack targets",

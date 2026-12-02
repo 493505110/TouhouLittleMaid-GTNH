@@ -3264,3 +3264,19 @@ Forge 1.7.10 使用已核实的 `ICommandSender#getEntityWorld()` 与 `World#get
 精简服务端 `_work/maid-command-smoke/run-1796175281246/` 的 `result.txt` 为 `PASS`；日志标记为
 `MAID_COMMAND_XP_PASS permission=1 maid=1 wrongType=1 missing=1 negativeClamp=1`。`spotlessApply build runServer`
 成功（37 项任务，1 项执行、36 项最新，1m 4s）。专项不覆盖上游实体选择器的选择语义或完整 GTNH 整包验收。
+
+## 201. P3：女仆拾取经验修补
+
+2026-12-02，JDK 25.0.5.1。对照上游 `EntityMaid` 的经验球和 P 点路径：各自从女仆可用物品中随机选一件带经验修补且受损的物品，按 `xpValue * 2` 修复耐久，再把剩余经验存入女仆。核对 GTNH 2.9.0 实际 Et Futurum 2.6.65-GTNH JAR 中的 `ModEnchantments#mending`，以及 Forge 1.7.10 `EnchantmentHelper#getEnchantmentLevel`、`ItemStack#getItemDamage/setItemDamage`。本端通过反射可选读取 Et Futurum 附魔，不新增硬依赖，也不使用 1.20 的 `ItemStack#getXpRepairRatio`。
+
+经验球搜索全部 30 个 BaublesExpanded 槽，与上游 combined inventory wrapper 一致，也覆盖尚未丢弃的已锁定槽物品；P 点还搜索当前可用背包槽。1.7.10 没有数据包 item tag，所以上游 `maid_mending_blocklist_item` 通过 `maidMendingBlocklist` 物品注册名配置表达，默认仍含 `touhou_little_maid:ultramarine_orb_elixir`，模组包可追加自定义物品。专项验证默认项及自定义铁剑项同时对经验球和 P 点生效，且取消拾取事件时不先修复物品。`MaidMendingSmoke` 只加入专项 source set，不进入发布 JAR。
+
+```powershell
+# 加载 GTNH 2.9.0 的实际 Et Futurum JAR：
+$etFuturumJar = '_work/full-pack-smoke/server-2.9.0/mods/etfuturum-2.6.65-GTNH.jar'
+.\gradlew.bat -I scripts/maid-mending-smoke.gradle -PmaidMendingSmokeNativeJdk=true "-PmaidMendingEtfJar=$etFuturumJar" spotlessApply build runServer --offline --no-problems-report
+# 基线：不传 Et Futurum JAR 参数，再运行相同专项。
+.\gradlew.bat -I scripts/maid-mending-smoke.gradle -PmaidMendingSmokeNativeJdk=true spotlessApply build runServer --offline --no-problems-report
+```
+
+Et Futurum 运行目录 `_work/maid-mending-smoke/run-1796178764246/` 与无 Et Futurum 基线 `_work/maid-mending-smoke/run-1796178891651/` 的 `result.txt` 均为 `PASS`；日志分别含 `MAID_MENDING_PASS etf=true` 与 `etf=false`，并覆盖经验球、P 点、普通和锁定饰品、背包搜索范围、默认 / 自定义黑名单（两种拾取来源）、事件取消及无兼容模组回退。两种运行均包含完整 `spotlessApply build runServer`，成功结果分别为 1m 43s、1m 8s。发布 JAR 仅含生产兼容类 `EtFuturumMendingCompat`，不含 `MaidMendingSmoke`。该专项验证可选 Et Futurum 2.6.65 的实际兼容路径及无该模组时的回退，不代表完整 GTNH 整包验收。
