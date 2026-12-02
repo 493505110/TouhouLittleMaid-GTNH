@@ -3220,3 +3220,16 @@ $javaExe = (Get-Command java.exe).Source
 显式配置场景日志含 `MAID_MELEE_IGNORE_PASS configured=tlm_melee_smoke:melee_target actual=tlm_melee_smoke.melee_target normalized=1`，`result.txt` 为 `PASS`。默认配置运行含 `MAID_MELEE_AI_650_PASS hits=45` 和 `MAID_MELEE_COMPLETE_PASS java=25.0.5.1 seed=0`；完整 Gradle 构建 `BUILD SUCCESSFUL in 1m 50s`，包括 `spotlessApply`、生产 `build` 与服务端专项。JDK 25 默认 `--release 8` 编译该 smoke source set 会报 `致命错误: 无法关闭编译器资源`；`meleeSmokeNativeJdk=true` 仅对专项改用 `source/target=1.8`，生成 Java 8 字节码，不改变生产编译配置。
 
 该验证证明默认配置回归和 1.7.10 冒号 / 点号 ID 对齐，不证明 Mekanism 版本中 Robit 的实际注册名；完整 GTNH 整包仍需另行验收。
+
+## 198. P3：普通水下目标路径超过 24 步
+
+2026-12-02，JDK 25.0.5.1。上游 `MaidUnderWaterPathNavigation` 通过原版 `PathFinder` 的访问预算搜索目标，没有固定 24 路径步长截断；本端自定义 `MaidSwimPathFinder.findPath` 之前在 `search` 中拒绝继续扩展第 24 步节点，尽管搜索半径为 16 的 3D 球。核对 Forge 1.7.10 实际反编译 `PathNavigate#getPathToXYZ`、`PathEntity`、`PathPoint` 和 `Entity#handleWaterMovement/isInWater`；专项通过女仆真实 `MaidNavigate#getPathToXYZ` 进入自定义水下导航路径，并在未入世界的探针上显式刷新 `inWater` 状态。
+
+实现移除 `MAX_STEPS` 及对应队列剪枝，保留现有半径、碰撞箱 / 扫掠碰撞检测、已加载区块检查和 1024 次最大出队预算。专用服在封闭双格水道构造仅有蛇形路径的目标：起点到目标仍在 16 格球形范围内，真实导航返回 46 步路线并抵达指定终点。之前的 24 步限制无法走完该通道。该项不移植上游 `MaidUnderWaterNodeEvaluator` 的全部邻接规则，也没有取消 1024 次访问上限。
+
+```powershell
+# 格式化、JDK 25 完整构建及水下目标 / 脱险服务端专项：
+.\gradlew.bat -I scripts/maid-swim-smoke.gradle -PswimSmokeNativeJdk=true -PswimSeed=0 spotlessApply build runServer --offline --no-problems-report
+```
+
+目录 `_work/maid-swim-smoke/seed-0-1796170823852/` 的 `result.txt` 为 `PASS`；日志含 `MAID_SWIM_TARGET_PATH_PASS steps=46 range=16`、既有空气搜索范围标记和 `MAID_SWIM_PASS seed=0 ticks=75 minAir=6 health=20.0`。`spotlessApply build runServer` 成功（37 项任务，6 项执行，1m 18s），包含生产编译、测试类 Checkstyle、完整构建及真实服务端专项。测试覆盖当前已加载区域和单个受限水道，不代表上游寻路器完全等价、复杂动态障碍下任意路径性能或完整 GTNH 整包验收。

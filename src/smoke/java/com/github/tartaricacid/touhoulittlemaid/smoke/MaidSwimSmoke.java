@@ -8,6 +8,7 @@ import java.util.Random;
 
 import net.minecraft.block.material.Material;
 import net.minecraft.init.Blocks;
+import net.minecraft.pathfinding.PathEntity;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.Vec3;
 import net.minecraft.world.ChunkCoordIntPair;
@@ -105,7 +106,57 @@ public final class MaidSwimSmoke {
         testLongAirRoute();
         testHorizontalAndVerticalRange();
         testSearchBeyondVisitCutoff();
-        System.out.println("MAID_SWIM_UPSTREAM_SEARCH_PASS routeSteps>24 range=horizontal16/vertical16 visits>1024");
+        testTargetPathBeyondStepLimit();
+        System.out.println(
+            "MAID_SWIM_UPSTREAM_SEARCH_PASS airSteps>24 range=horizontal16/vertical16 airVisits>1024 targetSteps>24");
+    }
+
+    private void testTargetPathBeyondStepLimit() {
+        int y = 65;
+        for (int x = 23; x <= 39; x++) {
+            for (int z = 19; z <= 25; z++) {
+                world.setBlock(x, y - 1, z, Blocks.stone);
+                world.setBlock(x, y, z, Blocks.stone);
+                world.setBlock(x, y + 1, z, Blocks.stone);
+                world.setBlock(x, y + 2, z, Blocks.stone);
+            }
+        }
+        for (int x = 24; x <= 38; x++) {
+            carveSwimCell(x, y, 20);
+            carveSwimCell(x, y, 22);
+            carveSwimCell(x, y, 24);
+        }
+        carveSwimCell(38, y, 21);
+        carveSwimCell(24, y, 23);
+
+        EntityMaid probe = new EntityMaid(world);
+        probe.setPosition(24.5D, y, 20.5D);
+        require(probe.handleWaterMovement(), "target path probe overlaps water");
+        require(probe.isInWater(), "target path probe starts in the water tunnel");
+        PathEntity path = probe.getNavigator()
+            .getPathToXYZ(38.5D, y, 24.5D);
+        require(path != null, "target path longer than 24 steps remains reachable");
+        require(
+            path.getCurrentPathLength() > 24,
+            "target path search no longer truncates at 24 steps; length=" + path.getCurrentPathLength());
+        require(
+            path.getFinalPathPoint().xCoord == 38 && path.getFinalPathPoint().yCoord == y
+                && path.getFinalPathPoint().zCoord == 24,
+            "long target path reaches the corridor end");
+        System.out.println("MAID_SWIM_TARGET_PATH_PASS steps=" + path.getCurrentPathLength() + " range=16");
+
+        for (int x = 23; x <= 39; x++) {
+            for (int z = 19; z <= 25; z++) {
+                for (int blockY = y - 1; blockY <= y + 2; blockY++) {
+                    world.setBlock(x, blockY, z, Blocks.air);
+                }
+            }
+        }
+    }
+
+    private void carveSwimCell(int x, int y, int z) {
+        world.setBlock(x, y, z, Blocks.water);
+        world.setBlock(x, y + 1, z, Blocks.water);
     }
 
     private void testLongAirRoute() {

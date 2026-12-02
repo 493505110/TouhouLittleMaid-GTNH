@@ -25,7 +25,6 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 public final class MaidSwimPathFinder {
 
     private static final int MAX_VISITS = 1024;
-    private static final int MAX_STEPS = 24;
     private static final int RANGE = 16;
     private static final int UNLIMITED = -1;
     private static final ForgeDirection[] DIRECTIONS = { ForgeDirection.UP, ForgeDirection.NORTH, ForgeDirection.SOUTH,
@@ -57,7 +56,6 @@ public final class MaidSwimPathFinder {
             new ArrayDeque<>(),
             node -> eyeMaterial(node) == Material.air,
             this::withinAirSearchBounds,
-            UNLIMITED,
             UNLIMITED);
         return end == null ? new ArrayDeque<>() : routeTo(end);
     }
@@ -76,8 +74,7 @@ public final class MaidSwimPathFinder {
             pending,
             node -> node.cell.equals(goal),
             cell -> this.start.cell.distanceToSquared(cell) <= RANGE * RANGE,
-            MAX_VISITS,
-            MAX_STEPS);
+            MAX_VISITS);
         if (end == null) {
             return null;
         }
@@ -90,8 +87,7 @@ public final class MaidSwimPathFinder {
         return new SwimPath(points, positions);
     }
 
-    private Node search(Queue<Node> pending, Predicate<Node> goal, Predicate<PathPoint> inBounds, int maxVisits,
-        int maxSteps) {
+    private Node search(Queue<Node> pending, Predicate<Node> goal, Predicate<PathPoint> inBounds, int maxVisits) {
         Map<PathPoint, Node> visited = new HashMap<>();
         pending.add(this.start);
         visited.put(this.start.cell, this.start);
@@ -102,9 +98,6 @@ public final class MaidSwimPathFinder {
             }
             if (node.previous != null && goal.test(node)) {
                 return node;
-            }
-            if (maxSteps != UNLIMITED && node.steps >= maxSteps) {
-                continue;
             }
             for (ForgeDirection direction : DIRECTIONS) {
                 PathPoint cell = new PathPoint(
