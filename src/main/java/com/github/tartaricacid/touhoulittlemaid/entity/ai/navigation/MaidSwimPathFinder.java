@@ -174,11 +174,9 @@ public final class MaidSwimPathFinder {
         if (this.start.cell.distanceToSquared(goal) > RANGE * RANGE) {
             return null;
         }
+        boolean boarding = isBoardingTarget(goal);
         Queue<Node> pending = new PriorityQueue<>(
-            Comparator.comparingInt(
-                node -> node.steps + Math.abs(node.cell.xCoord - goal.xCoord)
-                    + Math.abs(node.cell.yCoord - goal.yCoord)
-                    + Math.abs(node.cell.zCoord - goal.zCoord)));
+            Comparator.comparingDouble((Node node) -> node.steps + pathHeuristic(node.cell, goal, boarding)));
         Node end = search(
             pending,
             node -> node.cell.equals(goal),
@@ -194,6 +192,24 @@ public final class MaidSwimPathFinder {
             positions[node.steps - 1] = Vec3.createVectorHelper(node.x, node.y, node.z);
         }
         return new SwimPath(points, positions);
+    }
+
+    private boolean isBoardingTarget(PathPoint goal) {
+        return this.world.blockExists(goal.xCoord, goal.yCoord, goal.zCoord)
+            && !this.world.getBlock(goal.xCoord, goal.yCoord, goal.zCoord)
+                .getMaterial()
+                .isLiquid();
+    }
+
+    private static double pathHeuristic(PathPoint node, PathPoint goal, boolean boarding) {
+        if (!boarding) {
+            return manhattanDistance(node, goal);
+        }
+        double distance = node.distanceTo(goal);
+        if (node.yCoord < goal.yCoord) {
+            distance += (goal.yCoord - node.yCoord) * 100.0D;
+        }
+        return distance;
     }
 
     private Node search(Queue<Node> pending, Predicate<Node> goal, Predicate<PathPoint> inBounds, int maxVisits) {

@@ -3325,3 +3325,24 @@ Brain 专项对已驯服女仆分别设置虚空位置和超过世界顶端的�
 非主人不触发保护或消耗。此前夹具未将玩家注册到世界，专项明确失败；修正夹具后同一完整命令通过，
 `spotlessApply build runServer` 成功（37 项任务，6 项执行，1m 26s）。发布 JAR 不含 `MaidSubstituteJizoSmoke`。
 专项证明本端真实事件路由和 1.7.10 创造模式回滚行为，不替代完整 GTNH 整包验收。
+
+## 205. P3：水下寻路的上岸目标偏置
+
+2026-12-02，JDK 25.0.5.1。上游 `MaidSelectivePathFinding` 在目标无流体时切换到
+`MaidUnderWaterBoardingPathFinder`，其启发值为节点到目标的欧氏距离，并在节点低于目标时按每格
+增加 100。此前本端 `MaidSwimPathFinder.findPath` 对所有目标统一使用 Manhattan 距离，干燥目标也可能
+先探索更低的水域分支。本端现在仅对目标方块非液体的路径使用同一上浮偏置；水中目标和 `findAir()`
+搜索维持原排序。经核对 Forge 1.7.10 反编译 API，`Material#isLiquid`、`PathPoint#distanceTo`、
+`World#blockExists/getBlock` 均可用。
+
+服务端 smoke 通过真实 `MaidNavigate#getPathToXYZ` 请求干燥和水中目标。隔墙夹具给出较短的低门路线和
+较长的高门上浮路线，并用顶板限制偏置搜索的空气扩展：干燥目标到达指定端点且最低路径 Y 为 81，
+水中目标保留低路线且最低 Y 为 77。夹具只进入专项 source set，不进入发布 JAR。执行完整验证：
+
+```powershell
+.\gradlew.bat -I scripts/maid-swim-smoke.gradle -PswimSmokeNativeJdk=true -PswimSeed=0 spotlessApply build runServer --offline --no-problems-report
+```
+
+专项日志包含 `MAID_SWIM_BOARDING_BIAS_PASS landMinY=81 waterMinY=77`，并回归 46 步目标路径、
+海平面回退、上浮搜索及真实低氧脱险；`spotlessApply build runServer` 全部通过。该测试覆盖本端
+单目标选择差异，不代表已移植上游水下节点评估器的邻接规则或完整 GTNH 整包行为。

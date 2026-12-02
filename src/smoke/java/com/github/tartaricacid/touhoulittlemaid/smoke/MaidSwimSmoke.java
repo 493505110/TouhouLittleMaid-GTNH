@@ -9,6 +9,7 @@ import java.util.Random;
 import net.minecraft.block.material.Material;
 import net.minecraft.init.Blocks;
 import net.minecraft.pathfinding.PathEntity;
+import net.minecraft.pathfinding.PathPoint;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.Vec3;
 import net.minecraft.world.ChunkCoordIntPair;
@@ -108,6 +109,7 @@ public final class MaidSwimSmoke {
         testSearchBeyondVisitCutoff();
         testSeaLevelFallback();
         testTargetPathBeyondStepLimit();
+        testBoardingTargetBias();
         System.out.println(
             "MAID_SWIM_UPSTREAM_SEARCH_PASS airSteps>24 range=horizontal16/vertical16 airVisits>1024"
                 + " seaLevelCenter=1 seaLevelSquare=1 targetSteps>24");
@@ -216,6 +218,75 @@ public final class MaidSwimSmoke {
                 }
             }
         }
+    }
+
+    private void testBoardingTargetBias() {
+        int startX = 44;
+        int startY = 80;
+        int startZ = 30;
+        int wallX = 50;
+        int goalX = 56;
+        int goalY = 86;
+
+        for (int x = 40; x <= 60; x++) {
+            for (int z = 14; z <= 46; z++) {
+                for (int y = 74; y <= 83; y++) {
+                    world.setBlock(x, y, z, Blocks.water);
+                }
+            }
+        }
+        for (int z = 14; z <= 46; z++) {
+            for (int y = 74; y <= 90; y++) {
+                world.setBlock(wallX, y, z, Blocks.stone);
+            }
+        }
+        for (int x = 40; x <= 60; x++) {
+            for (int z = 14; z <= 46; z++) {
+                world.setBlock(x, 84, z, Blocks.stone);
+            }
+        }
+        // The shorter crossing descends through the low gap; the longer crossing rises through the upper gap.
+        for (int y = 76; y <= 78; y++) world.setBlock(wallX, y, startZ, Blocks.water);
+        for (int x = wallX - 1; x <= goalX; x++) carveSwimCell(x, 83, 24);
+        for (int z = 24; z <= startZ; z++) carveSwimCell(goalX, 83, z);
+        world.setBlock(goalX, 85, startZ, Blocks.water);
+
+        EntityMaid probe = new EntityMaid(world);
+        probe.setPosition(startX + 0.5D, startY, startZ + 0.5D);
+        require(probe.handleWaterMovement() && probe.isInWater(), "boarding probe starts submerged");
+        PathEntity landPath = probe.getNavigator()
+            .getPathToXYZ(goalX + 0.5D, goalY, startZ + 0.5D);
+        require(landPath != null, "dry target remains reachable through the upper boarding route");
+        PathPoint landEnd = landPath.getFinalPathPoint();
+        require(
+            landEnd.xCoord == goalX && landEnd.yCoord == goalY && landEnd.zCoord == startZ,
+            "dry target path reaches its requested endpoint");
+        int landMinimumY = minimumPathY(landPath);
+        require(landMinimumY >= startY, "dry target path avoids the shorter downward crossing: " + landMinimumY);
+
+        PathEntity waterPath = probe.getNavigator()
+            .getPathToXYZ(goalX + 0.5D, goalY - 1, startZ + 0.5D);
+        require(waterPath != null, "water target remains reachable through the lower crossing");
+        require(
+            waterPath.getFinalPathPoint().xCoord == goalX && waterPath.getFinalPathPoint().yCoord == goalY - 1,
+            "water target path reaches its requested endpoint");
+        int waterMinimumY = minimumPathY(waterPath);
+        require(waterMinimumY < startY, "water target keeps the original shorter downward route: " + waterMinimumY);
+        System.out.println("MAID_SWIM_BOARDING_BIAS_PASS landMinY=" + landMinimumY + " waterMinY=" + waterMinimumY);
+
+        for (int x = 40; x <= 60; x++) {
+            for (int z = 14; z <= 46; z++) {
+                for (int y = 74; y <= 90; y++) world.setBlock(x, y, z, Blocks.air);
+            }
+        }
+    }
+
+    private static int minimumPathY(PathEntity path) {
+        int minimum = Integer.MAX_VALUE;
+        for (int index = 0; index < path.getCurrentPathLength(); index++) {
+            minimum = Math.min(minimum, path.getPathPointFromIndex(index).yCoord);
+        }
+        return minimum;
     }
 
     private void carveSwimCell(int x, int y, int z) {
