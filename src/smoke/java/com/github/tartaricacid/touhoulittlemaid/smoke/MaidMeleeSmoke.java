@@ -22,6 +22,7 @@ import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.common.util.FakePlayerFactory;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 
+import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidSchedule;
@@ -73,6 +74,16 @@ public class MaidMeleeSmoke {
         world.getGameRules()
             .setOrCreateGameRule("doDaylightCycle", "false");
         world.setWorldTime(1000);
+        if (Boolean.getBoolean("tlm.melee.ignoreFixture")) {
+            require(
+                GeneralConfig.maidAttackIgnore.contains("tlm_melee_smoke:melee_target"),
+                "explicit namespaced entity ignore entry loaded");
+            require(
+                !GeneralConfig.maidAttackIgnore.contains("mekanism:robit"),
+                "explicit ignore list overrides upstream defaults");
+        } else {
+            require(GeneralConfig.maidAttackIgnore.contains("mekanism:robit"), "upstream Robit ignore default loaded");
+        }
         chunkTicket = ForgeChunkManager.requestTicket(this, world, ForgeChunkManager.Type.NORMAL);
         require(chunkTicket != null, "chunk loading ticket");
         for (int x = 1; x <= 3; x++) {
@@ -158,6 +169,23 @@ public class MaidMeleeSmoke {
         target.setPosition(34, 80, 32.5);
         require(world.spawnEntityInWorld(target), "spawn AI target");
         require(EntityList.getEntityString(target) != null, "AI target must have a registry name");
+        if (Boolean.getBoolean("tlm.melee.ignoreFixture")) {
+            require(!maid.canAttackTarget(target), "configured namespaced ID matches legacy dot entity ID");
+            System.out.println(
+                "MAID_MELEE_IGNORE_PASS configured=tlm_melee_smoke:melee_target actual="
+                    + EntityList.getEntityString(target)
+                    + " normalized=1");
+            try {
+                Files.write(Paths.get("result.txt"), "PASS".getBytes(StandardCharsets.UTF_8));
+            } catch (java.io.IOException failure) {
+                throw new IllegalStateException("write ignore fixture result", failure);
+            }
+            ForgeChunkManager.releaseTicket(chunkTicket);
+            done = true;
+            MinecraftServer.getServer()
+                .initiateShutdown();
+            return;
+        }
         require(maid.canAttackTarget(target), "registered AI target must pass the real attack list");
     }
 

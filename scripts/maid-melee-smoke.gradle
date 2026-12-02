@@ -4,6 +4,7 @@ gradle.beforeProject { p ->
     p.afterEvaluate {
         if (p == p.rootProject) {
             def seed = Long.parseLong((p.findProperty('meleeSeed') ?: '0').toString())
+            def ignoreFixture = (p.findProperty('meleeIgnoreFixture') ?: 'false').toString().toBoolean()
             def serverDir = p.file("_work/maid-melee-smoke/seed-${seed}-${System.currentTimeMillis()}")
             def smoke = p.sourceSets.create('maidMeleeRegression')
             smoke.java.srcDir(p.file('src/smoke/java'))
@@ -11,7 +12,15 @@ gradle.beforeProject { p ->
             smoke.compileClasspath += p.sourceSets.main.output + p.sourceSets.main.compileClasspath
             p.tasks.named(smoke.compileJavaTaskName, JavaCompile).configure {
                 dependsOn(p.tasks.named('classes'))
-                options.release.set(8)
+                if ((p.findProperty('meleeSmokeNativeJdk') ?: 'false').toString().toBoolean()) {
+                    // On restricted Windows hosts, javac may fail while closing ct.sym under --release.
+                    // The smoke fixture uses only Java 8 APIs; this keeps its bytecode at version 52.
+                    options.release.unset()
+                    sourceCompatibility = '1.8'
+                    targetCompatibility = '1.8'
+                } else {
+                    options.release.set(8)
+                }
                 options.compilerArgs.add('-Xlint:-options')
             }
             p.tasks.named('runServer', JavaExec).configure {
@@ -24,6 +33,7 @@ gradle.beforeProject { p ->
                 })
                 systemProperty('gradlestart.bouncerServer', 'com.gtnewhorizons.retrofuturabootstrap.Main')
                 systemProperty('tlm.smoke.seed', seed.toString())
+                systemProperty('tlm.melee.ignoreFixture', ignoreFixture.toString())
                 workingDir(serverDir)
                 doFirst {
                     serverDir.mkdirs()
@@ -44,6 +54,16 @@ gradle.beforeProject { p ->
                     settings.setProperty('snooper-enabled', 'false')
                     new File(serverDir, 'server.properties').withOutputStream { stream ->
                         settings.store(stream, 'Isolated maid melee smoke world')
+                    }
+                    if (ignoreFixture) {
+                        def config = new File(serverDir, 'config/touhou_little_maid.cfg')
+                        config.parentFile.mkdirs()
+                        config.text = '''general {
+    S:maidAttackIgnore <
+        tlm_melee_smoke:melee_target
+    >
+}
+'''
                     }
                     logger.lifecycle("Maid melee smoke: seed=${seed}, directory=${serverDir}")
                 }

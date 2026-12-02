@@ -3203,3 +3203,20 @@ $javaExe = (Get-Command java.exe).Source
 ```
 
 2026-12-02 执行目录 `_work/model-ui-smoke/run-1796166368958/` 的 `result.txt` 为 `PASS`；`logs/fml-client-latest.log` 含 `MAID_MODEL_UI_CHAIR_UNICODE_SEARCH_PASS input=1 filter=1 backspace=1 maxUnits=48`、`MAID_MODEL_UI_BROWSER_CONTROLS_PASS type=chair maxRow=3 packs=11` 及 `MAID_MODEL_UI_COMPLETE_PASS checks=3221 screenshots=9 java=25.0.5.1`。完整 `spotlessApply build runClient` 为 `BUILD SUCCESSFUL in 4m 37s`（40 项任务，20 项执行）。客户端在无 OpenAL 设备时回退静音，在线 profile 查询受网络限制失败，但专项通过。此测试覆盖当前 lwjgl3ify 完整 SDL 文本事件和真实椅子搜索过滤，不代表操作系统 IME、任意输入法或完整 GTNH 整包验收。
+
+## 197. P3：默认攻击忽略目标（`mekanism:robit`）
+
+2026-12-02，JDK 25.0.5.1。上游 `MaidConfig` 默认将 `mekanism:robit` 加入近战忽略列表；本端已有 `AttackListData.canAttack` 调用通用忽略判断，但配置默认值之前为空。Forge 1.7.10 `EntityRegistry.doModEntityRegistration` 以 `%s.%s` 生成 legacy 实体 ID（如 `tlm_melee_smoke.melee_target`），而上游配置使用 `namespace:path`。`GeneralConfig` 现在提供同一默认项，并在攻击 / 弹幕忽略 ID 比较时 trim、将 `:` 转为 `.`、按 `Locale.ROOT` 转小写；`readList` 仍让显式用户列表替换默认值。
+
+近战专项的干净服务端配置检查默认包含 `mekanism:robit`，随后运行原第 650 tick AI 攻击场景。独立配置夹具写入 `tlm_melee_smoke:melee_target`，断言该条目被读取、替换默认值，并由生产 `canAttackTarget` 拒绝实际 legacy ID `tlm_melee_smoke.melee_target`。该精简实例未安装 Mekanism，因此没有执行真实 Robit 实体集成。
+
+```powershell
+# 显式 namespaced 配置到 legacy EntityList ID 的匹配专项：
+.\gradlew.bat -I scripts/maid-melee-smoke.gradle -PmeleeSmokeNativeJdk=true -PmeleeIgnoreFixture=true runServer --offline --no-problems-report
+# 默认列表 + 第 650 tick AI 场景、格式化和完整生产构建：
+.\gradlew.bat -I scripts/maid-melee-smoke.gradle -PmeleeSmokeNativeJdk=true spotlessApply build runServer --offline --no-problems-report
+```
+
+显式配置场景日志含 `MAID_MELEE_IGNORE_PASS configured=tlm_melee_smoke:melee_target actual=tlm_melee_smoke.melee_target normalized=1`，`result.txt` 为 `PASS`。默认配置运行含 `MAID_MELEE_AI_650_PASS hits=45` 和 `MAID_MELEE_COMPLETE_PASS java=25.0.5.1 seed=0`；完整 Gradle 构建 `BUILD SUCCESSFUL in 1m 50s`，包括 `spotlessApply`、生产 `build` 与服务端专项。JDK 25 默认 `--release 8` 编译该 smoke source set 会报 `致命错误: 无法关闭编译器资源`；`meleeSmokeNativeJdk=true` 仅对专项改用 `source/target=1.8`，生成 Java 8 字节码，不改变生产编译配置。
+
+该验证证明默认配置回归和 1.7.10 冒号 / 点号 ID 对齐，不证明 Mekanism 版本中 Robit 的实际注册名；完整 GTNH 整包仍需另行验收。

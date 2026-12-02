@@ -4,6 +4,7 @@ import java.io.File;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -26,6 +27,7 @@ public final class GeneralConfig {
     private static final String TWILIGHT_FOREST_DIMENSION = "twilightforest:twilight_forest";
     public static final List<String> DEFAULT_MEAL_BLACKLIST = List
         .of("minecraft:poisonous_potato", "minecraft:rotten_flesh", "minecraft:spider_eye");
+    public static final List<String> DEFAULT_MAID_ATTACK_IGNORE = List.of("mekanism:robit");
 
     /** Enables verbose logging for porting diagnostics. */
     public static boolean debugLog = false;
@@ -62,7 +64,7 @@ public final class GeneralConfig {
     public static boolean chairChangeModel = true;
     public static boolean chairCanDestroyedByAnyone = true;
     public static Set<String> maidBackpackBlacklist = Set.of();
-    public static Set<String> maidAttackIgnore = Set.of();
+    public static Set<String> maidAttackIgnore = Set.copyOf(DEFAULT_MAID_ATTACK_IGNORE);
     public static Set<String> maidRangedAttackIgnore = Set.of();
     public static Set<String> maidWorkMealsBlockList = Set.copyOf(DEFAULT_MEAL_BLACKLIST);
     public static Set<String> maidHomeMealsBlockList = Set.copyOf(DEFAULT_MEAL_BLACKLIST);
@@ -187,7 +189,7 @@ public final class GeneralConfig {
         maidAttackIgnore = readList(
             "maidAttackIgnore",
             "Entity IDs from the Entity ID Copy item to ignore as attack targets",
-            List.of());
+            DEFAULT_MAID_ATTACK_IGNORE);
         maidRangedAttackIgnore = readList(
             "maidRangedAttackIgnore",
             "Entity IDs from the Entity ID Copy item to protect from maid danmaku impacts",
@@ -460,6 +462,18 @@ public final class GeneralConfig {
             return false;
         }
         String id = EntityList.getEntityString(target);
-        return id != null && ids.contains(id);
+        return id != null && ids.stream()
+            .anyMatch(configured -> entityIdsEqual(configured, id));
+    }
+
+    /** Forge 1.7.10 uses {@code modid.EntityName}; upstream config uses {@code namespace:path}. */
+    private static boolean entityIdsEqual(String configured, String actual) {
+        return normalizeEntityId(configured).equals(normalizeEntityId(actual));
+    }
+
+    private static String normalizeEntityId(String id) {
+        return id.trim()
+            .replace(':', '.')
+            .toLowerCase(Locale.ROOT);
     }
 }
