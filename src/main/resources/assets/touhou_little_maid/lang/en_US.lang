@@ -1047,6 +1047,7 @@ sound_pack.littlemaid_peco.desc=This is a sound pack of the energetic hungry mai
 sound_pack.littlemaid_peco.name=LittleMaid PECO
 chat_bubble.touhou_little_maid.inner.home_meal.two_hand_is_full=I need a free hand or enough backpack space before I can eat.
 chat_bubble.touhou_little_maid.inner.home_meal.meal_is_empty=There is no suitable food left for my meal.
+chat_bubble.touhou_little_maid.inner.fishing.no_sit=I have to sit on a chair or boat to fish!
 gui.touhou_little_maid.fox_scroll.dimension=Dimension %s
 gui.touhou_little_maid.fox_scroll.track=Track
 gui.touhou_little_maid.fox_scroll.empty=No maid or tombstone records found

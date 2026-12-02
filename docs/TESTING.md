@@ -3541,3 +3541,27 @@ home restriction 搜索中心三个场景分别命中原目标水格中心；既
 干燥椅子用例也输出 `MAID_FISHING_SEAT_PHASE_PASS seat=chair water=none mounted=true`。完整
 `spotlessApply build runServer` 成功（37 项任务，20 项执行，耗时 2m 49s），专用服与 smoke Checkstyle 通过；
 发布 JAR 不含 `MaidFishingSmoke`。
+
+## 215. P3：钓鱼找不到座位时提示
+
+2026-12-03，JDK 25.0.5.1。上游 `MaidFindSitTask#start` 在每次 12–23 tick 的找座检查失败时，
+通过 `ChatBubbleManager#addTextChatBubbleIfTimeout` 显示
+`chat_bubble.touhou_little_maid.inner.fishing.no_sit`；默认文本气泡持续 300 tick。本端此前无座时只返回
+`false`。现复用 `EntityMaid#showChatBubble`，保持逐女仆气泡开关、单气泡时序及 DataWatcher 同步，
+并新增上游简中 / 英文对应翻译。Forge 1.7.10 生成反编译源确认 `DataWatcher#updateObject(int,Object)` 可用。
+
+精简专用服启用女仆气泡开关，手持鱼竿且没有可用座椅时直接执行真实钓鱼 AI：断言寻座失败、同步气泡 key、
+女仆保持未骑乘且没有存活鱼钩。干燥场景放置可骑椅后，AI 正常选择并登座，气泡保持空白。
+烟测夹具仅在独立 smoke source set 编译，不进入发布 JAR。
+
+```powershell
+.\gradlew.bat -I scripts/maid-fishing-smoke.gradle -PmaidFishingSmokeNativeJdk=true spotlessApply build runServer --offline --no-problems-report
+```
+
+Forge 1.7.10 生成反编译源 `build/rfg/minecraft-src/java/net/minecraft/entity/DataWatcher.java:149-159`
+确认 `updateObject(int,Object)` 设置 watch 标记并触发实体数据同步。精简服务端运行目录
+`_work/maid-fishing-smoke/run-1796233192852/` 的结果文件为 `PASS`；控制台含
+`MAID_FISHING_NO_SEAT_BUBBLE_PASS key=chat_bubble.touhou_little_maid.inner.fishing.no_sit duration=300`、
+`MAID_FISHING_SEAT_PHASE_PASS seat=chair water=none mounted=true` 及扫描顺序回归标记。
+完整 `spotlessApply build runServer` 成功（37 项任务，19 项执行，耗时 2m 36s），专用服与 smoke Checkstyle 通过；
+发布 JAR 不含 `MaidFishingSmoke`。

@@ -19,6 +19,8 @@ import com.github.tartaricacid.touhoulittlemaid.entity.projectile.MaidFishingHoo
 // PORT: upstream MaidFindSitTask / MaidRideFindWaterTask — loaded seats and water replace Brain memories.
 public class EntityAIMaidFishing extends EntityAIBase {
 
+    private static final String NO_SEAT_BUBBLE = "chat_bubble.touhou_little_maid.inner.fishing.no_sit";
+
     private final EntityMaid maid;
     private Entity seat;
     private MaidFishingHook hook;
@@ -77,6 +79,9 @@ public class EntityAIMaidFishing extends EntityAIBase {
             }
         }
         targetTicks = 0;
+        if (seat == null) {
+            maid.showChatBubble(NO_SEAT_BUBBLE, 15 * 20);
+        }
         return seat != null;
     }
 

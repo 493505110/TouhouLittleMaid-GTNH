@@ -32,6 +32,8 @@ import cpw.mods.fml.common.gameevent.TickEvent;
     dependencies = "required-after:touhou_little_maid")
 public final class MaidFishingSmoke {
 
+    private static final String NO_SEAT_BUBBLE = "chat_bubble.touhou_little_maid.inner.fishing.no_sit";
+
     private int ticks;
     private boolean done;
 
@@ -61,6 +63,7 @@ public final class MaidFishingSmoke {
             verifyHorizontalRingOrder(world);
             verifyVerticalLayerOrder(world);
             verifyHomeRestrictionAnchor(world);
+            verifyNoSeatBubble(world);
             verifySeatWithoutNearbyWater(world);
             complete("PASS");
             System.out.println(
@@ -129,6 +132,7 @@ public final class MaidFishingSmoke {
         maid.setPosition(centerX + 0.5D, centerY, centerZ + 0.5D);
         maid.setTamed(true);
         maid.setRideable(true);
+        maid.setChatBubbleShow(true);
         maid.getMaidInventory()
             .setInventorySlotContents(MaidInventory.MAIN_HAND, new ItemStack(Items.fishing_rod));
         require(world.spawnEntityInWorld(maid), "spawn unmounted fishing maid");
@@ -147,6 +151,10 @@ public final class MaidFishingSmoke {
 
         EntityAIMaidFishing fishing = new EntityAIMaidFishing(maid);
         require(fishing.shouldExecute(), "fishing task selects a valid seat without water nearby");
+        require(
+            maid.getChatBubble()
+                .isEmpty(),
+            "finding a dry seat does not show the no-seat bubble");
         fishing.updateTask();
         require(maid.ridingEntity == chair, "fishing maid mounts the dry chair before searching for water");
         fishing.resetTask();
@@ -154,6 +162,39 @@ public final class MaidFishingSmoke {
         maid.setDead();
         chair.setDead();
         System.out.println("MAID_FISHING_SEAT_PHASE_PASS seat=chair water=none mounted=true");
+    }
+
+    private void verifyNoSeatBubble(WorldServer world) {
+        int centerX = 110;
+        int centerY = 80;
+        int centerZ = 50;
+        clearTestArea(world, centerX, centerY, centerZ);
+
+        EntityMaid maid = new EntityMaid(world);
+        maid.setPosition(centerX + 0.5D, centerY, centerZ + 0.5D);
+        maid.setTamed(true);
+        maid.setRideable(true);
+        maid.setChatBubbleShow(true);
+        maid.getMaidInventory()
+            .setInventorySlotContents(MaidInventory.MAIN_HAND, new ItemStack(Items.fishing_rod));
+        require(world.spawnEntityInWorld(maid), "spawn unmounted fishing maid without a seat");
+
+        EntityAIMaidFishing fishing = new EntityAIMaidFishing(maid);
+        require(!fishing.shouldExecute(), "fishing task cannot begin without a seat");
+        require(NO_SEAT_BUBBLE.equals(maid.getChatBubble()), "missing seat shows the localized fishing hint");
+        require(maid.ridingEntity == null, "maid remains unmounted while reporting no seat");
+        for (Object value : world.loadedEntityList) {
+            if (value instanceof MaidFishingHook) {
+                MaidFishingHook hook = (MaidFishingHook) value;
+                if (hook.getMaidOwner() != maid) {
+                    continue;
+                }
+                require(hook.isDead, "missing seat does not create a live fishing hook");
+            }
+        }
+
+        maid.setDead();
+        System.out.println("MAID_FISHING_NO_SEAT_BUBBLE_PASS key=" + NO_SEAT_BUBBLE + " duration=300");
     }
 
     private static void clearTestArea(WorldServer world, int centerX, int centerY, int centerZ) {

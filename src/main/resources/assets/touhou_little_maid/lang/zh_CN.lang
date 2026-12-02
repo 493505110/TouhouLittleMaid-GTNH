@@ -1045,6 +1045,7 @@ sound_pack.littlemaid_peco.desc=这是一个饥肠辘辘但却活力四射的女
 sound_pack.littlemaid_peco.name=LittleMaid PECO 音效包
 chat_bubble.touhou_little_maid.inner.home_meal.two_hand_is_full=双手都占着，背包也放不下手里的东西，没法吃饭了。
 chat_bubble.touhou_little_maid.inner.home_meal.meal_is_empty=没有可以吃的饭菜了。
+chat_bubble.touhou_little_maid.inner.fishing.no_sit=我必须坐在椅子或船上才能钓鱼！
 gui.touhou_little_maid.fox_scroll.dimension=维度 %s
 gui.touhou_little_maid.fox_scroll.track=追踪
 gui.touhou_little_maid.fox_scroll.empty=没有找到女仆或墓碑记录
