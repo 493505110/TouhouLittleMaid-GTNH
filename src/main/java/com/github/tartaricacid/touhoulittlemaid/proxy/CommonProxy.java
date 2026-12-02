@@ -43,6 +43,7 @@ import com.github.tartaricacid.touhoulittlemaid.event.maid.SaddleMaidEvent;
 import com.github.tartaricacid.touhoulittlemaid.event.maid.SlabClickEvent;
 import com.github.tartaricacid.touhoulittlemaid.event.maid.UseFavorabilityToolEvent;
 import com.github.tartaricacid.touhoulittlemaid.event.maid.UseNameTagEvent;
+import com.github.tartaricacid.touhoulittlemaid.event.maid.UseSubstituteJizoEvent;
 import com.github.tartaricacid.touhoulittlemaid.gui.MaidGuiHandler;
 import com.github.tartaricacid.touhoulittlemaid.init.MaidExtensions;
 import com.github.tartaricacid.touhoulittlemaid.init.PowerAchievements;
@@ -140,6 +141,7 @@ public class CommonProxy {
         MinecraftForge.EVENT_BUS.register(new SlabClickEvent());
         MinecraftForge.EVENT_BUS.register(new UseFavorabilityToolEvent());
         MinecraftForge.EVENT_BUS.register(new UseNameTagEvent());
+        MinecraftForge.EVENT_BUS.register(new UseSubstituteJizoEvent());
         SaddleMaidEvent saddleMaid = new SaddleMaidEvent();
         MinecraftForge.EVENT_BUS.register(saddleMaid);
         cpw.mods.fml.common.FMLCommonHandler.instance()

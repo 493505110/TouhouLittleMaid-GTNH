@@ -3304,3 +3304,24 @@ Brain 专项对已驯服女仆分别设置虚空位置和超过世界顶端的�
 ```
 
 精简服务端 `_work/maid-brain-smoke/seed-0-1796187758708/` 的 `result.txt` 为 `PASS`；日志含 `MAID_TOMBSTONE_HEIGHT_PASS cases=2 lower=5 upper=256`、`MAID_DEATH_INVENTORY_PASS cases=4` 和 `MAID_BRAIN_SERIAL_PASS`。`spotlessApply build runServer` 成功（37 项任务，1 项执行、36 项最新，2m 12s）。JDK 25 默认 `--release 8` 编译该 source set 会报“无法关闭编译器资源”，开关仅对专项改用 `source/target=1.8`，保持 Java 8 字节码且不改变生产编译设置。发布 JAR 不含 `MaidBrainSmoke`。此项验证新死亡位置的夹紧，不迁移既有范围外墓碑，也不代表完整 GTNH 整包验收。
+
+## 204. P3：替身地藏女仆交互
+
+2026-12-02，JDK 25.0.5.1。对照上游 `ItemSubstituteJizo#onEntityInteract`：主人持物品右键尚未无敌的女仆时，
+设置无敌状态、消耗一件并取消交互。此前本端只实现 `Item#itemInteractionForEntity`，但 Forge 1.7.10
+`EntityPlayer#interactWith` 会先调用 `Entity#interactFirst`；女仆的 `interact` 先发布可取消的
+`InteractMaidEvent` 并默认打开 GUI，只有 `interactFirst` 返回 false 才会到物品回调，因此主人无法用该道具。
+本端现由已注册的 `UseSubstituteJizoEvent` 监听器在 GUI 前执行行为。核对本项目实际反编译源还确认
+`EntityTameable#func_152114_e` 通过 `World#func_152378_a(UUID)` 解析玩家对象，因此专项将合成的
+非 FakePlayer `EntityPlayerMP` 注册入世界，确保测试覆盖真实主人检查。
+
+```powershell
+.\gradlew.bat -I scripts/maid-substitute-jizo-smoke.gradle -PjizoSmokeNativeJdk=true spotlessApply build runServer --offline --no-problems-report
+```
+
+精简专用服 `_work/maid-substitute-jizo-smoke/run-1796191902408/` 的 `result.txt` 为 `PASS`，日志含
+`MAID_SUBSTITUTE_JIZO_PASS survival=consumed creative=retained protected=no-repeat stranger=unchanged gui=cancelled`。
+真实 `EntityPlayerMP#interactWith` 验证生存成功消耗、创造模式由原版外层恢复物品数量、已无敌时不消耗且照常打开 GUI、
+非主人不触发保护或消耗。此前夹具未将玩家注册到世界，专项明确失败；修正夹具后同一完整命令通过，
+`spotlessApply build runServer` 成功（37 项任务，6 项执行，1m 26s）。发布 JAR 不含 `MaidSubstituteJizoSmoke`。
+专项证明本端真实事件路由和 1.7.10 创造模式回滚行为，不替代完整 GTNH 整包验收。
