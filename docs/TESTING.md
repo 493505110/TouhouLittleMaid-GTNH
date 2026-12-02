@@ -3497,3 +3497,24 @@ A 位于第 5 环；以限制中心为中心时 A 在第 4 环，早于 B 的第
 `MAID_FISHING_SCAN_ORDER_PASS horizontal=51,79,53 nearest=53,79,50 vertical=83,79,50 above=80,80,50 home=126,79,50 nearer=135,79,50`。
 完整 `spotlessApply build runServer` 成功（37 项任务，19 项执行，3m 6s），专用服和 smoke Checkstyle 通过；
 发布 JAR 不含 `MaidFishingSmoke`。这项验证家园限制开启时的搜索中心，不代表其他搜索阶段已完全等价。
+
+## 213. P3：钓鱼先选座、骑乘后找水
+
+2026-12-03，JDK 25.0.5.1。上游 `TaskFishing#createBrainTasks` 注册 `MaidFindSitTask(0.6)`，
+它按存活、home restriction、无乘客和座椅类型选择 `EntityChair` / 船；合格水点由骑乘后的
+`MaidRideFindWaterTask` 单独搜索。本端此前在 `EntityAIMaidFishing#shouldExecute` 中提前调用
+`findFishingSpot(candidate)`，使座位附近没有水时连选座都无法开始。现在移除该预筛，保留本端现有的座椅可骑性、
+归属、home 范围、距离和导航条件；没有水时仍会登座，后续骑乘阶段再按原间隔找水。
+
+精简服务端在空水搜索体积内放置一把无人占用、可骑的 `EntityChair`，旁边生成持鱼竿且已驯服的女仆。
+调用真实 `EntityAIMaidFishing.shouldExecute()` 和一次 `updateTask()` 后，断言 AI 接受座位并完成骑乘；
+这验证选座不再依赖水点。用椅子验证上游可见 LivingEntity 座位候选，避免把船在可见实体传感器中的差异混入本项。
+
+```powershell
+.\gradlew.bat -I scripts/maid-fishing-smoke.gradle -PmaidFishingSmokeNativeJdk=true spotlessApply build runServer --offline --no-problems-report
+```
+
+精简服务端运行目录 `_work/maid-fishing-smoke/run-1796230945571/` 的 `result.txt` 为 `PASS`，日志含
+`MAID_FISHING_SEAT_PHASE_PASS seat=chair water=none mounted=true` 及全部扫描顺序回归标记。
+完整 `spotlessApply build runServer` 成功（37 项任务，20 项执行，2m 51s），服务端专项与 smoke Checkstyle 通过；
+发布 JAR 不含 `MaidFishingSmoke`。此项只拆分选座和找水前提，不声称本端座位搜索范围 / 排序已与上游 Brain 完全相同。

@@ -13,6 +13,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.WorldServer;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidFishing;
+import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityChair;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 import com.github.tartaricacid.touhoulittlemaid.entity.projectile.MaidFishingHook;
@@ -53,15 +54,17 @@ public final class MaidFishingSmoke {
                 .setOrCreateGameRule("doMobSpawning", "false");
             world.theChunkProviderServer.loadChunk(3, 3);
             world.theChunkProviderServer.loadChunk(5, 3);
+            world.theChunkProviderServer.loadChunk(6, 3);
             world.theChunkProviderServer.loadChunk(7, 3);
             world.theChunkProviderServer.loadChunk(8, 3);
 
             verifyHorizontalRingOrder(world);
             verifyVerticalLayerOrder(world);
             verifyHomeRestrictionAnchor(world);
+            verifySeatWithoutNearbyWater(world);
             complete("PASS");
             System.out.println(
-                "MAID_FISHING_SCAN_ORDER_PASS horizontal=51,79,53 nearest=53,79,50 vertical=83,79,50 above=80,80,50 home=126,79,50 nearer=135,79,50");
+                "MAID_FISHING_SCAN_ORDER_PASS horizontal=51,79,53 nearest=53,79,50 vertical=83,79,50 above=80,80,50 home=126,79,50 nearer=135,79,50 seatWithoutWater=true");
         } catch (Throwable failure) {
             failure.printStackTrace();
             complete("FAIL");
@@ -116,9 +119,46 @@ public final class MaidFishingSmoke {
         castOnce(maid, 126.5D, 79.85D, 50.5D, "home restriction center anchors the water scan");
     }
 
+    private void verifySeatWithoutNearbyWater(WorldServer world) {
+        int centerX = 110;
+        int centerY = 80;
+        int centerZ = 50;
+        clearTestArea(world, centerX, centerY, centerZ);
+
+        EntityMaid maid = new EntityMaid(world);
+        maid.setPosition(centerX + 0.5D, centerY, centerZ + 0.5D);
+        maid.setTamed(true);
+        maid.setRideable(true);
+        maid.getMaidInventory()
+            .setInventorySlotContents(MaidInventory.MAIN_HAND, new ItemStack(Items.fishing_rod));
+        require(world.spawnEntityInWorld(maid), "spawn unmounted fishing maid");
+
+        EntityChair chair = new EntityChair(world);
+        chair.setPosition(centerX + 1.5D, centerY, centerZ + 0.5D);
+        chair.setNoGravity(true);
+        require(world.spawnEntityInWorld(chair), "spawn dry fishing chair");
+        for (int x = centerX - 5; x <= centerX + 5; x++) {
+            for (int y = centerY - 4; y <= centerY + 2; y++) {
+                for (int z = centerZ - 5; z <= centerZ + 5; z++) {
+                    require(world.isAirBlock(x, y, z), "the fishing search volume around the chair is dry and clear");
+                }
+            }
+        }
+
+        EntityAIMaidFishing fishing = new EntityAIMaidFishing(maid);
+        require(fishing.shouldExecute(), "fishing task selects a valid seat without water nearby");
+        fishing.updateTask();
+        require(maid.ridingEntity == chair, "fishing maid mounts the dry chair before searching for water");
+        fishing.resetTask();
+        maid.mountEntity(null);
+        maid.setDead();
+        chair.setDead();
+        System.out.println("MAID_FISHING_SEAT_PHASE_PASS seat=chair water=none mounted=true");
+    }
+
     private static void clearTestArea(WorldServer world, int centerX, int centerY, int centerZ) {
         for (int x = centerX - 6; x <= centerX + 6; x++) {
-            for (int y = centerY - 1; y <= centerY + 2; y++) {
+            for (int y = centerY - 4; y <= centerY + 2; y++) {
                 for (int z = centerZ - 6; z <= centerZ + 6; z++) {
                     world.setBlock(x, y, z, Blocks.air);
                 }
