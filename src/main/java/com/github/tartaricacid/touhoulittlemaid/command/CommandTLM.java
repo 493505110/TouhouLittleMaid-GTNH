@@ -3,6 +3,7 @@ package com.github.tartaricacid.touhoulittlemaid.command;
 import net.minecraft.command.CommandBase;
 import net.minecraft.command.ICommandSender;
 import net.minecraft.command.PlayerSelector;
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.ChatComponentTranslation;
@@ -28,7 +29,7 @@ public class CommandTLM extends CommandBase {
     @Override
     public String getCommandUsage(ICommandSender sender) {
         return "/tlm spawn | /tlm status | /tlm task <id> | /tlm <maid_num|power> <get|set|add|min> <player> [count]"
-            + " | /tlm backup get <player> [maidUUID [file]]";
+            + " | /tlm maid <entityId> xp <count> | /tlm backup get <player> [maidUUID [file]]";
     }
 
     @Override
@@ -40,6 +41,10 @@ public class CommandTLM extends CommandBase {
     public void processCommand(ICommandSender sender, String[] args) {
         if (args.length > 0 && "backup".equals(args[0])) {
             BackupCommand.execute(sender, args);
+            return;
+        }
+        if (args.length > 0 && "maid".equals(args[0])) {
+            handleMaid(sender, args);
             return;
         }
         if (args.length > 0 && "power".equals(args[0])) {
@@ -161,6 +166,29 @@ public class CommandTLM extends CommandBase {
         maid.setMaidOwner(player);
         player.worldObj.spawnEntityInWorld(maid);
         sender.addChatMessage(new ChatComponentText(String.format("Spawned maid at %.1f %.1f %.1f", x, y, z)));
+    }
+
+    private void handleMaid(ICommandSender sender, String[] args) {
+        if (args.length != 4 || !"xp".equals(args[2])) {
+            sender.addChatMessage(new ChatComponentText(getCommandUsage(sender)));
+            return;
+        }
+        int entityId = parseInt(sender, args[1]);
+        int experience = parseInt(sender, args[3]);
+        Entity target = sender.getEntityWorld()
+            .getEntityByID(entityId);
+        if (target == null) {
+            sender.addChatMessage(
+                new ChatComponentTranslation("commands.touhou_little_maid.maid.entity_not_found", entityId));
+            return;
+        }
+        if (!(target instanceof EntityMaid maid)) {
+            sender.addChatMessage(new ChatComponentTranslation("commands.touhou_little_maid.maid.not_maid"));
+            return;
+        }
+        maid.setExperience(experience);
+        sender.addChatMessage(
+            new ChatComponentTranslation("commands.touhou_little_maid.maid.xp.success", maid.getExperience()));
     }
 
     private static String join(Iterable<String> values) {

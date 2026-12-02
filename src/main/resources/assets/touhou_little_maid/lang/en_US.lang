@@ -385,6 +385,9 @@ achievement.touhou_little_maid.change_chair_model.desc=Change chair skins
 message.touhou_little_maid.saddle.how_to_eject=Right click again with the saddle in hand to put the maid down
 commands.touhou_little_maid.power.get.info=%s has %s Power.
 commands.touhou_little_maid.power.handle.info=Updated Power for %s player(s).
+commands.touhou_little_maid.maid.entity_not_found=No entity with ID %s exists in this dimension.
+commands.touhou_little_maid.maid.not_maid=The target entity is not a maid.
+commands.touhou_little_maid.maid.xp.success=Set the maid's experience to %s.
 message.touhou_little_maid.maid_backup.usage=Usage: /tlm backup get <player> [maidUUID [file]]
 message.touhou_little_maid.maid_backup.player.separator====== %s's Maid Backups =====
 message.touhou_little_maid.maid_backup.player.no_data=No maid backup data found for player %s.

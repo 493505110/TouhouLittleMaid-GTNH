@@ -3246,3 +3246,21 @@ $javaExe = (Get-Command java.exe).Source
 ```
 
 逐 tick 推进后的运行目录 `_work/maid-snowball-smoke/run-1796173152339/` 的 `result.txt` 为 `PASS`，服务端日志含 `MAID_SNOWBALL_STOP_PASS chance=1/32 schedulerReset=1 reacquire=nextScheduledCheck`。完整 `spotlessApply build runServer` 成功（37 项任务，6 项执行，1m 8s），包含生产编译、专项 Checkstyle、完整生产构建和专用服测试。`snowballSmokeNativeJdk=true` 让本机 JDK 25 的 smoke source set 使用 `source/target=1.8`，保持 Java 8 字节码而不修改生产编译设置。检查本次 dirty 发布 JAR 不含 `MaidSnowballFightSmoke`。该项验证目标有效且可见时的随机停止，不代表完整 GTNH 整包或双客户端验收。
+
+## 200. P3：女仆经验管理命令
+
+2026-12-02，JDK 25.0.5.1。对照上游 `command/subcommand/MaidCommand.java` 的 `/tlm maid <entity> xp <int>`。
+Forge 1.7.10 使用已核实的 `ICommandSender#getEntityWorld()` 与 `World#getEntityByID(int)`；
+管理员在当前维度以实体 ID 指定目标。命令沿用 `/tlm` 的等级 2 权限，分别处理不存在的实体和非女仆，
+并用 `setExperience` 写值、读取最终经验反馈。1.7.10 适配未移植上游实体选择器；负数仍由女仆 setter 钳制为零。
+
+专用服务端专项覆盖无权限调用不改值、女仆成功设置、非女仆目标、缺失实体 ID、负数钳制及成功本地化键。
+夹具位于 smoke source set，不进入发布 JAR。执行命令：
+
+```powershell
+.\gradlew.bat -I scripts/maid-command-smoke.gradle -PmaidCommandSmokeNativeJdk=true spotlessApply build runServer --offline --no-problems-report
+```
+
+精简服务端 `_work/maid-command-smoke/run-1796175281246/` 的 `result.txt` 为 `PASS`；日志标记为
+`MAID_COMMAND_XP_PASS permission=1 maid=1 wrongType=1 missing=1 negativeClamp=1`。`spotlessApply build runServer`
+成功（37 项任务，1 项执行、36 项最新，1m 4s）。专项不覆盖上游实体选择器的选择语义或完整 GTNH 整包验收。

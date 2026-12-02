@@ -1711,6 +1711,9 @@
         照片/已存储魂符/胶片恢复不重复计数；死亡不返还额度，与上游累计语义一致。
         `/tlm maid_num <get|set|add|min> <player> [count]` 供管理员查询/调整；整数上限不溢出。
         旧存档的计数从 0 开始，不以已加载女仆数反推历史获取数，可由管理员调整。
+      - P3：新增 `/tlm maid <entityId> xp <count>`，按 Forge 1.7.10
+        `ICommandSender#getEntityWorld()` / `World#getEntityByID(int)` 查找当前维度实体，并沿用
+        `/tlm` 管理员权限。上游实体选择器在此降为实体 ID；负经验由 `setExperience` 钳制为 0。
       - P3：修复主人离线时 `getOwner() == null` 被当成无主的问题，交互按持久 UUID 判断归属。
         无主女仆消耗蛋糕驯服（配置 `maidTamedItem` 支持注册名或 `#矿辞名`，另兼容 `foodCake`），
         拒绝 FakePlayer 驯服；主人转换同样检查获取上限。
