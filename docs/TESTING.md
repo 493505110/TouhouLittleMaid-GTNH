@@ -3383,3 +3383,20 @@ Brain 专项对已驯服女仆分别设置虚空位置和超过世界顶端的�
 ```
 
 该切片只更改普通水下目标搜索的水平起点格，不改变实体碰撞箱、脱险 BFS 起点或六轴邻接。
+
+## 208. P3：水下目标节点 Y 坐标对齐
+
+2026-12-02，JDK 25.0.5.1。上游 `AmphibiousNodeEvaluator#getTarget` 通过
+`getTargetNodeAt(x, y + 0.5, z)` 将目标 Y 按半格边界向上取整；本端 `MaidNavigate.findSwimPath`
+此前直接对导航请求的 Y 使用 `MathHelper.floor_double(y)`。Forge 1.7.10 反编译源确认该方法可用，
+本切片只调整真实水下目标路径的目标节点，不改变陆地路径补全或脱险搜索。
+
+专用服在已加载水域放置探针，调用真实 `MaidNavigate#getPathToXYZ(52.5, 80.5, 62.5)`。
+日志包含 `MAID_SWIM_BOARDING_TARGET_Y_PASS requestY=80.5 targetY=81`，证明分数边界目标最终节点为
+Y=81；同时回归上岸偏置、起点 Y/X/Z、46 步水道、海平面回退和低氧逃生。
+
+```powershell
+.\gradlew.bat -I scripts/maid-swim-smoke.gradle -PswimSmokeNativeJdk=true -PswimSeed=0 runServer --offline --no-problems-report
+```
+
+该专项验证目标坐标映射，不改变游泳碰撞箱、六轴邻接或上浮代价差异。

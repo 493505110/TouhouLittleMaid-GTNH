@@ -70,7 +70,7 @@ public final class MaidNavigate extends PathNavigate {
         }
         PathPoint goal = new PathPoint(
             MathHelper.floor_double(x),
-            MathHelper.floor_double(y),
+            MathHelper.floor_double(y + 0.5D),
             MathHelper.floor_double(z));
         PathEntity active = getPath();
         if (active instanceof MaidSwimPathFinder.SwimPath && !active.isFinished()

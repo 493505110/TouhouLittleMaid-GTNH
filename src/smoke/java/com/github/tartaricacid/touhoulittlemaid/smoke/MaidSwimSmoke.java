@@ -112,6 +112,7 @@ public final class MaidSwimSmoke {
         testBoardingTargetBias();
         testBoardingStartOffset();
         testBoardingHorizontalStartOffset();
+        testBoardingTargetYOffset();
         System.out.println(
             "MAID_SWIM_UPSTREAM_SEARCH_PASS airSteps>24 range=horizontal16/vertical16 airVisits>1024"
                 + " seaLevelCenter=1 seaLevelSquare=1 targetSteps>24");
@@ -349,6 +350,42 @@ public final class MaidSwimSmoke {
         for (int blockX = x - 2; blockX <= x + 2; blockX++) {
             for (int blockZ = z - 2; blockZ <= z + 2; blockZ++) {
                 for (int blockY = 74; blockY <= 90; blockY++) {
+                    world.setBlock(blockX, blockY, blockZ, Blocks.air);
+                }
+            }
+        }
+    }
+
+    private void testBoardingTargetYOffset() {
+        int x = 52;
+        int z = 62;
+        for (int blockX = x - 1; blockX <= x + 1; blockX++) {
+            for (int blockZ = z - 1; blockZ <= z + 1; blockZ++) {
+                for (int blockY = 78; blockY <= 85; blockY++) {
+                    world.setBlock(blockX, blockY, blockZ, Blocks.water);
+                }
+            }
+        }
+
+        EntityMaid probe = new EntityMaid(world);
+        probe.setPosition(x + 0.5D, 80.0D, z + 0.5D);
+        require(probe.handleWaterMovement() && probe.isInWater(), "fractional target probe starts submerged");
+        PathEntity path = probe.getNavigator()
+            .getPathToXYZ(x + 0.5D, 80.5D, z + 0.5D);
+        require(
+            path != null && "SwimPath".equals(
+                path.getClass()
+                    .getSimpleName()),
+            "fractional target Y remains reachable through water navigation");
+        require(
+            path.getFinalPathPoint().xCoord == x && path.getFinalPathPoint().yCoord == 81
+                && path.getFinalPathPoint().zCoord == z,
+            "target Y uses the upstream half-block offset");
+        System.out.println("MAID_SWIM_BOARDING_TARGET_Y_PASS requestY=80.5 targetY=81");
+
+        for (int blockX = x - 1; blockX <= x + 1; blockX++) {
+            for (int blockZ = z - 1; blockZ <= z + 1; blockZ++) {
+                for (int blockY = 78; blockY <= 85; blockY++) {
                     world.setBlock(blockX, blockY, blockZ, Blocks.air);
                 }
             }
