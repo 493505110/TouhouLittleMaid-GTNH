@@ -106,9 +106,73 @@ public final class MaidSwimSmoke {
         testLongAirRoute();
         testHorizontalAndVerticalRange();
         testSearchBeyondVisitCutoff();
+        testSeaLevelFallback();
         testTargetPathBeyondStepLimit();
         System.out.println(
-            "MAID_SWIM_UPSTREAM_SEARCH_PASS airSteps>24 range=horizontal16/vertical16 airVisits>1024 targetSteps>24");
+            "MAID_SWIM_UPSTREAM_SEARCH_PASS airSteps>24 range=horizontal16/vertical16 airVisits>1024"
+                + " seaLevelCenter=1 seaLevelSquare=1 targetSteps>24");
+    }
+
+    private void testSeaLevelFallback() {
+        int targetY = world.provider.getAverageGroundLevel() + 1;
+        int startY = targetY + 25;
+        testSeaLevelShaft(52, 52, targetY, startY, false);
+
+        EntityMaid centerProbe = new EntityMaid(world);
+        centerProbe.setPosition(52.5D, startY, 52.5D);
+        Deque<Vec3> centerRoute = new MaidSwimPathFinder(centerProbe).findAir();
+        require(centerRoute.size() == 25, "sea-level center fallback exits beyond the normal vertical search range");
+        Vec3 centerEnd = centerRoute.getLast();
+        require(
+            centerEnd.xCoord == 52.5D && centerEnd.yCoord == targetY && centerEnd.zCoord == 52.5D,
+            "sea-level fallback first targets the current x/z column");
+        clearSeaLevelShaft(52, 52, targetY, startY);
+
+        testSeaLevelShaft(58, 52, targetY, startY, true);
+        EntityMaid squareProbe = new EntityMaid(world);
+        squareProbe.setPosition(58.5D, startY, 52.5D);
+        Deque<Vec3> squareRoute = new MaidSwimPathFinder(squareProbe).findAir();
+        require(!squareRoute.isEmpty(), "sea-level 5x5 fallback finds an alternate air column");
+        Vec3 squareEnd = squareRoute.getLast();
+        require(
+            squareEnd.yCoord == targetY && (squareEnd.xCoord != 58.5D || squareEnd.zCoord != 52.5D)
+                && Math.abs(squareEnd.xCoord - 58.5D) <= 2.0D
+                && Math.abs(squareEnd.zCoord - 52.5D) <= 2.0D,
+            "sea-level fallback searches only the upstream 5x5 horizontal plane");
+        clearSeaLevelShaft(58, 52, targetY, startY);
+        System.out.println(
+            "MAID_SWIM_SEA_LEVEL_FALLBACK_PASS centerSteps=" + centerRoute.size() + " square=5x5 y=" + targetY);
+    }
+
+    private void testSeaLevelShaft(int centerX, int centerZ, int targetY, int startY, boolean blockCenter) {
+        for (int x = centerX - 3; x <= centerX + 3; x++) {
+            for (int z = centerZ - 3; z <= centerZ + 3; z++) {
+                for (int y = targetY - 1; y <= startY + 2; y++) {
+                    boolean wall = x == centerX - 3 || x == centerX + 3 || z == centerZ - 3 || z == centerZ + 3;
+                    if (wall || y == targetY - 1 || y == startY + 2) {
+                        world.setBlock(x, y, z, Blocks.stone);
+                    } else if (y >= targetY + 2 && y <= startY + 1) {
+                        world.setBlock(x, y, z, Blocks.water);
+                    } else {
+                        world.setBlock(x, y, z, Blocks.air);
+                    }
+                }
+            }
+        }
+        if (blockCenter) {
+            world.setBlock(centerX, targetY, centerZ, Blocks.stone);
+            world.setBlock(centerX, targetY + 1, centerZ, Blocks.stone);
+        }
+    }
+
+    private void clearSeaLevelShaft(int centerX, int centerZ, int targetY, int startY) {
+        for (int x = centerX - 3; x <= centerX + 3; x++) {
+            for (int z = centerZ - 3; z <= centerZ + 3; z++) {
+                for (int y = targetY - 1; y <= startY + 2; y++) {
+                    world.setBlock(x, y, z, Blocks.air);
+                }
+            }
+        }
     }
 
     private void testTargetPathBeyondStepLimit() {

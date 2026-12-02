@@ -1,9 +1,11 @@
 package com.github.tartaricacid.touhoulittlemaid.entity.ai.navigation;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.PriorityQueue;
 import java.util.Queue;
@@ -25,6 +27,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 public final class MaidSwimPathFinder {
 
     private static final int MAX_VISITS = 1024;
+    private static final int MAX_FALLBACK_VISITS = 65_536;
     private static final int RANGE = 16;
     private static final int UNLIMITED = -1;
     private static final ForgeDirection[] DIRECTIONS = { ForgeDirection.UP, ForgeDirection.NORTH, ForgeDirection.SOUTH,
@@ -57,7 +60,113 @@ public final class MaidSwimPathFinder {
             node -> eyeMaterial(node) == Material.air,
             this::withinAirSearchBounds,
             UNLIMITED);
-        return end == null ? new ArrayDeque<>() : routeTo(end);
+        if (end != null) {
+            return routeTo(end);
+        }
+        return findSeaLevelFallback();
+    }
+
+    private Deque<Vec3> findSeaLevelFallback() {
+        // Forge 1.7.10 has no sea-level getter; average ground level is the available dimension-specific proxy.
+        int targetY = this.world.provider.getAverageGroundLevel() + 1;
+        if (targetY < 0 || targetY >= this.world.getActualHeight()) {
+            return new ArrayDeque<>();
+        }
+        VisitBudget budget = new VisitBudget(MAX_FALLBACK_VISITS);
+        PathPoint center = new PathPoint(this.start.cell.xCoord, targetY, this.start.cell.zCoord);
+        if (isSeaLevelAir(center)) {
+            Node end = searchFallback(center, budget, MAX_FALLBACK_VISITS / 2);
+            if (end != null) {
+                return routeTo(end);
+            }
+        }
+        List<PathPoint> alternatives = new ArrayList<>();
+        for (int candidate = 1; candidate <= 25; candidate++) {
+            int plane = candidate - 1;
+            int dx = plane % 5 - 2;
+            int dz = plane / 5 - 2;
+            if (dx == 0 && dz == 0) {
+                continue;
+            }
+            PathPoint goal = new PathPoint(this.start.cell.xCoord + dx, targetY, this.start.cell.zCoord + dz);
+            if (isSeaLevelAir(goal)) {
+                alternatives.add(goal);
+            }
+        }
+        for (int i = 0; i < alternatives.size() && budget.remaining > 0; i++) {
+            int remainingCandidates = alternatives.size() - i;
+            int attemptLimit = Math.max(1, budget.remaining / remainingCandidates);
+            Node end = searchFallback(alternatives.get(i), budget, attemptLimit);
+            if (end != null) {
+                return routeTo(end);
+            }
+        }
+        return new ArrayDeque<>();
+    }
+
+    private boolean isSeaLevelAir(PathPoint goal) {
+        Node destination = new Node(goal, null, goal.xCoord + 0.5D, goal.yCoord, goal.zCoord + 0.5D, 0);
+        return this.world.blockExists(goal.xCoord, goal.yCoord, goal.zCoord)
+            && this.world.getBlock(goal.xCoord, goal.yCoord, goal.zCoord)
+                .getMaterial() == Material.air
+            && eyeMaterial(destination) == Material.air;
+    }
+
+    private Node searchFallback(PathPoint goal, VisitBudget budget, int attemptLimit) {
+        Queue<Node> pending = new PriorityQueue<>(
+            Comparator.comparingInt((Node node) -> node.steps + manhattanDistance(node.cell, goal))
+                .thenComparingInt(node -> manhattanDistance(node.cell, goal)));
+        Map<PathPoint, Node> visited = new HashMap<>();
+        pending.add(this.start);
+        visited.put(this.start.cell, this.start);
+        int minY = Math.max(0, Math.min(this.start.cell.yCoord, goal.yCoord) - RANGE);
+        int maxY = Math.min(
+            this.world.getActualHeight() - (int) Math.ceil(this.bounds.maxY - this.bounds.minY),
+            Math.max(this.start.cell.yCoord, goal.yCoord) + RANGE);
+        for (int visits = 0; !pending.isEmpty() && visits < attemptLimit && budget.remaining > 0; visits++) {
+            Node node = pending.remove();
+            if (visited.get(node.cell) != node) {
+                continue;
+            }
+            budget.remaining--;
+            if (node.previous != null && node.cell.equals(goal)) {
+                return node;
+            }
+            for (ForgeDirection direction : DIRECTIONS) {
+                PathPoint cell = new PathPoint(
+                    node.cell.xCoord + direction.offsetX,
+                    node.cell.yCoord + direction.offsetY,
+                    node.cell.zCoord + direction.offsetZ);
+                Node previous = visited.get(cell);
+                int dx = cell.xCoord - this.start.cell.xCoord;
+                int dz = cell.zCoord - this.start.cell.zCoord;
+                if (previous != null && previous.steps <= node.steps + 1 || dx * dx + dz * dz > RANGE * RANGE
+                    || cell.yCoord < minY
+                    || cell.yCoord > maxY) {
+                    continue;
+                }
+                Node next = step(node, direction, cell);
+                if (canEnter(next)) {
+                    visited.put(cell, next);
+                    pending.add(next);
+                }
+            }
+        }
+        return null;
+    }
+
+    private static int manhattanDistance(PathPoint first, PathPoint second) {
+        return Math.abs(first.xCoord - second.xCoord) + Math.abs(first.yCoord - second.yCoord)
+            + Math.abs(first.zCoord - second.zCoord);
+    }
+
+    private static final class VisitBudget {
+
+        private int remaining;
+
+        private VisitBudget(int remaining) {
+            this.remaining = remaining;
+        }
     }
 
     /** Finds an exact destination in water, or a place to stand at its edge. */

@@ -3280,3 +3280,15 @@ $etFuturumJar = '_work/full-pack-smoke/server-2.9.0/mods/etfuturum-2.6.65-GTNH.j
 ```
 
 Et Futurum 运行目录 `_work/maid-mending-smoke/run-1796178764246/` 与无 Et Futurum 基线 `_work/maid-mending-smoke/run-1796178891651/` 的 `result.txt` 均为 `PASS`；日志分别含 `MAID_MENDING_PASS etf=true` 与 `etf=false`，并覆盖经验球、P 点、普通和锁定饰品、背包搜索范围、默认 / 自定义黑名单（两种拾取来源）、事件取消及无兼容模组回退。两种运行均包含完整 `spotlessApply build runServer`，成功结果分别为 1m 43s、1m 8s。发布 JAR 仅含生产兼容类 `EtFuturumMendingCompat`，不含 `MaidMendingSmoke`。该专项验证可选 Et Futurum 2.6.65 的实际兼容路径及无该模组时的回退，不代表完整 GTNH 整包验收。
+
+## 202. P3：水下脱险海平面回退
+
+2026-12-02，JDK 25.0.5.1。上游 `MaidBreathAirTask` 在半径 16、垂直 ±16 搜索没有可达空气时，改试女仆当前位置的海平面上方，再按中心优先扫描同高度 5×5 候选。核对 Forge 1.7.10 实际反编译 API：`WorldProvider#getAverageGroundLevel()` 和 `World#getActualHeight()` 可用，但没有 `World#getSeaLevel()`；本端用维度平均地面高度 +1 近似上游海平面，需注意自定义维度的海面可能不同。
+
+`MaidSwimPathFinder.findAir()` 仅在原有空气搜索失败后启用回退；使用现有碰撞盒、眼部空气、水 / 固体支撑及已加载区块检查，为中心或 5×5 候选生成 A* 路线。路线横向仍限半径 16，垂直搜索限起点至目标高度外扩 16 格；中心候选最多展开 32,768 个节点，中心及平面候选的总预算不超过 65,536 次。专项在平坦世界以 provider 高度构造 25 格深的封闭水道，验证普通范围搜索无法到达时中心目标路线长度为 25；再封闭中心目标，验证其余 5×5 区域能选出偏移空气柱。原有 46 步目标寻路和真实低氧水池脱险一并回归。
+
+```powershell
+.\gradlew.bat -I scripts/maid-swim-smoke.gradle -PswimSmokeNativeJdk=true -PswimSeed=0 spotlessApply build runServer --offline --no-problems-report
+```
+
+目录 `_work/maid-swim-smoke/seed-0-1796182542077/` 的 `result.txt` 为 `PASS`；日志含 `MAID_SWIM_SEA_LEVEL_FALLBACK_PASS centerSteps=25 square=5x5 y=5`、扩展后的 `MAID_SWIM_UPSTREAM_SEARCH_PASS`、`MAID_SWIM_TARGET_PATH_PASS steps=46` 和 `MAID_SWIM_PASS seed=0 ticks=75 minAir=6 health=20.0`。完整 `spotlessApply build runServer` 成功（37 项任务，14 项执行，2m 52s）；发布 JAR 不含 `MaidSwimSmoke`。该切片不移植上游水下节点评估器的完整邻接规则，也不证明自定义维度高度等同真实海平面或完整 GTNH 整包行为。
