@@ -13,9 +13,7 @@ import com.github.tartaricacid.touhoulittlemaid.api.event.MaidTamedEvent;
 import com.github.tartaricacid.touhoulittlemaid.capability.MaidNumCapability;
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.init.MaidAchievements;
-import com.github.tartaricacid.touhoulittlemaid.item.ItemKappaCompass;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemOwnerConversionTool;
-import com.github.tartaricacid.touhoulittlemaid.item.ItemServantBell;
 
 /** MIT. PORT: upstream entity/passive/EntityMaid.java — owner checks, taming and 1.7.10 interaction routing. */
 final class MaidInteraction {
@@ -37,20 +35,17 @@ final class MaidInteraction {
                 return true;
             }
             ItemStack held = player.getHeldItem();
-            if (held != null && held.getItem() instanceof ItemServantBell) {
-                // 1.7.10 invokes itemInteractionForEntity only after the entity returns false.
-                return false;
-            }
-            if (held != null && held.getItem() == Items.name_tag && held.hasDisplayName()) {
-                // Let vanilla apply the name from an anvil-named tag.
-                return false;
+            if (held != null) {
+                // PORT: upstream EntityMaid#mobInteract runs the held item's entity callback before opening the GUI.
+                // 1.7.10 normally calls it only after this method returns false, so invoke it here and retain the
+                // existing owner GUI / sneak behavior when the item declines the interaction.
+                ItemStack interactionStack = player.capabilities.isCreativeMode ? held.copy() : held;
+                if (interactionStack.interactWithEntity(player, maid)) {
+                    return true;
+                }
             }
             // PORT: upstream event/maid/DismountMaidEvent and SwitchSittingEvent run after item interactions.
             if (player.isSneaking()) {
-                if (held != null && held.getItem() instanceof ItemKappaCompass) {
-                    // Let EntityPlayer.interactWith fall through to the compass's schedule action.
-                    return false;
-                }
                 if (maid.ridingEntity != null || maid.riddenByEntity != null) {
                     if (!maid.worldObj.isRemote) {
                         if (maid.ridingEntity != null) {

@@ -75,6 +75,11 @@
       使用自定义方向步以适配 1.7.10 `ForgeDirection` 只有六轴枚举的 API 边界。
       脱险空气搜索和海平面回退仍保持六轴，避免改变其范围和路径语义；普通目标的上浮
       `costMalus` 尚未移植，因 1.7.10 `PathPoint` 没有对应字段，继续单独跟踪。
+- [x] P3：女仆主人交互先调用手持物的 `Item#itemInteractionForEntity`，再继续 GUI / 潜行行为，
+      对齐上游 `EntityMaid#mobInteract` 的事件 → 物品 → GUI 顺序。1.7.10 原版只会在实体交互返回
+      false 后调用物品回调，因此在女仆交互内显式调用；创造模式传递物品副本，保留原版消耗语义。
+      河童罗盘写入 / 清除、通用物品成功 / 失败回退和创造模式由真实 `EntityPlayerMP#interactWith`
+      验证，见 `TESTING.md` 第 210 节。
 - [x] P3：死亡墓碑 Y 坐标限制在 Forge 1.7.10 世界高度范围内，按上游使用世界下界 +5 和上界夹紧；
       1.7.10 世界下界为 0，使用 `World#getActualHeight()`，避免虚空下方的墓碑在下一 tick 销毁并丢失内容。
       虚空死亡、超高死亡的墓碑生成、库存 / 背包 / 胶片保全及后续存活由 `TESTING.md` 第 203 节验证。

@@ -3428,3 +3428,27 @@ Y=81；同时回归上岸偏置、起点 Y/X/Z、46 步水道、海平面回退�
 `MAID_SWIM_PASS seed=0 ticks=75 minAir=6 health=20.0`。完整 `spotlessApply build runServer`
 成功（37 项任务，6 项执行，1m 14s），发布 JAR 不含 `MaidSwimSmoke`。该专项证明普通目标
 路径的对角邻接，不代表上浮 `costMalus`、游泳碰撞箱或完整 GTNH 整包验收。
+
+## 210. P3：主人手持物交互先于女仆 GUI
+
+2026-12-02，JDK 25.0.5.1。上游 `EntityMaid#mobInteract` 先发布 `InteractMaidEvent`，再调用
+`ItemStack#interactLivingEntity`，最后才打开女仆 GUI。核对 Forge 1.7.10 实际源码：
+`EntityPlayer#interactWith` 先调用 `Entity#interactFirst`；`EntityLiving#interactFirst` 在女仆的
+`interact` 返回 false 后才经 `super` 进入原版物品回调。女仆主人交互此前直接开 GUI，导致普通物品回调
+被挡住。现于事件和背包交互之后显式调用 `ItemStack#interactWithEntity`；回调成功时消费交互，失败时
+继续既有 GUI / 潜行流程。创造模式使用当前手持物的副本，匹配原版 `EntityPlayer#interactWith` 的
+物品栈数量回滚行为。
+
+专用服用真实 `EntityPlayerMP#interactWith` 验证：通用物品成功回调只执行一次并阻止 GUI，失败回调只执行
+一次并继续打开 GUI；创造模式回调收到独立副本且原栈数量不变。真实河童罗盘交互验证非潜行写入工作 / 待机 /
+休息坐标及维度，潜行清除配置，空罗盘显示无数据且不打开 GUI。该测试通过服务端登记的合成玩家和女仆执行，
+夹具只存在于 smoke source set，不进入发布 JAR。
+
+```powershell
+.\gradlew.bat -I scripts/maid-item-interaction-smoke.gradle -PitemInteractionSmokeNativeJdk=true spotlessApply build runServer --offline --no-problems-report
+```
+
+运行目录 `_work/maid-item-interaction-smoke/run-1796225883908/` 的 `result.txt` 为 `PASS`，日志含
+`MAID_ITEM_INTERACTION_PASS callback=before-gui compass=write/clear/no-data creative=copy fallback=gui`。
+`spotlessApply build runServer` 成功（37 项任务，19 项执行，4m 5s）；发布 JAR 不含
+`MaidItemInteractionSmoke`。此项验证主人交互回调顺序和 Forge 1.7.10 物品栈语义，不代表完整 GTNH 整包验收。
