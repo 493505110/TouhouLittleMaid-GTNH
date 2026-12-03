@@ -3673,3 +3673,26 @@ Forge 1.7.10 生成反编译源 `build/rfg/minecraft-src/java/net/minecraft/enti
 `MAID_SWIM_TARGET_PATH_PASS steps=46`、`MAID_SWIM_DIAGONAL_TARGET_PASS`、`MAID_SWIM_SEA_LEVEL_FALLBACK_PASS` 和
 `MAID_SWIM_PASS seed=0 ticks=75 minAir=6 health=20.0`；`result.txt` 为 `PASS`。该专项为精简专用服运行，
 证明本端路径代价行为与水面偏置，不代表完整现代 evaluator / 第三方自定义流体等价或完整 GTNH 整包验收。
+
+## 221. P3：熔岩游泳跳跃等待导航完成
+
+2026-12-03，JDK 25.0.5.1。上游 `MaidSwimJumpTask#canStillUse` 在基础游泳行为有效之外还要求女仆不在水下且导航已结束。
+Forge 1.7.10 反编译源 `build/rfg/minecraft-src/java/net/minecraft/entity/ai/EntityAISwimming.java` 确认基础 goal 会在水或熔岩中启动，
+`updateTask()` 通过 jump helper 触发跳跃；`PathNavigate#noPath()` 在路径为空或完成时为真。本端旧匿名覆盖把 `handleLavaMovement()` 放在
+`noPath()` 条件之前，因此熔岩中的有效路径会被忽略。本轮将导航结束门槛应用于熔岩及水面分支，并保留原有水下过滤。
+
+精简专用服在已加载区块内将女仆放入熔岩并安装含两个节点的未完成 1.7.10 `PathEntity`，通过生产注册的 `EntityAISwimming` goal
+断言 `shouldExecute()` 为假且路径对象与索引不变；清除路径后，同一熔岩条件允许 goal 启动。随后既有真实低氧脱险场景继续运行。
+此专项验证 goal 启动门槛及导航保留，不覆盖熔岩中完整移动物理、所有水面液体状态或完整 GTNH 整包行为。
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-swim-smoke.gradle -PswimSmokeNativeJdk=true -PswimSeed=0 spotlessApply build runServer --offline --no-problems-report
+```
+
+运行目录 `_work/maid-swim-smoke/seed-0-1796293898360/` 的 `result.txt` 为 `PASS`；日志含
+`MAID_SWIM_NAVIGATION_GATE_PASS lavaActivePath=true completedPath=true`、既有水下路径回归标记以及
+`MAID_SWIM_PASS seed=0 ticks=75 minAir=6 health=20.0`。`spotlessApply build runServer` 完整成功（37 项任务，
+35 项执行，约 9 分 22 秒）；首次使用默认 512 MiB Gradle daemon 时在 `downgradeJar` 因 GC thrashing 停止，
+随后仅为该次验证通过 `--system-prop=org.gradle.jvmargs=-Xmx2g` 重跑，未修改仓库配置。发行 JAR
+`build/libs/touhou_little_maid-1fc4c2a-master+1fc4c2a8f7-dirty.jar` 不含 `MaidSwimSmoke` 或
+`MaidSwimRegression` 类。

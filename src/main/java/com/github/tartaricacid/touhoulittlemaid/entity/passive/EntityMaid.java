@@ -2608,8 +2608,8 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
 
             @Override
             public boolean shouldExecute() {
-                return handleLavaMovement()
-                    || isInWater() && !isInsideOfMaterial(Material.water) && getNavigator().noPath();
+                return getNavigator().noPath()
+                    && (handleLavaMovement() || isInWater() && !isInsideOfMaterial(Material.water));
             }
         });
         // PORT: vanilla EntityAISit cannot be used here. Its private commanded

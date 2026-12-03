@@ -7,6 +7,7 @@ import java.util.Deque;
 import java.util.Random;
 
 import net.minecraft.block.material.Material;
+import net.minecraft.entity.ai.EntityAISwimming;
 import net.minecraft.init.Blocks;
 import net.minecraft.pathfinding.PathEntity;
 import net.minecraft.pathfinding.PathPoint;
@@ -87,6 +88,7 @@ public final class MaidSwimSmoke {
         }
 
         testAirSearchBounds();
+        testSwimJumpRequiresFinishedNavigation();
         buildPool();
         Random random = new Random(seed);
         maid = new EntityMaid(world);
@@ -118,6 +120,53 @@ public final class MaidSwimSmoke {
         System.out.println(
             "MAID_SWIM_UPSTREAM_SEARCH_PASS airSteps>24 range=horizontal16/vertical16 airVisits>1024"
                 + " seaLevelCenter=1 seaLevelSquare=1 targetSteps>24");
+    }
+
+    private void testSwimJumpRequiresFinishedNavigation() {
+        int x = 72;
+        int y = 80;
+        int z = 72;
+        world.setBlock(x, y, z, Blocks.lava);
+        world.setBlock(x, y + 1, z, Blocks.lava);
+
+        EntityMaid probe = new EntityMaid(world);
+        probe.setPosition(x + 0.5D, y, z + 0.5D);
+        require(probe.handleLavaMovement(), "swim-jump probe overlaps lava");
+        EntityAISwimming swimGoal = null;
+        for (net.minecraft.entity.ai.EntityAITasks.EntityAITaskEntry entry : probe.tasks.taskEntries) {
+            if (entry.action instanceof EntityAISwimming) {
+                swimGoal = (EntityAISwimming) entry.action;
+                break;
+            }
+        }
+        require(swimGoal != null, "maid swim-jump goal is registered");
+
+        PathEntity path = new PathEntity(new PathPoint[] { new PathPoint(x, y, z), new PathPoint(x + 1, y, z) });
+        require(
+            probe.getNavigator()
+                .setPath(path, 1.0D),
+            "unfinished navigation path is installed");
+        require(
+            !probe.getNavigator()
+                .noPath(),
+            "lava probe has an unfinished navigation path");
+        require(!swimGoal.shouldExecute(), "lava swimming must not start while navigation is active");
+        require(
+            probe.getNavigator()
+                .getPath() == path && path.getCurrentPathIndex() == 0,
+            "swim-jump eligibility leaves the active navigation path untouched");
+
+        probe.getNavigator()
+            .clearPathEntity();
+        require(
+            probe.getNavigator()
+                .noPath(),
+            "lava probe navigation is complete");
+        require(swimGoal.shouldExecute(), "lava swimming may start after navigation completes");
+        System.out.println("MAID_SWIM_NAVIGATION_GATE_PASS lavaActivePath=true completedPath=true");
+
+        world.setBlock(x, y, z, Blocks.air);
+        world.setBlock(x, y + 1, z, Blocks.air);
     }
 
     private void testSeaLevelFallback() {

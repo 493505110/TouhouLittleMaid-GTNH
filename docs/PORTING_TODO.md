@@ -76,6 +76,10 @@
       脱险空气搜索和海平面回退仍保持六轴，避免改变其范围和路径语义。2026-12-03 继续补齐普通目标路径的上浮代价：
       自定义搜索节点累计水中向上进入非液体格的 +1 惩罚，并纳入路径代价；`PathPoint` 本身仍无 `costMalus` 字段，
       因而不改动 Minecraft 类型。等长水下 / 水面路线和既有上岸目标偏置由专用服务端烟测验证，见 `TESTING.md` 第 220 节。
+- [x] P3：对齐上游 `MaidSwimJumpTask#canStillUse` 的导航结束条件。女仆位于熔岩时也必须没有未完成路径才可启动游泳跳跃；
+      原匿名 `EntityAISwimming` 覆盖将熔岩条件置于 `noPath()` 之外，导致导航中会抢占移动。Forge 1.7.10 的
+      `EntityAISwimming#shouldExecute`、`PathNavigate#noPath` 及 `PathEntity` 路径状态已通过反编译源码核对；
+      熔岩中有 / 无路径的启动门槛由服务端专项验证，见 `TESTING.md` 第 221 节。
 - [x] P3：女仆主人交互先调用手持物的 `Item#itemInteractionForEntity`，再继续 GUI / 潜行行为，
       对齐上游 `EntityMaid#mobInteract` 的事件 → 物品 → GUI 顺序。1.7.10 原版只会在实体交互返回
       false 后调用物品回调，因此在女仆交互内显式调用；创造模式传递物品副本，保留原版消耗语义。
