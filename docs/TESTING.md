@@ -4017,3 +4017,43 @@ potionParticle=0 failedRollParticle=0 zeroDurationParticle=0 deadParticle=0 trac
 `EntityMaid` / `EntityAIMaidBreath`，未混入 `MaidSwimSmoke`、`MaidBreathNutritionSmoke` 或
 `maidSwimRegression` 测试类。本专项覆盖精简服务端的真实消费、调度及发包，不替代客户端粒子视觉或
 完整 GTNH 整包验收。
+
+## 231. P3：按 BFS 选择较近空气出口
+
+2026-12-04，JDK 25.0.5.1。上游 `MaidBreathAirTask#findAirPosition` 首先调用
+`MaidPathFindingBFS#find`，以 FIFO 队列按层次选择可呼吸点。本端原先在 `findAir()` 的 BFS 前调用
+`findStraightSurface()`，只要头顶有可达空气就立即返回，忽略距离更短的侧向出口。本轮移除该快捷分支及
+仅供它使用的方向 helper / import，复用现有 `ArrayDeque` 搜索；保留向上优先的六轴邻居顺序、
+水平 16 / 垂直 16 的圆柱范围、眼部空气和站姿扫掠碰撞检查。普通目标 A*、上岸代价及海平面回退不变。
+
+核对本地 Forge 1.7.10 `World#blockExists`（417）、`checkChunksExist`（433）、
+`func_147461_a(AxisAlignedBB)`（1648）和 `isMaterialInBB`（2582），以及
+`AxisAlignedBB#addCoord`（48）、`getOffsetBoundingBox`（120）、`copy`（321）；本轮无新增运行时 API。
+
+`MaidSwimSmoke` 在强制加载的独立区域构造两个竞争出口：起点 `(70.5,80,49.5)` 的头顶畅通，
+5 步到达 `(70.5,85,49.5)`；侧向潜水钟仅需 3 步到达 `(72.5,81,49.5)`，第一步为水平向东。
+潜水钟的空气室四侧及顶部封闭、入口在水下，避免普通侧口在实际世界 tick 中被水流灌满。
+纯路径检查要求先选择 3 步侧口，封堵后仍可选择 5 步顶口。另有只保留生产呼吸 goal 的原生实体，
+由真实 selector 和世界 tick 驱动，捕获首次 `swimTowards` 的方向，检查空气室持续干燥、女仆不抵达远顶口，
+最终在近侧口补气且保有 20 生命；不手动推进 goal，也不使用呼吸物品或主人传送。
+
+未修改本切片生产代码的基线 `_work/maid-swim-smoke/seed-13-1796325737046/` 完成编译和既有
+长路线 / 海平面 / 上岸检查后，在 `nearer side air exit wins over an unobstructed five-step surface`
+断言失败，证实直线上浮快捷分支遮蔽了较近出口。
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-swim-smoke.gradle -PswimSmokeNativeJdk=true -PswimSeed=14 spotlessApply build runServer --offline --no-problems-report
+```
+
+修复后 `_work/maid-swim-smoke/seed-14-1796325994608/result.txt` 为 `PASS`，日志含
+`MAID_SWIM_AIR_EXIT_CHOICE_PASS sideSteps=3 upperSteps=5 first=east blockedSide=upper` 和
+`MAID_SWIM_AIR_EXIT_WORLD_PASS ticks=14 minAir=67 health=20.0 first=east exit=side`。
+呼吸食物的开始治疗与全部独立状态包事件、家园水柱脱险、补氧 / 保护停止及消费归还继续通过，
+原有迷宫为 `MAID_SWIM_PASS seed=14 ticks=80 minAir=1 ... health=20.0`。
+完整命令成功（37 项任务，14 项执行，3 分 37 秒），Spotless、主代码及专项 Checkstyle 通过；
+保持并写入配置缓存，未增加禁用参数。发布 JAR
+`build/libs/touhou_little_maid-f8c2e17-master+f8c2e17554-dirty.jar` 的生成时间晚于最新生产类，
+包含生产 `MaidSwimPathFinder`、不含两种 swim / nutrition 夹具或 `maidSwimRegression` 测试类；
+`javap -p` 及 `javap --multi-release 21 -p` 确认旧 `findStraightSurface` 已从基础及 Java 21 发布类
+移除，整数方向的两种 `step` 重载仍保留。
+本专项验证精简 1.7.10 服务端的空气目标选择与真实世界移动，完整 GTNH 整包验收及性能基准仍按原计划执行。

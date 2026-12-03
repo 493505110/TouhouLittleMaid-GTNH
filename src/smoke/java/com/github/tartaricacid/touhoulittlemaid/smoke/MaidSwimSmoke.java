@@ -3,6 +3,7 @@ package com.github.tartaricacid.touhoulittlemaid.smoke;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
+import java.util.ArrayList;
 import java.util.Deque;
 import java.util.Random;
 
@@ -63,6 +64,8 @@ public final class MaidSwimSmoke {
     private EntityMaid maid;
     private EntityMaid homeMaid;
     private BreathProbe breathItemMaid;
+    private AirExitProbe airExitMaid;
+    private EntityAIMaidBreath airExitBreath;
     private MaidBreathNutritionSmoke breathNutrition;
     private EntityPlayer breathOwner;
     private Vec3 breathOwnerStart;
@@ -79,6 +82,10 @@ public final class MaidSwimSmoke {
     private boolean breathItemFinished;
     private int breathItemRefillTick;
     private int breathItemSwimRequests;
+    private long airExitStartTick;
+    private int airExitMinimumAir = 300;
+    private boolean airExitFirstRequestChecked;
+    private boolean airExitWorldFinished;
     private final BreathProbe[] protectedDrinkers = new BreathProbe[2];
     private final int[] protectionStartTicks = new int[2];
     private final int[] protectionSwimRequests = new int[2];
@@ -136,6 +143,7 @@ public final class MaidSwimSmoke {
         testBreathProtection();
         setupBreathItemRefill();
         setupProtectedDrinkers();
+        setupAirExitEscape();
         Random random = new Random(seed);
         maid = new EntityMaid(world);
         maid.getRNG()
@@ -267,6 +275,14 @@ public final class MaidSwimSmoke {
     }
 
     private void cleanupHomeBreath() {
+        if (airExitMaid != null) {
+            if (airExitBreath != null) {
+                airExitMaid.tasks.removeTask(airExitBreath);
+                airExitBreath.resetTask();
+            }
+            airExitMaid.setDead();
+            world.removeEntity(airExitMaid);
+        }
         if (breathNutrition != null) breathNutrition.close();
         if (homeMaid != null) homeMaid.setDead();
         if (breathItemMaid != null) breathItemMaid.setDead();
@@ -650,9 +666,139 @@ public final class MaidSwimSmoke {
         testBoardingHorizontalStartOffset();
         testBoardingDiagonalTarget();
         testBoardingTargetYOffset();
+        testAirExitChoice();
         System.out.println(
             "MAID_SWIM_UPSTREAM_SEARCH_PASS airSteps>24 range=horizontal16/vertical16 airVisits>1024"
                 + " seaLevelCenter=1 seaLevelSquare=1 targetSteps>24");
+    }
+
+    private void testAirExitChoice() {
+        buildAirExitPool();
+        EntityMaid probe = new EntityMaid(world);
+        probe.setPosition(70.5D, 80.0D, 49.5D);
+        require(probe.isInsideOfMaterial(Material.water), "air-exit choice probe starts submerged");
+        Deque<Vec3> sideRoute = new MaidSwimPathFinder(probe).findAir();
+        require(sideRoute.size() == 3, "nearer side air exit wins over an unobstructed five-step surface");
+        Vec3 sideEnd = sideRoute.getLast();
+        require(
+            sideEnd.xCoord == 72.5D && sideEnd.yCoord == 81.0D && sideEnd.zCoord == 49.5D,
+            "three-step route ends inside the side air chamber");
+        Vec3 first = sideRoute.getFirst();
+        require(
+            first.xCoord == 71.5D && first.yCoord == 80.0D && first.zCoord == 49.5D,
+            "side air route moves horizontally before rising");
+
+        world.setBlock(72, 82, 49, Blocks.stone);
+        Deque<Vec3> upperRoute = new MaidSwimPathFinder(probe).findAir();
+        require(upperRoute.size() == 5, "blocked side air exit leaves the five-step surface route");
+        Vec3 upperEnd = upperRoute.getLast();
+        require(
+            upperEnd.xCoord == 70.5D && upperEnd.yCoord == 85.0D && upperEnd.zCoord == 49.5D,
+            "blocked side route ends at the open surface directly above the start");
+        world.setBlock(72, 82, 49, Blocks.air);
+        System.out.println("MAID_SWIM_AIR_EXIT_CHOICE_PASS sideSteps=3 upperSteps=5 first=east blockedSide=upper");
+    }
+
+    private void buildAirExitPool() {
+        for (int x = 68; x <= 74; x++) {
+            for (int z = 47; z <= 51; z++) {
+                world.setBlock(x, 79, z, Blocks.stone);
+                boolean wall = x == 68 || x == 74 || z == 47 || z == 51;
+                for (int y = 80; y <= 86; y++) {
+                    world.setBlock(x, y, z, wall ? Blocks.stone : y == 86 ? Blocks.air : Blocks.water);
+                }
+                world.setBlock(x, 87, z, Blocks.air);
+            }
+        }
+        // Seal the diving bell on all four sides and above; its only entrance remains underwater.
+        for (int y = 82; y <= 86; y++) {
+            world.setBlock(71, y, 49, Blocks.stone);
+            world.setBlock(73, y, 49, Blocks.stone);
+            world.setBlock(72, y, 48, Blocks.stone);
+            world.setBlock(72, y, 50, Blocks.stone);
+            world.setBlock(72, y, 49, y <= 83 ? Blocks.air : Blocks.stone);
+        }
+    }
+
+    private void setupAirExitEscape() {
+        airExitMaid = new AirExitProbe(world);
+        airExitMaid.setPosition(70.5D, 80.0D, 49.5D);
+        airExitMaid.setHomeMode(true);
+        airExitMaid.setAir(80);
+        airExitMaid.setHealth(20.0F);
+        for (EntityAITasks.EntityAITaskEntry entry : new ArrayList<>(airExitMaid.tasks.taskEntries)) {
+            airExitMaid.tasks.removeTask(entry.action);
+        }
+        for (EntityAITasks.EntityAITaskEntry entry : new ArrayList<>(airExitMaid.targetTasks.taskEntries)) {
+            airExitMaid.targetTasks.removeTask(entry.action);
+        }
+        airExitBreath = new EntityAIMaidBreath(airExitMaid);
+        airExitMaid.tasks.addTask(0, airExitBreath);
+        require(airExitBreath.shouldExecute(), "native air-exit probe can start its production breath goal");
+        require(airExitMaid.swimRequests == 0, "air-exit goal has not been manually advanced");
+        airExitMaid.forceSpawn = true;
+        require(world.spawnEntityInWorld(airExitMaid), "spawn native air-exit world probe");
+        airExitStartTick = world.getTotalWorldTime();
+    }
+
+    private void checkAirExitEscape() {
+        if (airExitWorldFinished) return;
+        int elapsed = (int) (world.getTotalWorldTime() - airExitStartTick);
+        require(elapsed > 0 && elapsed < 100, "air-exit world probe completes within its low-air budget");
+        require(airExitMaid.isEntityAlive() && airExitMaid.getHealth() == 20.0F, "side air escape preserves health 20");
+        require(airExitMaid.isHomeMode() && !airExitMaid.isUsingItem(), "side air escape uses no owner rescue or item");
+        require(
+            world.getBlock(72, 82, 49) == Blocks.air && world.getBlock(72, 83, 49) == Blocks.air,
+            "side air chamber remains dry during real world ticks");
+        require(airExitMaid.posY < 83.0D, "side air escape never reaches the farther upper surface");
+        airExitMinimumAir = Math.min(airExitMinimumAir, airExitMaid.getAir());
+        if (!airExitFirstRequestChecked && airExitMaid.swimRequests > 0) {
+            require(
+                airExitMaid.firstSwimX > 0.0D && Math.abs(airExitMaid.firstSwimY) < 1.0E-8D
+                    && Math.abs(airExitMaid.firstSwimZ) < 1.0E-8D,
+                "first world-tick breath swim request points east without rising");
+            airExitFirstRequestChecked = true;
+        }
+        if (airExitMaid.getAir() == 300 && !airExitMaid.isInsideOfMaterial(Material.water)) {
+            require(
+                airExitFirstRequestChecked && airExitMinimumAir < 80,
+                "native breath selector drove the side escape");
+            require(
+                Math.abs(airExitMaid.posX - 72.5D) < 0.5D && airExitMaid.posY > 80.0D
+                    && Math.abs(airExitMaid.posZ - 49.5D) < 0.5D,
+                "real world movement reaches the nearer side air chamber");
+            airExitWorldFinished = true;
+            System.out.println(
+                "MAID_SWIM_AIR_EXIT_WORLD_PASS ticks=" + elapsed
+                    + " minAir="
+                    + airExitMinimumAir
+                    + " health="
+                    + airExitMaid.getHealth()
+                    + " first=east exit=side");
+            airExitMaid.setDead();
+        }
+    }
+
+    private static final class AirExitProbe extends EntityMaid {
+
+        private int swimRequests;
+        private double firstSwimX;
+        private double firstSwimY;
+        private double firstSwimZ;
+
+        private AirExitProbe(World world) {
+            super(world);
+        }
+
+        @Override
+        public void swimTowards(double x, double y, double z) {
+            if (swimRequests++ == 0) {
+                firstSwimX = x;
+                firstSwimY = y;
+                firstSwimZ = z;
+            }
+            super.swimTowards(x, y, z);
+        }
     }
 
     private void testSwimJumpRequiresFinishedNavigation() {
@@ -1259,10 +1405,11 @@ public final class MaidSwimSmoke {
             checkHomeBreathEscape();
             checkBreathItemRefill();
             checkProtectedDrinkers();
+            checkAirExitEscape();
             require(maid.isEntityAlive(), "maid died during water escape");
             require(maid.getHealth() >= startingHealth, "maid lost health during water escape");
             minimumAir = Math.min(minimumAir, maid.getAir());
-            if (maid.getAir() == 300 && !maid.isInsideOfMaterial(Material.water)) {
+            if (maid.getAir() == 300 && !maid.isInsideOfMaterial(Material.water) && airExitWorldFinished) {
                 require(homeEscaped, "home-mode maid also reached local air");
                 require(breathItemFinished, "refilled drinker completed its potion");
                 require(breathNutrition.isDone(), "breath nutrition and delayed particle scenarios completed");

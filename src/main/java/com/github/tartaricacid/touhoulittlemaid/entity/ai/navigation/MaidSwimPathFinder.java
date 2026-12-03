@@ -19,7 +19,6 @@ import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.MathHelper;
 import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
-import net.minecraftforge.common.util.ForgeDirection;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 
@@ -58,10 +57,7 @@ public final class MaidSwimPathFinder {
 
     /** Returns feet positions, omitting the starting position. An empty route means no reachable air was found. */
     public Deque<Vec3> findAir() {
-        Node surface = findStraightSurface();
-        if (surface != null) {
-            return routeTo(surface);
-        }
+        // Upstream MaidBreathAirTask selects its air candidate through BFS even with a clear column above.
         Node end = search(
             new ArrayDeque<>(),
             node -> eyeMaterial(node) == Material.air,
@@ -325,25 +321,6 @@ public final class MaidSwimPathFinder {
         int dy = cell.yCoord - this.start.cell.yCoord;
         int dz = cell.zCoord - this.start.cell.zCoord;
         return dx * dx + dz * dz <= RANGE * RANGE && Math.abs(dy) <= RANGE;
-    }
-
-    private Node findStraightSurface() {
-        Node node = this.start;
-        for (int dy = 1; dy <= RANGE; dy++) {
-            PathPoint above = new PathPoint(start.cell.xCoord, start.cell.yCoord + dy, start.cell.zCoord);
-            node = step(node, ForgeDirection.UP, above);
-            if (!canEnter(node)) {
-                return null;
-            }
-            if (eyeMaterial(node) == Material.air) {
-                return node;
-            }
-        }
-        return null;
-    }
-
-    private static Node step(Node node, ForgeDirection direction, PathPoint cell) {
-        return step(node, direction.offsetX, direction.offsetY, direction.offsetZ, cell);
     }
 
     private static Node step(Node node, int offsetX, int offsetY, int offsetZ, PathPoint cell) {
