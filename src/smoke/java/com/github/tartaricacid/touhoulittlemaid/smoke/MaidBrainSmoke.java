@@ -3,6 +3,7 @@ package com.github.tartaricacid.touhoulittlemaid.smoke;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
+import java.util.List;
 import java.util.UUID;
 
 import net.minecraft.entity.SharedMonsterAttributes;
@@ -28,6 +29,7 @@ import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidBrainSetupEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidTombstoneEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.task.IMaidTask;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidMilk;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidActivity;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidBrain;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityTombstone;
@@ -234,6 +236,7 @@ public final class MaidBrainSmoke {
         maid.setPickupEnabled(false);
         require(world.spawnEntityInWorld(maid), "spawn maid");
         maidId = maid.getUniqueID();
+        checkMilkReachBoundary();
         equip(MaidInventory.MAIN_HAND, new ItemStack(Items.iron_sword));
         equip(MaidInventory.OFF_HAND, new ItemStack(Items.bread, 2));
         maid.startWorkMeal(MaidInventory.OFF_HAND);
@@ -243,6 +246,56 @@ public final class MaidBrainSmoke {
     private void equip(int slot, ItemStack stack) {
         maid.getMaidInventory()
             .setInventorySlotContents(slot, stack);
+    }
+
+    private void checkMilkReachBoundary() {
+        EntityMaid probe = new EntityMaid(world);
+        EntityCow cow = new EntityCow(world);
+        probe.setPosition(70.5D, 80.0D, 70.5D);
+        cow.setPosition(72.7D, 80.0D, 70.5D);
+        require(world.spawnEntityInWorld(probe), "spawn milk probe");
+        require(world.spawnEntityInWorld(cow), "spawn milk cow");
+        probe.getMaidInventory()
+            .setInventorySlotContents(MaidInventory.MAIN_HAND, new ItemStack(Items.bucket));
+        probe.getBrain()
+            .setMemory(MaidBrain.NEARBY_LIVING, List.of(cow));
+        EntityAIMaidMilk milk = new EntityAIMaidMilk(probe);
+        require(milk.shouldExecute(), "milk target found at reach boundary");
+        milk.updateTask();
+        require(
+            probe.getMaidInventory()
+                .getStackInSlot(MaidInventory.MAIN_HAND)
+                .getItem() == Items.bucket,
+            "milk does not consume a bucket at 2.2 blocks");
+
+        cow.setPosition(72.5D, 80.0D, 70.5D);
+        milk.updateTask();
+        require(
+            probe.getMaidInventory()
+                .getStackInSlot(MaidInventory.MAIN_HAND)
+                .getItem() == Items.bucket,
+            "milk keeps the strict less-than-two-block boundary");
+
+        cow.setPosition(72.4D, 80.0D, 70.5D);
+        milk.updateTask();
+        require(
+            countInventoryItem(probe, Items.bucket) == 0 && countInventoryItem(probe, Items.milk_bucket) == 1,
+            "milk consumes a bucket below two blocks");
+        System.out.println("MAID_BRAIN_MILK_REACH_PASS far=2.2 exact=2.0 near=1.9");
+        probe.setDead();
+        cow.setDead();
+    }
+
+    private static int countInventoryItem(EntityMaid maid, net.minecraft.item.Item item) {
+        int count = 0;
+        for (int slot = 0; slot < MaidInventory.SIZE; slot++) {
+            ItemStack stack = maid.getMaidInventory()
+                .getStackInSlot(slot);
+            if (stack != null && stack.getItem() == item) {
+                count += stack.stackSize;
+            }
+        }
+        return count;
     }
 
     private void activity(MaidActivity expected) {

@@ -3696,3 +3696,23 @@ Forge 1.7.10 反编译源 `build/rfg/minecraft-src/java/net/minecraft/entity/ai/
 随后仅为该次验证通过 `--system-prop=org.gradle.jvmargs=-Xmx2g` 重跑，未修改仓库配置。发行 JAR
 `build/libs/touhou_little_maid-1fc4c2a-master+1fc4c2a8f7-dirty.jar` 不含 `MaidSwimSmoke` 或
 `MaidSwimRegression` 类。
+
+## 222. P3：挤奶严格两格距离
+
+2026-12-03，JDK 25.0.5.1。上游 `MaidMilkTask#start` 通过 `milkTarget.closerThan(maid, 2)`，要求女仆与成年牛的实体坐标距离严格小于 2 格。
+Forge 1.7.10 反编译的 `Entity#getDistanceSqToEntity` 确认其返回三轴坐标平方距离；本端原 `EntityAIMaidMilk` 使用平方距离 6.25，
+且在小于等于阈值时直接挤奶，会在 2.0–2.5 格提前消耗桶。本轮改为平方距离 4.0，并在大于等于边界时继续寻路。
+
+复用 `MaidBrainSmoke` 的精简专用服，在已加载区块中放置真实成年牛和持空桶女仆，直接使用生产 `EntityAIMaidMilk` goal 与等价的可见目标记忆：
+2.2 格时桶不消耗，恰好 2.0 格仍不消耗，1.9 格时消耗一桶并得到一桶奶。该边界夹具同时检查库存数量，随后继续原有餐食、日程、低氧脱险、战斗、骑乘和死亡守恒流程。
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-brain-smoke.gradle -PbrainSmokeNativeJdk=true -PbrainSeed=0 spotlessApply build runServer --offline --no-problems-report
+```
+
+运行目录 `_work/maid-brain-smoke/seed-0-1796296968327/` 的 `result.txt` 为 `PASS`；服务端日志含
+`MAID_BRAIN_MILK_REACH_PASS far=2.2 exact=2.0 near=1.9`、`MAID_BRAIN_SERIAL_PASS seed=0`，
+以及既有 Brain、餐食、日程、游泳、战斗、骑乘、死亡守恒和各任务退出标记。完整命令成功（37 项任务，
+19 项执行，约 9 分 46 秒）；同次 `spotlessApply` 与专用服 Checkstyle 通过。最新发行 JAR
+`build/libs/touhou_little_maid-3e1079f-master+3e1079f74c-dirty.jar` 不含 `MaidBrainSmoke` 或
+`maidBrainRegression` 类。

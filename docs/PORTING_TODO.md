@@ -80,6 +80,9 @@
       原匿名 `EntityAISwimming` 覆盖将熔岩条件置于 `noPath()` 之外，导致导航中会抢占移动。Forge 1.7.10 的
       `EntityAISwimming#shouldExecute`、`PathNavigate#noPath` 及 `PathEntity` 路径状态已通过反编译源码核对；
       熔岩中有 / 无路径的启动门槛由服务端专项验证，见 `TESTING.md` 第 221 节。
+- [x] P3：女仆挤奶的近距离阈值对齐上游 `MaidMilkTask#start`。Forge 1.7.10 的
+      `Entity#getDistanceSqToEntity` 已核对；本端原先使用 2.5 格且包含边界，现改为严格小于 2 格，
+      与上游 `closerThan(maid, 2)` 一致。2.2、恰好 2.0 和 1.9 格的真实桶 / 奶桶守恒由服务端专项验证，见 `TESTING.md` 第 222 节。
 - [x] P3：女仆主人交互先调用手持物的 `Item#itemInteractionForEntity`，再继续 GUI / 潜行行为，
       对齐上游 `EntityMaid#mobInteract` 的事件 → 物品 → GUI 顺序。1.7.10 原版只会在实体交互返回
       false 后调用物品回调，因此在女仆交互内显式调用；创造模式传递物品副本，保留原版消耗语义。

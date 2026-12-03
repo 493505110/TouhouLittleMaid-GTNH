@@ -19,7 +19,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
  */
 public class EntityAIMaidMilk extends EntityAIBase {
 
-    private static final double REACH_SQ = 6.25D;
+    private static final double REACH_SQ = 4.0D;
 
     private final EntityMaid maid;
     private EntityCow target;
@@ -56,7 +56,7 @@ public class EntityAIMaidMilk extends EntityAIBase {
         if (this.target == null) {
             return;
         }
-        if (this.maid.getDistanceSqToEntity(this.target) > REACH_SQ) {
+        if (this.maid.getDistanceSqToEntity(this.target) >= REACH_SQ) {
             this.maid.getNavigator()
                 .tryMoveToEntityLiving(this.target, EntityMaid.TASK_SPEED);
             return;
