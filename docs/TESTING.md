@@ -4239,8 +4239,95 @@ HOME 脚本在每次执行前删除旧 `result.txt`，避免配置缓存重用�
 全部命令保留配置缓存，未增加禁用参数；本轮未改动共用调度器或呼吸入口，未重复第 232 节已通过的
 呼吸 / 游泳专项，普通餐食新增的客户端和服务端边界由本节直接覆盖。
 
+## 234. P3：挤奶目标的完整路径可达性
+
+2026-12-04，JDK 25.0.5.1。核对上游
+`entity/ai/brain/task/MaidMilkTask#start`，其在家园 / 存活 / 成年牛过滤后调用
+`EntityMaid#canPathReach(Entity)`，后者为 `createPath(entity, 0)` 且要求 `path.canReach()`。
+已经小于挤奶距离的目标也先做同样检查，不能仅因距离小于两格就绕过可达性。
+
+本地 Forge 1.7.10 源码中，`PathFinder.java:142–150` 会在未到目标时返回到最近节点的部分路径；
+`PathEntity#getFinalPathPoint` 在长度为零时返回 null（41–44），`isDestinationSame` 仅比较 x/z，
+不能当作完整可达性。`getPathToEntityLiving` 的目标 x/z 还会减去女仆宽度的一半后 floor
+（`PathFinder.java:86`），直接与牛所在格比较会误拒绝非中心位置目标。
+因此本切片采用整数目标格的 `getPathToXYZ` 查询，末点必须精确匹配三轴。
+已核对 `PathNavigate.java:118–120`、`World.java:3671–3685`、`PathFinder.java:49–51`：
+整数坐标重载先加 0.5，再减女仆固定宽度 0.6 的一半，最终正好得到请求的整数格；
+`MaidNavigate.completePath` 和游泳路径也采用该目标格。三轴均先用 `MathHelper.floor_double`，
+避免负坐标和原生 y 强转的截断问题；不改变共用导航的安装 / 更新方式。
+
+新增 `scripts/maid-milk-reachability-smoke.gradle` 与独立 `MaidMilkReachabilitySmoke`。
+`baseline/fixed` 只改变标签，目录在执行时生成时间戳，配置缓存不能误读旧 PASS。
+主场景通过真实 `setTask(TaskMilk.ID)`、DAY 日程、Brain 感知与 WORK goal 注册运行，
+25 个真实世界 tick 等待落地和感知后，确认近牛成年 / 可见 / 在家园范围内、排序在先，
+且原生路径非空但只到高台下；远牛位于 `(38.1,80,32.1)`，要求其整数目标格完整可达。
+行动后不传送女仆、不手动执行主 goal、不替换导航；只清除无关随机走动与牛自身 AI，保留核心安全行为。
+主场景有 240 世界 tick 期限，成功要求真正走到远牛严格两格内，并只将一个空桶换成一个奶桶。
+另一只坐下女仆使用真实传感器记忆，以独立 `shouldExecute()` 检查全为不可达目标时拒绝启动；
+该检查不混称为世界调度结果。夹具未覆盖负坐标或两个可达候选之间的最近选择。
+
+最初两次生产代码未改的运行在夹具几何前提失败，不能作为生产行为失败基线：
+`baseline-seed-0-1796331908408/` 在第 25 tick 得到 null 路径；加入诊断后的
+`baseline-seed-0-1796332182709/` 确认实体均在预定位置、脚下为石块、range=16，但近远两条路径都为空。
+实际 Hodgepodge 2.7.206 的 `preventLoadingChunksWhenPathfinding=true`；已用其 dev JAR 的
+`javap -p -c` 核对 `chunkloading.pathfinding.MixinPathNavigate#checkExist`，XYZ 查询检查
+`range+8`、实体查询检查 `range+16` 的整个 `World.checkChunksExist` 搜索框，缺区块时直接返回 null。
+夹具原外圈缺少 chunk 0 / -1，保持原配置补齐外围区块后再做行为基线；修复后的非中心目标路线可能经过
+`z≈31.5`，其搜索框也涉及 z=-1 区块，因此最终夹具覆盖 `x=-1..6,z=-1..4`，以两张票各强加载
+24 个区块，避免超过 Forge 默认单票 25 个区块限制。开始前和行走中均显式检查完整搜索框，结束时释放两票。
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-milk-reachability-smoke.gradle -PmilkReachSmokeNativeJdk=true -PmilkReachCase=baseline -PmilkReachSeed=0 spotlessApply build runServer --offline --no-problems-report
+```
+
+补齐区块后的有效行为基线 `_work/maid-milk-reachability-smoke/baseline-seed-0-1796332478022/`
+为 `FAIL`。近牛与远牛距离平方分别为 29.0 / 57.92；近牛的非空部分路径终点为 `(33,80,34)`，
+目标为 `(34,83,34)`，远牛完整终点和目标均为 `(38,80,32)`，所有感知 / 可见 / 家园前提通过。
+原注册任务第 3 tick 的首路径仍指向高台下；第 240 世界 tick 时停在约 `(33.62,80,34.57)`，
+空桶仍为 1、奶桶为 0，在“近处不可达牛不能阻塞较远可达牛”断言失败。日志
+`_work/milk-reachability-baseline-loaded.log` 为 `BUILD FAILED in 1m 38s`，构建和 Checkstyle
+已完成（37 项任务，5 项执行），这是行为失败而非启动或几何准备失败。
+
+生产修复仅在 `EntityAIMaidMilk#findCow` 原有最近距离比较后增加私有可达性查询：
+按牛的整数脚底目标格调用真实 `getPathToXYZ`，拒绝 null / 空路径及三轴末点不匹配的部分路径。
+不安装查询路径，不改原任务更新、桶交换、严格两格距离或其他目标筛选；最近候选比较保持原样。
+旧 `MaidBrainSmoke#checkMilkReachBoundary` 原先位于地板外的 `(70.5,80,70.5)`，在 spawn 后立即
+查询目标而未落地。该静态边界夹具改放到实际地板和完整搜索框内的 `(40.5,80,40.5)`，
+用原生 `moveEntity(0,-0.1,0)` 与石板碰撞并断言 `onGround`，仍按 2.2 / 2.0 / 1.9 格检验原边界，
+不为夹具加入生产近距豁免；这一步是独立的碰撞准备，不宣称推进了世界 tick。
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-milk-reachability-smoke.gradle -PmilkReachSmokeNativeJdk=true -PmilkReachCase=fixed -PmilkReachSeed=0 spotlessApply build runServer --offline --no-problems-report
+```
+
+修复后 `_work/maid-milk-reachability-smoke/fixed-seed-0-1796332816415/result.txt` 为 `PASS`。
+相同近远几何和真实 Brain 前提通过，首个实际追踪路径在第 3 tick 指向远牛的原生 entity 路径末点
+`(37,80,31)`，与可达性查询的完整目标格 `(38,80,32)` 区分开；后续仍使用原有实体跟踪导航。
+`WORLD_PASS ticks=21 worldTickDelta=21 entityTickDelta=21`，女仆实际走到约 `(36.82,80,31.68)`，
+距远牛平方距离约 1.8045、严格小于 4，距高台牛仍不能挤奶；`milk=1 bucket=0`，仅交换一个桶。
+`ONLY_UNREACHABLE_PASS` 的路径末点 `(67,80,34)` 不等于目标 `(68,83,34)`，独立启动检查为 false，
+仍保留 `bucket=1 milk=0`。日志 `_work/milk-reachability-fixed.log` 含
+`PASS registeredTask=true actualWorldTicks=true nativeNavigation=true scenarios=2`，完整命令成功
+（37 项任务，15 项执行，3 分 19 秒），主代码及新专项 Checkstyle 通过，配置缓存正常保存。
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-brain-smoke.gradle -PbrainSmokeNativeJdk=true -PbrainSeed=17 spotlessApply build runServer --offline --no-problems-report
+```
+
+`_work/maid-brain-smoke/seed-17-1796332947595/result.txt` 为 `PASS`，日志
+`_work/milk-reachability-brain.log` 含 `MAID_BRAIN_MILK_REACH_PASS far=2.2 exact=2.0 near=1.9`、
+剪毛边界、跟随停止距离、伤害和任务退出标记，以及
+`MAID_BRAIN_SERIAL_PASS seed=17 coreTicks=1280 workResets=21`。
+原餐食、日程、低氧脱险、战斗、骑乘、死亡守恒和各任务退出流程整套继续通过；
+完整命令成功（37 项任务，3 项执行，2 分 37 秒），主代码及 Brain 专项 Checkstyle 通过。
+本轮使用新的 seed=17 配置与运行目录，未依赖原 seed=0 目录的历史 PASS。
+
 另行运行不带专项 init 脚本的
 `.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g spotlessApply build --offline --no-problems-report`
-亦成功（34 项任务均 up-to-date，15 秒），日志 `_work/heal-meal-final-build.log`。
-全部命令保留配置缓存，未增加禁用参数；本轮未改动共用调度器或呼吸入口，未重复第 232 节已通过的
-呼吸 / 游泳专项，普通餐食新增的客户端和服务端边界由本节直接覆盖。
+成功（34 项任务均 up-to-date，19 秒），日志 `_work/milk-reachability-final-build.log`。
+全部命令保留配置缓存，未增加禁用参数。发布 JAR
+`build/libs/touhou_little_maid-ae8d04f-master+ae8d04fd35-dirty.jar` 无 smoke / 专项类；
+`javap -p -c` 及 `javap --multi-release 21 -p -c` 确认基础与 Java 21 `EntityAIMaidMilk`
+均从候选比较调用新 helper，内含三轴 floor、真实 `getPathToXYZ`、末点查询及精确三轴比较。
+本轮覆盖默认 Hodgepodge 的精简 Java 25 专用服，`milkReachSmokeNativeJdk=true` 只选择本地夹具
+source/target 8 编译，不构成独立 Java 8 API 或 Java 17 运行证明，也不替代完整 GTNH 整包验收。

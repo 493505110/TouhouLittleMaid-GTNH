@@ -7,6 +7,9 @@ import net.minecraft.entity.ai.EntityAIBase;
 import net.minecraft.entity.passive.EntityCow;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
+import net.minecraft.pathfinding.PathEntity;
+import net.minecraft.pathfinding.PathPoint;
+import net.minecraft.util.MathHelper;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidBrain;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
@@ -94,12 +97,24 @@ public class EntityAIMaidMilk extends EntityAIBase {
                 continue;
             }
             double distanceSq = this.maid.getDistanceSqToEntity(cow);
-            if (distanceSq < bestDistanceSq) {
+            if (distanceSq < bestDistanceSq && canPathReach(cow)) {
                 bestDistanceSq = distanceSq;
                 best = cow;
             }
         }
         return best;
+    }
+
+    // PORT: upstream MaidMilkTask#start / EntityMaid#canPathReach require the complete target-cell path.
+    private boolean canPathReach(EntityCow cow) {
+        int x = MathHelper.floor_double(cow.posX);
+        int y = MathHelper.floor_double(cow.boundingBox.minY);
+        int z = MathHelper.floor_double(cow.posZ);
+        // The XYZ overload avoids 1.7.10's entity-path width offset for non-centred targets.
+        PathEntity path = this.maid.getNavigator()
+            .getPathToXYZ(x, y, z);
+        PathPoint end = path == null ? null : path.getFinalPathPoint();
+        return end != null && end.xCoord == x && end.yCoord == y && end.zCoord == z;
     }
 
     private boolean hasEmptyAvailableSlot() {

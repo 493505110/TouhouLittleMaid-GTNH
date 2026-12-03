@@ -627,9 +627,14 @@
 - [x] 挤奶任务 `touhou_little_maid:milk`：从 Brain 当前工作范围的可见实体中选择成年牛；
       持有空桶且有可用输出槽时才启动，消耗空桶并把牛奶桶放回女仆库存。
       输出先合并背包，背包无空间时放入空手；仅当所有可用槽均已满才掉落。
-- [ ] P3 挤奶目标可达性：上游 `MaidMilkTask#start` 在成年牛过滤后调用 `maid::canPathReach`，
-      本端 `EntityAIMaidMilk#findCow` 仍直接选最近可见牛，可能被近处不可达目标阻塞。
-      待补近处高台牛与较远平地牛的真实导航失败基线及产奶回归，尚未实现或验证。
+- [x] P3 挤奶目标可达性：对齐上游 `MaidMilkTask#start` 的 `maid::canPathReach`，
+      `EntityAIMaidMilk#findCow` 保留最近比较，先用原生 XYZ 路径检查牛所在目标格的完整三轴终点，
+      排除非空部分路径；不增加近距离豁免，保留原实体导航及严格两格挤奶距离。
+      近处高台牛不再阻塞较远可达牛，真实世界 21 tick 只交换一桶；全不可达拒绝、原距离边界与
+      完整 Brain 回归通过，见 `TESTING.md` 第 234 节。Hodgepodge 完整搜索框的夹具准备亦已记录。
+- [ ] P3 挤奶目标的死亡过渡：上游 `MaidMilkTask#start` 明确过滤 `Entity::isAlive`，
+      本端候选只检查 `cow.isDead`；1.7.10 `isEntityAlive()` 还要求生命值大于零，Brain 快照刷新前
+      可能仍有生命为零但未移除的牛。待补实际死亡过渡与新目标选择专项，本轮可达性切片不改此条件。
 - [x] P3 灭火任务：上游 `EntityExtinguishingAgent` 移植为服务端追踪实体，投放后第 5 tick
       清除 5×3×5 范围火焰并熄灭周边实体，存活 60 tick，每 5 tick 对耐火怪物造成魔法伤害；
       发射成功后消耗一格灭火器耐久。主人目标启动和追踪期间均受 home 范围限制；附近着火的 `EntityTameable`

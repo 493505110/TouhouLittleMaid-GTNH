@@ -348,10 +348,13 @@ public final class MaidBrainSmoke {
     private void checkMilkReachBoundary() {
         EntityMaid probe = new EntityMaid(world);
         EntityCow cow = new EntityCow(world);
-        probe.setPosition(70.5D, 80.0D, 70.5D);
-        cow.setPosition(72.7D, 80.0D, 70.5D);
+        probe.setPosition(40.5D, 80.0D, 40.5D);
+        cow.setPosition(42.7D, 80.0D, 40.5D);
         require(world.spawnEntityInWorld(probe), "spawn milk probe");
         require(world.spawnEntityInWorld(cow), "spawn milk cow");
+        // Settle through native collision on the fixture's actual floor before querying navigation.
+        probe.moveEntity(0.0D, -0.1D, 0.0D);
+        require(probe.onGround, "milk distance probe rests on the real floor");
         probe.getMaidInventory()
             .setInventorySlotContents(MaidInventory.MAIN_HAND, new ItemStack(Items.bucket));
         probe.getBrain()
@@ -365,7 +368,7 @@ public final class MaidBrainSmoke {
                 .getItem() == Items.bucket,
             "milk does not consume a bucket at 2.2 blocks");
 
-        cow.setPosition(72.5D, 80.0D, 70.5D);
+        cow.setPosition(42.5D, 80.0D, 40.5D);
         milk.updateTask();
         require(
             probe.getMaidInventory()
@@ -373,7 +376,7 @@ public final class MaidBrainSmoke {
                 .getItem() == Items.bucket,
             "milk keeps the strict less-than-two-block boundary");
 
-        cow.setPosition(72.4D, 80.0D, 70.5D);
+        cow.setPosition(42.4D, 80.0D, 40.5D);
         milk.updateTask();
         require(
             countInventoryItem(probe, Items.bucket) == 0 && countInventoryItem(probe, Items.milk_bucket) == 1,
