@@ -338,16 +338,23 @@ final class MaidCompatibilitySmoke {
             board.invoke(boat, player);
             require(VehicleManager.INSTANCE.hasPlayerPassenger(boat), "driver is owner");
             EntityAIMaidFollowOwnerVehicle ai = new EntityAIMaidFollowOwnerVehicle(maid);
-            require(ai.shouldExecute(), "follow owner native boarding");
+            maid.setPosition(boat.posX + 3.0D, boat.posY, boat.posZ);
+            require(ai.shouldExecute(), "follow owner exact range approaches");
+            ai.startExecuting();
+            require(maid.ridingEntity == null, "exact range does not board");
+            maid.setPosition(boat.posX + 2.9D, boat.posY, boat.posZ);
+            require(ai.shouldExecute(), "follow owner inside range boards");
             ai.startExecuting();
             require(VehicleManager.INSTANCE.getVehicle(maid.ridingEntity) == boat, "maid in real secondary seat");
             require(
                 !VehicleManager.INSTANCE.addMaid(boat, extra) && player.ridingEntity == boat,
                 "full boat preserves passengers");
-            ai.shouldExecute();
             player.mountEntity(null);
-            player.setPosition(boat.posX, boat.posY, boat.posZ);
-            require(ai.shouldExecute(), "owner dismount detected");
+            maid.setPosition(boat.posX, boat.posY, boat.posZ);
+            player.setPosition(boat.posX + 3.0D, boat.posY, boat.posZ);
+            require(!ai.shouldExecute() && maid.ridingEntity != null, "exact range keeps maid aboard");
+            player.setPosition(boat.posX + 2.9D, boat.posY, boat.posZ);
+            require(ai.shouldExecute(), "owner dismount inside range detected");
             ai.startExecuting();
             require(maid.ridingEntity == null, "maid follows owner off boat");
             // Storage boats inherit the same class but intentionally have only one seat.
@@ -358,8 +365,9 @@ final class MaidCompatibilitySmoke {
                 !VehicleManager.INSTANCE.canAddMaid(chestBoat),
                 "single-seat chest boat not treated as two-seat boat");
             chestBoat.setDead();
-            System.out
-                .println("MAID_REAL_VEHICLE_PASS cases=6 secondarySeat=true full=true dismount=true chestBoat=true");
+            System.out.println(
+                "MAID_REAL_VEHICLE_PASS cases=10 secondarySeat=true full=true dismount=true "
+                    + "rangeExact3=true rangeNear29=true chestBoat=true");
         } finally {
             player.mountEntity(null);
             maid.mountEntity(null);

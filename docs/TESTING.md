@@ -3737,3 +3737,34 @@ Forge 1.7.10 反编译的 `Entity#getDistanceSqToEntity` 确认其返回三轴�
 完整命令成功（37 项任务，5 项执行，约 2 分 32 秒）；同次 `spotlessApply` 与专用服 Checkstyle 通过。最新发行 JAR
 `build/libs/touhou_little_maid-14997b6-master+14997b6c17-dirty.jar` 不含 `MaidBrainSmoke` 或
 `maidBrainRegression` 类。
+
+## 224. P3：载具跟随严格三格距离
+
+2026-12-03，JDK 25.0.5.1。上游 `MaidFollowOwnerVehicleTask` 将 `RANGE` 设为 3，并用严格
+`closerThan(ownerControlledVehicle, RANGE)` 控制女仆登载；主人下车时同样要求女仆到主人的距离严格小于 3 格。
+Forge 1.7.10 反编译的 `Entity#getDistanceSqToEntity`（`build/rfg/minecraft-src/java/net/minecraft/entity/Entity.java:1330-1334`）
+确认平方距离 API。本端 `EntityAIMaidFollowOwnerVehicle` 的登载和离座条件由 `<= 9.0D` 改为严格 `< 9.0D`，
+接近导航的 `STOP_DISTANCE_SQUARED` 不变。
+
+复用第 168 节的真实 Et Futurum 2.6.65 双人船夹具，新增 3.0 格 / 2.9 格的登载和离座边界：3.0 格不执行
+登载或离座，2.9 格执行；原有副座、满座拒绝、主人下车、箱船单座和其他兼容模组检查继续运行。
+受限 Windows JDK 的 `ct.sym` 关闭权限会使 `--release` 的独立 smoke 编译失败，因此脚本增加可选的
+`maidWirelessSmokeNativeJdk=true`，只对测试夹具取消 `--release`，不改变生产编译设置。
+
+```powershell
+$mods = 'D:\Projects\GTNH-Lite\work\client-comparison\20261202-abba\01-official\game\mods'
+$compatJars = "$mods\StorageDrawers-2.2.31-GTNH.jar;$mods\etfuturum-2.6.65-GTNH.jar;$mods\EnderStorage-1.8.9.jar"
+.\gradlew.bat --no-daemon --max-workers=1 --system-prop=org.gradle.jvmargs=-Xmx2g `
+  -I scripts/maid-wireless-smoke.gradle -PmaidWirelessSmokeNativeJdk=true `
+  "-PcompatJars=$compatJars" "-PironChestJar=$mods\IronChest-6.1.13.jar" `
+  spotlessApply build runServer --offline --no-problems-report --no-configuration-cache
+```
+
+运行目录 `_work/maid-wireless-smoke/run-1796304200853/` 的 `result.txt` 为 `PASS`；真实服务端日志含
+`MAID_REAL_VEHICLE_PASS cases=10 secondarySeat=true full=true dismount=true rangeExact3=true rangeNear29=true chestBoat=true`、
+`MAID_WIRELESS_COMPLETE_PASS cases=46 ironChest=true java=25.0.5.1`、`MAID_STORAGE_DRAWERS_PASS cases=13` 和
+`MAID_ENDER_STORAGE_PASS cases=6`。完整命令成功（37 项任务，9 项执行，约 5 分 07 秒），
+Spotless、主代码与专项 Checkstyle 均通过；发布 JAR
+`build/libs/touhou_little_maid-3325dd8-master+3325dd8962-dirty.jar` 已检查包含生产
+`EntityAIMaidFollowOwnerVehicle`，不含 `MaidCompatibilitySmoke`、`WirelessIOSmoke` 或
+`maidWirelessRegression` 测试类。

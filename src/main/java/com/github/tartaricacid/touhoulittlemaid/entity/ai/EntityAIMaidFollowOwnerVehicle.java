@@ -52,7 +52,7 @@ public final class EntityAIMaidFollowOwnerVehicle extends EntityAIBase {
                 && this.maid.ticksExisted - this.ownerVehicleSeenTick <= DISMOUNT_COOLDOWN_TICKS;
             boolean ownerChangedVehicle = ownerVehicle != null && ownerVehicle != maidVehicle;
             if ((ownerDismounted || ownerChangedVehicle)
-                && this.maid.getDistanceSqToEntity(owner) <= INTERACTION_RANGE_SQUARED) {
+                && this.maid.getDistanceSqToEntity(owner) < INTERACTION_RANGE_SQUARED) {
                 this.vehicle = maidVehicle;
                 this.action = Action.DISMOUNT;
                 return true;
@@ -65,7 +65,7 @@ public final class EntityAIMaidFollowOwnerVehicle extends EntityAIBase {
             return false;
         }
         this.vehicle = ownerVehicle;
-        this.action = this.maid.getDistanceSqToEntity(ownerVehicle) <= INTERACTION_RANGE_SQUARED ? Action.BOARD
+        this.action = this.maid.getDistanceSqToEntity(ownerVehicle) < INTERACTION_RANGE_SQUARED ? Action.BOARD
             : Action.APPROACH;
         return true;
     }
