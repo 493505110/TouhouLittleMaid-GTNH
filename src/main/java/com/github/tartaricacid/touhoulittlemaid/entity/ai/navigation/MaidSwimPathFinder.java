@@ -187,15 +187,7 @@ public final class MaidSwimPathFinder {
             return null;
         }
         boolean boarding = isBoardingTarget(goal);
-        Queue<Node> pending = new PriorityQueue<>(
-            Comparator.comparingDouble((Node node) -> node.steps + pathHeuristic(node.cell, goal, boarding)));
-        Node end = search(
-            searchStart,
-            pending,
-            node -> node.cell.equals(goal),
-            cell -> searchStart.cell.distanceToSquared(cell) <= RANGE * RANGE,
-            TARGET_DIRECTIONS,
-            MAX_VISITS);
+        Node end = searchTargetPath(searchStart, goal, boarding);
         if (end == null) {
             return null;
         }
@@ -208,6 +200,64 @@ public final class MaidSwimPathFinder {
         return new SwimPath(points, positions);
     }
 
+    private Node searchTargetPath(Node searchStart, PathPoint goal, boolean boarding) {
+        // The upstream evaluator adds one malus to nodes that rise from water into air.
+        Queue<Node> pending = new PriorityQueue<>(
+            Comparator.comparingDouble((Node node) -> targetCost(node) + pathHeuristic(node.cell, goal, boarding))
+                .thenComparingInt(node -> node.surfaceMalus)
+                .thenComparingInt(node -> node.steps));
+        Map<PathPoint, Node> visited = new HashMap<>();
+        pending.add(searchStart);
+        visited.put(searchStart.cell, searchStart);
+        for (int visits = 0; !pending.isEmpty() && visits < MAX_VISITS; visits++) {
+            Node node = pending.remove();
+            if (visited.get(node.cell) != node) {
+                continue;
+            }
+            if (node.previous != null && node.cell.equals(goal)) {
+                return node;
+            }
+            for (DirectionStep direction : TARGET_DIRECTIONS) {
+                PathPoint cell = new PathPoint(
+                    node.cell.xCoord + direction.x,
+                    node.cell.yCoord + direction.y,
+                    node.cell.zCoord + direction.z);
+                if (searchStart.cell.distanceToSquared(cell) > RANGE * RANGE) {
+                    continue;
+                }
+                int surfaceMalus = node.surfaceMalus + (isSurfaceRise(node.cell, direction) ? 1 : 0);
+                Node next = step(node, direction.x, direction.y, direction.z, cell, surfaceMalus);
+                Node previous = visited.get(cell);
+                if (previous != null && (targetCost(previous) < targetCost(next)
+                    || targetCost(previous) == targetCost(next) && (previous.surfaceMalus < next.surfaceMalus
+                        || previous.surfaceMalus == next.surfaceMalus && previous.steps <= next.steps))) {
+                    continue;
+                }
+                if (canEnter(next)) {
+                    visited.put(cell, next);
+                    pending.add(next);
+                }
+            }
+        }
+        return null;
+    }
+
+    private static int targetCost(Node node) {
+        return node.steps + node.surfaceMalus;
+    }
+
+    private boolean isSurfaceRise(PathPoint from, DirectionStep direction) {
+        return direction.x == 0 && direction.y == 1
+            && direction.z == 0
+            && this.world.blockExists(from.xCoord, from.yCoord, from.zCoord)
+            && this.world.getBlock(from.xCoord, from.yCoord, from.zCoord)
+                .getMaterial() == Material.water
+            && this.world.blockExists(from.xCoord, from.yCoord + 1, from.zCoord)
+            && !this.world.getBlock(from.xCoord, from.yCoord + 1, from.zCoord)
+                .getMaterial()
+                .isLiquid();
+    }
+
     private boolean isBoardingTarget(PathPoint goal) {
         return this.world.blockExists(goal.xCoord, goal.yCoord, goal.zCoord)
             && !this.world.getBlock(goal.xCoord, goal.yCoord, goal.zCoord)
@@ -217,7 +267,10 @@ public final class MaidSwimPathFinder {
 
     private static double pathHeuristic(PathPoint node, PathPoint goal, boolean boarding) {
         if (!boarding) {
-            return manhattanDistance(node, goal);
+            int dx = Math.abs(node.xCoord - goal.xCoord);
+            int dy = Math.abs(node.yCoord - goal.yCoord);
+            int dz = Math.abs(node.zCoord - goal.zCoord);
+            return Math.max(dx, dz) + dy;
         }
         double distance = node.distanceTo(goal);
         if (node.yCoord < goal.yCoord) {
@@ -294,8 +347,13 @@ public final class MaidSwimPathFinder {
     }
 
     private static Node step(Node node, int offsetX, int offsetY, int offsetZ, PathPoint cell) {
-        return offsetY == 0 ? new Node(cell, node, cell.xCoord + 0.5D, node.y, cell.zCoord + 0.5D, node.steps + 1)
-            : new Node(cell, node, node.x, cell.yCoord, node.z, node.steps + 1);
+        return step(node, offsetX, offsetY, offsetZ, cell, node.surfaceMalus);
+    }
+
+    private static Node step(Node node, int offsetX, int offsetY, int offsetZ, PathPoint cell, int surfaceMalus) {
+        return offsetY == 0
+            ? new Node(cell, node, cell.xCoord + 0.5D, node.y, cell.zCoord + 0.5D, node.steps + 1, surfaceMalus)
+            : new Node(cell, node, node.x, cell.yCoord, node.z, node.steps + 1, surfaceMalus);
     }
 
     private record DirectionStep(int x, int y, int z) {}
@@ -342,7 +400,12 @@ public final class MaidSwimPathFinder {
         return route;
     }
 
-    private record Node(PathPoint cell, Node previous, double x, double y, double z, int steps) {}
+    private record Node(PathPoint cell, Node previous, double x, double y, double z, int steps, int surfaceMalus) {
+
+        private Node(PathPoint cell, Node previous, double x, double y, double z, int steps) {
+            this(cell, previous, x, y, z, steps, previous == null ? 0 : previous.surfaceMalus);
+        }
+    }
 
     static final class SwimPath extends PathEntity {
 

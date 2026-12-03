@@ -3650,3 +3650,26 @@ Forge 1.7.10 生成反编译源 `build/rfg/minecraft-src/java/net/minecraft/enti
 `MAID_FISHING_NO_SEAT_BUBBLE_PASS`、`MAID_FISHING_SEAT_PHASE_PASS` 及全部水点扫描回归标记。
 完整 `spotlessApply build runServer` 成功（37 项任务，19 项执行，耗时 2m 53s），专用服与 smoke Checkstyle 通过；
 发布 JAR 不含 `MaidFishingSmoke`。
+
+## 220. P3：普通水下路径的水面上浮代价
+
+2026-12-03，JDK 25.0.5.1。上游 `MaidUnderWaterNodeEvaluator#getNeighbors` 在水节点正上方流体为空时追加上方节点并将其
+`costMalus` 增加 1。Forge 1.7.10 反编译的 `PathPoint.java` 只有坐标、距离及前驱字段，没有 `costMalus`；本端因此在
+`MaidSwimPathFinder.Node` 保存累计水面上浮惩罚，并将 `steps + surfaceMalus` 纳入普通水下目标路径的 A* 代价，
+空气逃生和海平面回退搜索不变。水平对角邻接的启发式改用 `max(dx,dz)+dy`，保持可采纳并支持代价一致的寻路。
+流体判断以 Forge 1.7.10 `Material.isLiquid()` 近似上游 fluid state empty 检查；声明为非液体材料的自定义流体不在此等价范围内。
+
+专用服务端在水池中构造一个水下障碍：水面路线与水下绕行路线各为 4 步，水面路线需从水格向上进入非液体格。
+真实 `MaidNavigate#getPathToXYZ` 返回路径保持在 Y=80，并从障碍侧面水下绕行，证明同长水面路径被 +1 代价压过。
+既有上岸目标偏置夹具也继续运行，预期目标为水格时选择当前较高的可达通路；46 步目标、水平对角目标、起点偏移、
+上岸偏置、海平面回退及真实低氧脱险均回归通过。
+
+```powershell
+.\gradlew.bat -I scripts/maid-swim-smoke.gradle -PswimSmokeNativeJdk=true -PswimSeed=0 spotlessApply build runServer --offline --no-problems-report
+```
+
+本轮运行结果目录 `_work/maid-swim-smoke/seed-0-1796290151551/` 的服务端日志含
+`MAID_SWIM_SURFACE_MALUS_PASS steps=4 minY=80`、`MAID_SWIM_BOARDING_BIAS_PASS landMinY=81 waterMinY=80`、
+`MAID_SWIM_TARGET_PATH_PASS steps=46`、`MAID_SWIM_DIAGONAL_TARGET_PASS`、`MAID_SWIM_SEA_LEVEL_FALLBACK_PASS` 和
+`MAID_SWIM_PASS seed=0 ticks=75 minAir=6 health=20.0`；`result.txt` 为 `PASS`。该专项为精简专用服运行，
+证明本端路径代价行为与水面偏置，不代表完整现代 evaluator / 第三方自定义流体等价或完整 GTNH 整包验收。

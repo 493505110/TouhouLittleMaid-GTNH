@@ -109,6 +109,7 @@ public final class MaidSwimSmoke {
         testSearchBeyondVisitCutoff();
         testSeaLevelFallback();
         testTargetPathBeyondStepLimit();
+        testSurfaceMalusTieBreak();
         testBoardingTargetBias();
         testBoardingStartOffset();
         testBoardingHorizontalStartOffset();
@@ -224,6 +225,60 @@ public final class MaidSwimSmoke {
         }
     }
 
+    private void testSurfaceMalusTieBreak() {
+        int startX = 44;
+        int targetX = 46;
+        int y = 80;
+        int centerZ = 44;
+        for (int x = startX - 1; x <= targetX + 1; x++) {
+            for (int z = centerZ - 5; z <= centerZ + 5; z++) {
+                world.setBlock(x, y - 1, z, Blocks.stone);
+                world.setBlock(x, y, z, Blocks.water);
+                world.setBlock(x, y + 1, z, Blocks.air);
+                world.setBlock(x, y + 2, z, Blocks.air);
+                world.setBlock(x, y + 3, z, Blocks.stone);
+            }
+        }
+        // The four-step submerged detour ties with the four-step route that rises above the surface.
+        world.setBlock(startX + 1, y, centerZ, Blocks.stone);
+
+        EntityMaid probe = new EntityMaid(world);
+        probe.setPosition(startX + 0.5D, y, centerZ + 0.5D);
+        require(probe.handleWaterMovement() && probe.isInWater(), "surface malus probe starts submerged");
+        PathEntity path = probe.getNavigator()
+            .getPathToXYZ(targetX + 0.5D, y, centerZ + 0.5D);
+        require(path != null, "equal-cost surface and underwater routes are reachable");
+        require(
+            path.getFinalPathPoint().xCoord == targetX && path.getFinalPathPoint().yCoord == y
+                && path.getFinalPathPoint().zCoord == centerZ,
+            "surface malus route reaches the exact water target");
+        StringBuilder route = new StringBuilder();
+        for (int i = 0; i < path.getCurrentPathLength(); i++) {
+            if (i > 0) route.append(';');
+            PathPoint point = path.getPathPointFromIndex(i);
+            route.append(point.xCoord)
+                .append(',')
+                .append(point.yCoord)
+                .append(',')
+                .append(point.zCoord);
+        }
+        System.out.println(
+            "MAID_SWIM_SURFACE_MALUS_PASS steps=" + path
+                .getCurrentPathLength() + " minY=" + minimumPathY(path) + " route=" + route);
+        require(
+            minimumPathY(path) == y && maximumPathY(path) == y,
+            "the equal-cost route avoids rising above the water surface: " + route);
+        require(path.getCurrentPathLength() == 4, "the submerged tie route keeps the shortest equal step count");
+
+        for (int x = startX - 1; x <= targetX + 1; x++) {
+            for (int z = centerZ - 5; z <= centerZ + 5; z++) {
+                for (int blockY = y - 1; blockY <= y + 3; blockY++) {
+                    world.setBlock(x, blockY, z, Blocks.air);
+                }
+            }
+        }
+    }
+
     private void testBoardingTargetBias() {
         int startX = 44;
         int startY = 80;
@@ -270,12 +325,14 @@ public final class MaidSwimSmoke {
 
         PathEntity waterPath = probe.getNavigator()
             .getPathToXYZ(goalX + 0.5D, goalY - 1, startZ + 0.5D);
-        require(waterPath != null, "water target remains reachable through the lower crossing");
+        require(waterPath != null, "water target remains reachable with the surface-rise malus");
         require(
             waterPath.getFinalPathPoint().xCoord == goalX && waterPath.getFinalPathPoint().yCoord == goalY - 1,
             "water target path reaches its requested endpoint");
         int waterMinimumY = minimumPathY(waterPath);
-        require(waterMinimumY < startY, "water target keeps the original shorter downward route: " + waterMinimumY);
+        require(
+            waterMinimumY >= startY,
+            "surface rise malus keeps the water target on the higher route: " + waterMinimumY);
         System.out.println("MAID_SWIM_BOARDING_BIAS_PASS landMinY=" + landMinimumY + " waterMinY=" + waterMinimumY);
 
         for (int x = 40; x <= 60; x++) {
@@ -291,6 +348,14 @@ public final class MaidSwimSmoke {
             minimum = Math.min(minimum, path.getPathPointFromIndex(index).yCoord);
         }
         return minimum;
+    }
+
+    private static int maximumPathY(PathEntity path) {
+        int maximum = Integer.MIN_VALUE;
+        for (int index = 0; index < path.getCurrentPathLength(); index++) {
+            maximum = Math.max(maximum, path.getPathPointFromIndex(index).yCoord);
+        }
+        return maximum;
     }
 
     private void testBoardingStartOffset() {
