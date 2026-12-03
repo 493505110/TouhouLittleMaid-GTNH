@@ -3566,6 +3566,27 @@ Forge 1.7.10 生成反编译源 `build/rfg/minecraft-src/java/net/minecraft/enti
 完整 `spotlessApply build runServer` 成功（37 项任务，19 项执行，耗时 2m 36s），专用服与 smoke Checkstyle 通过；
 发布 JAR 不含 `MaidFishingSmoke`。
 
+## 217. P3：钓鱼寻座要求可见
+
+2026-12-03，JDK 25.0.5.1。上游 `MaidNearestLivingEntitySensor` 先收集存活 `LivingEntity`，再由
+`NearestVisibleLivingEntities` 过滤视线；`MaidFindSitTask` 只从该可见候选流选择椅子 / 船。本端此前直接遍历
+范围内实体，未检查目标是否可见。目标 Forge 1.7.10 反编译源 `EntityLivingBase#canEntityBeSeen(Entity)`
+（`build/rfg/minecraft-src/java/net/minecraft/entity/EntityLivingBase.java:2131-2134`）确认它使用双方眼部坐标进行方块射线检查；
+现将此检查加入未骑乘座位筛选。
+
+精简专用服在女仆和可骑椅之间放置石块，先断言 Forge 视线 API 返回不可见，再驱动真实钓鱼 AI：隐藏椅不被选中，
+女仆保持未骑乘并显示无座提示。已有无遮挡干椅场景仍验证可见椅被选中并登座；水点顺序、落点、登座阈值和其它钓鱼回归继续运行。
+烟测只编译到独立 smoke source set。
+
+```powershell
+.\gradlew.bat -I scripts/maid-fishing-smoke.gradle -PmaidFishingSmokeNativeJdk=true spotlessApply build runServer --offline --no-problems-report
+```
+
+验证结果：`result.txt` 为 `PASS`；专用服日志通过 `MAID_FISHING_SEAT_VISIBILITY_PASS`、
+`MAID_FISHING_NO_SEAT_BUBBLE_PASS`、`MAID_FISHING_SEAT_PHASE_PASS`、`MAID_FISHING_MOUNT_RANGE_PASS` 和
+`MAID_FISHING_SCAN_ORDER_PASS`。`spotlessApply build runServer` 完整成功（37 项任务，19 项执行，14m 12s）；
+Checkstyle 通过，发行 JAR `touhou_little_maid-5bd5fb4-master+5bd5fb47b1-dirty.jar` 不含 `MaidFishingSmoke`。
+
 ## 216. P3：钓鱼女仆 2 格内立即登座
 
 2026-12-03，JDK 25.0.5.1。上游 `MaidFindSitTask#start` 对目标椅 / 船使用 `sitEntity.closerThan(maid, 2)`，

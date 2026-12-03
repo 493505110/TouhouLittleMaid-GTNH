@@ -184,10 +184,17 @@ public final class MaidFishingSmoke {
             .setInventorySlotContents(MaidInventory.MAIN_HAND, new ItemStack(Items.fishing_rod));
         require(world.spawnEntityInWorld(maid), "spawn unmounted fishing maid without a seat");
 
+        EntityChair blockedChair = new EntityChair(world);
+        blockedChair.setPosition(centerX + 2.2D, centerY, centerZ + 0.5D);
+        blockedChair.setNoGravity(true);
+        require(world.spawnEntityInWorld(blockedChair), "spawn chair hidden behind a stone block");
+        world.setBlock(centerX + 1, centerY + 1, centerZ, Blocks.stone);
+        require(!maid.canEntityBeSeen(blockedChair), "stone block occludes the candidate chair from the maid");
+
         EntityAIMaidFishing fishing = new EntityAIMaidFishing(maid);
-        require(!fishing.shouldExecute(), "fishing task cannot begin without a seat");
-        require(NO_SEAT_BUBBLE.equals(maid.getChatBubble()), "missing seat shows the localized fishing hint");
-        require(maid.ridingEntity == null, "maid remains unmounted while reporting no seat");
+        require(!fishing.shouldExecute(), "fishing task cannot select a seat hidden behind a block");
+        require(NO_SEAT_BUBBLE.equals(maid.getChatBubble()), "no visible seat shows the localized fishing hint");
+        require(maid.ridingEntity == null, "maid remains unmounted when the only seat is occluded");
         for (Object value : world.loadedEntityList) {
             if (value instanceof MaidFishingHook) {
                 MaidFishingHook hook = (MaidFishingHook) value;
@@ -199,6 +206,8 @@ public final class MaidFishingSmoke {
         }
 
         maid.setDead();
+        blockedChair.setDead();
+        System.out.println("MAID_FISHING_SEAT_VISIBILITY_PASS visible=false selected=false bubble=true");
         System.out.println("MAID_FISHING_NO_SEAT_BUBBLE_PASS key=" + NO_SEAT_BUBBLE + " duration=300");
     }
 

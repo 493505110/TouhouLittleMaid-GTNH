@@ -71,6 +71,7 @@ public class EntityAIMaidFishing extends EntityAIBase {
         for (Entity candidate : candidates) {
             double nextDistance = maid.getDistanceSqToEntity(candidate);
             if (candidate.riddenByEntity == null && usableSeat(candidate)
+                && maid.canEntityBeSeen(candidate)
                 && nextDistance < distance
                 && (nextDistance <= 4 || maid.getNavigator()
                     .getPathToEntityLiving(candidate) != null)) {
