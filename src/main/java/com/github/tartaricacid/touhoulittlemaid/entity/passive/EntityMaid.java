@@ -290,6 +290,7 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
     private final MaidKillRecordManager killRecord = new MaidKillRecordManager();
     private final BaubleInventory baubleInventory = new BaubleInventory(this);
     private final MaidBrain brain = new MaidBrain(this);
+    private final EntityAIMaidEdible edibleBlockAI = new EntityAIMaidEdible(this);
     private MaidAnimatable animatable;
     private List<IMaidTask.WorkGoal> workGoals = List.of();
     private boolean taskAIRegistered;
@@ -2375,6 +2376,9 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
         setCombatStrafe(0.0F, 0.0F);
         updateHomeRestriction();
         this.brain.tick();
+        if (!this.worldObj.isRemote && isEntityAlive()) {
+            this.edibleBlockAI.tickSearchCooldown();
+        }
         super.onLivingUpdate();
         this.itemUseState.tick();
         if (this.playerHurtSoundCooldown > 0) {
@@ -2645,7 +2649,7 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
         tasks.addTask(4, new EntityAIMaidFollowOwner(this));
         tasks.addTask(4, new EntityAIMaidBeg(this));
         tasks.addTask(5, new EntityAIMaidHome(this));
-        tasks.addTask(6, new EntityAIMaidEdible(this));
+        tasks.addTask(6, this.edibleBlockAI);
         refreshTaskAI();
         // PORT: upstream MaidBrain#registerCoreGoals keeps pickup active in every task/activity.
         tasks.addTask(6, new EntityAIMaidBeg(this, true));

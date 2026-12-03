@@ -22,6 +22,7 @@ import com.github.tartaricacid.touhoulittlemaid.api.task.IMaidTask;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidPanic;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.VehicleManager;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.sensor.MaidPickupEntitiesSensor;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.edible.MaidEdibleBlockAction;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityBroom;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityBroomSeat;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
@@ -38,6 +39,7 @@ public final class MaidBrain {
     public static final MemoryKey<EntityCreeper> NEAREST_HOSTILE = new MemoryKey<>();
     public static final MemoryKey<Boolean> GOING_TO_BREATH = new MemoryKey<>();
     public static final MemoryKey<MaidActivity> HOME_SCHEDULE_WALK = new MemoryKey<>();
+    public static final MemoryKey<MaidEdibleBlockAction> EDIBLE_BLOCK_ACTION = new MemoryKey<>();
 
     /** Matches upstream {@code MaidRunAwayTask} panic window. */
     private static final int PANIC_TICKS = 100;

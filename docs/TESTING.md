@@ -614,6 +614,8 @@ Brain 集成冒烟另验证特殊作物注册分发、下界疣成熟收获和�
   移除目标方块并记录好感冷却；另验证从背包放置蛋糕后立即食用一口。2026-11-25 通过，日志
   `run/client/logs/fml-client-latest.log` 含 `MAID_BRAIN_EDIBLE_BLOCK_EXTENSION_PASS`、
   `MAID_BRAIN_EDIBLE_CAKE_PLACE_EAT_PASS` 且无 `MAID_BRAIN_SMOKE_FAIL`。
+  这是历史验证记录，其中“放置后立即食用”后来确认与上游不符，不再作为当前通过条件；
+  操作生命周期的修正与正式专项见第 236 节，不能复用该旧标记宣称上游等价。
 - 2026-11-25 Brain 全流程复测通过。合并场景的脱险女仆设 32 格跟随半径并切换专注任务，
   避免主人跟随和随机走动争用水下路线；PlayerManager 场景按真实移除 / 重新加入顺序更新追踪。
   工作餐中断、容器映射、上浮、呼吸药水及区块卸载均通过。日志 `_work/brain-smoke/run-alignment-2026-11-25.log`
@@ -4432,3 +4434,127 @@ JAR 在本切片提交前构建，文件名中的 `10d8ebe` 是前一提交版�
 本轮专项为一个真实世界任务场景及一个独立入口契约，验证默认 Hodgepodge 的精简 Java 25
 专用服。`milkLivenessSmokeNativeJdk=true` 仅是本地 source/target 8 编译选择，不是独立
 Java 8 API 或 Java 17 运行证明；不替代客户端、完整 GTNH 整包或 1.20 上游运行时对照验收。
+
+## 236. P3：方块食物的操作交替与结束
+
+2026-12-04，JDK 25.0.5.1。核对上游 `MaidStealEdibleMoveBlockTask#start`：
+无动作记忆或上次为 `TRY_PLACE` 时，本次为 `TRY_STEAL`；上次为 `TRY_STEAL` 且当前有
+可放物品时，本次为 `TRY_PLACE`，即使找不到放置点也不在同次搜索回退偷吃；没有可放物品则
+继续 `TRY_STEAL`。状态在开始搜索时切换，不是仅在消费 / 放置成功时切换。
+`MaidStealEdibleUseTask#handle` 在匹配实现的一次消费或放置调用后清目标及行走记忆，
+不论回调成功与否均结束该匹配分支，成功才挥手；消费成功另尝试好感奖励，放置不直接接续消费。
+
+上游 `MaidCheckRateTask#checkExtraStartConditions` 每次允许搜索先设置
+`900 + random(900)`，失败搜索保留 900–1799 的计数；成功选点经 `MaidMoveToBlockTask`
+调用被覆盖的 `setNextCheckTickCount`，强制改为 900。
+计数在适用活动中、目标及行走记忆均为空时的检查才递减，并非绝对 `ticksExisted+900`。
+IDLE / WORK 各自有一个 move task 计数器，动作记忆则由两者共享。
+上游 move / use 和默认蛋糕实现均不以三分钟好感冷却禁止操作；该冷却仅由
+`FavorabilityManager#apply` 限制奖励，本端 `recordEdibleBlock` 已有同样的限频入口。
+
+已核对本地 1.7.10 源码：`EntityAITasks#onUpdateTasks` 每 3 tick 扫描新目标，
+但每 tick 更新执行中的目标（64–85、120–125 行），不能在 `shouldExecute()` 中简单减一而
+把 900 扩成约 2700 个世界 tick。`PathNavigate#getPathToXYZ / setPath / noPath /
+clearPathEntity` 分别见 118–120、153、275–285 行；`EntityLivingBase#getRNG / swingItem`
+见 418、1322 行。方块及 metadata 读取 / 写入沿用原生 `World` API（379、568、598 行），
+不引入 1.20 的坐标、方块状态、库存或 Brain 类。
+
+新增正式专项 `scripts/maid-edible-lifecycle-smoke.gradle` 和
+`src/smoke/java/com/github/tartaricacid/touhoulittlemaid/smoke/MaidEdibleLifecycleSmoke.java`。
+四只探针均使用真实 WorldServer / 实体 tick、构造器注册的唯一食物目标及原生导航，
+没有手动调用 `shouldExecute/updateTask` 或替换导航；只移除无关 Ambient 漫步。
+56 个区块用三张各不超过 24 区块的票保持搜索及 Hodgepodge 的额外寻路边界加载。
+初始远处自定义食物必须观察到实际路径和位移；另一探针使用原生蛋糕及空零食柜。
+另两个扩展分别返回 `consume=false`、`placeAsFood=false`，验证匹配回调后的单次结束。
+脚本的 `baseline/fixed` 仅为运行标签，两者断言相同，运行目录在执行时新建。
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-edible-lifecycle-smoke.gradle -PedibleLifecycleSmokeNativeJdk=true -PedibleLifecycleCase=baseline -PedibleLifecycleSeed=0 spotlessApply build runServer --offline --no-problems-report
+```
+
+修改生产前的有效失败基线为
+`_work/maid-edible-lifecycle-smoke/baseline-seed-0-1796335847481/result.txt=FAIL`，
+日志 `_work/edible-lifecycle-baseline.log`。ALTERNATING 在第 3 tick 先放置，
+第 4 tick 紧接消费；CONSUME_FALSE 在第 3 tick 同次搜索先 PLACE 后 STEAL；
+CAKE 第 3 tick 放下后 metadata 不再保持 0，并启动了消费奖励冷却。
+夹具收集违规至第 20 tick 后统一失败，证明原先优先放置、同次回退及链吃偏差。
+该命令已完成完整 build、主代码及新专项 Checkstyle，最终因运行时行为断言失败
+（37 项任务，19 项执行，3 分 41 秒）；不作为成功验收。
+后续另补三项失败重试实际间隔及至少一项超过 920 的联合断言，防止固定 900 也通过范围检查；
+上述失败基线已证明其他原始偏差，不为这个覆盖补强重复运行。
+
+生产实现将 `TRY_STEAL/TRY_PLACE` 放入共享的类型化运行时 Brain 记忆，不新增 NBT；
+一个原生目标通过 EnumMap 保留 IDLE / WORK 各自计数，并由 `onLivingUpdate`
+在服务端存活 tick、Brain 更新后和原生 AI 前推进同一注册实例。
+仅适用活动、无食物目标、无导航路径时递减，正计数减到 0 的当 tick 仍禁止搜索；
+原生每三 tick 启动扫描允许额外最多两个 tick 延迟。允许搜索先随机设 900–1799，
+成功选点覆盖为 900；reset 不清计数或动作记忆。匹配操作成功 / false 后均清本地目标、
+缓存路径、槽位及导航；移除仅针对奖励冷却的行为门禁，奖励仍经 `recordEdibleBlock` 限频。
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-edible-lifecycle-smoke.gradle -PedibleLifecycleSmokeNativeJdk=true -PedibleLifecycleCase=fixed -PedibleLifecycleSeed=0 spotlessApply build runServer --offline --no-problems-report
+```
+
+修复后 `_work/maid-edible-lifecycle-smoke/fixed-seed-0-1796336357081/result.txt=PASS`，
+日志 `_work/edible-lifecycle-fixed.log`，整条命令成功（37 项任务，14 项执行，5 分 45 秒），
+主代码及新专项 Checkstyle 均通过，配置缓存正常保存。
+ALTERNATING 在第 3 tick 得到原生路径、第 10 tick 到达远处食物并成功偷吃；
+坐下暂停 60 个实际世界 tick，第 70 tick 站起，随后操作回调为
+`[STEAL, PLACE, STEAL, PLACE] @ [10,972,1875,1878]`。
+两个 WORK 回调间隔分别为 962（含暂停）和 903，落在本场景的 960–980、900–920 窗口；
+这是操作回调间的世界 tick 观测，不是精确逐次选点调用的 900 次计数测量。
+第 1875 tick 仅此女仆由 WORK 切到 IDLE，第 1878 tick 即按共享动作记忆放置，
+证明 IDLE 首次计数独立；本专项没有再次返回 WORK，旧 WORK 剩余值保留另由 EnumMap/reset 代码审查确认。
+前三次操作仍在 3600 tick 奖励冷却内进行，全部四次操作合计仅首次获得 2 点好感。
+
+CAKE 第 3 tick 初次空搜偷吃，第 1506 tick 放置，metadata 持续为 0 至后续 20 tick，
+没有接续消费或启动消费奖励冷却。PLACE_FALSE 第 1797 tick 单次放置回调 false，
+目标 / 导航立即结束，20 tick 后仍无第二次回调，原物品不变。
+CONSUME_FALSE 搜索为 `[STEAL,PLACE,STEAL] @ [3,906,2700]`，消费回调仅在 3、2700，
+中间找不到放置点也不回退偷吃；false 不改方块或奖励。
+三项失败搜索实际重试间隔为 `cake=1503 placeFalse=1794 consumeFalse=1794`，
+均在允许窗口且大于成功窗口，联合断言能拒绝全部固定 900 的错误实现。
+`WORLD_PASS worldTickDelta=2720 entityTicks=true nativeNavigation=true customCallbacks=true probes=4`，
+每只女仆的实际实体 tick 增量也与世界 tick 一致。
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-brain-smoke.gradle -PbrainSmokeNativeJdk=true -PbrainSeed=19 spotlessApply build runServer --offline --no-problems-report
+```
+
+完整 Brain 回归 `_work/maid-brain-smoke/seed-19-1796336625047/result.txt=PASS`，
+日志 `_work/edible-lifecycle-brain.log`。包含挤奶 / 剪毛严格范围、跟随停止边界、伤害、
+全部任务退出、四项死亡库存和两个墓碑高度边界，最终
+`MAID_BRAIN_SERIAL_PASS seed=19 coreTicks=1280 workResets=21`。
+命令成功（37 项任务，8 项执行，3 分 44 秒），主代码及 Brain Checkstyle 通过，
+配置缓存正常保存，没有复用上一切片 seed=18 的结果。
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-home-meal-smoke.gradle -PhomeMealSmokeNativeJdk=true -PhomeMealSeed=236 spotlessApply build runServer --offline --no-problems-report
+```
+
+相邻餐食回归 `_work/maid-home-meal-smoke/seed-236-1796336877974/result.txt=PASS`，
+日志 `_work/edible-lifecycle-home-meal.log` 包含
+`MAID_HOME_MEAL_PASS checks=5127 eatEvents=13` 和
+`MAID_HEAL_MEAL_SERVER_PASS cases=12 manualEntityTicks=42`，确认家园餐及治疗餐服务端既有契约未回归。
+治疗餐部分沿用该夹具的手动实体 tick，不能代替本节生命周期的实际世界 tick 证据或客户端粒子验收。
+命令成功（37 项任务，3 项执行，1 分 32 秒），主代码及餐食专项 Checkstyle 通过，配置缓存正常保存。
+
+另行执行不带专项脚本的
+`.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g spotlessApply build --offline --no-problems-report`
+成功（34 项任务均 up-to-date，21 秒），日志 `_work/edible-lifecycle-final-build.log`。
+本节命令均保留配置缓存，未使用禁用参数。已读取主代码、生命周期、Brain、餐食四份
+Checkstyle XML，均无 error 节点。
+
+发布 JAR `build/libs/touhou_little_maid-5f6cdc4-master+5f6cdc4e59-dirty.jar` 已检查没有 smoke 类。
+新的 `EntityAIMaidEdible` / `MaidEdibleBlockAction` 位于基础目录，`EntityMaid` 同时有基础及
+`META-INF/versions/21` 覆盖类。`javap -p -c` 与 `javap --multi-release 21 -p -c`
+均确认运行时选择的食物 AI 有 EnumMap 计数、`900 + nextInt(900)`、成功覆盖 900 及共享动作记忆，
+女仆类的 `onLivingUpdate` 和任务注册均访问同一 `edibleBlockAI` 字段。
+反汇编保留在 `_work/edible-lifecycle-jar-base.txt` / `_work/edible-lifecycle-jar-21.txt`。
+此 JAR 在本切片提交前构建，文件名的 `5f6cdc4` 是前一提交版本。
+
+本切片保留双手优先可用库存、到达重新扫描物品 / 实现、两格交互距离及家园 / 工作点
+环形搜索差距，均列为独立 TODO。这里只验证匹配实现被调用后的单次结束，
+不据此声称上游所有没有匹配实现的失效分支都立即清目标。
+精简 Java 25 专用服和 `edibleLifecycleSmokeNativeJdk=true` 的 source/target 8 编译
+不构成独立 Java 8 API、Java 17 运行、客户端或完整 GTNH 整包验收。
