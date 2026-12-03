@@ -7,23 +7,35 @@ import java.util.Deque;
 import java.util.Random;
 
 import net.minecraft.block.material.Material;
+import net.minecraft.entity.ai.EntityAIBase;
 import net.minecraft.entity.ai.EntityAISwimming;
+import net.minecraft.entity.ai.EntityAITasks;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Blocks;
+import net.minecraft.init.Items;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
 import net.minecraft.pathfinding.PathEntity;
 import net.minecraft.pathfinding.PathPoint;
+import net.minecraft.potion.Potion;
+import net.minecraft.potion.PotionEffect;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.Vec3;
 import net.minecraft.world.ChunkCoordIntPair;
+import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.ForgeChunkManager;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.common.util.FakePlayerFactory;
 
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidAmbient;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidBreath;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidBrain;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.navigation.MaidSwimPathFinder;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.Mod;
@@ -48,6 +60,7 @@ public final class MaidSwimSmoke {
     private WorldServer world;
     private EntityMaid maid;
     private EntityMaid homeMaid;
+    private BreathProbe breathItemMaid;
     private EntityPlayer breathOwner;
     private Vec3 breathOwnerStart;
     private ForgeChunkManager.Ticket chunkTicket;
@@ -59,6 +72,10 @@ public final class MaidSwimSmoke {
     private boolean started;
     private boolean done;
     private boolean homeEscaped;
+    private boolean breathItemRefilled;
+    private boolean breathItemFinished;
+    private int breathItemRefillTick;
+    private int breathItemSwimRequests;
 
     @Mod.EventHandler
     public void init(FMLInitializationEvent event) {
@@ -100,6 +117,8 @@ public final class MaidSwimSmoke {
         testSwimJumpRequiresFinishedNavigation();
         buildPool();
         setupHomeBreathRescue();
+        testBreathAirStop();
+        setupBreathItemRefill();
         Random random = new Random(seed);
         maid = new EntityMaid(world);
         maid.getRNG()
@@ -232,8 +251,220 @@ public final class MaidSwimSmoke {
 
     private void cleanupHomeBreath() {
         if (homeMaid != null) homeMaid.setDead();
+        if (breathItemMaid != null) breathItemMaid.setDead();
         if (breathOwner != null && breathOwnerStart != null) {
             breathOwner.setPosition(breathOwnerStart.xCoord, breathOwnerStart.yCoord, breathOwnerStart.zCoord);
+        }
+    }
+
+    private void testBreathAirStop() {
+        for (int restoredAir : new int[] { 290, 300 }) {
+            BreathProbe probe = new BreathProbe(world);
+            EntityAIMaidBreath breath = new EntityAIMaidBreath(probe);
+            EntityAITasks scheduler = new EntityAITasks(world.theProfiler);
+            scheduler.addTask(0, breath);
+            try {
+                probe.setPosition(52.5D, 80.0D, 28.5D);
+                probe.setAir(80);
+                probe.getBrain()
+                    .tick();
+                require(probe.isInsideOfMaterial(Material.water), "air-stop probe is submerged");
+                scheduler.onUpdateTasks();
+                require(goingToBreath(probe) && probe.swimRequests > 0, "air-stop starts a real local route");
+                EntityAIMaidAmbient ambient = new EntityAIMaidAmbient(probe, false);
+                require(!ambient.shouldExecute(), "active breath route blocks ambient behavior");
+                int requests = probe.swimRequests;
+                probe.setAir(289);
+                scheduler.onUpdateTasks();
+                require(goingToBreath(probe) && probe.swimRequests > requests, "air 289 keeps the active route");
+                requests = probe.swimRequests;
+                probe.setAir(restoredAir);
+                for (int tick = 0; tick < 6; tick++) {
+                    scheduler.onUpdateTasks();
+                    require(!goingToBreath(probe), "breath clears route memory at air=" + restoredAir);
+                    require(probe.swimRequests == requests, "breath stops issuing swim requests at air=" + restoredAir);
+                }
+                require(ambient.shouldExecute(), "recovered air releases ambient behavior");
+                probe.setAir(99);
+                for (int tick = 0; tick < 3; tick++) scheduler.onUpdateTasks();
+                require(goingToBreath(probe) && probe.swimRequests > requests, "air 99 can restart after recovery");
+            } finally {
+                scheduler.removeTask(breath);
+                probe.setDead();
+            }
+        }
+        testRefilledItemInterruption();
+        System.out.println("MAID_SWIM_AIR_STOP_PASS keep=289 stop=290,300 restart=99 scheduler=true ambient=true");
+    }
+
+    private void testRefilledItemInterruption() {
+        BreathProbe probe = new BreathProbe(world);
+        EntityAIMaidBreath breath = new EntityAIMaidBreath(probe);
+        EntityAITasks scheduler = new EntityAITasks(world.theProfiler);
+        scheduler.addTask(0, breath);
+        final int[] idleTicks = { 0 };
+        EntityAIBase idle = new EntityAIBase() {
+
+            @Override
+            public boolean shouldExecute() {
+                return true;
+            }
+
+            @Override
+            public void updateTask() {
+                idleTicks[0]++;
+            }
+        };
+        idle.setMutexBits(7);
+        scheduler.addTask(1, idle);
+        try {
+            probe.setPosition(52.5D, 80.0D, 28.5D);
+            probe.setAir(80);
+            probe.getMaidInventory()
+                .setInventorySlotContents(MaidInventory.MAIN_HAND, new ItemStack(Items.stick));
+            probe.getMaidInventory()
+                .setInventorySlotContents(MaidInventory.OFF_HAND, new ItemStack(Items.flint));
+            probe.getMaidInventory()
+                .setInventorySlotContents(MaidInventory.EQUIPMENT_SLOTS, breathingPotion());
+            scheduler.onUpdateTasks();
+            require(
+                probe.isUsingItem() && goingToBreath(probe) && idleTicks[0] == 0,
+                "active drinking owns the movement mutex");
+            probe.setAir(290);
+            scheduler.onUpdateTasks();
+            require(probe.isUsingItem() && !goingToBreath(probe), "refill stops route without cancelling item use");
+            probe.setAir(289);
+            probe.stopUsingItem();
+            require(!breath.continueExecuting(), "interrupted refilled item use releases the breath goal");
+            for (int tick = 0; tick < 6; tick++) scheduler.onUpdateTasks();
+            require(
+                idleTicks[0] > 0 && !goingToBreath(probe),
+                "interrupted refill releases the actual scheduler mutex");
+            require(
+                countItems(probe, Items.potionitem) == 1 && countItems(probe, Items.glass_bottle) == 0
+                    && probe.getItemInHand(MaidInventory.OFF_HAND)
+                        .getItem() == Items.flint,
+                "cancelled use returns its unconsumed potion and displaced hand");
+            probe.setAir(99);
+            for (int tick = 0; tick < 3; tick++) scheduler.onUpdateTasks();
+            require(probe.isUsingItem() && goingToBreath(probe), "new low-air start clears the old recovery latch");
+            System.out.println("MAID_SWIM_AIR_REFILL_CANCEL_PASS air=289 mutexReleased=true unconsumed=1 restart=99");
+        } finally {
+            scheduler.removeTask(breath);
+            scheduler.removeTask(idle);
+            probe.setDead();
+        }
+    }
+
+    private void setupBreathItemRefill() {
+        breathItemMaid = new BreathProbe(world);
+        breathItemMaid.setPosition(52.5D, 80.0D, 28.5D);
+        breathItemMaid.setAir(80);
+        breathItemMaid.setHomeMode(true);
+        breathItemMaid.getMaidInventory()
+            .setInventorySlotContents(MaidInventory.MAIN_HAND, new ItemStack(Items.stick));
+        breathItemMaid.getMaidInventory()
+            .setInventorySlotContents(MaidInventory.OFF_HAND, new ItemStack(Items.flint));
+        breathItemMaid.getMaidInventory()
+            .setInventorySlotContents(MaidInventory.EQUIPMENT_SLOTS, breathingPotion());
+        require(world.spawnEntityInWorld(breathItemMaid), "spawn drinking air-refill probe");
+    }
+
+    private static ItemStack breathingPotion() {
+        ItemStack potion = new ItemStack(Items.potionitem);
+        NBTTagList effects = new NBTTagList();
+        effects.appendTag(
+            new PotionEffect(Potion.waterBreathing.id, 1200).writeCustomPotionEffectToNBT(new NBTTagCompound()));
+        NBTTagCompound tag = new NBTTagCompound();
+        tag.setTag("CustomPotionEffects", effects);
+        potion.setTagCompound(tag);
+        return potion;
+    }
+
+    private void checkBreathItemRefill() {
+        if (breathItemFinished) return;
+        require(
+            breathItemMaid.isEntityAlive() && breathItemMaid.getHealth() == breathItemMaid.getMaxHealth(),
+            "air-refill drinker stays alive without damage");
+        require(scenarioTicks < 60, "air-refill drinking completes in time");
+        if (!breathItemRefilled) {
+            if (!breathItemMaid.isUsingItem()) return;
+            require(
+                breathItemMaid.isInsideOfMaterial(Material.water) && goingToBreath(breathItemMaid)
+                    && breathItemMaid.swimRequests > 0,
+                "drinker has an active route before refill");
+            breathItemRefilled = true;
+            breathItemRefillTick = scenarioTicks;
+            breathItemSwimRequests = breathItemMaid.swimRequests;
+            // Vanilla consumes one air before the next AI update, so that update sees exactly 290.
+            breathItemMaid.setAir(291);
+            return;
+        }
+        if (!breathItemMaid.isPotionActive(Potion.waterBreathing.id)) {
+            require(breathItemMaid.isUsingItem(), "air refill does not interrupt drinking");
+            require(!goingToBreath(breathItemMaid), "air refill clears route memory while drinking");
+            require(
+                breathItemMaid.swimRequests == breathItemSwimRequests,
+                "drinking keeps its route stopped after air falls below 290");
+            if (scenarioTicks == breathItemRefillTick + 1) {
+                require(breathItemMaid.getAir() == 290, "world-tick drinking refill exercises exact 290 boundary");
+            }
+            if (scenarioTicks == breathItemRefillTick + 2) {
+                require(
+                    breathItemMaid.isInsideOfMaterial(Material.water) && breathItemMaid.getAir() == 289,
+                    "drinker remains submerged as recovered air falls to 289");
+            }
+            return;
+        }
+        require(!breathItemMaid.isUsingItem(), "water breathing is applied at normal consumption completion");
+        if (breathItemMaid.getItemInHand(MaidInventory.OFF_HAND) == null) return;
+        require(
+            countItems(breathItemMaid, Items.potionitem) == 0 && countItems(breathItemMaid, Items.glass_bottle) == 1,
+            "drinking consumes one potion and returns one bottle");
+        require(
+            breathItemMaid.getHeldItem()
+                .getItem() == Items.stick
+                && breathItemMaid.getItemInHand(MaidInventory.OFF_HAND)
+                    .getItem() == Items.flint
+                && countItems(breathItemMaid, Items.stick) == 1
+                && countItems(breathItemMaid, Items.flint) == 1,
+            "drinking restores displaced hands without duplication");
+        require(!goingToBreath(breathItemMaid), "finished drinker leaves no breath route memory");
+        breathItemFinished = true;
+        System.out.println(
+            "MAID_SWIM_AIR_REFILL_ITEM_PASS ticks=" + scenarioTicks
+                + " stop=290 hysteresis=true consumed=1 bottle=1 handsRestored=true");
+        breathItemMaid.setDead();
+    }
+
+    private static boolean goingToBreath(EntityMaid probe) {
+        return probe.getBrain()
+            .getMemory(MaidBrain.GOING_TO_BREATH)
+            .orElse(false);
+    }
+
+    private static int countItems(EntityMaid probe, Item item) {
+        int count = 0;
+        MaidInventory inventory = probe.getMaidInventory();
+        for (int slot = 0; slot < inventory.getSizeInventory(); slot++) {
+            ItemStack stack = inventory.getStackInSlot(slot);
+            if (stack != null && stack.getItem() == item) count += stack.stackSize;
+        }
+        return count;
+    }
+
+    private static final class BreathProbe extends EntityMaid {
+
+        private int swimRequests;
+
+        private BreathProbe(World world) {
+            super(world);
+        }
+
+        @Override
+        public void swimTowards(double x, double y, double z) {
+            swimRequests++;
+            super.swimTowards(x, y, z);
         }
     }
 
@@ -855,11 +1086,13 @@ public final class MaidSwimSmoke {
 
             scenarioTicks++;
             checkHomeBreathEscape();
+            checkBreathItemRefill();
             require(maid.isEntityAlive(), "maid died during water escape");
             require(maid.getHealth() >= startingHealth, "maid lost health during water escape");
             minimumAir = Math.min(minimumAir, maid.getAir());
             if (maid.getAir() == 300 && !maid.isInsideOfMaterial(Material.water)) {
                 require(homeEscaped, "home-mode maid also reached local air");
+                require(breathItemFinished, "refilled drinker completed its potion");
                 require(minimumAir > -20, "maid must reach air before drowning damage minAir=" + minimumAir);
                 require(maid.posX >= 39.0D, "maid must reach the offset east exit x=" + maid.posX);
                 require(Math.abs(maid.posZ - 35.0D) < 1.5D, "maid must use the east exit z=" + maid.posZ);

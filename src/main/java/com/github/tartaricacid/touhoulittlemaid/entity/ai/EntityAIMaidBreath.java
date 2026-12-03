@@ -21,6 +21,7 @@ import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 public final class EntityAIMaidBreath extends EntityAIBase {
 
     private static final int LOW_AIR = 100;
+    private static final int RECOVERED_AIR = 290;
     private static final int REPATH_TICKS = 16;
     private static final double SWIM_SPEED = 0.20D;
 
@@ -28,6 +29,7 @@ public final class EntityAIMaidBreath extends EntityAIBase {
     private final MaidItemUse itemUse;
     private int potionSlot;
     private int recheckTicks;
+    private boolean airRecovered;
     private Deque<Vec3> route = new ArrayDeque<>();
 
     public EntityAIMaidBreath(EntityMaid maid) {
@@ -53,6 +55,7 @@ public final class EntityAIMaidBreath extends EntityAIBase {
         maid.getNavigator()
             .clearPathEntity();
         recheckTicks = 0;
+        airRecovered = false;
         if (potionSlot >= 0) {
             itemUse.start(potionSlot, maid::startUsingItem);
         }
@@ -60,11 +63,25 @@ public final class EntityAIMaidBreath extends EntityAIBase {
 
     @Override
     public boolean continueExecuting() {
-        return itemUse.isActive() ? maid.isEntityAlive() && !maid.isSleeping() : isAtRisk() && canSurface();
+        return itemUse.isActive() ? maid.isEntityAlive() && !maid.isSleeping()
+            : maid.getAir() < (airRecovered ? LOW_AIR : RECOVERED_AIR) && isAtRisk() && canSurface();
     }
 
     @Override
     public void updateTask() {
+        // PORT: MaidBreathAirStopTask clears the route independently of consuming a breath item.
+        int air = maid.getAir();
+        if (air >= RECOVERED_AIR) {
+            airRecovered = true;
+            route.clear();
+            maid.getBrain()
+                .eraseMemory(MaidBrain.GOING_TO_BREATH);
+        }
+        if (airRecovered) {
+            if (air >= LOW_AIR) return;
+            airRecovered = false;
+            recheckTicks = 0;
+        }
         // Surface while drinking if possible, in case air runs out first.
         if (!canSurface() || !isAtRisk()) {
             return;
@@ -107,6 +124,7 @@ public final class EntityAIMaidBreath extends EntityAIBase {
     public void resetTask() {
         itemUse.reset();
         route.clear();
+        airRecovered = false;
         maid.getBrain()
             .eraseMemory(MaidBrain.GOING_TO_BREATH);
     }

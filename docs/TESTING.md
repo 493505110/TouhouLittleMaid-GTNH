@@ -3872,3 +3872,54 @@ Spotless、主代码与专项 Checkstyle 均通过。发布 JAR
 Checkstyle 均通过。发布 JAR `build/libs/touhou_little_maid-5ac0717-master+5ac0717378-dirty.jar`
 已确认包含生产 `EntityAIMaidBreath`，不含 `MaidSwimSmoke` 或 `maidSwimRegression` 测试类。
 本专项验证精简 1.7.10 服务端的生产 AI 与真实世界移动，不替代完整 GTNH 整包的行为验收。
+
+## 228. P3：补氧后停止脱险路线并保留呼吸物品消费
+
+2026-12-04，JDK 25.0.5.1。上游 `MaidBreathAirStopTask` 在正在脱险且空气恢复至 `>=290` 时，
+清除脱险、行走及工作目标。本端呼吸路线由 `EntityAIMaidBreath` 的独立路线队列持有，
+原非食用持续条件未检查空气，仍浸水时即使补到 290 或 300 也会继续上浮并阻塞日常行为。
+本轮在非食用持续条件增加 `<290`，由原生调度器调用既有 `resetTask()` 清路线与记忆。
+正在使用呼吸物品时仅清路线和 `GOING_TO_BREATH`，不调用会取消消费的 `MaidItemUse#reset()`；
+达到恢复门槛后保持路线停止，直到空气再次低于 100，防止下一 tick 降到 289 时立即恢复上浮。
+不强制归零实体速度，保留原生水中惯性；启动和重置均清理恢复状态。
+
+已核对 Forge 1.7.10 反编译源：`Entity#getAir/setAir` 为原生空气接口（`Entity.java:2144-2151`），
+`EntityLivingBase#onEntityUpdate` 在水下每 tick 扣减空气（`EntityLivingBase.java:251-280`），
+`EntityAITasks#onUpdateTasks` 每 tick 检查持续条件，三 tick 完整检查时也可能在停止后重新检查启动。
+`ItemPotion#getEffects` 支持 `CustomPotionEffects` NBT，`getMaxItemUseDuration` 返回 32；
+`PotionEffect#writeCustomPotionEffectToNBT` 和 `IInventory#getSizeInventory` 均为现有 1.7.10 API。
+
+`MaidSwimSmoke` 使用真实生产 goal、原生 `EntityAITasks` 和可达水柱路线，验证 289 保持、290 / 300 停止，
+连续六次调度不重启、释放实际日常行为的记忆门槛，以及再降到 99 时恢复。另一个真实世界探针从背包借用
+普通水下呼吸药水，保留主副手物品；喝药开始后补到 291，使下一次生产 AI 检查时恰为 290，
+之后继续浸水经过 289，路线保持停止且消费不中断，最终必须生效、消耗一瓶、归还一个玻璃瓶并恢复双手。
+家园模式水柱脱险和原有无主迷宫回归继续运行。
+
+未修改生产代码的基线 `_work/maid-swim-smoke/seed-6-1796321913321/` 已通过真实路线启动、
+289 持续及既有家园救援检查，在 `breath clears route memory at air=290` 断言失败。
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-swim-smoke.gradle -PswimSmokeNativeJdk=true -PswimSeed=7 spotlessApply build runServer --offline --no-problems-report
+```
+
+首轮修复运行 `_work/maid-swim-smoke/seed-7-1796322189978/` 为 `PASS`，290 / 300 停止与 99 重启检查、
+真实世界喝药补氧和既有脱险均通过（37 项任务，14 项执行，3 分 11 秒）。后续复核发现，恢复后物品消费
+若被外部取消且没有水下呼吸效果，恢复锁可能让呼吸 goal 空占移动互斥位。本轮将非食用持续门槛在恢复锁
+生效时保持为 `<100`，并添加确定性取消场景：补到 290、降到 289 后调用 `stopUsingItem()`，
+验证生产 goal 停止、实际低优先级互斥目标获得调度、未消费的药水及副手归还，随后降到 99 可重新开始。
+这也覆盖概率呼吸食物未提供效果时的相同退出条件，不依赖随机效果触发来构造回归。
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-swim-smoke.gradle -PswimSmokeNativeJdk=true -PswimSeed=8 spotlessApply build runServer --offline --no-problems-report
+```
+
+最终运行 `_work/maid-swim-smoke/seed-8-1796322462629/` 的 `result.txt` 为 `PASS`，
+`logs/fml-server-latest.log` 含 `MAID_SWIM_AIR_STOP_PASS keep=289 stop=290,300 restart=99 scheduler=true ambient=true`、
+`MAID_SWIM_AIR_REFILL_CANCEL_PASS air=289 mutexReleased=true unconsumed=1 restart=99`、
+`MAID_SWIM_AIR_REFILL_ITEM_PASS ticks=33 stop=290 hysteresis=true consumed=1 bottle=1 handsRestored=true`，
+以及既有家园门槛、家园水柱脱险（14 tick，最低空气 67、生命 20）、水下路径和
+`MAID_SWIM_PASS seed=8 ticks=75 minAir=6 ... health=20.0`。完整命令成功（37 项任务，14 项执行，
+3 分 02 秒），保留并写入配置缓存；Spotless、主代码及专项 Checkstyle 均通过。
+发布 JAR `build/libs/touhou_little_maid-b3f8f25-master+b3f8f25129-dirty.jar` 已检查包含生产
+`EntityAIMaidBreath`，不含 `MaidSwimSmoke` 或 `maidSwimRegression` 测试类，且生成时间晚于最新编译类。
+本专项验证真实 1.7.10 调度、世界 tick 和消费生命周期，不替代完整 GTNH 整包行为验收。
