@@ -3716,3 +3716,24 @@ Forge 1.7.10 反编译的 `Entity#getDistanceSqToEntity` 确认其返回三轴�
 19 项执行，约 9 分 46 秒）；同次 `spotlessApply` 与专用服 Checkstyle 通过。最新发行 JAR
 `build/libs/touhou_little_maid-3e1079f-master+3e1079f74c-dirty.jar` 不含 `MaidBrainSmoke` 或
 `maidBrainRegression` 类。
+
+## 223. P3：剪毛严格两格距离
+
+2026-12-03，JDK 25.0.5.1。上游 `MaidShearTask#start` 通过 `shearableEntity.closerThan(maid, 2)`，要求女仆与可剪毛实体的实体坐标距离严格小于 2 格。
+Forge 1.7.10 反编译的 `Entity#getDistanceSqToEntity` 确认其返回三轴坐标平方距离；`EntitySheep` 的 `IShearable`
+实现确认成年未剪羊可用 `isShearable`，`onSheared` 会设置剪毛状态并返回羊毛。本端原 `EntityAIMaidShears` 在平方距离等于 4.0 时也会直接剪毛，
+本轮改为距离大于等于 4.0 时继续寻路，并将可执行路径终点改为严格小于 4.0。
+
+复用 `MaidBrainSmoke` 的精简专用服，在已加载区块中放置真实成年羊和持剪刀女仆，直接使用生产 `EntityAIMaidShears` goal 与等价的可见目标记忆：
+2.2 格时剪刀耐久和羊毛掉落不变，恰好 2.0 格仍不剪毛，1.9 格时剪刀损耗 1 点、羊进入剪毛状态并产生羊毛掉落。
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-brain-smoke.gradle -PbrainSmokeNativeJdk=true -PbrainSeed=0 spotlessApply build runServer --offline --no-problems-report
+```
+
+运行目录 `_work/maid-brain-smoke/seed-0-1796301015746/` 的 `result.txt` 为 `PASS`；服务端日志含
+`MAID_BRAIN_SHEAR_REACH_PASS far=2.2 exact=2.0 near=1.9`、`MAID_BRAIN_MILK_REACH_PASS far=2.2 exact=2.0 near=1.9`、
+`MAID_BRAIN_SERIAL_PASS seed=0`，以及既有 Brain、餐食、日程、游泳、战斗、骑乘、死亡守恒和各任务退出标记。
+完整命令成功（37 项任务，5 项执行，约 2 分 32 秒）；同次 `spotlessApply` 与专用服 Checkstyle 通过。最新发行 JAR
+`build/libs/touhou_little_maid-14997b6-master+14997b6c17-dirty.jar` 不含 `MaidBrainSmoke` 或
+`maidBrainRegression` 类。

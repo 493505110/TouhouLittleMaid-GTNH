@@ -12,6 +12,7 @@ import net.minecraft.entity.item.EntityBoat;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.monster.EntityZombie;
 import net.minecraft.entity.passive.EntityCow;
+import net.minecraft.entity.passive.EntitySheep;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
@@ -30,6 +31,7 @@ import com.github.tartaricacid.touhoulittlemaid.api.event.MaidBrainSetupEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidTombstoneEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.task.IMaidTask;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidMilk;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidShears;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidActivity;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidBrain;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityTombstone;
@@ -237,6 +239,7 @@ public final class MaidBrainSmoke {
         require(world.spawnEntityInWorld(maid), "spawn maid");
         maidId = maid.getUniqueID();
         checkMilkReachBoundary();
+        checkShearReachBoundary();
         equip(MaidInventory.MAIN_HAND, new ItemStack(Items.iron_sword));
         equip(MaidInventory.OFF_HAND, new ItemStack(Items.bread, 2));
         maid.startWorkMeal(MaidInventory.OFF_HAND);
@@ -296,6 +299,66 @@ public final class MaidBrainSmoke {
             }
         }
         return count;
+    }
+
+    private void checkShearReachBoundary() {
+        checkShearReachCase(2.2D, false, "far");
+        checkShearReachCase(2.0D, false, "exact");
+        checkShearReachCase(1.9D, true, "near");
+        System.out.println("MAID_BRAIN_SHEAR_REACH_PASS far=2.2 exact=2.0 near=1.9");
+    }
+
+    private void checkShearReachCase(double distance, boolean shouldShear, String label) {
+        EntityMaid probe = new EntityMaid(world);
+        EntitySheep sheep = new EntitySheep(world);
+        probe.setPosition(50.5D, 80.0D, 50.5D);
+        sheep.setPosition(50.5D + distance, 80.0D, 50.5D);
+        sheep.setGrowingAge(0);
+        require(world.spawnEntityInWorld(probe), "spawn shear probe " + label);
+        require(world.spawnEntityInWorld(sheep), "spawn shear sheep " + label);
+        probe.getMaidInventory()
+            .setInventorySlotContents(MaidInventory.MAIN_HAND, new ItemStack(Items.shears));
+        probe.getBrain()
+            .setMemory(MaidBrain.NEARBY_LIVING, List.of(sheep));
+        EntityAIMaidShears shears = new EntityAIMaidShears(probe);
+        boolean executes = shears.shouldExecute();
+        require(shouldShear == executes || (!shouldShear && !executes), "shear selection " + label);
+        if (executes) {
+            shears.startExecuting();
+            shears.updateTask();
+        }
+        int damage = probe.getMaidInventory()
+            .getStackInSlot(MaidInventory.MAIN_HAND)
+            .getItemDamage();
+        net.minecraft.item.Item wool = net.minecraft.item.Item.getItemFromBlock(Blocks.wool);
+        int drops = countWorldItem(sheep.worldObj, wool);
+        require(
+            (shouldShear && damage == 1 && drops > 0 && sheep.getSheared())
+                || (!shouldShear && damage == 0 && drops == 0 && !sheep.getSheared()),
+            "shear reach " + label + " damage=" + damage + " drops=" + drops + " sheared=" + sheep.getSheared());
+        probe.setDead();
+        sheep.setDead();
+        removeWorldItems(wool);
+    }
+
+    private int countWorldItem(World worldIn, net.minecraft.item.Item item) {
+        int count = 0;
+        for (Object object : worldIn.loadedEntityList) {
+            if (object instanceof EntityItem && ((EntityItem) object).getEntityItem()
+                .getItem() == item) {
+                count += ((EntityItem) object).getEntityItem().stackSize;
+            }
+        }
+        return count;
+    }
+
+    private void removeWorldItems(net.minecraft.item.Item item) {
+        for (Object object : new java.util.ArrayList<>(world.loadedEntityList)) {
+            if (object instanceof EntityItem && ((EntityItem) object).getEntityItem()
+                .getItem() == item) {
+                ((EntityItem) object).setDead();
+            }
+        }
     }
 
     private void activity(MaidActivity expected) {

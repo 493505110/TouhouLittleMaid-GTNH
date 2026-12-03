@@ -83,6 +83,9 @@
 - [x] P3：女仆挤奶的近距离阈值对齐上游 `MaidMilkTask#start`。Forge 1.7.10 的
       `Entity#getDistanceSqToEntity` 已核对；本端原先使用 2.5 格且包含边界，现改为严格小于 2 格，
       与上游 `closerThan(maid, 2)` 一致。2.2、恰好 2.0 和 1.9 格的真实桶 / 奶桶守恒由服务端专项验证，见 `TESTING.md` 第 222 节。
+- [x] P3：女仆剪毛的近距离阈值对齐上游 `MaidShearTask#start`。本端 `EntityAIMaidShears`
+      原先在平方距离小于等于 4.0 时直接执行，现改为严格小于 4.0；路径终点也使用严格边界，
+      与上游 `closerThan(maid, 2)` 一致。2.2、恰好 2.0 和 1.9 格的真实剪刀耐久 / 羊毛掉落由服务端专项验证，见 `TESTING.md` 第 223 节。
 - [x] P3：女仆主人交互先调用手持物的 `Item#itemInteractionForEntity`，再继续 GUI / 潜行行为，
       对齐上游 `EntityMaid#mobInteract` 的事件 → 物品 → GUI 顺序。1.7.10 原版只会在实体交互返回
       false 后调用物品回调，因此在女仆交互内显式调用；创造模式传递物品副本，保留原版消耗语义。

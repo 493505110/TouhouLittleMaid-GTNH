@@ -82,10 +82,10 @@ public class EntityAIMaidShears extends EntityAIBase {
             if (distanceSq >= nearestDistanceSq) {
                 continue;
             }
-            PathEntity path = distanceSq <= REACH_SQ ? null
+            PathEntity path = distanceSq < REACH_SQ ? null
                 : this.maid.getNavigator()
                     .getPathToEntityLiving(candidate);
-            if (distanceSq > REACH_SQ && !pathEndsWithinReach(path, candidate)) {
+            if (distanceSq >= REACH_SQ && !pathEndsWithinReach(path, candidate)) {
                 continue;
             }
             this.target = candidate;
@@ -104,7 +104,7 @@ public class EntityAIMaidShears extends EntityAIBase {
         double dx = candidate.posX - (endpoint.xCoord + 0.5D);
         double dy = candidate.boundingBox.minY - endpoint.yCoord;
         double dz = candidate.posZ - (endpoint.zCoord + 0.5D);
-        return dx * dx + dy * dy + dz * dz <= REACH_SQ;
+        return dx * dx + dy * dy + dz * dz < REACH_SQ;
     }
 
     @Override
@@ -130,7 +130,7 @@ public class EntityAIMaidShears extends EntityAIBase {
         if (hand < 0) {
             return;
         }
-        if (this.maid.getDistanceSqToEntity(this.target) > REACH_SQ) {
+        if (this.maid.getDistanceSqToEntity(this.target) >= REACH_SQ) {
             this.maid.getNavigator()
                 .tryMoveToEntityLiving(this.target, EntityMaid.TASK_SPEED);
             return;
