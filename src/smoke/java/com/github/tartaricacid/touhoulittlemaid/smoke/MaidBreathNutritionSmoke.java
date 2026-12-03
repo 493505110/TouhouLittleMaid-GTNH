@@ -1,9 +1,11 @@
 package com.github.tartaricacid.touhoulittlemaid.smoke;
 
 import java.io.IOException;
+import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 import java.util.UUID;
 
@@ -21,18 +23,27 @@ import net.minecraft.network.play.server.S19PacketEntityStatus;
 import net.minecraft.potion.Potion;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.management.ItemInWorldManager;
+import net.minecraft.world.ChunkCoordIntPair;
 import net.minecraft.world.WorldServer;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidBreath;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
+import com.github.tartaricacid.touhoulittlemaid.network.MaidHealParticleMessage;
+import com.github.tartaricacid.touhoulittlemaid.proxy.CommonProxy;
 import com.mojang.authlib.GameProfile;
 
+import cpw.mods.fml.common.network.FMLOutboundHandler;
+import cpw.mods.fml.common.network.simpleimpl.SimpleNetworkWrapper;
 import cpw.mods.fml.common.registry.GameRegistry;
+import cpw.mods.fml.relauncher.Side;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import io.netty.channel.Channel;
+import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelInboundHandlerAdapter;
+import io.netty.channel.ChannelOutboundHandlerAdapter;
+import io.netty.channel.ChannelPromise;
 import io.netty.channel.embedded.EmbeddedChannel;
 
 /** MIT. Start-time nutrition and real-world consumption regression for the isolated swim smoke. */
@@ -40,6 +51,7 @@ final class MaidBreathNutritionSmoke implements AutoCloseable {
 
     private static final int FOOD_TICKS = 32;
     private static final int FINISH_TICK = 42;
+    private static final String CAPTURE_HANDLER = "maid-breath-nutrition-capture";
     private static final ItemFood BREATH_FOOD = breathingFood(new ItemFood(6, 0.6F, false));
     private static final ItemFood SMALL_FOOD = breathingFood(new ItemFood(1, 0.0F, false));
     private static final ItemFood ZERO_DURATION_FOOD = breathingFood(new ItemFood(6, 0.6F, false) {
@@ -53,7 +65,15 @@ final class MaidBreathNutritionSmoke implements AutoCloseable {
     private final WorldServer world;
     private final List<Scenario> scenarios = new ArrayList<>();
     private CaptureNetworkManager network;
+    private EmbeddedChannel messageChannel;
     private EntityPlayerMP observer;
+    private boolean observerWatching;
+    private Throwable captureFailure;
+    private int healMessageCount;
+    private int recipientMessageCount;
+    private EntityMaid lateWatcherProbe;
+    private final List<Integer> lateWatcherMessageTicks = new ArrayList<>();
+    private final List<Integer> lateWatcherLegacyParticleTicks = new ArrayList<>();
     private long startWorldTick;
     private boolean started;
     private boolean done;
@@ -156,26 +176,21 @@ final class MaidBreathNutritionSmoke implements AutoCloseable {
                     capture(packet);
                 }
             };
-            add("consume", BREATH_FOOD, 0L, 10.0F, 1, FOOD_TICKS, 12.64F, FOOD_TICKS);
-            add("fast", BREATH_FOOD, 0L, 10.0F, 2, 16, 12.64F, FOOD_TICKS);
-            interrupted = add("interrupt", BREATH_FOOD, 0L, 10.0F, 1, -1, 12.64F, FOOD_TICKS);
-            restarted = add("restart", BREATH_FOOD, 0L, 10.0F, 1, 37, 12.64F, FOOD_TICKS, 37);
-            add("full", BREATH_FOOD, 0L, 20.0F, 1, FOOD_TICKS, 20.0F, FOOD_TICKS);
-            add("small-success", SMALL_FOOD, 0L, 10.0F, 1, FOOD_TICKS, 11.0F, FOOD_TICKS);
+            installMessageCapture();
+            world.playerEntities.add(observer);
+            watchObserver(false);
+            testRecipients();
+            add("consume", BREATH_FOOD, 0L, 10.0F, 1, FOOD_TICKS, 12.64F, 0);
+            add("fast", BREATH_FOOD, 0L, 10.0F, 2, 16, 12.64F, 0);
+            interrupted = add("interrupt", BREATH_FOOD, 0L, 10.0F, 1, -1, 12.64F, 0);
+            restarted = add("restart", BREATH_FOOD, 0L, 10.0F, 1, 37, 12.64F, 0, 5);
+            add("full", BREATH_FOOD, 0L, 20.0F, 1, FOOD_TICKS, 20.0F, 0);
+            add("small-success", SMALL_FOOD, 0L, 10.0F, 1, FOOD_TICKS, 11.0F, 0);
             add("small-failure", SMALL_FOOD, 6L, 10.0F, 1, FOOD_TICKS, 10.0F);
             add("potion", Items.potionitem, 0L, 10.0F, 1, FOOD_TICKS, 10.0F);
             add("zero-duration", ZERO_DURATION_FOOD, 0L, 10.0F, 1, -1, 10.0F);
-            dead = add("dead", BREATH_FOOD, 0L, 10.0F, 1, -1, 12.64F);
-            Scenario sameTick = add(
-                "same-tick-restart",
-                BREATH_FOOD,
-                0L,
-                10.0F,
-                1,
-                FOOD_TICKS,
-                12.64F,
-                FOOD_TICKS,
-                FOOD_TICKS);
+            dead = add("dead", BREATH_FOOD, 0L, 10.0F, 1, -1, 12.64F, 0);
+            Scenario sameTick = add("same-tick-restart", BREATH_FOOD, 0L, 10.0F, 1, FOOD_TICKS, 12.64F, 0, 0);
             sameTick.maid.tasks.removeTask(sameTick.breath);
             sameTick.maid.setPosition(54.5D, 80.0D, 29.5D);
             sameTick.maid.setAir(80);
@@ -183,6 +198,7 @@ final class MaidBreathNutritionSmoke implements AutoCloseable {
             sameTick.expectedHealth = 15.28F;
             park(sameTick);
             requireHealth(sameTick.maid, 15.28F, "two starts in one world tick heal independently");
+            checkMessages(0);
             started = true;
         } catch (RuntimeException | Error failure) {
             close();
@@ -191,8 +207,8 @@ final class MaidBreathNutritionSmoke implements AutoCloseable {
     }
 
     private Scenario add(String name, Item item, long seed, float health, int speed, int consumeTick,
-        float expectedHealth, Integer... particles) {
-        Scenario scenario = new Scenario(name, new EntityMaid(world), item, consumeTick, expectedHealth, particles);
+        float expectedHealth, Integer... messages) {
+        Scenario scenario = new Scenario(name, new EntityMaid(world), item, consumeTick, expectedHealth, messages);
         scenarios.add(scenario);
         prepare(scenario.maid, stack(item, item == Items.potionitem ? 1 : 2), health);
         removeGoals(scenario.maid.tasks);
@@ -217,6 +233,158 @@ final class MaidBreathNutritionSmoke implements AutoCloseable {
                 .contains(observer),
             "real tracker observer: " + name);
         return scenario;
+    }
+
+    private void installMessageCapture() {
+        try {
+            Field channels = SimpleNetworkWrapper.class.getDeclaredField("channels");
+            channels.setAccessible(true);
+            Object channel = ((Map<?, ?>) channels.get(CommonProxy.NETWORK)).get(Side.SERVER);
+            require(channel instanceof EmbeddedChannel, "real SimpleNetworkWrapper server embedded channel");
+            messageChannel = (EmbeddedChannel) channel;
+            messageChannel.pipeline()
+                .addLast(CAPTURE_HANDLER, new ChannelOutboundHandlerAdapter() {
+
+                    @Override
+                    public void write(ChannelHandlerContext context, Object message, ChannelPromise promise)
+                        throws Exception {
+                        if (message instanceof MaidHealParticleMessage) {
+                            MaidHealParticleMessage healMessage = (MaidHealParticleMessage) message;
+                            try {
+                                require(
+                                    context.channel()
+                                        .attr(FMLOutboundHandler.FML_MESSAGETARGET)
+                                        .get() == FMLOutboundHandler.OutboundTarget.PLAYER,
+                                    "heal message uses real NETWORK.sendTo PLAYER target");
+                                require(
+                                    context.channel()
+                                        .attr(FMLOutboundHandler.FML_MESSAGETARGETARGS)
+                                        .get() == observer,
+                                    "heal message targets the actual world observer");
+                                capture(healMessage);
+                            } catch (RuntimeException | Error failure) {
+                                captureFailure = failure;
+                            }
+                        }
+                        // Continue through FML's actual codec; its unattached dispatcher safely drops the packet.
+                        context.write(message, promise);
+                    }
+                });
+        } catch (ReflectiveOperationException failure) {
+            throw new IllegalStateException("Cannot inspect real SimpleNetworkWrapper server channel", failure);
+        }
+    }
+
+    private void watchObserver(boolean delivered) {
+        require(!observerWatching, "observer registers with player manager once");
+        world.getPlayerManager()
+            .addPlayer(observer);
+        observerWatching = true;
+        if (delivered) observer.loadedChunks.clear();
+    }
+
+    private void unwatchObserver() {
+        if (!observerWatching) return;
+        world.getPlayerManager()
+            .removePlayer(observer);
+        observerWatching = false;
+    }
+
+    private void testRecipients() {
+        ChunkCoordIntPair startChunk = new ChunkCoordIntPair(3, 1);
+        require(
+            observer.loadedChunks.contains(startChunk) && !world.getPlayerManager()
+                .isPlayerWatchingChunk(observer, 3, 1),
+            "pending chunk subscriber is queued before its initial chunk delivery");
+        testRecipient("pending", 54.5D, 80.0D, 29.5D, true);
+        observer.loadedChunks.clear();
+        require(
+            world.getPlayerManager()
+                .isPlayerWatchingChunk(observer, 3, 1),
+            "delivered chunk subscriber is a real player-manager watcher");
+        testRecipient("delivered", 54.5D, 80.0D, 29.5D, true);
+
+        // Keep the real chunk subscription fixed; distance uses the maid's integer block origin (54, 80, 29).
+        observer.setPosition(54.0D, 271.999D, 29.0D);
+        testRecipient("inside-192", 54.5D, 80.0D, 29.5D, true);
+        observer.setPosition(54.0D, 272.0D, 29.0D);
+        testRecipient("at-192", 54.5D, 80.0D, 29.5D, false);
+        observer.setPosition(54.0D, 272.001D, 29.0D);
+        testRecipient("outside-192", 54.5D, 80.0D, 29.5D, false);
+
+        unwatchObserver();
+        observer.setPosition(-64.5D, 80.0D, 29.5D);
+        world.theChunkProviderServer.loadChunk(-1, 1);
+        watchObserver(true);
+        require(
+            world.getPlayerManager()
+                .isPlayerWatchingChunk(observer, -1, 1)
+                && !world.getPlayerManager()
+                    .isPlayerWatchingChunk(observer, 0, 1),
+            "negative-coordinate fixture distinguishes floor chunk -1 from truncation chunk 0");
+        testRecipient("negative-floor", -0.5D, 80.0D, 29.5D, true);
+
+        unwatchObserver();
+        observer.setPosition(74.5D, 80.0D, 30.5D);
+        require(
+            !world.getPlayerManager()
+                .isPlayerWatchingChunk(observer, 3, 1) && !observer.loadedChunks.contains(startChunk),
+            "non-watcher has neither delivered nor pending chunk subscription");
+        testRecipient("non-watcher", 54.5D, 80.0D, 29.5D, false);
+        lateWatcherProbe = recipientProbe(54.5D, 80.0D, 29.5D);
+        lateWatcherProbe.startBreathingItem(MaidInventory.MAIN_HAND);
+        requireHealth(lateWatcherProbe, 12.64F, "unwatched start still heals immediately");
+        require(lateWatcherMessageTicks.isEmpty(), "unwatched start sends no heal message");
+        lateWatcherProbe.setPosition(78.5D, 80.0D, 31.5D);
+        lateWatcherProbe.forceSpawn = true;
+        require(world.spawnEntityInWorld(lateWatcherProbe), "spawn late-watcher probe for real world ticking");
+        watchObserver(true);
+        world.getEntityTracker()
+            .func_85172_a(
+                observer,
+                world.getChunkFromChunkCoords(lateWatcherProbe.chunkCoordX, lateWatcherProbe.chunkCoordZ));
+        require(
+            world.getEntityTracker()
+                .getTrackingPlayers(lateWatcherProbe)
+                .contains(observer),
+            "late observer really tracks probe after its healing start");
+        requireCaptureHealthy();
+        recipientMessageCount = healMessageCount;
+        require(recipientMessageCount == 4, "pending, delivered, inside-radius and negative-floor starts send once");
+        System.out.println(
+            "MAID_SWIM_BREATH_HEAL_RECIPIENT_PASS pending=true delivered=true nonWatcher=false"
+                + " strict192=true negativeFloor=true messages=4 wireInts=2 target=observer outbound=realSendTo");
+    }
+
+    private void testRecipient(String label, double x, double y, double z, boolean receives) {
+        EntityMaid probe = recipientProbe(x, y, z);
+        int before = healMessageCount;
+        try {
+            probe.startBreathingItem(MaidInventory.MAIN_HAND);
+            require(probe.isUsingItem(), "recipient probe starts real breathing use: " + label);
+            requireHealth(probe, 12.64F, "recipient probe heals at start: " + label);
+            requireCaptureHealthy();
+            require(
+                healMessageCount == before + (receives ? 1 : 0),
+                "real sendTo recipient filter: " + label + " messages=" + (healMessageCount - before));
+        } finally {
+            probe.stopUsingItem();
+            probe.setDead();
+        }
+    }
+
+    private EntityMaid recipientProbe(double x, double y, double z) {
+        EntityMaid probe = new EntityMaid(world);
+        removeGoals(probe.tasks);
+        removeGoals(probe.targetTasks);
+        probe.setPosition(x, y, z);
+        probe.setHomeMode(true);
+        probe.setHealth(10.0F);
+        probe.getMaidInventory()
+            .setInventorySlotContents(MaidInventory.MAIN_HAND, new ItemStack(BREATH_FOOD));
+        probe.getRNG()
+            .setSeed(0L);
+        return probe;
     }
 
     private static ItemStack stack(Item item, int count) {
@@ -283,26 +451,18 @@ final class MaidBreathNutritionSmoke implements AutoCloseable {
             requireHealth(restarted.maid, 15.28F, "second start heals independently after five ticks");
         }
         if (elapsed == 31) dead.maid.setHealth(0.0F);
+        checkMessages(elapsed);
         for (Scenario scenario : scenarios) {
             if (scenario != dead || elapsed < 31) {
                 require(scenario.maid.isEntityAlive(), "nutrition probe remains alive: " + scenario.name);
                 requireHealth(scenario.maid, scenario.expectedHealth, "no completion-time healing: " + scenario.name);
             }
-            int expectedCount = 0;
-            for (Integer tick : scenario.expectedParticles) if (tick <= elapsed) expectedCount++;
-            require(
-                scenario.particleTicks.equals(scenario.expectedParticles.subList(0, expectedCount)),
-                "status 65 uses independent original-duration delays: " + scenario.name
-                    + " elapsed="
-                    + elapsed
-                    + " actual="
-                    + scenario.particleTicks);
             if (scenario.consumeTick > 0) checkConsumption(scenario, elapsed);
         }
         if (elapsed == FOOD_TICKS) {
             require(
                 !dead.maid.isEntityAlive() && !dead.maid.isDead,
-                "death suppresses due particles while corpse is still ticked");
+                "dead probe remains a ticked corpse at its original particle deadline");
             require(
                 world.getEntityTracker()
                     .getTrackingPlayers(dead.maid)
@@ -315,12 +475,50 @@ final class MaidBreathNutritionSmoke implements AutoCloseable {
                 !interrupted.maid.isPotionActive(Potion.waterBreathing.id),
                 "interrupted food never applies effects");
             require(count(scenarios.get(8), ZERO_DURATION_FOOD) == 2, "zero-duration failure never consumes");
+            int scenarioMessages = 0;
+            for (Scenario scenario : scenarios) scenarioMessages += scenario.expectedMessageTicks.size();
+            require(
+                healMessageCount == recipientMessageCount + scenarioMessages,
+                "no extra messages after successful starts or later watcher subscription");
             done = true;
             System.out.println(
                 "MAID_SWIM_BREATH_NUTRITION_WORLD_PASS ticks=" + elapsed
-                    + " consume=32 fastConsume=16 particle=32 restartParticles=32,37 sameTickParticles=32,32 interruptRetained=true fullHealthParticle=true"
-                    + " potionParticle=0 failedRollParticle=0 zeroDurationParticle=0 deadParticle=0 trackerPacket=true");
+                    + " consume=32 fastConsume=16 startMessageTick=0 delay=32 restartMessages=0,5 sameTickMessages=0,0 interruptRetained=true fullHealthMessage=true"
+                    + " potionMessageCount=0 failedRollMessageCount=0 zeroDurationMessageCount=0 deadMessageTick=0 deadMessageCount=1 legacyStatus65=0 outbound=realSendTo");
+            System.out.println(
+                "MAID_SWIM_BREATH_HEAL_NO_REPLAY_PASS ticks=" + elapsed
+                    + " lateWatcherMessage=0 lateWatcherStatus65=0 clientWallClock=separateAcceptance");
         }
+    }
+
+    private void checkMessages(int elapsed) {
+        requireCaptureHealthy();
+        require(lateWatcherMessageTicks.isEmpty(), "later chunk watching does not replay a past healing start");
+        require(
+            lateWatcherLegacyParticleTicks.isEmpty(),
+            "later chunk watching receives no legacy delayed status 65: " + lateWatcherLegacyParticleTicks);
+        for (Scenario scenario : scenarios) {
+            int expectedCount = 0;
+            for (Integer tick : scenario.expectedMessageTicks) if (tick <= elapsed) expectedCount++;
+            require(
+                scenario.messageTicks.equals(scenario.expectedMessageTicks.subList(0, expectedCount)),
+                "healing start immediately sends one original-duration message: " + scenario.name
+                    + " elapsed="
+                    + elapsed
+                    + " actual="
+                    + scenario.messageTicks);
+            require(
+                scenario.messageDelayTicks.size() == expectedCount && scenario.messageDelayTicks.stream()
+                    .allMatch(delay -> delay == FOOD_TICKS),
+                "message delay stays at original duration regardless of item-use speed: " + scenario.name);
+            require(
+                scenario.legacyParticleTicks.isEmpty(),
+                "breathing never sends legacy status 65: " + scenario.name + " actual=" + scenario.legacyParticleTicks);
+        }
+    }
+
+    private void requireCaptureHealthy() {
+        if (captureFailure != null) throw new AssertionError("Heal-message outbound capture failed", captureFailure);
     }
 
     private static void checkConsumption(Scenario scenario, int elapsed) {
@@ -365,9 +563,14 @@ final class MaidBreathNutritionSmoke implements AutoCloseable {
             int entity = bytes.readInt();
             int status = bytes.readByte();
             if (status != 65) return;
+            int elapsed = (int) (world.getTotalWorldTime() - startWorldTick);
+            if (lateWatcherProbe != null && lateWatcherProbe.getEntityId() == entity) {
+                lateWatcherLegacyParticleTicks.add(elapsed);
+                return;
+            }
             for (Scenario scenario : scenarios) {
                 if (scenario.maid.getEntityId() == entity) {
-                    scenario.particleTicks.add((int) (world.getTotalWorldTime() - startWorldTick));
+                    scenario.legacyParticleTicks.add(elapsed);
                     return;
                 }
             }
@@ -375,6 +578,35 @@ final class MaidBreathNutritionSmoke implements AutoCloseable {
             throw new IllegalStateException("Cannot inspect entity-status packet", failure);
         } finally {
             bytes.release();
+        }
+    }
+
+    private void capture(MaidHealParticleMessage message) {
+        require(message.getDelayTicks() == FOOD_TICKS, "outbound breathing message carries original use duration 32");
+        ByteBuf bytes = Unpooled.buffer();
+        try {
+            message.toBytes(bytes);
+            require(bytes.readableBytes() == 8, "heal-message wire format contains exactly two integers");
+            MaidHealParticleMessage decoded = new MaidHealParticleMessage();
+            decoded.fromBytes(bytes);
+            require(
+                decoded.getEntityId() == message.getEntityId() && decoded.getDelayTicks() == message.getDelayTicks()
+                    && !bytes.isReadable(),
+                "actual outbound entityId and delayTicks survive serialization roundtrip");
+        } finally {
+            bytes.release();
+        }
+        healMessageCount++;
+        int elapsed = (int) (world.getTotalWorldTime() - startWorldTick);
+        if (lateWatcherProbe != null && message.getEntityId() == lateWatcherProbe.getEntityId()) {
+            lateWatcherMessageTicks.add(elapsed);
+        }
+        for (Scenario scenario : scenarios) {
+            if (scenario.maid.getEntityId() == message.getEntityId()) {
+                scenario.messageTicks.add(elapsed);
+                scenario.messageDelayTicks.add(message.getDelayTicks());
+                return;
+            }
         }
     }
 
@@ -386,14 +618,25 @@ final class MaidBreathNutritionSmoke implements AutoCloseable {
     public void close() {
         if (closed) return;
         closed = true;
-        if (observer != null) world.getEntityTracker()
-            .removePlayerFromTrackers(observer);
+        if (messageChannel != null) messageChannel.pipeline()
+            .remove(CAPTURE_HANDLER);
+        if (observer != null) {
+            unwatchObserver();
+            world.getEntityTracker()
+                .removePlayerFromTrackers(observer);
+            world.playerEntities.remove(observer);
+        }
         for (Scenario scenario : scenarios) {
             scenario.maid.tasks.removeTask(scenario.breath);
             scenario.breath.resetTask();
             scenario.maid.stopUsingItem();
             scenario.maid.setDead();
             world.removeEntity(scenario.maid);
+        }
+        if (lateWatcherProbe != null) {
+            lateWatcherProbe.stopUsingItem();
+            lateWatcherProbe.setDead();
+            world.removeEntity(lateWatcherProbe);
         }
         if (network != null) network.close();
     }
@@ -413,19 +656,21 @@ final class MaidBreathNutritionSmoke implements AutoCloseable {
         private final EntityAIMaidBreath breath;
         private final Item item;
         private final int consumeTick;
-        private final List<Integer> expectedParticles;
-        private final List<Integer> particleTicks = new ArrayList<>();
+        private final List<Integer> expectedMessageTicks;
+        private final List<Integer> messageTicks = new ArrayList<>();
+        private final List<Integer> messageDelayTicks = new ArrayList<>();
+        private final List<Integer> legacyParticleTicks = new ArrayList<>();
         private float expectedHealth;
 
         private Scenario(String name, EntityMaid maid, Item item, int consumeTick, float expectedHealth,
-            Integer[] particles) {
+            Integer[] messages) {
             this.name = name;
             this.maid = maid;
             this.breath = new EntityAIMaidBreath(maid);
             this.item = item;
             this.consumeTick = consumeTick;
             this.expectedHealth = expectedHealth;
-            this.expectedParticles = Arrays.asList(particles);
+            this.expectedMessageTicks = Arrays.asList(messages);
         }
     }
 

@@ -71,6 +71,7 @@ import com.github.tartaricacid.touhoulittlemaid.network.MaidConfigMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidConfigMessageHandler;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidEquipmentMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidEquipmentMessageHandler;
+import com.github.tartaricacid.touhoulittlemaid.network.MaidHealParticleMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidSkinMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidSkinMessageHandler;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidSoundPackMessage;
@@ -199,6 +200,7 @@ public class CommonProxy {
         NETWORK.registerMessage(MaidAttackListMessage.Handler.class, MaidAttackListMessage.class, 16, Side.CLIENT);
         NETWORK.registerMessage(MaidBaubleMessage.Handler.class, MaidBaubleMessage.class, 17, Side.CLIENT);
         NETWORK.registerMessage(MaidTaskDataMessage.Handler.class, MaidTaskDataMessage.class, 28, Side.CLIENT);
+        NETWORK.registerMessage(MaidHealParticleMessage.Handler.class, MaidHealParticleMessage.class, 29, Side.CLIENT);
         NETWORK.registerMessage(BroomInventoryMessage.Handler.class, BroomInventoryMessage.class, 18, Side.SERVER);
         NETWORK.registerMessage(BroomDismountMessage.Handler.class, BroomDismountMessage.class, 24, Side.SERVER);
         NETWORK.registerMessage(
@@ -230,6 +232,8 @@ public class CommonProxy {
     public void showHomeModeWarning(String translationKey) {}
 
     public void showItemBreak(int entityId, ItemStack stack) {}
+
+    public void showMaidHealParticles(int entityId, int delayTicks) {}
 
     public void openServantBellSetGui(EntityMaid maid) {}
 

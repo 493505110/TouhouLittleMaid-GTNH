@@ -42,6 +42,7 @@ import com.github.tartaricacid.touhoulittlemaid.client.model.bedrock.StaticGeoMo
 import com.github.tartaricacid.touhoulittlemaid.client.model.chair.ChairModelLoader;
 import com.github.tartaricacid.touhoulittlemaid.client.overlay.BroomTipsOverlay;
 import com.github.tartaricacid.touhoulittlemaid.client.overlay.MaidTipsOverlay;
+import com.github.tartaricacid.touhoulittlemaid.client.particle.MaidHealParticles;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.block.ScarecrowRenderer;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.RenderDanmaku;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.RenderEntityBox;
@@ -236,6 +237,11 @@ public class ClientProxy extends CommonProxy {
                 living.renderBrokenItemStack(stack);
             }
         });
+    }
+
+    @Override
+    public void showMaidHealParticles(int entityId, int delayTicks) {
+        MaidHealParticles.schedule(entityId, delayTicks);
     }
 
     @Override

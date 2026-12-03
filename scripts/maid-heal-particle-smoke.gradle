@@ -1,0 +1,54 @@
+// MIT. Real integrated-client regression; baseline/fixed changes only the isolated run label.
+// gradlew.bat -I scripts/maid-heal-particle-smoke.gradle -PhealParticleCase=baseline runClient
+// gradlew.bat -I scripts/maid-heal-particle-smoke.gradle -PhealParticleCase=fixed runClient
+gradle.beforeProject { p ->
+    p.afterEvaluate {
+        if (p == p.rootProject) {
+            def runCase = (p.findProperty('healParticleCase') ?: 'fixed').toString()
+            if (!(runCase in ['baseline', 'fixed'])) {
+                throw new GradleException('healParticleCase must be baseline or fixed')
+            }
+            def runRoot = p.file('_work/maid-heal-particle-smoke')
+            def smoke = p.sourceSets.create('maidHealParticleRegression')
+            smoke.java.srcDir(p.file('src/smoke/java'))
+            smoke.java.include('**/MaidHealParticleSmoke.java')
+            smoke.compileClasspath += p.sourceSets.main.output + p.sourceSets.main.compileClasspath
+            p.tasks.named(smoke.compileJavaTaskName, JavaCompile).configure {
+                dependsOn(p.tasks.named('classes'))
+                if ((p.findProperty('clientSmokeNativeJdk') ?: 'false').toString().toBoolean()) {
+                    // Same explicit restricted-host escape hatch as maid-client-smoke.gradle.
+                    // Native-JDK compilation does not establish Java 17 API compatibility.
+                    options.release.unset()
+                    sourceCompatibility = '17'
+                    targetCompatibility = '17'
+                } else {
+                    options.release.set(17)
+                }
+                options.compilerArgs.add('-Xlint:-options')
+            }
+            p.tasks.named('runClient', JavaExec).configure {
+                dependsOn(p.tasks.named(smoke.classesTaskName))
+                classpath(smoke.output)
+                systemProperty('tlm.heal.particle.case', runCase)
+                args('--width', '854', '--height', '480')
+                doFirst {
+                    // Resolve at execution time so a reused configuration cache cannot reuse PASS.
+                    def runDir = new File(runRoot, "${runCase}-${System.currentTimeMillis()}")
+                    workingDir(runDir)
+                    runDir.mkdirs()
+                    def config = new File(runDir, 'config/angelica-options.json')
+                    config.parentFile.mkdirs()
+                    config.text = '{"advanced":{"multi_draw_mode":"DIRECT"}}\n'
+                    logger.lifecycle("Maid heal particle client smoke: case=${runCase}, directory=${runDir}")
+                }
+                doLast {
+                    def runDir = workingDir
+                    def result = new File(runDir, 'result.txt')
+                    if (!result.isFile() || result.text.trim() != 'PASS') {
+                        throw new GradleException("Maid heal particle client smoke did not report PASS; inspect ${runDir}/logs and observations.txt")
+                    }
+                }
+            }
+        }
+    }
+}

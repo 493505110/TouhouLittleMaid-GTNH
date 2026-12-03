@@ -112,6 +112,7 @@ import com.github.tartaricacid.touhoulittlemaid.inventory.handler.BaubleInventor
 import com.github.tartaricacid.touhoulittlemaid.model.MaidSkins;
 import com.github.tartaricacid.touhoulittlemaid.model.MaidSoundPacks;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidEquipmentMessage;
+import com.github.tartaricacid.touhoulittlemaid.network.MaidHealParticleMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidTaskDataMessage;
 import com.github.tartaricacid.touhoulittlemaid.proxy.CommonProxy;
 import com.github.tartaricacid.touhoulittlemaid.task.MaidTaskManager;
@@ -203,7 +204,6 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
     private MaidFishingHook fishingHook;
     private int workMealHeartDelay;
     private int healMealParticleDelay;
-    private List<Integer> breathHealParticleDelays;
     private int gomokuWinCount;
     public static final String FURNACE_BACKPACK_NBT = "MaidBackpackFurnace";
     public static final String TANK_BACKPACK_NBT = "MaidBackpackTank";
@@ -1595,15 +1595,20 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
         } else if (status == STATUS_GAME_RESET) {
             gameStatue = 0;
         } else if (status == STATUS_HEAL_MEAL_PARTICLES) {
-            int count = 7 + this.rand.nextInt(3);
-            for (int i = 0; i < count; i++) {
-                double x = this.posX + (this.rand.nextDouble() * 2.0D - 1.0D) * this.width;
-                double y = this.posY + this.rand.nextDouble() * this.height;
-                double z = this.posZ + (this.rand.nextDouble() * 2.0D - 1.0D) * this.width;
-                this.worldObj.spawnParticle("mobSpell", x, y, z, 0.9D, 0.1D, 0.1D);
-            }
+            spawnHealParticles();
         } else {
             super.handleHealthUpdate(status);
+        }
+    }
+
+    @SideOnly(Side.CLIENT)
+    public void spawnHealParticles() {
+        int count = 7 + this.rand.nextInt(3);
+        for (int i = 0; i < count; i++) {
+            double x = this.posX + (this.rand.nextDouble() * 2.0D - 1.0D) * this.width;
+            double y = this.posY + this.rand.nextDouble() * this.height;
+            double z = this.posZ + (this.rand.nextDouble() * 2.0D - 1.0D) * this.width;
+            this.worldObj.spawnParticle("mobSpell", x, y, z, 0.9D, 0.1D, 0.1D);
         }
     }
 
@@ -1640,11 +1645,8 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
         float total = stack.getItem() instanceof ItemFood food ? mealNutrition(stack, food) : 0.0F;
         if (getRNG().nextInt(HEAL_MEAL_NUTRITION) < total) {
             heal(Math.max(total / HEAL_MEAL_NUTRITION, 1.0F));
-            if (this.breathHealParticleDelays == null) {
-                this.breathHealParticleDelays = new ArrayList<>();
-            }
             // Each successful start keeps its delayed particle even if consumption is interrupted.
-            this.breathHealParticleDelays.add(stack.getMaxItemUseDuration());
+            MaidHealParticleMessage.sendToNearby(this, stack.getMaxItemUseDuration());
         }
     }
 
@@ -2501,22 +2503,6 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
         }
         if (this.healMealParticleDelay > 0 && --this.healMealParticleDelay == 0 && isEntityAlive()) {
             this.worldObj.setEntityState(this, STATUS_HEAL_MEAL_PARTICLES);
-        }
-        if (this.breathHealParticleDelays != null) {
-            for (int index = this.breathHealParticleDelays.size() - 1; index >= 0; index--) {
-                int delay = this.breathHealParticleDelays.get(index) - 1;
-                if (delay <= 0) {
-                    this.breathHealParticleDelays.remove(index);
-                    if (isEntityAlive()) {
-                        this.worldObj.setEntityState(this, STATUS_HEAL_MEAL_PARTICLES);
-                    }
-                } else {
-                    this.breathHealParticleDelays.set(index, delay);
-                }
-            }
-            if (this.breathHealParticleDelays.isEmpty()) {
-                this.breathHealParticleDelays = null;
-            }
         }
     }
 

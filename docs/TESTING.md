@@ -4057,3 +4057,96 @@ potionParticle=0 failedRollParticle=0 zeroDurationParticle=0 deadParticle=0 trac
 `javap -p` 及 `javap --multi-release 21 -p` 确认旧 `findStraightSurface` 已从基础及 Java 21 发布类
 移除，整数方向的两种 `step` 重载仍保留。
 本专项验证精简 1.7.10 服务端的空气目标选择与真实世界移动，完整 GTNH 整包验收及性能基准仍按原计划执行。
+
+## 232. P3：呼吸治疗粒子的客户端延迟与开始时接收者
+
+2026-12-04，JDK 25.0.5.1。对齐上游 `MaidBreathAirTask#startEatBreatheItem`、
+`NetworkHandler#sendToNearby(Entity, Object)` 和 `network/message/SpawnParticleMessage`：
+开始营养治疗成功时立即发送实体 ID 与原使用时长，由客户端等待 `delayTicks * 50L` 毫秒，而非等待服务端
+实体 tick。新增客户端消息 29；先经 `Minecraft#func_152344_a` 切主线程安排独立 daemon 调度，
+后台到期任务只提交主线程回调，此时才查当前世界的实体 ID 与存活状态。消费中断不取消事件，同 tick 或
+稍后再次开始各保留自己的延迟；不捕获旧实体或世界，也不在收包时提前要求实体已经出现。
+非正延迟直接经主线程处理。只迁移呼吸治疗；普通 `HEAL_MEAL` 的服务端计时与状态 65 保持，
+原有 7–9 个红色 `mobSpell` 粒子体提取后共用。
+
+已核对本地 Forge 1.7.10 `WorldServer#getPlayerManager`（1111）、
+`PlayerManager#isPlayerWatchingChunk`（315–318）、`PlayerInstance#addPlayer/removePlayer`（408–476）、
+`EntityPlayerMP.loadedChunks`（124）、`Entity#getDistanceSq`（1308）、
+`SimpleNetworkWrapper#sendTo`（185）与 `Minecraft#func_152343_a/func_152344_a`（2978–3009）。
+旧版 watcher 查询会排除仍在 `loadedChunks` 待发送队列中的订阅者；该公开字段实际是待发送队列：
+加入区块观察者后、底层区块加载完成时入队，
+发送初始区块数据前移除。因此接收者取 `isPlayerWatchingChunk || loadedChunks.contains(chunk)`，
+包含开始时已订阅但尚未收到初始区块的玩家，再以 `MathHelper.floor_double` 得到的整数 xyz 过滤
+三维距离平方严格 `< 192²`，逐个调用真实 `NETWORK.sendTo`；不使用实体 tracker 或半径广播替代。
+锁定上游 1.20.1 的 `getPlayers(chunk, false)` 不排除 pending 玩家；本端保留目标运行时的原生区块
+订阅集合，其方形视距与上游圆角范围有差别，不把两版接收者的数学集合宣称为完全相同。
+
+新增 `scripts/maid-heal-particle-smoke.gradle` 与独立 `MaidHealParticleSmoke`，
+`baseline/fixed` 只改变运行标签，断言一致。运行目录在 task 执行时生成新时间戳，配置缓存复用不会读取
+旧 PASS。真实集成服务器生成所属女仆，等待客户端完成实体同步和至少三次模型渲染后，实际启动并中断
+生产呼吸 goal，确认立即治疗约 12.64（两次约 15.28）、未消耗食物且未提前获得呼吸效果。
+只暂停服务端线程，客户端、Netty 与渲染继续；有界 latch 最长 3500ms，成功、失败和 finally 均释放。
+记录器继承原生 `EffectRenderer`，只计入指定女仆附近、RGB 为 `(0.9,0.1,0.1)` 的
+`EntitySpellParticleFX`，仍调用 `super.addEffect` 实际绘制，并检查创建线程为客户端主线程。
+
+最初默认 Angelica 路径在初始化阶段因本机 Mesa llvmpipe 的 FFP shader 链接错误
+`u_MVPMatrix` invariant qualifier 不匹配退出；崩溃报告在
+`_work/maid-heal-particle-smoke/baseline-1796327625588/crash-reports/`，未进入专项，不作为行为基线。
+随后按本文件既有客户端验收路径禁用 Angelica，生产代码保持原样运行：
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -PwithAngelica=false -I scripts/maid-heal-particle-smoke.gradle -PclientSmokeNativeJdk=true -PhealParticleCase=baseline spotlessApply build runClient --offline --no-problems-report
+```
+
+`_work/maid-heal-particle-smoke/baseline-1796328051334/result.txt` 为 `FAIL`。
+`observations.txt` 记录首例 `STALL particles=0 elapsedMs=2267 serverTickDelta=0`，
+在应有 7–9 个粒子的实际时间界限断言失败；编译及构建步骤已完成，Gradle 正确以专项失败结束，
+日志 `_work/heal-particle-baseline.log` 为 `BUILD FAILED in 3m 9s`。
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -PwithAngelica=false -I scripts/maid-heal-particle-smoke.gradle -PclientSmokeNativeJdk=true -PhealParticleCase=fixed spotlessApply build runClient --offline --no-problems-report
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-swim-smoke.gradle -PswimSmokeNativeJdk=true -PswimSeed=15 spotlessApply build runServer --offline --no-problems-report
+```
+
+修复后 `_work/maid-heal-particle-smoke/fixed-1796328480147/result.txt` 为 `PASS`，
+`observations.txt` 的六例均为真实网络通知和原生渲染器采样，服务端与女仆 tick 在暂停期间不推进：
+
+| 场景 | 红色粒子数 | 相对服务端开始的实际入渲染器时间 |
+| --- | --- | --- |
+| 暂停服务器并中断消费 | 9 | 1837–1838ms |
+| 同 tick 两次开始 | 15 | 1803–1805ms |
+| 间隔约 250ms 两次开始 | 7 + 8 | 1693–1694ms、1940ms 两批 |
+| 满血仍开始治疗 | 7 | 1694ms |
+| 600ms 时客户端实体死亡但仍注册 | 0 | 到期检查仍非存活 |
+| 600ms 时从客户端世界移除实体 | 0 | 到期实体 ID 不存在 |
+
+时限断言为首个样本不早于 1400ms、每次事件最后样本距其开始不晚于 2200ms；这些时间以服务端开始为
+参考，证明低延迟集成环境中独立于服务端 tick 的实际延迟，不是精确的收包到执行延迟测量。
+首例原生截图读回使最终检查时 elapsed 达 3344ms，但全部粒子已在 1837–1838ms 进入渲染器，
+且服务端仍未推进。已实际查看 `screenshots/01-native-heal-particles.png`，女仆模型周围可见红色旋涡粒子。
+日志 `_work/heal-particle-fixed.log` 含 `PASS case=fixed scenarios=6 nativeNetwork=true nativeRenderer=true`，
+完整命令成功（39 项任务，14 项执行，5 分 44 秒）。
+
+`MaidBreathNutritionSmoke` 保留原 11 例营养、随机、消费、容器、手部归还与中断回归，
+改为核对开始时的真实 `sendTo` 消息：普通为 `[0]`，重启为 `[0,5]`，同 tick 重启为 `[0,0]`，
+延迟字段恒为原始 32 tick，加速消费仍在第 16 tick 完成。服务端在真实 FML outbound pipeline 的 codec 前
+观察消息、PLAYER 目标及具体观察者，并核对两个整数的序列化往返；仍继续原编解码。
+该观察者加入真实世界玩家列表与 `PlayerManager`，但没有客户端 dispatcher，因此这里只证明实际发送入口
+和接收者，不能单独当作客户端传输证据；传输和绘制由上述集成客户端六例独立验证。
+额外验证 pending、delivered、non-watcher、整数位置严格 192 边界、负坐标 floor，以及开始后才订阅的玩家
+在实际世界 tick 下不补收；保留状态包捕获，整个 42 tick 内呼吸路径不再发送旧状态 65，避免双粒子。
+
+`_work/maid-swim-smoke/seed-15-1796328770996/result.txt` 为 `PASS`，日志
+`_work/heal-particle-swim.log` 包含 `MAID_SWIM_BREATH_HEAL_RECIPIENT_PASS ... messages=4 wireInts=2`、
+`MAID_SWIM_BREATH_NUTRITION_WORLD_PASS ticks=42 consume=32 fastConsume=16 startMessageTick=0 delay=32 ... legacyStatus65=0`、
+`MAID_SWIM_BREATH_HEAL_NO_REPLAY_PASS ticks=42 lateWatcherMessage=0 lateWatcherStatus65=0`。
+原有 BFS 近侧空气室仍在 14 tick 到达、最低空气 67、生命 20；全部补氧 / 保护停止与归还回归继续通过，
+迷宫结果为 `MAID_SWIM_PASS seed=15 ticks=75 minAir=6 ... health=20.0`。
+完整命令成功（37 项任务，8 项执行，2 分 33 秒），Spotless、主代码及两种专项 Checkstyle 均通过；
+上述两次专项均保存配置缓存，未禁用。另行不带专项 init 脚本运行
+`.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g spotlessApply build --offline --no-problems-report`
+亦成功（34 项任务均 up-to-date，19 秒），日志为 `_work/heal-particle-final-build.log`。发布 JAR
+`build/libs/touhou_little_maid-a670ec1-master+a670ec1cbc-dirty.jar` 已检查包含新消息与客户端调度器，
+无 smoke 类；基础与 Java 21 `EntityMaid` 均调用新消息，旧呼吸延迟列表均已移除。
+本轮实际覆盖精简专用服和原生无 Angelica 集成客户端；不替代 Angelica 硬件环境、完整 GTNH 整包、
+独立双客户端或 Java 17 运行验收，也不作硬件性能结论。
