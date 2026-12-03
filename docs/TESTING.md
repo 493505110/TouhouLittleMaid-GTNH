@@ -4558,3 +4558,112 @@ Checkstyle XML，均无 error 节点。
 不据此声称上游所有没有匹配实现的失效分支都立即清目标。
 精简 Java 25 专用服和 `edibleLifecycleSmokeNativeJdk=true` 的 source/target 8 编译
 不构成独立 Java 8 API、Java 17 运行、客户端或完整 GTNH 整包验收。
+
+## 237. P3：方块食物的可用库存及到达复查
+
+2026-12-04，JDK 25.0.5.1。上一切片 `95a5a53` 已验证操作交替及计时；
+本节对齐上游 `MaidStealEdibleMoveBlockTask#start`、`#shouldMoveTo` 与
+`MaidStealEdibleUseTask#start/handle` 的选择及到达契约，保留搜索几何和默认放置扩展独立 TODO。
+上游 `EntityMaid#getAvailableInv(true)` 将双手置于当前可用背包之前；
+选点寻找首个可放物品后，按所有注册实现的 `shouldPlaceTo` 查找位置，不把位置实现与物品实现绑定。
+到达时重新读取当前动作记忆；STEAL 按当前目标方块状态重扫全部实现，PLACE 按当前可用物品
+及实现顺序重扫 `canPlaceAsFood`，不绑定选点时的槽位或实现，也不额外要求新物品重新通过
+`shouldPlaceTo`。第一个匹配的回调即使返回 false 也结束；若动作记忆缺失，或完全没有
+匹配物品 / 实现，则保留目标等待，不以失败匹配提前结束或改为下一候选。
+
+本端库存物理顺序为 `0 MAIN_HAND → 1 OFF_HAND → [6,getAvailableBackpackIndex())`，
+排除 2–5 护甲和当前容量以外的槽。已核 `MaidInventory#getStackInSlot`、
+`findHand/findItem/findBackpackItem`（67–99 行）及 `decrStackSize`（130–146 行）；
+前者已有正确可用顺序，但 predicate 不带 slotIndex，不能直接承接可放回调。
+`EntityMaid#getAvailableBackpackIndex` 将背包上限约束在 6–42（1360–1363 行），
+`swingItem` 调用主手 `swingHand(0)`（1535–1536 行），匹配上游不论物品来自哪只手均挥主手。
+女仆副手属于自有库存，`compat/backhand/BackhandCompat` 的接口仅用于 EntityPlayer。
+当前方块及 metadata 继续使用 1.7.10 `World#getBlock/getBlockMetadata`（379、568 行），
+导航继续使用 `PathNavigate#noPath/clearPathEntity`（275、283 行），不引入 1.20 库存或手部 API。
+
+新增正式专项 `scripts/maid-edible-inventory-smoke.gradle` 与
+`src/smoke/java/com/github/tartaricacid/touhoulittlemaid/smoke/MaidEdibleInventorySmoke.java`，
+共 14 个隔离探针，63 区块用三张 24/24/15 的票保持 Hodgepodge 完整寻路边界加载。
+主流程使用真实 WorldServer / 实体 tick、生产注册目标及原生导航，未手动推进目标生命周期或替换导航；
+`continueExecuting()` 只用于读取目标是否保留的断言。
+PLACE 类探针在坐下准备期间预置上次动作为 `TRY_STEAL`，只隔离当前切片的放置库存契约；
+首次交替仍以第 236 节为准。行走中干预须先看到原生路径、实际位移平方大于 0.16 且仍在交互范围外。
+主手 / 副手 / 背包使用不同 token，同时核对 handler、物理槽、逐槽数量及实际方块结果；
+护甲 2–5 和容量外 41 槽的 token 经实际 NBT 往返后仍须存在，排除空槽假通过。
+等待类探针在范围内持续检查至少 12 个世界 tick 的零回调及目标保留，恢复后六 tick 内必须操作；
+整个场景硬上限 200 tick，不能等下一轮 900 搜索碰巧通过，违规收集到 120 tick 统一失败。
+脚本 baseline/fixed 仅为标签，执行时新建目录，PASS 前先检查全部违规和实际世界 / 实体 tick 一致性。
+
+本端扩展回调继续使用物理槽索引，不能把上游 CombinedInvWrapper 的虚拟索引直接用于扣物。
+专项使用固定 small_backpack 容量，不声称覆盖行走中换背包容量或独立零 stackSize 探针；
+生产选择仍需每次读取当前容量并显式跳过 null / 非正数量。
+换物是夹具主动移走 A 并给副手 B 的外部干预，不是物品来源守恒测试。
+ACTION_WAIT 的自定义 B 放置有意允许覆盖原 A 方块，BRIDGE 有意允许不能放该物品的 B 提供位置、
+再由 A 执行放置；它们验证扩展回调契约，不代替原版物品放置规则验收。
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-edible-inventory-smoke.gradle -PedibleInventorySmokeNativeJdk=true -PedibleInventoryCase=baseline -PedibleInventorySeed=0 spotlessApply build runServer --offline --no-problems-report
+```
+
+生产仍为 `95a5a53` 时的有效基线为
+`_work/maid-edible-inventory-smoke/baseline-seed-0-1796338063825/result.txt=FAIL`，
+日志 `_work/edible-inventory-baseline.log`。MAIN_PRIORITY 第 3 tick 选择了背包 C / 6 槽，
+OFF_PRIORITY 选择背包 A / 6 槽；ONLY_MAIN / ONLY_OFF 没有执行。
+五个远目标在第 3 tick 出现原生路径，第 4 tick 实际位移平方约 0.181、距目标平方约 14 后干预；
+SWAP_ITEM / SWAP_BLOCK 到达后没有新实现回调。
+PLACE_WAIT / CONSUME_WAIT 第 11 tick 进入范围后提前丢目标，第 23 tick 恢复物品 / 方块后不再执行；
+ACTION_WAIT 擦除动作后仍于第 12 tick 通过旧 A 消费并奖励 2 点，明确区别于等待当前动作。
+跨实现提供放置点的 BRIDGE 没有操作。EXCLUDED_SLOTS 的实际容量为 18，
+2–5 和 41 槽经 NBT 往返存物的排除前提通过。
+夹具在第 120 个世界 tick 汇总行为断言失败；完整 build、主代码及新专项 Checkstyle 已完成，
+最终命令因运行时契约失败（37 项任务，19 项执行，3 分 52 秒），不作为成功验收。
+
+生产目标现只保存目标存在标记、坐标和路径，移除选点 handler / slot / placing 缓存。
+`tickSearchCooldown/shouldExecute/continueExecuting` 均用目标存在标记，
+保证到达无匹配等待期间不倒计时或重新选点。选点和到达都按双手及当前背包上限遍历，
+扩展收到本端实际物理槽；位置搜索只用 `shouldPlaceTo`。到达按当前共享动作分派，
+重新选择当前物品或方块对应的首个实现，匹配一次后结束；动作缺失或完全无匹配时留在当前目标。
+仍按当前 block 和 metadata 读取，但本专项扩展只区分 Block，不独立证明 metadata 变化匹配。
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-edible-inventory-smoke.gradle -PedibleInventorySmokeNativeJdk=true -PedibleInventoryCase=fixed -PedibleInventorySeed=0 spotlessApply build runServer --offline --no-problems-report
+```
+
+修复后 `_work/maid-edible-inventory-smoke/fixed-seed-0-1796338420711/result.txt=PASS`，
+日志 `_work/edible-inventory-fixed.log`，整条命令成功（37 项任务，13 项执行，3 分 19 秒），
+主代码及库存专项 Checkstyle 通过，配置缓存正常保存。
+MAIN_PRIORITY / OFF_PRIORITY 分别使用 A / 0 与 B / 1，ONLY_MAIN / ONLY_OFF 同样成功，
+BACKPACK_PRIORITY 使用 A / 6；以上均第 3 tick 操作，逐槽数量和实际方块结果一致。
+五个远目标第 3 tick 出现原生路径、第 4 tick 位移平方约 0.181 时干预；
+SWAP_ITEM 第 12 tick 使用当前 B / 1 放置，SWAP_BLOCK 第 12 tick 消费当前 B 方块并奖励 7 点。
+PLACE_WAIT / CONSUME_WAIT / ACTION_WAIT 第 11 tick 到达，持续 12 个世界 tick 无回调且保留目标，
+第 23 tick 恢复后均第 24 tick 操作；ACTION_WAIT 从已擦除动作转成当前 PLACE，未消费旧 A。
+两个 FIRST_FALSE 只调用一次首个 A，不落到 FALLBACK 或后续物品，清目标 / 导航且无奖励。
+BRIDGE 由不能放当前物品的 B 提供位置，再由 A / 6 放置；EXCLUDED_SLOTS 的全部存物保持不变。
+最终 `WORLD_PASS worldTickDelta=80 actualEntityTicks=true probes=14`，
+每只女仆实际实体 tick 增量与世界 tick 一致。
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-edible-lifecycle-smoke.gradle -PedibleLifecycleSmokeNativeJdk=true -PedibleLifecycleCase=fixed -PedibleLifecycleSeed=0 spotlessApply build runServer --offline --no-problems-report
+```
+
+相邻生命周期回归 `_work/maid-edible-lifecycle-smoke/fixed-seed-0-1796338731782/result.txt=PASS`，
+日志 `_work/edible-inventory-lifecycle.log`。命令成功（37 项任务，8 项执行，5 分 18 秒），
+主代码及生命周期 Checkstyle 通过，配置缓存正常保存。
+实际 `WORLD_PASS worldTickDelta=2720 entityTicks=true nativeNavigation=true customCallbacks=true probes=4`；
+操作序列仍为 `[STEAL,PLACE,STEAL,PLACE] @ [10,972,1875,1878]`，暂停 60 tick，
+成功操作的 WORK 间隔 962 / 903，失败重试间隔 1503 / 1794 / 1794，蛋糕放置后不链吃。
+该运行使用本节新生产代码，未复用第 236 节的 PASS。
+
+发布 JAR `build/libs/touhou_little_maid-95a5a53-master+95a5a535ea-dirty.jar` 未含 smoke 类。
+`EntityAIMaidEdible` 位于基础目录，没有同名多版本覆盖；基础及 `--multi-release 21`
+反汇编均有 `hasTarget`、当前动作分派、双手优先跳槽和到达重读容量 / 库存 / 方块的路径，
+见 `_work/edible-inventory-jar-base.txt` / `_work/edible-inventory-jar-21.txt`。
+文件名沿用提交前 `95a5a53`；这不是独立 Java 17 运行验收。
+已读取主代码、库存和生命周期三份 Checkstyle XML，均无 error 节点。
+另行执行不带专项脚本的
+`.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g spotlessApply build --offline --no-problems-report`
+成功（34 项任务均 up-to-date，17 秒），日志 `_work/edible-inventory-final-build.log`。
+本节命令均保留配置缓存，未使用禁用参数。
+精简 Java 25 专用服验证及 `edibleInventorySmokeNativeJdk=true` 的 source/target 8 编译
+不构成独立 Java 8 API、Java 17 运行、客户端或完整 GTNH 整包验收。

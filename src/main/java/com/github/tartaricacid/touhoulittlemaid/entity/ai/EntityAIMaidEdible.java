@@ -29,14 +29,12 @@ public final class EntityAIMaidEdible extends EntityAIBase {
 
     private final EntityMaid maid;
     private final EnumMap<MaidActivity, Integer> searchCooldowns = new EnumMap<>(MaidActivity.class);
-    private IMaidEdibleBlock edibleBlock;
+    private boolean hasTarget;
     private PathEntity path;
     private int targetX;
     private int targetY;
     private int targetZ;
-    private int itemSlot = -1;
     private boolean checkBlocked;
-    private boolean placing;
 
     public EntityAIMaidEdible(EntityMaid maid) {
         this.maid = maid;
@@ -46,7 +44,7 @@ public final class EntityAIMaidEdible extends EntityAIBase {
     /** Called once per server living tick, before the native goal scheduler. */
     public void tickSearchCooldown() {
         this.checkBlocked = false;
-        if (!canSearch() || this.edibleBlock != null
+        if (!canSearch() || this.hasTarget
             || !this.maid.getNavigator()
                 .noPath()) {
             return;
@@ -62,7 +60,7 @@ public final class EntityAIMaidEdible extends EntityAIBase {
 
     @Override
     public boolean shouldExecute() {
-        if (!canSearch() || this.edibleBlock != null
+        if (!canSearch() || this.hasTarget
             || !this.maid.getNavigator()
                 .noPath()
             || this.checkBlocked) {
@@ -94,7 +92,7 @@ public final class EntityAIMaidEdible extends EntityAIBase {
 
     @Override
     public boolean continueExecuting() {
-        return this.edibleBlock != null && canSearch()
+        return this.hasTarget && canSearch()
             && (this.maid.getDistanceSq(this.targetX + 0.5D, this.targetY + 0.5D, this.targetZ + 0.5D) <= REACH_SQUARED
                 || !this.maid.getNavigator()
                     .noPath());
@@ -105,24 +103,60 @@ public final class EntityAIMaidEdible extends EntityAIBase {
         if (this.maid.getDistanceSq(this.targetX + 0.5D, this.targetY + 0.5D, this.targetZ + 0.5D) > REACH_SQUARED) {
             return;
         }
-        boolean succeeded;
-        if (this.placing) {
+        MaidEdibleBlockAction action = this.maid.getBrain()
+            .getMemory(MaidBrain.EDIBLE_BLOCK_ACTION)
+            .orElse(null);
+        if (action == MaidEdibleBlockAction.TRY_PLACE) {
+            placeCurrentTarget();
+        } else if (action == MaidEdibleBlockAction.TRY_STEAL) {
+            consumeCurrentTarget();
+        }
+    }
+
+    // PORT: upstream MaidStealEdibleUseTask resolves current inventory and handlers on arrival.
+    // With no matching action/item/block, retain the destination and wait for a later tick.
+    private void placeCurrentTarget() {
+        List<IMaidEdibleBlock> edibleBlocks = MaidEdibleBlockManager.getEdibleBlocks();
+        for (int slot = MaidInventory.MAIN_HAND; slot
+            < this.maid.getAvailableBackpackIndex(); slot = nextAvailableSlot(slot)) {
             ItemStack stack = this.maid.getMaidInventory()
-                .getStackInSlot(this.itemSlot);
-            succeeded = this.edibleBlock.canPlaceAsFood(this.maid, stack, this.itemSlot) && this.edibleBlock
-                .placeAsFood(this.maid, this.targetX, this.targetY, this.targetZ, stack, this.itemSlot);
-        } else {
-            Block block = this.maid.worldObj.getBlock(this.targetX, this.targetY, this.targetZ);
-            int metadata = this.maid.worldObj.getBlockMetadata(this.targetX, this.targetY, this.targetZ);
-            succeeded = this.edibleBlock
-                .shouldMoveTo(this.maid, this.targetX, this.targetY, this.targetZ, block, metadata)
-                && this.edibleBlock.consume(this.maid, this.targetX, this.targetY, this.targetZ, block, metadata);
-            if (succeeded) {
-                this.maid.recordEdibleBlock(
-                    this.edibleBlock
-                        .getFavorabilityPoints(this.maid, this.targetX, this.targetY, this.targetZ, block, metadata));
+                .getStackInSlot(slot);
+            if (stack == null || stack.stackSize <= 0) {
+                continue;
+            }
+            for (IMaidEdibleBlock edible : edibleBlocks) {
+                if (edible.canPlaceAsFood(this.maid, stack, slot)) {
+                    finishUse(edible.placeAsFood(this.maid, this.targetX, this.targetY, this.targetZ, stack, slot));
+                    return;
+                }
             }
         }
+    }
+
+    private void consumeCurrentTarget() {
+        Block block = this.maid.worldObj.getBlock(this.targetX, this.targetY, this.targetZ);
+        int metadata = this.maid.worldObj.getBlockMetadata(this.targetX, this.targetY, this.targetZ);
+        for (IMaidEdibleBlock edible : MaidEdibleBlockManager.getEdibleBlocks()) {
+            if (edible.shouldMoveTo(this.maid, this.targetX, this.targetY, this.targetZ, block, metadata)) {
+                boolean succeeded = edible
+                    .consume(this.maid, this.targetX, this.targetY, this.targetZ, block, metadata);
+                if (succeeded) {
+                    this.maid.recordEdibleBlock(
+                        edible.getFavorabilityPoints(
+                            this.maid,
+                            this.targetX,
+                            this.targetY,
+                            this.targetZ,
+                            block,
+                            metadata));
+                }
+                finishUse(succeeded);
+                return;
+            }
+        }
+    }
+
+    private void finishUse(boolean succeeded) {
         if (succeeded) {
             this.maid.swingItem();
         }
@@ -131,10 +165,8 @@ public final class EntityAIMaidEdible extends EntityAIBase {
 
     @Override
     public void resetTask() {
-        this.edibleBlock = null;
+        this.hasTarget = false;
         this.path = null;
-        this.itemSlot = -1;
-        this.placing = false;
         this.maid.getNavigator()
             .clearPathEntity();
     }
@@ -158,7 +190,8 @@ public final class EntityAIMaidEdible extends EntityAIBase {
     }
 
     private int findPlaceSlot(List<IMaidEdibleBlock> edibleBlocks) {
-        for (int slot = MaidInventory.EQUIPMENT_SLOTS; slot < this.maid.getAvailableBackpackIndex(); slot++) {
+        for (int slot = MaidInventory.MAIN_HAND; slot
+            < this.maid.getAvailableBackpackIndex(); slot = nextAvailableSlot(slot)) {
             ItemStack stack = this.maid.getMaidInventory()
                 .getStackInSlot(slot);
             if (stack == null || stack.stackSize <= 0) {
@@ -171,6 +204,11 @@ public final class EntityAIMaidEdible extends EntityAIBase {
             }
         }
         return -1;
+    }
+
+    /** Keep callback indices in this port's physical inventory, skipping armor. */
+    private static int nextAvailableSlot(int slot) {
+        return slot == MaidInventory.OFF_HAND ? MaidInventory.EQUIPMENT_SLOTS : slot + 1;
     }
 
     private boolean findPlacementTarget(List<IMaidEdibleBlock> edibleBlocks, int slot) {
@@ -186,9 +224,8 @@ public final class EntityAIMaidEdible extends EntityAIBase {
                         continue;
                     }
                     for (IMaidEdibleBlock edible : edibleBlocks) {
-                        if (edible.canPlaceAsFood(this.maid, stack, slot)
-                            && edible.shouldPlaceTo(this.maid, blockX, blockY, blockZ, stack)
-                            && setTarget(edible, blockX, blockY, blockZ, slot, true)) {
+                        if (edible.shouldPlaceTo(this.maid, blockX, blockY, blockZ, stack)
+                            && setTarget(blockX, blockY, blockZ)) {
                             return true;
                         }
                     }
@@ -212,7 +249,7 @@ public final class EntityAIMaidEdible extends EntityAIBase {
                     int metadata = this.maid.worldObj.getBlockMetadata(blockX, blockY, blockZ);
                     for (IMaidEdibleBlock edible : edibleBlocks) {
                         if (edible.shouldMoveTo(this.maid, blockX, blockY, blockZ, block, metadata)
-                            && setTarget(edible, blockX, blockY, blockZ, -1, false)) {
+                            && setTarget(blockX, blockY, blockZ)) {
                             return true;
                         }
                     }
@@ -222,7 +259,7 @@ public final class EntityAIMaidEdible extends EntityAIBase {
         return false;
     }
 
-    private boolean setTarget(IMaidEdibleBlock edible, int x, int y, int z, int slot, boolean placing) {
+    private boolean setTarget(int x, int y, int z) {
         if (!this.maid.isWithinHomeDistance(x, y, z)) {
             return false;
         }
@@ -239,13 +276,11 @@ public final class EntityAIMaidEdible extends EntityAIBase {
         } else if (this.maid.getDistanceSq(x + 0.5D, y + 0.5D, z + 0.5D) > REACH_SQUARED) {
             return false;
         }
-        this.edibleBlock = edible;
+        this.hasTarget = true;
         this.path = candidate;
         this.targetX = x;
         this.targetY = y;
         this.targetZ = z;
-        this.itemSlot = slot;
-        this.placing = placing;
         return true;
     }
 
