@@ -36,6 +36,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidBrain;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.navigation.MaidSwimPathFinder;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
+import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.Mod;
@@ -76,6 +77,10 @@ public final class MaidSwimSmoke {
     private boolean breathItemFinished;
     private int breathItemRefillTick;
     private int breathItemSwimRequests;
+    private final BreathProbe[] protectedDrinkers = new BreathProbe[2];
+    private final int[] protectionStartTicks = new int[2];
+    private final int[] protectionSwimRequests = new int[2];
+    private final boolean[] protectedDrinksFinished = new boolean[2];
 
     @Mod.EventHandler
     public void init(FMLInitializationEvent event) {
@@ -118,7 +123,9 @@ public final class MaidSwimSmoke {
         buildPool();
         setupHomeBreathRescue();
         testBreathAirStop();
+        testBreathProtection();
         setupBreathItemRefill();
+        setupProtectedDrinkers();
         Random random = new Random(seed);
         maid = new EntityMaid(world);
         maid.getRNG()
@@ -252,6 +259,9 @@ public final class MaidSwimSmoke {
     private void cleanupHomeBreath() {
         if (homeMaid != null) homeMaid.setDead();
         if (breathItemMaid != null) breathItemMaid.setDead();
+        for (BreathProbe probe : protectedDrinkers) {
+            if (probe != null) probe.setDead();
+        }
         if (breathOwner != null && breathOwnerStart != null) {
             breathOwner.setPosition(breathOwnerStart.xCoord, breathOwnerStart.yCoord, breathOwnerStart.zCoord);
         }
@@ -352,6 +362,155 @@ public final class MaidSwimSmoke {
         } finally {
             scheduler.removeTask(breath);
             scheduler.removeTask(idle);
+            probe.setDead();
+        }
+    }
+
+    private void testBreathProtection() {
+        for (boolean bauble : new boolean[] { false, true }) {
+            BreathProbe probe = new BreathProbe(world);
+            EntityAIMaidBreath breath = new EntityAIMaidBreath(probe);
+            EntityAITasks scheduler = new EntityAITasks(world.theProfiler);
+            scheduler.addTask(0, breath);
+            try {
+                probe.setPosition(52.5D, 80.0D, 28.5D);
+                probe.setAir(80);
+                probe.getMaidInventory()
+                    .setInventorySlotContents(MaidInventory.OFF_HAND, new ItemStack(Items.flint));
+                probe.getMaidInventory()
+                    .setInventorySlotContents(MaidInventory.MAIN_HAND, new ItemStack(Items.stick));
+                probe.getMaidInventory()
+                    .setInventorySlotContents(MaidInventory.EQUIPMENT_SLOTS, breathingPotion());
+                scheduler.onUpdateTasks();
+                require(
+                    probe.isUsingItem() && goingToBreath(probe) && probe.swimRequests > 0,
+                    "protection probe starts drinking with a real route");
+                int requests = probe.swimRequests;
+                setBreathProtection(probe, bauble, true);
+                for (int tick = 0; tick < 3; tick++) {
+                    scheduler.onUpdateTasks();
+                    require(
+                        probe.isUsingItem() && !goingToBreath(probe),
+                        "protection clears route while drinking bauble=" + bauble);
+                    require(probe.swimRequests == requests, "protected drinker issues no new swim request");
+                }
+                setBreathProtection(probe, bauble, false);
+                scheduler.onUpdateTasks();
+                require(
+                    goingToBreath(probe) && probe.swimRequests > requests,
+                    "low-air protection removal immediately finds a new route");
+                probe.setAir(150);
+                setBreathProtection(probe, bauble, true);
+                scheduler.onUpdateTasks();
+                require(!goingToBreath(probe), "protection stops an existing route below recovered-air threshold");
+                requests = probe.swimRequests;
+                setBreathProtection(probe, bauble, false);
+                for (int tick = 0; tick < 3; tick++) scheduler.onUpdateTasks();
+                require(
+                    probe.isUsingItem() && !goingToBreath(probe) && probe.swimRequests == requests,
+                    "protection removal with air 150 does not restart escape");
+                probe.setAir(99);
+                scheduler.onUpdateTasks();
+                require(
+                    goingToBreath(probe) && probe.swimRequests > requests,
+                    "protection recovery latch releases immediately at air 99");
+                setBreathProtection(probe, bauble, true);
+                scheduler.onUpdateTasks();
+                probe.stopUsingItem();
+                for (int tick = 0; tick < 6; tick++) scheduler.onUpdateTasks();
+                require(
+                    !goingToBreath(probe) && !probe.isUsingItem() && !breath.shouldExecute(),
+                    "protected cancelled use leaves no active escape");
+                require(
+                    countItems(probe, Items.potionitem) == 1 && countItems(probe, Items.glass_bottle) == 0
+                        && probe.getItemInHand(MaidInventory.OFF_HAND)
+                            .getItem() == Items.flint,
+                    "protected cancelled use restores its potion and displaced hand");
+            } finally {
+                scheduler.removeTask(breath);
+                setBreathProtection(probe, bauble, false);
+                probe.setDead();
+            }
+        }
+        System.out.println(
+            "MAID_SWIM_PROTECTION_STOP_PASS types=effect,bauble lowRestart=80 highWait=150 restart=99 cancel=true");
+    }
+
+    private static void setBreathProtection(EntityMaid probe, boolean bauble, boolean enabled) {
+        if (bauble) {
+            probe.getBaubleInventory()
+                .setInventorySlotContents(0, enabled ? new ItemStack(ModItems.DROWN_PROTECT_BAUBLE) : null);
+            require(
+                (probe.getBaubleInventory()
+                    .findEquipped(ModItems.DROWN_PROTECT_BAUBLE) >= 0) == enabled,
+                "real unlocked bauble slot matches requested protection");
+        } else if (enabled) {
+            probe.addPotionEffect(new PotionEffect(Potion.waterBreathing.id, 1200));
+            require(probe.isPotionActive(Potion.waterBreathing.id), "external water breathing was applied");
+        } else {
+            probe.removePotionEffect(Potion.waterBreathing.id);
+        }
+    }
+
+    private void setupProtectedDrinkers() {
+        for (int index = 0; index < protectedDrinkers.length; index++) {
+            BreathProbe probe = new BreathProbe(world);
+            protectedDrinkers[index] = probe;
+            probe.setPosition(56.5D, 80.0D, 28.5D + index * 4.0D);
+            probe.setAir(80);
+            probe.setHomeMode(true);
+            probe.getMaidInventory()
+                .setInventorySlotContents(MaidInventory.MAIN_HAND, new ItemStack(Items.stick));
+            probe.getMaidInventory()
+                .setInventorySlotContents(MaidInventory.OFF_HAND, new ItemStack(Items.flint));
+            probe.getMaidInventory()
+                .setInventorySlotContents(MaidInventory.EQUIPMENT_SLOTS, breathingPotion());
+            require(world.spawnEntityInWorld(probe), "spawn externally protected drinker");
+        }
+    }
+
+    private void checkProtectedDrinkers() {
+        for (int index = 0; index < protectedDrinkers.length; index++) {
+            if (protectedDrinksFinished[index]) continue;
+            BreathProbe probe = protectedDrinkers[index];
+            require(
+                scenarioTicks < 60 && probe.isEntityAlive() && probe.getHealth() == probe.getMaxHealth(),
+                "protected drinker completes alive without damage");
+            if (protectionStartTicks[index] == 0) {
+                if (!probe.isUsingItem()) continue;
+                require(
+                    goingToBreath(probe) && probe.swimRequests > 0,
+                    "world-tick drinker has a route before protection");
+                setBreathProtection(probe, index == 1, true);
+                protectionStartTicks[index] = scenarioTicks;
+                protectionSwimRequests[index] = probe.swimRequests;
+                continue;
+            }
+            require(!goingToBreath(probe), "world-tick protection clears escape memory");
+            if (probe.isUsingItem()) {
+                require(
+                    probe.getAir() < 100 && probe.isInsideOfMaterial(Material.water)
+                        && probe.swimRequests == protectionSwimRequests[index],
+                    "protected low-air world-tick drinking continues without escape requests");
+                continue;
+            }
+            if (probe.getItemInHand(MaidInventory.OFF_HAND) == null) continue;
+            require(
+                probe.isPotionActive(Potion.waterBreathing.id) && countItems(probe, Items.potionitem) == 0
+                    && countItems(probe, Items.glass_bottle) == 1
+                    && countItems(probe, Items.stick) == 1
+                    && countItems(probe, Items.flint) == 1
+                    && probe.getHeldItem()
+                        .getItem() == Items.stick
+                    && probe.getItemInHand(MaidInventory.OFF_HAND)
+                        .getItem() == Items.flint,
+                "protected drinker consumes normally and restores bottle and hands");
+            protectedDrinksFinished[index] = true;
+            System.out.println(
+                "MAID_SWIM_PROTECTED_ITEM_PASS type=" + (index == 1 ? "bauble" : "effect")
+                    + " ticks="
+                    + scenarioTicks
+                    + " consumed=1 bottle=1 handsRestored=true");
             probe.setDead();
         }
     }
@@ -1087,12 +1246,16 @@ public final class MaidSwimSmoke {
             scenarioTicks++;
             checkHomeBreathEscape();
             checkBreathItemRefill();
+            checkProtectedDrinkers();
             require(maid.isEntityAlive(), "maid died during water escape");
             require(maid.getHealth() >= startingHealth, "maid lost health during water escape");
             minimumAir = Math.min(minimumAir, maid.getAir());
             if (maid.getAir() == 300 && !maid.isInsideOfMaterial(Material.water)) {
                 require(homeEscaped, "home-mode maid also reached local air");
                 require(breathItemFinished, "refilled drinker completed its potion");
+                require(
+                    protectedDrinksFinished[0] && protectedDrinksFinished[1],
+                    "both protected drinkers completed normally");
                 require(minimumAir > -20, "maid must reach air before drowning damage minAir=" + minimumAir);
                 require(maid.posX >= 39.0D, "maid must reach the offset east exit x=" + maid.posX);
                 require(Math.abs(maid.posZ - 35.0D) < 1.5D, "maid must use the east exit z=" + maid.posZ);

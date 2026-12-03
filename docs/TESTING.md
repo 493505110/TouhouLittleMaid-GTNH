@@ -3923,3 +3923,41 @@ Checkstyle 均通过。发布 JAR `build/libs/touhou_little_maid-5ac0717-master+
 发布 JAR `build/libs/touhou_little_maid-b3f8f25-master+b3f8f25129-dirty.jar` 已检查包含生产
 `EntityAIMaidBreath`，不含 `MaidSwimSmoke` 或 `maidSwimRegression` 测试类，且生成时间晚于最新编译类。
 本专项验证真实 1.7.10 调度、世界 tick 和消费生命周期，不替代完整 GTNH 整包行为验收。
+
+## 229. P3：消费呼吸物品时获得保护后停止脱险路线
+
+2026-12-04，JDK 25.0.5.1。上游 `MaidBreathAirStopTask` 在获得水下呼吸效果或装备防溺水饰品时，
+也会清理脱险、行走和工作目标。本端消费分支允许物品继续使用，但 `updateTask()` 原先在 `!isAtRisk()`
+时仅返回，留下旧路线及 `GOING_TO_BREATH`。本轮缓存风险判断，将路线停止条件扩展为补氧恢复或已无溺水
+风险；停止标记改称 `routeStopped`。仅在保护已移除且空气再次低于 100 时解除停止，并立即重置重寻路计时。
+消费仍可完成或被取消，沿用原物品归还；不强制归零实体速度。
+
+已核对 Forge 1.7.10 `EntityLivingBase` 的 `addPotionEffect(PotionEffect)`（700）、
+`removePotionEffect(int)`（751）及 `isPotionActive(int)`（679）。本端 `BaubleInventory` 继承原生
+`InventoryBasic`，其 `setInventorySlotContents(int, ItemStack)`（105）可设置或移除饰品；
+`findEquipped` 仅识别解锁槽中数量为正的实际物品，测试使用必定解锁的第 0 槽，无新增依赖或现代版 API。
+
+`MaidSwimSmoke` 的原生 `EntityAITasks` 探针对效果 / 饰品分别验证：80 空气开始喝药和真实路线，
+获得保护后清记忆并停止新上浮请求、消费保持；移除保护后的下一调度立即重找路线；150 空气时移除保护
+仍保持停止，降到 99 立即恢复；保护中取消消费后药水未消耗、无多余瓶子且副手恢复。
+另有两个真实世界探针分别外加效果与饰品，在空气仍低于 100、保持浸水时完成普通水下呼吸药水消费，
+要求一路无新的脱险请求，最终消耗一瓶、归还一个玻璃瓶、恢复双手并保持满生命。
+完成判断使用真实物品使用状态、消耗与容器，不把外部效果误认为喝药完成；既有家园、补氧和迷宫场景继续运行。
+
+未修改生产代码的基线 `_work/maid-swim-smoke/seed-9-1796323049708/` 已通过原有补氧 / 取消场景，
+在 `protection clears route while drinking bauble=false` 断言失败，证实获得效果后仍保留旧记忆。
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-swim-smoke.gradle -PswimSmokeNativeJdk=true -PswimSeed=10 spotlessApply build runServer --offline --no-problems-report
+```
+
+修复后运行 `_work/maid-swim-smoke/seed-10-1796323341197/` 的 `result.txt` 为 `PASS`；
+`logs/fml-server-latest.log` 含
+`MAID_SWIM_PROTECTION_STOP_PASS types=effect,bauble lowRestart=80 highWait=150 restart=99 cancel=true`，
+及两条 `MAID_SWIM_PROTECTED_ITEM_PASS type=effect/bauble ticks=33 consumed=1 bottle=1 handsRestored=true`。
+既有 289 / 290 / 300 边界、补氧取消、真实世界补氧消费、家园上浮（14 tick，最低空气 67、生命 20）和
+`MAID_SWIM_PASS seed=10 ticks=85 minAir=-4 ... health=20.0` 继续通过。
+完整命令成功（37 项任务，14 项执行，3 分 04 秒），保留并写入配置缓存；Spotless、主代码及专项
+Checkstyle 均通过。发布 JAR `build/libs/touhou_little_maid-a3e6119-master+a3e61194bf-dirty.jar`
+已检查包含最新生产 `EntityAIMaidBreath`，不含 `MaidSwimSmoke` 或 `maidSwimRegression` 测试类。
+本专项验证精简 1.7.10 服务端的真实 AI、世界 tick 与消费生命周期，不替代完整 GTNH 整包行为验收。
