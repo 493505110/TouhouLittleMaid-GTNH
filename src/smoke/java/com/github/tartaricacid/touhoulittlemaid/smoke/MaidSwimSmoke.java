@@ -41,6 +41,7 @@ import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.Mod;
 import cpw.mods.fml.common.event.FMLInitializationEvent;
+import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
 
@@ -62,6 +63,7 @@ public final class MaidSwimSmoke {
     private EntityMaid maid;
     private EntityMaid homeMaid;
     private BreathProbe breathItemMaid;
+    private MaidBreathNutritionSmoke breathNutrition;
     private EntityPlayer breathOwner;
     private Vec3 breathOwnerStart;
     private ForgeChunkManager.Ticket chunkTicket;
@@ -81,6 +83,11 @@ public final class MaidSwimSmoke {
     private final int[] protectionStartTicks = new int[2];
     private final int[] protectionSwimRequests = new int[2];
     private final boolean[] protectedDrinksFinished = new boolean[2];
+
+    @Mod.EventHandler
+    public void preInit(FMLPreInitializationEvent event) {
+        MaidBreathNutritionSmoke.registerItems();
+    }
 
     @Mod.EventHandler
     public void init(FMLInitializationEvent event) {
@@ -107,7 +114,7 @@ public final class MaidSwimSmoke {
 
         chunkTicket = ForgeChunkManager.requestTicket(this, world, ForgeChunkManager.Type.NORMAL);
         require(chunkTicket != null, "chunk loading ticket");
-        for (int x = 1; x <= 3; x++) {
+        for (int x = 1; x <= 4; x++) {
             for (int z = 1; z <= 3; z++) {
                 ForgeChunkManager.forceChunk(chunkTicket, new ChunkCoordIntPair(x, z));
             }
@@ -122,6 +129,9 @@ public final class MaidSwimSmoke {
         testSwimJumpRequiresFinishedNavigation();
         buildPool();
         setupHomeBreathRescue();
+        MaidBreathNutritionSmoke.testStart(world);
+        breathNutrition = new MaidBreathNutritionSmoke(world);
+        breathNutrition.start();
         testBreathAirStop();
         testBreathProtection();
         setupBreathItemRefill();
@@ -257,6 +267,7 @@ public final class MaidSwimSmoke {
     }
 
     private void cleanupHomeBreath() {
+        if (breathNutrition != null) breathNutrition.close();
         if (homeMaid != null) homeMaid.setDead();
         if (breathItemMaid != null) breathItemMaid.setDead();
         for (BreathProbe probe : protectedDrinkers) {
@@ -1244,6 +1255,7 @@ public final class MaidSwimSmoke {
             }
 
             scenarioTicks++;
+            breathNutrition.tick();
             checkHomeBreathEscape();
             checkBreathItemRefill();
             checkProtectedDrinkers();
@@ -1253,6 +1265,7 @@ public final class MaidSwimSmoke {
             if (maid.getAir() == 300 && !maid.isInsideOfMaterial(Material.water)) {
                 require(homeEscaped, "home-mode maid also reached local air");
                 require(breathItemFinished, "refilled drinker completed its potion");
+                require(breathNutrition.isDone(), "breath nutrition and delayed particle scenarios completed");
                 require(
                     protectedDrinksFinished[0] && protectedDrinksFinished[1],
                     "both protected drinkers completed normally");

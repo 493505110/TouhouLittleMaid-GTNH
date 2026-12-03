@@ -3961,3 +3961,59 @@ Checkstyle 均通过。发布 JAR `build/libs/touhou_little_maid-5ac0717-master+
 Checkstyle 均通过。发布 JAR `build/libs/touhou_little_maid-a3e6119-master+a3e61194bf-dirty.jar`
 已检查包含最新生产 `EntityAIMaidBreath`，不含 `MaidSwimSmoke` 或 `maidSwimRegression` 测试类。
 本专项验证精简 1.7.10 服务端的真实 AI、世界 tick 与消费生命周期，不替代完整 GTNH 整包行为验收。
+
+## 230. P3：呼吸食物的开始营养治疗与独立延迟粒子
+
+2026-12-04，JDK 25.0.5.1。上游 `MaidBreathAirTask#startEatBreatheItem` 在开始使用物品时，
+按 `nutrition + nutrition * saturationModifier * 2` 计算总营养，以 `nextInt(5) < total` 判断治疗，
+治疗量为 `max(total / 5, 1)`，不等到食物消耗。本端新增独立 `EntityMaid#startBreathingItem`，
+只在实际使用启动成功后进行该判断；呼吸 AI 继续沿用背包借用与双手归还，不经 `HEAL_MEAL` 的餐食选择器或
+饰品餐食回调。普通药水的总营养为 0，仍抽一次随机数；满血时若判定成功，仍安排治疗粒子。
+
+已核对本地 Forge 1.7.10 `ItemFood#getMaxItemUseDuration(ItemStack)`（63，普通食物 32 tick）、
+`func_150905_g(ItemStack)`（89，营养）、`func_150906_h(ItemStack)`（94，饱和系数）及
+`setPotionEffect(int, int, int, float)`（111），未引入现代版食物属性 API。
+粒子复用已有状态 65 的 7–9 个红色 `mobSpell` 表现，每次呼吸治疗成功均独立排程，消费中断不会删除，
+快速再次开始也不会覆盖先前的事件；到期时仅对存活实体发送。
+
+调度适配边界：上游 `SpawnParticleMessage` 的第三参数是延迟，客户端等待 `delayTicks * 50ms` 后触发一次；
+本端沿用既有餐食粒子机制，在服务端实体 tick 中延迟后向当时的跟踪玩家发送状态包。因此服务器停顿及
+追踪关系在延迟期间变化或区块卸载暂停实体 tick 时，触发时钟和接收者与上游客户端延迟消息不完全等价；本切片不将此适配声称为
+客户端墙钟时序的完全对齐。
+
+未修改生产代码的基线 `_work/maid-swim-smoke/seed-11-1796324126311/` 已编译通过新增专项，
+运行至真实浸水、低氧目标选中并开始消费，随后在 `breath food immediately heals nutrition / 5` 断言失败。
+普通 `ItemFood(6, 0.6F, false)` 的生命仍为 10，未达到开始时应有的约 12.64。
+
+`MaidBreathNutritionSmoke` 作为 `maidSwimRegression` 的独立 helper 编译，物品仅在专项模组的 preInit
+注册，不进入生产源码集。固定随机种子验证总营养 1 时抽样 0 / 1 的成功与失败、最少治疗 1，以及普通药水
+成功开始仍只抽一次随机；零时长和已在使用时拒绝启动，不治疗也不前进随机序列。
+11 个真实 `EntityMaid` 探针经生产呼吸 goal 与原生 selector 启动，之后在强制加载的干地区块进行世界 tick：
+普通食物第 32 tick、速度属性为 2 时第 16 tick 消耗一份并获得水下呼吸，完成时不再次营养治疗，下一次
+selector reset 恢复双手；中断保持食物与治疗，5 tick 后重启及同 tick 重启分别保留两次延迟事件。
+满血成功也有事件；概率失败、普通药水和启动失败无治疗事件。死亡探针第 31 tick 生命归零，第 32 tick
+确认尸体仍未移除且仍有真实跟踪观察者，但不发送已到期的治疗粒子。
+
+服务端包验证使用未加入世界的原生 `EntityPlayerMP` 观察者和 `NetHandlerPlayServer`，通过
+`EntityTracker#func_85172_a` 建立真实跟踪。捕获 `WorldServer#setEntityState` 产生的
+`S19PacketEntityStatus`，以公共 `writePacketData(PacketBuffer)` 序列化后检查实体 ID 与状态 65，
+不调用专用服不存在的 CLIENT-only getter。Netty `EmbeddedChannel` 为 Forge 跟踪事件提供非空 channel，
+缓冲区和观察者均在成功 / 失败清理中释放；主夹具强制加载范围扩至 x 区块 4，确保干地探针持续实际更新。
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-swim-smoke.gradle -PswimSmokeNativeJdk=true -PswimSeed=12 spotlessApply build runServer --offline --no-problems-report
+```
+
+修复后 `_work/maid-swim-smoke/seed-12-1796325082611/result.txt` 为 `PASS`，日志包含
+`MAID_SWIM_BREATH_NUTRITION_START_PASS immediate=12.64 total1Rolls=0,1 randomDraws=1 potionHeal=0 zeroDurationDraws=0`，
+及 `MAID_SWIM_BREATH_NUTRITION_WORLD_PASS ticks=42 consume=32 fastConsume=16 particle=32
+restartParticles=32,37 sameTickParticles=32,32 interruptRetained=true fullHealthParticle=true
+potionParticle=0 failedRollParticle=0 zeroDurationParticle=0 deadParticle=0 trackerPacket=true`。
+原有家园水柱脱险、289 / 290 / 300 补氧边界、防溺水保护、真实世界喝药与
+`MAID_SWIM_PASS seed=12 ticks=90 minAir=-9 ... health=20.0` 全部通过。
+完整命令成功（37 项任务，5 项执行，1 分 49 秒），Spotless、主代码及专项 Checkstyle 通过并写入配置缓存。
+此前独立生产 `build --offline --no-problems-report` 亦成功（30 项任务，10 项执行，2 分 36 秒）。
+发布 JAR `build/libs/touhou_little_maid-42f1dc2-master+42f1dc26fd-dirty.jar` 包含生产
+`EntityMaid` / `EntityAIMaidBreath`，未混入 `MaidSwimSmoke`、`MaidBreathNutritionSmoke` 或
+`maidSwimRegression` 测试类。本专项覆盖精简服务端的真实消费、调度及发包，不替代客户端粒子视觉或
+完整 GTNH 整包验收。

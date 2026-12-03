@@ -57,7 +57,7 @@ public final class EntityAIMaidBreath extends EntityAIBase {
         recheckTicks = 0;
         routeStopped = false;
         if (potionSlot >= 0) {
-            itemUse.start(potionSlot, maid::startUsingItem);
+            itemUse.start(potionSlot, maid::startBreathingItem);
         }
     }
 

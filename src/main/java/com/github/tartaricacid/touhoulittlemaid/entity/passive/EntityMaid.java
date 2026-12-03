@@ -203,6 +203,7 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
     private MaidFishingHook fishingHook;
     private int workMealHeartDelay;
     private int healMealParticleDelay;
+    private List<Integer> breathHealParticleDelays;
     private int gomokuWinCount;
     public static final String FURNACE_BACKPACK_NBT = "MaidBackpackFurnace";
     public static final String TANK_BACKPACK_NBT = "MaidBackpackTank";
@@ -1630,6 +1631,23 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
         return this.itemUseState.start(hand, minimumDuration, false);
     }
 
+    // PORT: upstream MaidBreathAirTask#startEatBreatheItem bypasses the meal selection rules.
+    public void startBreathingItem(int hand) {
+        ItemStack stack = getItemInHand(hand);
+        if (!startUsingItem(hand, 0)) {
+            return;
+        }
+        float total = stack.getItem() instanceof ItemFood food ? mealNutrition(stack, food) : 0.0F;
+        if (getRNG().nextInt(HEAL_MEAL_NUTRITION) < total) {
+            heal(Math.max(total / HEAL_MEAL_NUTRITION, 1.0F));
+            if (this.breathHealParticleDelays == null) {
+                this.breathHealParticleDelays = new ArrayList<>();
+            }
+            // Each successful start keeps its delayed particle even if consumption is interrupted.
+            this.breathHealParticleDelays.add(stack.getMaxItemUseDuration());
+        }
+    }
+
     public boolean startChargingItem(int hand, int minimumDuration) {
         return this.itemUseState.start(hand, minimumDuration, true);
     }
@@ -2483,6 +2501,22 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
         }
         if (this.healMealParticleDelay > 0 && --this.healMealParticleDelay == 0 && isEntityAlive()) {
             this.worldObj.setEntityState(this, STATUS_HEAL_MEAL_PARTICLES);
+        }
+        if (this.breathHealParticleDelays != null) {
+            for (int index = this.breathHealParticleDelays.size() - 1; index >= 0; index--) {
+                int delay = this.breathHealParticleDelays.get(index) - 1;
+                if (delay <= 0) {
+                    this.breathHealParticleDelays.remove(index);
+                    if (isEntityAlive()) {
+                        this.worldObj.setEntityState(this, STATUS_HEAL_MEAL_PARTICLES);
+                    }
+                } else {
+                    this.breathHealParticleDelays.set(index, delay);
+                }
+            }
+            if (this.breathHealParticleDelays.isEmpty()) {
+                this.breathHealParticleDelays = null;
+            }
         }
     }
 
