@@ -95,6 +95,8 @@
       1.7.10 `Vec3` 坐标由 `Entity#setPosition` 直接写入实体位置，没有额外高度换算。真实钓鱼 AI 生成的鱼钩坐标见 `TESTING.md` 第 214 节。
 - [x] P3：钓鱼 AI 找不到可用椅子或船时显示上游 `MaidFindSitTask` 的提示气泡，持续 300 tick；
       沿用女仆已有的气泡开关和 DataWatcher 同步，并补齐简中 / 英文翻译。无座位提示及有效座位不误提示见 `TESTING.md` 第 215 节。
+- [x] P3：钓鱼女仆在距离座位小于 2 格时立即骑乘，对齐上游 `MaidFindSitTask#start` 的 `closerThan(maid, 2)`；
+      Forge 1.7.10 `Entity#getDistanceSqToEntity` 按实体坐标计算平方距离；1.7 格真实座位登乘见 `TESTING.md` 第 216 节。
 - [x] P3：死亡墓碑 Y 坐标限制在 Forge 1.7.10 世界高度范围内，按上游使用世界下界 +5 和上界夹紧；
       1.7.10 世界下界为 0，使用 `World#getActualHeight()`，避免虚空下方的墓碑在下一 tick 销毁并丢失内容。
       虚空死亡、超高死亡的墓碑生成、库存 / 背包 / 胶片保全及后续存活由 `TESTING.md` 第 203 节验证。

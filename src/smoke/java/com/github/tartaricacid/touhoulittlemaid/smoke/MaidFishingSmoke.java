@@ -138,9 +138,13 @@ public final class MaidFishingSmoke {
         require(world.spawnEntityInWorld(maid), "spawn unmounted fishing maid");
 
         EntityChair chair = new EntityChair(world);
-        chair.setPosition(centerX + 1.5D, centerY, centerZ + 0.5D);
+        chair.setPosition(centerX + 2.2D, centerY, centerZ + 0.5D);
         chair.setNoGravity(true);
         require(world.spawnEntityInWorld(chair), "spawn dry fishing chair");
+        double chairDistanceSq = maid.getDistanceSqToEntity(chair);
+        require(
+            chairDistanceSq > 2.25D && chairDistanceSq < 4.0D,
+            "dry chair fixture is beyond the old 1.5-block threshold but inside upstream 2-block range");
         for (int x = centerX - 5; x <= centerX + 5; x++) {
             for (int y = centerY - 4; y <= centerY + 2; y++) {
                 for (int z = centerZ - 5; z <= centerZ + 5; z++) {
@@ -162,6 +166,7 @@ public final class MaidFishingSmoke {
         maid.setDead();
         chair.setDead();
         System.out.println("MAID_FISHING_SEAT_PHASE_PASS seat=chair water=none mounted=true");
+        System.out.println("MAID_FISHING_MOUNT_RANGE_PASS distance=1.7 squared=" + chairDistanceSq + " mounted=true");
     }
 
     private void verifyNoSeatBubble(WorldServer world) {

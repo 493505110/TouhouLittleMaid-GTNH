@@ -3565,3 +3565,26 @@ Forge 1.7.10 生成反编译源 `build/rfg/minecraft-src/java/net/minecraft/enti
 `MAID_FISHING_SEAT_PHASE_PASS seat=chair water=none mounted=true` 及扫描顺序回归标记。
 完整 `spotlessApply build runServer` 成功（37 项任务，19 项执行，耗时 2m 36s），专用服与 smoke Checkstyle 通过；
 发布 JAR 不含 `MaidFishingSmoke`。
+
+## 216. P3：钓鱼女仆 2 格内立即登座
+
+2026-12-03，JDK 25.0.5.1。上游 `MaidFindSitTask#start` 对目标椅 / 船使用 `sitEntity.closerThan(maid, 2)`，
+在严格小于 2 格时直接骑乘。本端此前只在 `getDistanceSqToEntity(seat) <= 2.25`（1.5 格）时登座，
+因此 1.5–2 格之间会多出一次导航等待。目标 Forge 1.7.10 反编译源
+`build/rfg/minecraft-src/java/net/minecraft/entity/Entity.java:1330-1335` 确认 `getDistanceSqToEntity`
+返回实体 `posX/Y/Z` 的三轴平方距离；本端现以平方距离 `< 4.0` 对齐上游严格阈值。
+
+复用精简专用服真实钓鱼 AI：将无水且可骑的椅子放在距女仆 1.7 格处，并断言夹具距离平方处于旧阈值 `2.25` 与
+上游阈值 `4.0` 之间。真实 `shouldExecute()` 选中椅子后只执行一次 `updateTask()`，女仆即完成登座；无座提示、
+扫描顺序与其他钓鱼场景继续回归。烟测只编译进独立 smoke source set。
+
+```powershell
+.\gradlew.bat -I scripts/maid-fishing-smoke.gradle -PmaidFishingSmokeNativeJdk=true spotlessApply build runServer --offline --no-problems-report
+```
+
+Forge 1.7.10 生成反编译源 `build/rfg/minecraft-src/java/net/minecraft/entity/Entity.java:1330-1335`
+确认坐标平方距离语义。精简服务端运行目录 `_work/maid-fishing-smoke/run-1796233973652/` 的结果文件为 `PASS`；
+日志含 `MAID_FISHING_MOUNT_RANGE_PASS distance=1.7 squared=2.8900000000000095 mounted=true`、
+`MAID_FISHING_NO_SEAT_BUBBLE_PASS`、`MAID_FISHING_SEAT_PHASE_PASS` 及全部水点扫描回归标记。
+完整 `spotlessApply build runServer` 成功（37 项任务，19 项执行，耗时 2m 53s），专用服与 smoke Checkstyle 通过；
+发布 JAR 不含 `MaidFishingSmoke`。

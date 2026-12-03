@@ -97,7 +97,7 @@ public class EntityAIMaidFishing extends EntityAIBase {
     @Override
     public void updateTask() {
         if (maid.ridingEntity != seat) {
-            if (maid.getDistanceSqToEntity(seat) <= 2.25D) {
+            if (maid.getDistanceSqToEntity(seat) < 4.0D) {
                 maid.getNavigator()
                     .clearPathEntity();
                 maid.mountEntity(seat);
