@@ -8,6 +8,7 @@ import java.util.Random;
 
 import net.minecraft.block.material.Material;
 import net.minecraft.entity.ai.EntityAISwimming;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Blocks;
 import net.minecraft.pathfinding.PathEntity;
 import net.minecraft.pathfinding.PathPoint;
@@ -17,7 +18,10 @@ import net.minecraft.world.ChunkCoordIntPair;
 import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.ForgeChunkManager;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.common.util.FakePlayerFactory;
 
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidBreath;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidBrain;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.navigation.MaidSwimPathFinder;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 
@@ -43,13 +47,18 @@ public final class MaidSwimSmoke {
 
     private WorldServer world;
     private EntityMaid maid;
+    private EntityMaid homeMaid;
+    private EntityPlayer breathOwner;
+    private Vec3 breathOwnerStart;
     private ForgeChunkManager.Ticket chunkTicket;
     private int serverTicks;
     private int scenarioTicks;
     private int minimumAir = 300;
+    private int homeMinimumAir = 300;
     private float startingHealth;
     private boolean started;
     private boolean done;
+    private boolean homeEscaped;
 
     @Mod.EventHandler
     public void init(FMLInitializationEvent event) {
@@ -90,6 +99,7 @@ public final class MaidSwimSmoke {
         testAirSearchBounds();
         testSwimJumpRequiresFinishedNavigation();
         buildPool();
+        setupHomeBreathRescue();
         Random random = new Random(seed);
         maid = new EntityMaid(world);
         maid.getRNG()
@@ -103,6 +113,128 @@ public final class MaidSwimSmoke {
         started = true;
         System.out
             .println("MAID_SWIM_START seed=" + seed + " x=" + maid.posX + " z=" + maid.posZ + " air=" + maid.getAir());
+    }
+
+    private void setupHomeBreathRescue() {
+        for (int x = 51; x <= 57; x++) {
+            for (int z = 27; z <= 33; z++) {
+                world.setBlock(x, 79, z, Blocks.stone);
+                boolean wall = x == 51 || x == 57 || z == 27 || z == 33;
+                for (int y = 80; y <= 85; y++) {
+                    world.setBlock(x, y, z, y > 83 ? Blocks.air : wall ? Blocks.stone : Blocks.water);
+                }
+            }
+        }
+        for (int x = 70; x <= 78; x++) {
+            for (int z = 26; z <= 34; z++) {
+                world.setBlock(x, 79, z, Blocks.stone);
+                for (int y = 80; y <= 82; y++) world.setBlock(x, y, z, Blocks.air);
+            }
+        }
+
+        breathOwner = FakePlayerFactory.getMinecraft(world);
+        breathOwnerStart = Vec3.createVectorHelper(breathOwner.posX, breathOwner.posY, breathOwner.posZ);
+        breathOwner.setPosition(74.5D, 80.0D, 30.5D);
+        require(!breathOwner.isInsideOfMaterial(Material.water), "rescue owner is dry");
+        homeMaid = new EntityMaid(world) {
+
+            @Override
+            public EntityPlayer getOwner() {
+                return breathOwner;
+            }
+        };
+        homeMaid.setMaidOwner(breathOwner);
+        homeMaid.setPosition(54.5D, 80.0D, 30.5D);
+        homeMaid.setAir(80);
+        homeMaid.setHomeMode(true);
+        require(homeMaid.isHomeMode() && !homeMaid.isWithinHome(breathOwner), "dry owner is outside active home");
+        require(world.spawnEntityInWorld(homeMaid), "spawn home breath probe");
+        require(homeMaid.isInsideOfMaterial(Material.water), "home breath probe is submerged");
+        require(
+            !new MaidSwimPathFinder(homeMaid).findAir()
+                .isEmpty(),
+            "home breath has a real local air route");
+
+        EntityAIMaidBreath breath = new EntityAIMaidBreath(homeMaid);
+        homeMaid.getRNG()
+            .setSeed(13L);
+        require(breath.shouldExecute(), "home mode permits low-air escape");
+        breath.startExecuting();
+        breath.updateTask();
+        require(homeMaid.getDistanceSq(54.5D, 80.0D, 30.5D) < 1.0E-8D, "home breath does not teleport to owner");
+        require(
+            homeMaid.getBrain()
+                .getMemory(MaidBrain.GOING_TO_BREATH)
+                .orElse(false) && homeMaid.motionY > 0.0D,
+            "home breath keeps its local route and upward movement");
+        homeMaid.moveEntity(homeMaid.motionX, homeMaid.motionY, homeMaid.motionZ);
+        require(homeMaid.posY > 80.0D, "home breath makes an actual local movement step");
+
+        // Toggle the live goal without resetting its route or waiting for another AI start.
+        homeMaid.setHomeMode(false);
+        homeMaid.getRNG()
+            .setSeed(13L);
+        for (int i = 0; i < 16 && homeMaid.isInsideOfMaterial(Material.water); i++) breath.updateTask();
+        requireDryOwnerRescue("live home toggle");
+        breath.resetTask();
+
+        homeMaid.setPosition(54.5D, 80.0D, 30.5D);
+        homeMaid.setAir(80);
+        homeMaid.getRNG()
+            .setSeed(13L);
+        require(breath.shouldExecute(), "follow mode permits low-air rescue");
+        breath.startExecuting();
+        breath.updateTask();
+        requireDryOwnerRescue("initial follow mode");
+        breath.resetTask();
+
+        // The registered production goal now has to finish home-mode escape through real world ticks.
+        homeMaid.setPosition(54.5D, 80.0D, 30.5D);
+        homeMaid.motionX = homeMaid.motionY = homeMaid.motionZ = 0.0D;
+        homeMaid.setAir(80);
+        homeMaid.setHomeMode(true);
+        require(homeMaid.isHomeMode(), "restore home mode for world-tick escape");
+        System.out.println("MAID_SWIM_HOME_BREATH_GATE_PASS homeRoute=true toggleRescue=true followRescue=true");
+    }
+
+    private void requireDryOwnerRescue(String label) {
+        require(
+            !homeMaid.isInsideOfMaterial(Material.water) && homeMaid.getDistanceSqToEntity(breathOwner) < 32.0D,
+            "breath teleports near dry owner: " + label);
+        require(
+            !homeMaid.getBrain()
+                .getMemory(MaidBrain.GOING_TO_BREATH)
+                .orElse(false),
+            "breath rescue clears local escape memory: " + label);
+    }
+
+    private void checkHomeBreathEscape() {
+        if (homeEscaped) return;
+        require(homeMaid.isEntityAlive() && homeMaid.isHomeMode(), "home escape stays alive in home mode");
+        require(homeMaid.getHealth() == homeMaid.getMaxHealth(), "home escape avoids drowning damage");
+        require(homeMaid.getDistanceSqToEntity(breathOwner) > 64.0D, "home escape stays away from dry owner");
+        homeMinimumAir = Math.min(homeMinimumAir, homeMaid.getAir());
+        if (homeMaid.getAir() == 300 && !homeMaid.isInsideOfMaterial(Material.water)) {
+            require(
+                homeMaid.posY > 81.0D && Math.abs(homeMaid.posX - 54.5D) < 1.0D
+                    && Math.abs(homeMaid.posZ - 30.5D) < 1.0D,
+                "home escape reaches air through its local water column");
+            homeEscaped = true;
+            System.out.println(
+                "MAID_SWIM_HOME_BREATH_WORLD_PASS ticks=" + scenarioTicks
+                    + " minAir="
+                    + homeMinimumAir
+                    + " health="
+                    + homeMaid.getHealth());
+            homeMaid.setDead();
+        }
+    }
+
+    private void cleanupHomeBreath() {
+        if (homeMaid != null) homeMaid.setDead();
+        if (breathOwner != null && breathOwnerStart != null) {
+            breathOwner.setPosition(breathOwnerStart.xCoord, breathOwnerStart.yCoord, breathOwnerStart.zCoord);
+        }
     }
 
     private void testAirSearchBounds() {
@@ -722,10 +854,12 @@ public final class MaidSwimSmoke {
             }
 
             scenarioTicks++;
+            checkHomeBreathEscape();
             require(maid.isEntityAlive(), "maid died during water escape");
             require(maid.getHealth() >= startingHealth, "maid lost health during water escape");
             minimumAir = Math.min(minimumAir, maid.getAir());
             if (maid.getAir() == 300 && !maid.isInsideOfMaterial(Material.water)) {
+                require(homeEscaped, "home-mode maid also reached local air");
                 require(minimumAir > -20, "maid must reach air before drowning damage minAir=" + minimumAir);
                 require(maid.posX >= 39.0D, "maid must reach the offset east exit x=" + maid.posX);
                 require(Math.abs(maid.posZ - 35.0D) < 1.5D, "maid must use the east exit z=" + maid.posZ);
@@ -743,6 +877,7 @@ public final class MaidSwimSmoke {
                         + " health="
                         + maid.getHealth());
                 Files.write(Paths.get("result.txt"), "PASS".getBytes(StandardCharsets.UTF_8));
+                cleanupHomeBreath();
                 ForgeChunkManager.releaseTicket(chunkTicket);
                 done = true;
                 MinecraftServer.getServer()
@@ -763,6 +898,7 @@ public final class MaidSwimSmoke {
         } catch (Throwable failure) {
             System.out.println("MAID_SWIM_FAIL tick=" + scenarioTicks);
             failure.printStackTrace();
+            cleanupHomeBreath();
             if (chunkTicket != null) {
                 ForgeChunkManager.releaseTicket(chunkTicket);
             }

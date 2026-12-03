@@ -125,7 +125,9 @@ public final class EntityAIMaidBreath extends EntityAIBase {
 
     private boolean tryRescueToOwner() {
         var owner = maid.getOwner();
-        return owner != null && owner.isEntityAlive()
+        // PORT: upstream MaidFollowOwnerTask#maidStateConditions also gates emergency teleport.
+        return !maid.isHomeMode() && owner != null
+            && owner.isEntityAlive()
             && owner.worldObj == maid.worldObj
             && !owner.isInsideOfMaterial(Material.water)
             && maid.teleportToOwner(owner);

@@ -3837,3 +3837,38 @@ Spotless、主代码与专项 Checkstyle 均通过。发布 JAR
 `build/libs/touhou_little_maid-d3e2946-master+d3e294602b-dirty.jar` 已检查含生产
 `EntityAIMaidFollowOwner`，不含 `MaidBrainSmoke` 或 `maidBrainRegression` 测试类。
 本专项验证 1.7.10 真实服务端目标调度与路径生命周期，不替代完整 GTNH 整包的跟随体验验收。
+
+## 227. P3：低氧救援遵守家园模式
+
+2026-12-04，JDK 25.0.5.1。上游 `MaidFollowOwnerTask` 的低氧救援分支调用 `maidStateConditions`，
+要求非家园模式，且女仆可以移动。本端已将坐下、骑乘、睡觉和拴绳限制映射到呼吸 AI 的 `canSurface()`，
+但将救援迁入 `EntityAIMaidBreath#tryRescueToOwner` 时遗漏家园条件，导致家园女仆在有空气路线时仍传送到干燥主人附近。
+本轮仅在救援入口增加 `!maid.isHomeMode()`；不改变本地脱险、呼吸物品和通用 `teleportToOwner` 的调用契约。
+
+核对 Forge 1.7.10 反编译源：`Entity#isInsideOfMaterial(Material)` 按眼部位置判断流体
+（`build/rfg/minecraft-src/java/net/minecraft/entity/Entity.java:1136`），`getAir/setAir` 为原生空气接口
+（同文件 `2144-2151`）；`moveEntity(double,double,double)` 为原生碰撞移动方法（同文件 `585`）。
+`isHomeMode()` 为本端已有状态方法，不引入 1.20 API 或额外依赖。
+
+`MaidSwimSmoke` 新增独立水柱和家园范围外的干地主人平台，使用真实女仆及 FakePlayer 主人、生产呼吸 goal：
+先确认低氧、浸水与可达空气路线；家园模式更新后不传送，保留 `GOING_TO_BREATH` 并产生上浮速度，
+原生 `moveEntity` 实际上移。随后不重置该 goal，关闭家园模式，等到重寻路检查时仍能原生传送救援并清理空气记忆；
+重新启动的初始跟随场景也能救援。两次传送前均设定实体随机种子 13，避免采样偶然失败。
+最后重置探针为低氧家园模式，由已注册生产 goal 通过真实世界 tick 到达水柱空气处，必须存活、不受溺水伤害，
+且始终远离主人。原有无主女仆迷宫脱险及水下路径、搜索边界、海平面回退和熔岩导航门槛检查继续运行。
+
+未修改生产代码的基线 `_work/maid-swim-smoke/seed-4-1796320755489/` 已通过路线前置检查，
+在 `home breath does not teleport to owner` 断言失败。
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-swim-smoke.gradle -PswimSmokeNativeJdk=true -PswimSeed=5 spotlessApply build runServer --offline --no-problems-report
+```
+
+修复后运行目录 `_work/maid-swim-smoke/seed-5-1796321170944/` 的 `result.txt` 为 `PASS`；日志含
+`MAID_SWIM_HOME_BREATH_GATE_PASS homeRoute=true toggleRescue=true followRescue=true`、
+`MAID_SWIM_HOME_BREATH_WORLD_PASS ticks=14 minAir=67 health=20.0`，以及既有水下路径、搜索边界、
+海平面回退、熔岩导航门槛和 `MAID_SWIM_PASS seed=5 ticks=90 minAir=-9 ... health=20.0`。
+完整命令成功（37 项任务，13 项执行，3 分 57 秒），保留并写入配置缓存；Spotless、主代码和专项
+Checkstyle 均通过。发布 JAR `build/libs/touhou_little_maid-5ac0717-master+5ac0717378-dirty.jar`
+已确认包含生产 `EntityAIMaidBreath`，不含 `MaidSwimSmoke` 或 `maidSwimRegression` 测试类。
+本专项验证精简 1.7.10 服务端的生产 AI 与真实世界移动，不替代完整 GTNH 整包的行为验收。
