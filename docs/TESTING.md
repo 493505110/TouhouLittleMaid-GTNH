@@ -3566,6 +3566,25 @@ Forge 1.7.10 生成反编译源 `build/rfg/minecraft-src/java/net/minecraft/enti
 完整 `spotlessApply build runServer` 成功（37 项任务，19 项执行，耗时 2m 36s），专用服与 smoke Checkstyle 通过；
 发布 JAR 不含 `MaidFishingSmoke`。
 
+## 219. P3：钓鱼寻座忽略坐垫归属
+
+2026-12-03，JDK 25.0.5.1。上游 `MaidFindSitTask#filterEntity` 只检查座椅存活、限制区、空乘客及椅子 / 船类型，
+不限制坐垫 owner；坐垫归属仍用于玩家配置和破坏权限。本端此前额外要求 owner 为空或匹配女仆主人，使钓鱼女仆忽略其他玩家可骑坐垫。
+Forge 1.7.10 `EntityChair#getOwner/setOwner(String)` 已由现有坐垫实现提供；现移除钓鱼候选中的 owner gate，保留 `isTameableCanRide()`。
+
+精简专用服烟测给女仆装备钓鱼竿，并在其主人为空时放置一张 owner 为 `different-player` 的可骑椅；真实钓鱼 AI 选择该椅并登乘。
+座位范围、视线、无座提示、登座距离和水点扫描回归同时执行。
+
+```powershell
+.\gradlew.bat -I scripts/maid-fishing-smoke.gradle -PmaidFishingSmokeNativeJdk=true spotlessApply build runServer --offline --no-problems-report
+```
+
+验证结果：`_work/maid-fishing-smoke/run-1796282702477/result.txt` 为 `PASS`；专用服日志通过
+`MAID_FISHING_SEAT_OWNERSHIP_PASS chairOwner=different-player selected=true mounted=true`，并通过座位搜索范围、
+视线、无座提示、无水登座、1.7 格登座和水点扫描回归。`spotlessApply build runServer` 完整成功（37 项任务，19 项执行，
+耗时 6m 6s），主代码和 smoke Checkstyle 通过；发行 JAR `touhou_little_maid-4137c8b-master+4137c8b8db-dirty.jar`
+不含 `MaidFishingSmoke`。
+
 ## 218. P3：钓鱼座位搜索使用任务范围
 
 2026-12-03，JDK 25.0.5.1。上游 `MaidNearestLivingEntitySensor` 通过 `EntityMaid#searchDimension()` 取候选，

@@ -66,10 +66,11 @@ public final class MaidFishingSmoke {
             verifyHomeRestrictionAnchor(world);
             verifyNoSeatBubble(world);
             verifySeatSearchDimension(world);
+            verifySeatOwnedByAnotherPlayer(world);
             verifySeatWithoutNearbyWater(world);
             complete("PASS");
             System.out.println(
-                "MAID_FISHING_SCAN_ORDER_PASS horizontal=51,79,53 nearest=53,79,50 vertical=83,79,50 above=80,80,50 home=126,79,50 nearer=135,79,50 seatWithoutWater=true seatSearchRadius=20");
+                "MAID_FISHING_SCAN_ORDER_PASS horizontal=51,79,53 nearest=53,79,50 vertical=83,79,50 above=80,80,50 home=126,79,50 nearer=135,79,50 seatWithoutWater=true seatSearchRadius=20 ownedChair=true");
         } catch (Throwable failure) {
             failure.printStackTrace();
             complete("FAIL");
@@ -285,6 +286,34 @@ public final class MaidFishingSmoke {
         require(world.spawnEntityInWorld(maid), "spawn fishing maid with configured work restriction");
         require(maid.hasHome() && maid.func_110174_bM() == homeRadius, "work restriction uses requested radius");
         return maid;
+    }
+
+    private void verifySeatOwnedByAnotherPlayer(WorldServer world) {
+        int centerX = 120;
+        int centerY = 80;
+        int centerZ = 50;
+        clearTestArea(world, centerX, centerY, centerZ);
+
+        EntityMaid maid = searchMaid(world, centerX, centerY, centerZ, 20);
+        EntityChair chair = new EntityChair(world);
+        chair.setPosition(centerX + 2.2D, centerY, centerZ + 0.5D);
+        chair.setNoGravity(true);
+        chair.setOwner("different-player");
+        require(world.spawnEntityInWorld(chair), "spawn rideable chair owned by another player");
+        require(
+            !chair.getOwner()
+                .equals(maid.func_152113_b()),
+            "chair owner differs from the fishing maid owner");
+
+        EntityAIMaidFishing fishing = new EntityAIMaidFishing(maid);
+        require(fishing.shouldExecute(), "fishing task accepts a rideable chair despite its owner");
+        fishing.updateTask();
+        require(maid.ridingEntity == chair, "fishing maid boards the other player's chair");
+        fishing.resetTask();
+        maid.mountEntity(null);
+        maid.setDead();
+        chair.setDead();
+        System.out.println("MAID_FISHING_SEAT_OWNERSHIP_PASS chairOwner=different-player selected=true mounted=true");
     }
 
     private static void clearTestArea(WorldServer world, int centerX, int centerY, int centerZ) {

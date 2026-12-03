@@ -37,10 +37,7 @@ public class EntityAIMaidFishing extends EntityAIBase {
             return false;
         }
         if (candidate instanceof EntityChair chair) {
-            return chair.isTameableCanRide() && (chair.getOwner()
-                .isEmpty()
-                || chair.getOwner()
-                    .equals(maid.func_152113_b()));
+            return chair.isTameableCanRide();
         }
         return candidate instanceof EntityBoat;
     }
