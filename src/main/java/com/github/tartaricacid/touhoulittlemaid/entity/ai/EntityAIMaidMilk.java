@@ -89,7 +89,7 @@ public class EntityAIMaidMilk extends EntityAIBase {
         EntityCow best = null;
         double bestDistanceSq = Double.MAX_VALUE;
         for (EntityLivingBase entity : nearby) {
-            if (!(entity instanceof EntityCow cow) || cow.isDead
+            if (!(entity instanceof EntityCow cow) || !cow.isEntityAlive()
                 || cow.isChild()
                 || !this.maid.isWithinHome(cow)
                 || !this.maid.getEntitySenses()

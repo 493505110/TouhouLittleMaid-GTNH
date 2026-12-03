@@ -4331,3 +4331,104 @@ HOME 脚本在每次执行前删除旧 `result.txt`，避免配置缓存重用�
 均从候选比较调用新 helper，内含三轴 floor、真实 `getPathToXYZ`、末点查询及精确三轴比较。
 本轮覆盖默认 Hodgepodge 的精简 Java 25 专用服，`milkReachSmokeNativeJdk=true` 只选择本地夹具
 source/target 8 编译，不构成独立 Java 8 API 或 Java 17 运行证明，也不替代完整 GTNH 整包验收。
+
+## 235. P3：挤奶目标的死亡过渡
+
+2026-12-04，JDK 25.0.5.1。接续第 234 节，核对上游
+`entity/ai/brain/task/MaidMilkTask#start` 的 `Entity::isAlive` 过滤。
+本地 Forge 1.7.10 `EntityLivingBase#isEntityAlive`（本地源码 1110–1112 行）要求
+`!isDead && getHealth() > 0`；`attackEntityFrom` 在生命归零时调用 `onDeath`，
+后者设置的是 `EntityLivingBase.dead`，并未立即设置 `Entity.isDead`。
+`onEntityUpdate` 的死亡分支调用 `onDeathUpdate`，到 `deathTime == 20` 才 `setDead()`
+（305–307、356–377、980–1003 行）。这些均为实际 1.7.10 API，无需新增兼容层。
+
+本端 Brain 每 20 tick 重建 `NEARBY_LIVING` 时虽已排除非存活实体，但快照中的实体引用仍会
+在两次感知之间死亡。仅在选点时检查 `cow.isDead` 会接受这段死亡过渡中的牛；已有
+`continueExecuting()` 的存活检查也不能补救首次执行：原生 `EntityAITasks#onUpdateTasks`
+在一次扫描的 `shouldExecute()` 成功后，直接调用 `startExecuting()` 和 `updateTask()`，
+不先调用该新目标的 `continueExecuting()`（84–88、114、125 行）。
+
+新增 `scripts/maid-milk-liveness-smoke.gradle` 与独立 `MaidMilkLivenessSmoke`。
+`baseline/fixed` 仅改变标签，每次执行均新建时间戳目录。保留第 234 节的默认 Hodgepodge
+配置、两张各 24 区块强加载票及完整 `range+16` 搜索框检查。主场景的近牛距女仆 1.6 格，
+远牛位于 `(38.1,80,32.1)`；两者均先通过真实成年 / 家园 / 可见 / 完整路径检查。
+女仆先坐下，经过至少 25 个真实世界 tick 并等到 Brain 原生感知相位为零后，以
+`attackEntityFrom(DamageSource.generic,1000)` 致死近牛，确认生命为零、`!isDead`、
+`deathTime=0`，然后给一个空桶并解除坐下。未写入 Brain 记忆、死亡字段或替换导航，
+未手动调用主目标的启动 / 更新方法；只移除无关随机走动与牛自身 AI，保留核心安全行为。
+
+首次实际导航或立即产奶时，要求 Brain 快照仍与致死时是同一对象，且尸体仍处于
+`0 < deathTime < 20 && !isDead` 的原生窗口，避免等待下一次感知后碰巧成功。
+新选点必须在死亡窗口内指向远活牛的原生 entity 路径终点；最终成功还要求真正行走、
+进入远牛严格两格内，且仅将一个空桶换成一个奶桶。准备阶段最多 64 tick，行动最多 240 tick。
+另一只坐下女仆的真实快照仅含本地牛，同样经伤害致死后独立调用 `shouldExecute()`，
+记录是否拒绝并立即 reset，不推进目标；这是单独的入口契约检查，不混称世界调度验收。
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-milk-liveness-smoke.gradle -PmilkLivenessSmokeNativeJdk=true -PmilkLivenessCase=baseline -PmilkLivenessSeed=0 spotlessApply build runServer --offline --no-problems-report
+```
+
+生产代码未改时，`_work/maid-milk-liveness-smoke/baseline-seed-0-1796333956094/result.txt`
+为 `FAIL`。近远距离平方分别为 2.56 / 57.92，完整目标格路径分别到 `(32,80,32)` /
+`(38,80,32)`，所有感知及几何前提均通过。真实伤害后为 `health=0, isDead=false,
+alive=false, deathTime=0, sameSnapshot=true`；第 3 世界 tick 已出现奶桶，近牛仍
+`deathTime=3 && !isDead`，快照相同、远牛距离平方仍为 57.92，在“死亡牛不能在活牛范围外
+产奶”断言失败。独立 only-dying 入口探针同时记录 `started=true`。日志
+`_work/milk-liveness-baseline.log` 为 `BUILD FAILED in 3m 55s`（37 项任务，19 项执行），
+主代码 / 新专项编译、Checkstyle 和完整 `build` 均已完成，失败来自真实任务行为。
+
+生产修正仅将 `EntityAIMaidMilk#findCow` 的 `cow.isDead` 替换为
+`!cow.isEntityAlive()`，在感知快照与实际选点之间重新核对生命状态。
+最近比较、可达性、家园 / 成年 / 可见过滤、原导航与严格两格距离、桶交换和继续执行检查均保持。
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-milk-liveness-smoke.gradle -PmilkLivenessSmokeNativeJdk=true -PmilkLivenessCase=fixed -PmilkLivenessSeed=0 spotlessApply build runServer --offline --no-problems-report
+```
+
+修复后 `_work/maid-milk-liveness-smoke/fixed-seed-0-1796334210012/result.txt` 为 `PASS`。
+相同感知及几何前提通过，`FIRST_WORLD_PATH tick=3 endpoint=37,80,31 deathTime=3
+sameSnapshot=true`，证明未等待感知刷新或尸体移除便选中了远活牛。
+第 22 世界 tick 才得到奶桶，远牛距离平方约 2.50186；近牛此时已由原生死亡计时自然移除
+（`deathTime=20, isDead=true, sameSnapshot=false`），并非在到达前从尸体产奶。
+`WORLD_PASS ticks=22 worldTickDelta=22 entityTickDelta=22 milk=1 bucket=0`，
+女仆实际位置约 `(36.54,80,31.86)`；独立入口记录为 `ONLY_DYING_PASS started=false`。
+日志 `_work/milk-liveness-fixed.log` 含
+`PASS registeredTask=true actualWorldTicks=true nativeNavigation=true realDeath=true scenarios=2`，
+完整命令成功（37 项任务，14 项执行，3 分 6 秒），主代码及新专项 Checkstyle 通过，配置缓存正常保存。
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-milk-reachability-smoke.gradle -PmilkReachSmokeNativeJdk=true -PmilkReachCase=fixed -PmilkReachSeed=1 spotlessApply build runServer --offline --no-problems-report
+```
+
+可达性回归 `_work/maid-milk-reachability-smoke/fixed-seed-1-1796334316854/result.txt`
+为 `PASS`，近处高台牛仍不会阻塞远处活牛，实际世界 / 实体 tick 各 21，严格范围内仅交换一桶；
+`ONLY_UNREACHABLE_PASS` 的独立入口契约继续拒绝。日志 `_work/milk-liveness-reachability.log`
+为 `BUILD SUCCESSFUL in 1m 36s`（37 项任务，3 项执行），未复用第 234 节的旧结果。
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-brain-smoke.gradle -PbrainSmokeNativeJdk=true -PbrainSeed=18 spotlessApply build runServer --offline --no-problems-report
+```
+
+完整 Brain 回归 `_work/maid-brain-smoke/seed-18-1796334446082/result.txt` 为 `PASS`。
+日志 `_work/milk-liveness-brain.log` 含 `MAID_BRAIN_MILK_REACH_PASS far=2.2 exact=2.0 near=1.9`、
+剪毛及跟随边界、伤害与所有任务退出标记、`MAID_DEATH_INVENTORY_PASS cases=4`、
+`MAID_TOMBSTONE_HEIGHT_PASS cases=2 lower=5 upper=256` 和
+`MAID_BRAIN_SERIAL_PASS seed=18 coreTicks=1280 workResets=21`，原串行套件整套完成。
+完整命令成功（37 项任务，3 项执行，2 分 54 秒），主代码及 Brain Checkstyle 通过；
+使用新的 seed=18 运行目录，未复用第 234 节的 seed=17 结果。
+
+另行执行不带专项脚本的
+`.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g spotlessApply build --offline --no-problems-report`
+成功（34 项任务均 up-to-date，19 秒），日志 `_work/milk-liveness-final-build.log`。
+所有命令保留配置缓存，未增加禁用参数。
+
+发布 JAR `build/libs/touhou_little_maid-10d8ebe-master+10d8ebe196-dirty.jar` 已检查无 smoke 类。
+`javap -p -c` 和 `javap --multi-release 21 -p -c` 证实基础与 Java 21 的
+`EntityAIMaidMilk#findCow` 都调用 `func_70089_S()`，不再读 `field_70128_L`。
+本地 `mcp-srg.srg:11669` 已核实前者映射到 `EntityLivingBase#isEntityAlive`；
+完整反汇编保留在 `_work/milk-liveness-jar-base.txt` / `milk-liveness-jar-21.txt`。
+JAR 在本切片提交前构建，文件名中的 `10d8ebe` 是前一提交版本，不代表新增提交已包含同名构建。
+
+本轮专项为一个真实世界任务场景及一个独立入口契约，验证默认 Hodgepodge 的精简 Java 25
+专用服。`milkLivenessSmokeNativeJdk=true` 仅是本地 source/target 8 编译选择，不是独立
+Java 8 API 或 Java 17 运行证明；不替代客户端、完整 GTNH 整包或 1.20 上游运行时对照验收。
