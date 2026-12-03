@@ -1,15 +1,22 @@
 package com.github.tartaricacid.touhoulittlemaid.entity.ai;
 
+import java.io.IOException;
+import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
 
+import net.minecraft.entity.ai.EntityAITasks;
 import net.minecraft.entity.item.EntityItem;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.inventory.IInventory;
@@ -18,13 +25,21 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemFood;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.network.NetHandlerPlayServer;
+import net.minecraft.network.NetworkManager;
+import net.minecraft.network.Packet;
+import net.minecraft.network.PacketBuffer;
+import net.minecraft.network.play.server.S19PacketEntityStatus;
 import net.minecraft.potion.Potion;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.management.ItemInWorldManager;
 import net.minecraft.util.DamageSource;
 import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.entity.EntityJoinWorldEvent;
 
+import com.github.tartaricacid.touhoulittlemaid.api.bauble.BaubleManager;
+import com.github.tartaricacid.touhoulittlemaid.api.bauble.IMaidBauble;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidAfterEatEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidTombstoneEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.task.meal.IMaidMeal;
@@ -38,8 +53,11 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidSchedule;
 import com.github.tartaricacid.touhoulittlemaid.entity.task.meal.MaidMealManager;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemFilm;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
+import com.github.tartaricacid.touhoulittlemaid.network.MaidHealParticleMessage;
+import com.github.tartaricacid.touhoulittlemaid.proxy.CommonProxy;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityPicnicMat;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntitySnackCabinet;
+import com.mojang.authlib.GameProfile;
 
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.Mod;
@@ -47,7 +65,18 @@ import cpw.mods.fml.common.event.FMLInitializationEvent;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
+import cpw.mods.fml.common.network.FMLOutboundHandler;
+import cpw.mods.fml.common.network.simpleimpl.SimpleNetworkWrapper;
 import cpw.mods.fml.common.registry.GameRegistry;
+import cpw.mods.fml.relauncher.Side;
+import io.netty.buffer.ByteBuf;
+import io.netty.buffer.Unpooled;
+import io.netty.channel.Channel;
+import io.netty.channel.ChannelHandlerContext;
+import io.netty.channel.ChannelInboundHandlerAdapter;
+import io.netty.channel.ChannelOutboundHandlerAdapter;
+import io.netty.channel.ChannelPromise;
+import io.netty.channel.embedded.EmbeddedChannel;
 
 /** MIT. Real entity item-use and home AI regression; compiled only by maid-home-meal-smoke.gradle. */
 @Mod(
@@ -57,6 +86,18 @@ import cpw.mods.fml.common.registry.GameRegistry;
     dependencies = "required-after:touhou_little_maid")
 public final class MaidHomeMealSmoke {
 
+    private static final ItemFood HEAL_FOOD = new ItemFood(6, 0.6F, false)
+        .setPotionEffect(Potion.waterBreathing.id, 60, 0, 1.0F);
+    private static final ItemFood HEAL_SMALL_FOOD = new ItemFood(1, 0.0F, false);
+    private static final ItemFood HEAL_ZERO_DURATION_FOOD = new ItemFood(6, 0.6F, false) {
+
+        @Override
+        public int getMaxItemUseDuration(ItemStack stack) {
+            return 0;
+        }
+    };
+    private static final Item HEAL_CALLBACK_MEAL = new Item();
+    private static final Item HEAL_CALLBACK_BAUBLE = new Item();
     private static final ItemFood LONG_MEAL = new ItemFood(6, 0.6F, false) {
 
         @Override
@@ -79,11 +120,17 @@ public final class MaidHomeMealSmoke {
     private int deathGraveEvents;
     private int deathGraveJoins;
     private final List<EntityItem> deathDrops = new ArrayList<EntityItem>();
+    private HealMealFixture activeHealFixture;
     private boolean done;
 
     @Mod.EventHandler
     public void preInit(FMLPreInitializationEvent event) {
         GameRegistry.registerItem(LONG_MEAL, "long_home_meal");
+        GameRegistry.registerItem(HEAL_FOOD, "heal_meal_food");
+        GameRegistry.registerItem(HEAL_SMALL_FOOD, "heal_small_meal_food");
+        GameRegistry.registerItem(HEAL_ZERO_DURATION_FOOD, "heal_zero_duration_meal_food");
+        GameRegistry.registerItem(HEAL_CALLBACK_MEAL, "heal_meal_callback_item");
+        GameRegistry.registerItem(HEAL_CALLBACK_BAUBLE, "heal_meal_callback_bauble");
     }
 
     @Mod.EventHandler
@@ -115,6 +162,41 @@ public final class MaidHomeMealSmoke {
                 maid.getMaidInventory()
                     .decrStackSize(hand, 1);
                 return true;
+            }
+        });
+        MaidMealManager.register(MaidMealType.HEAL_MEAL, new IMaidMeal() {
+
+            @Override
+            public boolean canMaidEat(EntityMaid maid, ItemStack stack, int hand) {
+                return stack.getItem() == HEAL_CALLBACK_MEAL;
+            }
+
+            @Override
+            public void onMaidEat(EntityMaid maid, ItemStack stack, int hand) {
+                HealCase probe = activeHealFixture == null ? null : activeHealFixture.find(maid.getEntityId());
+                if (probe != null) probe.ruleStarts++;
+                maid.startUsingItem(hand, 8);
+            }
+
+            @Override
+            public boolean onMaidFinishEating(EntityMaid maid, ItemStack stack, int hand) {
+                HealCase probe = activeHealFixture == null ? null : activeHealFixture.find(maid.getEntityId());
+                if (probe != null) probe.ruleFinishes++;
+                maid.getMaidInventory()
+                    .decrStackSize(hand, 1);
+                return true;
+            }
+        });
+        BaubleManager.bind(HEAL_CALLBACK_BAUBLE, new IMaidBauble() {
+
+            @Override
+            public void onMaidEat(EntityMaid maid, ItemStack bauble, ItemStack meal, MaidMealType type) {
+                if (type != MaidMealType.HEAL_MEAL || activeHealFixture == null) return;
+                HealCase probe = activeHealFixture.find(maid.getEntityId());
+                if (probe == null) return;
+                probe.baubleCalls++;
+                if (probe.rejectByBauble) maid.getMaidInventory()
+                    .setInventorySlotContents(MaidInventory.MAIN_HAND, new ItemStack(Items.stick));
             }
         });
     }
@@ -196,6 +278,7 @@ public final class MaidHomeMealSmoke {
             emptyPicnicGoalAndRetry();
             longPicnicGoal();
             picnicGoalAndInterruption();
+            ordinaryHealMealMessages();
             System.out.println("MAID_HOME_MEAL_PASS checks=" + checks + " eatEvents=" + eatEvents);
             Files.write(Paths.get("result.txt"), "PASS".getBytes(StandardCharsets.UTF_8));
         } catch (Throwable failure) {
@@ -215,6 +298,354 @@ public final class MaidHomeMealSmoke {
         maid.getRNG()
             .setSeed(Long.getLong("tlm.homeMeal.seed", 0L));
         return maid;
+    }
+
+    private void ordinaryHealMealMessages() {
+        HealMealFixture fixture = new HealMealFixture();
+        activeHealFixture = fixture;
+        try {
+            fixture.run();
+        } finally {
+            activeHealFixture = null;
+            fixture.close();
+        }
+    }
+
+    /** Manual native entity ticks exercise the server contract, not the client's wall clock. */
+    private final class HealMealFixture implements AutoCloseable {
+
+        private static final String CAPTURE_HANDLER = "maid-home-heal-meal-capture";
+        private final List<HealCase> cases = new ArrayList<HealCase>();
+        private HealCaptureNetworkManager network;
+        private EmbeddedChannel messageChannel;
+        private EntityPlayerMP observer;
+        private boolean observerWatching;
+        private Throwable captureFailure;
+        private int elapsed;
+        private int initialEatEvents;
+        private HealCase restarted;
+
+        private void run() {
+            setupObserver();
+            initialEatEvents = eatEvents;
+            HealCase consume = create("consume", HEAL_FOOD, 10.0F, 1, 32, 1, 0);
+            HealCase fast = create("fast", HEAL_FOOD, 10.0F, 2, 16, 1, 0);
+            HealCase interrupted = create("interrupt", HEAL_FOOD, 10.0F, 1, -1, 1, 0);
+            restarted = create("restart", HEAL_FOOD, 10.0F, 1, 37, 2, 0, 5);
+            HealCase sameTick = create("same-tick-restart", HEAL_FOOD, 10.0F, 1, 32, 2, 0, 0);
+            HealCase full = create("full-health", HEAL_FOOD, 20.0F, 1, 32, 1, 0);
+            HealCase failedRoll = create("failed-roll", HEAL_SMALL_FOOD, 10.0F, 1, 32, 1);
+            HealCase nonFood = create("non-food", Items.stick, 10.0F, 1, -1, 0);
+            HealCase zeroDuration = create("zero-duration", HEAL_ZERO_DURATION_FOOD, 10.0F, 1, -1, 0);
+            HealCase active = create("active-use-rejection", HEAL_FOOD, 10.0F, 1, 32, 1, 0);
+            HealCase baubleRejected = create("bauble-changed-hand", HEAL_FOOD, 10.0F, 1, -1, 1);
+            baubleRejected.rejectByBauble = true;
+            HealCase custom = create("custom-heal-rule", HEAL_CALLBACK_MEAL, 10.0F, 1, 8, 1);
+            start(consume, 0L, 12.64F);
+            start(fast, 0L, 12.64F);
+            start(interrupted, 0L, 12.64F);
+            start(restarted, 0L, 12.64F);
+            start(sameTick, 0L, 12.64F);
+            sameTick.maid.stopUsingItem();
+            start(sameTick, 0L, 15.28F);
+            start(full, 0L, 20.0F);
+            start(failedRoll, 6L, 10.0F);
+            Random failedRandom = new Random(6L);
+            require(failedRandom.nextInt(5) == 1, "ordinary heal nutrition boundary uses a failing roll");
+            require(
+                failedRoll.maid.getRNG()
+                    .nextLong() == failedRandom.nextLong(),
+                "ordinary failed heal start draws exactly once");
+            start(nonFood, 0L, 10.0F);
+            start(zeroDuration, 0L, 10.0F);
+            require(
+                nonFood.maid.getRNG()
+                    .nextLong() == new Random(0L).nextLong()
+                    && zeroDuration.maid.getRNG()
+                        .nextLong() == new Random(0L).nextLong(),
+                "ordinary non-food and invalid-duration rejections never draw nutrition RNG");
+            start(active, 0L, 12.64F);
+            active.maid.getRNG()
+                .setSeed(417L);
+            active.maid.startMeal(MaidInventory.MAIN_HAND, MaidMealType.HEAL_MEAL);
+            require(
+                active.maid.getRNG()
+                    .nextLong() == new Random(417L).nextLong(),
+                "active ordinary meal rejection neither draws nor starts another heal");
+            start(baubleRejected, 0L, 10.0F);
+            require(
+                baubleRejected.originalMeal.stackSize == 2 && baubleRejected.maid.getHeldItem()
+                    .getItem() == Items.stick,
+                "bauble changed-hand rejection preserves the original unconsumed stack");
+            start(custom, 0L, 10.0F);
+            require(custom.ruleStarts == 1 && custom.ruleFinishes == 0, "custom HEAL rule starts through real API");
+            check();
+            for (elapsed = 1; elapsed <= 42; elapsed++) {
+                for (HealCase probe : cases) probe.maid.onUpdate();
+                if (elapsed == 5) {
+                    interrupted.maid.stopUsingItem();
+                    restarted.maid.stopUsingItem();
+                    start(restarted, 0L, 15.28F);
+                }
+                check();
+            }
+            require(custom.ruleFinishes == 1, "custom HEAL rule completion is not bypassed");
+            require(
+                count(interrupted.maid.getMaidInventory(), HEAL_FOOD) == 2,
+                "interrupted ordinary meal stays unconsumed");
+            System.out.println(
+                "MAID_HEAL_MEAL_SERVER_PASS cases=12 manualEntityTicks=42 messageTick=0 delay=32 consume=32 fastConsume=16"
+                    + " restartMessages=0,5 sameTickMessages=0,0 interruptRetained=true fullHealthMessage=true"
+                    + " failedRollMessage=0 nonFoodMessage=0 rejectedStartMessage=0 mealCallbacks=true baubleCallbacks=true"
+                    + " legacyStatus65=0 outbound=realSendTo target=observer clientWallClock=separateAcceptance");
+        }
+
+        private void setupObserver() {
+            network = new HealCaptureNetworkManager();
+            MinecraftServer server = MinecraftServer.getServer();
+            observer = new EntityPlayerMP(
+                server,
+                world,
+                new GameProfile(UUID.fromString("46aca905-d150-43b8-af63-49369e0bb9f1"), "HealMealObserver"),
+                new ItemInWorldManager(world));
+            observer.setPosition(36.5D, 80.0D, 33.5D);
+            new NetHandlerPlayServer(server, network, observer) {
+
+                @Override
+                public void sendPacket(Packet packet) {
+                    captureStatus(packet);
+                }
+            };
+            world.playerEntities.add(observer);
+            world.getPlayerManager()
+                .addPlayer(observer);
+            observerWatching = true;
+            observer.loadedChunks.clear();
+            require(
+                world.getPlayerManager()
+                    .isPlayerWatchingChunk(observer, 2, 2),
+                "ordinary heal observer really watches the loaded maid chunk");
+            try {
+                Field channels = SimpleNetworkWrapper.class.getDeclaredField("channels");
+                channels.setAccessible(true);
+                Object channel = ((Map<?, ?>) channels.get(CommonProxy.NETWORK)).get(Side.SERVER);
+                require(channel instanceof EmbeddedChannel, "ordinary heal uses the real NETWORK server channel");
+                messageChannel = (EmbeddedChannel) channel;
+                messageChannel.pipeline()
+                    .addLast(CAPTURE_HANDLER, new ChannelOutboundHandlerAdapter() {
+
+                        @Override
+                        public void write(ChannelHandlerContext context, Object message, ChannelPromise promise)
+                            throws Exception {
+                            if (message instanceof MaidHealParticleMessage) {
+                                try {
+                                    MaidHealParticleMessage heal = (MaidHealParticleMessage) message;
+                                    require(
+                                        context.channel()
+                                            .attr(FMLOutboundHandler.FML_MESSAGETARGET)
+                                            .get() == FMLOutboundHandler.OutboundTarget.PLAYER,
+                                        "ordinary heal message uses real sendTo PLAYER target");
+                                    require(
+                                        context.channel()
+                                            .attr(FMLOutboundHandler.FML_MESSAGETARGETARGS)
+                                            .get() == observer,
+                                        "ordinary heal message targets the actual observer");
+                                    require(
+                                        heal.getDelayTicks() == 32,
+                                        "ordinary heal message retains original duration 32");
+                                    HealCase probe = find(heal.getEntityId());
+                                    require(probe != null, "ordinary heal message carries the real entity id");
+                                    probe.messageTicks.add(elapsed);
+                                } catch (RuntimeException | Error failure) {
+                                    captureFailure = failure;
+                                }
+                            }
+                            // Continue through the registered FML codec; no fake client handler is invoked.
+                            context.write(message, promise);
+                        }
+                    });
+            } catch (ReflectiveOperationException failure) {
+                throw new IllegalStateException("Cannot inspect ordinary heal NETWORK channel", failure);
+            }
+        }
+
+        private HealCase create(String name, Item item, float health, int speed, int consumeTick, int baubleCalls,
+            Integer... messageTicks) {
+            EntityMaid entity = maid();
+            for (EntityAITasks.EntityAITaskEntry entry : new ArrayList<EntityAITasks.EntityAITaskEntry>(
+                entity.tasks.taskEntries)) {
+                entity.tasks.removeTask(entry.action);
+            }
+            for (EntityAITasks.EntityAITaskEntry entry : new ArrayList<EntityAITasks.EntityAITaskEntry>(
+                entity.targetTasks.taskEntries)) {
+                entity.targetTasks.removeTask(entry.action);
+            }
+            entity.setHomeMode(true);
+            int index = cases.size();
+            entity.setPosition(29.5D + (index % 4) * 2.0D, 80.0D, 29.5D + (index / 4) * 2.0D);
+            entity.motionX = entity.motionY = entity.motionZ = 0.0D;
+            entity.setHealth(health);
+            entity.getEntityAttribute(EntityMaid.MAID_USE_ITEM_SPEED)
+                .setBaseValue(speed);
+            entity.getMaidInventory()
+                .setInventorySlotContents(MaidInventory.MAIN_HAND, new ItemStack(item, 2));
+            entity.getBaubleInventory()
+                .setInventorySlotContents(0, new ItemStack(HEAL_CALLBACK_BAUBLE));
+            HealCase probe = new HealCase(name, entity, item, consumeTick, health, baubleCalls, messageTicks);
+            cases.add(probe);
+            entity.forceSpawn = true;
+            require(world.spawnEntityInWorld(entity), "spawn ordinary heal probe: " + name);
+            require(
+                world.getPlayerManager()
+                    .isPlayerWatchingChunk(observer, entity.chunkCoordX, entity.chunkCoordZ),
+                "ordinary heal observer watches each probe's actual chunk: " + name);
+            world.getEntityTracker()
+                .func_85172_a(observer, world.getChunkFromChunkCoords(entity.chunkCoordX, entity.chunkCoordZ));
+            require(
+                world.getEntityTracker()
+                    .getTrackingPlayers(entity)
+                    .contains(observer),
+                "ordinary heal probe has a real status-packet observer: " + name);
+            return probe;
+        }
+
+        private void start(HealCase probe, long seed, float health) {
+            probe.maid.getRNG()
+                .setSeed(seed);
+            probe.maid.startMeal(MaidInventory.MAIN_HAND, MaidMealType.HEAL_MEAL);
+            probe.expectedHealth = health;
+            require(
+                Math.abs(probe.maid.getHealth() - health) < 0.0001F,
+                "ordinary heal applies only at successful start: " + probe.name);
+        }
+
+        private void check() {
+            if (captureFailure != null)
+                throw new AssertionError("Ordinary heal outbound capture failed", captureFailure);
+            int foodCompletions = 0;
+            for (HealCase probe : cases) {
+                int expectedMessages = 0;
+                for (Integer tick : probe.expectedMessageTicks) if (tick <= elapsed) expectedMessages++;
+                require(
+                    probe.messageTicks.equals(probe.expectedMessageTicks.subList(0, expectedMessages)),
+                    "ordinary heal sends independently at each successful start: " + probe.name
+                        + " ticks="
+                        + probe.messageTicks);
+                require(probe.legacyStatusTicks.isEmpty(), "ordinary heal sends no delayed status 65: " + probe.name);
+                require(
+                    Math.abs(probe.maid.getHealth() - probe.expectedHealth) < 0.0001F,
+                    "ordinary heal does not heal again at completion: " + probe.name);
+                int callbacks = probe.expectedBaubleCalls - (probe == restarted && elapsed < 5 ? 1 : 0);
+                require(probe.baubleCalls == callbacks, "ordinary meal preserves bauble callback count: " + probe.name);
+                boolean finished = probe.consumeTick > 0 && elapsed >= probe.consumeTick;
+                if (probe.consumeTick > 0) {
+                    require(
+                        count(probe.maid.getMaidInventory(), probe.item) == 2 - (finished ? 1 : 0),
+                        "ordinary meal consumes exactly one only on real completion: " + probe.name);
+                    require(
+                        probe.maid.isUsingItem() != finished,
+                        "ordinary item speed controls consumption: " + probe.name);
+                } else if (probe.item != HEAL_FOOD || probe.rejectByBauble || elapsed >= 5) {
+                    require(
+                        !probe.maid.isUsingItem(),
+                        "rejected or interrupted ordinary meal stays stopped: " + probe.name);
+                }
+                if (probe.item == HEAL_FOOD) {
+                    require(
+                        probe.maid.isPotionActive(Potion.waterBreathing.id) == finished,
+                        "ordinary food effects wait for actual consumption: " + probe.name);
+                }
+                if (finished && probe.item instanceof ItemFood) foodCompletions++;
+            }
+            require(
+                eatEvents == initialEatEvents + foodCompletions,
+                "ordinary food completion emits exactly one after-eat event");
+        }
+
+        private HealCase find(int entityId) {
+            for (HealCase probe : cases) if (probe.maid.getEntityId() == entityId) return probe;
+            return null;
+        }
+
+        private void captureStatus(Packet packet) {
+            if (!(packet instanceof S19PacketEntityStatus)) return;
+            ByteBuf bytes = Unpooled.buffer();
+            try {
+                packet.writePacketData(new PacketBuffer(bytes));
+                HealCase probe = find(bytes.readInt());
+                if (bytes.readByte() == 65 && probe != null) probe.legacyStatusTicks.add(elapsed);
+            } catch (IOException failure) {
+                throw new IllegalStateException("Cannot inspect ordinary heal status packet", failure);
+            } finally {
+                bytes.release();
+            }
+        }
+
+        @Override
+        public void close() {
+            if (messageChannel != null && messageChannel.pipeline()
+                .get(CAPTURE_HANDLER) != null) {
+                messageChannel.pipeline()
+                    .remove(CAPTURE_HANDLER);
+            }
+            if (observer != null) {
+                if (observerWatching) world.getPlayerManager()
+                    .removePlayer(observer);
+                world.getEntityTracker()
+                    .removePlayerFromTrackers(observer);
+                world.playerEntities.remove(observer);
+            }
+            for (HealCase probe : cases) {
+                probe.maid.stopUsingItem();
+                probe.maid.setDead();
+                world.removeEntity(probe.maid);
+            }
+            if (network != null) network.captureChannel.finish();
+        }
+    }
+
+    private static final class HealCase {
+
+        private final String name;
+        private final EntityMaid maid;
+        private final Item item;
+        private final ItemStack originalMeal;
+        private final int consumeTick;
+        private final int expectedBaubleCalls;
+        private final List<Integer> expectedMessageTicks;
+        private final List<Integer> messageTicks = new ArrayList<Integer>();
+        private final List<Integer> legacyStatusTicks = new ArrayList<Integer>();
+        private float expectedHealth;
+        private int baubleCalls;
+        private int ruleStarts;
+        private int ruleFinishes;
+        private boolean rejectByBauble;
+
+        private HealCase(String name, EntityMaid maid, Item item, int consumeTick, float health, int baubleCalls,
+            Integer[] messageTicks) {
+            this.name = name;
+            this.maid = maid;
+            this.item = item;
+            this.originalMeal = maid.getHeldItem();
+            this.consumeTick = consumeTick;
+            this.expectedHealth = health;
+            this.expectedBaubleCalls = baubleCalls;
+            this.expectedMessageTicks = Arrays.asList(messageTicks);
+        }
+    }
+
+    private static final class HealCaptureNetworkManager extends NetworkManager {
+
+        private final EmbeddedChannel captureChannel = new EmbeddedChannel(new ChannelInboundHandlerAdapter());
+
+        private HealCaptureNetworkManager() {
+            super(false);
+        }
+
+        @Override
+        public Channel channel() {
+            return captureChannel;
+        }
     }
 
     private void timingAndRestore() {

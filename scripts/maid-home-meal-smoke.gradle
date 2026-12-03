@@ -51,6 +51,8 @@ gradle.beforeProject { p ->
                     new File(serverDir, 'server.properties').withOutputStream { stream ->
                         settings.store(stream, 'Isolated home meal regression')
                     }
+                    def result = new File(serverDir, 'result.txt')
+                    if (result.exists() && !result.delete()) throw new GradleException('Cannot clear stale smoke result')
                     logger.lifecycle("Maid home meal smoke: seed=${seed}, directory=${serverDir}")
                 }
                 doLast {

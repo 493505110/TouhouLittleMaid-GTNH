@@ -1,6 +1,7 @@
 // MIT. Real integrated-client regression; baseline/fixed changes only the isolated run label.
 // gradlew.bat -I scripts/maid-heal-particle-smoke.gradle -PhealParticleCase=baseline runClient
 // gradlew.bat -I scripts/maid-heal-particle-smoke.gradle -PhealParticleCase=fixed runClient
+// Add -PhealParticleSource=heal-meal to test the ordinary default HEAL_MEAL entry.
 gradle.beforeProject { p ->
     p.afterEvaluate {
         if (p == p.rootProject) {
@@ -8,6 +9,11 @@ gradle.beforeProject { p ->
             if (!(runCase in ['baseline', 'fixed'])) {
                 throw new GradleException('healParticleCase must be baseline or fixed')
             }
+            def source = (p.findProperty('healParticleSource') ?: 'breath').toString()
+            if (!(source in ['breath', 'heal-meal'])) {
+                throw new GradleException('healParticleSource must be breath or heal-meal')
+            }
+            def runLabel = source == 'breath' ? runCase : "${source}-${runCase}".toString()
             def runRoot = p.file('_work/maid-heal-particle-smoke')
             def smoke = p.sourceSets.create('maidHealParticleRegression')
             smoke.java.srcDir(p.file('src/smoke/java'))
@@ -30,16 +36,17 @@ gradle.beforeProject { p ->
                 dependsOn(p.tasks.named(smoke.classesTaskName))
                 classpath(smoke.output)
                 systemProperty('tlm.heal.particle.case', runCase)
+                systemProperty('tlm.heal.particle.source', source)
                 args('--width', '854', '--height', '480')
                 doFirst {
                     // Resolve at execution time so a reused configuration cache cannot reuse PASS.
-                    def runDir = new File(runRoot, "${runCase}-${System.currentTimeMillis()}")
+                    def runDir = new File(runRoot, "${runLabel}-${System.currentTimeMillis()}")
                     workingDir(runDir)
                     runDir.mkdirs()
                     def config = new File(runDir, 'config/angelica-options.json')
                     config.parentFile.mkdirs()
                     config.text = '{"advanced":{"multi_draw_mode":"DIRECT"}}\n'
-                    logger.lifecycle("Maid heal particle client smoke: case=${runCase}, directory=${runDir}")
+                    logger.lifecycle("Maid heal particle client smoke: source=${source}, case=${runCase}, directory=${runDir}")
                 }
                 doLast {
                     def runDir = workingDir

@@ -627,6 +627,9 @@
 - [x] 挤奶任务 `touhou_little_maid:milk`：从 Brain 当前工作范围的可见实体中选择成年牛；
       持有空桶且有可用输出槽时才启动，消耗空桶并把牛奶桶放回女仆库存。
       输出先合并背包，背包无空间时放入空手；仅当所有可用槽均已满才掉落。
+- [ ] P3 挤奶目标可达性：上游 `MaidMilkTask#start` 在成年牛过滤后调用 `maid::canPathReach`，
+      本端 `EntityAIMaidMilk#findCow` 仍直接选最近可见牛，可能被近处不可达目标阻塞。
+      待补近处高台牛与较远平地牛的真实导航失败基线及产奶回归，尚未实现或验证。
 - [x] P3 灭火任务：上游 `EntityExtinguishingAgent` 移植为服务端追踪实体，投放后第 5 tick
       清除 5×3×5 范围火焰并熄灭周边实体，存活 60 tick，每 5 tick 对耐火怪物造成魔法伤害；
       发射成功后消耗一格灭火器耐久。主人目标启动和追踪期间均受 home 范围限制；附近着火的 `EntityTameable`
@@ -970,6 +973,11 @@
         存活女仆；消费中断不取消、重启不覆盖、后来订阅不补发。旧版 `isPlayerWatchingChunk` 会排除待发送
         区块，故合并 `EntityPlayerMP.loadedChunks`；保留 1.7.10 原生区块视距集合与上游圆角范围的差别。
         六种真实客户端场景、原生粒子截图、即时接收者与全套游泳回归见 `TESTING.md` 第 232 节。
+- [x] P3 普通治疗餐粒子的客户端延迟：对齐上游 `DefaultMaidHealSelfMeal#onMaidEat`，
+      `startDefaultMeal(HEAL_MEAL)` 在治疗成功开始时发送实体 ID 与原使用时长，复用客户端独立延迟；
+      删除旧 `healMealParticleDelay` 及服务端状态 65 发送，保留普通餐食规则、饰品和消费回调。
+      暂停 / 重启等六种原生客户端场景、截图及 12 种服务端消费 / 回调回归见 `TESTING.md` 第 233 节；
+      工作餐和家庭餐的心形粒子保持原样。
 - [x] P3 空气出口的 BFS 选择顺序：对齐上游 `MaidBreathAirTask#findAirPosition` /
       `MaidPathFindingBFS`，删除 `findAir()` 在 BFS 前直接接受垂直出口的快捷分支，保留原有六轴顺序、
       搜索范围与碰撞检查。3 步侧空气室优先于畅通的 5 步顶口，封堵侧口后仍找到顶口；真实世界首次向东，
@@ -987,6 +995,10 @@
       并保留原有 `mobGriefing` 限制。`EntityAIMaidEdible` 在 IDLE/WORK 搜索家园内目标，
       支持放置背包食物、接续食用、寻路和好感冷却；集成冒烟验证自定义实现注册、寻路、消费回调、
       冷却及蛋糕放置后食用。
+- [ ] P3 方块食物的放置结束与操作交替：上游 `MaidStealEdibleUseTask` 放置后清除目标并结束，
+      `MaidStealEdibleMoveBlockTask` 按 `TRY_STEAL/TRY_PLACE` 交替、成功选点后间隔 900 tick。
+      本端 `EntityAIMaidEdible` 放置后保留目标、下一 tick 接续食用，且优先放置；现有历史专项曾将此作为
+      通过条件。待补上游分支基线、修正旧断言并验证冷却及扩展方块食物，尚未实现或验收。
 - [x] P3 Brain 记忆和扩展传感器：每只女仆有独立的类型化运行时记忆，扩展通过
       `MaidBrainSetupEvent` 注册定期传感器，先更新记忆再运行 AI。附近生物快照供恐慌和张望共用，
       视线沿用 1.7.10 的判定。冒烟覆盖传感器周期、目标读取、女仆间隔离和清除记忆。

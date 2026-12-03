@@ -4150,3 +4150,97 @@ potionParticle=0 failedRollParticle=0 zeroDurationParticle=0 deadParticle=0 trac
 无 smoke 类；基础与 Java 21 `EntityMaid` 均调用新消息，旧呼吸延迟列表均已移除。
 本轮实际覆盖精简专用服和原生无 Angelica 集成客户端；不替代 Angelica 硬件环境、完整 GTNH 整包、
 独立双客户端或 Java 17 运行验收，也不作硬件性能结论。
+
+## 233. P3：普通治疗餐粒子的客户端延迟
+
+2026-12-04，JDK 25.0.5.1。接续第 232 节，对齐上游
+`entity/task/meal/DefaultMaidHealSelfMeal#onMaidEat`：普通 `HEAL_MEAL` 在开始营养治疗成功时，
+立即发送实体 ID 与食物原始使用时长，复用已有 `MaidHealParticleMessage` 及客户端独立延迟。
+删除单个服务端 `healMealParticleDelay` 字段和到期状态 65 发送分支；中断不取消、重启不覆盖。
+保留 `startMeal` 的规则选择、饰品回调、回调后手持复查、餐食完成回调与实际消费；工作餐和家庭餐的
+心形粒子及旧状态 65 的客户端接收兼容分支均未改变。
+本切片无新增生产 Minecraft API；重新核对本地 1.7.10 `ItemStack#getMaxItemUseDuration`
+（`build/rfg/minecraft-src/java/net/minecraft/item/ItemStack.java:470–472`）仍委托食物原始时长，
+接收者和线程 API 沿用第 232 节已核对的实现。
+
+扩展原客户端脚本，新增 `-PhealParticleSource=heal-meal`；默认 `breath` 保持原回归入口，
+`baseline/fixed` 仍仅改变标签。普通餐食六例经真实 `startMeal(MAIN_HAND, HEAL_MEAL)`，
+再 `stopUsingItem()` 中断；满血例通过公共入口直接开始，不宣称是自动自愈 AI 的自然选择。
+沿用真实集成服务器、网络到原生 `EffectRenderer` 的采样、主线程检查和有界服务端暂停。
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -PwithAngelica=false -I scripts/maid-heal-particle-smoke.gradle -PclientSmokeNativeJdk=true -PhealParticleSource=heal-meal -PhealParticleCase=baseline runClient --offline --no-problems-report
+```
+
+生产代码未修改时，`_work/maid-heal-particle-smoke/heal-meal-baseline-1796330128590/result.txt`
+为 `FAIL`。首例为 `source=heal-meal scenario=STALL particles=0 elapsedMs=2231 serverTickDelta=0`，
+在应有 7–9 个粒子的真实墙钟期限断言失败；编译及客户端启动成功，故为有效行为基线。
+日志 `_work/heal-meal-particle-baseline.log` 正确以 `BUILD FAILED in 5m 50s` 结束。
+本机 Angelica / Mesa llvmpipe 的已知启动限制见第 232 节，未重复执行该环境失败。
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -PwithAngelica=false -I scripts/maid-heal-particle-smoke.gradle -PclientSmokeNativeJdk=true -PhealParticleSource=heal-meal -PhealParticleCase=fixed spotlessApply build runClient --offline --no-problems-report
+```
+
+修复后 `_work/maid-heal-particle-smoke/heal-meal-fixed-1796330494664/result.txt` 为 `PASS`。
+`observations.txt` 六例的暂停期间服务端 tick 增量均为 0，且女仆实体 tick 也未推进：
+
+| 场景 | 红色粒子数 | 相对服务端首次开始的实际入渲染器时间 |
+| --- | --- | --- |
+| 暂停服务器并中断消费 | 9 | 1666–1667ms |
+| 同 tick 两次开始 | 16 | 1726–1728ms |
+| 间隔约 250ms 两次开始 | 8 + 9 | 1785–1787ms、1979–1980ms 两批 |
+| 满血仍开始治疗 | 8 | 1748–1749ms |
+| 600ms 时客户端实体死亡但仍注册 | 0 | 到期仍非存活 |
+| 600ms 时从客户端世界移除实体 | 0 | 到期实体 ID 不存在 |
+
+断言保持首样本不早于 1400ms、末样本距最后一次开始不晚于 2200ms；间隔例还要求两批各 7–9 个，
+两批之间至少 120ms。时间原点是服务端开始前，并非精确的客户端收包时间；间隔例对首批的统一最晚期限
+多容许约 250ms，不能将此表宣称为逐包精确延迟测量。首例截图读回使最终检查 elapsed 达 2420ms，
+但全部粒子早已在 1666–1667ms 进入渲染器，服务器仍暂停。已实际查看
+`screenshots/01-native-heal-particles.png`，确认女仆模型周围可见红色旋涡粒子。
+日志 `_work/heal-meal-particle-fixed.log` 含
+`source=heal-meal PASS case=fixed scenarios=6 nativeNetwork=true nativeRenderer=true`，
+完整命令成功（39 项任务，15 项执行，5 分 16 秒），主代码及客户端专项 Checkstyle 通过，配置缓存正常保存。
+
+服务端在既有 `MaidHomeMealSmoke` 末尾追加普通治疗餐 12 例，仍经真实 `startMeal`，观察生产
+`NETWORK` outbound pipeline 的 PLAYER 目标、具体 observer、实体 ID 与原始 delay=32，随后继续
+原编解码。覆盖同 tick 两次消息 `[0,0]`、间隔重启 `[0,5]`、中断后保留事件、满血发送、失败抽签、
+非食物、零时长、已在使用及饰品换手拒绝；同时检查饰品回调、自定义 HEAL 规则开始 / 完成回调、
+消费数量、消费后药效与 after-eat 事件。加速消费为 16 tick，通知仍携带原时长 32。
+observer 加入真实 `PlayerManager` 并建立实体 tracker 关系，捕获实际 `S19PacketEntityStatus`，
+逐轮检查旧状态 65 为零。这里每个探针的 42 次为手工驱动原生实体 `onUpdate()`，不是 42 次世界 tick；
+observer 没有真实客户端 dispatcher，也未独立断言发送 future 成功，因此 outbound 证据只证明
+发送入口、目标和参数，客户端传输与墙钟行为由上述集成客户端六例独立证明。
+HOME 脚本在每次执行前删除旧 `result.txt`，避免配置缓存重用目录时误读历史 PASS。
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-home-meal-smoke.gradle -PhomeMealSmokeNativeJdk=true -PhomeMealSeed=16 spotlessApply build runServer --offline --no-problems-report
+```
+
+`_work/maid-home-meal-smoke/seed-16-1796330744975/result.txt` 为 `PASS`，日志
+`_work/heal-meal-home-regression.log` 含 `MAID_HEAL_MEAL_SERVER_PASS cases=12 manualEntityTicks=42`
+及 `MAID_HOME_MEAL_PASS checks=5127 eatEvents=13`，其中普通消费 32 tick、加速 16 tick、
+重启消息 `[0,5]`、同 tick 消息 `[0,0]`、`legacyStatus65=0` 均实际通过。
+原 HOME 的恢复 / 容量 / 取消 / 变更手持、容器与药效、自定义餐食、进行中 NBT、死亡与墓碑、
+零食柜及野餐整套回归继续通过。完整命令成功（37 项任务，6 项执行，1 分 51 秒），
+主代码及 HOME 专项 Checkstyle 通过，配置缓存正常保存。
+
+发布 JAR `build/libs/touhou_little_maid-18d1e88-master+18d1e88971-dirty.jar` 已检查包含生产消息与
+客户端调度器，无 smoke 类或两种专项 source set 的类；`javap -p -c` 及
+`javap --multi-release 21 -p -c` 确认基础与 Java 21 `EntityMaid#startDefaultMeal` 均调用
+新消息，旧 `healMealParticleDelay` 字段均已移除。
+本轮为精简 Java 25 专用服与无 Angelica 的原生集成客户端验证，`*NativeJdk=true` 为本地夹具编译
+选择，不构成 Java 8 API 或 Java 17 运行证明；不替代完整 GTNH 整包、Angelica 硬件环境或独立双客户端验收。
+
+另行运行不带专项 init 脚本的
+`.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g spotlessApply build --offline --no-problems-report`
+亦成功（34 项任务均 up-to-date，15 秒），日志 `_work/heal-meal-final-build.log`。
+全部命令保留配置缓存，未增加禁用参数；本轮未改动共用调度器或呼吸入口，未重复第 232 节已通过的
+呼吸 / 游泳专项，普通餐食新增的客户端和服务端边界由本节直接覆盖。
+
+另行运行不带专项 init 脚本的
+`.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g spotlessApply build --offline --no-problems-report`
+亦成功（34 项任务均 up-to-date，15 秒），日志 `_work/heal-meal-final-build.log`。
+全部命令保留配置缓存，未增加禁用参数；本轮未改动共用调度器或呼吸入口，未重复第 232 节已通过的
+呼吸 / 游泳专项，普通餐食新增的客户端和服务端边界由本节直接覆盖。

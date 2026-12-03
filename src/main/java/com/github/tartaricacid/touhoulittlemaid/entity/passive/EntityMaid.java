@@ -203,7 +203,6 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
     private final MaidShield shield = new MaidShield(this);
     private MaidFishingHook fishingHook;
     private int workMealHeartDelay;
-    private int healMealParticleDelay;
     private int gomokuWinCount;
     public static final String FURNACE_BACKPACK_NBT = "MaidBackpackFurnace";
     public static final String TANK_BACKPACK_NBT = "MaidBackpackTank";
@@ -1702,7 +1701,7 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
         if (mealType == MaidMealType.HEAL_MEAL && getRNG().nextInt(HEAL_MEAL_NUTRITION) < total) {
             // PORT: upstream DefaultMaidHealSelfMeal applies the health change before consumption.
             heal(Math.max(1.0F, total / HEAL_MEAL_NUTRITION));
-            this.healMealParticleDelay = meal.getMaxItemUseDuration();
+            MaidHealParticleMessage.sendToNearby(this, meal.getMaxItemUseDuration());
         } else if (mealType == MaidMealType.WORK_MEAL) {
             int points = getRNG().nextInt(100) < total ? 0 : 1;
             applyTimedFavorability("WorkMeal", points, WORK_MEAL_COOLDOWN);
@@ -2500,9 +2499,6 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
         if (this.workMealHeartDelay > 0 && --this.workMealHeartDelay == 0
             && this.worldObj instanceof WorldServer server) {
             server.func_147487_a("heart", this.posX, this.posY + 1.0D, this.posZ, 8, 0.3D, 0.4D, 0.3D, 0.02D);
-        }
-        if (this.healMealParticleDelay > 0 && --this.healMealParticleDelay == 0 && isEntityAlive()) {
-            this.worldObj.setEntityState(this, STATUS_HEAL_MEAL_PARTICLES);
         }
     }
 

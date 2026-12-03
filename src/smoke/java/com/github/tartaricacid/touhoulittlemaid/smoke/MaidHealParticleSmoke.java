@@ -27,6 +27,7 @@ import net.minecraft.world.WorldType;
 import net.minecraftforge.common.MinecraftForge;
 
 import com.github.tartaricacid.touhoulittlemaid.api.event.client.RenderMaidEvent;
+import com.github.tartaricacid.touhoulittlemaid.api.task.meal.MaidMealType;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidBreath;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
@@ -56,10 +57,13 @@ public final class MaidHealParticleSmoke {
     private static final String SCREENSHOT = "01-native-heal-particles.png";
     private static final ItemFood BREATH_FOOD = new ItemFood(6, 0.6F, false)
         .setPotionEffect(Potion.waterBreathing.id, 60, 0, 1.0F);
+    private static final ItemFood HEAL_FOOD = new ItemFood(6, 0.6F, false);
     private static final Scenario[] SCENARIOS = Scenario.values();
 
     private final List<String> evidence = new ArrayList<>();
     private final String runCase = System.getProperty("tlm.heal.particle.case", "fixed");
+    private final String runSource = System.getProperty("tlm.heal.particle.source", "breath");
+    private final boolean healMealSource = "heal-meal".equals(runSource);
     private volatile int requestedSpawn;
     private volatile int requestedStart = -1;
     private volatile int spawnedCase = -1;
@@ -85,14 +89,22 @@ public final class MaidHealParticleSmoke {
     @Mod.EventHandler
     public void preInit(FMLPreInitializationEvent event) {
         GameRegistry.registerItem(BREATH_FOOD, "heal_particle_breath_food");
+        if (healMealSource) {
+            GameRegistry.registerItem(HEAL_FOOD, "heal_particle_ordinary_food");
+        }
     }
 
     @Mod.EventHandler
     public void init(FMLInitializationEvent event) {
+        require("breath".equals(runSource) || healMealSource, "known particle source");
         FMLCommonHandler.instance()
             .bus()
             .register(this);
         MinecraftForge.EVENT_BUS.register(this);
+    }
+
+    private ItemFood food() {
+        return healMealSource ? HEAL_FOOD : BREATH_FOOD;
     }
 
     @SubscribeEvent
@@ -147,7 +159,7 @@ public final class MaidHealParticleSmoke {
         removeGoals(maid.tasks);
         removeGoals(maid.targetTasks);
         maid.getMaidInventory()
-            .setInventorySlotContents(MaidInventory.MAIN_HAND, new ItemStack(BREATH_FOOD));
+            .setInventorySlotContents(MaidInventory.MAIN_HAND, new ItemStack(food()));
         maid.setHealth(SCENARIOS[index] == Scenario.FULL_HEALTH ? maid.getMaxHealth() : 10.0F);
         require(world.spawnEntityInWorld(maid), "spawn actual server maid");
         serverMaid = maid;
@@ -191,6 +203,10 @@ public final class MaidHealParticleSmoke {
     }
 
     private void startAndInterrupt(WorldServer world, Pause pause, int ordinal) {
+        if (healMealSource) {
+            startHealMealAndInterrupt(pause, ordinal);
+            return;
+        }
         int x = (int) Math.floor(serverMaid.posX);
         int y = (int) Math.floor(serverMaid.posY + serverMaid.getEyeHeight());
         int z = (int) Math.floor(serverMaid.posZ);
@@ -217,6 +233,30 @@ public final class MaidHealParticleSmoke {
         ItemStack remaining = serverMaid.getMaidInventory()
             .getStackInSlot(MaidInventory.MAIN_HAND);
         require(remaining != null && remaining.stackSize == 1 && remaining.getItem() == BREATH_FOOD, "food unconsumed");
+        pause.starts = ordinal;
+    }
+
+    private void startHealMealAndInterrupt(Pause pause, int ordinal) {
+        try {
+            pause.lastStartNanos = System.nanoTime();
+            // Use the public meal-selection entry, including bauble callbacks and the default rule.
+            // A direct start also covers FULL_HEALTH, which the automatic heal goal will not select.
+            serverMaid.startMeal(MaidInventory.MAIN_HAND, MaidMealType.HEAL_MEAL);
+            require(serverMaid.isUsingItem(), "real HEAL_MEAL entry starts ordinary food use");
+            float expected = SCENARIOS[pause.index] == Scenario.FULL_HEALTH ? serverMaid.getMaxHealth()
+                : 10.0F + 2.64F * ordinal;
+            require(
+                Math.abs(serverMaid.getHealth() - expected) < 0.001F,
+                "immediate default meal nutrition health=" + expected);
+        } finally {
+            serverMaid.stopUsingItem();
+        }
+        require(!serverMaid.isUsingItem(), "ordinary meal consumption interrupted");
+        ItemStack remaining = serverMaid.getMaidInventory()
+            .getStackInSlot(MaidInventory.MAIN_HAND);
+        require(
+            remaining != null && remaining.stackSize == 1 && remaining.getItem() == HEAL_FOOD,
+            "ordinary food unconsumed");
         pause.starts = ordinal;
     }
 
@@ -251,7 +291,7 @@ public final class MaidHealParticleSmoke {
             if (phase == 0) {
                 if (!(mc.theWorld.getEntityByID(entityId) instanceof EntityMaid maid) || renderedFrames < 3) return;
                 require(maid.isEntityAlive(), "synced live entity before starting");
-                require(BREATH_FOOD.getMaxItemUseDuration(new ItemStack(BREATH_FOOD)) == 32, "native food is 32 ticks");
+                require(food().getMaxItemUseDuration(new ItemStack(food())) == 32, "native food is 32 ticks");
                 installRecorder(mc);
                 recorder.begin(maid);
                 requestedStart = scenarioIndex;
@@ -423,8 +463,9 @@ public final class MaidHealParticleSmoke {
     }
 
     private void record(String line) {
-        evidence.add(line);
-        System.out.println("MAID_HEAL_PARTICLE " + line);
+        String tagged = "source=" + runSource + " " + line;
+        evidence.add(tagged);
+        System.out.println("MAID_HEAL_PARTICLE " + tagged);
     }
 
     private void releaseServer() {
