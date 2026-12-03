@@ -12,8 +12,8 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
  *
  * <p>
  * Upstream uses Brain + {@code MoveToTargetSink}; the port keeps the same
- * numbers: {@code restrictRadius - 2} starts following, {@code +4} teleports,
- * stop distance 2, and a 0.5 speed modifier (equivalent to a 0.35 attribute
+ * numbers: {@code restrictRadius - 2} starts following outside the stop range,
+ * {@code restrictRadius + 2} teleports, stop distance 2, and a 0.5 speed modifier (equivalent to a 0.35 attribute
  * with a 1.0 navigation multiplier).
  * </p>
  *
@@ -50,7 +50,8 @@ public class EntityAIMaidFollowOwner extends EntityAIBase {
         if (!canFollow(candidate)) {
             return false;
         }
-        double startDistance = GeneralConfig.maidNonHomeRange - 2.0D;
+        // A three-block activity radius must not restart movement inside the fixed stop range.
+        double startDistance = Math.max(STOP_DISTANCE, GeneralConfig.maidNonHomeRange - 2.0D);
         if (maid.getDistanceSqToEntity(candidate) <= startDistance * startDistance) {
             return false;
         }
@@ -73,9 +74,8 @@ public class EntityAIMaidFollowOwner extends EntityAIBase {
         // Home mode can be toggled from the GUI while following is already
         // running; continueExecuting has to see it too, otherwise the maid
         // keeps chasing the owner until it reaches STOP_DISTANCE.
-        double stopDistance = Math.min(STOP_DISTANCE, GeneralConfig.maidNonHomeRange - 2.0D);
         return canFollow(this.owner) && maid.isOwnedBy(this.owner)
-            && maid.getDistanceSqToEntity(this.owner) > stopDistance * stopDistance;
+            && maid.getDistanceSqToEntity(this.owner) > STOP_DISTANCE * STOP_DISTANCE;
     }
 
     private boolean canFollow(EntityLivingBase candidate) {

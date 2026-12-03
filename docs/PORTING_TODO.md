@@ -245,6 +245,11 @@
       旧乘坐实体。Forge 1.7.10 `Entity#mountEntity(null)` 已核对会解除旧乘坐关系；`WorldServer` 的公开
       `theChunkProviderServer` 与 `ChunkProviderServer#loadChunk(int,int)` 用于显式准备路径搜索区块。真实
       Et Futurum 双人船 A→B 场景、失败回退与路径检查见 `TESTING.md` 第 225 节。
+- [x] P3：普通跟随的停止距离固定为上游 `MaidBrain` 传入 `MaidFollowOwnerTask` 的 2 格，
+      不再随最小 3 格跟随范围缩为 1 格。1.7.10 `EntityAITasks` 会在停止后的完整检查周期重新检查
+      启动条件，因此启动距离同时限制在停止范围之外，避免近距重复建立路径；默认 8 格配置的 6 格
+      启动门槛保持不变。已核对 `Entity#getDistanceSqToEntity` 的三轴平方距离与原生调度器的停止 / 重启
+      顺序；范围 3 / 8、1.5 / 2.0 / 2.1 格以及逐次调度的路径检查见 `TESTING.md` 第 226 节。
 
 ## P5 — 动画定位附件（2026-11-29）
 
@@ -941,6 +946,10 @@
 - [x] P3 脱险时跟随干燥主人：上游在女仆已前往呼吸点、主人不在水下时优先传送救援。
       1.7.10 的互斥 AI 目标会阻止低优先级跟随目标与呼吸目标并行，因此在呼吸 AI
       找到可达空气路径后执行同一救援传送；传送失败时继续原有水下路径。
+- [ ] P3：低氧救援传送补齐家园模式限制。上游 `MaidFollowOwnerTask` 的救援分支要求
+      `!maid.isHomeModeEnable()`；本端移入 `EntityAIMaidBreath#tryRescueToOwner` 后缺少该条件，
+      `EntityMaid#teleportToOwner` 也不会检查家园状态。下一切片需验证家园模式不传送且继续本地空气路线，
+      跟随模式仍保留救援传送；当前仅完成源码差距核对，尚未实现或专项验证。
 - [x] P3 日常水下导航：近距离的水下目标使用三维路径，航点到达后停止路径施加的动量；
       有可达的岸上目标时，触地后接回原版陆地导航。导航继续使用 1.7.10 碰撞体和移动物理，
       普通水下目标搜索复用 3D 半径与 1024 次访问上限，不再额外限制路径步数；范围外沿用原版路径，

@@ -8,11 +8,13 @@ import java.util.UUID;
 
 import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.ai.EntityAIBase;
+import net.minecraft.entity.ai.EntityAITasks;
 import net.minecraft.entity.item.EntityBoat;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.monster.EntityZombie;
 import net.minecraft.entity.passive.EntityCow;
 import net.minecraft.entity.passive.EntitySheep;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
@@ -24,12 +26,15 @@ import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.ForgeChunkManager;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.common.util.FakePlayerFactory;
 import net.minecraftforge.event.entity.EntityJoinWorldEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidBrainSetupEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidTombstoneEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.task.IMaidTask;
+import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidFollowOwner;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidMilk;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidShears;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidActivity;
@@ -240,6 +245,7 @@ public final class MaidBrainSmoke {
         maidId = maid.getUniqueID();
         checkMilkReachBoundary();
         checkShearReachBoundary();
+        checkFollowOwnerStopDistance();
         equip(MaidInventory.MAIN_HAND, new ItemStack(Items.iron_sword));
         equip(MaidInventory.OFF_HAND, new ItemStack(Items.bread, 2));
         maid.startWorkMeal(MaidInventory.OFF_HAND);
@@ -249,6 +255,94 @@ public final class MaidBrainSmoke {
     private void equip(int slot, ItemStack stack) {
         maid.getMaidInventory()
             .setInventorySlotContents(slot, stack);
+    }
+
+    private void checkFollowOwnerStopDistance() {
+        int oldRange = GeneralConfig.maidNonHomeRange;
+        EntityPlayer owner = FakePlayerFactory.getMinecraft(world);
+        double ownerX = owner.posX;
+        double ownerY = owner.posY;
+        double ownerZ = owner.posZ;
+        EntityMaid probe = new EntityMaid(world) {
+
+            @Override
+            public EntityPlayer getOwner() {
+                return owner;
+            }
+        };
+        probe.setMaidOwner(owner);
+        probe.setPosition(38.4D, 80.0D, 40.5D);
+        require(world.spawnEntityInWorld(probe), "spawn follow stop probe");
+        // This synchronous probe runs before its first physics tick on the prepared floor.
+        probe.onGround = true;
+        // Center the search range + 16-block chunk guard within the loaded 0..4 chunks.
+        owner.setPosition(40.5D, 80.0D, 40.5D);
+        try {
+            for (int[] followCase : new int[][] { { 3, 2 }, { 8, 6 } }) {
+                int range = followCase[0];
+                GeneralConfig.maidNonHomeRange = range;
+                EntityAIMaidFollowOwner follow = new EntityAIMaidFollowOwner(probe);
+                EntityAITasks scheduler = new EntityAITasks(world.theProfiler);
+                scheduler.addTask(0, follow);
+                double startDistance = followCase[1];
+                probe.setPosition(owner.posX - startDistance - 0.1D, owner.posY, owner.posZ);
+                scheduler.onUpdateTasks();
+                require(follow.continueExecuting(), "follow continues outside stop range=" + range);
+                require(
+                    !probe.getNavigator()
+                        .noPath(),
+                    "follow installs real path range=" + range);
+
+                probe.setPosition(owner.posX - 2.0D, owner.posY, owner.posZ);
+                require(!follow.continueExecuting(), "follow stops at exactly two blocks range=" + range);
+                require(!follow.shouldExecute(), "follow does not restart at exactly two blocks range=" + range);
+                for (int i = 0; i < 6; i++) {
+                    scheduler.onUpdateTasks();
+                    require(
+                        probe.getNavigator()
+                            .noPath(),
+                        "follow stays stopped at exactly two blocks range=" + range + " tick=" + i);
+                }
+
+                probe.setPosition(owner.posX - 1.5D, owner.posY, owner.posZ);
+                require(!follow.shouldExecute(), "follow does not restart at 1.5 blocks range=" + range);
+                for (int i = 0; i < 6; i++) {
+                    scheduler.onUpdateTasks();
+                    require(
+                        probe.getNavigator()
+                            .noPath(),
+                        "scheduler stays stopped within two blocks range=" + range + " tick=" + i);
+                }
+
+                probe.setPosition(owner.posX - startDistance - 0.1D, owner.posY, owner.posZ);
+                for (int i = 0; i < 3; i++) scheduler.onUpdateTasks();
+                require(
+                    !probe.getNavigator()
+                        .noPath(),
+                    "follow resumes outside start distance range=" + range);
+                probe.setPosition(owner.posX - 2.1D, owner.posY, owner.posZ);
+                require(follow.continueExecuting(), "follow keeps moving at 2.1 blocks range=" + range);
+                probe.setPosition(owner.posX - 1.5D, owner.posY, owner.posZ);
+                for (int i = 0; i < 6; i++) {
+                    scheduler.onUpdateTasks();
+                    require(
+                        probe.getNavigator()
+                            .noPath(),
+                        "follow stops without scheduler restart range=" + range + " tick=" + i);
+                }
+
+                probe.setPosition(owner.posX - startDistance + 0.1D, owner.posY, owner.posZ);
+                require(!follow.shouldExecute(), "follow preserves configured start distance range=" + range);
+                scheduler.removeTask(follow);
+            }
+            System.out.println("MAID_BRAIN_FOLLOW_STOP_PASS ranges=3,8 near=1.5 exact=2.0 far=2.1 scheduler=true");
+        } finally {
+            GeneralConfig.maidNonHomeRange = oldRange;
+            probe.getNavigator()
+                .clearPathEntity();
+            probe.setDead();
+            owner.setPosition(ownerX, ownerY, ownerZ);
+        }
     }
 
     private void checkMilkReachBoundary() {

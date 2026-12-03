@@ -3801,3 +3801,39 @@ $compatJars = "$mods\StorageDrawers-2.2.31-GTNH.jar;$mods\etfuturum-2.6.65-GTNH.
 （37 项任务，7 项执行，约 2 分 39 秒）；Spotless、主代码与专项 Checkstyle 均通过。发行 JAR 包含生产
 `EntityAIMaidFollowOwnerVehicle`，不含 `MaidCompatibilitySmoke`、`WirelessIOSmoke` 或 `maidWirelessRegression`
 测试类。
+
+## 226. P3：普通跟随固定两格停止距离
+
+2026-12-04，JDK 25.0.5.1。上游 `MaidBrain#registerCoreGoals` 固定使用 `MaidFollowOwnerTask(0.5f, 2)`，
+跟随范围只影响启动 / 传送门槛，停止距离仍为 2 格。本端 `EntityAIMaidFollowOwner` 原先使用
+`min(2, maidNonHomeRange - 2)`，范围配置为合法最小值 3 时会追到 1 格内。本轮固定停止距离为 2 格，
+启动门槛取原配置门槛与停止距离的较大值，防止在停止范围内被重新启动；默认 8 格范围仍在 6 格外启动。
+
+Forge 1.7.10 反编译源确认 `Entity#getDistanceSqToEntity` 返回三轴实体坐标平方距离
+（`build/rfg/minecraft-src/java/net/minecraft/entity/Entity.java:1330-1338`）；
+`EntityAITasks#onUpdateTasks` 每三次执行完整检查，运行目标停止后，同一次完整检查仍会重新调用其
+`shouldExecute`（`EntityAITasks.java:62-96`）。因此只改持续条件会产生重复启动。
+
+复用 `MaidBrainSmoke` 的精简专用服，独立的真实女仆探针与 FakePlayer 主人在同高度平地上，
+直接使用生产跟随 goal、真实 `EntityAITasks` 和导航器。范围 3 / 8 分别在 2.1 / 6.1 格建立真实路径，
+恰好 2.0 格停止并清除路径，1.5 格不重新启动；每个近距场景连续检查六次调度，逐次断言路径为空。
+重新远离后可恢复路径，2.1 格时继续跟随；默认范围在 5.9 格时仍不启动。
+夹具在同步调用前显式设置平地 `onGround`，并将路径搜索放在已加载的 0–4 区块中央；Hodgepodge
+2.7.206 的 `MixinPathNavigate` 会检查原生寻路范围额外 16 格内的全部区块。测试后恢复配置并移除探针，
+后续原有餐食、日程、低氧脱险、战斗、骑乘及死亡守恒流程继续运行。
+
+生产代码未修改时，修正上述夹具初始化后的基线 `_work/maid-brain-smoke/seed-2-1796319680976/`
+在 `follow stops at exactly two blocks range=3` 断言失败；失败前已通过真实路径安装检查。
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-brain-smoke.gradle -PbrainSmokeNativeJdk=true -PbrainSeed=3 spotlessApply build runServer --offline --no-problems-report
+```
+
+修复后运行目录 `_work/maid-brain-smoke/seed-3-1796319881785/` 的 `result.txt` 为 `PASS`；日志含
+`MAID_BRAIN_FOLLOW_STOP_PASS ranges=3,8 near=1.5 exact=2.0 far=2.1 scheduler=true`、
+`MAID_BRAIN_SERIAL_PASS seed=3 coreTicks=1280 workResets=21`，以及既有挤奶、剪毛、餐食、日程、
+低氧脱险、战斗、骑乘、死亡守恒和 18 种任务退出检查。完整命令成功（37 项任务，15 项执行，约 4 分 50 秒），
+Spotless、主代码与专项 Checkstyle 均通过。发布 JAR
+`build/libs/touhou_little_maid-d3e2946-master+d3e294602b-dirty.jar` 已检查含生产
+`EntityAIMaidFollowOwner`，不含 `MaidBrainSmoke` 或 `maidBrainRegression` 测试类。
+本专项验证 1.7.10 真实服务端目标调度与路径生命周期，不替代完整 GTNH 整包的跟随体验验收。
