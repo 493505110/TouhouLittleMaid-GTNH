@@ -238,6 +238,13 @@
       本端 `EntityAIMaidFollowOwnerVehicle` 原先在平方距离等于 9.0 时也登载或离座，现改为严格小于
       9.0；`STOP_DISTANCE_SQUARED` 的接近导航门槛保持不变。真实 Et Futurum 双人船在 3.0 格与 2.9 格的
       登载、离座边界由第 224 节专项验证。
+- [x] P3：主人从可载女仆的载具 A 换到载具 B 时，女仆若仍在 A，应下车并跟到 B。上游
+      `MaidFollowOwnerVehicleTask` 为不同的主人载具设置步行目标，进入 3 格内后登载；本端此前会将换乘
+      误当作跟随主人下车，或在较远距离继续留在旧载具。现改为近距离直接换乘、远距离先离开旧载具并
+      对 B 建立导航路径，再由既有载具适配登上真实副座；若目标在登载时拒绝乘客且女仆仍未登载，则恢复
+      旧乘坐实体。Forge 1.7.10 `Entity#mountEntity(null)` 已核对会解除旧乘坐关系；`WorldServer` 的公开
+      `theChunkProviderServer` 与 `ChunkProviderServer#loadChunk(int,int)` 用于显式准备路径搜索区块。真实
+      Et Futurum 双人船 A→B 场景、失败回退与路径检查见 `TESTING.md` 第 225 节。
 
 ## P5 — 动画定位附件（2026-11-29）
 

@@ -3768,3 +3768,36 @@ Spotless、主代码与专项 Checkstyle 均通过；发布 JAR
 `build/libs/touhou_little_maid-3325dd8-master+3325dd8962-dirty.jar` 已检查包含生产
 `EntityAIMaidFollowOwnerVehicle`，不含 `MaidCompatibilitySmoke`、`WirelessIOSmoke` 或
 `maidWirelessRegression` 测试类。
+
+## 225. P3：主人换乘载具时女仆离开旧船并跟乘
+
+2026-12-04，JDK 25.0.5.1。上游 `MaidFollowOwnerVehicleTask` 在主人换到不同载具时，将新载具设为步行目标，
+进入 3 格内再登载。本端 `EntityAIMaidFollowOwnerVehicle` 原先会将此场景当作主人下车，女仆可能留在旧船；
+现于近距离直接换乘，远距离先下旧船并通过 `PathNavigate#tryMoveToEntityLiving` 追近。若实际登载时目标船
+刚被其他乘客占满，登载失败会将女仆恢复到旧乘坐实体，空位释放后可重试。
+
+Forge 1.7.10 反编译源确认 `Entity#mountEntity(null)` 解除现有乘坐关系；`WorldServer#theChunkProviderServer`
+是公开的 `ChunkProviderServer` 字段，`ChunkProviderServer#loadChunk(int,int)` 会加载或生成指定区块。精简服务端
+使用 GTNH Et Futurum 2.6.65 的真实双人船：验证主人从 A 换到远处 B 后女仆离开 A、安装到 B 的导航路径、
+到达交互范围后登上 B 的真实副座；并在检查登载条件后占满 B，验证失败回退及重试。3.0 / 2.9 格登载与离座边界、
+满座保护、主人下船、单座箱船及无线 IO、Storage Drawers、EnderStorage、IronChest 既有兼容场景继续通过。
+
+首次路径夹具只调用 `World#getChunkFromChunkCoords`，但 Hodgepodge 的寻路检查要求搜索范围内区块已加载，日志显示
+搜索范围仍包含未加载区块且路径为空；改用上述 `loadChunk` 后路径断言通过。此初始化脚本在配置缓存复用时会沿用
+配置阶段捕获的旧运行目录，因此本次专项命令显式使用 `--no-configuration-cache`，确保服务端与 `result.txt` 使用新目录。
+
+```powershell
+$mods = 'D:\Projects\GTNH-Lite\work\client-comparison\20261202-abba\01-official\game\mods'
+$compatJars = "$mods\StorageDrawers-2.2.31-GTNH.jar;$mods\etfuturum-2.6.65-GTNH.jar;$mods\EnderStorage-1.8.9.jar"
+.\gradlew.bat --no-daemon --max-workers=1 --system-prop=org.gradle.jvmargs=-Xmx2g `
+  -I scripts/maid-wireless-smoke.gradle -PmaidWirelessSmokeNativeJdk=true `
+  "-PcompatJars=$compatJars" "-PironChestJar=$mods\IronChest-6.1.13.jar" `
+  spotlessApply build runServer --offline --no-problems-report --no-configuration-cache
+```
+
+运行目录 `_work/maid-wireless-smoke/run-1796318176972/` 的 `result.txt` 为 `PASS`；服务端日志含
+`MAID_REAL_VEHICLE_PASS cases=11 ... vehicleChange=true`、`MAID_WIRELESS_COMPLETE_PASS cases=46 ironChest=true`、
+`MAID_STORAGE_DRAWERS_PASS cases=13` 和 `MAID_ENDER_STORAGE_PASS cases=6`。`spotlessApply build runServer` 完整成功
+（37 项任务，7 项执行，约 2 分 39 秒）；Spotless、主代码与专项 Checkstyle 均通过。发行 JAR 包含生产
+`EntityAIMaidFollowOwnerVehicle`，不含 `MaidCompatibilitySmoke`、`WirelessIOSmoke` 或 `maidWirelessRegression`
+测试类。

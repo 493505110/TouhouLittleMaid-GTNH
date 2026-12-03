@@ -7,11 +7,14 @@ import net.minecraft.block.Block;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.item.EntityBoat;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.inventory.Container;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.inventory.Slot;
 import net.minecraft.item.ItemStack;
+import net.minecraft.pathfinding.PathEntity;
+import net.minecraft.pathfinding.PathNavigate;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
@@ -314,12 +317,26 @@ final class MaidCompatibilitySmoke {
     }
 
     private static void boats(WorldServer world, EntityPlayer player) throws Exception {
+        // Hodgepodge rejects navigation when any chunk in its search bounds is unloaded.
+        for (int chunkX = 0; chunkX <= 4; chunkX++) {
+            for (int chunkZ = 0; chunkZ <= 4; chunkZ++) {
+                world.theChunkProviderServer.loadChunk(chunkX, chunkZ);
+            }
+        }
+        for (int x = 30; x <= 44; x++) {
+            for (int z = 36; z <= 40; z++) {
+                world.setBlock(x, 3, z, Blocks.stone);
+                for (int y = 4; y <= 6; y++) {
+                    world.setBlock(x, y, z, Blocks.air);
+                }
+            }
+        }
         Class<?> boatType = Class.forName("ganymedes01.etfuturum.entities.EntityNewBoat");
         Class<?> seatType = Class.forName("ganymedes01.etfuturum.entities.EntityNewBoatSeat");
         Method board = boatType.getMethod("addToBoat", Entity.class);
         Entity boat = (Entity) boatType.getConstructor(World.class)
             .newInstance(world);
-        boat.setPosition(32, 81, 38);
+        boat.setPosition(32, 4, 38);
         require(world.spawnEntityInWorld(boat), "spawn real Et Futurum boat");
         // Native onUpdate creates the actual secondary seat on the server.
         boat.onUpdate();
@@ -330,9 +347,13 @@ final class MaidCompatibilitySmoke {
         maid.setMaidOwner(player);
         maid.setPosition(boat.posX, boat.posY, boat.posZ);
         maid.setRideable(true);
+        require(world.spawnEntityInWorld(maid), "spawn maid for vehicle navigation");
+        maid.onGround = true;
         EntityMaid extra = new EntityMaid(world);
         extra.setRideable(true);
         boolean listed = world.playerEntities.contains(player);
+        Entity changedBoat = null;
+        Entity changedBoatSeat = null;
         if (!listed) world.playerEntities.add(player);
         try {
             board.invoke(boat, player);
@@ -357,6 +378,53 @@ final class MaidCompatibilitySmoke {
             require(ai.shouldExecute(), "owner dismount inside range detected");
             ai.startExecuting();
             require(maid.ridingEntity == null, "maid follows owner off boat");
+            changedBoat = (Entity) boatType.getConstructor(World.class)
+                .newInstance(world);
+            changedBoat.setPosition(boat.posX + 10.0D, boat.posY, boat.posZ);
+            require(world.spawnEntityInWorld(changedBoat), "spawn changed owner boat");
+            changedBoat.onUpdate();
+            changedBoatSeat = (Entity) boatType.getMethod("getSeat")
+                .invoke(changedBoat);
+            require(changedBoatSeat != null && seatType.isInstance(changedBoatSeat), "changed boat secondary seat");
+            board.invoke(boat, player);
+            require(VehicleManager.INSTANCE.addMaid(boat, maid), "maid boards old boat before owner changes vehicles");
+            board.invoke(changedBoat, player);
+            require(
+                VehicleManager.INSTANCE.getVehicle(player.ridingEntity) == changedBoat
+                    && VehicleManager.INSTANCE.getVehicle(maid.ridingEntity) == boat,
+                "owner changes to a new boat while maid remains on the old boat");
+            require(ai.shouldExecute(), "owner changing vehicles starts maid follow approach");
+            ai.startExecuting();
+            require(maid.ridingEntity == null, "maid leaves old boat to follow the new owner boat");
+            maid.setPosition(boat.posX, boat.posY, boat.posZ);
+            maid.onGround = true;
+            require(ai.continueExecuting(), "vehicle-change follow remains active while the new boat is distant");
+            PathNavigate navigator = maid.getNavigator();
+            ai.updateTask();
+            PathEntity installedPath = navigator.getPath();
+            require(
+                installedPath != null && installedPath.getCurrentPathLength() > 0 && !navigator.noPath(),
+                "vehicle-change follow installs a path to the new boat");
+            maid.setPosition(boat.posX, boat.posY, boat.posZ);
+            require(VehicleManager.INSTANCE.addMaid(boat, maid), "maid returns to old boat before transfer retry");
+            changedBoat.setPosition(maid.posX + 2.0D, maid.posY, maid.posZ);
+            require(maid.getDistanceSqToEntity(changedBoat) < 9.0D, "changed boat is within boarding range");
+            ai.resetTask();
+            require(ai.shouldExecute(), "maid boards after approaching the changed owner boat");
+            require(
+                VehicleManager.INSTANCE.addMaid(changedBoat, extra),
+                "another maid fills the changed owner boat after the follow decision");
+            ai.startExecuting();
+            require(
+                VehicleManager.INSTANCE.getVehicle(maid.ridingEntity) == boat,
+                "failed target boarding restores maid to old boat");
+            extra.mountEntity(null);
+            ai.resetTask();
+            require(ai.shouldExecute(), "maid retries transfer after target boarding failure");
+            ai.startExecuting();
+            require(
+                VehicleManager.INSTANCE.getVehicle(maid.ridingEntity) == changedBoat,
+                "maid transfers from old boat to new real secondary seat");
             // Storage boats inherit the same class but intentionally have only one seat.
             Entity chestBoat = (Entity) Class.forName("ganymedes01.etfuturum.entities.EntityNewBoatWithChest")
                 .getConstructor(World.class)
@@ -366,13 +434,15 @@ final class MaidCompatibilitySmoke {
                 "single-seat chest boat not treated as two-seat boat");
             chestBoat.setDead();
             System.out.println(
-                "MAID_REAL_VEHICLE_PASS cases=10 secondarySeat=true full=true dismount=true "
-                    + "rangeExact3=true rangeNear29=true chestBoat=true");
+                "MAID_REAL_VEHICLE_PASS cases=11 secondarySeat=true full=true dismount=true "
+                    + "rangeExact3=true rangeNear29=true vehicleChange=true chestBoat=true");
         } finally {
             player.mountEntity(null);
             maid.mountEntity(null);
             maid.setDead();
             extra.setDead();
+            if (changedBoatSeat != null) changedBoatSeat.setDead();
+            if (changedBoat != null) changedBoat.setDead();
             seat.setDead();
             boat.setDead();
             if (!listed) world.playerEntities.remove(player);

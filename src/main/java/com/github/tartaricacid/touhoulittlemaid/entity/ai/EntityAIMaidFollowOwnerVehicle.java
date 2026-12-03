@@ -48,11 +48,18 @@ public final class EntityAIMaidFollowOwnerVehicle extends EntityAIBase {
         }
 
         if (maidVehicle != null) {
+            if (ownerVehicle != null && ownerVehicle != maidVehicle) {
+                if (!VehicleManager.INSTANCE.canAddMaid(ownerVehicle)) {
+                    return false;
+                }
+                this.vehicle = ownerVehicle;
+                this.action = this.maid.getDistanceSqToEntity(ownerVehicle) < INTERACTION_RANGE_SQUARED ? Action.BOARD
+                    : Action.APPROACH;
+                return true;
+            }
             boolean ownerDismounted = this.ownerVehicleSeenTick != Integer.MIN_VALUE && owner.ridingEntity == null
                 && this.maid.ticksExisted - this.ownerVehicleSeenTick <= DISMOUNT_COOLDOWN_TICKS;
-            boolean ownerChangedVehicle = ownerVehicle != null && ownerVehicle != maidVehicle;
-            if ((ownerDismounted || ownerChangedVehicle)
-                && this.maid.getDistanceSqToEntity(owner) < INTERACTION_RANGE_SQUARED) {
+            if (ownerDismounted && this.maid.getDistanceSqToEntity(owner) < INTERACTION_RANGE_SQUARED) {
                 this.vehicle = maidVehicle;
                 this.action = Action.DISMOUNT;
                 return true;
@@ -73,10 +80,21 @@ public final class EntityAIMaidFollowOwnerVehicle extends EntityAIBase {
     @Override
     public void startExecuting() {
         if (this.action == Action.BOARD) {
-            VehicleManager.INSTANCE.addMaid(this.vehicle, this.maid);
+            Entity previousVehicle = this.maid.ridingEntity;
+            if (previousVehicle != null) {
+                this.maid.mountEntity(null);
+            }
+            if (!VehicleManager.INSTANCE.addMaid(this.vehicle, this.maid) && this.maid.ridingEntity == null
+                && previousVehicle != null
+                && !previousVehicle.isDead) {
+                this.maid.mountEntity(previousVehicle);
+            }
         } else if (this.action == Action.DISMOUNT) {
             this.maid.mountEntity(null);
         } else if (this.action == Action.APPROACH) {
+            if (this.maid.ridingEntity != null) {
+                this.maid.mountEntity(null);
+            }
             this.repathCooldown = 0;
         }
     }
