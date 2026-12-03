@@ -3566,6 +3566,28 @@ Forge 1.7.10 生成反编译源 `build/rfg/minecraft-src/java/net/minecraft/enti
 完整 `spotlessApply build runServer` 成功（37 项任务，19 项执行，耗时 2m 36s），专用服与 smoke Checkstyle 通过；
 发布 JAR 不含 `MaidFishingSmoke`。
 
+## 218. P3：钓鱼座位搜索使用任务范围
+
+2026-12-03，JDK 25.0.5.1。上游 `MaidNearestLivingEntitySensor` 通过 `EntityMaid#searchDimension()` 取候选，
+按女仆距离排序；默认 `IMaidTask#searchDimension` 以当前限制中心和任务搜索半径构造水平 AABB，并在垂直方向扩展 4 格。
+`MaidFindSitTask` 从可见候选中取第一个存活、未载人、且处于限制区内的椅子 / 船，没有额外 12 格距离门槛或寻路成功门槛。
+本端已核对 Forge 1.7.10 的 `World#getEntitiesWithinAABBExcludingEntity(Entity, AxisAlignedBB)`、
+`AxisAlignedBB#expand(double,double,double)` 和 `EntityCreature#isWithinHomeDistance(int,int,int)`；
+通过当前钓鱼任务的 `IMaidTask#searchDimension` 查询实体，并在存活、空座、限制区、视线条件中选择最近候选。
+
+精简专用服烟测使用半径 20 的工作限制区：一个在任务 AABB 内但超出球形限制区的椅子不被选中；另一个距离女仆超过 12 格、
+但仍在任务范围与限制区内的椅子被找到并实际登乘。该用例也验证目标不依赖额外寻路成功检查。
+
+```powershell
+.\gradlew.bat -I scripts/maid-fishing-smoke.gradle -PmaidFishingSmokeNativeJdk=true spotlessApply build runServer --offline --no-problems-report
+```
+
+验证结果：`_work/maid-fishing-smoke/run-1796281251742/result.txt` 为 `PASS`；专用服日志通过
+`MAID_FISHING_SEAT_SEARCH_PASS radius=20 beyond12=true outsideRestriction=false selected=true`，并通过遮挡、
+无座提示、无水登座、1.7 格登座及钓鱼水点顺序回归。`spotlessApply build runServer` 完整成功（37 项任务，19 项执行，
+耗时 4m 15s），主代码和 smoke Checkstyle 通过；发行 JAR `touhou_little_maid-5bd5fb4-master+5bd5fb47b1-dirty.jar`
+不含 `MaidFishingSmoke`。
+
 ## 217. P3：钓鱼寻座要求可见
 
 2026-12-03，JDK 25.0.5.1。上游 `MaidNearestLivingEntitySensor` 先收集存活 `LivingEntity`，再由

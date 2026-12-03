@@ -64,17 +64,17 @@ public class EntityAIMaidFishing extends EntityAIBase {
         }
         cooldown = 12 + maid.getRNG()
             .nextInt(12);
-        List<Entity> candidates = maid.worldObj
-            .getEntitiesWithinAABBExcludingEntity(maid, maid.boundingBox.expand(12, 4, 12));
+        List<Entity> candidates = maid.worldObj.getEntitiesWithinAABBExcludingEntity(
+            maid,
+            maid.getTask()
+                .searchDimension(maid));
         seat = null;
-        double distance = 12 * 12;
+        double distance = Double.POSITIVE_INFINITY;
         for (Entity candidate : candidates) {
             double nextDistance = maid.getDistanceSqToEntity(candidate);
             if (candidate.riddenByEntity == null && usableSeat(candidate)
                 && maid.canEntityBeSeen(candidate)
-                && nextDistance < distance
-                && (nextDistance <= 4 || maid.getNavigator()
-                    .getPathToEntityLiving(candidate) != null)) {
+                && nextDistance < distance) {
                 seat = candidate;
                 distance = nextDistance;
             }

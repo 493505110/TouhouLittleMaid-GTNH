@@ -17,6 +17,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityChair;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 import com.github.tartaricacid.touhoulittlemaid.entity.projectile.MaidFishingHook;
+import com.github.tartaricacid.touhoulittlemaid.task.TaskFishing;
 
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.Mod;
@@ -64,10 +65,11 @@ public final class MaidFishingSmoke {
             verifyVerticalLayerOrder(world);
             verifyHomeRestrictionAnchor(world);
             verifyNoSeatBubble(world);
+            verifySeatSearchDimension(world);
             verifySeatWithoutNearbyWater(world);
             complete("PASS");
             System.out.println(
-                "MAID_FISHING_SCAN_ORDER_PASS horizontal=51,79,53 nearest=53,79,50 vertical=83,79,50 above=80,80,50 home=126,79,50 nearer=135,79,50 seatWithoutWater=true");
+                "MAID_FISHING_SCAN_ORDER_PASS horizontal=51,79,53 nearest=53,79,50 vertical=83,79,50 above=80,80,50 home=126,79,50 nearer=135,79,50 seatWithoutWater=true seatSearchRadius=20");
         } catch (Throwable failure) {
             failure.printStackTrace();
             complete("FAIL");
@@ -209,6 +211,80 @@ public final class MaidFishingSmoke {
         blockedChair.setDead();
         System.out.println("MAID_FISHING_SEAT_VISIBILITY_PASS visible=false selected=false bubble=true");
         System.out.println("MAID_FISHING_NO_SEAT_BUBBLE_PASS key=" + NO_SEAT_BUBBLE + " duration=300");
+    }
+
+    private void verifySeatSearchDimension(WorldServer world) {
+        int centerX = 120;
+        int centerY = 80;
+        int centerZ = 50;
+        clearTestArea(world, centerX, centerY, centerZ);
+
+        EntityMaid outsideMaid = searchMaid(world, centerX, centerY, centerZ, 20);
+        EntityChair outsideChair = new EntityChair(world);
+        outsideChair.setPosition(centerX + 19.5D, centerY, centerZ + 10.5D);
+        outsideChair.setNoGravity(true);
+        require(world.spawnEntityInWorld(outsideChair), "spawn chair outside the spherical home restriction");
+        require(
+            outsideMaid.getDistanceSqToEntity(outsideChair) > 12 * 12,
+            "outside restriction chair also lies beyond the former 12-block search radius");
+        require(
+            outsideMaid.getTask()
+                .searchDimension(outsideMaid)
+                .intersectsWith(outsideChair.boundingBox),
+            "outside restriction chair is within the task search AABB and reaches the filter");
+        require(
+            outsideMaid.worldObj.getEntitiesWithinAABBExcludingEntity(
+                outsideMaid,
+                outsideMaid.getTask()
+                    .searchDimension(outsideMaid))
+                .contains(outsideChair),
+            "Forge AABB entity query includes the candidate inside the task search bounds");
+        require(!new EntityAIMaidFishing(outsideMaid).shouldExecute(), "seat outside the work restriction is rejected");
+        require(outsideMaid.ridingEntity == null, "maid remains unmounted when only an out-of-range seat exists");
+        outsideMaid.setDead();
+        outsideChair.setDead();
+
+        EntityMaid maid = searchMaid(world, centerX, centerY, centerZ, 20);
+        EntityChair chair = new EntityChair(world);
+        chair.setPosition(centerX + 13.5D, centerY, centerZ + 0.5D);
+        chair.setNoGravity(true);
+        require(world.spawnEntityInWorld(chair), "spawn chair beyond the old fixed seat-search bound");
+        double distanceSq = maid.getDistanceSqToEntity(chair);
+        require(distanceSq > 12 * 12, "eligible chair is beyond the old 12-block search radius");
+        require(maid.isWithinHome(chair), "eligible chair is within the configured 20-block work restriction");
+        require(
+            maid.getTask()
+                .searchDimension(maid)
+                .intersectsWith(chair.boundingBox),
+            "eligible chair is inside the active fishing task search AABB");
+
+        EntityAIMaidFishing fishing = new EntityAIMaidFishing(maid);
+        require(fishing.shouldExecute(), "fishing task finds an eligible chair beyond 12 blocks");
+        maid.setPosition(chair.posX - 1.7D, centerY, chair.posZ);
+        fishing.updateTask();
+        require(maid.ridingEntity == chair, "search selects the distant eligible chair for boarding");
+        fishing.resetTask();
+        maid.mountEntity(null);
+        maid.setDead();
+        chair.setDead();
+        System.out
+            .println("MAID_FISHING_SEAT_SEARCH_PASS radius=20 beyond12=true outsideRestriction=false selected=true");
+    }
+
+    private EntityMaid searchMaid(WorldServer world, int x, int y, int z, int homeRadius) {
+        EntityMaid maid = new EntityMaid(world);
+        maid.setPosition(x + 0.5D, y, z + 0.5D);
+        maid.setTamed(true);
+        maid.setRideable(true);
+        maid.setChatBubbleShow(true);
+        maid.getMaidInventory()
+            .setInventorySlotContents(MaidInventory.MAIN_HAND, new ItemStack(Items.fishing_rod));
+        require(maid.setTask(TaskFishing.ID), "select fishing task for task-bounded seat search");
+        maid.setHomeMode(true);
+        maid.setHomeArea(x, y, z, homeRadius);
+        require(world.spawnEntityInWorld(maid), "spawn fishing maid with configured work restriction");
+        require(maid.hasHome() && maid.func_110174_bM() == homeRadius, "work restriction uses requested radius");
+        return maid;
     }
 
     private static void clearTestArea(WorldServer world, int centerX, int centerY, int centerZ) {
