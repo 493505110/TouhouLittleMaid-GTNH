@@ -1,0 +1,61 @@
+// MIT. Reobfuscated controller for a real third-party altar entity on the selected release runtime.
+gradle.beforeProject { p ->
+    p.afterEvaluate {
+        if (p == p.rootProject) {
+            def smoke = p.sourceSets.create('maidRealEntityRegression')
+            smoke.java.srcDir(p.file('src/smoke/java'))
+            smoke.java.include('**/RealCompatEntitySmoke.java')
+            smoke.compileClasspath += p.sourceSets.main.output + p.sourceSets.main.compileClasspath
+            p.tasks.named(smoke.compileJavaTaskName, JavaCompile).configure {
+                dependsOn(p.tasks.named('classes'))
+                if ((p.findProperty('realEntityNativeJdk') ?: 'false').toString().toBoolean()) {
+                    // Explicit local ct.sym workaround; bytecode and actual Java17 execution checked separately.
+                    options.release.unset()
+                    sourceCompatibility = '17'
+                    targetCompatibility = '17'
+                } else options.release.set(17)
+                options.compilerArgs.add('-Xlint:-options')
+            }
+            def directory = p.layout.projectDirectory.dir('_work/maid-real-entity-smoke/package')
+            def dev = p.tasks.register('maidRealEntitySmokeDevJar', Jar) {
+                dependsOn(p.tasks.named(smoke.classesTaskName))
+                from(smoke.output)
+                destinationDirectory.set(directory)
+                archiveFileName.set('tlm-real-entity-smoke-dev.jar')
+            }
+            def release = p.tasks.named('reobfJar').get()
+            def packaged = p.tasks.register('packageMaidRealEntitySmoke', release.class.superclass) {
+                setInputJarFromTask(dev)
+                mcVersion.set(release.mcVersion)
+                srg.set(release.srg)
+                fieldCsv.set(release.fieldCsv)
+                methodCsv.set(release.methodCsv)
+                exceptorCfg.set(release.exceptorCfg)
+                recompMcJar.set(release.recompMcJar)
+                referenceClasspath.from(release.referenceClasspath, smoke.compileClasspath)
+                destinationDirectory.set(directory)
+                archiveFileName.set('tlm-real-entity-smoke.jar')
+            }
+            p.tasks.register('verifyMaidRealEntitySmoke') {
+                dependsOn(packaged)
+                doLast {
+                    new java.util.zip.ZipFile(directory.file('tlm-real-entity-smoke.jar').asFile).withCloseable { zip ->
+                        int count = 0
+                        zip.entries().each { entry ->
+                            if (!entry.name.endsWith('.class')) return
+                            if (!entry.name.startsWith('com/github/tartaricacid/touhoulittlemaid/smoke/RealCompatEntitySmoke')) {
+                                throw new GradleException('Unexpected class in acceptance controller: ' + entry.name)
+                            }
+                            byte[] bytes = zip.getInputStream(entry).withCloseable { it.bytes }
+                            int major = ((bytes[6] & 255) << 8) | (bytes[7] & 255)
+                            if (major > 61) throw new GradleException('Java17-incompatible controller: ' + major + ' ' + entry.name)
+                            count++
+                        }
+                        if (!count) throw new GradleException('Empty acceptance controller')
+                        logger.lifecycle('REAL_ENTITY_JAR_JAVA17_PASS classes=' + count)
+                    }
+                }
+            }
+        }
+    }
+}

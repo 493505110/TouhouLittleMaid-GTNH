@@ -5433,3 +5433,82 @@ Forge `CommandEvent` / `PlayerInteractEvent`。聊天点击读取真实 `Mouse.g
 本片使用 JDK 25、开发映射、`withAngelica=false` 精简客户端及集成服；自动设置光标后调用原生聊天
 点击方法、controller 发包，不代表真人输入、独立双端、Java 17 或完整 GTNH 整包验收。
 客户端无可用 OpenAL 设备而进入静音模式，声音听测待办保留。
+
+## 252. P2 / P6：真实暮色实体祭坛产出与 Java 17 发布包运行
+
+2026-12-04。复用本地 GTNH 2.9.0 完整客户端及真实 `TwilightForest-2.7.45.jar`，
+控制器按实际类 `twilightforest.entity.passive.EntityTFTinyBird` 查询运行时 `EntityList` 注册名，
+并检查其 CodeSource 为真实暮色 JAR（兼容 RFB 的 `jar:` URL）。不将本仓库临时注册的实体作为第三方产出。
+
+已对照上游 `crafting/AltarRecipe` 的实体及附加 NBT 分支，核对本地 1.7.10 的
+`EntityList`、`Entity#writeToNBT`、`WorldServer#saveAllChunks`、实体追踪及
+`GuiInventory#func_147046_a`。对真实暮色 JAR 使用 `javap -c` 确认 `BirdType` 为整数 NBT，
+读写分别调用 `setBirdType/getBirdType`，通过 DataWatcher 16 同步；该值可选择实际客户端纹理。
+
+专项控制器独立重映射后装入完整包隔离实例，只包含自身两个 class，逐一要求 major ≤61；
+不增加生产模组依赖、不复制暮色源码或资产。Java 25 完整构建及打包命令：
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-real-entity-smoke.gradle -PrealEntityNativeJdk=true spotlessApply build verifyMaidRealEntitySmoke --offline --no-problems-report
+```
+
+日志 `_work/real-entity-build.log`：`BUILD SUCCESSFUL in 3m 3s`，39 项任务，21 项执行、18 项 up-to-date，
+配置缓存保存；生产与 `maidRealEntityRegression` Checkstyle XML 均零 error，
+控制器输出 `REAL_ENTITY_JAR_JAVA17_PASS classes=2`。
+显式 `realEntityNativeJdk=true` 只绕过已记录的本地 `ct.sym` 限制，source / target17
+不单独作为 Java 17 API 兼容证明；后续证据来自实际选定 Java 17 的独立客户端 JVM。
+
+```powershell
+.\scripts\run-maid-real-entity-smoke.ps1 -JavaExecutable 'D:\Projects\TouhouLittleMaid-GTNH\_work\gradle-home\jdks\eclipse_adoptium-17-amd64-windows.2\bin\java.exe' -JavaMajor 17 -NativeLibraryDirectory 'D:\Projects\GTNH-Lite\work\toolchains\mesa26-mingw\x64' -JvmArgument '-Djava.awt.headless=true' -SkipBuild
+```
+
+脚本顺序启动 write / read 两个实际 JVM，前者通过真实多方块祭坛生产回调生成实体；
+取消一次实体加入事件后要求三份材料及 1P 守恒，再成功消费一份材料及 0.1P。
+产物要求暮色专属 `BirdType=2` 和附加 `ForgeData` 标记，随后保存真实 Anvil 存档。
+read 只从同一存档加载原 UUID，不重新合成；两轮分别等待真实追踪实体和暮色客户端渲染器，
+在 RenderTick END 等待三帧后截图，并检查实体预览区域非背景像素。
+脚本校验同一发布 JAR 的 SHA-256、实际 JVM major、各轮结果及必要标记；启动前清除旧 PASS。
+
+首轮隔离配置复制完成后，Java 17 客户端实际加载 Mesa 24.1.0 llvmpipe，
+Angelica FFP 着色器反复以 `u_MVPMatrix` 的 invariant qualifier 不一致链接失败。
+该轮尚未进入祭坛，确认此图形错误后停止测试 JVM，保存至同实例
+`diagnostics/mesa24-first-attempt/`；不是祭坛失败证据，也不作为 PASS。
+随后旧 `mesa-only-agent.jar` 被 Java 17 以 class major69 拒绝（该轮退出 1），
+原日志保存为 `diagnostics/java25-preloader/`。本地预加载器源码只有
+`public static void premain(String path) { System.load(path); }`，重新编译为 major61：
+
+```powershell
+& 'C:\Users\zhou2008\AppData\Local\Programs\Temurin\jdk-25.0.5.1+2\bin\javac.exe' -source 17 -target 17 -d '_work/full-pack-smoke/mesa-preloader-java17' '_work/full-pack-smoke/MesaOnlyAgent.java'
+& 'C:\Users\zhou2008\AppData\Local\Programs\Temurin\jdk-25.0.5.1+2\bin\jar.exe' cfm '_work/full-pack-smoke/mesa-only-agent-java17.jar' '_work/full-pack-smoke/mesa-only-manifest.mf' -C '_work/full-pack-smoke/mesa-preloader-java17' .
+.\scripts\run-maid-real-entity-smoke.ps1 -JavaExecutable 'D:\Projects\TouhouLittleMaid-GTNH\_work\gradle-home\jdks\eclipse_adoptium-17-amd64-windows.2\bin\java.exe' -JavaMajor 17 -NativeLibraryDirectory 'D:\Projects\GTNH-Lite\work\toolchains\mesa26-mingw\x64' -JvmArgument @('-Djava.awt.headless=true','-javaagent:D:\Projects\TouhouLittleMaid-GTNH\_work\full-pack-smoke\mesa-only-agent-java17.jar=D:\Projects\GTNH-Lite\work\toolchains\mesa26-mingw\x64\opengl32.dll') -ReuseDirectory 'D:\Projects\TouhouLittleMaid-GTNH\_work\maid-full-pack-smoke\visual-1-20261204-151545-852' -SkipBuild
+```
+
+`ReuseDirectory` 仅复用本片隔离副本，第一阶段仍要求不存在旧的 `real-entity.properties`，
+防止覆盖已有写入证据；未删除源配置、未移除其他整包模组，预加载工具不进入发布 JAR。
+
+预加载修复轮日志 `_work/real-entity-java17-mesa26-fixed.log`：实际 Mesa 26.2.6 /
+`D3D12 (Microsoft Basic Render Driver)`，Forge 识别 324 个容器，控制器确认 Java 17.0.21。
+完成资源加载后在进入祭坛前以原生退出码 `-2147024809` 终止，没有 PASS 或实体状态文件；
+诊断副本 `diagnostics/mesa26-d3d12/` 保留。后续相同命令只在调用作用域设置
+`GALLIUM_DRIVER=llvmpipe`，恢复调用方原值，运行脚本的 `runtime.json` 记录实际图形环境。
+
+llvmpipe write 轮归档为同实例 `runs/20261204-154725-472/count-1/`，实际 Java 为
+Temurin 17.0.21+9，`result.txt=PASS`，进程正常退出，runner 输出 `MAID_FULL_PACK_RUNNER_PASS`。
+运行时注册名为 `TwilightForest.Tiny Bird`，实体 UUID 为
+`ac074442-70f6-465c-a572-f35fe79ce5d4`；生成、专有 NBT、取消生成守恒和成功扣料断言均通过。
+真实客户端选择 `twilightforest.client.renderer.entity.RenderTFTinyBird`，截图中心有 745 个非背景像素。
+已查看 `screenshots/real-third-party-entity-write.png`，红色小鸟几何及纹理正常显示。
+本轮发布包 SHA-256 为 `E763395AFE4BBA2081D3AF5A4A2A65D53ACE9A5BF6072079335669FC6B94F7FD`；
+该软件渲染截图只用于外观与运行验收，不作为硬件帧率证据。
+
+read 轮归档为同实例 `runs/20261204-160320-603/count-1/`，第二个实际 JVM 从原 Anvil
+加载同一 UUID，`BirdType=2` 与 `ForgeData.RealCompatMarker` 均保留，输出
+`REAL_COMPAT_ENTITY_ANVIL_RESTART_PASS`。客户端再次选择同一暮色渲染器，预览有 683 个非背景像素；
+已查看 `screenshots/real-third-party-entity-read.png`，重载后红色小鸟外观正常。
+两轮均正常退出且 `result.txt=PASS`，发布包 SHA-256 一致；最终脚本输出
+`REAL_ENTITY_ACCEPTANCE_RUNNER_PASS java=17`，汇总
+`_work/maid-real-entity-smoke/results/20261204-161742-234-java17.json`。
+
+本片覆盖当前发布包在完整 GTNH 客户端 / 集成服中的真实第三方实体祭坛产出、失败守恒、
+NBT 同步、跨 JVM 持久化及预览外观；不扩大为全部新增功能、独立专用服或硬件性能验收。
+OpenAL 无可用默认输出设备，进入静音模式，声音人工听测仍未完成。
