@@ -73,8 +73,8 @@ public final class MaidNavigate extends PathNavigate {
             MathHelper.floor_double(y + 0.5D),
             MathHelper.floor_double(z));
         PathEntity active = getPath();
-        if (active instanceof MaidSwimPathFinder.SwimPath && !active.isFinished()
-            && goal.equals(active.getFinalPathPoint())) {
+        if (active instanceof MaidSwimPathFinder.SwimPath swimming && !active.isFinished()
+            && swimming.hasTarget(goal)) {
             return active;
         }
         return new MaidSwimPathFinder(maid).findPath(goal, getPathSearchRange());
@@ -142,7 +142,8 @@ public final class MaidNavigate extends PathNavigate {
                 && (maid.isInsideOfMaterial(Material.water) || upcomingWater(path))) {
                 nextSwimAttempt = maid.ticksExisted + SWIM_RETRY_TICKS;
                 PathEntity swimming = findSwimPath(end.xCoord, end.yCoord, end.zCoord);
-                if (swimming != null && setPath(swimming, requestedSpeed)) {
+                if (swimming instanceof MaidSwimPathFinder.SwimPath route && route.canReach()
+                    && setPath(route, requestedSpeed)) {
                     closePassedDoors();
                     swimAlong(getPath());
                     return;

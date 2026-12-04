@@ -1071,18 +1071,18 @@ public final class MaidSwimSmoke {
             .clearPathEntity();
         PathEntity upperOnly = probe.getNavigator()
             .getPathToXYZ(goalX + 0.5D, goalY - 1, startZ + 0.5D);
+        PathPoint upperEnd = upperOnly == null ? null : upperOnly.getFinalPathPoint();
         float upperCost;
         boolean usedBoardingPrefix = false;
-        if (isSwimPath(upperOnly)) {
-            require(
-                upperOnly.getFinalPathPoint().xCoord == goalX && upperOnly.getFinalPathPoint().yCoord == goalY - 1
-                    && upperOnly.getFinalPathPoint().zCoord == startZ,
-                "upper-only water path reaches the same target");
+        if (isSwimPath(upperOnly) && upperEnd != null
+            && upperEnd.xCoord == goalX
+            && upperEnd.yCoord == goalY - 1
+            && upperEnd.zCoord == startZ) {
             require(minimumPathY(upperOnly) >= startY, "closed lower gap forces the upper route");
             upperCost = swimmingPathCost(upperOnly, startX, startY, startZ, goalX, goalY - 1, startZ);
         } else {
-            // The broad pool can exhaust the upstream-sized search budget. The dry route contains
-            // a verified traversable prefix to this same water target, so it remains a valid candidate.
+            // The broad pool can exhaust the upstream-sized search budget and return a partial route.
+            // The dry route contains a verified traversable prefix to this target, so it remains a valid candidate.
             upperCost = swimmingPathCost(landPath, startX, startY, startZ, goalX, goalY - 1, startZ);
             usedBoardingPrefix = true;
         }

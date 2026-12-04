@@ -1,5 +1,6 @@
 package com.github.tartaricacid.touhoulittlemaid.smoke;
 
+import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
@@ -7,6 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
+import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
 import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.ai.EntityAITasks;
@@ -22,7 +24,14 @@ import net.minecraft.world.ChunkCoordIntPair;
 import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.ForgeChunkManager;
 
+import com.github.tartaricacid.touhoulittlemaid.api.block.IMaidEdibleBlock;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidEdible;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidActivity;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidBrain;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.edible.MaidEdibleBlockAction;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.edible.MaidEdibleBlockManager;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidSchedule;
 import com.github.tartaricacid.touhoulittlemaid.task.TaskIdle;
 
 import cpw.mods.fml.common.FMLCommonHandler;
@@ -54,6 +63,8 @@ public final class MaidSwimRangeSmoke {
     private int probes;
     private int startEntityTick;
     private long startWorldTick;
+    private int partialArrivalTick = -1;
+    private boolean continuedAfterPartial;
     private boolean started;
     private boolean done;
 
@@ -130,6 +141,7 @@ public final class MaidSwimRangeSmoke {
 
         testCumulativeDetour();
         testDiagonalDistance();
+        testPartialRoutes();
         startMovement();
     }
 
@@ -198,6 +210,263 @@ public final class MaidSwimRangeSmoke {
         pass("DIAGONAL_EUCLIDEAN_LIMIT", "range=4 steps=3 walkedDistance=" + 3.0D * Math.sqrt(2.0D));
     }
 
+    private void testPartialRoutes() {
+        setTunnelBarrier(true);
+        PathEntity partial = route(maid, X + 40, Z);
+        record("PARTIAL_BASELINE_DIAGNOSTIC requested=" + (X + 40) + " path=" + describe(partial));
+        requireFullSwim(partial, X + 9, Z, "blocked XYZ request returns the closest water route");
+        require(partial.getCurrentPathLength() == 9, "partial route stops immediately before the sealed barrier");
+        require(!canReach(partial), "blocked partial route records an unreached requested target");
+        pass("PARTIAL_XYZ_ROUTE", "requested=" + (X + 40) + " end=" + (X + 9) + " steps=9");
+
+        EntityCow target = new EntityCow(world);
+        target.setPosition(X + 40.5D, Y, Z + 0.5D);
+        maid.getNavigator()
+            .clearPathEntity();
+        PathEntity entityPartial = maid.getNavigator()
+            .getPathToEntityLiving(target);
+        requireFullSwim(entityPartial, X + 9, Z, "blocked entity request keeps its closest water route");
+        pass("PARTIAL_ENTITY_ROUTE", "requested=" + (X + 40) + " end=" + (X + 9));
+
+        require(
+            maid.getNavigator()
+                .setPath(partial, 1.0D),
+            "install active partial route");
+        require(
+            maid.getNavigator()
+                .getPathToXYZ(X + 40.5D, Y, Z + 0.5D) == partial,
+            "same original request reuses the active partial route");
+        pass("PARTIAL_ORIGINAL_TARGET_CACHE", "sameObject=true");
+        PathEntity endpointRequest = maid.getNavigator()
+            .getPathToXYZ(X + 9.5D, Y, Z + 0.5D);
+        require(endpointRequest != partial, "requesting the partial endpoint is a different target");
+        requireFullSwim(endpointRequest, X + 9, Z, "endpoint request gets its own complete route");
+        require(canReach(endpointRequest), "requesting the endpoint independently records a reached target");
+        require(!partial.isSamePath(endpointRequest), "equal nodes retain distinct requested targets and reach status");
+        require(
+            maid.getNavigator()
+                .setPath(endpointRequest, 1.0D)
+                && maid.getNavigator()
+                    .getPath() == endpointRequest,
+            "setPath installs the distinct endpoint request even when its nodes match");
+        pass("PARTIAL_ENDPOINT_TARGET_IDENTITY", "sameNodes=true distinctRequest=true");
+
+        require(
+            maid.getNavigator()
+                .setPath(partial, 1.0D),
+            "restore original active partial route");
+        partial.setCurrentPathIndex(partial.getCurrentPathLength());
+        setTunnelBarrier(false);
+        PathEntity reopened = maid.getNavigator()
+            .getPathToXYZ(X + 40.5D, Y, Z + 0.5D);
+        require(reopened != partial, "finished partial route is not cached after opening the barrier");
+        requireFullSwim(reopened, X + 40, Z, "fresh search reaches the original target after opening the barrier");
+        require(canReach(reopened), "opened target is reached by the fresh search");
+        pass("FINISHED_PARTIAL_REOPENS", "freshObject=true complete=true");
+        maid.getNavigator()
+            .clearPathEntity();
+        testStartOnlyPartial();
+        testLandPathKeepsDestination();
+        testPartialStrictTie();
+        testGeneratedTargetAtVisitLimit();
+        testEdibleRejectsPartial();
+    }
+
+    private void testStartOnlyPartial() {
+        int z = 90;
+        fillBox(X - 1, X + 1, z - 1, z + 1);
+        carveCell(X, z);
+        EntityMaid probe = newProbe(X, z);
+        PathEntity first = route(probe, X + 5, z);
+        requireFullSwim(first, X, z, "sealed single-cell room returns the starting node");
+        require(first.getCurrentPathLength() == 1, "start-only partial route has one node");
+        require(!canReach(first), "start-only route does not mark its unreachable request as reached");
+        require(
+            first.getVectorFromIndex(probe, 0)
+                .squareDistanceTo(probe.posX, probe.boundingBox.minY, probe.posZ) == 0.0D,
+            "start-only route retains the current entity position");
+        require(
+            probe.getNavigator()
+                .setPath(first, 1.0D),
+            "install start-only partial route");
+        require(
+            probe.getNavigator()
+                .getPathToXYZ(X + 5.5D, Y, z + 0.5D) == first,
+            "start-only active route is cached for its original request");
+        pass("START_ONLY_PARTIAL", "nodes=1 currentPosition=true sameRequestCached=true");
+
+        PathEntity second = probe.getNavigator()
+            .getPathToXYZ(X + 6.5D, Y, z + 0.5D);
+        requireFullSwim(second, X, z, "second unreachable target also returns the starting node");
+        require(second != first && !first.isSamePath(second), "same start-only nodes do not merge distinct targets");
+        require(
+            probe.getNavigator()
+                .setPath(second, 1.0D)
+                && probe.getNavigator()
+                    .getPath() == second,
+            "setPath installs the second start-only request");
+        pass("START_ONLY_TARGET_IDENTITY", "sameNode=true distinctRequests=true");
+        double beforeX = probe.posX;
+        double beforeY = probe.posY;
+        double beforeZ = probe.posZ;
+        probe.getNavigator()
+            .onUpdateNavigation();
+        require(
+            second.isFinished() && probe.getNavigator()
+                .noPath() && probe.posX == beforeX && probe.posY == beforeY && probe.posZ == beforeZ,
+            "one navigation update finishes the start-only path without moving the entity");
+        pass("START_ONLY_IMMEDIATE_FINISH", "finished=true displacement=0");
+        PathEntity current = route(probe, X, z);
+        requireFullSwim(current, X, z, "current-position request returns its own start node");
+        require(current.getCurrentPathLength() == 1 && canReach(current), "current-position target is reached");
+        pass("CURRENT_POSITION_REACHED", "nodes=1 reached=true");
+    }
+
+    private void testPartialStrictTie() {
+        int z = 100;
+        fillBox(X - 1, X + 3, z - 1, z + 3);
+        carveCell(X, z);
+        carveCell(X, z + 1);
+        carveCell(X + 1, z);
+        EntityMaid probe = newProbe(X, z);
+        PathEntity tied = route(probe, X + 2, z + 2);
+        requireFullSwim(tied, X, z + 1, "strict closest-node tie keeps the first generated south neighbor");
+        require(!canReach(tied), "tied closest node does not reach the isolated target");
+        pass("PARTIAL_STRICT_HEURISTIC_TIE", "equalDistance=sqrt5 firstGenerated=south");
+    }
+
+    private void testGeneratedTargetAtVisitLimit() {
+        int[] rows = { 104, 106, 108, 110, 112, 114, 116, 119 };
+        int farX = 150;
+        fillBox(X - 1, farX + 1, rows[0] - 1, rows[rows.length - 1] + 1);
+        for (int row = 0; row < rows.length; row++) {
+            for (int x = X; x <= farX; x++) carveCell(x, rows[row]);
+            if (row + 1 < rows.length) {
+                int turnX = row % 2 == 0 ? farX : X;
+                for (int z = rows[row]; z <= rows[row + 1]; z++) carveCell(turnX, z);
+            }
+        }
+        EntityMaid probe = newProbe(X, rows[0]);
+        probe.getEntityAttribute(SharedMonsterAttributes.followRange)
+            .setBaseValue(1024.0D);
+        PathEntity generated = route(probe, X, rows[rows.length - 1]);
+        requireFullSwim(generated, X, rows[rows.length - 1], "last generated node remains the best partial endpoint");
+        require(generated.getCurrentPathLength() == 1023, "single-lane snake reaches its goal after 1023 edges");
+        require(!canReach(generated), "generated but unpopped goal remains unreached when 1023-pop budget expires");
+        pass("GENERATED_TARGET_AT_VISIT_LIMIT", "steps=1023 endpointEqualsGoal=true reached=false");
+    }
+
+    private void testEdibleRejectsPartial() {
+        final int z = 80;
+        final int foodX = X + 4;
+        fillBox(X - 1, X + 5, z - 1, z + 1);
+        for (int x = X; x <= foodX; x++) carveCell(x, z);
+        for (int y = Y; y <= Y + 1; y++) world.setBlock(X + 2, y, z, Blocks.stone);
+        world.setBlock(foodX, Y, z, Blocks.melon_block);
+        final EntityMaid probe = newProbe(X, z);
+        probe.setTamed(true);
+        probe.setFavorability(64);
+        probe.setSchedule(MaidSchedule.ALL);
+        probe.setSchedulePoint("work", X, Y, z);
+        probe.setSchedulePoint("idle", X, Y, z);
+        probe.setSchedulePoint("rest", X, Y, z);
+        probe.setScheduleDimension(world.provider.dimensionId);
+        probe.setScheduleConfigured(true);
+        probe.setHomeMode(true);
+        require(probe.isHomeMode() && probe.hasHome(), "edible partial probe keeps a home containing the food");
+        require(probe.setTask(TaskIdle.ID), "edible partial probe uses the production idle task");
+        probe.getBrain()
+            .tick();
+        require(
+            probe.getBrain()
+                .getActivity() == MaidActivity.WORK,
+            "edible partial probe enters the production WORK activity");
+        probe.getBrain()
+            .setMemory(MaidBrain.EDIBLE_BLOCK_ACTION, MaidEdibleBlockAction.TRY_STEAL);
+        final int[] calls = new int[2];
+        MaidEdibleBlockManager.register(new IMaidEdibleBlock() {
+
+            @Override
+            public boolean shouldMoveTo(EntityMaid candidate, int x, int y, int blockZ, Block block, int metadata) {
+                boolean matches = candidate == probe && x == foodX
+                    && y == Y
+                    && blockZ == z
+                    && block == Blocks.melon_block;
+                if (matches) calls[0]++;
+                return matches;
+            }
+
+            @Override
+            public int getFavorabilityPoints(EntityMaid candidate, int x, int y, int blockZ, Block block,
+                int metadata) {
+                return 1;
+            }
+
+            @Override
+            public boolean consume(EntityMaid candidate, int x, int y, int blockZ, Block block, int metadata) {
+                calls[1]++;
+                return world.setBlockToAir(x, y, blockZ);
+            }
+        });
+        PathEntity partial = route(probe, foodX, z);
+        requireFullSwim(partial, X + 1, z, "food beyond the wall produces a partial water route three blocks short");
+        require(!canReach(partial), "wall-hidden food route is not reached");
+        EntityAIMaidEdible goal = null;
+        for (EntityAITasks.EntityAITaskEntry entry : probe.tasks.taskEntries) {
+            if (entry.action instanceof EntityAIMaidEdible) {
+                require(goal == null, "exactly one registered production edible goal");
+                goal = (EntityAIMaidEdible) entry.action;
+            }
+        }
+        require(goal != null, "find the real registered edible goal for the underwater probe");
+        int favorability = probe.getFavorability();
+        probe.forceSpawn = true;
+        require(world.spawnEntityInWorld(probe), "spawn the real submerged edible probe");
+        try {
+            require(
+                !goal.shouldExecute(),
+                "water edible filtering rejects a partial tail outside its target neighborhood");
+            require(calls[0] > 0, "food four blocks away is scanned before partial-route rejection");
+            require(
+                calls[1] == 0 && world.getBlock(foodX, Y, z) == Blocks.melon_block
+                    && probe.getFavorability() == favorability,
+                "rejected partial route neither consumes the food nor grants a reward");
+            require(
+                !goal.continueExecuting() && probe.getNavigator()
+                    .noPath(),
+                "rejection leaves no selected goal or navigation");
+            pass("EDIBLE_REJECTS_PARTIAL_TAIL", "foodDistance=4 partialTailDifference=3 consumed=0 reward=0");
+        } finally {
+            probe.setDead();
+        }
+    }
+
+    private void testLandPathKeepsDestination() {
+        setTunnelBarrier(true);
+        EntityMaid probe = newProbe(X, Z);
+        requireFullSwim(route(probe, X + 40, Z), X + 9, Z, "land-path probe can only produce a partial water route");
+        PathPoint[] points = new PathPoint[7];
+        for (int index = 0; index < 6; index++) points[index] = new PathPoint(X + index + 1, Y, Z);
+        points[6] = new PathPoint(X + 40, Y, Z);
+        PathEntity landPath = new PathEntity(points);
+        require(
+            probe.getNavigator()
+                .setPath(landPath, 1.0D),
+            "install pre-existing vanilla route with water lookahead");
+        probe.getNavigator()
+            .onUpdateNavigation();
+        require(
+            probe.getNavigator()
+                .getPath() == landPath && landPath.getFinalPathPoint().xCoord == X + 40,
+            "automatic swim conversion does not replace a land destination with a partial route");
+        pass("LAND_ROUTE_DESTINATION_PRESERVED", "waterLookahead=6 partialEnd=" + (X + 9) + " originalEnd=" + (X + 40));
+        setTunnelBarrier(false);
+    }
+
+    private void setTunnelBarrier(boolean closed) {
+        for (int y = Y; y <= Y + 1; y++) world.setBlock(X + 10, y, Z, closed ? Blocks.stone : Blocks.water);
+    }
+
     private void fillBox(int minX, int maxX, int minZ, int maxZ) {
         for (int x = minX; x <= maxX; x++) {
             for (int z = minZ; z <= maxZ; z++) {
@@ -245,20 +514,21 @@ public final class MaidSwimRangeSmoke {
         maid.getRNG()
             .setSeed(Long.getLong("tlm.swim.range.seed", 0L));
         require(world.spawnEntityInWorld(maid), "spawn actual underwater maid");
+        setTunnelBarrier(true);
         require(
             maid.getNavigator()
                 .tryMoveToXYZ(X + 40.5D, Y, Z + 0.5D, 1.0D),
-            "install native forty-block swimming route");
+            "install partial swimming route for the forty-block request");
         requireFullSwim(
             maid.getNavigator()
                 .getPath(),
-            X + 40,
+            X + 9,
             Z,
-            "actual movement starts with the complete SwimPath");
+            "actual movement starts with a partial SwimPath before the barrier");
         startEntityTick = maid.ticksExisted;
         startWorldTick = world.getTotalWorldTime();
         started = true;
-        record("MOVEMENT_START nativeWorld=true nativeNavigation=true distance=40");
+        record("MOVEMENT_START nativeWorld=true nativeNavigation=true requestedDistance=40 partialDistance=9");
     }
 
     private void checkMovement() {
@@ -268,6 +538,34 @@ public final class MaidSwimRangeSmoke {
         require(maid.isInsideOfMaterial(Material.water), "real swimmer stays submerged in the covered tunnel");
         if (maid.getNavigator()
             .noPath()) {
+            if (!continuedAfterPartial) {
+                require(
+                    maid.getDistanceSq(X + 9.5D, Y, Z + 0.5D) < 0.10D,
+                    "native navigation stops at the actual partial destination");
+                if (partialArrivalTick < 0) {
+                    partialArrivalTick = scenarioTicks;
+                    require(maid.posX - (X + 0.5D) > 8.7D, "real swimmer reaches the partial route endpoint");
+                }
+                if (scenarioTicks - partialArrivalTick < 5) return;
+                require(
+                    world.getTotalWorldTime() - startWorldTick == scenarioTicks
+                        && maid.ticksExisted - startEntityTick == scenarioTicks,
+                    "partial arrival and stopped waiting use actual world and entity ticks");
+                pass("WORLD_PARTIAL_MOVEMENT", "arrivalTick=" + partialArrivalTick + " stoppedTicks=5 end=" + (X + 9));
+                setTunnelBarrier(false);
+                require(
+                    maid.getNavigator()
+                        .tryMoveToXYZ(X + 40.5D, Y, Z + 0.5D, 1.0D),
+                    "opening the barrier installs a fresh route to the original target");
+                requireFullSwim(
+                    maid.getNavigator()
+                        .getPath(),
+                    X + 40,
+                    Z,
+                    "fresh real-world route reaches the original target");
+                continuedAfterPartial = true;
+                return;
+            }
             require(
                 maid.getDistanceSq(X + 40.5D, Y, Z + 0.5D) < 0.10D,
                 "native navigation reaches the forty-block destination");
@@ -309,6 +607,22 @@ public final class MaidSwimRangeSmoke {
             return false;
         PathPoint end = path.getFinalPathPoint();
         return end != null && end.xCoord == x && end.yCoord == Y && end.zCoord == z;
+    }
+
+    private static boolean canReach(PathEntity path) {
+        require(
+            path != null && "SwimPath".equals(
+                path.getClass()
+                    .getSimpleName()),
+            "reach-state probe uses SwimPath");
+        try {
+            Method method = path.getClass()
+                .getDeclaredMethod("canReach");
+            method.setAccessible(true);
+            return Boolean.TRUE.equals(method.invoke(path));
+        } catch (ReflectiveOperationException failure) {
+            throw new AssertionError("read the real SwimPath reach state", failure);
+        }
     }
 
     private static void requireFullSwim(PathEntity path, int x, int z, String label) {

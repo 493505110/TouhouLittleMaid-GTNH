@@ -5,10 +5,12 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.PriorityQueue;
 import java.util.Queue;
+import java.util.Set;
 import java.util.function.Predicate;
 
 import net.minecraft.block.material.Material;
@@ -173,7 +175,7 @@ public final class MaidSwimPathFinder {
         }
     }
 
-    /** Finds an exact destination in water, or a place to stand at its edge. */
+    /** Finds a water destination or returns the closest explored route when the destination is unreachable. */
     PathEntity findPath(PathPoint goal, float range) {
         PathPoint startCell = new PathPoint(
             MathHelper.floor_double(this.bounds.minX),
@@ -181,36 +183,43 @@ public final class MaidSwimPathFinder {
             MathHelper.floor_double(this.bounds.minZ));
         Node searchStart = new Node(startCell, null, this.start.x, this.start.y, this.start.z, 0);
         boolean boarding = isBoardingTarget(goal);
-        Node end = searchTargetPath(searchStart, goal, boarding, range);
-        if (end == null) {
-            return null;
+        TargetResult result = searchTargetPath(searchStart, goal, boarding, range);
+        Node end = result.end;
+        int length = Math.max(1, end.steps);
+        PathPoint[] points = new PathPoint[length];
+        Vec3[] positions = new Vec3[length];
+        if (end.previous == null) {
+            // PathNavigate rejects empty routes; a start-only result must not move toward the cell center.
+            points[0] = end.cell;
+            positions[0] = Vec3.createVectorHelper(end.x, end.y, end.z);
         }
-        PathPoint[] points = new PathPoint[end.steps];
-        Vec3[] positions = new Vec3[end.steps];
         for (Node node = end; node.previous != null; node = node.previous) {
             points[node.steps - 1] = node.cell;
             positions[node.steps - 1] = Vec3.createVectorHelper(node.x, node.y, node.z);
         }
-        return new SwimPath(points, positions);
+        return new SwimPath(points, positions, goal, result.reached);
     }
 
-    private Node searchTargetPath(Node searchStart, PathPoint goal, boolean boarding, float range) {
-        // The upstream evaluator adds one malus to nodes that rise from water into air.
+    // PORT: upstream MaidSelectivePathFinding / MaidUnderWaterBoardingPathFinder and vanilla 1.20 PathFinder.
+    private TargetResult searchTargetPath(Node searchStart, PathPoint goal, boolean boarding, float range) {
         Queue<Node> pending = new PriorityQueue<>(
-            Comparator.comparingDouble((Node node) -> targetCost(node) + pathHeuristic(node.cell, goal, boarding))
-                .thenComparingInt(node -> node.surfaceMalus)
-                .thenComparingInt(node -> node.steps));
+            Comparator.comparingDouble(
+                (Node node) -> node.previous == null ? pathHeuristic(node.cell, goal, boarding)
+                    : targetCost(node) + pathHeuristic(node.cell, goal, boarding) * 1.5F));
         Map<PathPoint, Node> visited = new HashMap<>();
+        Set<PathPoint> closed = new HashSet<>();
+        PathPoint bestCell = searchStart.cell;
+        float bestDistance = pathHeuristic(bestCell, goal, boarding);
         pending.add(searchStart);
         visited.put(searchStart.cell, searchStart);
         for (int visits = 1; !pending.isEmpty() && visits < MAX_VISITS;) {
             Node node = pending.remove();
-            if (visited.get(node.cell) != node) {
+            if (visited.get(node.cell) != node || !closed.add(node.cell)) {
                 continue;
             }
             visits++;
-            if (node.previous != null && node.cell.equals(goal)) {
-                return node;
+            if (node.cell.equals(goal)) {
+                return new TargetResult(node, true);
             }
             // PORT: vanilla 1.20 PathFinder checks the popped node before expanding its neighbors.
             if (!(node.cell.distanceTo(searchStart.cell) < range)) {
@@ -221,6 +230,9 @@ public final class MaidSwimPathFinder {
                     node.cell.xCoord + direction.x,
                     node.cell.yCoord + direction.y,
                     node.cell.zCoord + direction.z);
+                if (closed.contains(cell)) {
+                    continue;
+                }
                 int surfaceMalus = node.surfaceMalus + (isSurfaceRise(node.cell, direction) ? 1 : 0);
                 Node next = step(node, direction.x, direction.y, direction.z, cell, surfaceMalus);
                 // Range bounds geometric travel; surface penalties only affect path preference.
@@ -228,19 +240,26 @@ public final class MaidSwimPathFinder {
                     continue;
                 }
                 Node previous = visited.get(cell);
-                if (previous != null && (targetCost(previous) < targetCost(next)
-                    || targetCost(previous) == targetCost(next) && (previous.surfaceMalus < next.surfaceMalus
-                        || previous.surfaceMalus == next.surfaceMalus && previous.steps <= next.steps))) {
+                if (previous != null && targetCost(previous) <= targetCost(next)) {
                     continue;
                 }
                 if (canEnter(next)) {
                     visited.put(cell, next);
+                    // Target.updateBest runs when an improved node is generated, before it is popped.
+                    float distance = pathHeuristic(cell, goal, boarding);
+                    if (distance < bestDistance) {
+                        bestCell = cell;
+                        bestDistance = distance;
+                    }
                     pending.add(next);
                 }
             }
         }
-        return null;
+        // Nodes are immutable here. An open best cell can improve before the search ends.
+        return new TargetResult(visited.get(bestCell), false);
     }
+
+    private record TargetResult(Node end, boolean reached) {}
 
     private static float targetCost(Node node) {
         return node.pathCost;
@@ -265,16 +284,10 @@ public final class MaidSwimPathFinder {
                 .isLiquid();
     }
 
-    private static double pathHeuristic(PathPoint node, PathPoint goal, boolean boarding) {
-        if (!boarding) {
-            int dx = Math.abs(node.xCoord - goal.xCoord);
-            int dy = Math.abs(node.yCoord - goal.yCoord);
-            int dz = Math.abs(node.zCoord - goal.zCoord);
-            return Math.max(dx, dz) + dy;
-        }
-        double distance = node.distanceTo(goal);
-        if (node.yCoord < goal.yCoord) {
-            distance += (goal.yCoord - node.yCoord) * 100.0D;
+    private static float pathHeuristic(PathPoint node, PathPoint goal, boolean boarding) {
+        float distance = node.distanceTo(goal);
+        if (boarding && node.yCoord < goal.yCoord) {
+            distance += (goal.yCoord - node.yCoord) * 100.0F;
         }
         return distance;
     }
@@ -406,10 +419,29 @@ public final class MaidSwimPathFinder {
     static final class SwimPath extends PathEntity {
 
         private final Vec3[] positions;
+        private final PathPoint requestedGoal;
+        private final boolean reached;
 
-        SwimPath(PathPoint[] points, Vec3[] positions) {
+        SwimPath(PathPoint[] points, Vec3[] positions, PathPoint requestedGoal, boolean reached) {
             super(points);
             this.positions = positions;
+            this.requestedGoal = requestedGoal;
+            this.reached = reached;
+        }
+
+        boolean hasTarget(PathPoint goal) {
+            return this.requestedGoal.equals(goal);
+        }
+
+        boolean canReach() {
+            return this.reached;
+        }
+
+        @Override
+        public boolean isSamePath(PathEntity other) {
+            return other instanceof SwimPath swimming && this.reached == swimming.reached
+                && hasTarget(swimming.requestedGoal)
+                && super.isSamePath(other);
         }
 
         @Override

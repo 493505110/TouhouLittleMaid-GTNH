@@ -5196,3 +5196,71 @@ float 欧氏路程加纯竖直水面上浮惩罚。高道搜索若耗尽既有�
 本片仍保留本端启发式、队列及碰撞体积，上游的加权启发式、闭集、完整节点评估与部分路线返回尚未
 完全对齐，相同访问上限不证明展开集合相同。专项运行于 JDK 25 专用服务端，不代表 Java 17、客户端
 或完整 GTNH 整包验收；`source/target 8` 编译也不构成独立 Java 8 API 兼容性证明。
+
+## 248. P3：普通水下部分路线与原请求身份
+
+2026-12-04，JDK 25.0.5.1。上游 `MaidSelectivePathFinding` /
+`MaidUnderWaterBoardingPathFinder` 继承原版 `PathFinder` 的部分路径行为。本地 1.20.1 JAR、
+Mojang mappings 与 `javap` 确认：初始化起点及改善邻居时更新最佳节点，按 float 欧氏启发值严格
+改善，相等保留首次生成者；上岸启发值另加低于目标的每格 100 偏置。起点队列成本为 h，其他节点
+为 g + 1.5h，弹出后关闭且不再改善；默认预算 1024 在第 1024 次有效弹出前停止。
+到达状态只在弹出命中目标时成立，预算终止时即使最佳节点坐标等于目标，也仍未到达。
+上游 `entity/passive/MaidNavigationManager#switchToNavigation` 要求新路线 `canReach()`，
+避免部分水路覆盖已有活动陆地路径。
+
+已核对 Forge 1.7.10 `PathEntity#isSamePath` 可重写，`PathNavigate#setPath` 通过传入路径的该方法
+决定是否替换旧对象，且拒绝零节点路线。本端 `SwimPath` 因此保存原请求目标及 reached 标志，
+比较身份时包含两者；活动缓存按原请求复用，完成后重新搜索。全封起点返回实际脚底位置的单节点，
+下一导航更新即可结束。已有非空移动路线继续省略起点，保留本端航点布局；空气 BFS 与海平面回退
+不使用本片的加权启发式或部分结果。
+
+`MaidSwimRangeSmoke` 保留第 247 节范围 / 累计距离检查，追加封墙 XYZ / entity 部分路线、原请求
+复用、同节点不同请求与 reached 身份、完成后开墙重试、单起点停止、严格等距选择、预算边界和
+陆地导航切换保护。预算用例在已加载区块内构造 1023 步单线蛇形水道、范围设为 1024；最后一次
+展开生成目标却不能弹出，验证终点等于目标而 reached=false。食物用例调用实体已注册的生产
+`EntityAIMaidEdible`，确认扫描命中四格外食物后，拒绝三格短缺的部分尾点，消费及奖励均为零。
+实际世界移动先到墙前 9 格部分终点停留 5 tick，开墙后重新请求原 40 格目标并完成。
+
+旧生产代码基线只运行格式化及专项，不重复完整打包：
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-swim-range-smoke.gradle -PmaidSwimRangeSmokeNativeJdk=true -PmaidSwimRangeSeed=0 spotlessApply runServer --offline --no-problems-report
+```
+
+日志 `_work/maid-swim-partial-baseline.log`，5 分 24 秒，24 项任务（10 项执行、14 项 up-to-date）。
+前 12 项原范围检查通过，首项封墙断言失败：
+`_work/maid-swim-range-smoke/seed-0-1796362618350/result.txt=FAIL`，
+`PARTIAL_BASELINE_DIAGNOSTIC requested=64 path=PathEntity:64,83,24`，旧版转向屋顶的陆地路线。
+
+修复后的完整构建、新专项与既有全套游泳回归使用：
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-swim-range-smoke.gradle -PmaidSwimRangeSmokeNativeJdk=true -PmaidSwimRangeSeed=0 spotlessApply build runServer --offline --no-problems-report
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-swim-smoke.gradle -PswimSmokeNativeJdk=true -PswimSeed=0 spotlessApply build runServer --offline --no-problems-report
+```
+
+本片新专项成功（37 项任务，16 项执行、21 项 up-to-date，4 分 13 秒），完整构建和 27 项探针通过。
+日志 `_work/maid-swim-partial-validation.log`，结果
+`_work/maid-swim-range-smoke/seed-0-1796362967895/result.txt=PASS`。
+预算用例实测 `steps=1023 endpointEqualsGoal=true reached=false`，严格等距保留先生成的 south；
+单起点一更新结束且位移零，生产食物筛选确实命中后拒绝，消费 / 奖励均为零。
+真实女仆在第 46 tick 到达部分终点、停止 5 tick，开墙后于累计第 207 tick 完成 40.0 格位移，
+全程保持浸水及满血，实际世界 / 实体 tick 计数一致。生产和新专项 Checkstyle XML 均为零 error。
+
+既有游泳回归同样成功（37 项任务，6 项执行、31 项 up-to-date，1 分 38 秒），日志
+`_work/maid-swim-partial-regression.log`，
+`_work/maid-swim-smoke/seed-0-1796363121006/result.txt=PASS`。
+旧高通路成本探针改为同时检查 SwimPath 类型及精确末点，避免把部分结果当成完整候选；未完成时
+仍只使用原先验证过的干目标路线前缀，不扩大生产预算。范围 / 起点取整 / 对角、水面 malus、
+干目标上浮偏置、空气 BFS 与海平面回退、家园 / 侧出口脱险、消费补氧与保护、粒子接收者回归通过；
+真实迷宫脱险仍为 75 tick、最低空气 6、生命 20。既有游泳专项 Checkstyle XML 也为零 error。
+
+独立标准命令
+`.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g spotlessApply build --offline --no-problems-report`
+成功（34 项任务均 up-to-date，22 秒），日志 `_work/maid-swim-partial-final-build.log`。
+发布 JAR `touhou_little_maid-d140779-master+d140779190-dirty.jar` 含导航、寻路器与新 `TargetResult`
+及 `SwimPath` 类，不含 smoke；三份 Checkstyle XML 零 error，`git diff --check` 通过。
+
+本片尚未完整复制上游节点邻接、全部 malus 或同分堆排序，单目标接口按 accuracy 0 工作；相同
+预算不证明任意场景下展开集合相同。专项使用 JDK 25 精简专用服务端，不代表 Java 17、客户端或
+完整 GTNH 整包验收，`source/target 8` 也不构成独立 Java 8 API 兼容性证明。
