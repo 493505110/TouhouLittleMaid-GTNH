@@ -30,13 +30,14 @@
       本次用真实 `AnimationController` 在独立 JVM 中复现：间隔后重复同 clip 为
       `STOPPED`，按上游先 `empty` 再设置挥手为 `TRANSITIONING`；本地探针与输出位于
       `_work/upstream-audit-20261205/`，仅验证控制器时序，尚未做游戏内视觉验收。
-- [ ] P2 / P5：女仆床染料输入使用了错误的颜色编号。
+- [x] P2 / P5：修复女仆床染料输入使用错误颜色编号的问题。
       本端 `block/BlockMaidBed.java:119–127` 将 1.7.10 `ItemDye` metadata 直接写入
       采用现代颜色编号的床 NBT / 渲染器；上游同类 `:80–94` 使用 `DyeItem#getDyeColor()`。
       已核对本端原生 `ItemDye.java:28–29`：墨囊 0 会染白，骨粉 15 会染黑，
       青金石 4 会染黄，黄色染料 11 会染蓝；真正的绿 2、紫 5、粉 9 反而被拒绝。
-      修复应只在染料输入处转换 `15 - metadata`，保留现有床 NBT / 物品 / 模型编号，
-      并验证七种允许颜色、拒绝颜色、扣料和拆除后颜色往返。
+      已只在染料输入处转换 `15 - metadata`，保留现有床 NBT / 物品 / 模型编号，
+      并修正关于存储色号的注释。完整构建及真实玩家交互 21 例通过，包含七种允许颜色
+      的床头 / 床尾入口、拒绝颜色、同色 / 创造不扣料及拆除重放保色，见 `TESTING.md` 第 274 节。
 - [ ] P3：非家园的家庭餐、娱乐及寻床候选扫描忽略活动半径配置。
       本端 `entity/ai/EntityAIMaidHome.java:194–198` 在非 home 分支固定使用 12 格，
       上游 `MaidJoyTask.java:74–80`、`MaidFindHomeMealTask.java:70–76` 读取

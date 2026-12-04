@@ -12,7 +12,7 @@ import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityMaidBed;
 
 /**
  * PORT: upstream {@code TileEntityMaidBedRenderer}. Upstream caches a model
- * per {@code DyeColor}; the port maps the stored dye metadata to the same
+ * per {@code DyeColor}; the port maps the stored wool color metadata to the same
  * seven model names.
  */
 public class TileEntityMaidBedRenderer extends TileEntitySpecialRenderer {

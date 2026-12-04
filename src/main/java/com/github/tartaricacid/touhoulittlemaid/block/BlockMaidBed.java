@@ -37,10 +37,10 @@ public class BlockMaidBed extends Block {
     private static final int[] DX = { 0, 0, -1, 1 };
     private static final int[] DZ = { -1, 1, 0, 0 };
     /** Upstream {@code AVAILABLE_COLOR}: white, black, yellow, blue, green, purple, pink. */
-    private static final boolean[] AVAILABLE_DYE = new boolean[16];
+    private static final boolean[] AVAILABLE_COLORS = new boolean[16];
     static {
         for (int color : new int[] { 0, 15, 4, 11, 13, 10, 6 }) {
-            AVAILABLE_DYE[color] = true;
+            AVAILABLE_COLORS[color] = true;
         }
     }
 
@@ -116,15 +116,16 @@ public class BlockMaidBed extends Block {
         if (held == null || !(held.getItem() instanceof ItemDye)) {
             return false;
         }
-        int dye = held.getItemDamage() & 15;
-        if (!AVAILABLE_DYE[dye]) {
+        // PORT: ItemDye uses the reverse of wool metadata / upstream DyeColor IDs.
+        int color = 15 - (held.getItemDamage() & 15);
+        if (!AVAILABLE_COLORS[color]) {
             return false;
         }
         TileEntityMaidBed bed = getBedHead(world, x, y, z, world.getBlockMetadata(x, y, z));
-        if (bed == null || bed.getColor() == dye) {
+        if (bed == null || bed.getColor() == color) {
             return false;
         }
-        bed.setColor(dye);
+        bed.setColor(color);
         if (!player.capabilities.isCreativeMode) {
             if (--held.stackSize <= 0) {
                 player.destroyCurrentEquippedItem();

@@ -8,8 +8,8 @@ import net.minecraft.tileentity.TileEntity;
 
 /**
  * PORT: upstream {@code TileEntityMaidBed}. 1.20 stores a {@code DyeColor};
- * 1.7.10 has no such enum, so the dye item metadata (0-15) is kept instead.
- * The description packet supplies the dye metadata to the bed renderer.
+ * 1.7.10 has no such enum, so wool color metadata (0-15) is kept instead.
+ * The description packet supplies that color ID to the bed renderer.
  */
 public class TileEntityMaidBed extends TileEntity {
 

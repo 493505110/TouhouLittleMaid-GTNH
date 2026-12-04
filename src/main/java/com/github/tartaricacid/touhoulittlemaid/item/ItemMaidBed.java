@@ -13,7 +13,7 @@ import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityMaidBed;
 
 /**
  * PORT: upstream {@code ItemMaidBed}. Upstream stores {@code DyeColor}; the
- * port stores the 1.7.10 dye metadata in the {@code BedColor} tag.
+ * port stores wool color metadata (matching upstream color IDs) in the {@code BedColor} tag.
  */
 public class ItemMaidBed extends ItemBlock {
 

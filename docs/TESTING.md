@@ -6536,3 +6536,24 @@ up-to-date，配置缓存保存），真实服务端生命周期 smoke 6/6 通�
 `_work/maid-picnic-placement-smoke/fixed-1796427149603/observations.txt` 为五例全通过。
 构建和真实服务端使用 JDK 25；专项的 source / target 8 延续本机已记录的 ct.sym 绕行，
 不建立 Java 17 或完整 GTNH 包运行证据。已有降级非 API 类型诊断不阻止构建成功。
+
+## 274. P2 / P5：女仆床的语义染色与保色重放
+
+2026-12-05。上游 `block/BlockMaidBed#use` 读取 `DyeItem#getDyeColor()`。
+本端床 NBT / 物品 / 模型一直采用白 0、粉 6、黑 15 等色号，但旧 `ItemDye` 的
+metadata 正好相反；现在只在交互边界转换 `15 - metadata`，不迁移已有颜色存档。
+已核对原生 `ItemDye` 的颜色表和 ItemInWorldManager 的激活 / 扣数入口。
+
+新增 `MaidBedDyeSmoke`，通过真实服务端玩家物品管理器放置和激活床，用显式语义表
+覆盖七种允许染料的两半入口（14 例），另覆盖红 / 青 / 品红拒绝、同色不扣、创造不扣，
+以及分别挖掘床头 / 床尾后只掉一个床、用原掉落物重放仍保留黄色。共 21 例全部通过。
+本片检查实际 TE 和物品颜色及数量，没有启动客户端检查床模型画面。
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-bed-dye-smoke.gradle -PbedDyeSmokeNativeJdk=true spotlessApply build runServer --offline --no-problems-report
+```
+
+`_work/upstream-audit-20261205/bed-dye-fixed.log` 为 `BUILD SUCCESSFUL in 3m 42s`，
+37 项任务，20 项执行、17 项 up-to-date，生产和专项 Checkstyle 通过；
+`_work/maid-bed-dye-smoke/fixed-1796427504668/observations.txt` 记录 `cases=21 failures=0`。
+构建和真实服务端使用 JDK 25；source / target 8 的本机 ct.sym 绕行不建立 Java 17 运行证据。
