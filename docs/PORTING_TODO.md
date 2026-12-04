@@ -847,6 +847,11 @@
       持锄破坏对应上游 `destroyBlock` 的空工具路径，继续传 0；特殊作物仍先分派原 handler。
       旧实现先复现小麦主手 Fortune III 种子应为 4、实际为 2；修复后 16 场景与完整构建通过，见 `TESTING.md` 第 254 节。
       P3 降级：旧整数 Fortune API 无法表达现代完整工具 loot context，未扩大为任意扩展作物的工具掉落兼容。
+- [x] P3 农场溢出掉落规则：对齐上游 `EntityMaid#dropResourcesToMaidInv` → `Block.popResource`，
+      先向可用背包插入，只让剩余物遵守服务端、`doTileDrops` 与非快照恢复条件，并设置 10 tick 拾取延迟。
+      已核对 1.20.1 原版字节码、Forge Block 补丁和 1.7.10 `Block#dropBlockAsItem` / 公开世界字段。
+      旧实现关闭方块掉落后仍生成溢出物且拾取延迟为 0；1.7.10 世界自身已阻止快照恢复时生成物品，
+      此分支保留为回归条件。修复后 24 场景与完整构建通过，基线及验证范围见 `TESTING.md` 第 255 节。
 - [x] 1.7.10 没有 `BlockState` / `CropBlock#isMaxAge`：成熟度用
       `BlockCrops` 的 metadata（7 = 成熟）；种子判定用 `IPlantable`，
       土壤用 `Block#canSustainPlant(..., ForgeDirection.UP, plantable)`。

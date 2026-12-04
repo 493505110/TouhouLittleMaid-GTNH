@@ -5623,3 +5623,54 @@ $env:GRADLE_USER_HOME = Join-Path (Get-Location) '_work/gradle-home'
 的 source / target8 显式绕行，不作为 Java 8 API 或 Java 17 实际运行证据。
 覆盖范围为生产收割回调与原版真实掉落，未覆盖完整 AI 导航、任意特殊作物或完整 GTNH 整包；
 现代工具 loot context 仍受 1.7.10 整数 Fortune API 限制。
+
+## 255. P3：农场溢出掉落的规则与拾取延迟
+
+2026-12-04。上游 `EntityMaid#dropResourcesToMaidInv` 先向可用背包插入掉落，仅把剩余物
+交给 `Block.popResource`。本地官方 `_work/placement-1.20.1/client.jar` 与 mappings 确认
+`Block` 映射 `cpn`、`RULE_DOBLOCKDROPS` 映射 `cmi.g`；`javap` 的剩余物生成路径检查服务端、
+非空堆栈与该 gamerule，再调用 `ItemEntity#setDefaultPickUpDelay`。Forge userdev 的
+`patches/net/minecraft/world/level/block/Block.java.patch` 为同一条件增加
+`!restoringBlockSnapshots`。字节码审计保留在 `_work/farm-overflow-block-javap.txt`。
+
+核对 `build/rfg/mcp_patched_minecraft-sources.jar` 中 1.7.10 的 `Block#dropBlockAsItem`：
+同样使用 `!world.isRemote`、`doTileDrops`、`!world.restoringBlockSnapshots`，
+并设置 `EntityItem#delayBeforeCanPickup=10`；这些世界字段公开可用。
+`World#spawnEntityInWorld` 本身也会在快照恢复时拒绝物品实体，故旧代码此分支已有底层保护。
+本片在 `EntityAIMaidFarm#storeDrops` 先完成入包，仅对溢出应用上述门槛与 10 tick 延迟。
+
+新增 `MaidFarmOverflowSmoke` 与 `scripts/maid-farm-overflow-smoke.gradle`，独立 source set
+调用真实 WorldServer 中已注册的 `TaskNormalFarm` 收割回调；胡萝卜空手重生 / 持锄破坏两条路径，
+各自组合空包、仅剩一个合并空间、全满包，以及 `doTileDrops` 与快照恢复标志的四种组合，共 24 例。
+期望产量由固定掉落种子 0 的原版 `Blocks.carrots#getDrops` 得到，每例为 3；逐槽比较背包和工具，
+检查作物状态、真实世界落地数量及即时拾取延迟。部分合并从 63 增至 64，其余 2 件才进入溢出判定。
+每例恢复 gamerule / 快照标志并清理测试掉落；普通比较失败收集到末尾，保证基线执行全部 24 例。
+baseline / fixed 只改变目录标签，使用相同断言；新目录和独立 `result.txt=PASS` 避免复用旧结果。
+
+```powershell
+$env:GRADLE_USER_HOME = Join-Path (Get-Location) '_work/gradle-home'
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-farm-overflow-smoke.gradle -PfarmOverflowSmokeNativeJdk=true -PfarmOverflowCase=baseline -PfarmOverflowSeed=0 spotlessApply build runServer --offline --no-problems-report
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-farm-overflow-smoke.gradle -PfarmOverflowSmokeNativeJdk=true -PfarmOverflowCase=fixed -PfarmOverflowSeed=0 spotlessApply build runServer --offline --no-problems-report
+```
+
+先仅增加夹具运行旧实现：`_work/farm-overflow-baseline.log` 为 `BUILD FAILED in 4m 43s`，
+失败来自专项缺少 PASS；`_work/maid-farm-overflow-smoke/baseline-seed-0-1796376517796/observations.txt`
+记录 `SUMMARY cases=24 failures=24`，这里的 failures 为断言条数。
+满包且 `doTileDrops=false` 时期望 0、实际落地 3，部分合并后期望 0、实际落地 2；
+实际掉落拾取延迟均为 0。空包入库、原生快照恢复阻挡及作物 / 工具状态检查保持通过。
+
+应用生产修复后，同一矩阵在 `_work/maid-farm-overflow-smoke/fixed-seed-0-1796376826832/`
+输出 `result.txt=PASS`、`SUMMARY cases=24 failures=0`，日志
+`_work/farm-overflow-fixed.log` 含 `MAID_FARM_OVERFLOW_PASS cases=24` 与
+`BUILD SUCCESSFUL in 4m 17s`，37 项任务，13 项执行、24 项 up-to-date，配置缓存保存。
+满包允许掉落时为 3 件且延迟 `[10,10,10]`；关闭掉落规则或恢复快照时为 0。
+部分合并在四种规则组合中始终入包 1 件，仅在允许落地时生成剩余 2 件。
+生产和专项 Checkstyle XML 零 error；发布 JAR 逐条检查未包含 smoke class。
+产物 `build/libs/touhou_little_maid-a8cae52-master+a8cae5287b-dirty.jar` 的 SHA-256 为
+`059FC7D8481ED27ADCB1E16F648F0597D88387511E96F9EE82AF8C262AC7394A`。
+
+基线的 API JAR 降级任务曾输出无法定位 `AbstractMaidContainerGui` 的 ClassDowngrader 诊断，
+随后主包构建与专项仍完成；修复轮该任务为 up-to-date。本片没有改动该客户端 API。
+实际服务端为 JDK 25.0.5.1；`farmOverflowSmokeNativeJdk=true` 仅沿用本地受限 `ct.sym`
+的 source / target8 显式绕行，不作为 Java 8 API 或 Java 17 实际运行证据。
+本片覆盖真实收割回调及入包 / 溢出规则，不扩展为完整 AI 导航、完整 GTNH 整包或任意第三方作物验收。

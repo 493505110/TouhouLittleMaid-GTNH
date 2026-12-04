@@ -387,8 +387,14 @@ public class EntityAIMaidFarm extends EntityAIBase {
             }
             ItemStack remaining = maid.getMaidInventory()
                 .addItemStackToInventory(drop);
-            if (remaining != null) {
-                world.spawnEntityInWorld(new EntityItem(world, x + 0.5D, y + 0.5D, z + 0.5D, remaining));
+            // PORT: upstream EntityMaid#dropResourcesToMaidInv uses Block.popResource for overflow.
+            if (remaining != null && !world.isRemote
+                && world.getGameRules()
+                    .getGameRuleBooleanValue("doTileDrops")
+                && !world.restoringBlockSnapshots) {
+                EntityItem overflow = new EntityItem(world, x + 0.5D, y + 0.5D, z + 0.5D, remaining);
+                overflow.delayBeforeCanPickup = 10;
+                world.spawnEntityInWorld(overflow);
             }
         }
     }
