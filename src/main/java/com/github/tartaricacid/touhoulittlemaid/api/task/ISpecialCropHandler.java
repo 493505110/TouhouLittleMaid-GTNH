@@ -30,6 +30,10 @@ public interface ISpecialCropHandler {
         }
     }
 
+    /**
+     * Checks the crop-height position; its support block is at y-1. The normal farm uses the support
+     * handler first, falling back to a seed handler only when the support has no registered handler.
+     */
     default boolean canPlant(EntityMaid maid, int x, int y, int z, ItemStack seed) {
         return SpecialCropPlanting.canPlant(maid, x, y, z, seed);
     }

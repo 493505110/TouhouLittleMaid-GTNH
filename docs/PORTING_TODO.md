@@ -793,8 +793,13 @@
             不再要求植物继承 `BlockCrops`，因而接受原版南瓜 / 西瓜茎。默认 `canPlant` 继续检查真实底座支持与
             可替换空间；收获成熟度仍适用 `BlockCrops`，瓜果收获仍属 `TaskMelon`。主副手 / 背包扣种和旧扩展专项见
             `TESTING.md` 第 262 节。
-      - [ ] P3 特殊作物 `canPlant` 的底座 handler 入口：上游先按支持方块查询 block crop handler，
-            本端仍先按 seed 查询；需独立补齐底座优先和既有 seed handler 兼容回归。
+      - [x] P3 特殊作物 `canPlant` 按上游先查询底座 block crop handler，裁决为最终结果；
+            实际放置仍查 seed handler，工作时重读底座。无底座 handler 时保留旧 seed gate 兼容入口，
+            公开坐标维持作物高度 y / 底座 y-1；默认放置独立检查非标准物品并以零成本拒绝。
+            路由优先级、底座变化、实际成本及旧回调回归见 `TESTING.md` 第 263 节。
+      - [ ] P3 普通农场默认放置仍以 `placeCrop` 直接设置方块；上游走 `EntityMaid#placeItemBlock`
+            的原生物品放置路径。1.7.10 种子通常为 `ItemSeeds` / `ItemSeedFood`，不能直接套用既有
+            `ItemBlock` helper；原生放置 hook、目标选择和存活检查需另片核对，不能以额外目标限制冒充等价。
       - [x] P3 对齐上游 `MaidFarmlandTrample`：Forge 1.7.10 没有可取消的耕地踩踏事件，
             女仆覆写 `EntityLivingBase#updateFallState`，在保留水中移动、跌落伤害和落地粒子的同时跳过
             `Blocks.farmland#onFallenUpon`。普通实体继续使用原版踩踏规则。

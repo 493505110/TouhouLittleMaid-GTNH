@@ -106,11 +106,18 @@ public class TaskNormalFarm implements IFarmTask {
 
     @Override
     public boolean canPlant(EntityMaid maid, int x, int y, int z, ItemStack seed) {
+        // PORT: upstream TaskNormalFarm#canPlant resolves the support block before the seed.
+        // Existing 1.7.10 callbacks retain crop-height coordinates.
+        World world = maid.worldObj;
+        ISpecialCropHandler baseHandler = SpecialCropManager.getBlockCropHandler(world.getBlock(x, y - 1, z));
+        if (baseHandler != null) {
+            return baseHandler.canPlant(maid, x, y, z, seed);
+        }
+        // Compatibility: seed-only extensions retain their gate when no base handler exists.
         ISpecialCropHandler handler = seed == null ? null : SpecialCropManager.getItemSeedHandler(seed.getItem());
         if (handler != null) {
             return handler.canPlant(maid, x, y, z, seed);
         }
-        World world = maid.worldObj;
         if (!EntityAIMaidFarm.canReplaceForPlanting(world, x, y, z)) {
             return false;
         }
@@ -136,10 +143,14 @@ public class TaskNormalFarm implements IFarmTask {
         if (handler != null) {
             return handler.plantAtWorkSite(maid, x, y, z, seed);
         }
+        // Upstream checks the default item type even after a custom support gate approves.
+        Block plant = getPlant(maid, seed, x, y, z);
+        if (plant == null || plant == Blocks.air) {
+            return 0;
+        }
         IPlantable plantable = (IPlantable) seed.getItem();
         World world = maid.worldObj;
-        return EntityAIMaidFarm
-            .placeCrop(world, x, y, z, plantable.getPlant(world, x, y, z), plantable.getPlantMetadata(world, x, y, z));
+        return EntityAIMaidFarm.placeCrop(world, x, y, z, plant, plantable.getPlantMetadata(world, x, y, z));
     }
 
     @Override

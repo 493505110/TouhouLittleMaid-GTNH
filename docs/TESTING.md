@@ -6067,3 +6067,51 @@ SHA256 为 `2AB7A5B7B2F202D8E9B48385886C623108C95F27F3997CD7CE1AAE2379473401`。
 实际构建和服务端使用 JDK 25，专项 source / target8 为本地 `ct.sym` 绕行，不作为 Java17 运行证据。
 所有地块均在 2.5 格实际交互范围内；本轮验证真实生产 goal 的选种、放置与库存行为，
 不扩称自动调度、自然行走、完整 GTNH 整包或外部已发布附属验收。
+
+## 263. P3：普通农场底座判定与种子放置分别分派
+
+2026-12-04。上游 `entity/task/TaskNormalFarm#canPlant` 先按支持方块查询 block crop handler，
+存在时直接采用其裁决；`plant` 则按 seed item handler 分派实际放置。本端此前在两处均先查种子，
+导致底座允许 / 否决被忽略，并让种子 gate 覆盖底座规则。
+
+真实 1.7.10 源码核对 `World#getBlock(int,int,int)` 与
+`Block#canSustainPlant(IBlockAccess,int,int,int,ForgeDirection,IPlantable)`；
+复用既有 `SpecialCropManager` 的两个注册表。公开回调继续接收本端作物高度，底座为 y-1，
+保持 `IFarmTask` 和下界疣现有约定。无底座处理器时保留 seed gate 兼容入口，
+有底座处理器时其 false 不回退；工作时重新读取当前底座。实际放置始终只分派种子处理器。
+默认分支独立检查物品可种植性及非 null / air 植物，底座允许普通物品也不发生强转异常或扣种。
+
+独立 `MaidBaseCropRouteSmoke` 使用真实 WorldServer 和注册普通农场。15 组中前 10 组走生产 goal，
+验证底座单独允许 / 否决、底座与种子两向冲突、选点后换底座、无底座的旧 void 回调 / 否决、
+继承默认底座规则、默认土壤与背包种植。检查真实方块 metadata、原槽成本 1 / 2 和工作手挥动；
+底座的两个 plant 入口若被误调用立即失败，种子 gate 仅统计目标坐标以排除正常扫描噪声。
+后 5 组直接调用 API，验证底座允许的普通物品、null / 零数量栈、null / air 植物均安全返回零成本。
+这 5 组刻意不经过生产种子过滤，不能计作自动工作场景。
+
+```powershell
+$env:GRADLE_USER_HOME = Join-Path (Get-Location) '_work/gradle-home'
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-base-crop-route-smoke.gradle -PbaseCropRouteSmokeNativeJdk=true -PbaseCropRouteCase=baseline runServer --offline --no-problems-report
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-base-crop-route-smoke.gradle -PbaseCropRouteSmokeNativeJdk=true -PbaseCropRouteCase=fixed spotlessApply build runServer --offline --no-problems-report
+```
+
+有效基线 `_work/maid-base-crop-route-smoke/baseline-seed-0-1796385811747/result.txt=FAIL`，
+`_work/base-crop-route-baseline.log` 为 `BUILD FAILED in 4m 9s`，`SUMMARY cases=15 failures=10`。
+底座单独允许 / 否决、两向冲突及工作前换底座 5 组均失败；5 组直接 API 也因底座裁决被忽略失败。
+无底座旧入口、继承默认规则和默认土壤 / 种植回归 5 组通过，无夹具前置失败。
+
+修复后 `_work/maid-base-crop-route-smoke/fixed-seed-0-1796386138350/result.txt=PASS`，
+`SUMMARY cases=15 failures=0`。底座否决成功阻止 seed allow；底座允许绕过 seed veto，
+由副手种子回调放置 metadata5、扣 2 份并挥副手。底座变化后未放置 / 扣种 / 挥手，
+无底座旧 void 回调仍调用一次、成本 1；默认背包种植 metadata3 与原槽扣种通过。
+5 组直接 API 均经底座允许后在默认分支安全返回零成本，所有底座 plant 入口均未被误分派。
+`_work/base-crop-route-fixed.log` 为 `BUILD SUCCESSFUL in 4m 15s`，37 项任务，
+16 项执行、21 项 up-to-date，配置缓存保存；生产及专项 Checkstyle 零 error。
+发布 JAR `touhou_little_maid-0e7dfb4-master+0e7dfb46fe-dirty.jar` 包含生产类且不含 smoke 类，
+SHA256 为 `EF972149D83E6DB5DD70F063382A23B15B81374224DEDB479CA7FE57CF4408FF`。
+`downgradeApiJar` 的既有非 API 类型缺失诊断仍存在，任务与完整构建成功。
+
+实际构建和服务端使用 JDK 25；专项 source / target8 为本地 `ct.sym` 绕行，不建立 Java17 运行证据。
+目标均在实际 2.5 格工作范围内，本轮验证处理器分派及真实种植 / 库存行为，
+不扩称自动调度、自然行走、完整 GTNH 或已发布附属模组验收。
+默认放置仍为本端 `placeCrop`，原生物品放置 hook 和目标语义另列 TODO；
+本片没有以额外可替换空间 / 土壤限制覆盖自定义底座裁决。
