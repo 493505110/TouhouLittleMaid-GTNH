@@ -5512,3 +5512,74 @@ read 轮归档为同实例 `runs/20261204-160320-603/count-1/`，第二个实际
 本片覆盖当前发布包在完整 GTNH 客户端 / 集成服中的真实第三方实体祭坛产出、失败守恒、
 NBT 同步、跨 JVM 持久化及预览外观；不扩大为全部新增功能、独立专用服或硬件性能验收。
 OpenAL 无可用默认输出设备，进入静音模式，声音人工听测仍未完成。
+
+## 253. P2 / P6：Java 17 完整专用服的扩展、备份与真实实体持久化
+
+2026-12-04。将第 250 节独立背包附属、第 170 节备份跨 JVM 检查及第 252 节真实暮色实体祭坛
+串接为物理专用服控制器。复用已核对的 1.7.10 `EntityList`、`Entity#writeToNBT`、
+`WorldServer#saveAllChunks`、`FakePlayer`、`CompressedStreamTools` 和本端公开扩展 API；
+控制器仅调用共同端 API，附属 GUI / GL 入口由 `SideOnly` 隔离。对应上游 `api/backpack/IMaidBackpack`、
+`world/backups/MaidBackupsManager`、`command/subcommand/BackupCommand` 及 `crafting/AltarRecipe`。
+
+独立附属与控制器分为两个 source set，分别打包、重映射，并逐 class 检查 major ≤61、
+拒绝空包、拒绝将生产入口或附属夹具打入错误的 JAR。运行时要求物理端为 SERVER、实际 JVM major
+等于选定版本、主模组 / 控制器 / 附属均来自不同本地 JAR；RFB 的 `jar:` CodeSource 先解析外层 JAR。
+write 完成附属发现与后台契约、备份轮换和保存、真实暮色祭坛；read 在第二个 JVM 中
+验证备份索引、照片恢复、未加载原实体的重复 UUID 保护及暮色小鸟原 UUID 的 Anvil 重载。
+
+runner 从 `_work/full-pack-smoke/server-2.9.0` 复制配置、脚本、库及模组到全新隔离目录，
+不复制源存档、日志、备份及权限文件。固定发布 JAR 路径，记录模组清单与 SHA-256，
+两阶段分别要求正常退出、独立 PASS 文件及各子流程标记，结束后再次检查所有输入 JAR 哈希。
+
+```powershell
+$env:GRADLE_USER_HOME = Join-Path (Get-Location) '_work/gradle-home'
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-dedicated-acceptance.gradle -PdedicatedNativeJdk=true spotlessApply build verifyMaidDedicatedAcceptanceJars --offline --no-problems-report
+```
+
+显式 `dedicatedNativeJdk=true` 沿用本地 `ct.sym` 限制的 source / target17 绕行；
+实际 Java 17 运行证据须由选定的独立专用服 JVM 提供，编译目标版本本身不作为该证据。
+
+构建日志 `_work/dedicated-acceptance-build.log`：`BUILD SUCCESSFUL in 5m 40s`，
+43 项任务，31 项执行、12 项 up-to-date，配置缓存保存。两个验收 JAR 分别有 5 / 6 个 class，
+均输出 `DEDICATED_JAR_JAVA17_PASS`；生产、附属及控制器 Checkstyle XML 均零 error，
+runner PowerShell AST 与 Java 17 `-PlanOnly` 输入预检通过。
+
+```powershell
+.\scripts\run-maid-dedicated-acceptance.ps1 -JavaExecutable '_work/gradle-home/jdks/eclipse_adoptium-17-amd64-windows.2/bin/java.exe' -JavaMajor 17 -ReleaseJar '_work/maid-full-pack-smoke/visual-1-20261204-151545-852/mods/touhou_little_maid-ae35b73-master+ae35b733ac-dirty.jar' -SkipBuild
+```
+
+固定为第 252 节已通过客户端的同一生产 JAR（SHA-256
+`E763395AFE4BBA2081D3AF5A4A2A65D53ACE9A5BF6072079335669FC6B94F7FD`）；
+第 252 节提交只包含验收夹具和文档，没有后续生产代码变更。
+本片附属为本仓库独立测试 JAR，不冒充已发布第三方扩展；专用服的容器字段检查通过同步监听器，
+不代替真实联网客户端或 GUI 外观验收。
+
+首轮隔离目录 `_work/maid-dedicated-acceptance/java17-20261204-162754-525/` 已确认
+Java 17.0.21、物理 SERVER、独立附属发现及真实发布包来源；在背包初始字段同步断言失败，
+没有 PASS。原因是测试 Proxy 按开发名 `sendProgressBarUpdate` 匹配，而发布环境使用重混淆方法名；
+未将此次失败归因于生产同步。核对 1.7.10 `ICrafting` 源码后，控制器按唯一
+`(Container, int, int)` 参数签名捕获该回调，保留初始值、变化值和字段 setter 原断言。
+首轮日志及失败存档保留，不复用为修复后的成功证据。
+
+修正后同一完整构建命令日志 `_work/dedicated-acceptance-build-fixed.log`：
+`BUILD SUCCESSFUL in 52s`，43 项任务，8 项执行、35 项 up-to-date，控制器 Checkstyle 零 error。
+runner 的隔离目录复制改用 `robocopy /E /XJ /MT:8 /R:1 /W:1`，仅复制到新目录，
+不使用镜像或删除参数；通过 `ProcessStartInfo.ArgumentList` 传路径，退出码 0–7 为成功，
+各目录复制日志保留在运行目录。修正轮从创建目录到启动 JVM 为约 32 秒，首轮为约 5 分钟。
+
+修正轮隔离目录 `_work/maid-dedicated-acceptance/java17-20261204-164812-656/`：
+实际 Temurin 17.0.21、物理 SERVER；保留官方服务端 218 个源 JAR 中的 217 个，
+替换源女仆包并注入主模组、控制器和独立附属，最终 mods 顶层 219 个、含子目录共 220 个 JAR。
+write 于 16:59:20 输出 `DEDICATED_ACCEPTANCE_COMPLETE_PASS phase=write`，
+`dedicated-result-write.txt` 为 `PASS`，正常停服后 runner 自动启动独立 read JVM。
+背包 NBT / 字段同步、取消卸包守恒、三种死亡分支、自动备份及轮换均通过；
+损坏索引场景刻意写入非法 GZIP，相关读取 / 更新异常是该负例的预期日志，随后要求轮换通过。
+真实暮色小鸟祭坛产出 UUID 为 `aaa08479-29ec-4b33-b60a-1b9ea1010d22`。
+
+read 于 17:08:01 输出 `DEDICATED_ACCEPTANCE_COMPLETE_PASS phase=read`，
+`dedicated-result-read.txt` 为 `PASS`；重启备份命令 / 照片放置、跨维度恢复、
+原实体未加载时的重复 UUID 拒绝 / 过时索引保护及暮色小鸟同 UUID Anvil 重载均通过。
+runner 在两个 JVM 正常退出并复核全部输入 JAR 哈希后输出
+`DEDICATED_ACCEPTANCE_RUNNER_PASS java=17`，日志为 `_work/dedicated-acceptance-java17-fixed.log`。
+本轮证明上述三条功能链可在实际 Java 17 完整 GTNH 专用服运行；
+其余新增功能的完整客户端 / 专用服回归、真实联网 GUI 和真人声音验收继续保持原有待办。

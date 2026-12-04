@@ -1,0 +1,181 @@
+package com.github.tartaricacid.touhoulittlemaid.smoke;
+
+import java.net.JarURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.WorldServer;
+import net.minecraftforge.common.MinecraftForge;
+
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.world.backups.MaidBackupsManager;
+
+import cpw.mods.fml.common.FMLCommonHandler;
+import cpw.mods.fml.common.Loader;
+import cpw.mods.fml.common.Mod;
+import cpw.mods.fml.common.event.FMLInitializationEvent;
+import cpw.mods.fml.common.event.FMLPreInitializationEvent;
+import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+import cpw.mods.fml.common.gameevent.TickEvent;
+
+/** MIT. One dedicated JVM sequences addon, backup and actual altar; second JVM reads Anvil. */
+@Mod(
+    modid = "tlm_dedicated_acceptance",
+    name = "Dedicated acceptance controller",
+    version = "1",
+    dependencies = "required-after:touhou_little_maid;required-after:tlm_independent_backpack_addon;required-after:TwilightForest")
+public final class DedicatedAcceptanceSmoke {
+
+    private DedicatedBackpackChecks backpack;
+    private DedicatedBackupChecks backup;
+    private final DedicatedEntityChecks entity = new DedicatedEntityChecks();
+    private int stage;
+    private int ticks;
+    private boolean done;
+
+    @Mod.EventHandler
+    public void preInit(FMLPreInitializationEvent event) throws Exception {
+        int major = Runtime.version()
+            .feature();
+        int expected = Integer.getInteger("tlm.dedicated.expectedJava", 0);
+        require(
+            FMLCommonHandler.instance()
+                .getSide()
+                .isServer(),
+            "actual dedicated physical side");
+        require(
+            major >= 17 && major <= 25 && major == expected,
+            "actual selected Java runtime=" + major + ", expected=" + expected);
+        require("write".equals(phase()) || "read".equals(phase()), "explicit dedicated write/read phase");
+        Path production = localJarSource(EntityMaid.class);
+        Path controller = localJarSource(getClass());
+        require(
+            Files.isRegularFile(production) && !production.equals(controller),
+            "production maid loaded from separate release JAR");
+        verifyIndependentAddon();
+        System.out.println(
+            "DEDICATED_ACCEPTANCE_RUNTIME_PASS java=" + System.getProperty("java.version")
+                + " side="
+                + FMLCommonHandler.instance()
+                    .getSide()
+                + " release="
+                + production);
+    }
+
+    @Mod.EventHandler
+    public void init(FMLInitializationEvent event) {
+        FMLCommonHandler.instance()
+            .bus()
+            .register(this);
+        MinecraftForge.EVENT_BUS.register(this.entity);
+        this.backup = new DedicatedBackupChecks(this);
+        this.backup.init(event);
+        if ("write".equals(phase())) {
+            this.backpack = new DedicatedBackpackChecks();
+            this.backpack.init(event);
+        } else {
+            this.backup.start();
+            this.stage = 1;
+        }
+    }
+
+    static void verifyIndependentAddon() {
+        try {
+            require(Loader.isModLoaded("tlm_independent_backpack_addon"), "actual independent addon mod loaded");
+            Path addon = localJarSource(BackpackExtensionFixture.class);
+            Path controller = localJarSource(DedicatedAcceptanceSmoke.class);
+            require(
+                Files.isRegularFile(addon) && addon.getFileName()
+                    .toString()
+                    .equals("tlm-independent-backpack-addon.jar") && !addon.equals(controller),
+                "independent addon/controller JAR boundary");
+            System.out.println("DEDICATED_INDEPENDENT_ADDON_JAR_PASS source=" + addon);
+        } catch (Exception failure) {
+            throw new AssertionError("Independent dedicated addon JAR", failure);
+        }
+    }
+
+    static Path localJarSource(Class<?> type) throws Exception {
+        require(
+            type.getProtectionDomain()
+                .getCodeSource() != null,
+            "class has an inspectable CodeSource: " + type.getName());
+        URL location = type.getProtectionDomain()
+            .getCodeSource()
+            .getLocation();
+        if ("jar".equals(location.getProtocol())) {
+            // RFB may expose a jar-entry CodeSource; validate the outer local JAR instead.
+            JarURLConnection connection = (JarURLConnection) location.openConnection();
+            connection.setUseCaches(false);
+            location = connection.getJarFileURL();
+        }
+        require("file".equals(location.getProtocol()), "class source resolves to a local JAR: " + location);
+        Path source = Paths.get(location.toURI())
+            .toRealPath();
+        require(
+            Files.isRegularFile(source) && source.getFileName()
+                .toString()
+                .endsWith(".jar"),
+            "class loaded from a real JAR: " + source);
+        return source;
+    }
+
+    @SubscribeEvent
+    public void tick(TickEvent.ServerTickEvent event) {
+        if (this.done || event.phase != TickEvent.Phase.END) return;
+        try {
+            require(++this.ticks < 1800, "combined dedicated acceptance timeout stage=" + this.stage);
+            if (this.stage == 0 && this.backpack.isDone()) {
+                require(this.backpack.successful(), "independent addon checks failed: " + this.backpack.failure());
+                FMLCommonHandler.instance()
+                    .bus()
+                    .unregister(this.backpack);
+                MinecraftForge.EVENT_BUS.unregister(this.backpack);
+                this.backup.start();
+                this.stage = 1;
+                System.out.println("DEDICATED_INDEPENDENT_BACKPACK_COMPLETE_PASS");
+            }
+            if (this.stage == 1 && this.backup.isDone()) {
+                require(this.backup.successful(), "backup/save checks failed: " + this.backup.failure());
+                this.stage = 2;
+                System.out.println("DEDICATED_BACKUP_SAVE_COMPLETE_PASS phase=" + phase());
+            }
+            if (this.stage == 2) {
+                WorldServer world = MinecraftServer.getServer()
+                    .worldServerForDimension(0);
+                if (!this.entity.check(world, phase())) return;
+                MaidBackupsManager.awaitPendingWrites();
+                for (WorldServer loaded : MinecraftServer.getServer().worldServers)
+                    if (loaded != null) loaded.saveAllChunks(true, null);
+                Files.write(Paths.get("dedicated-result-" + phase() + ".txt"), "PASS".getBytes(StandardCharsets.UTF_8));
+                System.out.println(
+                    "DEDICATED_ACCEPTANCE_COMPLETE_PASS phase=" + phase()
+                        + " java="
+                        + System.getProperty("java.version"));
+                stop();
+            }
+        } catch (Throwable failure) {
+            System.out.println("DEDICATED_ACCEPTANCE_FAIL phase=" + phase() + " stage=" + this.stage);
+            failure.printStackTrace();
+            stop();
+        }
+    }
+
+    private void stop() {
+        this.done = true;
+        MinecraftServer.getServer()
+            .initiateShutdown();
+    }
+
+    static String phase() {
+        return System.getProperty("tlm.backup.phase", "");
+    }
+
+    static void require(boolean value, String message) {
+        if (!value) throw new AssertionError(message);
+    }
+}

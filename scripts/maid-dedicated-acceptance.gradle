@@ -1,0 +1,70 @@
+// MIT. Separate Java17-compatible controller and independent addon; no production source output.
+gradle.beforeProject { p ->
+    p.afterEvaluate {
+        if (p == p.rootProject) {
+            def addon = p.sourceSets.create('maidDedicatedAddon')
+            addon.java.srcDir(p.file('src/smoke-dedicated-addon/java'))
+            addon.compileClasspath += p.sourceSets.main.output + p.sourceSets.main.compileClasspath
+            def controller = p.sourceSets.create('maidDedicatedController')
+            controller.java.srcDir(p.file('src/smoke-dedicated/java'))
+            controller.compileClasspath += p.sourceSets.main.output + p.sourceSets.main.compileClasspath + addon.output
+            [addon, controller].each { source ->
+                p.tasks.named(source.compileJavaTaskName, JavaCompile).configure {
+                    dependsOn(p.tasks.named('classes'))
+                    if ((p.findProperty('dedicatedNativeJdk') ?: 'false').toString().toBoolean()) {
+                        options.release.unset()
+                        sourceCompatibility = '17'
+                        targetCompatibility = '17'
+                    } else options.release.set(17)
+                }
+            }
+            p.tasks.named(controller.compileJavaTaskName).configure { dependsOn(p.tasks.named(addon.classesTaskName)) }
+            def release = p.tasks.named('reobfJar').get()
+            def directory = p.layout.projectDirectory.dir('_work/maid-dedicated-acceptance/package')
+            def reobf = { source, String label, String fileName ->
+                def dev = p.tasks.register(label + 'DevJar', Jar) {
+                    dependsOn(p.tasks.named(source.classesTaskName))
+                    from(source.output)
+                    destinationDirectory.set(directory)
+                    archiveFileName.set(fileName.replace('.jar', '-dev.jar'))
+                }
+                p.tasks.register(label, release.class.superclass) {
+                    setInputJarFromTask(dev)
+                    mcVersion.set(release.mcVersion)
+                    srg.set(release.srg)
+                    fieldCsv.set(release.fieldCsv)
+                    methodCsv.set(release.methodCsv)
+                    exceptorCfg.set(release.exceptorCfg)
+                    recompMcJar.set(release.recompMcJar)
+                    referenceClasspath.from(release.referenceClasspath, source.compileClasspath)
+                    destinationDirectory.set(directory)
+                    archiveFileName.set(fileName)
+                }
+            }
+            def addonJar = reobf(addon, 'packageMaidDedicatedAddon', 'tlm-independent-backpack-addon.jar')
+            def controllerJar = reobf(controller, 'packageMaidDedicatedController', 'tlm-dedicated-acceptance.jar')
+            p.tasks.register('verifyMaidDedicatedAcceptanceJars') {
+                dependsOn(addonJar, controllerJar)
+                doLast {
+                    ['tlm-independent-backpack-addon.jar', 'tlm-dedicated-acceptance.jar'].each { fileName ->
+                        new java.util.zip.ZipFile(directory.file(fileName).asFile).withCloseable { zip ->
+                            int classes = 0
+                            zip.entries().each { entry ->
+                                if (!entry.name.endsWith('.class')) return
+                                byte[] bytes = zip.getInputStream(entry).withCloseable { it.bytes }
+                                int major = ((bytes[6] & 255) << 8) | (bytes[7] & 255)
+                                if (major > 61) throw new GradleException('Acceptance class exceeds Java17: ' + entry.name)
+                                if (entry.name == 'com/github/tartaricacid/touhoulittlemaid/TouhouLittleMaid.class') throw new GradleException('Production code bundled in acceptance JAR')
+                                classes++
+                            }
+                            if (!classes) throw new GradleException('Empty acceptance JAR: ' + fileName)
+                            boolean fixture = zip.getEntry('com/github/tartaricacid/touhoulittlemaid/smoke/BackpackExtensionFixture.class') != null
+                            if (fixture != (fileName == 'tlm-independent-backpack-addon.jar')) throw new GradleException('Independent addon boundary lost')
+                            logger.lifecycle('DEDICATED_JAR_JAVA17_PASS ' + fileName + ' classes=' + classes)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
