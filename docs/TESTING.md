@@ -5793,3 +5793,51 @@ $env:GRADLE_USER_HOME = Join-Path (Get-Location) '_work/gradle-home'
 `shearToolSmokeNativeJdk=true` 显式 source / target8 绕行只解决本地受限 `ct.sym`，
 不作为 Java 8 API 或 Java 17 实际运行证据。本片验证生产 goal 与原生回调，
 不扩称自动感知 / 调度或完整 GTNH 整包验收。
+
+## 258. P3：特殊作物默认播种与旧回调兼容
+
+2026-12-04。对照上游 `api/task/ISpecialCropHandler` 的可替换非液体格及
+`EntityMaid#placeItemBlock` 播种流程，核对实际 1.7.10 `IPlantable#getPlant/getPlantMetadata`、
+`Block#isReplaceable`、`Block#canSustainPlant`。底座的 `canSustainPlant` 内部以 `y + 1`
+查询植物；本端接口传入作物高度，实际放置应在该目标 `x/y/z` 查询植物及 metadata。
+API 关键行保留在 `_work/special-crop-default-draft/api-evidence.txt`。
+
+旧默认实现仅接受空气，实际放置却在底座高度查询植物并硬编码 metadata 0；
+工作点成本回调无条件返回 1。现复用已有 `canReplaceForPlanting` / `placeCrop`，
+默认处理器按实际放置返回 0 / 1；保留旧类、继承及子接口 `void plant` 覆写的单次虚调用和历史成本 1。
+旧回调没有返回值，扩展如需精确报告成本，仍应覆写公开的 `plantAtWorkSite`。
+方法归属按实现类缓存，仅判断声明者，不反射调用；显式工作点成本覆写继续优先。
+
+新增 `MaidSpecialCropPlantingSmoke` 与独立 Gradle source set，在真实 `WorldServer` 中注册
+`ItemSeeds` / `IPlantable` 探针和可替换作物，调用已注册的生产普通耕作任务。
+探针返回初始 metadata 2，并记录植物 / metadata 查询坐标；原生 `World#setBlock`
+对同一方块及同一 metadata 返回 false，作为无变化成本场景的前置证据。
+16 组覆盖注册任务与直接默认 `plant` 的空气 / 草丛四组、水 / 熔岩 / 实心方块 / 错误物品 /
+null / 空数量种子六组拒绝、同状态无变化成本 0、三种旧覆写、显式成本 2 及原下界疣。
+baseline / fixed 只改变运行标签，每组独立捕获失败并汇总，运行目录每次新建且强制检查 PASS。
+
+```powershell
+$env:GRADLE_USER_HOME = Join-Path (Get-Location) '_work/gradle-home'
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-special-crop-planting-smoke.gradle -PspecialCropPlantingSmokeNativeJdk=true -PspecialCropPlantingCase=baseline runServer --offline --no-problems-report
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-special-crop-planting-smoke.gradle -PspecialCropPlantingSmokeNativeJdk=true -PspecialCropPlantingCase=fixed spotlessApply build runServer --offline --no-problems-report
+```
+
+旧实现 `_work/special-crop-planting-baseline.log` 为 `BUILD FAILED in 4m 7s`，
+失败来自专项缺少 PASS；`_work/maid-special-crop-planting-smoke/baseline-seed-0-1796379901513/`
+的 `result.txt=FAIL`，`SUMMARY cases=16 failures=6`。两组空气种植实际查询高度为 79（目标为 80），
+实际 metadata 为 0 且 metadata 回调从未调用；两组草丛被拒绝，空数量种子被默认检查接受，
+同状态场景被仅空气限制挡住。三种旧覆写、显式成本及原下界疣均通过。
+
+修复后 `_work/maid-special-crop-planting-smoke/fixed-seed-0-1796380167231/result.txt=PASS`，
+`SUMMARY cases=16 failures=0`。四组默认种植实际 metadata 均为 2，植物和 metadata 坐标均为
+`8,80,8`；草丛可替换，空数量种子拒绝，同状态无变化成本为 0；三种旧覆写仍调用一次且成本 1，
+显式成本 2 与原下界疣均保持。`_work/special-crop-planting-fixed.log` 含
+`MAID_SPECIAL_CROP_PLANTING_PASS cases=16` 和 `BUILD SUCCESSFUL in 3m 44s`，
+37 项任务，16 项执行、21 项 up-to-date，配置缓存保存。
+生产和专项 Checkstyle XML 均零 error；API JAR 包含默认方法依赖的辅助类及 Java 21 覆盖，
+发布 JAR 已确认不含 smoke 类。`downgradeApiJar` 仍输出部分非 API 类型缺失的诊断，任务与完整构建成功。
+
+本专项验证注册生产回调、原生世界放置和返回的种子成本；
+输入种子堆的实际扣减由农场 AI 处理，本片不扩称完整 AI 寻路 / 调度或任意已发布扩展验收。
+构建和运行使用 JDK 25，显式 source / target8 绕行只解决本地受限 `ct.sym`，
+不作为独立 Java 8 API 或 Java 17 实际运行证据。

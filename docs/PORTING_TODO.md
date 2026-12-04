@@ -654,6 +654,10 @@
 - [x] P3 剪毛回调工具上下文：1.7.10 `IShearable#onSheared` 首参是 `ItemStack`，
       已将上游可空玩家参数误留的 `null` 改为实际来源手剪刀，保留 NBT / Fortune 上下文。
       主副手工具敏感回调、末次耐久及原版羊 / 蘑菇牛 6 组专项与完整 build 通过，见 `TESTING.md` 第 257 节。
+- [x] P3 特殊作物默认播种：对齐上游 `api/task/ISpecialCropHandler` 可替换非液体格规则，
+      按目标坐标读取实际植物 / metadata，默认路径仅在真实放置变化后报告成本 1，否则返回 0。
+      保留旧类、继承及子接口 `void plant` 覆写的单次虚调用与历史成本 1；精确成本扩展继续覆写
+      `plantAtWorkSite`。注册默认处理器、旧覆写及下界疣 16 组专项与完整 build 通过，见 `TESTING.md` 第 258 节。
 - [x] P3 灭火任务：上游 `EntityExtinguishingAgent` 移植为服务端追踪实体，投放后第 5 tick
       清除 5×3×5 范围火焰并熄灭周边实体，存活 60 tick，每 5 tick 对耐火怪物造成魔法伤害；
       发射成功后消耗一格灭火器耐久。主人目标启动和追踪期间均受 home 范围限制；附近着火的 `EntityTameable`

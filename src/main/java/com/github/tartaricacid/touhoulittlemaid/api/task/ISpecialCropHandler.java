@@ -4,8 +4,6 @@ import net.minecraft.block.Block;
 import net.minecraft.block.BlockCrops;
 import net.minecraft.item.ItemStack;
 import net.minecraft.world.World;
-import net.minecraftforge.common.IPlantable;
-import net.minecraftforge.common.util.ForgeDirection;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidFarm;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
@@ -33,25 +31,19 @@ public interface ISpecialCropHandler {
     }
 
     default boolean canPlant(EntityMaid maid, int x, int y, int z, ItemStack seed) {
-        World world = maid.worldObj;
-        if (!world.isAirBlock(x, y, z) || seed == null || !(seed.getItem() instanceof IPlantable plantable)) {
-            return false;
-        }
-        Block soil = world.getBlock(x, y - 1, z);
-        return soil.canSustainPlant(world, x, y - 1, z, ForgeDirection.UP, plantable);
+        return SpecialCropPlanting.canPlant(maid, x, y, z, seed);
     }
 
     default void plant(EntityMaid maid, int x, int y, int z, ItemStack seed) {
-        if (seed != null && seed.getItem() instanceof IPlantable plantable) {
-            Block crop = plantable.getPlant(maid.worldObj, x, y - 1, z);
-            if (crop != null && maid.worldObj.isAirBlock(x, y, z)) {
-                maid.worldObj.setBlock(x, y, z, crop, 0, 3);
-            }
-        }
+        SpecialCropPlanting.plant(maid, x, y, z, seed);
     }
 
     /** Plants at a validated site and reports the seed cost to the farm AI. */
     default int plantAtWorkSite(EntityMaid maid, int x, int y, int z, ItemStack seed) {
+        if (SpecialCropPlanting.usesDefaultPlant(this)) {
+            return SpecialCropPlanting.plant(maid, x, y, z, seed);
+        }
+        // Legacy overrides have a void contract; preserve their callback and one-seed cost.
         plant(maid, x, y, z, seed);
         return 1;
     }
