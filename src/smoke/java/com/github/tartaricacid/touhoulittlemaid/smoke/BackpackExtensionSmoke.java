@@ -71,7 +71,7 @@ public final class BackpackExtensionSmoke {
 
     @Mod.EventHandler
     public void init(FMLInitializationEvent event) {
-        BackpackExtensionFixture.registerBackpack();
+        if (!BackpackExtensionFixture.isAddonJar()) BackpackExtensionFixture.registerBackpack();
         if (FMLCommonHandler.instance()
             .getSide()
             .isClient()) {
@@ -163,6 +163,7 @@ public final class BackpackExtensionSmoke {
     }
 
     private void prepare() throws Exception {
+        BackpackExtensionFixture.verifyAddonJar("server");
         world = MinecraftServer.getServer()
             .worldServerForDimension(0);
         world.getGameRules()

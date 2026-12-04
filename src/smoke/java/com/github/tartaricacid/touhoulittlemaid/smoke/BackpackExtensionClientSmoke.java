@@ -86,6 +86,8 @@ public final class BackpackExtensionClientSmoke {
                 if (requestUpdate) data.value = 789;
                 return;
             }
+            BackpackExtensionFixture
+                .verifyAddonJar("integrated-server", BackpackExtensionClientSmoke.class, ProbeGui.class);
             EntityMaid maid = new EntityMaid(world);
             maid.setPosition(owner.posX + 1, owner.posY, owner.posZ);
             maid.setMaidOwner(owner);
@@ -106,6 +108,8 @@ public final class BackpackExtensionClientSmoke {
         Minecraft mc = Minecraft.getMinecraft();
         try {
             ++ticks;
+            if (ticks == 1)
+                BackpackExtensionFixture.verifyAddonJar("client", BackpackExtensionClientSmoke.class, ProbeGui.class);
             mc.gameSettings.pauseOnLostFocus = false;
             mc.gameSettings.limitFramerate = 120;
             mc.gameSettings.renderDistanceChunks = 3;

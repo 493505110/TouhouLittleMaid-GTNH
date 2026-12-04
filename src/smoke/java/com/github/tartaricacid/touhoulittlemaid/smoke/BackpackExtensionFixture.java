@@ -1,5 +1,12 @@
 package com.github.tartaricacid.touhoulittlemaid.smoke;
 
+import java.net.JarURLConnection;
+import java.net.URL;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.security.CodeSource;
+
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.inventory.Container;
 import net.minecraft.item.Item;
@@ -9,6 +16,8 @@ import net.minecraft.util.ResourceLocation;
 
 import org.lwjgl.opengl.GL11;
 
+import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
+import com.github.tartaricacid.touhoulittlemaid.api.ILittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.api.backpack.IBackpackData;
 import com.github.tartaricacid.touhoulittlemaid.api.backpack.IMaidBackpack;
 import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackManager;
@@ -34,6 +43,7 @@ final class BackpackExtensionFixture implements IMaidBackpack {
     static volatile int models;
     static volatile int textures;
     static volatile int offsets;
+    private static int directRegistrations;
     static int returnCount = 1;
     static boolean translateDisplay = true;
 
@@ -43,7 +53,80 @@ final class BackpackExtensionFixture implements IMaidBackpack {
     }
 
     static void registerBackpack() {
+        require(!isAddonJar(), "independent addon uses the discovered provider instead of direct test registration");
+        ++directRegistrations;
         BackpackManager.add(BACKPACK);
+    }
+
+    static boolean isAddonJar() {
+        return Boolean.getBoolean("tlm.backpack.addonJar");
+    }
+
+    static void verifyAddonJar(String side, Class<?>... entryPoints) {
+        if (!isAddonJar()) return;
+        require(BackpackExtensionProvider.instances == 1, "ASM discovery constructs exactly one backpack provider");
+        require(BackpackExtensionProvider.registrations == 1, "postInit invokes exactly one backpack registration");
+        require(directRegistrations == 0, "addon contract never uses direct test registration");
+        int discovered = 0;
+        for (ILittleMaid extension : TouhouLittleMaid.EXTENSIONS) {
+            if (extension.getClass() == BackpackExtensionProvider.class) ++discovered;
+        }
+        require(discovered == 1, "production extension list contains the discovered backpack provider exactly once");
+        require(
+            BackpackManager.find(ID) == BACKPACK && BackpackManager.find(ITEM) == BACKPACK,
+            "provider registers both backpack lookups");
+        try {
+            Path mods = Paths.get("mods")
+                .toRealPath();
+            Path jar = addonSource(BackpackExtensionProvider.class, mods);
+            for (Class<?> type : new Class<?>[] { BackpackExtensionFixture.class, Data.class, ProbeContainer.class,
+                BackpackExtensionSmoke.class }) {
+                require(
+                    jar.equals(addonSource(type, mods)),
+                    "common addon class shares the independent jar: " + type.getName());
+            }
+            for (Class<?> type : entryPoints) {
+                require(
+                    jar.equals(addonSource(type, mods)),
+                    "runtime addon class shares the independent jar: " + type.getName());
+            }
+            System.out.println(
+                "MAID_BACKPACK_EXTENSION_ADDON_DISCOVERY_PASS side=" + side
+                    + " instances="
+                    + BackpackExtensionProvider.instances
+                    + " registrations="
+                    + BackpackExtensionProvider.registrations
+                    + " directRegistrations="
+                    + directRegistrations
+                    + " jar="
+                    + jar);
+        } catch (Exception failure) {
+            throw new AssertionError("verify independent addon class sources on " + side, failure);
+        }
+    }
+
+    private static Path addonSource(Class<?> type, Path mods) throws Exception {
+        CodeSource source = type.getProtectionDomain()
+            .getCodeSource();
+        require(source != null, "addon class has an inspectable CodeSource: " + type.getName());
+        URL location = source.getLocation();
+        if ("jar".equals(location.getProtocol())) {
+            // RFB/LaunchWrapper can expose a jar-entry URL as CodeSource instead of its outer file URL.
+            JarURLConnection connection = (JarURLConnection) location.openConnection();
+            connection.setUseCaches(false);
+            location = connection.getJarFileURL();
+        }
+        require("file".equals(location.getProtocol()), "addon source resolves to a local jar: " + location);
+        Path jar = Paths.get(location.toURI())
+            .toRealPath();
+        require(
+            Files.isRegularFile(jar) && jar.getFileName()
+                .toString()
+                .endsWith(".jar") && mods.equals(jar.getParent()),
+            "addon class loads from an independent jar directly inside the isolated mods directory: " + type.getName()
+                + " source="
+                + jar);
+        return jar;
     }
 
     @Override

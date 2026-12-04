@@ -5319,3 +5319,61 @@ Mojang mappings 与 `javap` 确认：初始化起点及改善邻居时更新最�
 含三个生产类而无 smoke 类；生产与食物专项 Checkstyle XML 零 error，`git diff --check` 通过。
 本片已完成完整 build，不因切换专项重复打包。验证范围为 JDK 25 精简专用服务端，
 不代表 Java 17、客户端或完整 GTNH 整包验收。
+
+## 250. P2 / P6：独立背包附属 JAR 发现与双端契约
+
+2026-12-04，JDK 25.0.5.1。第 173 节通过显式注册及目录 classpath 验证背包契约；本片将夹具
+打成独立附属 JAR，只放进隔离实例的 `mods/`，从实际 Forge 发现流程进入公开扩展接口。
+默认旧 UI 专项仍可使用目录模式，本片通过显式 `backpackSmokeAddonJar=true` 选择打包模式。
+
+已对照上游 `util/AnnotatedInstanceUtil`、`api/ILittleMaid#addMaidBackpack` 与
+`init/registry/CommonRegistry#modApiInit`，并核对本地 Forge 1.7.10 源码
+`build/rfg/minecraft-src/java/cpw/mods/fml/` 下的 `JarDiscoverer`、`Loader`、
+`FMLPreInitializationEvent`、`ModClassVisitor` 和 `SideTransformer`：JAR 先由 ASM 读取字节及
+CLASS 注解，全局扫描表经 preInit 提供；客户端类仅存在于 JAR 中不会被全部实例化。
+错误端类加载会被拒绝，客户端专用方法会被剥离；共同入口仍须保留端判断和 `@SideOnly`。
+
+`BackpackExtensionProvider` 为公开无参 `@LittleMaidExtension`，通过真实 postInit 回调注册背包；
+JAR 模式禁用旧的手工注册。专用服、客户端和集成服均检查生产扩展列表中唯一 provider、构造一次、
+注册一次、直接注册零次，以及 ID / 物品查找返回同一背包。关键类的 `CodeSource` 必须来自当前
+隔离 `mods/` 下同一真实 JAR，不能由 smoke 输出目录替代。
+
+本片命令（沿用配置缓存）：
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-backpack-extension-smoke.gradle -PbackpackSmokeNativeJdk=true -PbackpackSmokeAddonJar=true spotlessApply build runServer --offline --no-problems-report
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -PwithAngelica=false -I scripts/maid-backpack-extension-smoke.gradle -PbackpackSmokeNativeJdk=true -PbackpackSmokeAddonJar=true runClient --offline --no-problems-report
+```
+
+脚本每次启动先删除该实例旧 `result.txt`，避免配置缓存复用运行目录时沿用旧 PASS；将同一构建的
+`_work/backpack-extension-smoke/package/tlm-backpack-extension-smoke-dev.jar` 复制到实例 `mods/`。
+JAR 模式不将 smoke 输出目录加入启动 classpath，不使用 coremod 注入。
+
+首轮日志 `_work/backpack-addon-server-validation.log` 已显示 `Loaded 1 maid extensions`，但夹具
+在 `Paths.get(CodeSource URI)` 抛出 `FileSystemNotFoundException`（3 分 52 秒）：
+RFB / LaunchWrapper 返回 `jar:` URL，而非普通 `file:` URL。修正为通过 `JarURLConnection`
+取得外层 JAR URL，再检查本地普通文件及精确 `mods/` 父目录；没有放宽来源断言，也未修改生产加载器。
+
+修复后的专用服和完整构建成功（38 项任务，7 项执行、31 项 up-to-date，1 分 53 秒），日志
+`_work/backpack-addon-server-validation-fixed.log`，
+`_work/backpack-extension-smoke/server-1796365678176/result.txt=PASS`。
+实际输出 `ADDON_DISCOVERY_PASS side=server instances=1 registrations=1 directRegistrations=0`，
+且来源是该实例 `mods/tlm-backpack-extension-smoke-dev.jar`；随后 NBT / 原生 GUI / 旧数据、
+拒绝卸下的完整归还、生存 / 创造合并边界、三种死亡回收和真实实体 tick 全部通过。
+
+客户端专项成功（20 项任务，1 项执行、19 项 up-to-date，3 分 48 秒），日志
+`_work/backpack-addon-client-validation.log`，
+`_work/backpack-extension-smoke/extension-client-1796365832074/result.txt=PASS`。
+客户端与集成服分别输出相同的唯一发现 / 注册断言，来源均为客户端实例的 `mods/` JAR；
+原生 GUI 打开后字段从 456 更新为 789，实际资源加载器、模型 / 纹理、三轴展示物偏移及矩阵恢复通过，
+结果 `CLIENT_PASS models=24 textures=23 offsets=2`。
+已查看 `screenshots/2026-12-04_14.34.03.png`，女仆预览、背包页和物品图标正常。
+
+打包产物及两个实例加载的附属 JAR SHA-256 均为
+`CE7345A63C0EBB0828A15CD42F619B27DC9C5ED765476E693105951DDEFD53C4`，不含主模组 API / 实体类副本。
+发布 JAR `build/libs/touhou_little_maid-be09793-master+be09793324-dirty.jar` 不含 smoke 类；
+生产与专项 Checkstyle XML 均零 error，`git diff --check` 通过。
+
+本片验证的是本仓库独立附属夹具，使用开发映射下的主模组、JDK 25 精简专用服及
+`withAngelica=false` 原生客户端 / 集成服；没有将夹具冒充已发布第三方附属，也不代表发布重映射
+附属 JAR、Java 17 或完整 GTNH 整包验收。客户端因无可用 OpenAL 设备进入静音模式，声音听测待办保留。
