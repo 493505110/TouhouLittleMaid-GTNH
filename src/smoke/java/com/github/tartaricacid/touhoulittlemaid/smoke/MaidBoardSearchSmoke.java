@@ -1,0 +1,352 @@
+package com.github.tartaricacid.touhoulittlemaid.smoke;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.List;
+
+import net.minecraft.block.Block;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.ai.EntityAIBase;
+import net.minecraft.init.Blocks;
+import net.minecraft.item.ItemStack;
+import net.minecraft.pathfinding.PathEntity;
+import net.minecraft.pathfinding.PathPoint;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.MathHelper;
+import net.minecraft.util.Vec3;
+import net.minecraft.world.ChunkCoordIntPair;
+import net.minecraft.world.WorldServer;
+import net.minecraftforge.common.ForgeChunkManager;
+
+import com.github.tartaricacid.touhoulittlemaid.block.ModBlocks;
+import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidBoardGame;
+import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.task.MaidTaskManager;
+import com.github.tartaricacid.touhoulittlemaid.task.TaskBoardGames;
+import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityBoard;
+
+import cpw.mods.fml.common.FMLCommonHandler;
+import cpw.mods.fml.common.Mod;
+import cpw.mods.fml.common.event.FMLInitializationEvent;
+import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+import cpw.mods.fml.common.gameevent.TickEvent;
+
+/** MIT. Registered board task, loaded boards and native paths; does not test automatic scheduling. */
+@Mod(
+    modid = "tlm_board_search_smoke",
+    name = "Maid board search smoke",
+    version = "1",
+    dependencies = "required-after:touhou_little_maid")
+public final class MaidBoardSearchSmoke {
+
+    private static final int Y = 80;
+    private final List<String> observations = new ArrayList<String>();
+    private final List<String> failures = new ArrayList<String>();
+    private final List<Entity> entities = new ArrayList<Entity>();
+    private final List<TileEntityBoard> boards = new ArrayList<TileEntityBoard>();
+    private final List<ForgeChunkManager.Ticket> chunkTickets = new ArrayList<ForgeChunkManager.Ticket>();
+    private WorldServer world;
+    private EntityMaid maid;
+    private EntityAIBase goal;
+    private int oldWorkRange;
+    private int oldFollowRange;
+    private int ticks;
+    private int cases;
+    private boolean done;
+
+    @Mod.EventHandler
+    public void init(FMLInitializationEvent event) {
+        FMLCommonHandler.instance()
+            .bus()
+            .register(this);
+        ForgeChunkManager.setForcedChunkLoadingCallback(
+            this,
+            (tickets, loadedWorld) -> {
+                for (ForgeChunkManager.Ticket ticket : tickets) ForgeChunkManager.releaseTicket(ticket);
+            });
+    }
+
+    @SubscribeEvent
+    public void tick(TickEvent.ServerTickEvent event) {
+        if (this.done || event.phase != TickEvent.Phase.END || ++this.ticks < 40) return;
+        try {
+            setup();
+            runCase("home_large_radius", () -> positive(ModBlocks.GOMOKU, 0, 20, true));
+            runCase("home_offset_center", () -> positive(ModBlocks.GOMOKU, -20, 20, true));
+            runCase("follow_inside_seven", () -> positive(ModBlocks.GOMOKU, 0, 7, false));
+            runCase("follow_outside_nine", () -> negative(0, 9, false));
+            runCase("occupied_near_choose_far", this::occupied);
+            runCase("outside_home", () -> negative(24, 34, true));
+            runCase("home_cchess", () -> positive(ModBlocks.CCHESS, 0, 20, true));
+            runCase("home_wchess", () -> positive(ModBlocks.WCHESS, 0, 20, true));
+            record("SUMMARY cases=" + this.cases + " failures=" + this.failures.size());
+            require(this.cases == 8 && this.failures.isEmpty(), "complete board matrix: " + this.failures);
+            System.out
+                .println("MAID_BOARD_SEARCH_PASS cases=8 registeredTask=true nativePath=true schedulerDriven=false");
+            finish(null);
+        } catch (Throwable failure) {
+            finish(failure);
+        }
+    }
+
+    private void setup() {
+        this.world = MinecraftServer.getServer()
+            .worldServerForDimension(0);
+        require(!this.world.isRemote, "actual WorldServer");
+        this.world.setWorldTime(1000L);
+        this.world.getGameRules()
+            .setOrCreateGameRule("doMobSpawning", "false");
+        this.oldWorkRange = GeneralConfig.maidWorkRange;
+        this.oldFollowRange = GeneralConfig.maidNonHomeRange;
+        GeneralConfig.maidWorkRange = 32;
+        GeneralConfig.maidNonHomeRange = 8;
+        ForgeChunkManager.Ticket ticket = null;
+        int held = 24;
+        for (int cx = -6; cx <= 6; cx++) {
+            for (int cz = -5; cz <= 4; cz++) {
+                if (held == 24) {
+                    ticket = ForgeChunkManager.requestTicket(this, this.world, ForgeChunkManager.Type.NORMAL);
+                    require(ticket != null, "allocate native search-area chunk ticket");
+                    this.chunkTickets.add(ticket);
+                    held = 0;
+                }
+                this.world.theChunkProviderServer.loadChunk(cx, cz);
+                ForgeChunkManager.forceChunk(ticket, new ChunkCoordIntPair(cx, cz));
+                held++;
+            }
+        }
+        for (int x = -24; x <= 44; x++) {
+            for (int z = -4; z <= 4; z++) {
+                this.world.setBlock(x, Y - 1, z, Blocks.stone);
+                for (int y = Y; y <= Y + 3; y++) this.world.setBlockToAir(x, y, z);
+            }
+        }
+        require(MaidTaskManager.get(TaskBoardGames.ID) instanceof TaskBoardGames, "registered production board task");
+        record(
+            "START label=" + System.getProperty("tlm.board.search.case", "fixed")
+                + " java="
+                + System.getProperty("java.version")
+                + " directGoal=true schedulerDriven=false");
+    }
+
+    private void runCase(String name, Scenario scenario) {
+        ++this.cases;
+        try {
+            scenario.run();
+            record("CASE_PASS " + name);
+        } catch (Throwable failure) {
+            this.failures.add(name + ": " + failure);
+            failure.printStackTrace();
+            record("CASE_FAIL " + name + " " + failure);
+        } finally {
+            cleanup();
+        }
+    }
+
+    private void createMaid(int x, boolean home) {
+        this.maid = new EntityMaid(this.world);
+        this.maid.setPosition(x + 0.5D, Y, 0.5D);
+        this.maid.setTamed(true);
+        this.maid.setPickupEnabled(false);
+        this.maid.onGround = true;
+        require(this.maid.setTask(TaskBoardGames.ID), "select actual board task");
+        spawn(this.maid);
+        if (home) {
+            this.maid.setSchedulePoint("work", 0, Y, 0);
+            this.maid.setSchedulePoint("idle", 0, Y, 0);
+            this.maid.setSchedulePoint("rest", 0, Y, 0);
+            this.maid.setScheduleDimension(0);
+            this.maid.setScheduleConfigured(true);
+            this.maid.setHomeMode(true);
+            require(this.maid.isHomeMode() && this.maid.hasHome(), "actual active home restriction");
+            require(
+                this.maid.getHomePosition().posX == 0 && this.maid.func_110174_bM() == 32,
+                "actual home center and radius");
+        } else require(!this.maid.hasHome(), "follow route has no home restriction");
+        this.goal = MaidTaskManager.get(TaskBoardGames.ID)
+            .createTask(this.maid);
+        require(this.goal instanceof EntityAIMaidBoardGame, "registered task creates actual production goal");
+    }
+
+    private TileEntityBoard board(Block block, int x) {
+        require(this.world.setBlock(x, Y, 0, block, 0, 3), "actual registered board block placed");
+        block.onBlockPlacedBy(this.world, x, Y, 0, this.maid, new ItemStack(block));
+        TileEntity tile = this.world.getTileEntity(x, Y, 0);
+        require(tile instanceof TileEntityBoard, "real board tile created by block");
+        TileEntityBoard board = (TileEntityBoard) tile;
+        board.setFacingFromYaw(0);
+        this.boards.add(board);
+        require(this.world.loadedTileEntityList.contains(board) && !board.isInvalid(), "board is actually loaded");
+        return board;
+    }
+
+    private void positive(Block block, int maidX, int boardX, boolean home) {
+        createMaid(maidX, home);
+        selectAndRoute(board(block, boardX));
+    }
+
+    private void negative(int maidX, int boardX, boolean home) {
+        createMaid(maidX, home);
+        TileEntityBoard board = board(ModBlocks.GOMOKU, boardX);
+        checkPreconditions(board, !home);
+        require(!this.goal.shouldExecute(), "out-of-area board cannot start production goal");
+        require(
+            this.maid.getNavigator()
+                .noPath(),
+            "rejected board does not create route");
+    }
+
+    private void occupied() {
+        createMaid(0, true);
+        TileEntityBoard near = board(ModBlocks.GOMOKU, 2);
+        TileEntityBoard far = board(ModBlocks.GOMOKU, 20);
+        Vec3 position = near.getMaidSeatPosition();
+        EntitySit seat = new EntitySit(
+            this.world,
+            position.xCoord,
+            position.yCoord + 0.25D,
+            position.zCoord,
+            EntitySit.BOARD_GAME,
+            near.xCoord,
+            near.yCoord,
+            near.zCoord);
+        spawn(seat);
+        EntityMaid blocker = new EntityMaid(this.world);
+        blocker.setPosition(position.xCoord, position.yCoord, position.zCoord);
+        blocker.setTamed(true);
+        spawn(blocker);
+        blocker.mountEntity(seat);
+        require(blocker.ridingEntity == seat && seat.riddenByEntity == blocker, "actual occupied seat");
+        require(
+            EntitySit.hasSeat(this.world, near.xCoord, near.yCoord, near.zCoord, EntitySit.BOARD_GAME),
+            "production seat lookup observes occupied near board");
+        selectAndRoute(far);
+    }
+
+    private void selectAndRoute(TileEntityBoard board) {
+        checkPreconditions(board, true);
+        require(this.goal.shouldExecute(), "production goal discovers in-range loaded board");
+        this.goal.startExecuting();
+        require(this.goal.continueExecuting(), "selected board remains valid");
+        this.goal.updateTask();
+        PathEntity path = this.maid.getNavigator()
+            .getPath();
+        require(path != null && path.getCurrentPathLength() > 0, "actual native route starts");
+        PathPoint end = path.getFinalPathPoint();
+        Vec3 expected = board.getMaidSeatPosition();
+        require(
+            end != null && Math.abs(end.xCoord - MathHelper.floor_double(expected.xCoord)) <= 1
+                && Math.abs(end.yCoord - Y) <= 1
+                && Math.abs(end.zCoord - MathHelper.floor_double(expected.zCoord)) <= 1,
+            "native route endpoint belongs to selected actual board seat");
+        record(
+            "ROUTE board=" + board.getClass()
+                .getSimpleName()
+                + " x="
+                + board.xCoord
+                + " maidX="
+                + this.maid.posX
+                + " home="
+                + this.maid.hasHome()
+                + " endpoint="
+                + end.xCoord
+                + ","
+                + end.yCoord
+                + ","
+                + end.zCoord);
+    }
+
+    private void checkPreconditions(TileEntityBoard board, boolean requirePath) {
+        // Hodgepodge checks the full range+8 XYZ search box before allowing vanilla navigation.
+        int x = MathHelper.floor_double(this.maid.posX);
+        int z = MathHelper.floor_double(this.maid.posZ);
+        int reach = MathHelper.floor_float(
+            this.maid.getNavigator()
+                .getPathSearchRange() + 8);
+        require(
+            this.world.checkChunksExist(x - reach, Y - reach, z - reach, x + reach, Y + reach, z + reach),
+            "complete native XYZ search box remains loaded");
+        Vec3 seat = board.getMaidSeatPosition();
+        PathEntity path = this.maid.getNavigator()
+            .getPathToXYZ(seat.xCoord, seat.yCoord, seat.zCoord);
+        record(
+            "PRECONDITION boardX=" + board.xCoord
+                + " tamed="
+                + this.maid.isTamed()
+                + " sitting="
+                + this.maid.isSitting()
+                + " onGround="
+                + this.maid.onGround
+                + " riding="
+                + this.maid.ridingEntity
+                + " homeAllowed="
+                + this.maid.isWithinHomeDistance(board.xCoord, board.yCoord, board.zCoord)
+                + " seat="
+                + seat
+                + " path="
+                + path);
+        require(
+            this.maid.isTamed() && !this.maid.isSitting() && this.maid.onGround && this.maid.ridingEntity == null,
+            "actual movable maid");
+        if (requirePath) require(path != null, "fixture supplies native path before testing selection");
+    }
+
+    private void spawn(Entity entity) {
+        entity.forceSpawn = true;
+        require(this.world.spawnEntityInWorld(entity), "actual entity spawn");
+        this.entities.add(entity);
+        require(entity.addedToChunk && this.world.loadedEntityList.contains(entity), "real chunk/world membership");
+    }
+
+    private void cleanup() {
+        if (this.goal != null) this.goal.resetTask();
+        this.goal = null;
+        for (Entity entity : this.entities) this.world.removePlayerEntityDangerously(entity);
+        this.entities.clear();
+        for (TileEntityBoard board : this.boards) this.world.setBlockToAir(board.xCoord, board.yCoord, board.zCoord);
+        this.boards.clear();
+        this.maid = null;
+    }
+
+    private void record(String line) {
+        this.observations.add(line);
+        System.out.println("MAID_BOARD_SEARCH " + line);
+    }
+
+    private void finish(Throwable failure) {
+        if (this.done) return;
+        this.done = true;
+        try {
+            if (failure != null) {
+                failure.printStackTrace();
+                record("FAIL " + failure);
+            }
+            cleanup();
+            for (ForgeChunkManager.Ticket ticket : this.chunkTickets) ForgeChunkManager.releaseTicket(ticket);
+            this.chunkTickets.clear();
+            GeneralConfig.maidWorkRange = this.oldWorkRange;
+            GeneralConfig.maidNonHomeRange = this.oldFollowRange;
+            Files.write(Paths.get("observations.txt"), this.observations, StandardCharsets.UTF_8);
+            Files.write(Paths.get("result.txt"), (failure == null ? "PASS" : "FAIL").getBytes(StandardCharsets.UTF_8));
+        } catch (Throwable outputFailure) {
+            outputFailure.printStackTrace();
+        } finally {
+            MinecraftServer.getServer()
+                .initiateShutdown();
+        }
+    }
+
+    private static void require(boolean condition, String message) {
+        if (!condition) throw new AssertionError(message);
+    }
+
+    private interface Scenario {
+
+        void run() throws Exception;
+    }
+}

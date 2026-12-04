@@ -3,6 +3,8 @@ package com.github.tartaricacid.touhoulittlemaid.entity.ai;
 import java.util.ArrayList;
 
 import net.minecraft.entity.ai.EntityAIBase;
+import net.minecraft.util.ChunkCoordinates;
+import net.minecraft.util.MathHelper;
 import net.minecraft.util.Vec3;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
@@ -29,10 +31,18 @@ public class EntityAIMaidBoardGame extends EntityAIBase {
             return false;
         }
         cooldown = 20;
-        double distance = 12 * 12;
+        ChunkCoordinates center = maid.hasHome() ? maid.getHomePosition()
+            : new ChunkCoordinates(
+                MathHelper.floor_double(maid.posX),
+                MathHelper.floor_double(maid.posY),
+                MathHelper.floor_double(maid.posZ));
+        int radius = (int) maid.getTask()
+            .searchRadius(maid);
+        double distance = Double.POSITIVE_INFINITY;
         target = null;
         for (Object entry : new ArrayList<>(maid.worldObj.loadedTileEntityList)) {
             if (!(entry instanceof TileEntityBoard board) || board.isInvalid()
+                || center.getDistanceSquared(board.xCoord, board.yCoord, board.zCoord) > radius * radius
                 || !maid.isWithinHomeDistance(board.xCoord, board.yCoord, board.zCoord)
                 || EntitySit.hasSeat(maid.worldObj, board.xCoord, board.yCoord, board.zCoord, EntitySit.BOARD_GAME)) {
                 continue;

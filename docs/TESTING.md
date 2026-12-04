@@ -5964,3 +5964,63 @@ Mesa 24.1.0 llvmpipe 的 FFP shader 链接错误：`u_MVPMatrix` invariant quali
 构建和运行使用 JDK 25，专项 source / target17 仅绕过本地受限 `ct.sym`，不是 Java17 实际运行证据。
 本轮为 `withAngelica=false` 的 Mesa 软件渲染精简集成客户端验收，音频采用静音回退；
 不扩称完整 GTNH、Angelica 或硬件渲染兼容验收，也不改变既有第三人称抱姿。
+
+## 261. P3：棋盘按活动中心与半径搜索
+
+2026-12-04。上游 `entity/ai/brain/task/MaidBoardGameTask#findGameBlock` 使用
+`getBrainSearchPos()` 与整型活动限制半径搜索 JOY_BLOCK POI，按女仆距离择近且排除占座。
+本端虽然已用已加载棋盘 TE 替代 POI，但额外固定 `12 * 12` 的女仆到座位距离上限，
+导致家园大半径内的远棋盘永不入选；非家园默认半径 8 却会接受 8–12 格棋盘。
+
+真实 1.7.10 `EntityCreature` 提供 `hasHome` / `getHomePosition` / `func_110174_bM`，
+`ChunkCoordinates#getDistanceSquared(int,int,int)` 为三轴整数坐标距离平方。
+复用项目任务 `searchRadius` 的活动限制 / 非家园半径，以及
+`World#loadedTileEntityList` 和 `PathNavigate#getPathToXYZ` / `tryMoveToXYZ`。
+候选改从有效家园中心或女仆方块位置按半径筛选，保留原占座、有效性、家园限制和路径规则。
+
+新增独立 `MaidBoardSearchSmoke` 与 init script。每次生成新隔离专用服世界，
+把活动工作半径设为 32、非家园半径设为默认 8；每组使用真实注册任务创建生产 goal，
+放置原生棋盘方块、检查实际 TE 在 loaded 列表，并清理本组实体 / 棋盘。
+8 组覆盖家园内距女仆 20 格棋盘、女仆距家园中心 -20 而棋盘在 +20 的偏移、
+非家园 7 格接受 / 9 格拒绝、近盘真实占座后选择远盘、家园外拒绝，以及中国 / 国际象棋回归。
+接受组实际启动原生路径并核对路径终点属于目标座位；baseline / fixed 仅标签不同。
+
+```powershell
+$env:GRADLE_USER_HOME = Join-Path (Get-Location) '_work/gradle-home'
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-board-search-smoke.gradle -PboardSearchSmokeNativeJdk=true -PboardSearchCase=baseline runServer --offline --no-problems-report
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-board-search-smoke.gradle -PboardSearchSmokeNativeJdk=true -PboardSearchCase=fixed spotlessApply build runServer --offline --no-problems-report
+```
+
+
+夹具前置错误独立保留，均不作为生产范围失败基线：
+`_work/board-search-baseline-fixture-metadata.log`（3m 46s）按 metadata 0 直接放置棋盘，
+该 metadata 对应外围部件，未创建中心 TE；现调用真实 `onBlockPlacedBy`，生成完整 3×3 棋盘。
+`_work/board-search-baseline-fixture-path.log`（1m 44s）与
+`_work/board-search-baseline-fixture-diagnostic.log`（1m 32s）只加载了目标附近区块，
+Hodgepodge 2.7.206 的 `preventLoadingChunksWhenPathfinding=true` 在完整搜索框缺区块时
+提前返回 null；诊断轮显示女仆 tamed=true、sitting=false、onGround=true、riding=null，
+但所有原生路径均为空，包含本应通过的 7 格近盘。
+实查当前 JAR 的 `MixinPathNavigate#checkExist` 字节码，XYZ 使用 floor 位置的
+`int(range+8)` 三轴搜索框，本端实际 path range=64。
+现以 6 张每张最多 24 区块的票保活 `cx=-6..6,cz=-5..4`，
+每组先要求 `World.checkChunksExist` 完整通过，并对接受组和非家园越界组要求原生路径非空，
+从而保证范围拒绝不因缺路径误通过；结束释放票。不改 Hodgepodge 或生产寻路器。
+`_work/board-search-baseline-fixture-ticket.log`（1m 29s）缺少 Forge chunk callback，
+`requestTicket` 抛出 `Invalid ticket request`；现于 init 注册回调，复用已验证的路径范围专项做法。
+
+有效基线 `_work/maid-board-search-smoke/baseline-seed-0-1796384585179/result.txt=FAIL`，
+`_work/board-search-baseline.log` 为 `BUILD FAILED in 1m 51s`，`SUMMARY cases=8 failures=6`。
+全部组的完整区块检查通过，全部原生路径均非空；家园 20 格、偏移中心、占座选远盘及
+中国 / 国际象棋均漏选，非家园 9 格误入选。7 格近盘和家园外拒绝正确。
+
+修复后 `_work/maid-board-search-smoke/fixed-seed-0-1796384863088/result.txt=PASS`，
+`SUMMARY cases=8 failures=0`；所有接受组成功建立原生路径并核对座位终点，非家园 9 格正确拒绝。
+`_work/board-search-fixed.log` 为 `BUILD SUCCESSFUL in 3m 48s`，37 项任务，
+16 项执行、21 项 up-to-date，配置缓存保存；生产及专项 Checkstyle 零 error。
+发布 JAR `touhou_little_maid-ac37bcf-master+ac37bcf857-dirty.jar` 包含生产 goal 且不含 smoke 类，
+SHA256 为 `771F278B26C22AA7953FD2AE0DD3CF71F27F9115A0AC03890AB8D5DCFF1242A7`。
+`downgradeApiJar` 仍有既有非 API 类型缺失诊断，任务与完整构建成功。
+
+实际构建和专用服使用 JDK 25；专项 source / target8 仅绕过本地 `ct.sym` 限制，
+不作为 Java17 运行证据。本轮验证注册任务创建的真实生产 goal、世界候选、占座与原生路径，
+不扩称自动调度、完整行走入座、真人联机或完整 GTNH 整包验收。
