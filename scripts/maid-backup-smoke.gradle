@@ -4,14 +4,22 @@ gradle.beforeProject { p ->
     p.afterEvaluate {
         if (p == p.rootProject) {
             def phase = (p.findProperty('backupPhase') ?: 'write').toString()
-            def serverDir = p.file(p.findProperty('backupDir') ?: '_work/maid-backup-smoke/current')
+            def clientMode = phase == 'client'
+            def serverDir = p.file(p.findProperty('backupDir') ?: (clientMode ? "_work/maid-backup-smoke/client-${System.currentTimeMillis()}" : '_work/maid-backup-smoke/current'))
             def smoke = p.sourceSets.create('maidBackupRegression')
             smoke.java.srcDir(p.file('src/smoke/java'))
-            smoke.java.include('**/MaidBackupSmoke.java')
+            smoke.java.include(clientMode ? '**/MaidBackupClientSmoke*.java' : '**/MaidBackupSmoke.java')
             smoke.compileClasspath += p.sourceSets.main.output + p.sourceSets.main.compileClasspath
             p.tasks.named(smoke.compileJavaTaskName, JavaCompile).configure {
                 dependsOn(p.tasks.named('classes'))
-                options.release.set(8)
+                if (clientMode && (p.findProperty('backupSmokeNativeJdk') ?: 'false').toString().toBoolean()) {
+                    // Restricted hosts may deny ct.sym access; only this opt-in client fixture uses native JDK APIs.
+                    options.release.unset()
+                    sourceCompatibility = '17'
+                    targetCompatibility = '17'
+                } else {
+                    options.release.set(clientMode ? 17 : 8)
+                }
                 options.compilerArgs.add('-Xlint:-options')
             }
             p.tasks.named('runServer', JavaExec).configure {
@@ -51,6 +59,25 @@ gradle.beforeProject { p ->
                     def result = new File(serverDir, "result-${phase}.txt")
                     if (!result.isFile() || result.text.trim() != 'PASS') {
                         throw new GradleException("Maid backup smoke did not report PASS; inspect ${serverDir}/logs")
+                    }
+                }
+            }
+            if (clientMode) {
+                p.tasks.named('runClient', JavaExec).configure {
+                    dependsOn(p.tasks.named(smoke.classesTaskName))
+                    classpath(smoke.output)
+                    workingDir(serverDir)
+                    args('--width', '854', '--height', '480')
+                    doFirst {
+                        serverDir.mkdirs()
+                        java.nio.file.Files.deleteIfExists(new File(serverDir, 'result-client.txt').toPath())
+                        logger.lifecycle("Maid backup client smoke: ${serverDir}")
+                    }
+                    doLast {
+                        def result = new File(serverDir, 'result-client.txt')
+                        if (!result.isFile() || result.text.trim() != 'PASS') {
+                            throw new GradleException("Maid backup client smoke did not report PASS; inspect ${serverDir}/logs")
+                        }
                     }
                 }
             }

@@ -5377,3 +5377,59 @@ RFB / LaunchWrapper 返回 `jar:` URL，而非普通 `file:` URL。修正为通�
 本片验证的是本仓库独立附属夹具，使用开发映射下的主模组、JDK 25 精简专用服及
 `withAngelica=false` 原生客户端 / 集成服；没有将夹具冒充已发布第三方附属，也不代表发布重映射
 附属 JAR、Java 17 或完整 GTNH 整包验收。客户端因无可用 OpenAL 设备进入静音模式，声音听测待办保留。
+
+## 251. P6：备份聊天点击、照片接收与原生放置包链
+
+2026-12-04，JDK 25.0.5.1。第 170 节保留两个独立 JVM 的备份轮换、索引、权限及 NBT 恢复证据；
+本片补齐真实登录客户端的聊天点击、照片接收及使用链，不以 FakePlayer 直接调用命令或物品回调代替。
+客户端夹具与旧 write / read 夹具按 `backupPhase=client` 隔离编译，旧两阶段流程保持独立。
+
+已核对本地 Forge 1.7.10 源码 `GuiChat#mouseClicked`、`GuiNewChat#func_146236_a`、
+`EntityClientPlayerMP#sendChatMessage`、`PlayerControllerMP#onPlayerRightClick`、
+`NetHandlerPlayServer#processPlayerBlockPlacement`、`WorldSettings#enableCommands` 及
+Forge `CommandEvent` / `PlayerInteractEvent`。聊天点击读取真实 `Mouse.getX/Y()`，仅传入方法
+坐标不能证明命中；测试设置并确认光标实际位置、检查命中继承的 `RUN_COMMAND` 后才点击。
+命令经过原生 C01 路径，照片使用由 controller 发出 C08 路径；服务端事件记录实际命令和方块交互。
+
+专项命令（沿用配置缓存）：
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -PwithAngelica=false -I scripts/maid-backup-smoke.gradle -PbackupPhase=client -PbackupSmokeNativeJdk=true spotlessApply build runClient --offline --no-problems-report
+```
+
+首轮日志 `_work/backup-client-chain-validation.log`（39 项任务，19 项执行、20 项 up-to-date，
+5 分 6 秒）完成 build，并收到真实玩家的三参数列表命令，但在 stage 1 的实际鼠标命中断言失败；
+`_work/maid-backup-smoke/client-1796366666328/result-client.txt=FAIL`。
+用本地 `lwjgl3ify-3.0.42-dev.jar` 的 `javap -p -c org.lwjglx.input.Mouse` 确认：
+`setCursorPosition` 异步排到 SDL 主线程，且参数直接传给顶部原点的 `SDL_WarpMouseInWindow`；
+`getY` 则使用 `Display.height - SDL.y`。夹具因此转换原点并跨客户端 tick 等待实际坐标更新，
+仍须通过 `func_146236_a(Mouse.getX(), Mouse.getY())` 命中原命令才能调用原生点击方法。
+100 tick 内未命中则失败，不写入鼠标私有字段或绕过聊天链接分发。
+
+修复后使用同一命令完成完整构建和客户端专项（39 项任务，5 项执行、34 项 up-to-date，
+3 分 19 秒），Gradle 退出 0，配置缓存正常保存。日志
+`_work/backup-client-chain-validation-fixed.log`，隔离实例
+`_work/maid-backup-smoke/client-1796367089223/result-client.txt=PASS`。
+`observations-client.txt` 确认真实登录玩家 Developer 依次发出 3 / 4 / 5 参数命令，两个
+`RUN_COMMAND` 均在实际光标坐标 `8,56` 命中；照片及存档 UUID / owner / XP 通过客户端库存同步收到。
+
+同一照片、同一无碰撞放置点的两次原生 C08 均由服务端事件观察：原 UUID 仍存活时拒绝生成、
+保留一张照片且只有原实体；移除原实体后成功恢复原 UUID / owner、名字、坐姿、XP 4321、好感 123、
+自定义实体 NBT、主副手 / 头盔与带 NBT 的三颗钻石。存档后的 XP / 实体标记 / 库存已被修改，
+恢复断言仍要求备份快照值。生存模式照片最终为零，客户端另行核对恢复 UUID / owner / 名字 / 装备同步。
+最终输出 `PASS commands=3 mouseRunCommandLinks=2 blockUses=2 savedSnapshot=true duplicateRejected=true`。
+
+已查看该实例 `screenshots/backup-maid-list.png`、`backup-file-list.png`、
+`backup-restored-client.png`。聊天列表、文件名与照片图标可见；截图在 client tick 末读取最近已渲染帧，
+文件列表图仍显示前一列表，最终图仍显示消耗前照片且未显示恢复实体。因此截图仅作界面辅助记录，
+文件点击、最终库存与恢复实体同步以生产网络链及双端断言为证，不将三张截图当成恢复外观验收。
+
+发布产物 `build/libs/touhou_little_maid-ce70dfb-master+ce70dfb427-dirty.jar` 不含 smoke 类；
+生产与 `maidBackupRegression` Checkstyle XML 均零 error，`git diff --check` 通过。
+生产备份逻辑未改，第 170 节跨 JVM 轮换 / 索引证据保留，不重复运行旧 write / read 专项。
+日志末尾存在未附堆栈的 `Exception in thread "Client Shutdown Thread"` 残行，
+发生在全部断言、世界保存与 `BUILD SUCCESSFUL` 后；本次进程退出 0，不据此宣称关闭过程完全无异常。
+
+本片使用 JDK 25、开发映射、`withAngelica=false` 精简客户端及集成服；自动设置光标后调用原生聊天
+点击方法、controller 发包，不代表真人输入、独立双端、Java 17 或完整 GTNH 整包验收。
+客户端无可用 OpenAL 设备而进入静音模式，声音听测待办保留。
