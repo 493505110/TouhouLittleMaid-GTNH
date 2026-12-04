@@ -6319,3 +6319,74 @@ SHA256 为 `A4F4D4CB553C335EDDA12985694051B9055E3998F0D499384409C640E303F831`。
 `downgradeApiJar` 的既有非 API 类型缺失诊断仍存在，任务和完整构建成功。
 构建及实际专用服均为 JDK 25；专项 source / target8 只是本地 `ct.sym` 绕行，
 不建立 Java17、完整 GTNH 整包或外部附属验收证据。
+
+## 268. P3：默认农场种植接入原生放置检查与回调
+
+2026-12-04。对照上游 `entity/task/TaskNormalFarm#plant`、
+`api/task/ISpecialCropHandler#plant` 与 `EntityMaid#placeItemBlock`：默认种植直接执行
+`BlockItem.place`，具备目标重定向、存活 / 碰撞检查、metadata 和放置回调。本端此前
+`placeCrop` 直接 setBlock，扩展植物的原生否决和初始化未执行。本片给
+`MaidBlockPlacement` 新增农场入口，普通默认分支、继承默认的 seed handler 和内置下界疣
+共用它；原有自定义 void / 明确成本回调维持动态分派，底座 handler 仍只裁决候选。
+
+核对真实 1.7.10 `World#canPlaceEntityOnSide`、`Block#canReplace` / `onBlockPlaced`、
+`BlockBush#canPlaceBlockAt` / `canBlockStay` 和 `ItemBlock#placeBlockAt`：最终目标先执行
+碰撞、可替换和原生存活检查，再计算 metadata、执行 placed-by / post。不可替换的原点击格
+按 UP 重定向，保留原 world-space hit，替换时 hitY1、上移后 hitY0。ItemBlock 种子使用
+其 backing block、metadata 和动态 placeBlockAt；普通 IPlantable 种子用最终坐标查询植物与
+metadata，并显式适配同样的 placed-by / post 流程。旧 ItemSeeds / ItemSeedFood 的 onItemUse
+要求 air、固定 metadata0 且自行扣栈，不能用它代替本片入口，否则会回归草丛替换与扩展 metadata。
+
+回调收到真实源栈，保留 NBT 与额外数量变更；helper 报告成本 1，由原 farm AI 对实际原槽扣种
+并挥手，不重复标准扣种。放置动作成功后即使 post hook 移除 / 改变自身方块仍算成功，
+沿用 native ItemBlock 语义。方块食物入口的消费契约保持原实现；共用未生成 / 未缓存的
+北向 FakePlayer actor 与播放声音函数，不新增完整玩家 PlaceEvent snapshot 包装链。
+
+本片以源码及官方 1.20.1 实际反汇编确认差距，不额外运行失败基线。反汇编文件为
+`_work/placement-1.20.1/planting-javap.txt` 与 `planting-context-javap.txt`。
+版本边界：1.7.10 isReplaceable 与 canReplace 不具备上游 contextual BlockState API；
+旧碰撞检查先于 metadata，无法覆盖任意第三方未放置状态的碰撞。BlockBush 存活以植物 block
+作为 IPlantable 查询底座，与候选时 seed item 的对象身份可能不同，保留真实 native gate。
+原版 CropBlock 在 1.20 还要求亮度至少 8 或可见天空，旧 BlockCrops / BlockBush 只检查底座，
+该明确差异单列后续工作；本片不声称所有版本存活规则或第三方玩家身份等价。
+
+新增 `MaidFarmPlacementSmoke` 16 组，直接使用注册普通农场创建的生产 goal：原生 canReplace
+否决；metadata3 经 onBlockPlaced 变5，placed-by / post 顺序与源栈 NBT；hook 额外减1加
+AI 标准减1；动态 ItemBlock 允许 / 拒绝；真实牛的实体碰撞与不重叠对照；原点击格被占时
+UP 重定向及上方也阻挡的拒绝；无底座 handler 保留旧候选 gate；继承默认、旧 void、
+明确成本和 seed veto 四种回调；真实下界疣；post hook 移除自身仍消耗一次。
+UP 组使用坐标敏感种子，原格 getPlant 返回 air、最终上方返回植物，证明动作没有先在原格
+重复否决。实体碰撞和上方阻挡组均先证明生产 goal 能选中地块，避免候选预过滤制造假通过。
+
+```powershell
+$env:GRADLE_USER_HOME = Join-Path (Get-Location) '_work/gradle-home'
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-farm-seed-smoke.gradle -PfarmSeedSmokeNativeJdk=true -PfarmSeedCase=fixed spotlessApply build runServer --offline --no-problems-report
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-farm-placement-smoke.gradle -PfarmPlacementSmokeNativeJdk=true -PfarmPlacementCase=fixed spotlessApply build runServer --offline --no-problems-report
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-base-crop-route-smoke.gradle -PbaseCropRouteSmokeNativeJdk=true -PbaseCropRouteCase=fixed runServer --offline --no-problems-report
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-special-crop-planting-smoke.gradle -PspecialCropPlantingSmokeNativeJdk=true -PspecialCropPlantingCase=fixed runServer --offline --no-problems-report
+```
+
+新专项 `_work/maid-farm-placement-smoke/fixed-seed-0-1796389789671/result.txt=PASS`，
+`SUMMARY cases=16 failures=0`。真实源栈 NBT 保留，metadata5，正常4份减至3、额外回调成本
+从4减至2，拒绝均维持4且不挥手；ItemBlock 动态回调在 by/post 之前仅执行一次。
+种子回归 `_work/maid-farm-seed-smoke/fixed-seed-0-1796389662927/result.txt=PASS`，
+`SUMMARY cases=12 failures=0`，覆盖草丛替换、扩展metadata、旧种子回调和真实下界疣。
+底座路由 `_work/maid-base-crop-route-smoke/fixed-seed-0-1796389902231/result.txt=PASS`，
+`SUMMARY cases=15 failures=0`；旧回调兼容
+`_work/maid-special-crop-planting-smoke/fixed-seed-0-1796389993648/result.txt=PASS`，
+`SUMMARY cases=16 failures=0`。对应日志 `_work/farm-placement-base-route.log`、
+`_work/farm-placement-special.log` 分别为 `BUILD SUCCESSFUL in 1m 25s` / `1m 37s`，
+各16项任务、2项执行、14项 up-to-date，配置缓存保存；本片4套真实服专项合计59组全部通过。
+
+先行生产完整构建 `_work/farm-placement-build.log` 成功，耗时2m53s、34项任务，
+16项执行、18项 up-to-date；最终生产修改后的种子专项和完整构建
+`_work/farm-placement-seed.log` 成功，耗时3m11s、37项任务，14项执行、23项 up-to-date。
+新专项和完整构建 `_work/farm-placement-fixed.log` 为 `BUILD SUCCESSFUL in 1m 24s`，
+37项任务，5项执行、32项 up-to-date，配置缓存保存。生产、种子和新专项 Checkstyle 零 error。
+发布 JAR `touhou_little_maid-3745b16-master+3745b166ed-dirty.jar` 包含生产 helper、不含 smoke 类，
+SHA256 为 `2CF512318142AE0E1667B58E84C78A5770E33473E399F203C18AA305AB70C90F`。
+已知 `downgradeApiJar` 非 API 类型缺失诊断仍存在，任务和完整构建成功。
+
+构建及真实专用服均使用 JDK25；专项 source / target8 是本地 ct.sym 绕行，不建立 Java17
+运行证据。验收为近距离地块、直接生产 goal 生命周期、真实世界 / 库存 / 回调，
+不扩称自然行走、自动调度、完整 GTNH 整包或所有第三方作物验收。

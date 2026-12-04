@@ -816,9 +816,14 @@
             实际放置仍查 seed handler，工作时重读底座。无底座 handler 时保留旧 seed gate 兼容入口，
             公开坐标维持作物高度 y / 底座 y-1；默认放置独立检查非标准物品并以零成本拒绝。
             路由优先级、底座变化、实际成本及旧回调回归见 `TESTING.md` 第 263 节。
-      - [ ] P3 普通农场默认放置仍以 `placeCrop` 直接设置方块；上游走 `EntityMaid#placeItemBlock`
-            的原生物品放置路径。1.7.10 种子通常为 `ItemSeeds` / `ItemSeedFood`，不能直接套用既有
-            `ItemBlock` helper；原生放置 hook、目标选择和存活检查需另片核对，不能以额外目标限制冒充等价。
+      - [x] P3 普通农场默认放置对齐上游 `EntityMaid#placeItemBlock` 的放置流程：普通种子和
+            继承默认的 seed handler 共用农场 helper，按 UP 重定向、真实原生碰撞 / canReplace /
+            canBlockStay、metadata 与 placed-by / post 放置；ItemBlock 子类仍动态调用 placeBlockAt。
+            内置下界疣继承默认放置。回调保留真实源栈副作用，AI 原槽只扣一次标准成本，
+            自定义 seed 回调与成本不接管。旧版种子显式适配及专项边界见 TESTING 第 268 节。
+      - [ ] P3 作物光照存活差异：已核对官方 1.20.1 `CropBlock` 要求亮度至少 8 或可见天空，
+            旧 `BlockCrops` 继承的 `BlockBush#canBlockStay` 只查底座。后续需明确精确原版作物与
+            扩展植物的适配契约；当前 native 放置检查不代表该跨版本规则已对齐。
       - [x] P3 对齐上游 `MaidFarmlandTrample`：Forge 1.7.10 没有可取消的耕地踩踏事件，
             女仆覆写 `EntityLivingBase#updateFallState`，在保留水中移动、跌落伤害和落地粒子的同时跳过
             `Blocks.farmland#onFallenUpon`。普通实体继续使用原版踩踏规则。

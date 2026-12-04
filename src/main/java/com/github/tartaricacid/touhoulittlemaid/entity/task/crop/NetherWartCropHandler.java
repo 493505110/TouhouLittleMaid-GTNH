@@ -43,14 +43,4 @@ public final class NetherWartCropHandler implements ISpecialCropHandler {
             && maid.worldObj.getBlock(x, y - 1, z) == Blocks.soul_sand;
     }
 
-    @Override
-    public void plant(EntityMaid maid, int x, int y, int z, ItemStack seed) {
-        plantAtWorkSite(maid, x, y, z, seed);
-    }
-
-    @Override
-    public int plantAtWorkSite(EntityMaid maid, int x, int y, int z, ItemStack seed) {
-        return canPlant(maid, x, y, z, seed) ? EntityAIMaidFarm.placeCrop(maid.worldObj, x, y, z, Blocks.nether_wart, 0)
-            : 0;
-    }
 }

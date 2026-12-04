@@ -9,6 +9,7 @@ import net.minecraftforge.common.util.ForgeDirection;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidFarm;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.util.MaidBlockPlacement;
 
 // PORT: upstream api/task/ISpecialCropHandler — 1.7.10 plant metadata and legacy void callbacks.
 final class SpecialCropPlanting {
@@ -46,14 +47,6 @@ final class SpecialCropPlanting {
     }
 
     static int plant(EntityMaid maid, int x, int y, int z, ItemStack seed) {
-        World world = maid.worldObj;
-        if (seed == null || seed.stackSize <= 0
-            || !(seed.getItem() instanceof IPlantable plantable)
-            || !EntityAIMaidFarm.canReplaceForPlanting(world, x, y, z)) {
-            return 0;
-        }
-        Block crop = plantable.getPlant(world, x, y, z);
-        return crop == null || crop == Blocks.air ? 0
-            : EntityAIMaidFarm.placeCrop(world, x, y, z, crop, plantable.getPlantMetadata(world, x, y, z));
+        return MaidBlockPlacement.plant(maid.worldObj, x, y, z, seed);
     }
 }

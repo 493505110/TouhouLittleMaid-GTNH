@@ -19,6 +19,7 @@ import com.github.tartaricacid.touhoulittlemaid.api.task.ISpecialCropHandler;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidFarm;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.task.crop.SpecialCropManager;
+import com.github.tartaricacid.touhoulittlemaid.util.MaidBlockPlacement;
 import com.github.tartaricacid.touhoulittlemaid.util.SoundUtil;
 
 /**
@@ -143,14 +144,8 @@ public class TaskNormalFarm implements IFarmTask {
         if (handler != null) {
             return handler.plantAtWorkSite(maid, x, y, z, seed);
         }
-        // Upstream checks the default item type even after a custom support gate approves.
-        Block plant = getPlant(maid, seed, x, y, z);
-        if (plant == null || plant == Blocks.air) {
-            return 0;
-        }
-        IPlantable plantable = (IPlantable) seed.getItem();
-        World world = maid.worldObj;
-        return EntityAIMaidFarm.placeCrop(world, x, y, z, plant, plantable.getPlantMetadata(world, x, y, z));
+        // Validate the default item and plant at the final placement position after UP redirection.
+        return MaidBlockPlacement.plant(maid.worldObj, x, y, z, seed);
     }
 
     @Override
