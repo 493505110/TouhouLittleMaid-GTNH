@@ -150,7 +150,7 @@ public class BlockPicnicMat extends Block {
 
     @Override
     public void breakBlock(World world, int x, int y, int z, Block block, int meta) {
-        if (removing) {
+        if (removing || world.restoringBlockSnapshots) {
             return;
         }
         TileEntityPicnicMat center = findCenter(world, x, y, z);

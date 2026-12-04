@@ -97,6 +97,9 @@ public class ItemPicnicBasket extends ItemBlock {
     @Override
     public boolean onItemUse(ItemStack stack, EntityPlayer player, World world, int x, int y, int z, int side,
         float hitX, float hitY, float hitZ) {
+        if (stack.stackSize <= 0) {
+            return false;
+        }
         if (world.isRemote) {
             return true;
         }
@@ -135,6 +138,8 @@ public class ItemPicnicBasket extends ItemBlock {
             }
         }
         world.playSoundEffect(x + 0.5D, y + 0.5D, z + 0.5D, "dig.cloth", 1.0F, 0.8F);
+        // Match ItemBlock: Forge rolls this back on cancellation and restores creative stacks.
+        --stack.stackSize;
         return true;
     }
 

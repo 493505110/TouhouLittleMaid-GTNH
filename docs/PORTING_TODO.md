@@ -3,6 +3,65 @@
 规则：任何发现的 API 降级、依赖缺失、行为差异都记录在这里，并标注阶段。
 完成的条目不删除，改为 `[x]` 并备注验证方式。
 
+## 上游差距复核（2026-12-05）
+
+本次对照本端 `3a44da84` 与锁定上游 `8a3ac5e9`，核查 AI、物品 / 方块、
+客户端动画及管理员命令。以下记录本轮发现及逐片处理结果；未勾选项尚未修复，
+静态调用链核对不代替游戏内复现，也不表示未列出的系统已经完全等价。
+
+- [x] P2：修复野餐篮放置缺少生存消耗的篮子及食物复制链。
+      本端 `item/ItemPicnicBasket.java:119–138` 将九槽 NBT 写入中心 TE 后直接成功返回，
+      未减少原物品数量，也未清除原篮食物；`block/BlockPicnicMat.java:176–185`
+      拆除时又生成一个保存垫内食物的新篮。生存玩家放置含面包的篮子再拆除，
+      原篮及面包仍保留，同时得到另一份。上游 `ItemPicnicBasket` 沿用标准 `BlockItem`
+      放置，`BlockPicnicMat#setPlacedBy` 仅转入库存。已核对本端反编译的
+      `ItemBlock.java:119`、`ForgeHooks.java:491–570` 和 `ItemInWorldManager.java:419–428`：
+      扣数属于基类 `onItemUse`，外层不会替 override 自动扣数。成功放置后按原版扣一件，
+      空栈拒绝；创造由原生管理器恢复数量。另对 `restoringBlockSnapshots` 跳过拆垫掉落，
+      防止取消放置时回滚产生新篮。完整构建和真实玩家入口五例专项通过，覆盖九槽食物、
+      中心 / 侧边拆垫、生存 / 创造及两模式取消守恒，见 `TESTING.md` 第 273 节。
+- [ ] P5：Gecko 重复挥手没有重置 `PLAY_ONCE` 动画。
+      本端 `client/animation/gecko/AnimationManager.java:90–113` 每次只设置同一挥手 clip，
+      非挥手帧返回 `CONTINUE`；上游同类 `:186–210` 在 `swingTime == 0` 时先设置 `empty`。
+      本端 `geckolib4/core/controller/AnimationController.java:131–160,344–358`
+      对相同 builder 不重新开始，单次播放结束也不清除 builder / 时钟。因此同手、同条件的
+      后续工作 / 攻击挥手不能重新播放完整动画。范围限定 Gecko 模型；旧 Bedrock 模型
+      的 `LegacyMaidPose` 通过 `swingProgress` 驱动，不应并入此结论。
+      本次用真实 `AnimationController` 在独立 JVM 中复现：间隔后重复同 clip 为
+      `STOPPED`，按上游先 `empty` 再设置挥手为 `TRANSITIONING`；本地探针与输出位于
+      `_work/upstream-audit-20261205/`，仅验证控制器时序，尚未做游戏内视觉验收。
+- [ ] P2 / P5：女仆床染料输入使用了错误的颜色编号。
+      本端 `block/BlockMaidBed.java:119–127` 将 1.7.10 `ItemDye` metadata 直接写入
+      采用现代颜色编号的床 NBT / 渲染器；上游同类 `:80–94` 使用 `DyeItem#getDyeColor()`。
+      已核对本端原生 `ItemDye.java:28–29`：墨囊 0 会染白，骨粉 15 会染黑，
+      青金石 4 会染黄，黄色染料 11 会染蓝；真正的绿 2、紫 5、粉 9 反而被拒绝。
+      修复应只在染料输入处转换 `15 - metadata`，保留现有床 NBT / 物品 / 模型编号，
+      并验证七种允许颜色、拒绝颜色、扣料和拆除后颜色往返。
+- [ ] P3：非家园的家庭餐、娱乐及寻床候选扫描忽略活动半径配置。
+      本端 `entity/ai/EntityAIMaidHome.java:194–198` 在非 home 分支固定使用 12 格，
+      上游 `MaidJoyTask.java:74–80`、`MaidFindHomeMealTask.java:70–76` 读取
+      `getRestrictRadius()`，初值来自 `MAID_NON_HOME_RANGE`（默认 8，可配 3–32）。
+      无家园限制时，本端扫描包含默认范围外的 10 格娱乐点；配置为 20 时，又漏掉
+      上游可扫描的 16 格点。这里确认的是候选范围，是否最终抵达还受跟随和原生寻路影响。
+- [ ] P5：Gecko 钓鱼持竿姿势缺少上游专用分支。
+      上游 `client/animation/gecko/AnimationManager.java:154–155` 在持有鱼钩时播放
+      `hold_mainhand:fishing`；本端同类 `:139–166` 只处理普通持物条件，没有鱼钩判断，
+      条件分类器也没有替代分支。随附动画已有该 clip，实际抛竿后无法按上游选择它。
+      该项限定 Gecko 持竿动画，不等同于鱼钩、鱼线或旧 Bedrock 动画缺失。
+- [ ] P3 / P6：管理员女仆命令缺少 `no_ai` 分支。
+      上游 `command/subcommand/MaidCommand.java:22–47` 支持
+      `/tlm maid <target> no_ai <boolean>`；本端 `command/CommandTLM.java:171–175`
+      只接受 `xp`，传入 `no_ai` 会返回用法，且没有对应停用 AI 的实现。
+      这是管理功能缺口，不能直接移入 1.20 的 `setNoAi` API；补齐时需定义本端 AI
+      停止 / 恢复与存档语义并核对 Forge 1.7.10 实际入口。
+
+既有边界继续沿用原记录：在线下载及 LLM / TTS / STT 等范围排除、暂缓的游泳碰撞箱、
+普通水下寻路限制、灭火主人目标的 12 格约束以及大量女仆性能，不作为本次新增缺陷。
+
+本次验证：Temurin JDK 25.0.5.1+2 执行 `gradlew.bat build` 成功（7m 19s，
+30 项任务，14 项执行、16 项 up-to-date），`test` 为 `NO-SOURCE`；构建通过不代表
+上述游戏行为通过。除独立动画控制器探针外，本轮未运行客户端 / 专用服行为专项。
+
 ## 上游差距复核（2026-11-29）
 
 基准为 `UPSTREAM.md` 锁定的 1.5.3 / `8a3ac5e9`。以下新增状态来自当前源码与

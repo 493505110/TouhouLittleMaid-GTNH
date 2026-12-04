@@ -6511,3 +6511,28 @@ Java 17 运行验证。夹具明确使用 `explicitPositionControl=true`、`natu
 up-to-date，配置缓存保存），真实服务端生命周期 smoke 6/6 通过。结果目录
 `_work/maid-farm-lifecycle-smoke/fixed-1796424922770/` 的 `observations.txt` 记录了六组通过项；
 服务端使用 JDK 25，夹具使用 `explicitPositionControl=true`、`naturalTravel=false`，不覆盖自然行走或远程寻路。
+
+## 273. P2：野餐篮放置与 Forge 取消的物品守恒
+
+2026-12-05。对照上游 `item/ItemPicnicBasket` 的标准 BlockItem 放置及
+`block/BlockPicnicMat#setPlacedBy`，修复本端重写 `ItemBlock#onItemUse` 后遗漏扣数的问题。
+核对 Forge 1.7.10 的 `ItemBlock`、`ForgeHooks#onPlaceItemIntoWorld` 和
+`ItemInWorldManager#activateBlockOrUseItem`：成功回调扣一件，Forge 取消回滚源数量 / NBT，
+创造管理器恢复数量。野餐垫 `breakBlock` 另跳过 `restoringBlockSnapshots`，避免回滚直掉篮。
+
+新增 `MaidPicnicPlacementSmoke`，五例通过真实 `EntityPlayerMP` 的物品管理器放置和挖掘。
+九槽使用不同数量及 NBT 的面包，验证中心 / 侧边拆除只返还一个含原食物的篮子；
+第二个生存案例使用人为构造的两件源栈，仅检验按件扣数，不声称篮子正常可堆叠。
+另覆盖创造数量和两模式 `MultiPlaceEvent` 取消，断言全部 25 格回滚、无残留 TE、
+无额外掉篮且源数量 / 完整 NBT 不变。没有实际网络客户端，发送端为无输出网络处理器。
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g spotlessApply build --offline --no-problems-report
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-picnic-placement-smoke.gradle -PpicnicPlacementSmokeNativeJdk=true spotlessApply runServer --offline --no-problems-report
+```
+
+完整构建 `_work/upstream-audit-20261205/picnic-build.log` 成功（4m 47s，34 项任务）；
+专项 `_work/upstream-audit-20261205/picnic-smoke.log` 成功（1m 43s，24 项任务），
+`_work/maid-picnic-placement-smoke/fixed-1796427149603/observations.txt` 为五例全通过。
+构建和真实服务端使用 JDK 25；专项的 source / target 8 延续本机已记录的 ct.sym 绕行，
+不建立 Java 17 或完整 GTNH 包运行证据。已有降级非 API 类型诊断不阻止构建成功。
