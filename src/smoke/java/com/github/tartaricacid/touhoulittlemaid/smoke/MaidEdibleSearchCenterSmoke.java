@@ -135,8 +135,9 @@ public final class MaidEdibleSearchCenterSmoke {
     private void forceSearchChunks() {
         ForgeChunkManager.Ticket ticket = null;
         int held = 24;
-        for (int chunkX = -1; chunkX <= 7; chunkX++) {
-            for (int chunkZ = -1; chunkZ <= 3; chunkZ++) {
+        // Include 64+16 around both the initial and moved-home fixture positions.
+        for (int chunkX = -3; chunkX <= 12; chunkX++) {
+            for (int chunkZ = -4; chunkZ <= 6; chunkZ++) {
                 if (held == 24) {
                     ticket = ForgeChunkManager.requestTicket(this, world, ForgeChunkManager.Type.NORMAL);
                     require(ticket != null, "allocate search-area chunk ticket");

@@ -5039,3 +5039,80 @@ refmap 映射，不含 smoke 类。
 
 本片专项运行于 JDK 25 专用服务端，不代表 Java 17、客户端和完整 GTNH 整包验收。
 专项的 `source/target 8` 编译不构成独立 Java 8 API 兼容性证明。
+
+## 246. P3：女仆默认 64 格寻路范围
+
+2026-12-04，JDK 25.0.5.1。上游 `entity/passive/EntityMaid#createAttributes` 明确设置
+`Attributes.FOLLOW_RANGE=64`，注释说明用于最大 64 格寻路。本端遗漏该设置，继承了 1.7.10
+`EntityLiving#applyEntityAttributes` 的 16。核对本地反编译源码：该父类已注册
+`SharedMonsterAttributes.followRange`，子类须设置其 base value，不能重复注册；
+`PathNavigate` 保存该属性实例，并通过 `getAttributeValue()` 获取实际路径搜索范围。
+本端战斗目标扫描仍使用任务 / home / non-home 半径，未注册会直接读取此属性的原版目标 AI。
+
+本次调查也修正了第 245 节的后续方向：上游 `MaidBrain` 使用原版 `MoveToTargetSink`，并非无条件
+保留空路线目标。对照本地 1.20.1 客户端 JAR 与 Mojang mappings，目标路线为空时，它会尝试一次
+`DefaultRandomPos.getPosTowards(10,7,target,π/2)` 的备用路线；仍为空才清 `WALK_TARGET`，
+`MaidStealEdibleUseTask` 随后清除两格外的食物目标。该随机回退仍待实现；1.7.10 的
+`RandomPositionGenerator` 使用不同的立方体抽样及筛选规则，不能宣称为同分布替代。
+
+新增 `MaidPathRangeSmoke` 与 `scripts/maid-path-range-smoke.gradle`。女仆在 `(60.5,80,24.5)`，
+home 中心 `(60,80,24)`、半径 24，食物位于 `(60,80,28)`。横墙位于 `z=25`、
+`x=42..78`、`y=80..83`；绕过任一墙端仍在 home 内，但超出以目标为中心的旧 16 格原生寻路球。
+夹具先记录属性 / BFS / 原生路线，随后要求完整绕墙路线，以区分可达性与实际移动失败。
+八项探针覆盖默认 64 和完整绕墙路线、40 格实体目标路线、默认属性 NBT 往返、自定义 32 往返、
+旧 base 16 加持久修饰符 16 得有效值 32 的往返、缺 `Attributes` 列表、仅缺 follow-range 项，
+以及注册生产 goal 经原生调度器实际绕墙并消费一次。
+
+Hodgepodge 2.7.206 的当前 JAR 已核对：XYZ 入口检查 `range+8`，实体目标入口检查 `range+16`
+的已加载区域。本专项保守加载 210 个区块，既有三个食物夹具相应扩大外围加载区域，保留其生产断言。
+
+`EntityLivingBase` / `SharedMonsterAttributes` 的原生 NBT 读取会恢复保存的 base 和 modifiers。
+本片保留该语义：新实体以及没有对应属性条目的 NBT 使用默认 64，已保存的 16、自定义值和修饰符继续
+生效。旧 16 无法区分历史默认与用户明确配置，不做无条件覆写，尚未实现版本化迁移。
+普通水下目标导航仍有独立的 16 格搜索范围，本片属性修复不证明水下 64 格等价。
+
+运行专项与完整构建：
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-path-range-smoke.gradle -PmaidPathRangeSmokeNativeJdk=true -PmaidPathRangeCase=fixed -PmaidPathRangeSeed=0 spotlessApply build runServer --offline --no-problems-report
+```
+
+未修改生产属性的基线完成 `build`，随后专项在
+`native route reaches the food after the long detour` 断言处预期失败。结果为
+`_work/maid-path-range-smoke/fixed-seed-0-1796358898938/result.txt=FAIL`，观察记录明确为
+`DETOUR_DIAGNOSTIC range=16.0 bfsReachable=true nativeRoute=null`，不是区块缺失或 BFS 不可达。
+日志 `_work/maid-path-range-baseline.log`（37 项任务，19 项执行、18 项 up-to-date，4 分 29 秒）。
+
+设置默认 base 64 后，同命令完整通过（37 项任务，14 项执行、23 项 up-to-date，5 分 2 秒）。
+结果为 `_work/maid-path-range-smoke/fixed-seed-0-1796359230109/result.txt=PASS`，日志
+`_work/maid-path-range-validation.log`。观察记录为 `range=64.0 bfsReachable=true nativeRoute=61,80,28`，
+原生绕墙路径有 42 个节点；女仆真实水平位移最大 `19.46777` 格，在 109 个世界 / 实体 tick 后
+消费一次、获得一次奖励并清理路线。`WORLD_PASS` 明确包含
+`nativeWorld=true productionGoal=true nativeScheduler=true nativeNavigation=true probes=8`。
+40 格实体目标路径终点为 `(100,80,24)`，其余五项 NBT 探针也均通过。
+
+既有陆地可达性专项在扩大已加载范围后通过四项探针（同第 245 节命令，37 项任务，3 项执行、
+34 项 up-to-date，1 分 31 秒）。结果为
+`_work/maid-edible-reachability-smoke/fixed-seed-0-1796359402926/result.txt=PASS`，日志
+`_work/maid-path-range-reachability.log`，观察记录含 `reachabilityCases=4`。
+
+既有库存 / 回调专项（同第 245 节命令）通过十四项探针（37 项任务，3 项执行、34 项 up-to-date，
+2 分 7 秒）。结果为 `_work/maid-edible-inventory-smoke/fixed-seed-0-1796359522845/result.txt=PASS`，
+日志 `_work/maid-path-range-inventory.log`；观察记录含
+`WORLD_PASS worldTickDelta=80 actualEntityTicks=true probes=14` 与 `nativeNavigation=true`。
+
+既有搜索中心专项（同第 244 节命令，case=`fixed`）通过六项探针（37 项任务，6 项执行、
+31 项 up-to-date，1 分 41 秒）。结果为
+`_work/maid-edible-search-center-smoke/fixed-seed-0-1796359664973/result.txt=PASS`，日志
+`_work/maid-path-range-center.log`，观察记录含
+`WORLD_PASS nativeWorld=true productionGoal=true centerCases=6`。本片合计通过 32 项服务端探针。
+
+最后单独运行
+`.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g spotlessApply build --offline --no-problems-report`
+成功（34 项任务全部 up-to-date，18 秒），日志 `_work/maid-path-range-final-build.log`。生产、
+寻路范围、陆地可达性、库存和搜索中心专项的 Checkstyle XML 均为零 error；`git diff --check` 通过。
+发布 JAR `touhou_little_maid-b8d7d43-master+b8d7d4329c-dirty.jar` 含 `EntityMaid`、
+`MaidPathFindingBFS`，不含 smoke 类。
+
+本片专项运行于 JDK 25 专用服务端，不代表 Java 17、客户端和完整 GTNH 整包验收。
+专项的 `source/target 8` 编译不构成独立 Java 8 API 兼容性证明。

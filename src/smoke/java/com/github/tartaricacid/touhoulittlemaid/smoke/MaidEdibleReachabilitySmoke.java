@@ -123,8 +123,9 @@ public final class MaidEdibleReachabilitySmoke {
     private void forceSearchChunks() {
         ForgeChunkManager.Ticket ticket = null;
         int held = 24;
-        for (int chunkX = -1; chunkX <= 7; chunkX++) {
-            for (int chunkZ = -1; chunkZ <= 3; chunkZ++) {
+        // Cover the upstream 64-block path range plus Hodgepodge's 16-block cache margin.
+        for (int chunkX = -2; chunkX <= 9; chunkX++) {
+            for (int chunkZ = -4; chunkZ <= 6; chunkZ++) {
                 if (held == 24) {
                     ticket = ForgeChunkManager.requestTicket(this, world, ForgeChunkManager.Type.NORMAL);
                     require(ticket != null, "allocate search-area chunk ticket");

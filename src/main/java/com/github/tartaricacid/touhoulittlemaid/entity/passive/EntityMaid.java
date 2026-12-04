@@ -2667,6 +2667,8 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
     protected void applyEntityAttributes() {
         super.applyEntityAttributes();
         getEntityAttribute(SharedMonsterAttributes.maxHealth).setBaseValue(20.0D);
+        // PORT: upstream EntityMaid#createAttributes uses FOLLOW_RANGE for the 64-block path search.
+        getEntityAttribute(SharedMonsterAttributes.followRange).setBaseValue(64.0D);
         // 1.20 base 0.7 * follow speedModifier 0.5.
         getEntityAttribute(SharedMonsterAttributes.movementSpeed).setBaseValue(0.35D);
         // PORT: EntityCreature does not register attack damage; register it

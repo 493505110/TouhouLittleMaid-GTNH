@@ -91,11 +91,11 @@ public final class MaidEdibleInventorySmoke {
         world.getGameRules()
             .setOrCreateGameRule("doDaylightCycle", "false");
         world.setWorldTime(1000L);
-        // Hodgepodge requires the complete range+16 search box. Three tickets hold 24/24/15 chunks.
+        // Keep the complete 64+16 Hodgepodge search box loaded around every probe.
         ForgeChunkManager.Ticket ticket = null;
         int held = 24;
-        for (int x = -1; x <= 7; x++) {
-            for (int z = -1; z <= 5; z++) {
+        for (int x = -4; x <= 11; x++) {
+            for (int z = -4; z <= 8; z++) {
                 if (held == 24) {
                     ticket = ForgeChunkManager.requestTicket(this, world, ForgeChunkManager.Type.NORMAL);
                     require(ticket != null, "allocate fixture chunk ticket");
