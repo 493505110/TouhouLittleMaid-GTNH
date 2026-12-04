@@ -38,12 +38,14 @@
       已只在染料输入处转换 `15 - metadata`，保留现有床 NBT / 物品 / 模型编号，
       并修正关于存储色号的注释。完整构建及真实玩家交互 21 例通过，包含七种允许颜色
       的床头 / 床尾入口、拒绝颜色、同色 / 创造不扣料及拆除重放保色，见 `TESTING.md` 第 274 节。
-- [ ] P3：非家园的家庭餐、娱乐及寻床候选扫描忽略活动半径配置。
+- [x] P3：非家园的家庭餐、娱乐及寻床候选扫描使用活动半径配置。
       本端 `entity/ai/EntityAIMaidHome.java:194–198` 在非 home 分支固定使用 12 格，
       上游 `MaidJoyTask.java:74–80`、`MaidFindHomeMealTask.java:70–76` 读取
       `getRestrictRadius()`，初值来自 `MAID_NON_HOME_RANGE`（默认 8，可配 3–32）。
       无家园限制时，本端扫描包含默认范围外的 10 格娱乐点；配置为 20 时，又漏掉
       上游可扫描的 16 格点。这里确认的是候选范围，是否最终抵达还受跟随和原生寻路影响。
+      已将非 home 分支改为 `GeneralConfig.maidNonHomeRange`，家园分支继续使用实际限制半径。
+      完整构建及真实服六组候选 / 原生路线检查通过，见 `TESTING.md` 第 275 节；不扩称自然抵达验证。
 - [ ] P5：Gecko 钓鱼持竿姿势缺少上游专用分支。
       上游 `client/animation/gecko/AnimationManager.java:154–155` 在持有鱼钩时播放
       `hold_mainhand:fishing`；本端同类 `:139–166` 只处理普通持物条件，没有鱼钩判断，

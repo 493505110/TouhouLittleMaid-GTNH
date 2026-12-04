@@ -16,6 +16,7 @@ import net.minecraft.world.World;
 
 import com.github.tartaricacid.touhoulittlemaid.block.BlockJoy;
 import com.github.tartaricacid.touhoulittlemaid.block.BlockMaidBed;
+import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidActivity;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
@@ -193,7 +194,7 @@ public class EntityAIMaidHome extends EntityAIBase {
 
     private List<TileEntity> nearbyTiles() {
         World world = maid.worldObj;
-        int range = maid.isHomeMode() && maid.hasHome() ? (int) maid.func_110174_bM() : SEARCH_RANGE;
+        int range = maid.isHomeMode() && maid.hasHome() ? (int) maid.func_110174_bM() : GeneralConfig.maidNonHomeRange;
         int sx = maid.isHomeMode() && maid.hasHome() ? maid.getHomePosition().posX : MathHelper.floor_double(maid.posX);
         int sz = maid.isHomeMode() && maid.hasHome() ? maid.getHomePosition().posZ : MathHelper.floor_double(maid.posZ);
         int rangeSq = range * range;

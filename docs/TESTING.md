@@ -6557,3 +6557,24 @@ metadata 正好相反；现在只在交互边界转换 `15 - metadata`，不迁�
 37 项任务，20 项执行、17 项 up-to-date，生产和专项 Checkstyle 通过；
 `_work/maid-bed-dye-smoke/fixed-1796427504668/observations.txt` 记录 `cases=21 failures=0`。
 构建和真实服务端使用 JDK 25；source / target 8 的本机 ct.sym 绕行不建立 Java 17 运行证据。
+
+## 275. P3：非家园活动候选使用配置半径
+
+2026-12-05。对照上游 `MaidJoyTask#findJoy`、`MaidFindHomeMealTask#findPicnicMat`
+及 `EntityMaid` 的初始 `RESTRICT_RADIUS`，将 `EntityAIMaidHome#nearbyTiles` 的非 home
+固定 12 格改为 `GeneralConfig.maidNonHomeRange`；家园中心与实际家园半径保持原有逻辑。
+候选通过已存在的 `WorldServer` / `TileEntity` 查询及 `PathNavigate` 求路，无新 API。
+
+新增 `MaidHomeRangeSmoke`：真实世界在 IDLE 时段放置键盘，调用生产 goal 选点并启动原生路径。
+六组覆盖默认 8 格拒绝 10 格目标、配置 20 格接受 16 格、4 格拒绝 6 格、12 格接受 10 格，
+以及家园 6 格在 non-home 配置 3 / 20 下仍按家园半径接收 / 拒绝。
+只验证候选范围和被选目标的原生路线终点；不把直接 goal 生命周期当成自然行走抵达。
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-home-range-smoke.gradle -PhomeRangeSmokeNativeJdk=true spotlessApply build runServer --offline --no-problems-report
+```
+
+`_work/upstream-audit-20261205/home-range-fixed.log` 为 `BUILD SUCCESSFUL in 4m 1s`，
+37 项任务，19 项执行、18 项 up-to-date，生产和专项 Checkstyle 通过；
+`_work/maid-home-range-smoke/run-1796427815280/result.txt=PASS`，日志六组全通过。
+构建和真实服务端使用 JDK 25；source / target 8 的本机 ct.sym 绕行不建立 Java 17 运行证据。
