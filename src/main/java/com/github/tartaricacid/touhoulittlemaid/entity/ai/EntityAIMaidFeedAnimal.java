@@ -1,11 +1,9 @@
 package com.github.tartaricacid.touhoulittlemaid.entity.ai;
 
 import java.util.List;
-import java.util.function.Predicate;
 
 import net.minecraft.entity.ai.EntityAIBase;
 import net.minecraft.entity.passive.EntityAnimal;
-import net.minecraft.item.ItemStack;
 import net.minecraft.pathfinding.PathEntity;
 import net.minecraft.pathfinding.PathNavigate;
 import net.minecraft.util.Vec3;
@@ -47,13 +45,6 @@ public class EntityAIMaidFeedAnimal extends EntityAIBase {
         setMutexBits(3);
     }
 
-    private int foodSlot(EntityAnimal animal) {
-        MaidInventory inventory = maid.getMaidInventory();
-        Predicate<ItemStack> isFood = animal::isBreedingItem;
-        int backpackSlot = inventory.findBackpackItem(isFood);
-        return backpackSlot >= 0 ? backpackSlot : inventory.findHand(isFood);
-    }
-
     private boolean visibleAnimal(EntityAnimal animal) {
         return !(animal instanceof EntityMaid) && animal.isEntityAlive()
             && maid.isWithinHome(animal)
@@ -68,10 +59,6 @@ public class EntityAIMaidFeedAnimal extends EntityAIBase {
 
     private boolean readyToBreed(EntityAnimal animal) {
         return animal.getGrowingAge() == 0 && !animal.isInLove();
-    }
-
-    private boolean eligible(EntityAnimal animal) {
-        return readyToBreed(animal) && foodSlot(animal) >= 0;
     }
 
     @Override
@@ -103,8 +90,8 @@ public class EntityAIMaidFeedAnimal extends EntityAIBase {
         double reachSq = reachSquared();
         for (EntityAnimal animal : animals) {
             double nextDistance = maid.getDistanceSqToEntity(animal);
-            if (nextDistance > distance
-                || !(culling ? eligible(animal) : readyToBreed(animal) && requestFoodSlot(animal) >= 0)) {
+            // PORT: TaskFeedAnimal also requests food while acquiring a population-control target.
+            if (nextDistance > distance || !readyToBreed(animal) || requestFoodSlot(animal) < 0) {
                 continue;
             }
             PathEntity path = nextDistance <= reachSq ? null

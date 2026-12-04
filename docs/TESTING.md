@@ -6272,3 +6272,50 @@ SHA256 为 `2A24DA7770B8B010E2933810694EE6ABF33C422FF7FC289A6B15ED14AEA603F8`。
 实际构建和专用服使用 JDK 25；专项 source / target8 仅为本地 `ct.sym` 绕行，
 不建立 Java17 运行证据。验证边界为受控快照、显式到达下的真实生产 goal、原生路径与物理投喂，
 不扩称自然行走、自动感知 / 调度、完整 GTNH 整包或已发布附属验收。
+
+## 267. P3：种群控制选敌接入外部食物请求
+
+2026-12-04。上游 `entity/task/TaskFeedAnimal#findFirstValidAttackTarget` 在数量门槛、
+成年与可求偶判定后，经 `ItemsUtil.isStackIn(maid.getAvailableInv(false), animal::isFood)`
+确认食物；缺粮时真实 `MaidInvWrapper` 会发 `MaidRequestItemEvent`，并在外部物理转移后复扫。
+本端此前种群控制单独使用只读 `foodSlot`，现在与繁殖选点共用已有背包优先请求入口。
+删除不再使用的本地只读 helper；继续条件、移动与攻击分支不加入库存请求，攻击不消耗食物。
+
+用本地官方 1.20.1 client.jar 和 Mojang mappings 实际反汇编 `StartAttacking`、`OneShot`、
+`Brain` 与生成的 `BehaviorBuilder`：选敌条件只有攻击目标缺失和不可达记忆已注册，
+没有失败冷却或 WALK_TARGET 缺失条件。finder 未找到食物 / 目标返回 false 后仍为 STOPPED，
+可在下次启用的 Brain tick 重试；成功设置 ATTACK_TARGET 后才由记忆门阻止再次查询。
+client.jar 实际 SHA1 与官方 version 元数据均为 `0c3ec587af28e5a785c0b4a7b8a30f9a8f78f838`，
+反汇编及来源记录位于 `_work/population-request-audit/`，未声称实际运行上游 1.20。
+
+核对当前真实 1.7.10 `EntityAITasks` 源码：默认 tickRate3，未运行 goal 在有效调度轮次调用
+`shouldExecute`，运行中调用 continue / update。本片保留该平台节奏，不新增上游没有的冷却；
+直接生命周期调用的请求次数不能换算成自动调度请求频率。沿用 `EntityMaid#attackEntityAsMob`
+及现有战斗 API，没有新增运行依赖。繁殖原有 12–23 次检查冷却和实际投喂分支保持原语义。
+
+本片通过源码和实际字节码直接确认差距，不另启动失败基线。
+
+新增 `MaidPopulationRequestSmoke` 6 组，使用注册任务优先级 6 的生产 goal：外部实际转入
+4 份小麦后选敌并攻击、已有副手粮不请求、无提供者连续 4 次选敌均请求、原生路线启动后
+移走库存并重复 12 次继续 / 更新不请求且到达仍攻击、只上报未转移拒绝、无武器 / 未达数量
+门槛 / 幼体在请求前拒绝。真实木剑使成年牛受到非致命伤害，所有攻击均未消耗食物。
+数量配置采用合法最小值 6，夹具以 1 成年牛和 3 幼牛达到上限减 2，结束时恢复配置。
+实际 WorldServer、121 个保活区块和完整原生路径已核对；Brain 快照受控、到达显式定位，
+不使用假导航，不扩称自然行走或自动调度验收。
+
+```powershell
+$env:GRADLE_USER_HOME = Join-Path (Get-Location) '_work/gradle-home'
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-population-request-smoke.gradle -PpopulationRequestSmokeNativeJdk=true -PpopulationRequestCase=fixed spotlessApply build runServer --offline --no-problems-report
+```
+
+实际 `_work/maid-population-request-smoke/fixed-seed-0-1796388978208/result.txt=PASS`，
+`SUMMARY cases=6 failures=0`，每次成功攻击牛的生命值从 10 降至 4，食物总数不变。
+先行生产完整构建 `_work/population-request-build.log` 成功，耗时 3m26s，34 项任务，
+17 项执行、17 项 up-to-date；随后上述完整构建与专项日志 `_work/population-request-fixed.log`
+为 `BUILD SUCCESSFUL in 1m 46s`，37 项任务，5 项执行、32 项 up-to-date，配置缓存保存。
+生产和专项 Checkstyle 均零 error。发布 JAR
+`touhou_little_maid-8c8e309-master+8c8e3098b9-dirty.jar` 包含生产类且不含 smoke 类，
+SHA256 为 `A4F4D4CB553C335EDDA12985694051B9055E3998F0D499384409C640E303F831`。
+`downgradeApiJar` 的既有非 API 类型缺失诊断仍存在，任务和完整构建成功。
+构建及实际专用服均为 JDK 25；专项 source / target8 只是本地 `ct.sym` 绕行，
+不建立 Java17、完整 GTNH 整包或外部附属验收证据。
