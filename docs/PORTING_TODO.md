@@ -773,6 +773,15 @@
       按上游 `12 + random(12)` tick 退避。
 - [x] P3 `MaidFeedAnimalTask` 投喂按上游顺序检查可用背包，再查主手和副手。动物进入繁殖状态时赋予
       主人独立的 `MAID_FEED_ANIMAL` 成就。种群控制攻击沿用战斗逻辑。
+- [x] P3 繁殖投喂外部补给：上游 `MaidFeedAnimalTask` 的候选选择与实际近距投喂均经
+      `getAvailableInv(false)` 请求食物。本端在原 12–23 次检查冷却后选目标、到达投喂时
+      调用 `findItemOrRequest`，优先可用背包再双手；途中只检查动物状态，不请求或因缺粮取消。
+      工作前复核动物；到达无供给按上游清理该次目标。真实求偶状态与食物守恒专项见 TESTING 第 266 节。
+- [ ] P3 种群控制外部食物查询：上游 `TaskFeedAnimal#findFirstValidAttackTarget` 经
+      `getAvailableInv(false)` 请求；本端该分支仍为只读查询。已核对官方 1.20.1
+      `StartAttacking` / `OneShot` / `Brain`：无选敌失败冷却，缺目标时每 Brain tick 重试，
+      成功后由攻击目标记忆阻止重复选择。后续在本端现有选敌边界接入请求，保持途中判定只读，
+      不另加上游没有的冷却；本端 1.7.10 AI 调度默认每 3 tick 的差异需注明。
 - [x] P3 繁殖数量控制与上限提示：`TaskFeedAnimal` 在 WORK 中按优先级 5 注册投喂、按 6 注册种群控制。
       可见动物数量低于上限时，已就绪的投喂优先；持武器达到上限减 2 时可启动种群控制，8 格外结束追击。
       达到上限时停喂，并向客户端同步 15 秒的可翻译气泡。Forge 1.7.10 用 `EntityAITasks` 注册工作行为，

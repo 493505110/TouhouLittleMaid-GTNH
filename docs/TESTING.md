@@ -6224,3 +6224,51 @@ SHA256 为 `F428F96DE0C75272E4C64217D2A499E8314CF6C28A1002094D022C17E95023A1`。
 实际构建与专用服使用 JDK 25；专项 source / target8 仅为本地 `ct.sym` 绕行，
 不建立 Java17 运行证据。验证范围为受控感知快照下的生产 goal、真实路径与物理桶交换，
 不扩称自动调度、自然行走、完整 GTNH 整包或已发布外部存储附属验收。
+
+## 266. P3：繁殖投喂在选择与到达时请求外部食物
+
+2026-12-04。上游 `entity/ai/brain/task/MaidFeedAnimalTask` 在候选过滤及实际近距离投喂时
+分别调用 `ItemsUtil.isStackIn` / `getStack`，库存均为 `getAvailableInv(false)`，故缺粮可发请求。
+本端原 `eligible` 同时用于选目标和途中继续条件，只调用本地 `foodSlot`，缺粮还会提前取消路线。
+现拆分动物就绪判定与请求入口：在原 `12 + random(12)` 次检查退避后的候选选择、实际到达时
+调用 `MaidInventory#findItemOrRequest(animal::isBreedingItem, false)`，保持背包在双手前；
+途中不请求且不按库存取消，工作前再核对存活 / 可见 / 范围 / 年龄 / 求偶状态。
+
+上游 `MaidFeedAnimalTask` 在到达分支最后无条件清除 `feedEntity`，包括未取得食物的情况；
+因此本端到达缺粮时结束当前动作，不能照搬火把保留目标的语义。成功仍只消耗原槽一份并
+调用原生 `EntityAnimal#func_146082_f(null)` 进入 600 tick 求偶状态，保持来源手挥动和既有成就。
+真实 1.7.10 `EntityAnimal` 源码核对 `isBreedingItem(ItemStack)`、`getGrowingAge()`、`isInLove()`
+及该回调；路径继续使用实际 `PathNavigate`，没有新增 Minecraft API 或运行依赖。
+种群控制保持原只读查询，其补给路径和真实上游调度节奏单列 TODO，不将其逐 tick guard 变成请求。
+
+新增 `MaidAnimalFeedRequestSmoke` 8 组：初始空库存补给后投喂、途中把原粮转出再到达补给成功 /
+无提供者、背包优先于双手、无供给扫描退避、只上报未转移的拒绝、任务 UI 只读、
+工作前动物变成幼体的拒绝。专项提供者监听真实 Forge 请求并实际把外部库存转入可用槽；
+统计本地食物 + 外部食物 + 已消耗食物守恒，检查真实动物求偶状态、挥手和原槽数量。
+无供给扫描重复检查 10 次，严格小于原最小 12 次冷却；途中重复 12 次继续 / 更新，要求零请求。
+
+夹具复用 Forge callback、6 张每张至多 24 区块的票保活 121 区块，核对完整 follow-range+16
+搜索框、真实成年牛可见性和完整原生目标格路径。Brain 附近实体快照受控，直接调用注册任务
+创建的生产 goal，到达显式定位；不使用假路径或导航替身，不扩称自动感知 / 调度或自然行走。
+本片直接核对源码差距，不另运行失败基线。
+
+```powershell
+$env:GRADLE_USER_HOME = Join-Path (Get-Location) '_work/gradle-home'
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-animal-feed-request-smoke.gradle -PanimalFeedRequestSmokeNativeJdk=true -PanimalFeedRequestCase=fixed spotlessApply build runServer --offline --no-problems-report
+```
+
+实际 `_work/maid-animal-feed-request-smoke/fixed-seed-0-1796388406466/result.txt=PASS`，
+`SUMMARY cases=8 failures=0`。初始提供 4 份后剩 3，真实牛进入求偶；途中原粮转出，
+12 次检查无请求，到达补给后剩 4、消耗 1，总量 5；无供给时 5 份全留外部且不求偶 / 挥手。
+背包 3、主手 2、副手 4 同时存在时，仅背包减至 2，总数 8 加成本 1 保持 9。
+扫描退避、只上报未转移、只读 UI 与工作前幼体拒绝均通过。
+
+`_work/animal-feed-request-fixed.log` 为 `BUILD SUCCESSFUL in 3m 43s`，37 项任务，
+19 项执行、18 项 up-to-date，配置缓存保存；生产及专项 Checkstyle 零 error。
+发布 JAR `touhou_little_maid-59f3bc2-master+59f3bc23fb-dirty.jar` 包含生产类且不含 smoke 类，
+SHA256 为 `2A24DA7770B8B010E2933810694EE6ABF33C422FF7FC289A6B15ED14AEA603F8`。
+`downgradeApiJar` 的既有非 API 类型缺失诊断仍存在，任务与完整构建成功。
+
+实际构建和专用服使用 JDK 25；专项 source / target8 仅为本地 `ct.sym` 绕行，
+不建立 Java17 运行证据。验证边界为受控快照、显式到达下的真实生产 goal、原生路径与物理投喂，
+不扩称自然行走、自动感知 / 调度、完整 GTNH 整包或已发布附属验收。

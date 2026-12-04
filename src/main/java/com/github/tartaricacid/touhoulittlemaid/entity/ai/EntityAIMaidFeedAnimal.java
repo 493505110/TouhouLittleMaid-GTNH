@@ -61,8 +61,17 @@ public class EntityAIMaidFeedAnimal extends EntityAIBase {
                 .canSee(animal);
     }
 
+    private int requestFoodSlot(EntityAnimal animal) {
+        return maid.getMaidInventory()
+            .findItemOrRequest(animal::isBreedingItem, false);
+    }
+
+    private boolean readyToBreed(EntityAnimal animal) {
+        return animal.getGrowingAge() == 0 && !animal.isInLove();
+    }
+
     private boolean eligible(EntityAnimal animal) {
-        return animal.getGrowingAge() == 0 && !animal.isInLove() && foodSlot(animal) >= 0;
+        return readyToBreed(animal) && foodSlot(animal) >= 0;
     }
 
     @Override
@@ -94,7 +103,8 @@ public class EntityAIMaidFeedAnimal extends EntityAIBase {
         double reachSq = reachSquared();
         for (EntityAnimal animal : animals) {
             double nextDistance = maid.getDistanceSqToEntity(animal);
-            if (nextDistance > distance || !eligible(animal)) {
+            if (nextDistance > distance
+                || !(culling ? eligible(animal) : readyToBreed(animal) && requestFoodSlot(animal) >= 0)) {
                 continue;
             }
             PathEntity path = nextDistance <= reachSq ? null
@@ -140,11 +150,16 @@ public class EntityAIMaidFeedAnimal extends EntityAIBase {
         }
         double distanceSq = maid.getDistanceSqToEntity(target);
         return culling ? distanceSq <= CULL_DISTANCE_SQ && TaskAttack.hasAssaultWeapon(maid)
-            : distanceSq <= FEED_DISTANCE_SQ && visibleAnimal(target) && eligible(target);
+            : distanceSq <= FEED_DISTANCE_SQ && visibleAnimal(target) && readyToBreed(target);
     }
 
     @Override
     public void updateTask() {
+        // PORT: MaidFeedAnimalTask rechecks the animal before its one arrival action.
+        if (!culling && (target == null || !visibleAnimal(target) || !readyToBreed(target))) {
+            resetTask();
+            return;
+        }
         maid.getLookHelper()
             .setLookPositionWithEntity(target, 10.0F, maid.getVerticalFaceSpeed());
         PathNavigate navigator = maid.getNavigator();
@@ -170,8 +185,10 @@ public class EntityAIMaidFeedAnimal extends EntityAIBase {
                 maid.attackEntityAsMob(target);
             }
         } else {
-            int slot = foodSlot(target);
+            int slot = requestFoodSlot(target);
             if (slot < 0) {
+                // PORT: MaidFeedAnimalTask releases feedEntity even when arrival supply failed.
+                resetTask();
                 return;
             }
             maid.getMaidInventory()
