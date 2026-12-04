@@ -6578,3 +6578,26 @@ metadata 正好相反；现在只在交互边界转换 `15 - metadata`，不迁�
 37 项任务，19 项执行、18 项 up-to-date，生产和专项 Checkstyle 通过；
 `_work/maid-home-range-smoke/run-1796427815280/result.txt=PASS`，日志六组全通过。
 构建和真实服务端使用 JDK 25；source / target 8 的本机 ct.sym 绕行不建立 Java 17 运行证据。
+
+## 276. P5：Gecko 重复挥手与钓鱼持竿动画
+
+2026-12-05。对照上游 `client/animation/gecko/AnimationManager`，在本端原生挥手计数
+-1 / 0 时调用已有 `AnimationController#markNeedsReload`，使同手同 clip 的 `PLAY_ONCE`
+重新计时；不要求模型包含 `empty` 动画。钓鱼持物分支复用已有鱼钩归属同步，双手均未
+挥动 / 用物且存在有效鱼钩时优先循环 `hold_mainhand:fishing`，缺失 clip 时回退普通持物。
+
+新增 `GeckoActionAnimationSmoke`，独立 JDK 25 JVM 调用真实生产谓词和动画控制器。
+使用隔离实体状态及原生 60 / 61 状态处理，18 项断言覆盖首次完成、间隔重复、播放中
+同手重触发、时钟归零、双手 clip、缺失 clip，以及鱼钩收回和动作优先级。初始源码的
+隔离探针已分别复现重复挥手不重播与钓鱼 clip 不被选择；修复后的专项全部通过。
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-gecko-action-animation-smoke.gradle spotlessApply build maidGeckoActionAnimationSmoke --offline --no-problems-report
+```
+
+首轮 `_work/upstream-audit-20261205/gecko-action-fixed.log` 因专项运行类路径遗漏
+compile-only fastutil，报 `NoClassDefFoundError: ReferenceArrayList`。已仅在专项脚本加入
+主源码编译类路径，不改变发布依赖。重跑 `_work/upstream-audit-20261205/gecko-action-verified.log`
+为 `BUILD SUCCESSFUL in 46s`，37 项任务，生产和专项 Checkstyle 通过，输出
+`GECKO_ACTION_ANIMATION_SMOKE PASS checks=18`；配置缓存保存。
+本片验证控制器时序和 clip 选择，未启动游戏窗口，不扩称客户端视觉验收或 Java 17 运行验证。

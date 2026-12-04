@@ -20,7 +20,7 @@
       空栈拒绝；创造由原生管理器恢复数量。另对 `restoringBlockSnapshots` 跳过拆垫掉落，
       防止取消放置时回滚产生新篮。完整构建和真实玩家入口五例专项通过，覆盖九槽食物、
       中心 / 侧边拆垫、生存 / 创造及两模式取消守恒，见 `TESTING.md` 第 273 节。
-- [ ] P5：Gecko 重复挥手没有重置 `PLAY_ONCE` 动画。
+- [x] P5：修复 Gecko 重复挥手没有重置 `PLAY_ONCE` 动画的问题。
       本端 `client/animation/gecko/AnimationManager.java:90–113` 每次只设置同一挥手 clip，
       非挥手帧返回 `CONTINUE`；上游同类 `:186–210` 在 `swingTime == 0` 时先设置 `empty`。
       本端 `geckolib4/core/controller/AnimationController.java:131–160,344–358`
@@ -30,6 +30,8 @@
       本次用真实 `AnimationController` 在独立 JVM 中复现：间隔后重复同 clip 为
       `STOPPED`，按上游先 `empty` 再设置挥手为 `TRANSITIONING`；本地探针与输出位于
       `_work/upstream-audit-20261205/`，仅验证控制器时序，尚未做游戏内视觉验收。
+      已在原生挥手计数 -1 / 0 时重载控制器，不依赖模型提供 `empty` clip。
+      完整构建及真实谓词 / 控制器 JVM 专项通过，覆盖间隔重复与播放中重触发，见 `TESTING.md` 第 276 节。
 - [x] P2 / P5：修复女仆床染料输入使用错误颜色编号的问题。
       本端 `block/BlockMaidBed.java:119–127` 将 1.7.10 `ItemDye` metadata 直接写入
       采用现代颜色编号的床 NBT / 渲染器；上游同类 `:80–94` 使用 `DyeItem#getDyeColor()`。
@@ -46,11 +48,13 @@
       上游可扫描的 16 格点。这里确认的是候选范围，是否最终抵达还受跟随和原生寻路影响。
       已将非 home 分支改为 `GeneralConfig.maidNonHomeRange`，家园分支继续使用实际限制半径。
       完整构建及真实服六组候选 / 原生路线检查通过，见 `TESTING.md` 第 275 节；不扩称自然抵达验证。
-- [ ] P5：Gecko 钓鱼持竿姿势缺少上游专用分支。
+- [x] P5：补齐 Gecko 钓鱼持竿姿势的上游专用分支。
       上游 `client/animation/gecko/AnimationManager.java:154–155` 在持有鱼钩时播放
       `hold_mainhand:fishing`；本端同类 `:139–166` 只处理普通持物条件，没有鱼钩判断，
       条件分类器也没有替代分支。随附动画已有该 clip，实际抛竿后无法按上游选择它。
       该项限定 Gecko 持竿动画，不等同于鱼钩、鱼线或旧 Bedrock 动画缺失。
+      已在有效鱼钩且双手均未挥动 / 用物时优先选择该 clip，缺失时回退普通持物；
+      复用既有鱼钩归属同步。完整构建及专项通过，见 `TESTING.md` 第 276 节，未做客户端视觉验收。
 - [ ] P3 / P6：管理员女仆命令缺少 `no_ai` 分支。
       上游 `command/subcommand/MaidCommand.java:22–47` 支持
       `/tlm maid <target> no_ai <boolean>`；本端 `command/CommandTLM.java:171–175`
@@ -61,9 +65,10 @@
 既有边界继续沿用原记录：在线下载及 LLM / TTS / STT 等范围排除、暂缓的游泳碰撞箱、
 普通水下寻路限制、灭火主人目标的 12 格约束以及大量女仆性能，不作为本次新增缺陷。
 
-本次验证：Temurin JDK 25.0.5.1+2 执行 `gradlew.bat build` 成功（7m 19s，
+初始审查验证：Temurin JDK 25.0.5.1+2 执行 `gradlew.bat build` 成功（7m 19s，
 30 项任务，14 项执行、16 项 up-to-date），`test` 为 `NO-SOURCE`；构建通过不代表
-上述游戏行为通过。除独立动画控制器探针外，本轮未运行客户端 / 专用服行为专项。
+上述游戏行为通过。该初始审查除独立动画控制器探针外未运行客户端 / 专用服行为专项；
+后续修复的构建及行为验证分别记录在以上条目与 `TESTING.md` 第 273 节起。
 
 ## 上游差距复核（2026-11-29）
 

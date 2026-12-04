@@ -94,6 +94,11 @@ public final class AnimationManager {
             return PlayState.STOP;
         }
         if (maid.isSwingInProgress) {
+            // PORT: native hand-swing statuses start at -1, then advance to 0 on the next living tick.
+            if (maid.swingProgressInt <= 0) {
+                event.getController()
+                    .markNeedsReload();
+            }
             boolean offhand = maid.getSwingingHand() == MaidInventory.OFF_HAND;
             ResourceLocation id = event.getAnimatableEntity()
                 .getAnimationFileLocation();
@@ -144,6 +149,11 @@ public final class AnimationManager {
         }
         if (isHandBusy(maid, MaidInventory.MAIN_HAND)) {
             return PlayState.STOP;
+        }
+        if (!maid.isSwingInProgress && !maid.isUsingItem()
+            && maid.hasFishingHook()
+            && hasAnimation(event, "hold_mainhand:fishing")) {
+            return play(event, "hold_mainhand:fishing", ILoopType.EDefaultLoopTypes.LOOP);
         }
         ItemStack mainHandItem = maid.getRenderedHandItem(MaidInventory.MAIN_HAND);
         if (!isSameItem(event, mainHandItem, MaidInventory.MAIN_HAND)) {
