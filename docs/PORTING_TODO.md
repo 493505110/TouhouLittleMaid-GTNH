@@ -651,6 +651,10 @@
 - [x] 挤奶任务 `touhou_little_maid:milk`：从 Brain 当前工作范围的可见实体中选择成年牛；
       持有空桶且有可用输出槽时才启动，消耗空桶并把牛奶桶放回女仆库存。
       输出先合并背包，背包无空间时放入空手；仅当所有可用槽均已满才掉落。
+- [x] P3 挤奶外部空桶补给：对齐上游 `MaidMilkTask` 启动 `getAvailableInv(true)` 与
+      实际动作 `getAvailableInv(false)` 的请求及库存顺序，复用 `MaidRequestItemEvent` 物理转移与复扫。
+      启动先查双手，实际挤奶先消耗可用背包；途中不请求，到达后重新请求，任务 UI 保持只读。
+      专项与完整构建的实际结果、受控感知 / 显式到达验证边界见 TESTING 第 265 节。
 - [x] P3 挤奶目标可达性：对齐上游 `MaidMilkTask#start` 的 `maid::canPathReach`，
       `EntityAIMaidMilk#findCow` 保留最近比较，先用原生 XYZ 路径检查牛所在目标格的完整三轴终点，
       排除非空部分路径；不增加近距离豁免，保留原实体导航及严格两格挤奶距离。

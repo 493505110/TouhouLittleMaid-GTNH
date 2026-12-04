@@ -6175,3 +6175,52 @@ SHA256 为 `4661A924A8413E7BE1F39CE5637A09C2B6B89C6E373CAC7EA34FB2D205CE1C4C`。
 实际构建和专用服使用 JDK 25，专项 source / target8 仅为本地 `ct.sym` 绕行，
 不建立 Java17 运行证据。本片验证真实生产 goal、原生路径、实际放置和物理库存转移，
 不扩称自然行走、自动调度、完整 GTNH 整包或已发布外部存储模组验收。
+
+## 265. P3：挤奶任务请求外部空桶并按阶段选择库存顺序
+
+2026-12-04。直接核对上游 `entity/ai/brain/task/MaidMilkTask`：启动检查使用
+`getAvailableInv(true)`，实际挤奶使用 `getAvailableInv(false)`，两者均经 `ItemsUtil`
+在缺少空桶时发布请求。本端此前两处共用仅本地、双手优先的 `findItem`。
+现使用已验证的 `MaidInventory#findItemOrRequest(predicate, handsFirst)`，启动双手在前，
+实际动作背包在前；监听器需实际转入物品并上报，随后按该阶段顺序复扫。
+途中只保持导航和目标检查，不逐 tick 请求；到达才再次找空桶。
+`TaskMilk#getConditions` 仍只读，保留现有输出槽保护、原槽扣一份及来源手挥动。
+
+真实 1.7.10 `PathNavigate#getPathToXYZ` / `tryMoveToEntityLiving` 和 `World` 源码核对：
+XYZ 搜索框为 follow-range+8，以 floor(posY) 为中心；实体路径为 follow-range+16，
+以 floor(posY+1) 为中心。本片复用实际 API 与已有库存事件，没有新增运行时依赖。
+
+本片通过源码直接确认差距，不另运行失败基线；专项实际结果在运行后记录。
+
+新增独立 `MaidMilkRequestSmoke` 与 init script，8 组覆盖空库存补给后产奶、途中移出空桶后
+到达补给成功 / 无供给、实际动作优先背包、现有副手空桶不请求、无提供者的扫描冷却、
+只上报未实际转移的拒绝和 12 次 UI 条件只读。提供者为专项 Forge 事件监听器，
+检查 `maxCount=-1` 及空桶过滤器，将外部计数库存实际转入可用背包 / 副手槽并报告。
+途中原桶转出至外部库存，逐例核对本地空桶 + 奶桶 + 外部空桶总数，防止丢失或复制；
+同时检查真实成年牛存活、原槽余量、对应手挥动及失败时无产出。
+
+夹具通过 Forge callback 与 6 张票保活 `cx/cz=-5..5` 共 121 区块，每票至多 24 个，
+并在每个场景实际核对完整实体搜索框和真实可见成年牛、完整原生目标格路径。
+Brain 的附近实体快照受控设置为该牛，调用注册任务创建的真实生产 goal；
+到达阶段显式定位女仆，不使用假 Path / 导航子类，不扩称自然行走、感知器发现或自动调度验收。
+
+```powershell
+$env:GRADLE_USER_HOME = Join-Path (Get-Location) '_work/gradle-home'
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-milk-request-smoke.gradle -PmilkRequestSmokeNativeJdk=true -PmilkRequestCase=fixed spotlessApply build runServer --offline --no-problems-report
+```
+
+实际结果 `_work/maid-milk-request-smoke/fixed-seed-0-1796388002987/result.txt=PASS`，
+`SUMMARY cases=8 failures=0`。空库存转入 4 桶后余 3 空桶与 1 奶桶；途中移出原桶，
+到达补给后余 4 空桶与 1 奶桶，总容器数保持 5，无供给时仍全部留在外部库存且无奶 / 挥手。
+主手 2 桶与背包 3 桶并存时，仅背包减至 2，主手不变；现有副手消耗与挥手正确。
+缺提供者扫描仅请求一次，20 次冷却检查不再请求；只上报未转移与只读 UI 均通过。
+
+`_work/milk-request-fixed.log` 为 `BUILD SUCCESSFUL in 4m 6s`，37 项任务，
+19 项执行、18 项 up-to-date，配置缓存保存；生产及专项 Checkstyle 零 error。
+发布 JAR `touhou_little_maid-9a39e2a-master+9a39e2a3fb-dirty.jar` 包含生产类且不含 smoke 类，
+SHA256 为 `F428F96DE0C75272E4C64217D2A499E8314CF6C28A1002094D022C17E95023A1`。
+`downgradeApiJar` 的既有非 API 类型缺失诊断仍存在，任务与完整构建成功。
+
+实际构建与专用服使用 JDK 25；专项 source / target8 仅为本地 `ct.sym` 绕行，
+不建立 Java17 运行证据。验证范围为受控感知快照下的生产 goal、真实路径与物理桶交换，
+不扩称自动调度、自然行走、完整 GTNH 整包或已发布外部存储附属验收。

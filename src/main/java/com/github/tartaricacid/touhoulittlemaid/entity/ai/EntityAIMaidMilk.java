@@ -148,16 +148,17 @@ public class EntityAIMaidMilk extends EntityAIBase {
 
     private ItemStack findBucket() {
         return this.maid.getMaidInventory()
-            .getStackInSlot(findBucketSlot());
+            .getStackInSlot(findBucketSlot(true));
     }
 
-    private int findBucketSlot() {
+    // PORT: MaidMilkTask checks hands first at startup and backpack first at the actual action.
+    private int findBucketSlot(boolean handsFirst) {
         return this.maid.getMaidInventory()
-            .findItem(stack -> stack.getItem() == Items.bucket);
+            .findItemOrRequest(stack -> stack.getItem() == Items.bucket, handsFirst);
     }
 
     private boolean consumeBucket() {
-        int slot = findBucketSlot();
+        int slot = findBucketSlot(false);
         if (slot < 0) {
             return false;
         }
