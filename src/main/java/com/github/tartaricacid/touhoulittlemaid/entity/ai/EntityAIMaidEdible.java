@@ -30,6 +30,7 @@ public final class EntityAIMaidEdible extends EntityAIBase {
 
     private final EntityMaid maid;
     private final EnumMap<MaidActivity, Integer> searchCooldowns = new EnumMap<>(MaidActivity.class);
+    private final EnumMap<MaidActivity, int[]> workSearchPositions = new EnumMap<>(MaidActivity.class);
     private boolean hasTarget;
     private PathEntity path;
     private int targetX;
@@ -76,7 +77,8 @@ public final class EntityAIMaidEdible extends EntityAIBase {
             activity,
             CHECK_INTERVAL + this.maid.getRNG()
                 .nextInt(CHECK_INTERVAL));
-        if (!findTarget()) {
+        if (!findTarget(activity)) {
+            this.workSearchPositions.remove(activity);
             return false;
         }
         this.searchCooldowns.put(activity, CHECK_INTERVAL);
@@ -172,7 +174,7 @@ public final class EntityAIMaidEdible extends EntityAIBase {
             .clearPathEntity();
     }
 
-    private boolean findTarget() {
+    private boolean findTarget(MaidActivity activity) {
         List<IMaidEdibleBlock> edibleBlocks = MaidEdibleBlockManager.getEdibleBlocks();
         MaidEdibleBlockAction previous = this.maid.getBrain()
             .getMemory(MaidBrain.EDIBLE_BLOCK_ACTION)
@@ -182,12 +184,12 @@ public final class EntityAIMaidEdible extends EntityAIBase {
             if (slot >= 0) {
                 this.maid.getBrain()
                     .setMemory(MaidBrain.EDIBLE_BLOCK_ACTION, MaidEdibleBlockAction.TRY_PLACE);
-                return findPlacementTarget(edibleBlocks, slot);
+                return findPlacementTarget(edibleBlocks, slot, activity);
             }
         }
         this.maid.getBrain()
             .setMemory(MaidBrain.EDIBLE_BLOCK_ACTION, MaidEdibleBlockAction.TRY_STEAL);
-        return findStealTarget(edibleBlocks);
+        return findStealTarget(edibleBlocks, activity);
     }
 
     private int findPlaceSlot(List<IMaidEdibleBlock> edibleBlocks) {
@@ -212,21 +214,22 @@ public final class EntityAIMaidEdible extends EntityAIBase {
         return slot == MaidInventory.OFF_HAND ? MaidInventory.EQUIPMENT_SLOTS : slot + 1;
     }
 
-    private boolean findPlacementTarget(List<IMaidEdibleBlock> edibleBlocks, int slot) {
+    private boolean findPlacementTarget(List<IMaidEdibleBlock> edibleBlocks, int slot, MaidActivity activity) {
         ItemStack stack = this.maid.getMaidInventory()
             .getStackInSlot(slot);
+        int[] center = getSearchCenter(activity);
         for (int x = -HORIZONTAL_SEARCH_RANGE; x <= HORIZONTAL_SEARCH_RANGE; x++) {
             for (int z = -HORIZONTAL_SEARCH_RANGE; z <= HORIZONTAL_SEARCH_RANGE; z++) {
                 for (int y = -VERTICAL_SEARCH_RANGE; y <= VERTICAL_SEARCH_RANGE; y++) {
-                    int blockX = MathHelper.floor_double(this.maid.posX) + x;
-                    int blockY = MathHelper.floor_double(this.maid.posY) + y;
-                    int blockZ = MathHelper.floor_double(this.maid.posZ) + z;
+                    int blockX = center[0] + x;
+                    int blockY = center[1] + y;
+                    int blockZ = center[2] + z;
                     if (!this.maid.worldObj.blockExists(blockX, blockY, blockZ)) {
                         continue;
                     }
                     for (IMaidEdibleBlock edible : edibleBlocks) {
                         if (edible.shouldPlaceTo(this.maid, blockX, blockY, blockZ, stack)
-                            && setTarget(blockX, blockY, blockZ)) {
+                            && setTarget(blockX, blockY, blockZ, activity)) {
                             return true;
                         }
                     }
@@ -236,13 +239,14 @@ public final class EntityAIMaidEdible extends EntityAIBase {
         return false;
     }
 
-    private boolean findStealTarget(List<IMaidEdibleBlock> edibleBlocks) {
+    private boolean findStealTarget(List<IMaidEdibleBlock> edibleBlocks, MaidActivity activity) {
+        int[] center = getSearchCenter(activity);
         for (int x = -HORIZONTAL_SEARCH_RANGE; x <= HORIZONTAL_SEARCH_RANGE; x++) {
             for (int z = -HORIZONTAL_SEARCH_RANGE; z <= HORIZONTAL_SEARCH_RANGE; z++) {
                 for (int y = -VERTICAL_SEARCH_RANGE; y <= VERTICAL_SEARCH_RANGE; y++) {
-                    int blockX = MathHelper.floor_double(this.maid.posX) + x;
-                    int blockY = MathHelper.floor_double(this.maid.posY) + y;
-                    int blockZ = MathHelper.floor_double(this.maid.posZ) + z;
+                    int blockX = center[0] + x;
+                    int blockY = center[1] + y;
+                    int blockZ = center[2] + z;
                     if (!this.maid.worldObj.blockExists(blockX, blockY, blockZ)) {
                         continue;
                     }
@@ -250,7 +254,7 @@ public final class EntityAIMaidEdible extends EntityAIBase {
                     int metadata = this.maid.worldObj.getBlockMetadata(blockX, blockY, blockZ);
                     for (IMaidEdibleBlock edible : edibleBlocks) {
                         if (edible.shouldMoveTo(this.maid, blockX, blockY, blockZ, block, metadata)
-                            && setTarget(blockX, blockY, blockZ)) {
+                            && setTarget(blockX, blockY, blockZ, activity)) {
                             return true;
                         }
                     }
@@ -260,7 +264,20 @@ public final class EntityAIMaidEdible extends EntityAIBase {
         return false;
     }
 
-    private boolean setTarget(int x, int y, int z) {
+    private int[] getSearchCenter(MaidActivity activity) {
+        if (this.maid.hasHome()) {
+            int[] previous = this.workSearchPositions.get(activity);
+            if (previous != null && this.maid.isWithinHomeDistance(previous[0], previous[1], previous[2])) {
+                return new int[] { previous[0], previous[1], previous[2] };
+            }
+            var home = this.maid.getHomePosition();
+            return new int[] { home.posX, home.posY, home.posZ };
+        }
+        return new int[] { MathHelper.floor_double(this.maid.posX), MathHelper.floor_double(this.maid.posY),
+            MathHelper.floor_double(this.maid.posZ) };
+    }
+
+    private boolean setTarget(int x, int y, int z, MaidActivity activity) {
         if (!this.maid.isWithinHomeDistance(x, y, z)) {
             return false;
         }
@@ -282,6 +299,7 @@ public final class EntityAIMaidEdible extends EntityAIBase {
         this.targetX = x;
         this.targetY = y;
         this.targetZ = z;
+        this.workSearchPositions.put(activity, new int[] { x, y, z });
         return true;
     }
 

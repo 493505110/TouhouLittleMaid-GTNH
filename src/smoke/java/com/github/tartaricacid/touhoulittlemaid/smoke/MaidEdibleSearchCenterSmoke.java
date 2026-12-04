@@ -1,0 +1,425 @@
+package com.github.tartaricacid.touhoulittlemaid.smoke;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.List;
+
+import net.minecraft.block.Block;
+import net.minecraft.entity.ai.EntityAITasks;
+import net.minecraft.init.Blocks;
+import net.minecraft.pathfinding.PathEntity;
+import net.minecraft.pathfinding.PathPoint;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.ChunkCoordIntPair;
+import net.minecraft.world.WorldServer;
+import net.minecraftforge.common.ForgeChunkManager;
+
+import com.github.tartaricacid.touhoulittlemaid.api.block.IMaidEdibleBlock;
+import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidAmbient;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidEdible;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidActivity;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidBrain;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.edible.MaidEdibleBlockAction;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.edible.MaidEdibleBlockManager;
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidSchedule;
+import com.github.tartaricacid.touhoulittlemaid.task.TaskIdle;
+
+import cpw.mods.fml.common.FMLCommonHandler;
+import cpw.mods.fml.common.Mod;
+import cpw.mods.fml.common.event.FMLInitializationEvent;
+import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+import cpw.mods.fml.common.gameevent.TickEvent;
+
+/** MIT. Real-world regression for upstream edible-block search-center selection. */
+@Mod(
+    modid = "tlm_edible_search_center_smoke",
+    name = "Maid edible search center smoke",
+    version = "1",
+    dependencies = "required-after:touhou_little_maid")
+public final class MaidEdibleSearchCenterSmoke {
+
+    private static final int START_TICK = 40;
+    private static final int SETTLE_TICKS = 25;
+    private static final int TIMEOUT_TICKS = 50;
+    private static final int CHECK_INTERVAL = 45 * 20;
+    private static final int Y = 80;
+    private static final int Z = 24;
+    private static final int HOME_RADIUS = 18;
+    private static final int INITIAL_HOME_X = 60;
+    private static final int IDLE_HOME_X = INITIAL_HOME_X + 12;
+    private static final int IDLE_TARGET_X = IDLE_HOME_X + 4;
+    private static final int WORK_AFTER_IDLE_TARGET_X = INITIAL_HOME_X + 10;
+    private static final int MOVED_HOME_X = 100;
+    private static final int MAID_X = 53;
+
+    private final List<String> observations = new ArrayList<String>();
+    private final List<ForgeChunkManager.Ticket> chunkTickets = new ArrayList<ForgeChunkManager.Ticket>();
+    private final SearchEdible edible = new SearchEdible();
+    private WorldServer world;
+    private EntityMaid maid;
+    private EntityAIMaidEdible goal;
+    private int serverTicks;
+    private int scenarioTicks;
+    private boolean started;
+    private boolean actionStarted;
+    private boolean done;
+
+    @Mod.EventHandler
+    public void init(FMLInitializationEvent event) {
+        FMLCommonHandler.instance()
+            .bus()
+            .register(this);
+        MaidEdibleBlockManager.register(this.edible);
+        ForgeChunkManager.setForcedChunkLoadingCallback(
+            this,
+            (tickets, loadedWorld) -> {
+                for (ForgeChunkManager.Ticket ticket : tickets) ForgeChunkManager.releaseTicket(ticket);
+            });
+    }
+
+    private void setup() {
+        world = MinecraftServer.getServer()
+            .worldServerForDimension(0);
+        world.getGameRules()
+            .setOrCreateGameRule("doMobSpawning", "false");
+        world.getGameRules()
+            .setOrCreateGameRule("doDaylightCycle", "false");
+        world.setWorldTime(1000L);
+        GeneralConfig.maidWorkRange = HOME_RADIUS;
+        GeneralConfig.maidIdleRange = 6;
+        forceSearchChunks();
+        buildFloor();
+
+        maid = new EntityMaid(world);
+        maid.setPosition(MAID_X + 0.75D, Y, Z + 0.5D);
+        maid.setTamed(true);
+        maid.setFavorability(64);
+        maid.setSchedule(MaidSchedule.DAY);
+        maid.setPickupEnabled(false);
+        maid.setSitting(true);
+        maid.setSchedulePoint("work", INITIAL_HOME_X, Y, Z);
+        maid.setSchedulePoint("idle", INITIAL_HOME_X, Y, Z);
+        maid.setSchedulePoint("rest", INITIAL_HOME_X, Y, Z);
+        maid.setScheduleDimension(world.provider.dimensionId);
+        maid.setScheduleConfigured(true);
+        maid.setHomeMode(true);
+        maid.getRNG()
+            .setSeed(Long.getLong("tlm.edible.search.center.seed", 0L));
+        for (EntityAITasks.EntityAITaskEntry entry : new ArrayList<EntityAITasks.EntityAITaskEntry>(
+            maid.tasks.taskEntries)) {
+            if (entry.action instanceof EntityAIMaidAmbient) maid.tasks.removeTask(entry.action);
+        }
+        require(maid.setTask(TaskIdle.ID), "maid selects quiet idle task");
+        maid.forceSpawn = true;
+        require(world.spawnEntityInWorld(maid), "spawn real home-mode maid");
+        goal = findRegisteredGoal(maid);
+        require(goal != null, "find registered production edible goal");
+        maid.tasks.removeTask(goal);
+
+        require(world.setBlock(INITIAL_HOME_X + 4, Y, Z, Blocks.melon_block), "place initial home-centered edible");
+        started = true;
+        record(
+            "START seed=" + Long.getLong("tlm.edible.search.center.seed", 0L)
+                + " case="
+                + System.getProperty("tlm.edible.search.center.case", "fixed"));
+    }
+
+    private void forceSearchChunks() {
+        ForgeChunkManager.Ticket ticket = null;
+        int held = 24;
+        for (int chunkX = -1; chunkX <= 7; chunkX++) {
+            for (int chunkZ = -1; chunkZ <= 3; chunkZ++) {
+                if (held == 24) {
+                    ticket = ForgeChunkManager.requestTicket(this, world, ForgeChunkManager.Type.NORMAL);
+                    require(ticket != null, "allocate search-area chunk ticket");
+                    chunkTickets.add(ticket);
+                    held = 0;
+                }
+                world.theChunkProviderServer.loadChunk(chunkX, chunkZ);
+                ForgeChunkManager.forceChunk(ticket, new ChunkCoordIntPair(chunkX, chunkZ));
+                held++;
+            }
+        }
+    }
+
+    private void buildFloor() {
+        for (int x = 40; x <= 120; x++) {
+            for (int z = Z - 6; z <= Z + 6; z++) {
+                world.setBlock(x, Y - 1, z, Blocks.stone);
+                for (int y = Y; y <= Y + 5; y++) world.setBlock(x, y, z, Blocks.air);
+            }
+        }
+    }
+
+    private static EntityAIMaidEdible findRegisteredGoal(EntityMaid maid) {
+        EntityAIMaidEdible found = null;
+        for (EntityAITasks.EntityAITaskEntry entry : maid.tasks.taskEntries) {
+            if (entry.action instanceof EntityAIMaidEdible) {
+                require(found == null, "exactly one registered edible goal");
+                found = (EntityAIMaidEdible) entry.action;
+            }
+        }
+        return found;
+    }
+
+    private void startAction() {
+        require(maid.hasHome(), "maid has a native home restriction");
+        require(
+            maid.getHomePosition().posX == INITIAL_HOME_X && maid.getHomePosition().posY == Y
+                && maid.getHomePosition().posZ == Z,
+            "active WORK restriction is centered at the configured home point");
+        require(maid.onGround, "maid settles on the stone floor");
+        require(
+            maid.getBrain()
+                .getActivity() == MaidActivity.RIDE_WORK,
+            "maid prepares in seated WORK");
+        maid.getBrain()
+            .setMemory(MaidBrain.EDIBLE_BLOCK_ACTION, MaidEdibleBlockAction.TRY_STEAL);
+        maid.setSitting(false);
+        actionStarted = true;
+        record("ACTION_START homeCenter=" + INITIAL_HOME_X + " maidBlock=" + MAID_X + " actualEntity=true");
+    }
+
+    private void exerciseSearchCenters() {
+        require(
+            maid.getBrain()
+                .getActivity() == MaidActivity.WORK,
+            "unseated maid enters WORK before searching");
+        require(maid.isWithinHomeDistance(INITIAL_HOME_X + 4, Y, Z), "initial edible is inside home restriction");
+        require(Math.abs((INITIAL_HOME_X + 4) - MAID_X) > 5, "initial edible is outside the maid-centered scan");
+
+        setExpectedTarget(INITIAL_HOME_X + 4);
+        require(goal.shouldExecute(), "first search uses restriction center instead of maid position");
+        require(edible.matched, "home-centered candidate reaches the production edible predicate");
+        goal.startExecuting();
+        requireNativeRoute(INITIAL_HOME_X + 4, "first home-centered target");
+        record("HOME_CENTER PASS center=" + INITIAL_HOME_X + " target=" + (INITIAL_HOME_X + 4));
+        goal.resetTask();
+
+        require(world.setBlockToAir(INITIAL_HOME_X + 4, Y, Z), "remove the first edible target");
+        require(world.setBlock(INITIAL_HOME_X + 8, Y, Z, Blocks.melon_block), "place cached-center edible");
+        tickSearchCooldown();
+        setExpectedTarget(INITIAL_HOME_X + 8);
+        require(
+            Math.abs((INITIAL_HOME_X + 8) - INITIAL_HOME_X) > 5,
+            "cached-center candidate is outside the restriction-center scan");
+        require(
+            Math.abs((INITIAL_HOME_X + 8) - MAID_X) > 5,
+            "cached-center candidate is outside the maid-centered scan");
+        require(goal.shouldExecute(), "next search reuses the previous target inside home restriction");
+        require(edible.matched, "cached-center candidate reaches the production edible predicate");
+        goal.startExecuting();
+        requireNativeRoute(INITIAL_HOME_X + 8, "cached work-position target");
+        record("CACHED_WORK_POSITION PASS previous=" + (INITIAL_HOME_X + 4) + " target=" + (INITIAL_HOME_X + 8));
+        goal.resetTask();
+
+        require(world.setBlockToAir(INITIAL_HOME_X + 8, Y, Z), "remove the cached-center edible");
+
+        changeScheduledActivity(14000L, "idle", IDLE_HOME_X, MaidActivity.IDLE);
+        require(maid.isWithinHomeDistance(INITIAL_HOME_X + 8, Y, Z), "work cache remains inside idle restriction");
+        require(world.setBlock(IDLE_TARGET_X, Y, Z, Blocks.melon_block), "place idle-centered edible");
+        setExpectedTarget(IDLE_TARGET_X);
+        require(
+            Math.abs(IDLE_TARGET_X - (INITIAL_HOME_X + 8)) > 5,
+            "idle candidate is outside the previous work-position scan");
+        require(goal.shouldExecute(), "IDLE starts at its restriction center instead of the WORK cache");
+        require(edible.matched, "idle-centered candidate reaches the production edible predicate");
+        goal.startExecuting();
+        requireNativeRoute(IDLE_TARGET_X, "idle-centered target");
+        record("IDLE_WORK_CACHE_ISOLATION PASS previousWork=" + (INITIAL_HOME_X + 8) + " target=" + IDLE_TARGET_X);
+        goal.resetTask();
+
+        require(world.setBlockToAir(IDLE_TARGET_X, Y, Z), "remove the idle-centered edible");
+        changeScheduledActivity(1000L, "work", INITIAL_HOME_X, MaidActivity.WORK);
+        require(maid.isWithinHomeDistance(IDLE_TARGET_X, Y, Z), "idle cache remains inside work restriction");
+        require(
+            Math.abs(WORK_AFTER_IDLE_TARGET_X - INITIAL_HOME_X) > 5,
+            "work candidate is outside the restriction-center scan");
+        require(
+            Math.abs(WORK_AFTER_IDLE_TARGET_X - IDLE_TARGET_X) > 5,
+            "work candidate is outside the previous idle-position scan");
+        require(
+            Math.abs(WORK_AFTER_IDLE_TARGET_X - (INITIAL_HOME_X + 8)) <= 5,
+            "work candidate remains near the cached work position");
+        require(
+            world.setBlock(WORK_AFTER_IDLE_TARGET_X, Y, Z, Blocks.melon_block),
+            "place work candidate near its independent cached position");
+        tickSearchCooldown();
+        setExpectedTarget(WORK_AFTER_IDLE_TARGET_X);
+        require(goal.shouldExecute(), "WORK resumes its own cached position after IDLE");
+        require(edible.matched, "work candidate reaches the production edible predicate");
+        goal.startExecuting();
+        requireNativeRoute(WORK_AFTER_IDLE_TARGET_X, "work target after IDLE");
+        record(
+            "WORK_IDLE_CACHE_ISOLATION PASS previousIdle=" + IDLE_TARGET_X
+                + " workCache="
+                + (INITIAL_HOME_X + 8)
+                + " target="
+                + WORK_AFTER_IDLE_TARGET_X);
+        goal.resetTask();
+
+        require(world.setBlockToAir(WORK_AFTER_IDLE_TARGET_X, Y, Z), "remove the work candidate after activity switch");
+        int nextHomeX = MOVED_HOME_X;
+        maid.setSchedulePoint("work", nextHomeX, Y, Z);
+        maid.setSchedulePoint("rest", nextHomeX, Y, Z);
+        maid.setPosition(nextHomeX + 0.75D, Y, Z + 0.5D);
+        maid.updateHomeRestriction();
+        require(maid.getHomePosition().posX == nextHomeX, "home restriction follows the new schedule center");
+        require(
+            !maid.isWithinHomeDistance(WORK_AFTER_IDLE_TARGET_X, Y, Z),
+            "previous work position is outside the updated restriction");
+        require(world.setBlock(nextHomeX + 2, Y, Z, Blocks.melon_block), "place updated-home edible");
+        tickSearchCooldown();
+        setExpectedTarget(nextHomeX + 2);
+        require(goal.shouldExecute(), "out-of-restriction work position falls back to the new restriction center");
+        require(edible.matched, "updated-home candidate reaches the production edible predicate");
+        goal.startExecuting();
+        require(
+            maid.getNavigator()
+                .noPath(),
+            "updated-home target is in direct interaction range");
+        record("UPDATED_HOME_CENTER PASS expiredPrevious=" + WORK_AFTER_IDLE_TARGET_X + " center=" + nextHomeX);
+        goal.resetTask();
+
+        require(world.setBlockToAir(nextHomeX + 2, Y, Z), "remove the updated-home edible");
+        maid.setHomeMode(false);
+        maid.setPosition(MAID_X + 0.75D, Y, Z + 0.5D);
+        require(!maid.hasHome(), "turning home mode off removes the active restriction");
+        require(world.setBlock(MAID_X + 1, Y, Z, Blocks.melon_block), "place entity-centered edible");
+        tickSearchCooldown();
+        setExpectedTarget(MAID_X + 1);
+        require(goal.shouldExecute(), "without restriction the search falls back to the maid block position");
+        require(edible.matched, "entity-centered candidate reaches the production edible predicate");
+        goal.startExecuting();
+        require(
+            maid.getNavigator()
+                .noPath(),
+            "entity-centered target is in direct interaction range");
+        record("ENTITY_BLOCK_CENTER PASS maidBlock=" + MAID_X + " target=" + (MAID_X + 1));
+        record("WORLD_PASS nativeWorld=true productionGoal=true centerCases=6");
+        finish(null);
+    }
+
+    private void setExpectedTarget(int x) {
+        edible.expectedX = x;
+        edible.matched = false;
+    }
+
+    private void changeScheduledActivity(long worldTime, String point, int centerX, MaidActivity expectedActivity) {
+        world.setWorldTime(worldTime);
+        maid.setSchedulePoint(point, centerX, Y, Z);
+        maid.updateHomeRestriction();
+        maid.getBrain()
+            .tick();
+        require(
+            maid.getBrain()
+                .getActivity() == expectedActivity,
+            "schedule transitions the production brain to " + expectedActivity);
+        require(
+            maid.getHomePosition().posX == centerX,
+            "active " + expectedActivity + " restriction uses its own schedule point");
+        maid.setPosition(centerX + 0.75D, Y, Z + 0.5D);
+    }
+
+    private void requireNativeRoute(int targetX, String label) {
+        require(
+            !maid.getNavigator()
+                .noPath(),
+            label + " starts native navigation");
+        PathEntity route = maid.getNavigator()
+            .getPath();
+        require(route != null && route.getFinalPathPoint() != null, label + " has a final path point");
+        PathPoint end = route.getFinalPathPoint();
+        require(
+            Math.abs(end.xCoord - targetX) <= 1 && Math.abs(end.yCoord - Y) <= 1 && Math.abs(end.zCoord - Z) <= 1,
+            label + " routes to the selected edible block");
+    }
+
+    private void tickSearchCooldown() {
+        for (int tick = 0; tick <= CHECK_INTERVAL; tick++) goal.tickSearchCooldown();
+    }
+
+    private void record(String line) {
+        observations.add(line);
+        System.out.println("MAID_EDIBLE_SEARCH_CENTER " + line);
+    }
+
+    private void finish(Throwable failure) {
+        if (done) return;
+        done = true;
+        if (failure != null) {
+            failure.printStackTrace();
+            record("FAIL tick=" + scenarioTicks + " " + failure);
+        }
+        try {
+            if (maid != null) maid.setDead();
+            for (ForgeChunkManager.Ticket ticket : chunkTickets) ForgeChunkManager.releaseTicket(ticket);
+            if (failure == null) record("PASS actualWorld=true productionGoal=true centerCases=6");
+            Files.write(Paths.get("observations.txt"), observations, StandardCharsets.UTF_8);
+            Files.write(Paths.get("result.txt"), (failure == null ? "PASS" : "FAIL").getBytes(StandardCharsets.UTF_8));
+        } catch (Throwable cleanupFailure) {
+            cleanupFailure.printStackTrace();
+        } finally {
+            MinecraftServer.getServer()
+                .initiateShutdown();
+        }
+    }
+
+    @SubscribeEvent
+    public void tick(TickEvent.ServerTickEvent event) {
+        if (done || event.phase != TickEvent.Phase.END) return;
+        try {
+            serverTicks++;
+            if (!started) {
+                if (serverTicks == START_TICK) setup();
+                return;
+            }
+            scenarioTicks++;
+            if (!actionStarted) {
+                if (scenarioTicks >= SETTLE_TICKS) startAction();
+                return;
+            }
+            if (maid.getBrain()
+                .getActivity() == MaidActivity.WORK) {
+                exerciseSearchCenters();
+                return;
+            }
+            require(scenarioTicks < TIMEOUT_TICKS, "maid enters WORK before search-center probe timeout");
+        } catch (Throwable failure) {
+            finish(failure);
+        }
+    }
+
+    private final class SearchEdible implements IMaidEdibleBlock {
+
+        private int expectedX;
+        private boolean matched;
+
+        @Override
+        public boolean shouldMoveTo(EntityMaid candidate, int x, int y, int z, Block block, int metadata) {
+            if (candidate == maid && x == expectedX && y == Y && z == Z && block == Blocks.melon_block) {
+                matched = true;
+                return true;
+            }
+            return false;
+        }
+
+        @Override
+        public int getFavorabilityPoints(EntityMaid candidate, int x, int y, int z, Block block, int metadata) {
+            return 1;
+        }
+
+        @Override
+        public boolean consume(EntityMaid candidate, int x, int y, int z, Block block, int metadata) {
+            throw new AssertionError("search-center probe must select a target without consuming it");
+        }
+    }
+
+    private static void require(boolean condition, String label) {
+        if (!condition) throw new AssertionError(label);
+    }
+}

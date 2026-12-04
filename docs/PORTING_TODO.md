@@ -2226,6 +2226,7 @@
 - [x] P3：水下目标节点 Y 坐标按上游 `AmphibiousNodeEvaluator#getTarget` 使用
       `floor(targetY + 0.5)`，仅作用于 `MaidNavigate` 的普通水下目标请求；陆地路径和脱险 BFS 保持原有坐标。
       Forge 1.7.10 复编译确认 `MathHelper#floor_double` 可用，分数目标边界见 `TESTING.md` 第 208 节。
+- [x] P3：方块食物搜索中心按上游 `MaidMoveToBlockTask#getWorkSearchPos` 选择：有 home restriction 时优先沿用仍在限制区内的上次工作目标，否则回到限制中心；没有限制区时取女仆方块坐标。已核对 1.7.10 `EntityCreature` 的 `hasHome`、`getHomePosition` 与 `isWithinHomeDistance`。搜索范围边界和方形环遍历顺序仍是独立差距，见 `TESTING.md` 第 240 节。
 - [x] P3：替身地藏改由 `InteractMaidEvent` 在女仆默认界面前处理；主人使用时同步无敌状态、
       消耗一件并取消 GUI，已无敌时保留物品并继续常规交互。1.7.10 实际 `EntityPlayer#interactWith`
       会在成功 `interactFirst` 后恢复创造模式物品数量；见 `TESTING.md` 第 204 节。

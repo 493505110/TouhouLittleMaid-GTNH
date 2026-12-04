@@ -4771,3 +4771,37 @@ SHA1 分别为 `0c3ec587af28e5a785c0b4a7b8a30f9a8f78f838`、
 成功（34 项任务均 up-to-date，18 秒），日志为 `_work/edible-range-final-build.log`。
 `checkstyleMaidEdibleRangeRegression` XML 无 error；构建 JAR 中有 `EntityAIMaidEdible`，没有
 `MaidEdibleRangeSmoke`。JAR 基础类常量确认 `REACH_SQUARED = 4.0d`。
+
+## 240. P3：方块食物搜索中心
+
+2026-12-04，JDK 25.0.5.1。上游 `MaidMoveToBlockTask#getWorkSearchPos` 在 home restriction 存在时，
+优先沿用仍处于当前限制区内的 `currentWorkPos`，否则返回限制中心；无 restriction 时使用女仆的
+`blockPosition()`。本地 Forge 1.7.10 `EntityCreature` 反编译源码确认有 `hasHome()`、
+`getHomePosition()` 与 `isWithinHomeDistance(int, int, int)`。生产 `EntityAIMaidEdible` 的放置和偷取
+扫描共用该选择规则，并将成功目标按 `MaidActivity` 分别缓存；完整搜索失败只清理当前活动的缓存。
+
+新增 `scripts/maid-edible-search-center-smoke.gradle` 和
+`src/smoke/java/com/github/tartaricacid/touhoulittlemaid/smoke/MaidEdibleSearchCenterSmoke.java`。
+固定种子 0 的 1.7.10 服务端实际创建女仆及 home restriction，并调用注册的生产 edible goal。
+六个探针通过：限制中心首次搜索、同一 WORK 活动复用缓存位置、WORK 缓存不影响 IDLE、切回 WORK 后保留
+WORK 自己的缓存、缓存目标离开新 home 限制后退回新中心、关闭 home 后退回女仆方块坐标。
+活动切换探针设置服务端世界时间，显式调用生产 `updateHomeRestriction()` 与 `MaidBrain.tick()`，
+然后检查实际活动和 home 中心；目标选择仍通过生产 goal 并核对原生导航路径。
+日志 `_work/maid-edible-search-center-smoke/fixed-seed-0-1796349100578/result.txt=PASS`，
+记录 `WORLD_PASS nativeWorld=true productionGoal=true centerCases=6`。
+
+运行命令：
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-edible-search-center-smoke.gradle -PmaidEdibleSearchCenterSmokeNativeJdk=true -PmaidEdibleSearchCenterCase=fixed -PmaidEdibleSearchCenterSeed=0 spotlessApply build runServer --offline --no-problems-report
+```
+
+命令成功（37 项任务，14 项执行，23 项 up-to-date，4 分 3 秒），专项 Checkstyle 与 `build` 均通过。
+搜索范围边界及方形环遍历顺序没有由此专项覆盖，仍是独立上游差距。夹具使用 JDK 25 专用服，
+smoke 源码 `source/target 8` 编译不构成独立 Java 8 API、Java 17 运行、客户端或完整 GTNH 整包验收。
+
+随后单独执行不带专项脚本的
+`.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g spotlessApply build --offline --no-problems-report`
+成功（34 项任务全部 up-to-date，16 秒）。Checkstyle 报告
+`build/reports/checkstyle/maidEdibleSearchCenterRegression.xml` 没有 error；构建 JAR
+`touhou_little_maid-45c9d49-master+45c9d49fbe-dirty.jar` 含 `EntityAIMaidEdible`，没有 smoke 类。
