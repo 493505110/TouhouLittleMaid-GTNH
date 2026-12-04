@@ -4840,3 +4840,36 @@ home restriction。本端使用 1.7.10 `EntityCreature#func_110174_bM()` 读取 
 成功（34 项任务全部 up-to-date，19 秒）。`build/reports/checkstyle/maidEdibleSearchCenterRegression.xml`
 没有 error；JAR `touhou_little_maid-a03f7f1-master+a03f7f1a4a-dirty.jar` 含生产
 `EntityAIMaidEdible`，不含 `MaidEdibleSearchCenterSmoke`。
+
+## 242. P3：方块食物的垂直搜索层
+
+2026-12-04，JDK 25.0.5.1。对照上游 `MaidStealEdibleMoveBlockTask` 的构造参数 `verticalSearchRange=2`
+与 `MaidMoveToBlockTask#searchForDestination`：`verticalSearchStart` 默认 0，循环序列为
+`0、+1、-1、+2、-2`，候选坐标为 `centerY + y - 1`。所以实际扫描层按检查顺序是搜索中心的
+`-1、0、-2、+1、-3`，共 5 层。本端原先固定扫描 `-4..+4`，共 9 层；生产代码现用同一候选偏移序列。
+横向 x/z 仍包在 y 循环外，因此跨位置的整体遍历优先级和上游水平方形环仍是待办差距。
+
+此改动没有引入新 Forge 调用。核对目标构建生成的 1.7.10 源码
+`build/rfg/minecraft-src/java/net/minecraft/entity/EntityCreature.java`，确认既有的
+`isWithinHomeDistance(int,int,int)`、`getHomePosition()`、`func_110174_bM()` 与 `hasHome()` 均存在；
+`World#blockExists/getBlock/getBlockMetadata` 也存在于相邻的 `World.java`。扫描仍用这些已核实 API。
+
+扩展 `MaidEdibleSearchCenterSmoke` 的真实服务端 `range` 场景。新增四个垂直探针：中心上方 2 格被跳过，
+上方 1 格被接受；相对已缓存工作点下方 3 格被接受，下方 4 格被跳过。home 半径设为 12，确保越界探针
+不会先被 restriction 过滤。首轮夹具把新 home 点误当成搜索中心，实际目标缓存仍在限制区内并被上游逻辑复用；
+随后按当前缓存点重设边界探针并通过。既有五个水平范围探针也在同次运行通过，共 9 项。
+
+运行命令：
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-edible-search-center-smoke.gradle -PmaidEdibleSearchCenterSmokeNativeJdk=true -PmaidEdibleSearchCenterCase=range -PmaidEdibleSearchCenterSeed=0 spotlessApply build runServer --offline --no-problems-report
+```
+
+命令成功（37 项任务，6 项执行、31 项 up-to-date，1 分 48 秒）；完整 `build` 成功，真实服务端结果为
+`_work/maid-edible-search-center-smoke/range-seed-0-1796352610345/result.txt=PASS`，观察日志含
+`WORLD_PASS nativeWorld=true productionGoal=true rangeCases=9`。专项 Checkstyle 报告
+`build/reports/checkstyle/maidEdibleSearchCenterRegression.xml` 无 error。构建 JAR 含
+`EntityAIMaidEdible`，不含 `MaidEdibleSearchCenterSmoke`。
+
+专项使用 JDK 25 服务端；`source/target 8` 编译不证明独立 Java 8 API 或 Java 17 运行，也不代表客户端和完整
+GTNH 整包验收。

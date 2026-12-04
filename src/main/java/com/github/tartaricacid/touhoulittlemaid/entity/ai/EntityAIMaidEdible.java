@@ -24,7 +24,9 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 public final class EntityAIMaidEdible extends EntityAIBase {
 
     private static final int HORIZONTAL_SEARCH_RANGE = 5;
-    private static final int VERTICAL_SEARCH_RANGE = 4;
+    // PORT: upstream MaidMoveToBlockTask(movementSpeed, 2), verticalSearchStart=0,
+    // and candidate y = centerY + searchY - 1.
+    private static final int[] VERTICAL_SEARCH_OFFSETS = { -1, 0, -2, 1, -3 };
     private static final int CHECK_INTERVAL = 45 * 20;
     // PORT: upstream MaidStealEdibleUseTask(2) accepts targets within two blocks.
     private static final double REACH_SQUARED = 4.0D;
@@ -222,9 +224,9 @@ public final class EntityAIMaidEdible extends EntityAIBase {
         int horizontalRadius = getHorizontalSearchRange() - 1;
         for (int x = -horizontalRadius; x <= horizontalRadius; x++) {
             for (int z = -horizontalRadius; z <= horizontalRadius; z++) {
-                for (int y = -VERTICAL_SEARCH_RANGE; y <= VERTICAL_SEARCH_RANGE; y++) {
+                for (int yOffset : VERTICAL_SEARCH_OFFSETS) {
                     int blockX = center[0] + x;
-                    int blockY = center[1] + y;
+                    int blockY = center[1] + yOffset;
                     int blockZ = center[2] + z;
                     if (!this.maid.worldObj.blockExists(blockX, blockY, blockZ)
                         || !isWithinSearchRestriction(blockX, blockY, blockZ)) {
@@ -247,9 +249,9 @@ public final class EntityAIMaidEdible extends EntityAIBase {
         int horizontalRadius = getHorizontalSearchRange() - 1;
         for (int x = -horizontalRadius; x <= horizontalRadius; x++) {
             for (int z = -horizontalRadius; z <= horizontalRadius; z++) {
-                for (int y = -VERTICAL_SEARCH_RANGE; y <= VERTICAL_SEARCH_RANGE; y++) {
+                for (int yOffset : VERTICAL_SEARCH_OFFSETS) {
                     int blockX = center[0] + x;
-                    int blockY = center[1] + y;
+                    int blockY = center[1] + yOffset;
                     int blockZ = center[2] + z;
                     if (!this.maid.worldObj.blockExists(blockX, blockY, blockZ)
                         || !isWithinSearchRestriction(blockX, blockY, blockZ)) {

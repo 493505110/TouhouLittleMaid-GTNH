@@ -2227,7 +2227,8 @@
       `floor(targetY + 0.5)`，仅作用于 `MaidNavigate` 的普通水下目标请求；陆地路径和脱险 BFS 保持原有坐标。
       Forge 1.7.10 复编译确认 `MathHelper#floor_double` 可用，分数目标边界见 `TESTING.md` 第 208 节。
 - [x] P3：方块食物搜索中心按上游 `MaidMoveToBlockTask#getWorkSearchPos` 选择：有 home restriction 时优先沿用仍在限制区内的上次工作目标，否则回到限制中心；没有限制区时取女仆方块坐标。已核对 1.7.10 `EntityCreature` 的 `hasHome`、`getHomePosition` 与 `isWithinHomeDistance`。方形环遍历顺序仍是独立差距，见 `TESTING.md` 第 240 节。
-- [x] P3：方块食物水平扫描圈数按上游取 `min((int) 当前限制半径, 5)`，non-home 使用 `maidNonHomeRange`；`i < range` 对应最大坐标偏移 `range - 1`。home 限制外的候选在调用 edible predicate 前跳过。1.7.10 限制半径 API 与边界专项见 `TESTING.md` 第 241 节；竖直扫描范围和方形环顺序仍待独立对齐。
+- [x] P3：方块食物水平扫描圈数按上游取 `min((int) 当前限制半径, 5)`，non-home 使用 `maidNonHomeRange`；`i < range` 对应最大坐标偏移 `range - 1`。home 限制外的候选在调用 edible predicate 前跳过。1.7.10 限制半径 API 与边界专项见 `TESTING.md` 第 241 节；方形环遍历优先级仍待独立对齐。
+- [x] P3：方块食物垂直候选层按上游 `MaidStealEdibleMoveBlockTask(…, 2)` 与 `MaidMoveToBlockTask` 的 y 迭代映射为搜索中心 `-1、0、-2、+1、-3` 五层，替代本端原先对称扫描 `-4..+4`。真实服务端边界专项见 `TESTING.md` 第 242 节；跨水平位置的方形环遍历优先级仍是独立差距。
 - [x] P3：替身地藏改由 `InteractMaidEvent` 在女仆默认界面前处理；主人使用时同步无敌状态、
       消耗一件并取消 GUI，已无敌时保留物品并继续常规交互。1.7.10 实际 `EntityPlayer#interactWith`
       会在成功 `interactFirst` 后恢复创造模式物品数量；见 `TESTING.md` 第 204 节。

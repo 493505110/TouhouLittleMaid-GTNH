@@ -374,12 +374,73 @@ public final class MaidEdibleSearchCenterSmoke {
         goal.startExecuting();
         requireNativeRoute(57, "non-home in-range target");
         record("NON_HOME_INSIDE_CAP PASS center=" + MAID_X + " target=57 configuredRange=8");
-        record("WORLD_PASS nativeWorld=true productionGoal=true rangeCases=5");
+        goal.resetTask();
+        require(world.setBlockToAir(57, Y, Z), "remove non-home in-range edible");
+
+        GeneralConfig.maidWorkRange = 12;
+        maid.setSchedulePoint("work", MAID_X, Y, Z);
+        maid.setHomeMode(true);
+        require(
+            maid.getHomePosition().posX == MAID_X && maid.getHomePosition().posY == Y,
+            "vertical probes use a home-centered search at the maid's current height");
+        require(world.setBlock(MAID_X, Y + 2, Z, Blocks.melon_block), "place above-range vertical edible");
+        setExpectedTarget(MAID_X, Y + 2);
+        require(!goal.shouldExecute(), "vertical search excludes two blocks above its center");
+        require(!edible.matched, "above-range candidate never reaches the edible predicate");
+        record("VERTICAL_ABOVE_BOUNDARY PASS centerY=" + Y + " targetY=" + (Y + 2));
+        require(world.setBlockToAir(MAID_X, Y + 2, Z), "remove above-range vertical edible");
+        tickSearchCooldownFully();
+
+        require(world.setBlock(MAID_X, Y + 1, Z, Blocks.melon_block), "place upper in-range vertical edible");
+        setExpectedTarget(MAID_X, Y + 1);
+        require(goal.shouldExecute(), "vertical search includes one block above its center");
+        require(edible.matched, "upper in-range candidate reaches the edible predicate");
+        goal.startExecuting();
+        require(
+            maid.getNavigator()
+                .noPath(),
+            "upper in-range target stays within interaction reach");
+        record("VERTICAL_UPPER_EDGE PASS centerY=" + Y + " targetY=" + (Y + 1));
+        goal.resetTask();
+        require(world.setBlockToAir(MAID_X, Y + 1, Z), "remove upper in-range vertical edible");
+        tickSearchCooldownFully();
+
+        maid.setSchedulePoint("work", MAID_X, Y + 3, Z);
+        maid.updateHomeRestriction();
+        require(
+            maid.getHomePosition().posX == MAID_X && maid.getHomePosition().posY == Y + 3,
+            "lower-boundary probe moves the home restriction three blocks above the maid");
+        require(world.setBlock(MAID_X, Y - 2, Z, Blocks.melon_block), "place lower in-range vertical edible");
+        setExpectedTarget(MAID_X, Y - 2);
+        require(goal.shouldExecute(), "vertical search includes three blocks below its center");
+        require(edible.matched, "lower in-range candidate reaches the edible predicate");
+        goal.startExecuting();
+        require(
+            maid.getNavigator()
+                .noPath(),
+            "lower in-range target stays within interaction reach");
+        record("VERTICAL_LOWER_EDGE PASS cachedCenterY=" + (Y + 1) + " targetY=" + (Y - 2));
+        goal.resetTask();
+        require(world.setBlockToAir(MAID_X, Y - 2, Z), "remove lower in-range vertical edible");
+        tickSearchCooldownFully();
+
+        require(world.setBlock(MAID_X, Y - 6, Z, Blocks.melon_block), "place below-range vertical edible");
+        setExpectedTarget(MAID_X, Y - 6);
+        require(!goal.shouldExecute(), "vertical search excludes four blocks below its center");
+        require(!edible.matched, "below-range candidate never reaches the edible predicate");
+        record("VERTICAL_BELOW_BOUNDARY PASS cachedCenterY=" + (Y - 2) + " targetY=" + (Y - 6));
+        require(world.setBlockToAir(MAID_X, Y - 6, Z), "remove below-range vertical edible");
+        record("WORLD_PASS nativeWorld=true productionGoal=true rangeCases=9");
         finish(null);
     }
 
     private void setExpectedTarget(int x) {
+        setExpectedTarget(x, Y);
+    }
+
+    private void setExpectedTarget(int x, int y) {
         edible.expectedX = x;
+        edible.expectedY = y;
         edible.matched = false;
     }
 
@@ -439,7 +500,7 @@ public final class MaidEdibleSearchCenterSmoke {
             if (failure == null) {
                 String caseName = System.getProperty("tlm.edible.search.center.case", "fixed");
                 if ("range".equals(caseName)) {
-                    record("PASS actualWorld=true productionGoal=true rangeCases=5");
+                    record("PASS actualWorld=true productionGoal=true rangeCases=9");
                 } else {
                     record("PASS actualWorld=true productionGoal=true centerCases=6");
                 }
@@ -482,11 +543,12 @@ public final class MaidEdibleSearchCenterSmoke {
     private final class SearchEdible implements IMaidEdibleBlock {
 
         private int expectedX;
+        private int expectedY;
         private boolean matched;
 
         @Override
         public boolean shouldMoveTo(EntityMaid candidate, int x, int y, int z, Block block, int metadata) {
-            if (candidate == maid && x == expectedX && y == Y && z == Z && block == Blocks.melon_block) {
+            if (candidate == maid && x == expectedX && y == expectedY && z == Z && block == Blocks.melon_block) {
                 matched = true;
                 return true;
             }
