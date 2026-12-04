@@ -1363,6 +1363,11 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
         return Math.max(MaidInventory.EQUIPMENT_SLOTS, Math.min(max, MaidInventory.SIZE));
     }
 
+    /** PORT: upstream EntityMaid#placeItemBlock's default main-hand / UP context. */
+    public boolean placeItemBlock(int x, int y, int z, ItemStack stack) {
+        return com.github.tartaricacid.touhoulittlemaid.util.MaidBlockPlacement.place(this.worldObj, x, y, z, stack);
+    }
+
     /**
      * PORT: upstream {@code SchedulePos#setWorkPos / setIdlePos / setSleepPos}.
      * Accepts the {@code work} / {@code idle} / {@code rest} keys used by the

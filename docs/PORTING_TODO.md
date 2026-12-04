@@ -1015,13 +1015,17 @@
       也结束，动作缺失或完全无匹配时保留目标等待。14 探针覆盖实际行走后换物 / 换方块、
       无匹配及动作擦除等待恢复、首匹配 false、双手优先及经 NBT 往返保留的排除槽，
       基线 FAIL 和修复 PASS 见 `TESTING.md` 第 237 节；未独立覆盖 metadata、零数量或行走中换容量。
-- [ ] P3 方块食物的默认放置扩展：上游 `IMaidEdibleBlock#placeAsFood` 默认提取一件，
-      再调用通用 `placeItemBlock`；本端默认返回 false，仅蛋糕或显式覆盖放置回调的扩展可放置。
-      已核上游从当前实际槽提取，失败不退还，helper 限定 BlockItem；本端 1.7.10
-      `ItemBlock#onItemUse` 依赖非 null 玩家且包含坐标偏移，`placeBlockAt` 又将 placer
-      传给 `Block#onBlockPlacedBy`（原版南瓜直接读取朝向），不能直接传 null 或裸 setBlock。
-      下一切片先核上游 BlockPlaceContext 的可替换 / 偏移及空玩家方向语义，再验证通用放置、
-      metadata / NBT hook 和失败扣物边界；不以固定坐标适配或本次显式覆盖回调专项宣称此项已对齐。
+- [x] P3 方块食物的默认放置扩展：默认 `placeAsFood` 从回调指定的实际物理槽提取一件，
+      再调用新增 `EntityMaid#placeItemBlock` 兼容 helper；默认 `shouldPlaceTo` 接受可替换方块。
+      上游 1.20.1 官方客户端与映射确认 UP 命中点、点击方块替换 / 上移规则和空玩家 NORTH / rotation=0；
+      本端按 1.7.10 `World#canPlaceEntityOnSide`、`ItemBlock#getMetadata`、`Block#onBlockPlaced`
+      与动态 `placeBlockAt` 实现，并保留 hook 的布尔结果和提取失败不返还边界。
+      旧回调需玩家，因此使用独立固定身份的临时 FakePlayer；其 NORTH yaw=180 及玩家身份对敏感方块
+      仍与上游 null context 有已记录差异，不声称任意第三方 placer 回调等价。
+      原版注册石 / 木半砖与雪层通过精确类特例保留合并行为，并检查失败时是否实际扣除分离栈；
+      不经过通用 by/post hook，雪层还使用旧 metadata 碰撞形状。服务端 helper 不额外触发完整玩家用物入口
+      的 Forge PlaceEvent / 快照回滚链。三条真实导航槽路径、22 个默认 API 场景、层碰撞失败和命名箱子
+      见 `TESTING.md` 第 238 节；基线未实现时 FAIL、修复后 PASS。以上边界仍需在具体第三方方块扩展中评估。
 - [ ] P3 方块食物的搜索与交互几何：上游 `MaidStealEdibleUseTask` 使用两格范围，
       本端仍为 1.5 格；上游围绕家园 / 最近工作点按环形顺序搜索，本端按女仆位置方形扫描。
       待补边界、搜索顺序与家园中心专项，不在操作生命周期切片中静默更改。

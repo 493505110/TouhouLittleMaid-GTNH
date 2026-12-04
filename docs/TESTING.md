@@ -4667,3 +4667,69 @@ BRIDGE 由不能放当前物品的 B 提供位置，再由 A / 6 放置；EXCLUD
 本节命令均保留配置缓存，未使用禁用参数。
 精简 Java 25 专用服验证及 `edibleInventorySmokeNativeJdk=true` 的 source/target 8 编译
 不构成独立 Java 8 API、Java 17 运行、客户端或完整 GTNH 整包验收。
+
+## 238. P3：方块食物的默认放置扩展
+
+2026-12-04，JDK 25.0.5.1。本切片对照上游 `api/block/IMaidEdibleBlock#placeAsFood`
+及 `entity/passive/EntityMaid#placeItemBlock`，补充继承默认回调的扩展路径。
+上游先从当前可用库存的实际槽提取一件，再把提取栈传给通用 helper；传入的待检测 stack
+不代替实际槽，失败不退还。helper 仅接受 BlockItem，使用主手、UP 和目标上表面中心命中点。
+
+上一轮只读审查缺少 1.20 放置上下文证据。本轮从 Mojang 官方版本清单获取并校验
+1.20.1 [client.jar](https://piston-data.mojang.com/v1/objects/0c3ec587af28e5a785c0b4a7b8a30f9a8f78f838/client.jar)
+及[官方映射](https://piston-data.mojang.com/v1/objects/6c48521eed01fe2e8ecdadbd5ae348415f3c47da/client.txt)，
+SHA1 分别为 `0c3ec587af28e5a785c0b4a7b8a30f9a8f78f838`、
+`6c48521eed01fe2e8ecdadbd5ae348415f3c47da`。`_work/placement-1.20.1/placement-javap.txt`
+中 `cih` / `cij` / `cds` 分别是 BlockPlaceContext / UseOnContext / BlockItem。
+字节码确认点击位置可替换时沿用原格，否则按点击面偏移一次；UP 即上移一格。
+世界命中点保留原目标 `(x+.5,y+1,z+.5)`，上移后的局部 hitY 为 0。
+空玩家的水平方向返回 `ha.c=NORTH`，rotation 返回 0；最近视线方向方法直接使用玩家，
+没有独立的 null fallback，不能为其虚构默认竖直方向。
+同时读取上游锁定的 [Forge 47.2.0 userdev](https://maven.minecraftforge.net/net/minecraftforge/forge/1.20.1-47.2.0/forge-1.20.1-47.2.0-userdev.jar)
+中的补丁：BlockItem 改动为敏感声音与注册代理，没有改变上述结果；两个 context 没有补丁。
+下载和反汇编均仅在 `_work/`，不纳入提交或依赖。
+
+1.7.10 API 已按本地 `build/rfg/minecraft-src/java` 核对：`ItemBlock#onItemUse`
+有原生 replaceable / side 偏移，但依赖非 null 玩家，且 `placeBlockAt` 失败后仍可能返回 true。
+`World#canPlaceEntityOnSide` 检查可替换性、`Block#canReplace` 和实体碰撞；碰撞传 null Entity，
+不能把女仆作为排除对象。元数据依次经过 `ItemBlock#getMetadata`、`Block#onBlockPlaced`，
+再动态调用 `ItemBlock#placeBlockAt`；其布尔结果不能根据最终方块或扣物量重新解释。
+实际提取栈的 NBT 透传放置 hook；1.7.10 基类没有通用 BlockStateTag / BlockEntityTag 合并，
+不把 1.20 标签格式当作本端方块格式。
+
+空玩家不能直接传给旧放置回调：原版南瓜、楼梯、箱子、熔炉及本端多个方块读取 placer，
+会产生 NPE。适配在当前 WorldServer 创建不入世界、不经 FakePlayerFactory 缓存的临时代理，
+使用独立固定 profile，既不借主人 UUID，也不借女仆 UUID / 朝向。yaw=180 表示 NORTH，
+但旧回调直接读到的是 180，不能同时提供上游的 rotation=0；代理是玩家也不等于 null 身份。
+代理位于目标南侧 4.5 格，防止旧活塞回调的近身高低位置判断引入任意竖直朝向；
+这不证明上游本就缺少 null fallback 的最近视线方法与本端活塞完全等价。
+例如本端模型切换器会在玩家 placer 下恢复物品数据并设置该 profile 的 owner，
+此身份分支的差异仍须作为兼容边界保留，不声称所有第三方玩家敏感回调都与 1.20 空玩家相同。
+
+1.7.10 的半砖合并和叠雪位于 ItemSlab / ItemSnow 的 `onItemUse`，通用低层 hook 会漏掉它们。
+因此仅原版注册的石半砖、木半砖、雪层且精确原版类使用原始坐标、UP、`(.5,1,.5)`
+调用原生方法。该原生代码只有写入成功才消耗传入栈，但合并失败可能仍返回 true，
+此特例以原生返回值及分离栈的实际消耗共同判定，失败直接返回，不追加第二次通用尝试。
+其他 ItemBlock 的动态 `placeBlockAt` 仍原样采用布尔，不按最终方块或数量重新判断。
+层物品原生分支直接修改世界，不经通用 by/post 回调；雪层碰撞使用旧 metadata 的旧版形状，
+不据此宣称等同 1.20 新状态碰撞。该服务端路径也不额外调用玩家 `tryPlaceItemIntoWorld`
+的 Forge PlaceEvent / 快照回滚链；上游调用的是 BlockItem.place，而非完整玩家用物入口。
+
+固定种子 0 的旧基线 `_work/maid-edible-default-smoke/baseline-seed-0-1796340797990/result.txt`
+为 `FAIL`：19 个 API 场景有 26 项违例，三个实际导航探针均走到目标但没有默认放置 hook。
+修复后运行：
+`.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-edible-default-smoke.gradle -PedibleDefaultSmokeNativeJdk=true -PedibleDefaultCase=fixed -PedibleDefaultSeed=0 spotlessApply build runServer --offline --no-problems-report`
+成功（37 项任务，1 分 35 秒）；`checkstyleMaidEdibleDefaultRegression` 无 error，
+`_work/maid-edible-default-smoke/fixed-seed-0-1796341640407/result.txt=PASS`。
+22 个 API 场景、0 项违例，覆盖真实 ItemBlock metadata / NBT hook、空 / 非正数量、非法高度、
+可替换与偏移、占用与实体碰撞、扩展 hook 返回值、半砖 / 雪层合并及碰撞失败、命名箱子 TileEntity。
+三条原生导航分别从物理槽 0 / 1 / 6 到达并在第 14 tick 完成放置；实际世界耗时 26 tick。
+该夹具的直接默认 API 矩阵由 END tick 调用，不计为生产 AI 生命周期；导航探针才走生产目标和真实实体 tick。
+
+之后另行执行不带专项脚本的
+`.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g spotlessApply build --offline --no-problems-report`
+成功（34 项任务，21 秒），配置缓存正常保存。提交前构建 JAR
+`build/libs/touhou_little_maid-5e3cad8-master+5e3cad830c-dirty.jar` 含 `MaidBlockPlacement`，
+不含 smoke 类；降级 JAR 根目录该类为 Java 8 major version 52，编译目录原类为 Java 25 major version 69。
+这是 JDK 25 精简服务端验证；夹具的 `source/target 8` 兼容编译不构成独立 Java 8 API、Java 17 运行、
+客户端或完整 GTNH 整包验收。
