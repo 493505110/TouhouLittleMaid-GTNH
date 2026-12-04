@@ -86,18 +86,38 @@ public final class MaidFarmLifecycleSmoke {
             record(
                 "START java=" + System.getProperty("java.version")
                     + " actualWorldServer=true registeredGoal=true explicitPositionControl=true naturalTravel=false");
+            runCase("inaccessible_plot_is_skipped", this::inaccessiblePlotIsSkipped);
             runCase("missing_seed_retains_target_then_restored", this::missingSeedRetry);
             runCase("vetoed_candidates_retain_target_then_retry", this::vetoRetry);
             runCase("can_plant_attempt_with_zero_cost_clears_target", this::zeroCostAttempt);
             runCase("harvest_then_replant_in_same_update", this::harvestThenReplant);
             runCase("harvest_without_seed_still_clears_target", this::harvestWithoutSeed);
             record("SUMMARY cases=" + this.cases + " failures=" + this.failures.size());
-            require(this.cases == 5 && this.failures.isEmpty(), "complete farm lifecycle matrix: " + this.failures);
-            System.out.println("MAID_FARM_LIFECYCLE_PASS cases=5 nativeWorld=true explicitPositionControl=true");
+            require(this.cases == 6 && this.failures.isEmpty(), "complete farm lifecycle matrix: " + this.failures);
+            System.out.println("MAID_FARM_LIFECYCLE_PASS cases=6 nativeWorld=true explicitPositionControl=true");
             finish(null);
         } catch (Throwable failure) {
             finish(failure);
         }
+    }
+
+    private void inaccessiblePlotIsSkipped() {
+        setup(true);
+        source(MaidInventory.MAIN_HAND, 4);
+        for (int dy = 0; dy <= 1; dy++) {
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    if (dx != 0 || dz != 0) {
+                        this.world.setBlock(X + dx, Y + dy, Z + dz, Blocks.stone, 0, 3);
+                    }
+                }
+            }
+        }
+        this.goal = this.farm.createTask(this.maid);
+        require(!this.goal.shouldExecute(), "shared reachability search rejects the sealed farm plot");
+        require(
+            this.world.isAirBlock(X, Y, Z) && this.source.stackSize == 4,
+            "unreachable plot is neither planted nor charged");
     }
 
     private void missingSeedRetry() {

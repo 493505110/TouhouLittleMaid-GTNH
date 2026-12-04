@@ -6496,3 +6496,18 @@ Java 17 运行验证。夹具明确使用 `explicitPositionControl=true`、`natu
 记录 `RANDOM_PATH_FALLBACK PASS`，原目标空路径后产生 13 节点备用路线，末点为 `(66,80,18)`，
 路线结束后原目标重试成功；全专项共 9 项通过。完整构建通过（37 项任务）。服务端与构建使用 JDK 25；
 专项 source / target 8 是本地 `ct.sym` workaround，不代表 Java 17 运行验证。
+
+## 272. P3：农场候选共用一次可达性搜索
+
+对照上游 `MaidMoveToBlockTask#searchForDestination`，农场扫描应由一个 `MaidPathFindingBFS` 逐候选扩展并缓存可达节点，而不是对每块可工作土地分别调用 `PathNavigate` 进行整条路线查询。本端现在在候选业务过滤后查询同一张可达图；可可 / 瓜类仍接受上游周边交互区域。选中候选后继续使用 Forge 1.7.10 `PathNavigate` 生成实际移动路线，并校验末点交互距离，保证共享 BFS 只负责选点可达性。
+
+先核对上游 `MaidPathFindingBFS#canPathReach` 与本端 `MaidPathFindingBFS` 的起点、候选邻居和查询点，并核对 1.7.10 `PathFinder` / `PathNavigate` 用于实际路线的 API；本端图只在一次扫描内持有，没有 evaluator prepare / done 配对。扩展真实 `WorldServer` 农场生命周期专项：在女仆与作物间构造双格高封闭墙，断言普通农场跳过不可达作物且不播种、不扣种；原有五组 lifecycle 场景继续回归。1.7.10 反编译确认 `PathNavigate#getPathToXYZ` 用于被选目标的移动路线，BFS 查询通过本端已核实的 `PathFinder#findPathOptions` 节点接口实现。
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-farm-lifecycle-smoke.gradle -PfarmLifecycleSmokeNativeJdk=true spotlessApply build runServer --offline --no-problems-report
+```
+
+工作区复核实际运行 `spotlessCheck build runServer`：构建成功（33 项任务，1 项执行、32 项
+up-to-date，配置缓存保存），真实服务端生命周期 smoke 6/6 通过。结果目录
+`_work/maid-farm-lifecycle-smoke/fixed-1796424922770/` 的 `observations.txt` 记录了六组通过项；
+服务端使用 JDK 25，夹具使用 `explicitPositionControl=true`、`naturalTravel=false`，不覆盖自然行走或远程寻路。

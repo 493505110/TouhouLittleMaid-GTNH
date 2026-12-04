@@ -17,6 +17,7 @@ import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
 
 import com.github.tartaricacid.touhoulittlemaid.api.task.IFarmTask;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.navigation.MaidPathFindingBFS;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 import com.github.tartaricacid.touhoulittlemaid.init.MaidAchievements;
@@ -147,12 +148,20 @@ public class EntityAIMaidFarm extends EntityAIBase {
         int radius = Math.max(1, MathHelper.floor_float(this.task.searchRadius(this.maid)));
         List<ItemStack> seeds = findSeeds();
         double reachSq = reachSquared();
+        // PORT: upstream MaidMoveToBlockTask#searchForDestination shares one reachability BFS across candidates.
+        MaidPathFindingBFS arrivalMap = new MaidPathFindingBFS(this.maid);
         for (int dy = 0; dy <= VERTICAL_RADIUS; dy = dy > 0 ? -dy : 1 - dy) {
             for (int ring = 0; ring < radius; ring++) {
                 for (int dx = 0; dx <= ring; dx = dx > 0 ? -dx : 1 - dx) {
                     int firstZ = Math.abs(dx) == ring ? 0 : ring;
                     for (int dz = firstZ; dz <= ring; dz = dz > 0 ? -dz : 1 - dz) {
-                        if (selectPlot(center.posX + dx, center.posY + dy, center.posZ + dz, seeds, reachSq)) {
+                        if (selectPlot(
+                            center.posX + dx,
+                            center.posY + dy,
+                            center.posZ + dz,
+                            seeds,
+                            reachSq,
+                            arrivalMap)) {
                             return true;
                         }
                     }
@@ -209,8 +218,13 @@ public class EntityAIMaidFarm extends EntityAIBase {
             && owner.getDistanceSq(x + 0.5D, y - 0.5D, z + 0.5D) < 8.0D * 8.0D;
     }
 
-    private boolean selectPlot(int x, int y, int z, List<ItemStack> seeds, double reachSq) {
+    private boolean selectPlot(int x, int y, int z, List<ItemStack> seeds, double reachSq,
+        MaidPathFindingBFS arrivalMap) {
         if (!isPlotAvailable(x, y, z) || !canHarvest(x, y, z) && !canPlant(x, y, z, seeds)) {
+            return false;
+        }
+        if (!arrivalMap.canPathReach(x, y - 1, z)
+            && (!this.searchSurroundingPlots || !canReachSurroundingPlot(arrivalMap, x, y, z))) {
             return false;
         }
         PathEntity path = null;
@@ -227,6 +241,19 @@ public class EntityAIMaidFarm extends EntityAIBase {
         this.targetPath = path;
         this.targetTicks = 0;
         return true;
+    }
+
+    private boolean canReachSurroundingPlot(MaidPathFindingBFS arrivalMap, int x, int y, int z) {
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dy = 0; dy <= 1; dy++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    if (arrivalMap.canPathReach(x + dx, y - 1 + dy, z + dz)) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
     }
 
     private boolean canPlant(int x, int y, int z, List<ItemStack> seeds) {
