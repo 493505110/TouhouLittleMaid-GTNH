@@ -5841,3 +5841,73 @@ $env:GRADLE_USER_HOME = Join-Path (Get-Location) '_work/gradle-home'
 输入种子堆的实际扣减由农场 AI 处理，本片不扩称完整 AI 寻路 / 调度或任意已发布扩展验收。
 构建和运行使用 JDK 25，显式 source / target8 绕行只解决本地受限 `ct.sym`，
 不作为独立 Java 8 API 或 Java 17 实际运行证据。
+
+## 259. P3：GTNH 蜂蜜解毒与服务端效果分类
+
+2026-12-04。上游 `entity/task/TaskFeedOwner#getPriority` 在蜂蜜瓶且主人中毒时返回 HIGH，
+喂食仍调用物品原生消费回调。GTNH 2.9.0 实际配置 `enableHoney=true`、`enableBees=false`；
+采蜜任务的排除不影响已有蜂蜜瓶用途。实际 `etfuturum-2.6.65-GTNH.jar` 的
+`ItemHoneyBottle extends BaseItem extends Item`，不是 `ItemFood`，当前本端 `isFood` 完全拒绝它。
+实查真实 JAR 及反混淆 JAR 的注册、`onEaten`、`EnumAction.drink` 和 32 tick 使用时长；
+上游、配置、注册及字节码证据保留在 `_work/feed-owner-honey-draft/`。
+
+原生消费每次减少一瓶并只移除 poison，保留其他负面 / 正面效果；单瓶消费后返回玻璃瓶，
+生产 goal 将返回物写回女仆来源槽。堆叠消费后返回剩余蜂蜜，并直接尝试把一个玻璃瓶放入主人背包。
+该第三方实现没有补饥饿值，也没有满背包时的掉瓶回退；本片保留其原生语义，不声称与现代蜂蜜营养或容器兜底完全等价。
+创造模式原生不扣蜂蜜、不返瓶但清毒，亦不由本片重写。
+
+现通过可选 `GameRegistry.findItem("etfuturum", "honey_bottle")` 识别实际物品，
+主人中毒时接受并给 HIGH，否则返回 NONE，避免无营养蜂蜜在饥饿或低血量时被无效消耗。
+不添加主工程第三方依赖；模组或物品缺席时普通食品和奶桶路径仍有效。
+
+新增 `MaidFeedOwnerHoneySmoke` 与独立 init script，运行时可选加入真实第三方反混淆 JAR，
+验证注册名、实际实现类和 JAR CodeSource，禁止同名测试替身。
+原 7 组覆盖主手 / 副手单瓶、背包堆叠、短时中毒、无中毒但饥饿 / 低血 / 其他负面效果时拒绝，
+以及原奶桶和普通食品；有效基线发现原奶桶分支的公共代码也调用客户端 API 后，
+增加第 8 组原版蜘蛛眼和腐肉拒绝。缺席第三方模组时运行奶桶、面包、有害食物三组。
+每组真实注册 FakePlayer 主人和女仆，
+由已注册生产任务创建 goal 并直接推进，检查原生解毒、数量、容器去向、其他效果和匹配挥手；
+组后立即移出实体，baseline / fixed 仅改变标签，全部组执行后汇总。
+
+```powershell
+$env:GRADLE_USER_HOME = Join-Path (Get-Location) '_work/gradle-home'
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-feed-owner-honey-smoke.gradle -PfeedOwnerHoneySmokeNativeJdk=true -PfeedOwnerHoneyCase=baseline '-PfeedOwnerHoneyEtfJar=_work/full-pack-smoke/game/mods/etfuturum-2.6.65-GTNH.jar' runServer --offline --no-problems-report
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-feed-owner-honey-smoke.gradle -PfeedOwnerHoneySmokeNativeJdk=true -PfeedOwnerHoneyCase=fixed '-PfeedOwnerHoneyEtfJar=_work/full-pack-smoke/game/mods/etfuturum-2.6.65-GTNH.jar' spotlessApply build runServer --offline --no-problems-report
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-feed-owner-honey-smoke.gradle -PfeedOwnerHoneySmokeNativeJdk=true -PfeedOwnerHoneyCase=fixed runServer --offline --no-problems-report
+```
+
+夹具初轮 `_work/feed-owner-honey-baseline-fixture-api.log` 为 `BUILD FAILED in 3m 22s`，
+7 组均在前置设置失败：`NoSuchMethodError: FoodStats.setFoodLevel(int)`。
+实查 MCP 源码该方法带 `@SideOnly(Side.CLIENT)`，专用服会移除；现改用公共
+`FoodStats#writeNBT/readNBT` 设置 `foodLevel`，此轮不作为功能失败基线。
+首次未将含点号的 `-P...EtfJar=...` 参数整体引用，PowerShell 将路径截断导致配置阶段退出；
+日志保留于 `_work/feed-owner-honey-baseline-args.log`，上述命令已修正引用。
+
+修正夹具后的有效基线 `_work/maid-feed-owner-honey-smoke/baseline-seed-0-1796380714285/`
+为 `result.txt=FAIL`，`SUMMARY cases=7 expected=7 failures=5`；
+`_work/feed-owner-honey-baseline.log` 为 `BUILD FAILED in 1m 49s`。
+四个中毒蜂蜜场景均为 `accepted=false priority=NONE`，无中毒拒绝及面包通过；
+奶桶场景触发真实生产 `NoSuchMethodError: Potion.isBadEffect()`。
+MCP 源码确认该方法同样仅客户端可用，私有构造标志 `isBadEffect` 则存在于两端；
+实际 MCP→SRG 映射为 `field_76418_K`。现通过 FML `ObfuscationReflectionHelper` 读取标志，
+供奶桶和已有 `MaidFoodEffects#hasHarmfulEffect` 共用，保留模组自定义 Potion 的构造分类。
+新增有害食物用例验证同一服务端分类路径；未将初轮夹具错误冒充生产缺陷。
+
+修复后 `_work/maid-feed-owner-honey-smoke/fixed-seed-0-1796381015791/result.txt=PASS`，
+`SUMMARY cases=8 expected=8 failures=0`。四个中毒蜂蜜场景均为 `accepted=true priority=HIGH`，
+实际原生消费清除 poison 且保留其他效果；单瓶在女仆原槽返瓶，堆叠在主人背包返一瓶，
+来源槽保留一瓶蜂蜜。奶桶清除原生可治疗效果并返桶，面包补 5 点饥饿且消耗一份，
+蜘蛛眼和腐肉拒绝且不扣数量 / 挥手。
+`_work/feed-owner-honey-fixed.log` 为 `BUILD SUCCESSFUL in 3m 29s`，
+37 项任务，16 项执行、21 项 up-to-date，配置缓存保存；生产及专项 Checkstyle 均零 error。
+无第三方模组回退 `_work/maid-feed-owner-honey-smoke/fixed-seed-0-1796381192747/result.txt=PASS`，
+`SUMMARY cases=3 expected=3 failures=0`、`actualEtF=false`；
+`_work/feed-owner-honey-no-etf.log` 为 `BUILD SUCCESSFUL in 2m 9s`，
+16 项任务，2 项执行、14 项 up-to-date，配置缓存保存。
+发布 JAR 已确认不含 smoke 类或第三方 Et Futurum 实现类。
+`build/libs/touhou_little_maid-8016a2b-master+8016a2b19d-dirty.jar` 的 SHA-256 为
+`85D33D6343C9165F3635C7DE8354C91A15BFDEB4378C2F6AF79B88CE51549553`。
+
+使用 JDK 25，显式 source / target8 绕行仅解决本地受限 `ct.sym`，
+不作为 Java 8 API 或 Java 17 实际运行证据。本专项验证直接生产 goal 和真实第三方物品消费，
+不扩称自动调度、真人联机或完整 GTNH 整包验收。

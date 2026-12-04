@@ -19,8 +19,13 @@ public final class MaidFoodEffects {
     }
 
     public static boolean hasHarmfulEffect(ItemFood food) {
-        Potion potion = getPotion(effectId(food));
-        return potion != null && potion.isBadEffect();
+        return isHarmfulPotion(getPotion(effectId(food)));
+    }
+
+    public static boolean isHarmfulPotion(Potion potion) {
+        // PORT: Potion#isBadEffect is client-only in 1.7.10; the constructor flag exists on both sides.
+        return potion != null && ObfuscationReflectionHelper
+            .<Boolean, Potion>getPrivateValue(Potion.class, potion, "isBadEffect", "field_76418_K");
     }
 
     public static void apply(EntityMaid maid, ItemStack stack) {

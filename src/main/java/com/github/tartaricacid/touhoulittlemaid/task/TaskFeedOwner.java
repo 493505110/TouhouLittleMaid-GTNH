@@ -16,6 +16,8 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.task.meal.MaidFoodEffects;
 import com.github.tartaricacid.touhoulittlemaid.util.SoundUtil;
 
+import cpw.mods.fml.common.registry.GameRegistry;
+
 /**
  * PORT: upstream {@code TaskFeedOwner}.
  */
@@ -46,6 +48,10 @@ public class TaskFeedOwner implements IFeedTask {
         if (stack.getItem() == Items.milk_bucket) {
             return canCureHarmfulEffect(stack, owner);
         }
+        if (isHoneyBottle(stack)) {
+            // PORT: Et Futurum's honey bottle is an Item, not ItemFood, and only cures poison.
+            return owner.isPotionActive(Potion.poison.id);
+        }
         if (stack.getItem() instanceof ItemFishFood
             && ItemFishFood.FishType.func_150978_a(stack) == ItemFishFood.FishType.PUFFERFISH) {
             return false;
@@ -57,6 +63,9 @@ public class TaskFeedOwner implements IFeedTask {
     public Priority getPriority(ItemStack stack, EntityPlayer owner) {
         if (stack.getItem() == Items.milk_bucket) {
             return Priority.HIGH;
+        }
+        if (isHoneyBottle(stack)) {
+            return owner.isPotionActive(Potion.poison.id) ? Priority.HIGH : Priority.NONE;
         }
         if (stack.getItem() == Items.golden_apple) {
             return owner.getHealth() * 2.0F < owner.getMaxHealth() ? Priority.HIGH : Priority.LOWEST;
@@ -95,11 +104,15 @@ public class TaskFeedOwner implements IFeedTask {
                 continue;
             }
             Potion potion = Potion.potionTypes[id];
-            if (potion != null && potion.isBadEffect() && effect.getDuration() > 60 && effect.isCurativeItem(stack)) {
+            if (MaidFoodEffects.isHarmfulPotion(potion) && effect.getDuration() > 60 && effect.isCurativeItem(stack)) {
                 return true;
             }
         }
         return false;
+    }
+
+    private static boolean isHoneyBottle(ItemStack stack) {
+        return stack.getItem() == GameRegistry.findItem("etfuturum", "honey_bottle");
     }
 
     @Override
