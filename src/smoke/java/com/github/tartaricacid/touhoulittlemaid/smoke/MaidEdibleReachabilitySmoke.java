@@ -11,6 +11,7 @@ import net.minecraft.block.material.Material;
 import net.minecraft.entity.ai.EntityAITasks;
 import net.minecraft.init.Blocks;
 import net.minecraft.pathfinding.PathEntity;
+import net.minecraft.pathfinding.PathNavigate;
 import net.minecraft.pathfinding.PathPoint;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.ChunkCoordIntPair;
@@ -25,6 +26,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidActivity;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidBrain;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.edible.MaidEdibleBlockAction;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.edible.MaidEdibleBlockManager;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.navigation.MaidNavigate;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidSchedule;
 import com.github.tartaricacid.touhoulittlemaid.task.TaskIdle;
@@ -90,7 +92,7 @@ public final class MaidEdibleReachabilitySmoke {
         forceSearchChunks();
         buildEnclosure();
 
-        maid = new EntityMaid(world);
+        maid = new PathProbeMaid(world);
         maid.setPosition(X + 0.65D, Y, Z + 0.5D);
         maid.setTamed(true);
         maid.setFavorability(64);
@@ -274,9 +276,60 @@ public final class MaidEdibleReachabilitySmoke {
                 + end.yCoord
                 + ","
                 + end.zCoord);
+
+        exerciseRandomPathFallback();
         exerciseWaterReachability();
-        record("WORLD_PASS nativeWorld=true productionGoal=true reachabilityCases=7 landCases=4 waterCases=3");
+        record("WORLD_PASS nativeWorld=true productionGoal=true reachabilityCases=9 landCases=5 waterCases=3");
         finish(null);
+    }
+
+    private void exerciseRandomPathFallback() {
+        goal.resetTask();
+        require(maid instanceof PathProbeMaid, "fallback case uses an actual production maid subclass");
+        PathProbeMaid pathMaid = (PathProbeMaid) maid;
+        PathFailureProbe navigator = new PathFailureProbe(maid, world, FAR_TARGET_X, Y + 1);
+        pathMaid.install(navigator);
+        maid.getRNG()
+            .setSeed(0L);
+        clearSearchCooldown();
+        edible.expect(FAR_TARGET_X, Y + 1);
+        require(goal.shouldExecute(), "reachable food is selected after direct native path is forced empty");
+        require(navigator.failedTargetPath, "probe confirms the original target path returned null");
+        require(navigator.pathRequestsAfterFailure > 0, "production goal asks the native navigator for a backup route");
+        goal.startExecuting();
+        require(!navigator.noPath() && navigator.getPath() != null, "one random backup route starts in the real world");
+        PathEntity backupPath = navigator.getPath();
+        PathPoint backupStart = backupPath.getPathPointFromIndex(backupPath.getCurrentPathIndex());
+        PathPoint backupEnd = backupPath.getFinalPathPoint();
+        require(
+            backupPath.getCurrentPathLength() > 1
+                && (backupStart.xCoord != backupEnd.xCoord || backupStart.yCoord != backupEnd.yCoord
+                    || backupStart.zCoord != backupEnd.zCoord),
+            "backup route contains movement beyond its starting node");
+        goal.updateTask();
+        require(edible.consumeCalls == 2, "backup movement does not consume food before arrival");
+        require(goal.continueExecuting(), "original edible target remains active during backup movement");
+
+        navigator.clearPathEntity();
+        goal.updateTask();
+        require(
+            !navigator.noPath() && navigator.targetPathRequests >= 2,
+            "after the backup path ends, production goal retries the original target route");
+        require(edible.consumeCalls == 2, "replanned original target still waits for interaction range");
+        record(
+            "RANDOM_PATH_FALLBACK PASS directEmpty=true backupRequests=" + navigator.pathRequestsAfterFailure
+                + " targetRetries="
+                + navigator.targetPathRequests
+                + " pathLength="
+                + backupPath.getCurrentPathLength()
+                + " end="
+                + backupEnd.xCoord
+                + ","
+                + backupEnd.yCoord
+                + ","
+                + backupEnd.zCoord);
+        goal.resetTask();
+        pathMaid.restoreNavigator();
     }
 
     private void exerciseWaterReachability() {
@@ -405,7 +458,7 @@ public final class MaidEdibleReachabilitySmoke {
             if (maid != null) maid.setDead();
             for (ForgeChunkManager.Ticket ticket : chunkTickets) ForgeChunkManager.releaseTicket(ticket);
             if (failure == null)
-                record("PASS actualWorld=true productionGoal=true reachabilityCases=7 landCases=4 waterCases=3");
+                record("PASS actualWorld=true productionGoal=true reachabilityCases=9 landCases=5 waterCases=3");
             Files.write(Paths.get("observations.txt"), observations, StandardCharsets.UTF_8);
             Files.write(Paths.get("result.txt"), (failure == null ? "PASS" : "FAIL").getBytes(StandardCharsets.UTF_8));
         } catch (Throwable cleanupFailure) {
@@ -499,6 +552,55 @@ public final class MaidEdibleReachabilitySmoke {
             require(block == Blocks.melon_block, "consume real edible block");
             this.consumeCalls++;
             return world.setBlockToAir(x, y, z);
+        }
+    }
+
+    private static final class PathProbeMaid extends EntityMaid {
+
+        private PathProbeMaid(WorldServer world) {
+            super(world);
+        }
+
+        private void install(PathNavigate navigator) {
+            this.navigator = navigator;
+        }
+
+        private void restoreNavigator() {
+            this.navigator = new MaidNavigate(this);
+            this.navigator.setAvoidsWater(true);
+        }
+    }
+
+    private static final class PathFailureProbe extends PathNavigate {
+
+        private final int targetX;
+        private final int targetY;
+        private final int targetZ = Z;
+        private boolean failedTargetPath;
+        private int targetPathRequests;
+        private int pathRequestsAfterFailure;
+
+        private PathFailureProbe(EntityMaid maid, WorldServer world, int targetX, int targetY) {
+            super(maid, world);
+            this.targetX = targetX;
+            this.targetY = targetY;
+        }
+
+        @Override
+        public PathEntity getPathToXYZ(double x, double y, double z) {
+            if (this.failedTargetPath) {
+                this.pathRequestsAfterFailure++;
+            }
+            boolean target = (int) Math.floor(x) == this.targetX && (int) y == this.targetY
+                && (int) Math.floor(z) == this.targetZ;
+            if (target) {
+                this.targetPathRequests++;
+                if (!this.failedTargetPath) {
+                    this.failedTargetPath = true;
+                    return null;
+                }
+            }
+            return super.getPathToXYZ(x, y, z);
         }
     }
 

@@ -6,9 +6,11 @@ import java.util.List;
 import net.minecraft.block.Block;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.ai.EntityAIBase;
+import net.minecraft.entity.ai.RandomPositionGenerator;
 import net.minecraft.item.ItemStack;
 import net.minecraft.pathfinding.PathEntity;
 import net.minecraft.util.MathHelper;
+import net.minecraft.util.Vec3;
 
 import com.github.tartaricacid.touhoulittlemaid.api.block.IMaidEdibleBlock;
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
@@ -41,6 +43,7 @@ public final class EntityAIMaidEdible extends EntityAIBase {
     private int targetY;
     private int targetZ;
     private boolean checkBlocked;
+    private boolean fallbackPath;
 
     public EntityAIMaidEdible(EntityMaid maid) {
         this.maid = maid;
@@ -102,12 +105,23 @@ public final class EntityAIMaidEdible extends EntityAIBase {
         return this.hasTarget && canSearch()
             && (this.maid.getDistanceSq(this.targetX + 0.5D, this.targetY + 0.5D, this.targetZ + 0.5D) <= REACH_SQUARED
                 || !this.maid.getNavigator()
-                    .noPath());
+                    .noPath()
+                || this.fallbackPath);
     }
 
     @Override
     public void updateTask() {
         if (this.maid.getDistanceSq(this.targetX + 0.5D, this.targetY + 0.5D, this.targetZ + 0.5D) > REACH_SQUARED) {
+            if (this.fallbackPath && this.maid.getNavigator()
+                .noPath()) {
+                this.fallbackPath = false;
+                PathEntity targetPath = this.maid.getNavigator()
+                    .getPathToXYZ(this.targetX + 0.5D, this.targetY, this.targetZ + 0.5D);
+                if (targetPath == null || !this.maid.getNavigator()
+                    .setPath(targetPath, EntityMaid.TASK_SPEED)) {
+                    resetTask();
+                }
+            }
             return;
         }
         MaidEdibleBlockAction action = this.maid.getBrain()
@@ -174,6 +188,7 @@ public final class EntityAIMaidEdible extends EntityAIBase {
     public void resetTask() {
         this.hasTarget = false;
         this.path = null;
+        this.fallbackPath = false;
         this.maid.getNavigator()
             .clearPathEntity();
     }
@@ -305,9 +320,24 @@ public final class EntityAIMaidEdible extends EntityAIBase {
         if (!arrivalMap.canReachEdible(x, y, z)) {
             return false;
         }
-        PathEntity candidate = this.maid.getDistanceSq(x + 0.5D, y + 0.5D, z + 0.5D) <= REACH_SQUARED ? null
-            : this.maid.getNavigator()
-                .getPathToXYZ(x + 0.5D, y, z + 0.5D);
+        boolean needsPath = this.maid.getDistanceSq(x + 0.5D, y + 0.5D, z + 0.5D) > REACH_SQUARED;
+        PathEntity candidate = needsPath ? this.maid.getNavigator()
+            .getPathToXYZ(x + 0.5D, y, z + 0.5D) : null;
+        boolean usesFallback = false;
+        if (needsPath && candidate == null) {
+            // PORT: upstream MoveToTargetSink tries one random point towards the original target.
+            // 1.7.10's generator has different sampling rules, but preserves the directional fallback.
+            Vec3 backup = RandomPositionGenerator
+                .findRandomTargetBlockTowards(this.maid, 10, 7, Vec3.createVectorHelper(x + 0.5D, y + 0.5D, z + 0.5D));
+            if (backup != null) {
+                candidate = this.maid.getNavigator()
+                    .getPathToXYZ(backup.xCoord, backup.yCoord, backup.zCoord);
+                usesFallback = candidate != null;
+            }
+            if (candidate == null) {
+                return false;
+            }
+        }
         if (!this.maid.isHomeMode()) {
             // PORT: upstream MaidMoveToBlockTask#checkOwnerPos uses a strict center distance of eight blocks.
             EntityLivingBase owner = this.maid.getOwner();
@@ -317,6 +347,7 @@ public final class EntityAIMaidEdible extends EntityAIBase {
         }
         this.hasTarget = true;
         this.path = candidate;
+        this.fallbackPath = usesFallback;
         this.targetX = x;
         this.targetY = y;
         this.targetZ = z;

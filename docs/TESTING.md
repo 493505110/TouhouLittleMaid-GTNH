@@ -6469,3 +6469,30 @@ SHA256为 `4C64A248FA5B316FD2F4318CF7A8A1126166A05EF491557CFC37DE53C19487C6`。
 记录 5/5 通过。服务端运行于 JDK 25；专项 source / target 8 是本地 `ct.sym` 绕行，不代表
 Java 17 运行验证。夹具明确使用 `explicitPositionControl=true`、`naturalTravel=false`，因此只证明
 生产 goal 的真实服务端生命周期与库存行为，不覆盖自然行走或远程寻路。
+
+## 271. P3：方块食物目标的随机备用寻路
+
+对照上游 1.20.1 `MoveToTargetSink`：目标路线为空时尝试一次
+`DefaultRandomPos.getPosTowards(10, 7, target, π/2)`；备用路线建立后仍保留原始 `WALK_TARGET`，
+以便备用路径结束后重新尝试目标路线。直接路线和备用路线都为空时才放弃该目标。该差距此前列在
+第 249 节。
+
+核对 Forge 1.7.10 反编译接口：`RandomPositionGenerator.findRandomTargetBlockTowards(EntityCreature, int, int, Vec3)`
+及 `PathNavigate#getPathToXYZ` 均可用。方块食物 goal 仅在远端原目标路径为空时调用前者，使用
+10 格水平和 7 格竖直采样；随机路线成功后保留 edible 坐标，随机路径结束时重试原目标一次，
+失败则清理本地目标。旧版随机生成器使用立方体采样与前向半空间筛选，不等价于 1.20 的 90°锥形分布。
+
+复用真实 `MaidEdibleReachabilitySmoke`，新增路径故障注入场景：探针只令首次精确原目标请求返回空，
+备用坐标及之后的原目标重试均交给真实 `WorldServer` 的 1.7.10 `PathNavigate` / `PathFinder`。
+固定女仆随机种子，断言备用查询、超过起始点的多节点行走路线、目标未提前消费，以及备用路线结束后
+重新建立原目标路线。专项证明了故障分支及真实候选路径可执行，不声称自然地形必然触发该空路线情形。
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-edible-reachability-smoke.gradle -PmaidEdibleReachabilitySmokeNativeJdk=true -PmaidEdibleReachabilityCase=fixed -PmaidEdibleReachabilitySeed=0 spotlessApply runServer --offline --no-problems-report
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g build --offline --no-problems-report
+```
+
+加强断言后的实际结果 `_work/maid-edible-reachability-smoke/fixed-seed-0-1796399646150/observations.txt`
+记录 `RANDOM_PATH_FALLBACK PASS`，原目标空路径后产生 13 节点备用路线，末点为 `(66,80,18)`，
+路线结束后原目标重试成功；全专项共 9 项通过。完整构建通过（37 项任务）。服务端与构建使用 JDK 25；
+专项 source / target 8 是本地 `ct.sym` workaround，不代表 Java 17 运行验证。
