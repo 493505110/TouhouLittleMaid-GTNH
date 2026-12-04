@@ -1029,8 +1029,11 @@
 - [x] P3 方块食物的交互距离：IDLE / WORK 共用上游 `MaidStealEdibleUseTask(2)` 的两格 3D
       距离；1.7.10 `Entity#getDistanceSq` 逐轴求平方和。真实服务端探针验证旧 1.5 格半径外、
       新两格半径内的立即消费，以及两格外保留目标并行走，见 `TESTING.md` 第 239 节。
-- [ ] P3 方块食物的搜索中心与顺序：上游围绕家园 / 最近工作点按环形顺序搜索，本端按女仆
-      位置方形扫描；待补搜索边界、顺序与家园中心专项。
+- [x] P3 方块食物的搜索中心与顺序：已按上游围绕家园 / 最近工作点逐层、逐方形环搜索，
+      搜索中心、水平 / 垂直边界及竞争目标顺序专项见 `TESTING.md` 第 240–243 节。
+- [ ] P3 方块食物的可达性：上游 `MaidMoveToBlockTask` 在单次搜索内共享 `MaidPathFindingBFS`，
+      edible 检查目标周围 `3×3×3` 查询点（每点同时接受上方一格）。本端交互距离内跳过寻路，
+      远处逐候选查询 1.7.10 原生导航路径并检查终点；需独立对齐可达性语义与搜索复用。
 - [x] P3 Brain 记忆和扩展传感器：每只女仆有独立的类型化运行时记忆，扩展通过
       `MaidBrainSetupEvent` 注册定期传感器，先更新记忆再运行 AI。附近生物快照供恐慌和张望共用，
       视线沿用 1.7.10 的判定。冒烟覆盖传感器周期、目标读取、女仆间隔离和清除记忆。
@@ -2229,7 +2232,8 @@
 - [x] P3：方块食物搜索中心按上游 `MaidMoveToBlockTask#getWorkSearchPos` 选择：有 home restriction 时优先沿用仍在限制区内的上次工作目标，否则回到限制中心；没有限制区时取女仆方块坐标。已核对 1.7.10 `EntityCreature` 的 `hasHome`、`getHomePosition` 与 `isWithinHomeDistance`，见 `TESTING.md` 第 240 节。
 - [x] P3：方块食物水平扫描圈数按上游取 `min((int) 当前限制半径, 5)`，non-home 使用 `maidNonHomeRange`；`i < range` 对应最大坐标偏移 `range - 1`。home 限制外的候选在调用 edible predicate 前跳过。1.7.10 限制半径 API 与边界专项见 `TESTING.md` 第 241 节。
 - [x] P3：方块食物垂直候选层按上游 `MaidStealEdibleMoveBlockTask(…, 2)` 与 `MaidMoveToBlockTask` 的 y 迭代映射为搜索中心 `-1、0、-2、+1、-3` 五层，替代本端原先对称扫描 `-4..+4`。真实服务端边界专项见 `TESTING.md` 第 242 节。
-- [x] P3：方块食物放置 / 偷取共用上游 `MaidMoveToBlockTask#searchForDestination` 的候选遍历顺序：先垂直层，再递增方形环，环内按上游 x/z 正负交替序列检查。多个直接可交互目标的实际选择与消费专项见 `TESTING.md` 第 243 节；上游可达性 BFS 与非 home 的 owner 8 格校验仍待独立对齐。
+- [x] P3：方块食物放置 / 偷取共用上游 `MaidMoveToBlockTask#searchForDestination` 的候选遍历顺序：先垂直层，再递增方形环，环内按上游 x/z 正负交替序列检查。多个直接可交互目标的实际选择与消费专项见 `TESTING.md` 第 243 节；上游可达性 BFS 仍待独立对齐。
+- [x] P3：方块食物选点补齐上游 `MaidMoveToBlockTask#checkOwnerPos`：home 模式直接放行；非 home 须解析到主人，且目标方块中心到主人脚底位置的三维距离严格小于 8 格。核对 1.7.10 `EntityTameable#getOwner`、`World#func_152378_a(UUID)` 与 `Entity#getDistanceSq`，主人缺席、精确边界、三维距离及 home 豁免专项见 `TESTING.md` 第 244 节。
 - [x] P3：替身地藏改由 `InteractMaidEvent` 在女仆默认界面前处理；主人使用时同步无敌状态、
       消耗一件并取消 GUI，已无敌时保留物品并继续常规交互。1.7.10 实际 `EntityPlayer#interactWith`
       会在成功 `interactFirst` 后恢复创造模式物品数量；见 `TESTING.md` 第 204 节。

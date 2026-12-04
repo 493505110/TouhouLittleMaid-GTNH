@@ -4913,3 +4913,49 @@ GTNH 整包验收。
 上述专项验证目标选择与实际消费优先级；z 方向环内顺序已与上游代码逐行核对，未单独实测。
 可达性仍使用本端原生导航而非上游 `MaidPathFindingBFS`，非 home 模式的 owner 8 格距离校验仍待对齐。
 专项使用 JDK 25 服务端，不构成 Java 17 运行、客户端或完整 GTNH 整包验收。
+
+## 244. P3：方块食物的主人距离校验
+
+2026-12-04，JDK 25.0.5.1。对齐上游 `MaidMoveToBlockTask#checkOwnerPos`：home 模式直接放行；
+非 home 模式必须解析到主人，并且候选方块中心到主人脚底位置的三维距离严格小于 8 格。
+校验位于 edible predicate 与路径检查之后、目标和活动缓存写入之前，两种食物动作共用该入口。
+本地反编译的 Forge 1.7.10 `EntityTameable#getOwner` 返回 `EntityLivingBase`，通过
+`World#func_152378_a(UUID)` 查询 `world.playerEntities`；`Entity#getDistanceSq(double,double,double)`
+使用 `posX/posY/posZ` 三轴平方和，不使用眼高。
+
+扩展 `MaidEdibleSearchCenterSmoke` 的 `owner` 场景，目标固定为 `(54,80,24)`，女仆位于
+`(53.75,80,24.5)`。夹具使用临时 FakePlayer 提供真实 UUID 主人解析，仅在同一个服务端 tick 的
+同步探针调用期间加入世界玩家列表，正常或异常结束都会先移除，避免其参与下一次世界 tick。
+七项探针检查：非 home 且 UUID 主人不在世界时拒绝；距方块中心恰好 8 格拒绝；
+平方距离 `60.0625` 接受（同时区分误用方块角点）；8 格外拒绝；水平距离 7、垂直距离 4，
+三维平方距离 65 时拒绝；home 下主人远离 100 格仍接受；home 下主人缺席仍接受。
+每项均确认 edible predicate 已命中，接受项还检查生产 goal 的启动与继续状态；本专项不执行消费。
+既有 `fixed` / `range` 的 non-home 探针同步补入距离内的主人，保留原先的搜索中心和范围断言。
+
+运行命令：
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-edible-search-center-smoke.gradle -PmaidEdibleSearchCenterSmokeNativeJdk=true -PmaidEdibleSearchCenterCase=owner -PmaidEdibleSearchCenterSeed=0 spotlessApply build runServer --offline --no-problems-report
+```
+
+命令成功（37 项任务，19 项执行、18 项 up-to-date，8 分 18 秒），包含完整 `build` 与专项 Checkstyle。
+结果为 `_work/maid-edible-search-center-smoke/owner-seed-0-1796355395388/result.txt=PASS`，观察记录含
+`WORLD_PASS nativeWorld=true productionGoal=true ownerCases=7`；Gradle 日志为
+`_work/edible-owner-validation.log`。
+
+同一命令将 case 改为 `fixed`，原有六项搜索中心探针通过（37 项任务，4 项执行、33 项 up-to-date，
+1 分 29 秒）。结果为 `_work/maid-edible-search-center-smoke/fixed-seed-0-1796355545038/result.txt=PASS`，
+日志 `_work/edible-owner-fixed-validation.log`。
+
+再将 case 改为 `range`，原有九项水平 / 垂直范围探针通过（37 项任务，1 项执行、36 项 up-to-date，
+1 分 27 秒）。结果为 `_work/maid-edible-search-center-smoke/range-seed-0-1796355655322/result.txt=PASS`，
+日志 `_work/edible-owner-range-validation.log`。
+
+随后单独运行不带专项脚本的
+`.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g spotlessApply build --offline --no-problems-report`
+成功（34 项任务全部 up-to-date，20 秒），日志 `_work/edible-owner-final-build.log`。
+生产及专项 Checkstyle XML 无 error；发布 JAR
+`touhou_little_maid-4f21a33-master+4f21a33b8c-dirty.jar` 含 `EntityAIMaidEdible`，不含 smoke 类。
+
+上游共享可达性 BFS 仍是独立待办。本专项使用 JDK 25 服务端；smoke 的 `source/target 8` 编译不证明
+独立 Java 8 API 或 Java 17 运行，也不代表客户端和完整 GTNH 整包验收。

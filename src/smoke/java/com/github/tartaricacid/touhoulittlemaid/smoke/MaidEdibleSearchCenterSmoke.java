@@ -5,6 +5,7 @@ import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 import net.minecraft.block.Block;
 import net.minecraft.entity.ai.EntityAITasks;
@@ -15,6 +16,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.ChunkCoordIntPair;
 import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.ForgeChunkManager;
+import net.minecraftforge.common.util.FakePlayer;
 
 import com.github.tartaricacid.touhoulittlemaid.api.block.IMaidEdibleBlock;
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
@@ -27,6 +29,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.ai.edible.MaidEdibleBlock
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidSchedule;
 import com.github.tartaricacid.touhoulittlemaid.task.TaskIdle;
+import com.mojang.authlib.GameProfile;
 
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.Mod;
@@ -62,6 +65,7 @@ public final class MaidEdibleSearchCenterSmoke {
     private WorldServer world;
     private EntityMaid maid;
     private EntityAIMaidEdible goal;
+    private FakePlayer owner;
     private int serverTicks;
     private int scenarioTicks;
     private boolean started;
@@ -194,6 +198,10 @@ public final class MaidEdibleSearchCenterSmoke {
             exerciseSearchOrder();
             return;
         }
+        if ("owner".equals(caseName)) {
+            exerciseOwnerDistance();
+            return;
+        }
         require(
             maid.getBrain()
                 .getActivity() == MaidActivity.WORK,
@@ -297,6 +305,7 @@ public final class MaidEdibleSearchCenterSmoke {
         require(world.setBlockToAir(nextHomeX + 2, Y, Z), "remove the updated-home edible");
         maid.setHomeMode(false);
         maid.setPosition(MAID_X + 0.75D, Y, Z + 0.5D);
+        attachOwner();
         require(!maid.hasHome(), "turning home mode off removes the active restriction");
         require(world.setBlock(MAID_X + 1, Y, Z, Blocks.melon_block), "place entity-centered edible");
         tickSearchCooldown();
@@ -360,6 +369,81 @@ public final class MaidEdibleSearchCenterSmoke {
         exerciseSameLayerOrder(firstRingX + 1, firstRingX - 1, "POSITIVE_X_BEFORE_NEGATIVE_X");
         record("WORLD_PASS nativeWorld=true productionGoal=true orderCases=3");
         finish(null);
+    }
+
+    private void attachOwner() {
+        if (owner == null) {
+            owner = new FakePlayer(world, new GameProfile(new UUID(0L, 244L), "EdibleOwner"));
+        }
+        owner.setPosition(MAID_X + 0.5D, Y, Z + 0.5D);
+        if (!world.playerEntities.contains(owner)) world.playerEntities.add(owner);
+        maid.setMaidOwner(owner);
+        require(maid.getOwner() == owner, "native UUID lookup resolves the temporary owner");
+    }
+
+    private void exerciseOwnerDistance() {
+        require(
+            maid.getBrain()
+                .getActivity() == MaidActivity.WORK,
+            "owner probes run in production WORK activity");
+        maid.setHomeMode(false);
+        maid.setPosition(MAID_X + 0.75D, Y, Z + 0.5D);
+        int targetX = MAID_X + 1;
+        require(world.setBlock(targetX, Y, Z, Blocks.melon_block), "place directly reachable owner-distance target");
+        attachOwner();
+        world.playerEntities.remove(owner);
+        require(maid.getOwner() == null, "owner UUID remains set but its player is absent");
+        exerciseOwnerProbe("NON_HOME_MISSING_OWNER", false);
+
+        attachOwner();
+        owner.setPosition(targetX + 8.5D, Y + 0.5D, Z + 0.5D);
+        require(
+            owner.getDistanceSq(targetX + 0.5D, Y + 0.5D, Z + 0.5D) == 64.0D,
+            "owner is exactly eight blocks from target center");
+        exerciseOwnerProbe("OWNER_EXACTLY_EIGHT", false);
+
+        owner.setPosition(targetX + 8.25D, Y + 0.5D, Z + 0.5D);
+        require(
+            owner.getDistanceSq(targetX + 0.5D, Y + 0.5D, Z + 0.5D) == 60.0625D,
+            "owner is inside center radius but outside block-corner radius");
+        exerciseOwnerProbe("OWNER_INSIDE_EIGHT", true);
+
+        owner.setPosition(targetX + 8.75D, Y + 0.5D, Z + 0.5D);
+        exerciseOwnerProbe("OWNER_OUTSIDE_EIGHT", false);
+
+        owner.setPosition(targetX + 7.5D, Y + 4.5D, Z + 0.5D);
+        require(
+            owner.getDistanceSq(targetX + 0.5D, Y + 0.5D, Z + 0.5D) == 65.0D,
+            "three-dimensional distance exceeds eight with horizontal distance seven");
+        exerciseOwnerProbe("OWNER_VERTICAL_DISTANCE", false);
+
+        maid.setSchedulePoint("work", MAID_X, Y, Z);
+        maid.setHomeMode(true);
+        require(maid.isHomeMode() && maid.hasHome(), "home bypass has an active native restriction");
+        owner.setPosition(targetX + 100.5D, Y + 0.5D, Z + 0.5D);
+        exerciseOwnerProbe("HOME_DISTANT_OWNER", true);
+        world.playerEntities.remove(owner);
+        require(maid.getOwner() == null, "home bypass also sees the owner as absent");
+        exerciseOwnerProbe("HOME_MISSING_OWNER", true);
+        record("WORLD_PASS nativeWorld=true productionGoal=true ownerCases=7");
+        finish(null);
+    }
+
+    private void exerciseOwnerProbe(String label, boolean expectedSelection) {
+        tickSearchCooldownFully();
+        setExpectedTarget(MAID_X + 1);
+        require(goal.shouldExecute() == expectedSelection, label + " has the expected target selection");
+        require(edible.matched, label + " reaches the edible predicate before owner filtering");
+        if (expectedSelection) {
+            goal.startExecuting();
+            require(
+                maid.getNavigator()
+                    .noPath(),
+                label + " target is directly reachable");
+            require(goal.continueExecuting(), label + " retains its selected target");
+            goal.resetTask();
+        }
+        record(label + " PASS selected=" + expectedSelection + " resolvedOwner=" + (maid.getOwner() != null));
     }
 
     private void exerciseSameLayerOrder(int expectedX, int alternativeX, String label) {
@@ -429,6 +513,7 @@ public final class MaidEdibleSearchCenterSmoke {
 
         maid.setHomeMode(false);
         maid.setPosition(MAID_X + 0.75D, Y, Z + 0.5D);
+        attachOwner();
         GeneralConfig.maidNonHomeRange = 8;
         require(!maid.hasHome(), "non-home probe removes the home restriction");
         require(world.setBlock(58, Y, Z, Blocks.melon_block), "place non-home cap-edge edible");
@@ -568,6 +653,7 @@ public final class MaidEdibleSearchCenterSmoke {
             record("FAIL tick=" + scenarioTicks + " " + failure);
         }
         try {
+            if (owner != null) world.playerEntities.remove(owner);
             if (maid != null) maid.setDead();
             for (ForgeChunkManager.Ticket ticket : chunkTickets) ForgeChunkManager.releaseTicket(ticket);
             if (failure == null) {
@@ -576,6 +662,8 @@ public final class MaidEdibleSearchCenterSmoke {
                     record("PASS actualWorld=true productionGoal=true rangeCases=9");
                 } else if ("order".equals(caseName)) {
                     record("PASS actualWorld=true productionGoal=true orderCases=3");
+                } else if ("owner".equals(caseName)) {
+                    record("PASS actualWorld=true productionGoal=true ownerCases=7");
                 } else {
                     record("PASS actualWorld=true productionGoal=true centerCases=6");
                 }

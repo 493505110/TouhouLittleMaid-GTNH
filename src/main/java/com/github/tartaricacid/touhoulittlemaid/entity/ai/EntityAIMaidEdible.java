@@ -4,6 +4,7 @@ import java.util.EnumMap;
 import java.util.List;
 
 import net.minecraft.block.Block;
+import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.ai.EntityAIBase;
 import net.minecraft.item.ItemStack;
 import net.minecraft.pathfinding.PathEntity;
@@ -309,6 +310,13 @@ public final class EntityAIMaidEdible extends EntityAIBase {
             }
         } else if (this.maid.getDistanceSq(x + 0.5D, y + 0.5D, z + 0.5D) > REACH_SQUARED) {
             return false;
+        }
+        if (!this.maid.isHomeMode()) {
+            // PORT: upstream MaidMoveToBlockTask#checkOwnerPos uses a strict center distance of eight blocks.
+            EntityLivingBase owner = this.maid.getOwner();
+            if (owner == null || !(owner.getDistanceSq(x + 0.5D, y + 0.5D, z + 0.5D) < 64.0D)) {
+                return false;
+            }
         }
         this.hasTarget = true;
         this.path = candidate;
