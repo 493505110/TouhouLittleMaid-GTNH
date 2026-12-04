@@ -68,8 +68,8 @@ public class EntityAIMaidPlaceTorch extends EntityAIBase {
 
     @Override
     public boolean continueExecuting() {
-        return this.targetPath != null && hasTorch()
-            && isSpotUsable(this.targetX, this.targetY, this.targetZ)
+        // PORT: MaidTorchPlaceTask checks supplies on arrival, independently of the walk target.
+        return this.targetPath != null && isSpotUsable(this.targetX, this.targetY, this.targetZ)
             && (isWithinReach() || !this.maid.getNavigator()
                 .noPath());
     }
@@ -80,11 +80,15 @@ public class EntityAIMaidPlaceTorch extends EntityAIBase {
             return;
         }
         int slot = findTorchSlot();
+        // PORT: MaidTorchPlaceTask retains its target when arrival-time supply is unavailable.
+        if (slot < 0) {
+            return;
+        }
         World world = this.maid.worldObj;
         int x = this.targetX;
         int y = this.targetY;
         int z = this.targetZ;
-        if (slot >= 0 && isSpotUsable(x, y, z)) {
+        if (isSpotUsable(x, y, z)) {
             int metadata = Blocks.torch.onBlockPlaced(world, x, y, z, ForgeDirection.UP.ordinal(), 0.5F, 0.0F, 0.5F, 0);
             if (metadata != 0 && world.setBlock(x, y, z, Blocks.torch, metadata, 3)
                 && world.getBlock(x, y, z) == Blocks.torch) {
@@ -187,7 +191,7 @@ public class EntityAIMaidPlaceTorch extends EntityAIBase {
     private int findTorchSlot() {
         Item torch = Item.getItemFromBlock(Blocks.torch);
         return this.maid.getMaidInventory()
-            .findItem(stack -> stack.getItem() == torch);
+            .findItemOrRequest(stack -> stack.getItem() == torch, false);
     }
 
     private void consumeTorch(int slot) {

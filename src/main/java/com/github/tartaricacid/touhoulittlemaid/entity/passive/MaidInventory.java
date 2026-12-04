@@ -108,6 +108,17 @@ public class MaidInventory implements IInventory {
         return findOrRequest(predicate, maxCount, () -> findItem(predicate));
     }
 
+    /** PORT: upstream EntityMaid#getAvailableInv preserves the caller's inventory order. */
+    public int findItemOrRequest(Predicate<ItemStack> predicate, boolean handsFirst) {
+        return findOrRequest(predicate, -1, () -> {
+            if (handsFirst) {
+                return findItem(predicate);
+            }
+            int slot = findBackpackItem(predicate);
+            return slot >= 0 ? slot : findHand(predicate);
+        });
+    }
+
     public int findBackpackItemOrRequest(Predicate<ItemStack> predicate) {
         return findOrRequest(predicate, -1, () -> findBackpackItem(predicate));
     }

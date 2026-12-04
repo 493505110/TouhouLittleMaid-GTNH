@@ -6115,3 +6115,63 @@ SHA256 为 `EF972149D83E6DB5DD70F063382A23B15B81374224DEDB479CA7FE57CF4408FF`。
 不扩称自动调度、自然行走、完整 GTNH 或已发布附属模组验收。
 默认放置仍为本端 `placeCrop`，原生物品放置 hook 和目标语义另列 TODO；
 本片没有以额外可替换空间 / 土壤限制覆盖自定义底座裁决。
+
+## 264. P3：火把任务在寻位与到达时请求外部补给
+
+2026-12-04。上游 `MaidTorchMoveTask#start` 和 `MaidTorchPlaceTask#start` 均经
+`ItemsUtil.getStack` / `findStackSlot` 查询火把，空库存时通过真实 `MaidInvWrapper` 发布
+`MaidRequestItemEvent`；声明返回类型为 `CombinedInvWrapper` 不妨碍该路径。
+本端此前只查本地库存，且 `continueExecuting` 在途中耗尽后立即取消路径，使到达时的请求不可达。
+
+复用已有 1.7.10 `MaidInventory#findItemOrRequest`：在服务端 Forge 总线发布请求，监听器实际把物品
+转入可用槽并上报后再复扫库存。寻位请求受既有扫描冷却限制；途中不再以库存中断路径，
+到达才重新查库存或请求，实际成功放置后仍按原槽扣一份并挥对应手。
+到达时暂未取得补给则保留当前目标，后续动作可重新请求并继续放置，
+对应上游仅在持有火把的成功分支清除目标；目标失效仍由既有继续条件终止。
+`TaskTorch#getConditions` 保持只读。原生 `PathNavigate` / `PathEntity`、
+`World#getBlockLightValue_do` / `calculateSkylightSubtracted` 与 Forge 区块票 API 均经当前源码核对。
+
+`getAvailableInv(false)` 的真实包装顺序为背包在双手前；新增显式 `handsFirst` 重载保持这一顺序，
+并让请求后的复扫采用相同顺序，已有无顺序参数的调用保留其原约定。
+
+独立 `MaidTorchRequestSmoke` 的最终 8 组覆盖空库存补给后实际放置、无供给时请求一次及扫描冷却、
+已有库存不请求、途中移除库存后到达立即 / 延迟补给成功、任务条件只读和只上报未转移的拒绝。
+提供者为专项 Forge 监听器，校验火把过滤器及 `maxCount=-1`，把外部 4 份火把实际转入背包或副手；
+检查真实直立火把 metadata5、原槽余量及对应手挥动。重复 12 次途中生命周期调用必须保持零请求。
+延迟补给组首次到达请求失败后要求无放置 / 消耗 / 挥手且目标继续有效；
+提供者随后可用时直接再次执行当前目标，请求第二次并真实放置，成功后结束目标。
+新增同时持有背包 / 主手 / 副手火把的真实放置案例，要求先消耗背包，双手数量不变。
+脚本 baseline / fixed 只改变标签；本次初始基线先运行前 7 组，复核包装顺序后补入第 8 组。
+最终复核还将原“到达缺货后结束”断言改为保留目标后延迟补给恢复，案例总数仍为 8。
+
+前置使用 Forge init callback 和 5 张票保活 `cx/cz=-4..5` 的 100 个区块，覆盖女仆位置的
+原生 range64+8 完整 XYZ 搜索框；每组要求实际光照 <9、原生路径完整到达目标格。
+专项直接调用注册任务创建的生产 goal，并在到达阶段显式定位女仆，不使用假路径或导航子类，
+不作为自然行走或自动调度验收。
+
+```powershell
+$env:GRADLE_USER_HOME = Join-Path (Get-Location) '_work/gradle-home'
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-torch-request-smoke.gradle -PtorchRequestSmokeNativeJdk=true -PtorchRequestCase=baseline runServer --offline --no-problems-report
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-torch-request-smoke.gradle -PtorchRequestSmokeNativeJdk=true -PtorchRequestCase=fixed spotlessApply build runServer --offline --no-problems-report
+```
+
+有效基线 `_work/maid-torch-request-smoke/baseline-seed-0-1796386730626/result.txt=FAIL`，
+`_work/torch-request-baseline.log` 为 `BUILD FAILED in 3m 41s`，`SUMMARY cases=7 failures=5`。
+空库存与无提供者均未请求；途中丢失库存的两组提前取消路径；只上报未转移案例也未进入请求。
+已有库存放置、只读条件两组通过，所有实际光照及原生路径前置通过。
+
+最终 `_work/maid-torch-request-smoke/fixed-seed-0-1796387533421/result.txt=PASS`，
+`SUMMARY cases=8 failures=0`。空库存提供 4 份后真实放置并余 3；途中连续 12 次检查无请求，
+到达立即供给与首次失败后恢复供给均放置 metadata5、扣副手一份并挥副手。
+延迟供给首次请求保持目标，第二次请求成功后才结束；背包与双手同时有货时仅扣背包。
+无提供者的寻位扫描冷却、只上报未转移的拒绝和只读 UI 均通过。
+`_work/torch-request-final.log` 为 `BUILD SUCCESSFUL in 3m 21s`，37 项任务，
+14 项执行、23 项 up-to-date，配置缓存保存；生产及专项 Checkstyle 零 error。
+发布 JAR `touhou_little_maid-11462bd-master+11462bdb7b-dirty.jar` 包含生产类且不含 smoke 类，
+SHA256 为 `4661A924A8413E7BE1F39CE5637A09C2B6B89C6E373CAC7EA34FB2D205CE1C4C`。
+此前 `_work/torch-request-fixed.log` 的 8/8 及完整构建通过只覆盖初版，最终生命周期以上述结果为准。
+`downgradeApiJar` 的既有非 API 类型缺失诊断仍存在，最终完整构建成功。
+
+实际构建和专用服使用 JDK 25，专项 source / target8 仅为本地 `ct.sym` 绕行，
+不建立 Java17 运行证据。本片验证真实生产 goal、原生路径、实际放置和物理库存转移，
+不扩称自然行走、自动调度、完整 GTNH 整包或已发布外部存储模组验收。
