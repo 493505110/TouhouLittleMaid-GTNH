@@ -185,8 +185,13 @@ public final class MaidEdibleSearchCenterSmoke {
     }
 
     private void exerciseSearchCenters() {
-        if ("range".equals(System.getProperty("tlm.edible.search.center.case", "fixed"))) {
+        String caseName = System.getProperty("tlm.edible.search.center.case", "fixed");
+        if ("range".equals(caseName)) {
             exerciseSearchRange();
+            return;
+        }
+        if ("order".equals(caseName)) {
+            exerciseSearchOrder();
             return;
         }
         require(
@@ -306,6 +311,74 @@ public final class MaidEdibleSearchCenterSmoke {
         record("ENTITY_BLOCK_CENTER PASS maidBlock=" + MAID_X + " target=" + (MAID_X + 1));
         record("WORLD_PASS nativeWorld=true productionGoal=true centerCases=6");
         finish(null);
+    }
+
+    private void exerciseSearchOrder() {
+        require(
+            maid.getBrain()
+                .getActivity() == MaidActivity.WORK,
+            "order probe runs in production WORK activity");
+        maid.setPosition(INITIAL_HOME_X + 0.75D, Y, Z + 0.5D);
+        require(
+            maid.getHomePosition().posX == INITIAL_HOME_X && maid.getHomePosition().posY == Y,
+            "fresh edible goal searches from its uncached home center");
+
+        int upperCenterX = INITIAL_HOME_X;
+        int upperCenterY = Y + 1;
+        int firstRingX = INITIAL_HOME_X + 1;
+        int firstRingY = Y - 1;
+        require(world.setBlock(upperCenterX, upperCenterY, Z, Blocks.melon_block), "place upper-center edible");
+        require(world.setBlock(firstRingX, firstRingY, Z, Blocks.melon_block), "place lower first-ring edible");
+        edible.setExpectedTargets(firstRingX, firstRingY, upperCenterX, upperCenterY);
+
+        require(goal.shouldExecute(), "production goal selects one of the competing reachable edibles");
+        require(edible.matched, "competing edible reaches the production predicate");
+        require(
+            edible.matchedX == firstRingX && edible.matchedY == firstRingY,
+            "vertical-first ring order selects the lower first-ring edible");
+        goal.startExecuting();
+        require(
+            maid.getNavigator()
+                .noPath(),
+            "both order candidates are in direct interaction range");
+        goal.updateTask();
+        require(
+            edible.consumed && edible.consumedX == firstRingX && edible.consumedY == firstRingY,
+            "use task consumes the same edible chosen by the upstream scan order");
+        record(
+            "VERTICAL_FIRST_RING_ORDER PASS first=" + firstRingX
+                + ","
+                + firstRingY
+                + " second="
+                + upperCenterX
+                + ","
+                + upperCenterY);
+        require(world.setBlockToAir(upperCenterX, upperCenterY, Z), "remove upper-center edible after order probe");
+        require(world.setBlock(firstRingX, firstRingY, Z, Blocks.stone), "restore first-ring floor after order probe");
+
+        exerciseSameLayerOrder(firstRingX, INITIAL_HOME_X, "CENTER_BEFORE_RING");
+        exerciseSameLayerOrder(firstRingX + 1, firstRingX - 1, "POSITIVE_X_BEFORE_NEGATIVE_X");
+        record("WORLD_PASS nativeWorld=true productionGoal=true orderCases=3");
+        finish(null);
+    }
+
+    private void exerciseSameLayerOrder(int expectedX, int alternativeX, String label) {
+        tickSearchCooldownFully();
+        require(world.setBlock(expectedX, Y - 1, Z, Blocks.melon_block), "place expected same-layer edible");
+        require(world.setBlock(alternativeX, Y - 1, Z, Blocks.melon_block), "place alternative same-layer edible");
+        edible.setExpectedTargets(expectedX, Y - 1, alternativeX, Y - 1);
+        require(goal.shouldExecute(), label + " finds a competing same-layer target");
+        require(edible.matched && edible.matchedX == expectedX, label + " selects the upstream candidate");
+        goal.startExecuting();
+        require(
+            maid.getNavigator()
+                .noPath(),
+            label + " candidates remain in direct interaction reach");
+        goal.updateTask();
+        require(edible.consumed && edible.consumedX == expectedX, label + " consumes the selected target");
+        record(label + " PASS first=" + expectedX + " second=" + alternativeX + " targetY=" + (Y - 1));
+        require(world.setBlock(expectedX, Y - 1, Z, Blocks.stone), "restore expected candidate floor");
+        require(world.setBlock(alternativeX, Y - 1, Z, Blocks.stone), "restore alternative candidate floor");
     }
 
     private void exerciseSearchRange() {
@@ -501,6 +574,8 @@ public final class MaidEdibleSearchCenterSmoke {
                 String caseName = System.getProperty("tlm.edible.search.center.case", "fixed");
                 if ("range".equals(caseName)) {
                     record("PASS actualWorld=true productionGoal=true rangeCases=9");
+                } else if ("order".equals(caseName)) {
+                    record("PASS actualWorld=true productionGoal=true orderCases=3");
                 } else {
                     record("PASS actualWorld=true productionGoal=true centerCases=6");
                 }
@@ -544,12 +619,36 @@ public final class MaidEdibleSearchCenterSmoke {
 
         private int expectedX;
         private int expectedY;
+        private int alternativeX;
+        private int alternativeY;
+        private int matchedX;
+        private int matchedY;
+        private int consumedX;
+        private int consumedY;
+        private boolean orderProbe;
         private boolean matched;
+        private boolean consumed;
+
+        private void setExpectedTargets(int expectedX, int expectedY, int alternativeX, int alternativeY) {
+            this.expectedX = expectedX;
+            this.expectedY = expectedY;
+            this.alternativeX = alternativeX;
+            this.alternativeY = alternativeY;
+            this.orderProbe = true;
+            this.matched = false;
+            this.consumed = false;
+        }
 
         @Override
         public boolean shouldMoveTo(EntityMaid candidate, int x, int y, int z, Block block, int metadata) {
-            if (candidate == maid && x == expectedX && y == expectedY && z == Z && block == Blocks.melon_block) {
+            boolean expectedCandidate = x == expectedX && y == expectedY;
+            boolean alternativeCandidate = this.orderProbe && x == this.alternativeX && y == this.alternativeY;
+            if (candidate == maid && (expectedCandidate || alternativeCandidate)
+                && z == Z
+                && block == Blocks.melon_block) {
                 matched = true;
+                matchedX = x;
+                matchedY = y;
                 return true;
             }
             return false;
@@ -562,6 +661,12 @@ public final class MaidEdibleSearchCenterSmoke {
 
         @Override
         public boolean consume(EntityMaid candidate, int x, int y, int z, Block block, int metadata) {
+            if (candidate == maid && this.orderProbe) {
+                this.consumed = true;
+                this.consumedX = x;
+                this.consumedY = y;
+                return true;
+            }
             throw new AssertionError("search-center probe must select a target without consuming it");
         }
     }

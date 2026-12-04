@@ -4,8 +4,8 @@ gradle.beforeProject { p ->
     p.afterEvaluate {
         if (p == p.rootProject) {
             def runCase = (p.findProperty('maidEdibleSearchCenterCase') ?: 'fixed').toString()
-            if (runCase != 'fixed' && runCase != 'range') {
-                throw new GradleException('maidEdibleSearchCenterCase must be fixed or range')
+            if (runCase != 'fixed' && runCase != 'range' && runCase != 'order') {
+                throw new GradleException('maidEdibleSearchCenterCase must be fixed, range, or order')
             }
             def seed = Long.parseLong((p.findProperty('maidEdibleSearchCenterSeed') ?: '0').toString())
             def runRoot = p.file('_work/maid-edible-search-center-smoke')

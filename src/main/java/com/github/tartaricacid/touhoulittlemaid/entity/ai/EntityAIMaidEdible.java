@@ -221,47 +221,47 @@ public final class EntityAIMaidEdible extends EntityAIBase {
         ItemStack stack = this.maid.getMaidInventory()
             .getStackInSlot(slot);
         int[] center = getSearchCenter(activity);
-        int horizontalRadius = getHorizontalSearchRange() - 1;
-        for (int x = -horizontalRadius; x <= horizontalRadius; x++) {
-            for (int z = -horizontalRadius; z <= horizontalRadius; z++) {
-                for (int yOffset : VERTICAL_SEARCH_OFFSETS) {
-                    int blockX = center[0] + x;
-                    int blockY = center[1] + yOffset;
-                    int blockZ = center[2] + z;
-                    if (!this.maid.worldObj.blockExists(blockX, blockY, blockZ)
-                        || !isWithinSearchRestriction(blockX, blockY, blockZ)) {
-                        continue;
-                    }
-                    for (IMaidEdibleBlock edible : edibleBlocks) {
-                        if (edible.shouldPlaceTo(this.maid, blockX, blockY, blockZ, stack)
-                            && setTarget(blockX, blockY, blockZ, activity)) {
-                            return true;
-                        }
-                    }
+        return visitSearchPositions(center, getHorizontalSearchRange(), (blockX, blockY, blockZ) -> {
+            for (IMaidEdibleBlock edible : edibleBlocks) {
+                if (edible.shouldPlaceTo(this.maid, blockX, blockY, blockZ, stack)
+                    && setTarget(blockX, blockY, blockZ, activity)) {
+                    return true;
                 }
             }
-        }
-        return false;
+            return false;
+        });
     }
 
     private boolean findStealTarget(List<IMaidEdibleBlock> edibleBlocks, MaidActivity activity) {
         int[] center = getSearchCenter(activity);
-        int horizontalRadius = getHorizontalSearchRange() - 1;
-        for (int x = -horizontalRadius; x <= horizontalRadius; x++) {
-            for (int z = -horizontalRadius; z <= horizontalRadius; z++) {
-                for (int yOffset : VERTICAL_SEARCH_OFFSETS) {
-                    int blockX = center[0] + x;
-                    int blockY = center[1] + yOffset;
-                    int blockZ = center[2] + z;
-                    if (!this.maid.worldObj.blockExists(blockX, blockY, blockZ)
-                        || !isWithinSearchRestriction(blockX, blockY, blockZ)) {
-                        continue;
-                    }
-                    Block block = this.maid.worldObj.getBlock(blockX, blockY, blockZ);
-                    int metadata = this.maid.worldObj.getBlockMetadata(blockX, blockY, blockZ);
-                    for (IMaidEdibleBlock edible : edibleBlocks) {
-                        if (edible.shouldMoveTo(this.maid, blockX, blockY, blockZ, block, metadata)
-                            && setTarget(blockX, blockY, blockZ, activity)) {
+        return visitSearchPositions(center, getHorizontalSearchRange(), (blockX, blockY, blockZ) -> {
+            Block block = this.maid.worldObj.getBlock(blockX, blockY, blockZ);
+            int metadata = this.maid.worldObj.getBlockMetadata(blockX, blockY, blockZ);
+            for (IMaidEdibleBlock edible : edibleBlocks) {
+                if (edible.shouldMoveTo(this.maid, blockX, blockY, blockZ, block, metadata)
+                    && setTarget(blockX, blockY, blockZ, activity)) {
+                    return true;
+                }
+            }
+            return false;
+        });
+    }
+
+    // PORT: upstream MaidMoveToBlockTask#searchForDestination scans y layers, then increasing square rings.
+    private boolean visitSearchPositions(int[] center, int searchRange, SearchPositionVisitor visitor) {
+        for (int yOffset : VERTICAL_SEARCH_OFFSETS) {
+            for (int ring = 0; ring < searchRange; ring++) {
+                for (int x = 0; x <= ring; x = x > 0 ? -x : 1 - x) {
+                    int firstZ = x < ring && x > -ring ? ring : 0;
+                    for (int z = firstZ; z <= ring; z = z > 0 ? -z : 1 - z) {
+                        int blockX = center[0] + x;
+                        int blockY = center[1] + yOffset;
+                        int blockZ = center[2] + z;
+                        if (!this.maid.worldObj.blockExists(blockX, blockY, blockZ)
+                            || !isWithinSearchRestriction(blockX, blockY, blockZ)) {
+                            continue;
+                        }
+                        if (visitor.visit(blockX, blockY, blockZ)) {
                             return true;
                         }
                     }
@@ -325,5 +325,11 @@ public final class EntityAIMaidEdible extends EntityAIBase {
         return this.maid.isTamed() && !this.maid.isSitting()
             && this.maid.ridingEntity == null
             && (activity == MaidActivity.IDLE || activity == MaidActivity.WORK);
+    }
+
+    @FunctionalInterface
+    private interface SearchPositionVisitor {
+
+        boolean visit(int x, int y, int z);
     }
 }

@@ -4873,3 +4873,43 @@ home restriction。本端使用 1.7.10 `EntityCreature#func_110174_bM()` 读取 
 
 专项使用 JDK 25 服务端；`source/target 8` 编译不证明独立 Java 8 API 或 Java 17 运行，也不代表客户端和完整
 GTNH 整包验收。
+
+## 243. P3：方块食物的候选遍历顺序
+
+2026-12-04，JDK 25.0.5.1。按上游 `MaidMoveToBlockTask#searchForDestination` 对齐 edible 候选优先级：
+先扫描当前垂直层，再从中心到外围逐个扫描方形环；环内 x/z 按上游 `0、+1、-1、+2、-2…` 的规则遍历，
+跳过环内部已经扫描过的位置。本端放置和偷取扫描共用 `visitSearchPositions`，仍保留先检查已加载方块、
+再检查 home restriction、最后调用 edible predicate 与目标可达性检查的顺序。此切片只重排已有整数坐标，
+复用第 242 节核实的 Forge 1.7.10 API，没有引入 1.20 的位置或 Brain API。
+
+新增 `MaidEdibleSearchCenterSmoke` 的 `order` 场景，在同一真实服务端生产 goal 上验证三种竞争目标。
+女仆位于 `(60.75,80,24.5)`，所有目标都在两格交互距离内；专项依次核对 predicate 选点、正式
+`startExecuting/updateTask` 和消费回调坐标：
+
+- 搜索中心 `(60,80,24)` 时，下层第一圈 `(61,79,24)` 先于上层中心 `(60,81,24)`。
+- 缓存中心 `(61,79,24)` 时，同层中心 `(61,79,24)` 先于第一圈 `(60,79,24)`。
+- 同一缓存中心下，同层第一圈正 x `(62,79,24)` 先于负 x `(60,79,24)`。
+
+运行命令：
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-edible-search-center-smoke.gradle -PmaidEdibleSearchCenterSmokeNativeJdk=true -PmaidEdibleSearchCenterCase=order -PmaidEdibleSearchCenterSeed=0 spotlessApply build runServer --offline --no-problems-report
+```
+
+命令成功（37 项任务，7 项执行、30 项 up-to-date，3 分 48 秒），包含完整 `build` 与专项 Checkstyle。
+结果为 `_work/maid-edible-search-center-smoke/order-seed-0-1796354078722/result.txt=PASS`，观察记录含
+`WORLD_PASS nativeWorld=true productionGoal=true orderCases=3`。Gradle 日志为
+`_work/edible-order-validation.log`。
+
+随后同一专项命令将 case 改为 `range`，原有 9 项水平 / 垂直范围探针也全部通过：37 项任务，4 项执行、
+33 项 up-to-date，1 分 57 秒；结果为
+`_work/maid-edible-search-center-smoke/range-seed-0-1796354226615/result.txt=PASS`，日志为
+`_work/edible-order-range-validation.log`。再单独执行不带专项脚本的
+`.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g spotlessApply build --offline --no-problems-report`
+成功（34 项任务全部 up-to-date，23 秒），日志 `_work/edible-order-final-build.log`。
+生产及专项 Checkstyle XML 无 error；JAR `touhou_little_maid-d391aa8-master+d391aa8b84-dirty.jar`
+含 `EntityAIMaidEdible` 与内部 visitor，不含 smoke 类。
+
+上述专项验证目标选择与实际消费优先级；z 方向环内顺序已与上游代码逐行核对，未单独实测。
+可达性仍使用本端原生导航而非上游 `MaidPathFindingBFS`，非 home 模式的 owner 8 格距离校验仍待对齐。
+专项使用 JDK 25 服务端，不构成 Java 17 运行、客户端或完整 GTNH 整包验收。
