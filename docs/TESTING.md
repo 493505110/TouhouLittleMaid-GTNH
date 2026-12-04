@@ -4733,3 +4733,41 @@ SHA1 分别为 `0c3ec587af28e5a785c0b4a7b8a30f9a8f78f838`、
 不含 smoke 类；降级 JAR 根目录该类为 Java 8 major version 52，编译目录原类为 Java 25 major version 69。
 这是 JDK 25 精简服务端验证；夹具的 `source/target 8` 兼容编译不构成独立 Java 8 API、Java 17 运行、
 客户端或完整 GTNH 整包验收。
+
+## 239. P3：方块食物的两格交互距离
+
+2026-12-04，JDK 25.0.5.1。本切片对照上游 `MaidStealEdibleUseTask(2)`：IDLE 与 WORK
+均用目标方块中心位置计算完整 3D 平方距离，大于 4 才继续寻路等待；小于等于 4 即可交互。
+已核对本地 1.7.10 `Entity#getDistanceSq(double,double,double)`，其实现是三个坐标差的平方和，
+因此生产 goal 共用的阈值从 1.5 格（2.25）改为 2 格（4.0）。
+
+新增 `scripts/maid-edible-range-smoke.gradle` 与
+`src/smoke/java/com/github/tartaricacid/touhoulittlemaid/smoke/MaidEdibleRangeSmoke.java`。
+固定种子 0 的两个真实 `EntityMaid` 通过正式 goal 的选点、启动、更新和继续条件，位于真实
+服务端世界并执行扩展消费回调。近距探针到方块中心的平方距离为 3.3125，处于旧半径之外、
+新半径之内；验证不启动寻路、回调恰好一次且目标方块被移除。远距探针平方距离为 7.8125；
+验证目标保留、消费回调尚未触发，且正式 goal 设置了通向目标附近的原生导航路径。
+
+夹具服务器须启用 `spawn-animals`：本地 `WorldServer#updateEntityWithOptionalForce` 会在该项
+关闭时直接标记 `EntityAnimal` 为死亡，而女仆继承自 `EntityAnimal`。自然刷怪规则仍关闭。
+初次编译的地板断言误用了不存在的 `Probe.x`，随后改为按女仆实际坐标检查地面。初始夹具也曾在
+坐姿时预检查一条近距目标实际不会使用的导航路径；最终只检查正式 goal 启动远距目标后产生的路径。
+
+运行命令：
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-edible-range-smoke.gradle -PedibleRangeSmokeNativeJdk=true -PedibleRangeCase=fixed -PedibleRangeSeed=0 spotlessApply build runServer --offline --no-problems-report
+```
+
+命令成功（37 项任务，6 项执行，1 分 13 秒），最终结果为
+`_work/maid-edible-range-smoke/fixed-seed-0-1796346306740/result.txt=PASS`；观察记录显示
+`WITHIN_TWO` 一次消费、`BEYOND_TWO` 零次消费并保留原生导航，最终
+`WORLD_PASS nativeWorld=true productionGoal=true probes=2`。烟雾测试使用 JDK 25 专用服，
+`edibleRangeSmokeNativeJdk=true` 的 source/target 8 编译不构成独立 Java 8 API、Java 17 运行、
+客户端或完整 GTNH 整包验收。
+
+随后单独运行不带专项脚本的
+`.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g spotlessApply build --offline --no-problems-report`
+成功（34 项任务均 up-to-date，18 秒），日志为 `_work/edible-range-final-build.log`。
+`checkstyleMaidEdibleRangeRegression` XML 无 error；构建 JAR 中有 `EntityAIMaidEdible`，没有
+`MaidEdibleRangeSmoke`。JAR 基础类常量确认 `REACH_SQUARED = 4.0d`。

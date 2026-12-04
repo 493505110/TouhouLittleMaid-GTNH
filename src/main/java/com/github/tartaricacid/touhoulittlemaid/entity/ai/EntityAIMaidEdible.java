@@ -25,7 +25,8 @@ public final class EntityAIMaidEdible extends EntityAIBase {
     private static final int HORIZONTAL_SEARCH_RANGE = 5;
     private static final int VERTICAL_SEARCH_RANGE = 4;
     private static final int CHECK_INTERVAL = 45 * 20;
-    private static final double REACH_SQUARED = 2.25D;
+    // PORT: upstream MaidStealEdibleUseTask(2) accepts targets within two blocks.
+    private static final double REACH_SQUARED = 4.0D;
 
     private final EntityMaid maid;
     private final EnumMap<MaidActivity, Integer> searchCooldowns = new EnumMap<>(MaidActivity.class);
