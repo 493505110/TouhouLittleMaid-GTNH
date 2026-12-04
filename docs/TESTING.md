@@ -4959,3 +4959,83 @@ GTNH 整包验收。
 
 上游共享可达性 BFS 仍是独立待办。本专项使用 JDK 25 服务端；smoke 的 `source/target 8` 编译不证明
 独立 Java 8 API 或 Java 17 运行，也不代表客户端和完整 GTNH 整包验收。
+
+## 245. P3：方块食物的陆地共享可达性图
+
+2026-12-04，JDK 25.0.5.1。上游 `MaidMoveToBlockTask` 在一次搜索中共享 `MaidPathFindingBFS`，
+`MaidStealEdibleMoveBlockTask#checkPathReach` 检查目标周围 `3×3×3` 查询点，每点接受其本身或上方
+一格已访问节点。本端原先在两格交互范围内直接接受目标，远处则逐候选检查原生路径尾点。
+
+新增 `MaidPathFindingBFS` 复用 Forge 1.7.10 `PathFinder` 的邻接枚举：本地反编译源码确认
+`findPathOptions(Entity,PathPoint,PathPoint,PathPoint,float)` 和 `pathOptions` 为 private，
+通过 `PathFinderAccessor` Mixin 桥接，不修改原生寻路规则。生成 refmap 确认映射到
+`func_75860_b` / `field_75864_d`。`PathPoint` 坐标、`getMaxSafePointTries()`、
+`World#checkChunksExist`、`getActualHeight()` 及原生碰撞体积取整均已对照实际 1.7.10 源码。
+外层 BFS 按 home / 女仆中心、当前任务搜索半径的水平圆柱及上下各 7 格裁剪，无额外访问次数上限。
+原生邻接的目标球形距离裁剪被解除；节点读取前检查完整四邻碰撞体积、头顶与安全落差列所在区块。
+现有门 / 栅栏门 / 梯子补路邻居抽出后与原生邻居共用，原补路器的顺序、成本及 special 标记保留。
+
+生产 edible 搜索每次创建新图，放置与偷取的所有候选共用队列和已访问集合。近距离也必须通过图查询；
+队列耗尽不会清除已访问节点。通过 BFS 的陆地目标不再由旧的原生路径尾点 `±1` 检查否决。
+此图只决定选点，实际移动仍调用现有导航；BFS 可达而目标原生路线为空时的动作层重试是独立差距。
+水下仍使用已有三维导航及旧的逐候选检查，水下共享图和 1.20 节点评估器的完整等价仍待后续对齐。
+
+新增 `scripts/maid-edible-reachability-smoke.gradle` 与 `MaidEdibleReachabilitySmoke`。
+固定种子 0 的真实服务端中，女仆位于 `(60.65,80,24.5)`，困于内宽一格、内部两格高的石室；
+外部食物位于 `(62,80,24)`，三维距离平方 `3.6725`。旧实现基线 `build` 通过，实际专项在
+`sealed nearby food is rejected despite interaction distance` 断言失败：
+`_work/maid-edible-reachability-smoke/fixed-seed-0-1796356371091/result.txt=FAIL`，
+日志 `_work/edible-reachability-baseline.log`（37 项任务，19 项执行，4 分 49 秒）。
+
+修复专项包含四项：封闭石室拒绝近距隔墙目标且不消费；先遇到不可达候选、耗尽 BFS 后仍能复用起点
+访问记录选择并消费后来的可达候选；打开石室后同一外部食物被消费；远处高位目标通过邻域可达性、
+启动原生路线并在到达前保留目标等待。
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-edible-reachability-smoke.gradle -PmaidEdibleReachabilitySmokeNativeJdk=true -PmaidEdibleReachabilityCase=fixed -PmaidEdibleReachabilitySeed=0 spotlessApply build runServer --offline --no-problems-report
+```
+
+修复命令成功（37 项任务，15 项执行、22 项 up-to-date，4 分 54 秒），完整 `build` 和真实服务端专项通过。
+结果为 `_work/maid-edible-reachability-smoke/fixed-seed-0-1796356916729/result.txt=PASS`，观察记录含
+`WORLD_PASS nativeWorld=true productionGoal=true reachabilityCases=4`；远处高位目标的原生路线终点为
+`(63,80,24)`。日志 `_work/edible-reachability-validation.log`。
+
+范围回归首轮在旧夹具的 `small home range includes the second block from its center` 断言失败：
+女仆仍位于 home 中心 7 格外，而 home 半径已缩为 3；上游 BFS 起点虽被记录，其四邻都在圆柱外，
+因此也不能扩展到目标。保留这一情况为新增“home 外 BFS 拒绝”断言，再将女仆移到限制区内继续原有
+九项扫描边界断言；没有放宽生产 BFS 边界。首轮日志 `_work/edible-bfs-range-validation.log`，
+结果为 `_work/maid-edible-search-center-smoke/range-seed-0-1796357133154/result.txt=FAIL`。
+
+修正夹具后的 `range` 命令（同第 244 节、case=range）通过十项探针，包含原有九项边界与新增的
+home 外 BFS 边界；37 项任务，6 项执行、31 项 up-to-date，1 分 34 秒。结果为
+`_work/maid-edible-search-center-smoke/range-seed-0-1796357303204/result.txt=PASS`，日志
+`_work/edible-bfs-range-validation-2.log`。下界目标 `(53,78,24)` 的接收也覆盖可达脚点高于目标两格时的
+`above()` 查询语义。
+
+相同搜索中心命令的 `fixed` 六项回归通过（37 项任务，1 项执行、36 项 up-to-date，1 分 34 秒），
+结果为 `_work/maid-edible-search-center-smoke/fixed-seed-0-1796357422427/result.txt=PASS`，日志
+`_work/edible-bfs-center-validation.log`。`owner` 七项回归通过（37 项任务，1 项执行、36 项 up-to-date，
+1 分 51 秒），结果为 `_work/maid-edible-search-center-smoke/owner-seed-0-1796357606348/result.txt=PASS`，
+日志 `_work/edible-bfs-owner-validation.log`。
+
+库存 / 回调回归使用既有十四项探针，确认真实世界 tick、原生导航、到达时重新匹配 handler 与当前库存，
+以及放置 / 消费成功和失败回调的奖励边界：
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-edible-inventory-smoke.gradle -PedibleInventorySmokeNativeJdk=true -PedibleInventoryCase=fixed -PedibleInventorySeed=0 spotlessApply build runServer --offline --no-problems-report
+```
+
+命令成功（37 项任务，3 项执行、34 项 up-to-date，1 分 45 秒），结果为
+`_work/maid-edible-inventory-smoke/fixed-seed-0-1796357748535/result.txt=PASS`，观察记录含
+`WORLD_PASS worldTickDelta=80 actualEntityTicks=true probes=14` 与 `nativeNavigation=true`；日志
+`_work/edible-bfs-inventory-validation.log`。
+
+最后单独运行
+`.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g spotlessApply build --offline --no-problems-report`
+成功（34 项任务全部 up-to-date，21 秒），日志 `_work/edible-bfs-final-build.log`。生产、可达性、
+搜索中心与库存专项 Checkstyle XML 均为零 error；`git diff --check` 通过。发布 JAR
+`touhou_little_maid-f403866-master+f403866a56-dirty.jar` 含新 BFS、accessor 和对应原生方法 / 字段的
+refmap 映射，不含 smoke 类。
+
+本片专项运行于 JDK 25 专用服务端，不代表 Java 17、客户端和完整 GTNH 整包验收。
+专项的 `source/target 8` 编译不构成独立 Java 8 API 兼容性证明。

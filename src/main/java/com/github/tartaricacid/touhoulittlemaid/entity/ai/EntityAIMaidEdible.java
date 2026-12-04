@@ -17,6 +17,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidActivity;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidBrain;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.edible.MaidEdibleBlockAction;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.edible.MaidEdibleBlockManager;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.navigation.MaidPathFindingBFS;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 
@@ -180,6 +181,8 @@ public final class EntityAIMaidEdible extends EntityAIBase {
 
     private boolean findTarget(MaidActivity activity) {
         List<IMaidEdibleBlock> edibleBlocks = MaidEdibleBlockManager.getEdibleBlocks();
+        // PORT: one arrival map per search, shared by every candidate. Swimming uses its existing graph for now.
+        MaidPathFindingBFS arrivalMap = this.maid.isInWater() ? null : new MaidPathFindingBFS(this.maid);
         MaidEdibleBlockAction previous = this.maid.getBrain()
             .getMemory(MaidBrain.EDIBLE_BLOCK_ACTION)
             .orElse(null);
@@ -188,12 +191,12 @@ public final class EntityAIMaidEdible extends EntityAIBase {
             if (slot >= 0) {
                 this.maid.getBrain()
                     .setMemory(MaidBrain.EDIBLE_BLOCK_ACTION, MaidEdibleBlockAction.TRY_PLACE);
-                return findPlacementTarget(edibleBlocks, slot, activity);
+                return findPlacementTarget(edibleBlocks, slot, activity, arrivalMap);
             }
         }
         this.maid.getBrain()
             .setMemory(MaidBrain.EDIBLE_BLOCK_ACTION, MaidEdibleBlockAction.TRY_STEAL);
-        return findStealTarget(edibleBlocks, activity);
+        return findStealTarget(edibleBlocks, activity, arrivalMap);
     }
 
     private int findPlaceSlot(List<IMaidEdibleBlock> edibleBlocks) {
@@ -218,14 +221,15 @@ public final class EntityAIMaidEdible extends EntityAIBase {
         return slot == MaidInventory.OFF_HAND ? MaidInventory.EQUIPMENT_SLOTS : slot + 1;
     }
 
-    private boolean findPlacementTarget(List<IMaidEdibleBlock> edibleBlocks, int slot, MaidActivity activity) {
+    private boolean findPlacementTarget(List<IMaidEdibleBlock> edibleBlocks, int slot, MaidActivity activity,
+        MaidPathFindingBFS arrivalMap) {
         ItemStack stack = this.maid.getMaidInventory()
             .getStackInSlot(slot);
         int[] center = getSearchCenter(activity);
         return visitSearchPositions(center, getHorizontalSearchRange(), (blockX, blockY, blockZ) -> {
             for (IMaidEdibleBlock edible : edibleBlocks) {
                 if (edible.shouldPlaceTo(this.maid, blockX, blockY, blockZ, stack)
-                    && setTarget(blockX, blockY, blockZ, activity)) {
+                    && setTarget(blockX, blockY, blockZ, activity, arrivalMap)) {
                     return true;
                 }
             }
@@ -233,14 +237,15 @@ public final class EntityAIMaidEdible extends EntityAIBase {
         });
     }
 
-    private boolean findStealTarget(List<IMaidEdibleBlock> edibleBlocks, MaidActivity activity) {
+    private boolean findStealTarget(List<IMaidEdibleBlock> edibleBlocks, MaidActivity activity,
+        MaidPathFindingBFS arrivalMap) {
         int[] center = getSearchCenter(activity);
         return visitSearchPositions(center, getHorizontalSearchRange(), (blockX, blockY, blockZ) -> {
             Block block = this.maid.worldObj.getBlock(blockX, blockY, blockZ);
             int metadata = this.maid.worldObj.getBlockMetadata(blockX, blockY, blockZ);
             for (IMaidEdibleBlock edible : edibleBlocks) {
                 if (edible.shouldMoveTo(this.maid, blockX, blockY, blockZ, block, metadata)
-                    && setTarget(blockX, blockY, blockZ, activity)) {
+                    && setTarget(blockX, blockY, blockZ, activity, arrivalMap)) {
                     return true;
                 }
             }
@@ -294,21 +299,24 @@ public final class EntityAIMaidEdible extends EntityAIBase {
         return !this.maid.hasHome() || this.maid.isWithinHomeDistance(x, y, z);
     }
 
-    private boolean setTarget(int x, int y, int z, MaidActivity activity) {
+    private boolean setTarget(int x, int y, int z, MaidActivity activity, MaidPathFindingBFS arrivalMap) {
         if (!this.maid.isWithinHomeDistance(x, y, z)) {
+            return false;
+        }
+        if (arrivalMap != null && !arrivalMap.canReachEdible(x, y, z)) {
             return false;
         }
         PathEntity candidate = this.maid.getDistanceSq(x + 0.5D, y + 0.5D, z + 0.5D) <= REACH_SQUARED ? null
             : this.maid.getNavigator()
                 .getPathToXYZ(x + 0.5D, y, z + 0.5D);
-        if (candidate != null) {
+        if (arrivalMap == null && candidate != null) {
             PathPoint end = candidate.getFinalPathPoint();
             if (end == null || Math.abs(end.xCoord - x) > 1
                 || Math.abs(end.yCoord - y) > 1
                 || Math.abs(end.zCoord - z) > 1) {
                 return false;
             }
-        } else if (this.maid.getDistanceSq(x + 0.5D, y + 0.5D, z + 0.5D) > REACH_SQUARED) {
+        } else if (arrivalMap == null && this.maid.getDistanceSq(x + 0.5D, y + 0.5D, z + 0.5D) > REACH_SQUARED) {
             return false;
         }
         if (!this.maid.isHomeMode()) {

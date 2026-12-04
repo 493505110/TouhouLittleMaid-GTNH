@@ -476,6 +476,13 @@ public final class MaidEdibleSearchCenterSmoke {
         require(maid.func_110174_bM() == 3.0F, "native home radius updates to the configured work range");
         require(world.setBlock(62, Y, Z, Blocks.melon_block), "place in-range cache seed");
         setExpectedTarget(62);
+        require(!goal.shouldExecute(), "maid outside the small home cylinder cannot reach its edible targets");
+        require(edible.matched, "outside-home rejection follows the edible predicate");
+        record("OUTSIDE_HOME_BFS_BOUNDARY PASS maidBlock=" + MAID_X + " center=" + INITIAL_HOME_X + " range=3");
+        tickSearchCooldownFully();
+        maid.setPosition(INITIAL_HOME_X - 0.5D, Y, Z + 0.5D);
+        require(maid.isWithinHomeDistanceCurrentPosition(), "range probes start inside the native home restriction");
+        setExpectedTarget(62);
         require(goal.shouldExecute(), "small home range includes the second block from its center");
         require(edible.matched, "small home range invokes the edible predicate for its cache seed");
         goal.startExecuting();
@@ -588,7 +595,7 @@ public final class MaidEdibleSearchCenterSmoke {
         require(!edible.matched, "below-range candidate never reaches the edible predicate");
         record("VERTICAL_BELOW_BOUNDARY PASS cachedCenterY=" + (Y - 2) + " targetY=" + (Y - 6));
         require(world.setBlockToAir(MAID_X, Y - 6, Z), "remove below-range vertical edible");
-        record("WORLD_PASS nativeWorld=true productionGoal=true rangeCases=9");
+        record("WORLD_PASS nativeWorld=true productionGoal=true rangeCases=10");
         finish(null);
     }
 
@@ -659,7 +666,7 @@ public final class MaidEdibleSearchCenterSmoke {
             if (failure == null) {
                 String caseName = System.getProperty("tlm.edible.search.center.case", "fixed");
                 if ("range".equals(caseName)) {
-                    record("PASS actualWorld=true productionGoal=true rangeCases=9");
+                    record("PASS actualWorld=true productionGoal=true rangeCases=10");
                 } else if ("order".equals(caseName)) {
                     record("PASS actualWorld=true productionGoal=true orderCases=3");
                 } else if ("owner".equals(caseName)) {

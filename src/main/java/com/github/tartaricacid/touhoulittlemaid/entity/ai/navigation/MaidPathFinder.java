@@ -65,26 +65,35 @@ final class MaidPathFinder {
     }
 
     private void addNeighbors(Node node) {
-        PathPoint from = node.point();
+        for (Step step : getNeighbors(node.point())) {
+            PathPoint point = step.point();
+            offer(node, point.xCoord, point.yCoord, point.zCoord, step.climb());
+        }
+    }
+
+    // Shared with the arrival map so gate and ladder routes remain available in both searches.
+    List<Step> getNeighbors(PathPoint from) {
+        List<Step> neighbors = new ArrayList<>();
         int y = from.yCoord;
         boolean climbable = ladderAt(from.xCoord, y, from.zCoord);
         for (int i = 0; i < STEP_X.length; i++) {
             int x = from.xCoord + STEP_X[i];
             int z = from.zCoord + STEP_Z[i];
             if (canStand(x, y, z)) {
-                offer(node, x, y, z, false);
+                neighbors.add(new Step(new PathPoint(x, y, z), false));
             } else if (isClear(from.xCoord, y + 2, from.zCoord) && canStand(x, y + 1, z)) {
-                offer(node, x, y + 1, z, false);
+                neighbors.add(new Step(new PathPoint(x, y + 1, z), false));
             } else if (isClear(x, y + 1, z) && isClear(x, y, z) && canStand(x, y - 1, z)) {
-                offer(node, x, y - 1, z, false);
+                neighbors.add(new Step(new PathPoint(x, y - 1, z), false));
             }
         }
         if (climbable && isClear(from.xCoord, y + 2, from.zCoord) && canStand(from.xCoord, y + 1, from.zCoord)) {
-            offer(node, from.xCoord, y + 1, from.zCoord, true);
+            neighbors.add(new Step(new PathPoint(from.xCoord, y + 1, from.zCoord), true));
         }
         if (ladderAt(from.xCoord, y - 1, from.zCoord) && canStand(from.xCoord, y - 1, from.zCoord)) {
-            offer(node, from.xCoord, y - 1, from.zCoord, true);
+            neighbors.add(new Step(new PathPoint(from.xCoord, y - 1, from.zCoord), true));
         }
+        return neighbors;
     }
 
     private void offer(Node from, int x, int y, int z, boolean climb) {
@@ -144,6 +153,8 @@ final class MaidPathFinder {
         Collections.reverse(points);
         return new PathEntity(points.toArray(new PathPoint[0]));
     }
+
+    record Step(PathPoint point, boolean climb) {}
 
     private record Node(PathPoint point, Node previous, int cost, int remaining, boolean special) {
 

@@ -9,6 +9,7 @@
     "BlockReedMixin",
     "BonusChestMixin",
     "FishHookLootMixin",
+    "PathFinderAccessor",
     "StructureChestMixin",
     "WeightedChestLootMixin"
   ],
