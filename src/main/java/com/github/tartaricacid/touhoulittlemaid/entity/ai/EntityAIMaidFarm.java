@@ -97,9 +97,7 @@ public class EntityAIMaidFarm extends EntityAIBase {
             this.targetX,
             this.targetY,
             this.targetZ,
-            reachSq))
-            && (canHarvest(this.targetX, this.targetY, this.targetZ)
-                || findSeedSlot(this.targetX, this.targetY, this.targetZ) >= 0);
+            reachSq));
     }
 
     @Override
@@ -121,12 +119,15 @@ public class EntityAIMaidFarm extends EntityAIBase {
         if (harvested) {
             this.task.harvest(this.maid, this.targetX, this.targetY, this.targetZ);
             this.maid.swingItem();
-        }
-        boolean planted = plant();
-        if (harvested || planted) {
             MaidAchievements.MAID_FARM.award(this.maid.getOwner());
         }
-        resetTask();
+        boolean plantAttempted = plant();
+        if (plantAttempted) {
+            MaidAchievements.MAID_FARM.award(this.maid.getOwner());
+        }
+        if (harvested || plantAttempted) {
+            resetTask();
+        }
     }
 
     @Override
@@ -307,25 +308,28 @@ public class EntityAIMaidFarm extends EntityAIBase {
     }
 
     private boolean plant() {
-        int slot = findSeedSlot(this.targetX, this.targetY, this.targetZ);
-        if (slot < 0) {
-            return false;
-        }
         MaidInventory inventory = this.maid.getMaidInventory();
-        ItemStack seed = inventory.getStackInSlot(slot);
-        int seedsUsed = this.task.plantAtWorkSite(this.maid, this.targetX, this.targetY, this.targetZ, seed);
-        if (seedsUsed <= 0) {
-            return false;
+        for (int slot = MaidInventory.MAIN_HAND; slot < inventory.getAvailableMaxIndex(); slot++) {
+            if (slot >= MaidInventory.HEAD && slot < MaidInventory.EQUIPMENT_SLOTS) {
+                continue;
+            }
+            ItemStack seed = inventory.getStackInSlot(slot);
+            if (seed == null || seed.stackSize <= 0
+                || !this.task.isSeed(this.maid, seed)
+                || !this.task.canPlantAtWorkSite(this.maid, this.targetX, this.targetY, this.targetZ, seed)) {
+                continue;
+            }
+            int seedsUsed = this.task.plantAtWorkSite(this.maid, this.targetX, this.targetY, this.targetZ, seed);
+            // PORT: upstream MaidFarmPlantTask clears its target after any canPlant=true attempt,
+            // even when a custom plant callback reports no inventory cost or changes no block.
+            this.maid.swingHand(slot == MaidInventory.OFF_HAND ? MaidInventory.OFF_HAND : MaidInventory.MAIN_HAND);
+            if (seedsUsed > 0) {
+                inventory.decrStackSize(slot, seedsUsed);
+            }
+            return true;
         }
-        this.maid.swingHand(slot == MaidInventory.OFF_HAND ? MaidInventory.OFF_HAND : MaidInventory.MAIN_HAND);
-        inventory.decrStackSize(slot, seedsUsed);
-        return true;
-    }
-
-    private int findSeedSlot(int x, int y, int z) {
-        return this.maid.getMaidInventory()
-            .findItem(
-                stack -> this.task.isSeed(this.maid, stack) && this.task.canPlantAtWorkSite(this.maid, x, y, z, stack));
+        // No current seed, or all current seeds vetoed by canPlant: retain the target for retry.
+        return false;
     }
 
     /** Whether the existing block permits a crop to be planted in its place. */

@@ -6446,3 +6446,26 @@ SHA256为 `4C64A248FA5B316FD2F4318CF7A8A1126166A05EF491557CFC37DE53C19487C6`。
 构建与实际专用服均使用JDK25，专项source / target8仅绕行本地ct.sym，不证明Java17运行。
 验收范围为受控原生光场、近距离生产goal生命周期与真实库存；未验证自动调度 / 自然行走，
 也不扩称任意第三方光引擎、全局作物生长或完整GTNH整包验收。
+
+## 270. P3：对齐农场目标重试与播种生命周期
+
+对照上游 `MaidFarmPlantTask` 后修正 `EntityAIMaidFarm`：`continueExecuting` 不因临时缺种
+而取消仍有效的目标；到达后缺种或所有当前种子都被 `canPlantAtWorkSite` 否决时保留目标，
+供补充种子或回调状态改变后重试。第一个通过回调的种子表示动作已尝试，即使
+`plantAtWorkSite` 返回 0 也挥手并清目标，但不扣除库存。收割后同一 update 继续尝试补种；
+收割和播种分别触发农场成就。
+
+先核对 1.7.10 `EntityAIBase`、`EntityAITasks` 与本端导航 / `MaidInventory` 实际接口；本片只调整
+生产 AI 的生命周期，不引入新 Minecraft API。新增 `MaidFarmLifecycleSmoke`，在真实
+`WorldServer`、注册普通农场 goal 与实际库存上检查：缺种后补种重试、回调 veto 后重试、
+零成本有效播种、收割后同轮补种、无种子收割清目标。5 组均通过。
+
+```powershell
+.gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-farm-lifecycle-smoke.gradle -PfarmLifecycleSmokeNativeJdk=true spotlessApply build runServer --offline --no-problems-report
+```
+
+`_work/farm-lifecycle-fixed.log`：`BUILD SUCCESSFUL in 1m 36s`，37 项任务；结果目录
+`_work/maid-farm-lifecycle-smoke/fixed-1796395280853/` 的 `observations.txt` 与 `result.txt`
+记录 5/5 通过。服务端运行于 JDK 25；专项 source / target 8 是本地 `ct.sym` 绕行，不代表
+Java 17 运行验证。夹具明确使用 `explicitPositionControl=true`、`naturalTravel=false`，因此只证明
+生产 goal 的真实服务端生命周期与库存行为，不覆盖自然行走或远程寻路。
