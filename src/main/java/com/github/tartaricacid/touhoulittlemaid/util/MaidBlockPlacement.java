@@ -51,6 +51,7 @@ public final class MaidBlockPlacement {
         Block block = itemBlock.field_150939_a;
         if (y < 0 || y >= world.getHeight()
             || !world.blockExists(x, y, z)
+            || !hasSurvivalLight(world, x, y, z, block)
             || !world.canPlaceEntityOnSide(block, x, y, z, false, 1, null, stack)) {
             return false;
         }
@@ -88,6 +89,7 @@ public final class MaidBlockPlacement {
         ItemBlock itemBlock = source.getItem() instanceof ItemBlock item ? item : null;
         Block block = itemBlock == null ? plantable.getPlant(world, x, y, z) : itemBlock.field_150939_a;
         if (block == null || block == Blocks.air
+            || !hasSurvivalLight(world, x, y, z, block)
             || !world.canPlaceEntityOnSide(block, x, y, z, false, 1, null, source)) {
             return 0;
         }
@@ -115,6 +117,16 @@ public final class MaidBlockPlacement {
         // Like ItemBlock.placeBlockAt, success does not require the final block to stay unchanged.
         playPlacementSound(world, x, y, z, block);
         return 1;
+    }
+
+    private static boolean hasSurvivalLight(World world, int x, int y, int z, Block block) {
+        if (block != Blocks.wheat && block != Blocks.carrots && block != Blocks.potatoes) {
+            return true;
+        }
+        // PORT: upstream CropBlock#canSurvive uses raw brightness with no day/night subtraction.
+        // Old BlockCrops only checks soil; old canBlockSeeTheSky also ignores no-sky dimensions.
+        return world.getFullBlockLightValue(x, y, z) >= 8
+            || !world.provider.hasNoSky && world.canBlockSeeTheSky(x, y, z);
     }
 
     private static FakePlayer createActor(WorldServer world, int x, int y, int z, ItemStack stack) {

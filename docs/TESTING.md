@@ -6390,3 +6390,59 @@ SHA256 为 `2CF512318142AE0E1667B58E84C78A5770E33473E399F203C18AA305AB70C90F`。
 构建及真实专用服均使用 JDK25；专项 source / target8 是本地 ct.sym 绕行，不建立 Java17
 运行证据。验收为近距离地块、直接生产 goal 生命周期、真实世界 / 库存 / 回调，
 不扩称自然行走、自动调度、完整 GTNH 整包或所有第三方作物验收。
+
+## 269. P3：对齐原版作物放置时的光照存活检查
+
+2026-12-04。接续第268节的默认原生放置适配：官方1.20.1 `CropBlock#canSurvive`
+要求实际放置格 `getRawBrightness(pos,0)>=8 || canSeeSky(pos)`，再检查底座。
+小麦直接使用该类，胡萝卜、马铃薯继承它且未覆写此规则；`StemBlock` / `NetherWartBlock`
+继承 BushBlock，无此放置光照门。Forge userdev 对应补丁没有改变该区分，实际反汇编及补丁
+位于 `_work/placement-1.20.1/` 和 `_work/farm-survival-next/`。旧1.7.10 `BlockCrops`
+继承的 `BlockBush#canBlockStay` 只查底座，原有生长 tick 的9亮度条件也不能代替放置时的8。
+
+核对真实1.7.10 `World#getFullBlockLightValue` 调用 `Chunk#getBlockLightValue(...,0)`，
+对应上游不减昼夜的 raw brightness；`getBlockLightValue_do(...,false)` 仍会扣
+`skylightSubtracted`，不能替用。旧 `canBlockSeeTheSky` 只查高度图，不判断无天空维度，
+因此见天空分支同时要求 `!world.provider.hasNoSky`。最终坐标须先完成 UP 重定向，
+在写方块、metadata / placed-by / post 回调、声音与扣种前读取现场光照。
+
+`MaidBlockPlacement` 的农场和通用 ItemBlock 放置入口共用此检查，精确按
+`Blocks.wheat` / `Blocks.carrots` / `Blocks.potatoes` 身份适配。候选选择、底座 handler
+裁决和自定义 seed plant 覆写维持原契约，不按 `instanceof BlockCrops` 给第三方植物统一
+施加阈值。本片对齐女仆默认放置动作，不改变全局作物存活、随机生长或已有作物的世界 tick。
+本片直接根据源码差距实施，不另运行失败基线。
+
+新增 `MaidFarmSurvivalSmoke` 16组：15组调用注册普通农场的真实生产goal，另1组明确标为
+`DIRECT_HELPER`，只验通用 ItemBlock `place` 入口的7拒绝 / 8允许及其自扣一次契约。
+生产组覆盖三种作物的7 / 8边界、夜间屋檐天空散射光、真实下界高处先黑暗后照亮、
+全黑南瓜茎 / 西瓜茎 / 下界疣 / 扩展 BlockCrops、旧自定义与继承默认seed handler、
+选择后到动作前亮度8→7与7→8。原生更新需完整±17区块加载；夹具实际加载邻区，
+用真实石室 / 屋檐和荧石，通过 `World#func_147451_t` 更新，不写入光照数组。
+每案记录原始 / 昼夜修正亮度、保存的方块光 / 天空光、旧高度图见天空与维度hasNoSky。
+
+```powershell
+$env:GRADLE_USER_HOME = Join-Path (Get-Location) '_work/gradle-home'
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-farm-survival-smoke.gradle -PfarmSurvivalSmokeNativeJdk=true -PfarmSurvivalCase=fixed spotlessApply build runServer --offline --no-problems-report
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-farm-seed-smoke.gradle -PfarmSeedSmokeNativeJdk=true -PfarmSeedCase=fixed runServer --offline --no-problems-report
+```
+
+实际 `_work/maid-farm-survival-smoke/fixed-seed-0-1796390529997/result.txt=PASS`，
+`SUMMARY cases=16 failures=0`。密室实际raw7拒绝、raw8成功；夜间屋檐下raw13、修正2、
+savedSky13、savedBlock0、旧见天空false仍成功。真实Nether的(16,200,16)旧见天空true，
+但hasNoSky=true、raw0时拒绝，加入真实光源至raw8后成功。黑暗其它植物及自定义处理器成功，
+继承默认的小麦处理器被拒绝，工作时光变化与独立通用入口对照全部通过。
+相关种子回归 `_work/maid-farm-seed-smoke/fixed-seed-0-1796390674993/result.txt=PASS`，
+12组全部通过；`_work/farm-survival-seed.log` 为 `BUILD SUCCESSFUL in 1m 29s`，
+16项任务，1项执行、15项 up-to-date，配置缓存保存。本片合计28组通过。
+
+先行生产完整构建 `_work/farm-survival-build.log` 为 `BUILD SUCCESSFUL in 3m 23s`，
+34项任务，17项执行、17项 up-to-date；完整构建及专项 `_work/farm-survival-fixed.log`
+为 `BUILD SUCCESSFUL in 1m 55s`，37项任务，5项执行、32项 up-to-date，配置缓存保存。
+生产与新专项Checkstyle均零error。发布JAR
+`touhou_little_maid-61539da-master+61539dab34-dirty.jar` 包含生产helper且不含smoke类，
+SHA256为 `4C64A248FA5B316FD2F4318CF7A8A1126166A05EF491557CFC37DE53C19487C6`。
+`downgradeApiJar` 的既有非API类型缺失诊断仍存在，任务和完整构建成功。
+
+构建与实际专用服均使用JDK25，专项source / target8仅绕行本地ct.sym，不证明Java17运行。
+验收范围为受控原生光场、近距离生产goal生命周期与真实库存；未验证自动调度 / 自然行走，
+也不扩称任意第三方光引擎、全局作物生长或完整GTNH整包验收。

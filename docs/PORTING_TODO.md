@@ -821,9 +821,10 @@
             canBlockStay、metadata 与 placed-by / post 放置；ItemBlock 子类仍动态调用 placeBlockAt。
             内置下界疣继承默认放置。回调保留真实源栈副作用，AI 原槽只扣一次标准成本，
             自定义 seed 回调与成本不接管。旧版种子显式适配及专项边界见 TESTING 第 268 节。
-      - [ ] P3 作物光照存活差异：已核对官方 1.20.1 `CropBlock` 要求亮度至少 8 或可见天空，
-            旧 `BlockCrops` 继承的 `BlockBush#canBlockStay` 只查底座。后续需明确精确原版作物与
-            扩展植物的适配契约；当前 native 放置检查不代表该跨版本规则已对齐。
+      - [x] P3 原版作物放置光照：对齐官方 1.20.1 `CropBlock`，小麦、胡萝卜、马铃薯在
+            最终放置格读取未扣昼夜的原始亮度，至少8或有天空且见天空才放置；旧版高度图的
+            无天空维度误见天已排除。瓜茎 / 下界疣无此门，第三方 BlockCrops 不强加统一阈值。
+            默认农场及通用方块入口共用规则，不修改全局生长 / 存活，真实光场专项见 TESTING 第269节。
       - [x] P3 对齐上游 `MaidFarmlandTrample`：Forge 1.7.10 没有可取消的耕地踩踏事件，
             女仆覆写 `EntityLivingBase#updateFallState`，在保留水中移动、跌落伤害和落地粒子的同时跳过
             `Blocks.farmland#onFallenUpon`。普通实体继续使用原版踩踏规则。
