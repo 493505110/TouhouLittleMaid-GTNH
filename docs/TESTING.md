@@ -5911,3 +5911,56 @@ MCP 源码确认该方法同样仅客户端可用，私有构造标志 `isBadEff
 使用 JDK 25，显式 source / target8 绕行仅解决本地受限 `ct.sym`，
 不作为 Java 8 API 或 Java 17 实际运行证据。本专项验证直接生产 goal 和真实第三方物品消费，
 不扩称自动调度、真人联机或完整 GTNH 整包验收。
+## 260. P5：抱起女仆时隐藏第一人称手部
+
+2026-12-04。补齐上游 `client/event/CarryMaidHideArmEvent`：本地玩家的首乘客为女仆时，
+取消 Forge `RenderHandEvent`。本端此前只有 FML tick 上方提示和第三人称双臂抱姿，
+没有第一人称隐藏钩子；1.7.10 以 `riddenByEntity` 映射唯一乘客，在 `ClientProxy` 的
+Forge 总线注册监听器，空玩家和普通乘客保留原版渲染。
+
+真实 API 核对：`RenderHandEvent` 带 `@Cancelable`；
+`ForgeHooksClient#renderFirstPersonHand` 将其发到 Forge 总线并返回取消结果，
+`EntityRenderer` 在该结果为 false 时才清深度并调用 `renderHand`。
+`PlayerControllerMP#interactWithEntitySendPacket` 发送 C09 / C02，
+`sendUseItem` 发送 C09 / C08，即使客户端物品回调返回原栈也会先发包。
+
+新增独立 `MaidCarryHandSmoke` 和 init script。6 条显式契约探针经真实
+`ForgeHooksClient` 分别覆盖无乘客 / 普通猪 / 女仆与 renderPass 0 / 1；
+探针只暂时替换本地 passenger 字段，不计入自然帧。
+后续通过真实鞍实体交互和右键空气包抱起 / 放下女仆，要求两向骑乘引用同步，
+LOWEST / receiveCanceled 监听器统计三种状态的自然手部事件。
+切回真实钻石剑后等待 15 tick，在 RenderTick END 保存三张 854×480 帧缓冲图。
+baseline / fixed 只改变运行标签，使用相同断言，失败汇总后仍保留三张图。
+
+```powershell
+$env:GRADLE_USER_HOME = Join-Path (Get-Location) '_work/gradle-home'
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -PwithAngelica=false -I scripts/maid-carry-hand-smoke.gradle -PcarryHandSmokeNativeJdk=true -PcarryHandCase=baseline runClient --offline --no-problems-report
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -PwithAngelica=false -I scripts/maid-carry-hand-smoke.gradle -PcarryHandSmokeNativeJdk=true -PcarryHandCase=fixed spotlessApply build runClient --offline --no-problems-report
+```
+
+首次默认 Angelica 启动的 `_work/carry-hand-baseline.log` 尚未进入专项即遇到本机
+Mesa 24.1.0 llvmpipe 的 FFP shader 链接错误：`u_MVPMatrix` invariant qualifier 不一致。
+崩溃报告保留于 `_work/maid-carry-hand-smoke/baseline-1796382275441/crash-reports/`，
+该轮不作为功能基线。随后使用上述已验证的无 Angelica 路径。
+
+有效基线 `_work/maid-carry-hand-smoke/baseline-1796382774469/result.txt=FAIL`；
+`_work/carry-hand-baseline-vanilla.log` 为 `BUILD FAILED in 8m 32s`，
+`SUMMARY busChecks=6 naturalFrames=24,34,21 canceled=0,0,0 failures=3`。
+两条女仆乘客探针均错误返回未取消，抱起期间的 34 个自然事件也均未取消；
+无乘客 / 普通乘客探针及原生抱起、放下同步通过。
+三张截图已完整保存，根代理查看抱起截图确认右侧钻石剑仍显示在女仆模型之前。
+
+修复后 `_work/maid-carry-hand-smoke/fixed-1796383284990/result.txt=PASS`，
+`SUMMARY busChecks=6 naturalFrames=25,38,47 canceled=0,38,0 failures=0`。
+女仆乘客两个渲染通道均正确取消，抱起期间 38 个自然事件全部取消；
+未抱起和放下后的自然帧保持可见，普通猪乘客两个通道均不取消。
+根代理逐张查看修复后的 `01-before-carry.png` / `02-carrying.png` / `03-after-release.png`，
+确认钻石剑先显示、抱起时隐藏、放下后重现，女仆模型和原版 HUD 仍正常显示。
+`_work/carry-hand-fixed.log` 为 `BUILD SUCCESSFUL in 7m 17s`，
+39 项任务，16 项执行、23 项 up-to-date，配置缓存保存；生产及专项 Checkstyle 零 error。
+发布 JAR 已核对包含生产监听器且不含 smoke 类；`downgradeApiJar` 的既有非 API 类型缺失诊断
+仍存在，任务与完整构建成功。
+
+构建和运行使用 JDK 25，专项 source / target17 仅绕过本地受限 `ct.sym`，不是 Java17 实际运行证据。
+本轮为 `withAngelica=false` 的 Mesa 软件渲染精简集成客户端验收，音频采用静音回退；
+不扩称完整 GTNH、Angelica 或硬件渲染兼容验收，也不改变既有第三人称抱姿。

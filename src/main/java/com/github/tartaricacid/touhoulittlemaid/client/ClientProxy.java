@@ -32,6 +32,7 @@ import com.github.tartaricacid.touhoulittlemaid.client.animation.gecko.condition
 import com.github.tartaricacid.touhoulittlemaid.client.event.BoardStateTooltip;
 import com.github.tartaricacid.touhoulittlemaid.client.event.BroomDismountKey;
 import com.github.tartaricacid.touhoulittlemaid.client.event.BroomInventoryKey;
+import com.github.tartaricacid.touhoulittlemaid.client.event.CarryMaidHideArmEvent;
 import com.github.tartaricacid.touhoulittlemaid.client.event.MaidAreaRenderEvent;
 import com.github.tartaricacid.touhoulittlemaid.client.event.MaidCarryHint;
 import com.github.tartaricacid.touhoulittlemaid.client.event.ScrollRenderEvent;
@@ -325,6 +326,7 @@ public class ClientProxy extends CommonProxy {
         MinecraftForge.EVENT_BUS.register(this.maidTips);
         MinecraftForge.EVENT_BUS.register(new BroomTipsOverlay());
         MinecraftForge.EVENT_BUS.register(new MaidAreaRenderEvent());
+        MinecraftForge.EVENT_BUS.register(new CarryMaidHideArmEvent());
         MinecraftForge.EVENT_BUS.register(new ScrollRenderEvent());
         MinecraftForge.EVENT_BUS.register(new BoardStateTooltip());
         MinecraftForge.EVENT_BUS.register(new ClientItemContainerTooltip());
