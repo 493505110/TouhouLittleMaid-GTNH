@@ -1,11 +1,11 @@
-// MIT. Focused production-goal regression for edible-block search-center selection.
+// MIT. Focused production-goal regression for edible-block search selection.
 // gradlew.bat -I scripts/maid-edible-search-center-smoke.gradle -PmaidEdibleSearchCenterCase=fixed -PmaidEdibleSearchCenterSeed=0 runServer
 gradle.beforeProject { p ->
     p.afterEvaluate {
         if (p == p.rootProject) {
             def runCase = (p.findProperty('maidEdibleSearchCenterCase') ?: 'fixed').toString()
-            if (runCase != 'fixed') {
-                throw new GradleException('maidEdibleSearchCenterCase must be fixed')
+            if (runCase != 'fixed' && runCase != 'range') {
+                throw new GradleException('maidEdibleSearchCenterCase must be fixed or range')
             }
             def seed = Long.parseLong((p.findProperty('maidEdibleSearchCenterSeed') ?: '0').toString())
             def runRoot = p.file('_work/maid-edible-search-center-smoke')

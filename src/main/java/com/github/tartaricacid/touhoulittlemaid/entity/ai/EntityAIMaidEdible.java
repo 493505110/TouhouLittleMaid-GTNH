@@ -11,6 +11,7 @@ import net.minecraft.pathfinding.PathPoint;
 import net.minecraft.util.MathHelper;
 
 import com.github.tartaricacid.touhoulittlemaid.api.block.IMaidEdibleBlock;
+import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidActivity;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidBrain;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.edible.MaidEdibleBlockAction;
@@ -218,13 +219,15 @@ public final class EntityAIMaidEdible extends EntityAIBase {
         ItemStack stack = this.maid.getMaidInventory()
             .getStackInSlot(slot);
         int[] center = getSearchCenter(activity);
-        for (int x = -HORIZONTAL_SEARCH_RANGE; x <= HORIZONTAL_SEARCH_RANGE; x++) {
-            for (int z = -HORIZONTAL_SEARCH_RANGE; z <= HORIZONTAL_SEARCH_RANGE; z++) {
+        int horizontalRadius = getHorizontalSearchRange() - 1;
+        for (int x = -horizontalRadius; x <= horizontalRadius; x++) {
+            for (int z = -horizontalRadius; z <= horizontalRadius; z++) {
                 for (int y = -VERTICAL_SEARCH_RANGE; y <= VERTICAL_SEARCH_RANGE; y++) {
                     int blockX = center[0] + x;
                     int blockY = center[1] + y;
                     int blockZ = center[2] + z;
-                    if (!this.maid.worldObj.blockExists(blockX, blockY, blockZ)) {
+                    if (!this.maid.worldObj.blockExists(blockX, blockY, blockZ)
+                        || !isWithinSearchRestriction(blockX, blockY, blockZ)) {
                         continue;
                     }
                     for (IMaidEdibleBlock edible : edibleBlocks) {
@@ -241,13 +244,15 @@ public final class EntityAIMaidEdible extends EntityAIBase {
 
     private boolean findStealTarget(List<IMaidEdibleBlock> edibleBlocks, MaidActivity activity) {
         int[] center = getSearchCenter(activity);
-        for (int x = -HORIZONTAL_SEARCH_RANGE; x <= HORIZONTAL_SEARCH_RANGE; x++) {
-            for (int z = -HORIZONTAL_SEARCH_RANGE; z <= HORIZONTAL_SEARCH_RANGE; z++) {
+        int horizontalRadius = getHorizontalSearchRange() - 1;
+        for (int x = -horizontalRadius; x <= horizontalRadius; x++) {
+            for (int z = -horizontalRadius; z <= horizontalRadius; z++) {
                 for (int y = -VERTICAL_SEARCH_RANGE; y <= VERTICAL_SEARCH_RANGE; y++) {
                     int blockX = center[0] + x;
                     int blockY = center[1] + y;
                     int blockZ = center[2] + z;
-                    if (!this.maid.worldObj.blockExists(blockX, blockY, blockZ)) {
+                    if (!this.maid.worldObj.blockExists(blockX, blockY, blockZ)
+                        || !isWithinSearchRestriction(blockX, blockY, blockZ)) {
                         continue;
                     }
                     Block block = this.maid.worldObj.getBlock(blockX, blockY, blockZ);
@@ -275,6 +280,15 @@ public final class EntityAIMaidEdible extends EntityAIBase {
         }
         return new int[] { MathHelper.floor_double(this.maid.posX), MathHelper.floor_double(this.maid.posY),
             MathHelper.floor_double(this.maid.posZ) };
+    }
+
+    private int getHorizontalSearchRange() {
+        int restrictionRadius = this.maid.hasHome() ? (int) this.maid.func_110174_bM() : GeneralConfig.maidNonHomeRange;
+        return Math.max(0, Math.min(restrictionRadius, HORIZONTAL_SEARCH_RANGE));
+    }
+
+    private boolean isWithinSearchRestriction(int x, int y, int z) {
+        return !this.maid.hasHome() || this.maid.isWithinHomeDistance(x, y, z);
     }
 
     private boolean setTarget(int x, int y, int z, MaidActivity activity) {

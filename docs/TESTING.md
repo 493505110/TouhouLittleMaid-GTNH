@@ -4805,3 +4805,38 @@ smoke 源码 `source/target 8` 编译不构成独立 Java 8 API、Java 17 运行
 成功（34 项任务全部 up-to-date，16 秒）。Checkstyle 报告
 `build/reports/checkstyle/maidEdibleSearchCenterRegression.xml` 没有 error；构建 JAR
 `touhou_little_maid-45c9d49-master+45c9d49fbe-dirty.jar` 含 `EntityAIMaidEdible`，没有 smoke 类。
+
+## 241. P3：方块食物的水平搜索范围与限制过滤
+
+2026-12-04，JDK 25.0.5.1。上游 `MaidMoveToBlockTask#getHorizontalSearchRange` 读取
+`(int) maid.getRestrictRadius()`，`MaidStealEdibleMoveBlockTask` 再将其封顶为 5；搜索循环条件为
+`i < searchRange`，因此范围 5 的最大水平偏移是 4 格。上游也在调用 edible `shouldMoveTo` 前检查
+home restriction。本端使用 1.7.10 `EntityCreature#func_110174_bM()` 读取 home 半径，无 home 时取现有
+`GeneralConfig.maidNonHomeRange`；两种 edible 扫描都按圈数裁剪并在 predicate 前执行
+`isWithinHomeDistance` 过滤。`setTarget` 中的范围校验仍保留，用于验证路径目标。
+
+扩展 `MaidEdibleSearchCenterSmoke` 的 `range` 场景，固定种子 0 在真实服务端调用生产 goal。五项断言通过：
+半径 3 的工作 home 成功选中偏移 2 的缓存点；home 外但仍处于缓存扫描窗内的偏移 2 候选不会触发 predicate；
+另一个仍处于 home 区内但距缓存 4 格的候选不会触发 predicate；non-home 半径 8 被 cap 后跳过偏移 5，
+并接受偏移 4，目标由原生导航选中。
+
+范围专项命令：
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-edible-search-center-smoke.gradle -PmaidEdibleSearchCenterSmokeNativeJdk=true -PmaidEdibleSearchCenterCase=range -PmaidEdibleSearchCenterSeed=0 spotlessApply build runServer --offline --no-problems-report
+```
+
+命令成功（37 项任务，19 项执行，18 项 up-to-date，3 分 59 秒）；结果为
+`_work/maid-edible-search-center-smoke/range-seed-0-1796350904602/result.txt=PASS`，日志记录
+`WORLD_PASS nativeWorld=true productionGoal=true rangeCases=5`。随后用同一命令将 case 改为 `fixed`，
+原有六个搜索中心探针也通过：37 项任务，6 项执行，31 项 up-to-date，3 分；结果为
+`_work/maid-edible-search-center-smoke/fixed-seed-0-1796351108697/result.txt=PASS`。
+
+专项中的 `source/target 8` 编译不证明独立 Java 8 API 或 Java 17 运行。上游竖直搜索范围和方形环遍历顺序
+与本端仍有差异，作为后续独立切片保留；上述专项仅验证水平范围与 restriction predicate 顺序。
+
+随后独立运行不带专项脚本的
+`.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g spotlessApply build --offline --no-problems-report`
+成功（34 项任务全部 up-to-date，19 秒）。`build/reports/checkstyle/maidEdibleSearchCenterRegression.xml`
+没有 error；JAR `touhou_little_maid-a03f7f1-master+a03f7f1a4a-dirty.jar` 含生产
+`EntityAIMaidEdible`，不含 `MaidEdibleSearchCenterSmoke`。

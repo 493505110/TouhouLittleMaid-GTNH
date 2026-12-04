@@ -185,6 +185,10 @@ public final class MaidEdibleSearchCenterSmoke {
     }
 
     private void exerciseSearchCenters() {
+        if ("range".equals(System.getProperty("tlm.edible.search.center.case", "fixed"))) {
+            exerciseSearchRange();
+            return;
+        }
         require(
             maid.getBrain()
                 .getActivity() == MaidActivity.WORK,
@@ -304,6 +308,76 @@ public final class MaidEdibleSearchCenterSmoke {
         finish(null);
     }
 
+    private void exerciseSearchRange() {
+        require(
+            maid.getBrain()
+                .getActivity() == MaidActivity.WORK,
+            "range probes run in production WORK activity");
+
+        GeneralConfig.maidWorkRange = 3;
+        maid.updateHomeRestriction();
+        require(maid.func_110174_bM() == 3.0F, "native home radius updates to the configured work range");
+        require(world.setBlock(62, Y, Z, Blocks.melon_block), "place in-range cache seed");
+        setExpectedTarget(62);
+        require(goal.shouldExecute(), "small home range includes the second block from its center");
+        require(edible.matched, "small home range invokes the edible predicate for its cache seed");
+        goal.startExecuting();
+        requireNativeRoute(62, "small-radius cache seed");
+        record("SMALL_HOME_CACHE_SEED PASS center=" + INITIAL_HOME_X + " target=62 range=3");
+        goal.resetTask();
+        require(world.setBlockToAir(62, Y, Z), "remove the small-radius cache seed");
+
+        require(
+            maid.isWithinHomeDistance(64, Y, Z) == false,
+            "next candidate lies outside the radius-three home restriction");
+        require(Math.abs(64 - 62) <= 2, "outside candidate remains within the cached scan window");
+        tickSearchCooldown();
+        setExpectedTarget(64);
+        require(!goal.shouldExecute(), "restriction rejects an outside cached candidate");
+        require(!edible.matched, "restriction filters the candidate before the edible predicate");
+        record("HOME_RESTRICTION_PREFILTER PASS candidate=64 cache=62");
+        tickSearchCooldownFully();
+
+        require(world.setBlock(62, Y, Z, Blocks.melon_block), "restore a valid work-cache seed");
+        setExpectedTarget(62);
+        require(goal.shouldExecute(), "work search succeeds again from its restriction center");
+        require(edible.matched, "restored cache seed reaches the edible predicate");
+        goal.startExecuting();
+        goal.resetTask();
+        require(world.setBlockToAir(62, Y, Z), "remove the restored work-cache seed");
+        require(maid.isWithinHomeDistance(58, Y, Z), "opposite-side candidate remains within home restriction");
+        require(Math.abs(58 - 62) > 2, "opposite-side candidate is beyond the radius-three cached window");
+        tickSearchCooldown();
+        setExpectedTarget(58);
+        require(!goal.shouldExecute(), "small home radius limits the cached-position scan");
+        require(!edible.matched, "small-radius boundary candidate is never inspected");
+        record("SMALL_HOME_CACHED_WINDOW PASS cache=62 candidate=58 range=3");
+        tickSearchCooldownFully();
+
+        maid.setHomeMode(false);
+        maid.setPosition(MAID_X + 0.75D, Y, Z + 0.5D);
+        GeneralConfig.maidNonHomeRange = 8;
+        require(!maid.hasHome(), "non-home probe removes the home restriction");
+        require(world.setBlock(58, Y, Z, Blocks.melon_block), "place non-home cap-edge edible");
+        require(Math.abs(58 - MAID_X) == 5, "cap-edge edible is five blocks from the maid block position");
+        setExpectedTarget(58);
+        require(!goal.shouldExecute(), "non-home range eight is capped to five search rings");
+        require(!edible.matched, "offset-five non-home candidate is never inspected");
+        record("NON_HOME_CAP_EDGE PASS center=" + MAID_X + " target=58 configuredRange=8");
+        tickSearchCooldownFully();
+
+        require(world.setBlockToAir(58, Y, Z), "remove non-home cap-edge edible");
+        require(world.setBlock(57, Y, Z, Blocks.melon_block), "place non-home in-range edible");
+        setExpectedTarget(57);
+        require(goal.shouldExecute(), "non-home cap includes the fourth-block offset");
+        require(edible.matched, "offset-four non-home candidate reaches the edible predicate");
+        goal.startExecuting();
+        requireNativeRoute(57, "non-home in-range target");
+        record("NON_HOME_INSIDE_CAP PASS center=" + MAID_X + " target=57 configuredRange=8");
+        record("WORLD_PASS nativeWorld=true productionGoal=true rangeCases=5");
+        finish(null);
+    }
+
     private void setExpectedTarget(int x) {
         edible.expectedX = x;
         edible.matched = false;
@@ -343,6 +417,10 @@ public final class MaidEdibleSearchCenterSmoke {
         for (int tick = 0; tick <= CHECK_INTERVAL; tick++) goal.tickSearchCooldown();
     }
 
+    private void tickSearchCooldownFully() {
+        for (int tick = 0; tick <= CHECK_INTERVAL * 2; tick++) goal.tickSearchCooldown();
+    }
+
     private void record(String line) {
         observations.add(line);
         System.out.println("MAID_EDIBLE_SEARCH_CENTER " + line);
@@ -358,7 +436,14 @@ public final class MaidEdibleSearchCenterSmoke {
         try {
             if (maid != null) maid.setDead();
             for (ForgeChunkManager.Ticket ticket : chunkTickets) ForgeChunkManager.releaseTicket(ticket);
-            if (failure == null) record("PASS actualWorld=true productionGoal=true centerCases=6");
+            if (failure == null) {
+                String caseName = System.getProperty("tlm.edible.search.center.case", "fixed");
+                if ("range".equals(caseName)) {
+                    record("PASS actualWorld=true productionGoal=true rangeCases=5");
+                } else {
+                    record("PASS actualWorld=true productionGoal=true centerCases=6");
+                }
+            }
             Files.write(Paths.get("observations.txt"), observations, StandardCharsets.UTF_8);
             Files.write(Paths.get("result.txt"), (failure == null ? "PASS" : "FAIL").getBytes(StandardCharsets.UTF_8));
         } catch (Throwable cleanupFailure) {
