@@ -77,7 +77,7 @@ public final class MaidNavigate extends PathNavigate {
             && goal.equals(active.getFinalPathPoint())) {
             return active;
         }
-        return new MaidSwimPathFinder(maid).findPath(goal);
+        return new MaidSwimPathFinder(maid).findPath(goal, getPathSearchRange());
     }
 
     @Override

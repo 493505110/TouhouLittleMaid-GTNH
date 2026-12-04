@@ -8,6 +8,7 @@ import java.util.Deque;
 import java.util.Random;
 
 import net.minecraft.block.material.Material;
+import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.ai.EntityAIBase;
 import net.minecraft.entity.ai.EntityAISwimming;
 import net.minecraft.entity.ai.EntityAITasks;
@@ -942,7 +943,11 @@ public final class MaidSwimSmoke {
             path.getFinalPathPoint().xCoord == 38 && path.getFinalPathPoint().yCoord == y
                 && path.getFinalPathPoint().zCoord == 24,
             "long target path reaches the corridor end");
-        System.out.println("MAID_SWIM_TARGET_PATH_PASS steps=" + path.getCurrentPathLength() + " range=16");
+        System.out.println(
+            "MAID_SWIM_TARGET_PATH_PASS steps=" + path.getCurrentPathLength()
+                + " range="
+                + probe.getNavigator()
+                    .getPathSearchRange());
 
         for (int x = 23; x <= 39; x++) {
             for (int z = 19; z <= 25; z++) {
@@ -1043,7 +1048,7 @@ public final class MaidSwimSmoke {
         require(probe.handleWaterMovement() && probe.isInWater(), "boarding probe starts submerged");
         PathEntity landPath = probe.getNavigator()
             .getPathToXYZ(goalX + 0.5D, goalY, startZ + 0.5D);
-        require(landPath != null, "dry target remains reachable through the upper boarding route");
+        require(isSwimPath(landPath), "dry target remains reachable through the upper boarding route");
         PathPoint landEnd = landPath.getFinalPathPoint();
         require(
             landEnd.xCoord == goalX && landEnd.yCoord == goalY && landEnd.zCoord == startZ,
@@ -1053,21 +1058,97 @@ public final class MaidSwimSmoke {
 
         PathEntity waterPath = probe.getNavigator()
             .getPathToXYZ(goalX + 0.5D, goalY - 1, startZ + 0.5D);
-        require(waterPath != null, "water target remains reachable with the surface-rise malus");
+        require(isSwimPath(waterPath), "water target remains reachable with the surface-rise malus");
         require(
-            waterPath.getFinalPathPoint().xCoord == goalX && waterPath.getFinalPathPoint().yCoord == goalY - 1,
+            waterPath.getFinalPathPoint().xCoord == goalX && waterPath.getFinalPathPoint().yCoord == goalY - 1
+                && waterPath.getFinalPathPoint().zCoord == startZ,
             "water target path reaches its requested endpoint");
         int waterMinimumY = minimumPathY(waterPath);
+
+        // Measure the competing routes instead of keeping a preference tied to the old unit-step cost.
+        for (int y = 76; y <= 78; y++) world.setBlock(wallX, y, startZ, Blocks.stone);
+        probe.getNavigator()
+            .clearPathEntity();
+        PathEntity upperOnly = probe.getNavigator()
+            .getPathToXYZ(goalX + 0.5D, goalY - 1, startZ + 0.5D);
+        float upperCost;
+        boolean usedBoardingPrefix = false;
+        if (isSwimPath(upperOnly)) {
+            require(
+                upperOnly.getFinalPathPoint().xCoord == goalX && upperOnly.getFinalPathPoint().yCoord == goalY - 1
+                    && upperOnly.getFinalPathPoint().zCoord == startZ,
+                "upper-only water path reaches the same target");
+            require(minimumPathY(upperOnly) >= startY, "closed lower gap forces the upper route");
+            upperCost = swimmingPathCost(upperOnly, startX, startY, startZ, goalX, goalY - 1, startZ);
+        } else {
+            // The broad pool can exhaust the upstream-sized search budget. The dry route contains
+            // a verified traversable prefix to this same water target, so it remains a valid candidate.
+            upperCost = swimmingPathCost(landPath, startX, startY, startZ, goalX, goalY - 1, startZ);
+            usedBoardingPrefix = true;
+        }
+        for (int y = 76; y <= 78; y++) world.setBlock(wallX, y, startZ, Blocks.water);
+        for (int y = 83; y <= 84; y++) world.setBlock(wallX, y, 24, Blocks.stone);
+        probe.getNavigator()
+            .clearPathEntity();
+        PathEntity lowerOnly = probe.getNavigator()
+            .getPathToXYZ(goalX + 0.5D, goalY - 1, startZ + 0.5D);
+        require(isSwimPath(lowerOnly), "lower-only water route remains a real SwimPath");
         require(
-            waterMinimumY >= startY,
-            "surface rise malus keeps the water target on the higher route: " + waterMinimumY);
-        System.out.println("MAID_SWIM_BOARDING_BIAS_PASS landMinY=" + landMinimumY + " waterMinY=" + waterMinimumY);
+            lowerOnly.getFinalPathPoint().xCoord == goalX && lowerOnly.getFinalPathPoint().yCoord == goalY - 1
+                && lowerOnly.getFinalPathPoint().zCoord == startZ,
+            "lower-only water path reaches the same target");
+        require(minimumPathY(lowerOnly) < startY, "closed upper gap forces the lower crossing");
+        float lowerCost = swimmingPathCost(lowerOnly, startX, startY, startZ, goalX, goalY - 1, startZ);
+        for (int y = 83; y <= 84; y++) world.setBlock(wallX, y, 24, Blocks.water);
+        float waterCost = swimmingPathCost(waterPath, startX, startY, startZ, goalX, goalY - 1, startZ);
+        require(lowerCost < upperCost, "Euclidean travel plus surface malus makes the lower water route cheaper");
+        require(
+            waterCost <= lowerCost + 0.0001F,
+            "both-open water route costs no more than the independently measured lower route");
+        System.out.println(
+            "MAID_SWIM_BOARDING_BIAS_PASS landMinY=" + landMinimumY
+                + " waterMinY="
+                + waterMinimumY
+                + " waterCost="
+                + waterCost
+                + " lowerCost="
+                + lowerCost
+                + " upperCost="
+                + upperCost
+                + " upperCandidateFromBoardingPrefix="
+                + usedBoardingPrefix);
 
         for (int x = 40; x <= 60; x++) {
             for (int z = 14; z <= 46; z++) {
                 for (int y = 74; y <= 90; y++) world.setBlock(x, y, z, Blocks.air);
             }
         }
+    }
+
+    private static boolean isSwimPath(PathEntity path) {
+        return path != null && "SwimPath".equals(
+            path.getClass()
+                .getSimpleName());
+    }
+
+    private float swimmingPathCost(PathEntity path, int startX, int startY, int startZ, int goalX, int goalY,
+        int goalZ) {
+        PathPoint previous = new PathPoint(startX, startY, startZ);
+        float cost = 0.0F;
+        for (int index = 0; index < path.getCurrentPathLength(); index++) {
+            PathPoint point = path.getPathPointFromIndex(index);
+            int surfaceRise = point.xCoord == previous.xCoord && point.zCoord == previous.zCoord
+                && point.yCoord == previous.yCoord + 1
+                && world.getBlock(previous.xCoord, previous.yCoord, previous.zCoord)
+                    .getMaterial() == Material.water
+                && !world.getBlock(previous.xCoord, previous.yCoord + 1, previous.zCoord)
+                    .getMaterial()
+                    .isLiquid() ? 1 : 0;
+            cost = cost + point.distanceTo(previous) + surfaceRise;
+            if (point.xCoord == goalX && point.yCoord == goalY && point.zCoord == goalZ) return cost;
+            previous = point;
+        }
+        throw new AssertionError("candidate path has no prefix ending at the shared water target");
     }
 
     private static int minimumPathY(PathEntity path) {
@@ -1094,6 +1175,8 @@ public final class MaidSwimSmoke {
         }
 
         EntityMaid probe = new EntityMaid(world);
+        probe.getEntityAttribute(SharedMonsterAttributes.followRange)
+            .setBaseValue(16.5D);
         probe.setPosition(x + 0.5D, 80.5D, z + 0.5D);
         require(probe.handleWaterMovement() && probe.isInWater(), "fractional boarding probe starts submerged");
         PathEntity path = probe.getNavigator()
@@ -1102,12 +1185,12 @@ public final class MaidSwimSmoke {
             path != null && "SwimPath".equals(
                 path.getClass()
                     .getSimpleName()),
-            "rounded underwater start keeps a dry target at the 16-block boundary in swim range");
+            "rounded underwater start keeps the sixteen-block dry target within the custom range");
         require(
             path.getFinalPathPoint().xCoord == x && path.getFinalPathPoint().yCoord == 97
                 && path.getFinalPathPoint().zCoord == z,
             "rounded underwater start reaches the dry endpoint");
-        System.out.println("MAID_SWIM_BOARDING_START_PASS startY=80.5 nodeY=81 goalY=97 range=16");
+        System.out.println("MAID_SWIM_BOARDING_START_PASS startY=80.5 nodeY=81 goalY=97 range=16.5");
 
         for (int y = 78; y <= 98; y++) world.setBlock(x, y, z, Blocks.air);
     }

@@ -5116,3 +5116,83 @@ Hodgepodge 2.7.206 的当前 JAR 已核对：XYZ 入口检查 `range+8`，实体
 
 本片专项运行于 JDK 25 专用服务端，不代表 Java 17、客户端和完整 GTNH 整包验收。
 专项的 `source/target 8` 编译不构成独立 Java 8 API 兼容性证明。
+
+## 247. P3：普通水下导航的有效范围与累计路程
+
+2026-12-04，JDK 25.0.5.1。上游 `MaidUnderWaterPathNavigation` / `MaidSelectivePathFinding`
+将原版导航的 `maxRange` 原样传给水下及上岸寻路器。本地 1.20.1 客户端 JAR 与 Mojang mappings
+确认 `PathNavigation` 在新请求时读取有效 follow-range，构造时按默认范围乘 16 创建节点预算。
+原版 `PathFinder` 先检查弹出节点是否命中目标，再以到起点的直线距离严格小于范围决定是否展开；
+邻居的 `walkedDistance` 逐边累加 float 欧氏距离，必须严格小于范围。范围不包含节点 malus。
+默认预算 1024 的循环在第 1024 次弹出前停止。改变属性或读取 NBT 不会重建该构造预算；
+同目标的活动路径也允许继续复用。
+
+Forge 1.7.10 本地反编译的 `PathNavigate#getPathSearchRange()` 已公开读取属性有效值，
+`PathPoint#distanceTo()` 使用与 1.20 节点距离相同的 float 运算及平方根，无须新增兼容 API。
+本端原先普通水下目标固定为 16 格球形范围，且不限制累计路程；空气出口与海平面回退使用另外的
+搜索语义，继续保留各自 16 格边界。
+
+本片普通目标通过 `MaidNavigate` 传入每次新搜索的有效范围，节点独立保存几何累计距离及逐边
+`g + distance + malus` 的 float 路径成本，替代把对角移动也计为一步的旧成本。有效弹出节点
+最多 1023 个，陈旧队列项不占该预算。空气 BFS 和海平面回退继续使用原步数排序及原有边界，
+不使用新增的普通目标成本。旧起点 Y 回归显式使用 16.5 格属性，区分四舍五入后 16 格和旧起点
+17 格的路线，避免与新的严格边界冲突；历史记录保持原样。
+
+新增 `MaidSwimRangeSmoke` 与独立脚本，225 个已加载区块覆盖全部起点及原生回退缓存。
+13 项探针包含 40 格 XYZ / 实体目标完整 `SwimPath`、63 / 64 默认边界、15 / 16 自定义 base 边界、
+31 / 32 修饰符边界、位移 4 格而累计 44 格的绕行、两步 / 三步对角欧氏距离以及真实 40 格游动。
+路径检查同时验证类型和终点，拒绝场景不把原生回退或部分路线误判为完整水下路线。
+世界探针仅移除竞争 AI goal，保留原生 `EntityLiving` 导航及实际世界 / 实体 tick，使用水下呼吸
+效果排除缺氧干扰；它验证原生导航移动，不宣称覆盖某个生产移动 goal。
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-swim-range-smoke.gradle -PmaidSwimRangeSmokeNativeJdk=true -PmaidSwimRangeSeed=0 spotlessApply build runServer --offline --no-problems-report
+```
+
+旧生产代码基线完成构建后，专项在首项 40 格完整水下路线断言预期失败：
+`_work/maid-swim-range-smoke/seed-0-1796360685907/result.txt=FAIL`，观察记录为
+`BASELINE_DIAGNOSTIC range=64.0 path=PathEntity:64,83,24`。这条原版回退路线位于屋顶，
+不能替代真正的水下路线。日志 `_work/maid-swim-range-baseline.log`，37 项任务，19 项执行、
+18 项 up-to-date，4 分 58 秒。
+
+修复后同命令成功（37 项任务，13 项执行、24 项 up-to-date，4 分 34 秒），完整构建和新专项
+13 项探针全部通过。结果为 `_work/maid-swim-range-smoke/seed-0-1796361013556/result.txt=PASS`，
+日志 `_work/maid-swim-range-validation.log`。40 格 XYZ / 实体路线各有 40 个节点，实际女仆在
+201 个世界 / 实体 tick 内完成 40.0 格位移并停止导航，保持浸水且未受伤；记录含
+`WORLD_PASS nativeWorld=true nativeNavigation=true actualEntityTicks=true probes=13`。
+绕行累计为 44.0 格，属性 64 接受、32 拒绝；两步对角距离约 2.828 在范围 4 内，三步约 4.243 超出。
+
+既有游泳回归首轮完成构建，随后在 `testBoardingTargetBias` 的旧水目标高通路断言失败：
+最低 Y 从旧单位步数成本下的 80 变为 77；干燥上岸目标偏置、46 步目标路线、海平面回退和独立
+水面 malus 同长选择断言已通过。首轮日志 `_work/maid-swim-range-regression.log`，目录
+`_work/maid-swim-smoke/seed-0-1796361143931/`，37 项任务，6 项执行、31 项 up-to-date，2 分 3 秒。
+后续夹具必须比较可行高 / 低通路的实际欧氏距离及上浮成本，以验证路线变化的原因。
+
+修正夹具保留干目标的上浮偏置断言，并分别封堵高 / 低开口，取得同一水目标的竞争路线，独立计算
+float 欧氏路程加纯竖直水面上浮惩罚。高道搜索若耗尽既有预算，仅允许使用已经验证的干目标路线中、
+到相同水目标的完整可行前缀，不扩大生产预算。比较低道成本小于高道，双开口路线成本不大于独占低道。
+独立水面 malus 同长选择断言继续保留，不把任意高通路偏好当作上游要求。
+
+修正夹具后运行：
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-swim-smoke.gradle -PswimSmokeNativeJdk=true -PswimSeed=0 spotlessApply build runServer --offline --no-problems-report
+```
+
+命令成功（37 项任务，6 项执行、31 项 up-to-date，2 分 6 秒），结果为
+`_work/maid-swim-smoke/seed-0-1796361588601/result.txt=PASS`，日志 `_work/maid-swim-range-regression-2.log`。
+成本探针实测 `waterCost=23.0 lowerCost=23.0 upperCost=24.142134`，高道独立寻路成功，未使用干目标
+前缀替代；`landMinY=81 waterMinY=77`。46 步目标、起点及目标取整、水平对角、水面 malus、
+空气圆柱边界与超 1024 节点 BFS、海平面回退、熔岩导航门槛、家园 / 侧出口脱险、呼吸消费、
+补氧停止、效果 / 饰品保护和粒子接收者回归均通过。真实迷宫脱险为 75 tick、最低空气 6、生命 20。
+生产、新范围和既有游泳专项的 Checkstyle XML 均为零 error，`git diff --check` 通过。
+
+独立运行标准命令
+`.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g spotlessApply build --offline --no-problems-report`
+成功（34 项任务，2 项执行、32 项 up-to-date，18 秒），日志 `_work/maid-swim-range-final-build.log`。
+发布 JAR `touhou_little_maid-3e09bef-master+3e09bef1ca-dirty.jar` 含导航、寻路器及新增节点字段所在类，
+不含 smoke 类。
+
+本片仍保留本端启发式、队列及碰撞体积，上游的加权启发式、闭集、完整节点评估与部分路线返回尚未
+完全对齐，相同访问上限不证明展开集合相同。专项运行于 JDK 25 专用服务端，不代表 Java 17、客户端
+或完整 GTNH 整包验收；`source/target 8` 编译也不构成独立 Java 8 API 兼容性证明。

@@ -25,6 +25,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 // PORT: upstream MaidBreathAirTask / MaidPathFindingBFS — search loaded 1.7.10 water cells in three dimensions.
 public final class MaidSwimPathFinder {
 
+    // PORT: PathNavigation constructs its budget once from the default follow range (64 * 16).
     private static final int MAX_VISITS = 1024;
     private static final int MAX_FALLBACK_VISITS = 65_536;
     private static final int RANGE = 16;
@@ -173,17 +174,14 @@ public final class MaidSwimPathFinder {
     }
 
     /** Finds an exact destination in water, or a place to stand at its edge. */
-    PathEntity findPath(PathPoint goal) {
+    PathEntity findPath(PathPoint goal, float range) {
         PathPoint startCell = new PathPoint(
             MathHelper.floor_double(this.bounds.minX),
             MathHelper.floor_double(this.bounds.minY + 0.5D),
             MathHelper.floor_double(this.bounds.minZ));
         Node searchStart = new Node(startCell, null, this.start.x, this.start.y, this.start.z, 0);
-        if (searchStart.cell.distanceToSquared(goal) > RANGE * RANGE) {
-            return null;
-        }
         boolean boarding = isBoardingTarget(goal);
-        Node end = searchTargetPath(searchStart, goal, boarding);
+        Node end = searchTargetPath(searchStart, goal, boarding, range);
         if (end == null) {
             return null;
         }
@@ -196,7 +194,7 @@ public final class MaidSwimPathFinder {
         return new SwimPath(points, positions);
     }
 
-    private Node searchTargetPath(Node searchStart, PathPoint goal, boolean boarding) {
+    private Node searchTargetPath(Node searchStart, PathPoint goal, boolean boarding, float range) {
         // The upstream evaluator adds one malus to nodes that rise from water into air.
         Queue<Node> pending = new PriorityQueue<>(
             Comparator.comparingDouble((Node node) -> targetCost(node) + pathHeuristic(node.cell, goal, boarding))
@@ -205,24 +203,30 @@ public final class MaidSwimPathFinder {
         Map<PathPoint, Node> visited = new HashMap<>();
         pending.add(searchStart);
         visited.put(searchStart.cell, searchStart);
-        for (int visits = 0; !pending.isEmpty() && visits < MAX_VISITS; visits++) {
+        for (int visits = 1; !pending.isEmpty() && visits < MAX_VISITS;) {
             Node node = pending.remove();
             if (visited.get(node.cell) != node) {
                 continue;
             }
+            visits++;
             if (node.previous != null && node.cell.equals(goal)) {
                 return node;
+            }
+            // PORT: vanilla 1.20 PathFinder checks the popped node before expanding its neighbors.
+            if (!(node.cell.distanceTo(searchStart.cell) < range)) {
+                continue;
             }
             for (DirectionStep direction : TARGET_DIRECTIONS) {
                 PathPoint cell = new PathPoint(
                     node.cell.xCoord + direction.x,
                     node.cell.yCoord + direction.y,
                     node.cell.zCoord + direction.z);
-                if (searchStart.cell.distanceToSquared(cell) > RANGE * RANGE) {
-                    continue;
-                }
                 int surfaceMalus = node.surfaceMalus + (isSurfaceRise(node.cell, direction) ? 1 : 0);
                 Node next = step(node, direction.x, direction.y, direction.z, cell, surfaceMalus);
+                // Range bounds geometric travel; surface penalties only affect path preference.
+                if (!(next.walkedDistance < range)) {
+                    continue;
+                }
                 Node previous = visited.get(cell);
                 if (previous != null && (targetCost(previous) < targetCost(next)
                     || targetCost(previous) == targetCost(next) && (previous.surfaceMalus < next.surfaceMalus
@@ -238,8 +242,8 @@ public final class MaidSwimPathFinder {
         return null;
     }
 
-    private static int targetCost(Node node) {
-        return node.steps + node.surfaceMalus;
+    private static float targetCost(Node node) {
+        return node.pathCost;
     }
 
     private boolean isSurfaceRise(PathPoint from, DirectionStep direction) {
@@ -377,7 +381,22 @@ public final class MaidSwimPathFinder {
         return route;
     }
 
-    private record Node(PathPoint cell, Node previous, double x, double y, double z, int steps, int surfaceMalus) {
+    private record Node(PathPoint cell, Node previous, double x, double y, double z, int steps, int surfaceMalus,
+        float walkedDistance, float pathCost) {
+
+        private Node(PathPoint cell, Node previous, double x, double y, double z, int steps, int surfaceMalus) {
+            this(
+                cell,
+                previous,
+                x,
+                y,
+                z,
+                steps,
+                surfaceMalus,
+                previous == null ? 0.0F : previous.walkedDistance + cell.distanceTo(previous.cell),
+                previous == null ? 0.0F
+                    : previous.pathCost + cell.distanceTo(previous.cell) + (surfaceMalus - previous.surfaceMalus));
+        }
 
         private Node(PathPoint cell, Node previous, double x, double y, double z, int steps) {
             this(cell, previous, x, y, z, steps, previous == null ? 0 : previous.surfaceMalus);
