@@ -10,14 +10,15 @@ import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityExtinguishingA
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 
-// PORT: upstream MaidExtinguishingTask — vanilla navigation launches a delayed extinguishing agent.
+// PORT: upstream MaidExtinguishingTask — owner pursuit and independent local area actions share one vanilla goal.
 public class EntityAIMaidExtinguish extends EntityAIBase {
 
     private static final double REACH_SQ = 4.0D;
+    private static final int CHECK_INTERVAL = 12;
 
     private final EntityMaid maid;
-    private EntityLivingBase target;
     private int scanCooldown;
+    private int actionCooldown;
     private int pathCooldown;
 
     public EntityAIMaidExtinguish(EntityMaid maid) {
@@ -30,32 +31,37 @@ public class EntityAIMaidExtinguish extends EntityAIBase {
         if (--scanCooldown > 0 || !hasTool()) {
             return false;
         }
-        scanCooldown = 12;
-        if (maid.isBurning()) {
-            target = maid;
-            return true;
-        }
-        EntityLivingBase owner = maid.getOwner();
-        if (needsHelp(owner) && isWithinHome(owner) && maid.getDistanceSqToEntity(owner) <= 144.0D) {
-            target = owner;
-            return true;
-        }
-        for (Object candidate : maid.worldObj
-            .getEntitiesWithinAABB(EntityTameable.class, maid.boundingBox.expand(2.0D, 1.0D, 2.0D))) {
-            EntityTameable pet = (EntityTameable) candidate;
-            if (needsHelp(pet)) {
-                target = pet;
-                return true;
-            }
-        }
-        return false;
+        scanCooldown = CHECK_INTERVAL;
+        return hasWork();
+    }
+
+    @Override
+    public void startExecuting() {
+        actionCooldown = 0;
     }
 
     @Override
     public boolean continueExecuting() {
-        return hasTool() && needsHelp(target)
-            && (target != maid.getOwner() || isWithinHome(target))
-            && maid.getDistanceSqToEntity(target) <= 144.0D;
+        return hasTool() && hasWork();
+    }
+
+    private boolean hasWork() {
+        return ownerNeedingHelp() != null || maid.isBurning() || hasNearbyBurningTameable();
+    }
+
+    private EntityLivingBase ownerNeedingHelp() {
+        EntityLivingBase owner = maid.getOwner();
+        return needsHelp(owner) && isWithinHome(owner) && maid.getDistanceSqToEntity(owner) <= 144.0D ? owner : null;
+    }
+
+    private boolean hasNearbyBurningTameable() {
+        for (Object candidate : maid.worldObj
+            .getEntitiesWithinAABB(EntityTameable.class, maid.boundingBox.expand(2.0D, 1.0D, 2.0D))) {
+            if (needsHelp((EntityTameable) candidate)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private boolean hasTool() {
@@ -80,43 +86,69 @@ public class EntityAIMaidExtinguish extends EntityAIBase {
 
     @Override
     public void updateTask() {
-        if (!continueExecuting()) {
+        if (!hasTool()) {
             return;
         }
-        if (maid.getDistanceSqToEntity(target) > REACH_SQ) {
+        boolean performActions = --actionCooldown <= 0;
+        if (performActions) {
+            actionCooldown = CHECK_INTERVAL;
+        }
+
+        EntityLivingBase owner = ownerNeedingHelp();
+        if (owner != null && maid.getDistanceSqToEntity(owner) > REACH_SQ) {
             if (--pathCooldown <= 0) {
                 pathCooldown = 10;
                 maid.getNavigator()
-                    .tryMoveToEntityLiving(target, EntityMaid.TASK_SPEED);
+                    .tryMoveToEntityLiving(owner, EntityMaid.TASK_SPEED);
             }
             maid.getLookHelper()
-                .setLookPositionWithEntity(target, 30.0F, maid.getVerticalFaceSpeed());
+                .setLookPositionWithEntity(owner, 30.0F, maid.getVerticalFaceSpeed());
+        } else {
+            maid.getNavigator()
+                .clearPathEntity();
+            pathCooldown = 0;
+            if (owner != null && performActions) {
+                launchAt(owner.posX, owner.posY, owner.posZ);
+            }
+        }
+
+        if (!performActions) {
             return;
         }
-        EntityExtinguishingAgent agent = new EntityExtinguishingAgent(
-            this.maid.worldObj,
-            this.target.posX,
-            this.target.posY,
-            this.target.posZ);
+        // Upstream uses independent owner, self and nearby-tameable branches in that order.
+        // A remote burning owner must not prevent immediate local area protection.
+        if (maid.isBurning()) {
+            launchAt(maid.posX, maid.posY, maid.posZ);
+        }
+        if (hasNearbyBurningTameable()) {
+            launchAt(maid.posX, maid.posY, maid.posZ);
+        }
+    }
+
+    private void launchAt(double x, double y, double z) {
+        // Resolve the hand for every branch: an earlier successful launch may break its tool.
+        int hand = findToolHand();
+        if (hand < 0) {
+            return;
+        }
+        ItemStack tool = maid.getItemInHand(hand);
+        EntityExtinguishingAgent agent = new EntityExtinguishingAgent(this.maid.worldObj, x, y, z);
         if (!this.maid.worldObj.spawnEntityInWorld(agent)) {
             return;
         }
-        int hand = findToolHand();
-        ItemStack tool = maid.getItemInHand(hand);
         tool.damageItem(1, maid);
         if (tool.stackSize <= 0) {
             maid.getMaidInventory()
                 .setInventorySlotContents(hand, null);
         }
         maid.swingHand(hand);
-        target = null;
     }
 
     @Override
     public void resetTask() {
-        target = null;
         maid.getNavigator()
             .clearPathEntity();
         pathCooldown = 0;
+        actionCooldown = 0;
     }
 }

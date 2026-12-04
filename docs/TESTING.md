@@ -5674,3 +5674,78 @@ $env:GRADLE_USER_HOME = Join-Path (Get-Location) '_work/gradle-home'
 实际服务端为 JDK 25.0.5.1；`farmOverflowSmokeNativeJdk=true` 仅沿用本地受限 `ct.sym`
 的 source / target8 显式绕行，不作为 Java 8 API 或 Java 17 实际运行证据。
 本片覆盖真实收割回调及入包 / 溢出规则，不扩展为完整 AI 导航、完整 GTNH 整包或任意第三方作物验收。
+
+## 256. P3：灭火任务的主人追踪与独立本地分支
+
+2026-12-04。上游 `entity/ai/brain/task/MaidExtinguishingTask.java#start` 使用三个独立 `if`，
+依次处理近处燃烧主人、女仆自身、扩大 `(2,1,2)` 碰撞箱内的燃烧 `TamableAnimal`。
+附近查询有结果时只在女仆位置投放一次；远处主人只设置行走和注视目标，不提前跳过本地分支。
+上游 `MaidCheckRateTask` 设置 12–23 的随机检查计数；本端已有固定 12 tick 扫描，
+本片保留此降级，并为持续主人追踪中的动作增加 12 tick 节流，首次动作立即执行。
+继续保留本端副手支持、主人 home / 12 格约束，以及生成取消时不耗工具的契约。
+
+核对 `build/rfg/mcp_patched_minecraft-sources.jar` 的 `World#getEntitiesWithinAABB`、
+`Chunk#getEntitiesOfTypeWithinAAAB`、`EntityAIBase`、`PathNavigate` 和 `ItemStack#damageItem`。
+类查询不排除调用者；本端 `EntityMaid` 继承 `EntityTameable`，实际进入区块且燃烧时也能满足
+附近分支，故自燃与附近分支可以同时投放。每次投放重新查找手位，避免前一分支耗尽工具后免费生成。
+现有灭火剂仍在原生实体更新的第 5 tick 清火，本片不改其范围、效果延迟与寿命。
+API 审计保留在 `_work/extinguish-local-draft/api-evidence.txt`。
+
+新增 `MaidExtinguishLocalSmoke` 与独立 `scripts/maid-extinguish-local-smoke.gradle`，
+在真实 `WorldServer` 中生成女仆、狼和带空网络发送器的 FakePlayer 主人；主人必须同时进入
+区块实体表和世界玩家表，不能以仅返回 owner 的替身冒充范围效果对象。12 组同步状态链覆盖：
+
+- 两只位于 `(±1.6,0,±1.6)` 的狼在两格欧氏球外、真实 AABB 内，含未驯服及其他主人狼；
+  一剂原地投放在第 5 次原生实体更新同时熄灭两狼和火方块，范围外狼保持燃烧。
+- 6 格外主人追踪与本地灭火同周期进行；追踪开始后新增本地火情最多等待 12 次 goal update。
+- 近主人、自燃、附近动物三个分支同周期分别投放，共 3 剂，主人中心 1 剂、女仆中心 2 剂。
+- 主人启动前在 home 外，以及追踪中离开 home：停止主人路径 / 投放，同时保留本地动物分支。
+- 仅副手、仅剩一次主手耐久、主手耗尽后副手接替；生成事件观察实际源手，动画检查真实挥手状态，
+  不把同周期动画合并解释成逐剂可见挥动。
+- Forge 取消全部三次生成后不扣耐久 / 挥手；下一动作周期重试，期间不每 tick 重发；
+  未着火、错误实体类型、范围外以及无工具等拒绝条件，并保留原有近主人灭火路径。
+
+每组在一个 `ServerTick END` 中直接调用实际生产 goal，不替换寻路或灭火剂实现；
+只对已入世界的灭火剂调用 `World#updateEntityWithOptionalForce(agent,true)` 推进原生年龄和效果，
+不手写 `ticksExisted`。组后立即移出测试实体，避免跨组污染。
+baseline / fixed 只改变日志标签，12 组断言一致；每组失败分别记录，目录在执行时新建并强制检查 PASS。
+
+```powershell
+$env:GRADLE_USER_HOME = Join-Path (Get-Location) '_work/gradle-home'
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-extinguish-local-smoke.gradle -PextinguishLocalSmokeNativeJdk=true -PextinguishLocalCase=baseline runServer --offline --no-problems-report
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-extinguish-local-smoke.gradle -PextinguishLocalSmokeNativeJdk=true -PextinguishLocalCase=fixed spotlessApply build runServer --offline --no-problems-report
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-brain-smoke.gradle -PbrainSmokeNativeJdk=true -PbrainSeed=20 runServer --offline --no-problems-report
+```
+
+先只增加专项运行旧生产实现：`_work/extinguish-local-baseline.log` 为
+`BUILD FAILED in 4m 3s`，失败来自专项缺少 PASS；运行目录
+`_work/maid-extinguish-local-smoke/baseline-seed-0-1796377876552/` 的 `result.txt=FAIL`，
+`SUMMARY cases=12 failures=9 nativeWorldEntityUpdates=10`。
+角落狼实际只获得路径、0 剂；远主人同样已有真实路径但本地投放为 0；
+追踪中新火情经历 12 次 update 仍未投放；主人 / 自身 / 附近同时燃烧时只生成自身 1 剂，
+期望为 3 剂；主手耗尽后副手未接替；取消生成时也仅尝试互斥的 1 次。
+单次主手耗尽、类型 / 范围 / 无工具拒绝及原有近主人路径三组保持通过。
+
+应用生产补丁后，`_work/maid-extinguish-local-smoke/fixed-seed-0-1796378125805/`
+输出 `result.txt=PASS`、`SUMMARY cases=12 failures=0 nativeWorldEntityUpdates=50`。
+`_work/extinguish-local-fixed.log` 含 `MAID_EXTINGUISH_LOCAL_PASS cases=12` 和
+`BUILD SUCCESSFUL in 3m 47s`，37 项任务，16 项执行、21 项 up-to-date，配置缓存保存。
+角落双狼只生成一剂且无宠物路径；远主人路径继续存在，本地狼先被熄灭，主人保留燃烧；
+追踪中新火情在第 12 次 update 投放。三分支真实生成 3 剂、扣 3 点耐久；
+主手末次耗尽后第二分支使用副手，全部耗尽则不生成免费灭火剂。
+三次取消均未扣耐久或开始动画，经过 11 次 update 不重试，第 12 次接受三次投放。
+生产和专项 Checkstyle XML 均零 error；发布 JAR 未包含任何 smoke 类。
+产物 `build/libs/touhou_little_maid-5529c56-master+5529c56cfc-dirty.jar` 的 SHA-256 为
+`5F3F1F690E46B81985A8BFDEA4595BB4B9DD17C2F321CA85B9DB368C40A6E261`。
+
+本轮 `downgradeApiJar` 输出无法定位 `AttackListData` 和 `AbstractMaidContainerGui` 的
+ClassDowngrader 诊断，任务和主包完整构建仍成功；本片未修改这些 API 类型。
+实际运行 JDK 25.0.5.1，`extinguishLocalSmokeNativeJdk=true` 沿用本地受限 `ct.sym`
+的 source / target8 显式绕行，不作为 Java 8 API 或 Java 17 实际运行证据。
+本专项证明直接生产 goal 与原生实体效果契约；不扩称自动任务调度、真实主人联机行为或完整 GTNH 整包验收。
+
+同一生产实现补跑完整 Brain 回归：`_work/maid-brain-smoke/seed-20-1796378277636/result.txt=PASS`。
+`_work/extinguish-local-brain.log` 含 `MAID_BRAIN_TASK_EXIT_PASS touhou_little_maid:extinguishing`、
+`MAID_DEATH_INVENTORY_PASS cases=4`、`MAID_TOMBSTONE_HEIGHT_PASS cases=2` 和
+`MAID_BRAIN_SERIAL_PASS seed=20 coreTicks=1280 workResets=21`；
+`BUILD SUCCESSFUL in 2m 49s`，16 项任务，2 项执行、14 项 up-to-date，配置缓存保存。
