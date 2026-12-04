@@ -5583,3 +5583,43 @@ runner 在两个 JVM 正常退出并复核全部输入 JAR 哈希后输出
 `DEDICATED_ACCEPTANCE_RUNNER_PASS java=17`，日志为 `_work/dedicated-acceptance-java17-fixed.log`。
 本轮证明上述三条功能链可在实际 Java 17 完整 GTNH 专用服运行；
 其余新增功能的完整客户端 / 专用服回归、真实联网 GUI 和真人声音验收继续保持原有待办。
+
+## 254. P3：普通作物非破坏收割的主手时运
+
+2026-12-04。上游 `entity/task/TaskNormalFarm#harvest` 在非破坏路径将主手工具交给
+`EntityMaid#dropResourcesToMaidInv`；持锄破坏则经 `destroyBlock` 使用空工具。
+核对本地 `build/rfg/mcp_patched_minecraft-sources.jar`：
+`EnchantmentHelper#getFortuneModifier` 仅从实体 `getHeldItem()` 读取时运，
+`BlockCrops#getDrops` 对成熟作物执行 `3 + fortune` 次额外掉落抽签。
+本端 `EntityMaid#getHeldItem()` 指向主手槽；默认非破坏收割据此传入时运值，持锄仍传 0，
+特殊作物处理器继续优先返回。未引入现代 loot API 或修改扩展处理器契约。
+
+新增独立 source set 的 `MaidFarmFortuneSmoke` 与 `scripts/maid-farm-fortune-smoke.gradle`，
+由真实服务端 tick 调用已注册的生产收割回调。使用原版作物 / WorldServer / 背包，
+每次重置掉落 RNG 为 0，期望值由原方块 `getDrops(0 / 3)` 计算，并先要求两组实际不同。
+小麦、胡萝卜、马铃薯各测空主手、普通工具、主手 Fortune III、仅副手 Fortune III、
+主手 Fortune III 锄破坏五例，检查精确入包数量、作物重生 / 移除与双手物品守恒；
+再验证原 `NetherWartCropHandler` 仍只产一份并重置年龄，共 16 例。
+baseline / fixed 只改变运行目录标签，使用相同断言；每次生成新目录并要求独立 `result.txt=PASS`。
+
+```powershell
+$env:GRADLE_USER_HOME = Join-Path (Get-Location) '_work/gradle-home'
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-farm-fortune-smoke.gradle -PfarmFortuneSmokeNativeJdk=true -PfarmFortuneCase=baseline -PfarmFortuneSeed=0 spotlessApply build runServer --offline --no-problems-report
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-farm-fortune-smoke.gradle -PfarmFortuneSmokeNativeJdk=true -PfarmFortuneCase=fixed -PfarmFortuneSeed=0 spotlessApply build runServer --offline --no-problems-report
+```
+
+先仅添加夹具运行 baseline：`_work/farm-fortune-baseline.log`、
+`_work/maid-farm-fortune-smoke/baseline-seed-0-1796374715776/observations.txt` 确认主手时运小麦种子
+期望 4、实际 2，`result.txt=FAIL`，Gradle 以专项缺少 PASS 失败；空手和普通工具两例先通过。
+再应用生产修复运行 fixed：`_work/farm-fortune-fixed.log` 为 `BUILD SUCCESSFUL in 4m 44s`，
+37 项任务，14 项执行、23 项 up-to-date，配置缓存保存。
+`_work/maid-farm-fortune-smoke/fixed-seed-0-1796375108759/` 的结果为 `PASS`，
+标记 `MAID_FARM_FORTUNE_PASS crops=3 cases=16`；时运使小麦种子 2→4、胡萝卜 3→5、马铃薯 3→5，
+副手与持锄两例均保持普通产量。生产和专项 Checkstyle XML 零 error，发布 JAR 无 smoke class。
+产物 `build/libs/touhou_little_maid-6a1a258-master+6a1a2585d1-dirty.jar` 的 SHA-256 为
+`11A1E0C667E0BF72F605B893F73691630668AA87EAEC606EF37AC25D23700705`。
+
+本片实际运行 JDK 25.0.5.1；`farmFortuneSmokeNativeJdk=true` 仅沿用本地受限 `ct.sym`
+的 source / target8 显式绕行，不作为 Java 8 API 或 Java 17 实际运行证据。
+覆盖范围为生产收割回调与原版真实掉落，未覆盖完整 AI 导航、任意特殊作物或完整 GTNH 整包；
+现代工具 loot context 仍受 1.7.10 整数 Fortune API 限制。

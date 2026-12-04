@@ -4,6 +4,7 @@ import java.util.List;
 
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockCrops;
+import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemHoe;
 import net.minecraft.item.ItemStack;
@@ -82,9 +83,12 @@ public class TaskNormalFarm implements IFarmTask {
             handler.harvest(maid, x, y, z, block, meta, isDestroyMode(maid));
             return;
         }
-        List<ItemStack> drops = block.getDrops(world, x, y, z, meta, 0);
+        // PORT: upstream TaskNormalFarm#harvest supplies the main-hand tool only for regrowth.
+        boolean destroyMode = isDestroyMode(maid);
+        int fortune = destroyMode ? 0 : EnchantmentHelper.getFortuneModifier(maid);
+        List<ItemStack> drops = block.getDrops(world, x, y, z, meta, fortune);
         world.playAuxSFX(2001, x, y, z, Block.getIdFromBlock(block) | (meta << 12));
-        if (isDestroyMode(maid)) {
+        if (destroyMode) {
             world.setBlockToAir(x, y, z);
         } else {
             // Reset to age 0 instead of removing the block so the crop regrows.

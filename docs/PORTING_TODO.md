@@ -840,6 +840,13 @@
       `TaskNormalFarm` 去掉手动追加的一份小麦、胡萝卜或马铃薯。
       精简独立服务端覆盖小麦再生和毁灭模式，以及胡萝卜、马铃薯的产物数量，
       见 `docs/TESTING.md` 第 13 节。
+- [x] P3 普通作物非破坏收割继承主手时运，映射上游 `entity/task/TaskNormalFarm#harvest`
+      传给 `EntityMaid#dropResourcesToMaidInv` 的主手工具。已核对 1.7.10
+      `EnchantmentHelper#getFortuneModifier(EntityLivingBase)` 只读 `getHeldItem()`，
+      `BlockCrops#getDrops` 接收整数 fortune 并增加抽签次数；本端此前固定传 0。
+      持锄破坏对应上游 `destroyBlock` 的空工具路径，继续传 0；特殊作物仍先分派原 handler。
+      旧实现先复现小麦主手 Fortune III 种子应为 4、实际为 2；修复后 16 场景与完整构建通过，见 `TESTING.md` 第 254 节。
+      P3 降级：旧整数 Fortune API 无法表达现代完整工具 loot context，未扩大为任意扩展作物的工具掉落兼容。
 - [x] 1.7.10 没有 `BlockState` / `CropBlock#isMaxAge`：成熟度用
       `BlockCrops` 的 metadata（7 = 成熟）；种子判定用 `IPlantable`，
       土壤用 `Block#canSustainPlant(..., ForgeDirection.UP, plantable)`。
