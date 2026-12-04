@@ -152,7 +152,7 @@ public class EntityAIMaidShears extends EntityAIBase {
             return;
         }
         List<ItemStack> drops = shearable.onSheared(
-            null,
+            shears,
             this.maid.worldObj,
             x,
             y,

@@ -5749,3 +5749,47 @@ ClassDowngrader 诊断，任务和主包完整构建仍成功；本片未修改�
 `MAID_DEATH_INVENTORY_PASS cases=4`、`MAID_TOMBSTONE_HEIGHT_PASS cases=2` 和
 `MAID_BRAIN_SERIAL_PASS seed=20 coreTicks=1280 workResets=21`；
 `BUILD SUCCESSFUL in 2m 49s`，16 项任务，2 项执行、14 项 up-to-date，配置缓存保存。
+
+## 257. P3：剪毛回调的真实工具上下文
+
+2026-12-04。上游 `entity/ai/brain/task/MaidShearTask.java#start` 调用
+`IForgeShearable#onSheared(null, mainHandItem, world, pos, fortune)`；第一个可空参数是玩家，
+第二个才是剪刀。Forge 1.7.10 `IShearable#onSheared(ItemStack, IBlockAccess, int, int, int, int)`
+没有玩家参数，工具移到首位。旧端降级调用仍传 `null`，会丢失来源手实际工具和 NBT。
+
+实查 `build/rfg/minecraft-src/java/net/minecraftforge/common/IShearable.java` 与
+`build/rfg/mcp_patched_minecraft-sources.jar` 的 `ItemShears`：接口允许调用者传空，
+但原版剪刀实体交互会把同一个实际 `ItemStack` 传给 `isShearable` 和 `onSheared`，
+并从该工具读取 Fortune。原版羊与蘑菇牛忽略工具参数，故此前原版专项没有覆盖该上下文缺失。
+原生调用证据保留在 `_work/shear-tool-draft/native-item-shears.txt`。
+
+新增 `MaidShearToolSmoke` 与 `scripts/maid-shear-tool-smoke.gradle`，在真实 `WorldServer`
+生成实体，由已注册 `TaskShears` 创建生产 goal；只注入候选感知记忆，直接推进 goal，
+明确记录 `memoryInjected=true directGoal=true schedulerDriven=false`。6 组覆盖主副手带 NBT / Fortune
+的工具敏感羊、主副手最后一次耐久损坏、原版羊及蘑菇牛。工具敏感羊先验证回调收到同一工具对象，
+再调用原生羊逻辑并将工具 NBT 写入实际掉落；同时检查真实掉落、来源手耐久 / 清槽、另一手和挥手。
+每组独立捕获失败并立即移除实体及掉落，baseline / fixed 只改变日志标签，断言完全一致。
+
+```powershell
+$env:GRADLE_USER_HOME = Join-Path (Get-Location) '_work/gradle-home'
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-shear-tool-smoke.gradle -PshearToolSmokeNativeJdk=true -PshearToolCase=baseline runServer --offline --no-problems-report
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-shear-tool-smoke.gradle -PshearToolSmokeNativeJdk=true -PshearToolCase=fixed spotlessApply build runServer --offline --no-problems-report
+```
+
+旧实现 `_work/shear-tool-baseline.log` 为 `BUILD FAILED in 4m 20s`，失败来自专项缺少 PASS；
+`_work/maid-shear-tool-smoke/baseline-seed-0-1796379234808/result.txt=FAIL`，
+`SUMMARY cases=6 failures=4`。四个工具敏感回调均记录 `sameTool=false actual=null`，
+原版羊与蘑菇牛两组通过。修复只将生产 `onSheared` 的首参由 `null` 改为实际 `shears`。
+
+修复后 `_work/maid-shear-tool-smoke/fixed-seed-0-1796379520392/result.txt=PASS`，
+`SUMMARY cases=6 failures=0`，四个工具敏感场景均记录 `sameInstance=true`，
+末次耐久主副手均正确清槽。`_work/shear-tool-fixed.log` 含
+`MAID_SHEAR_TOOL_PASS cases=6`、`BUILD SUCCESSFUL in 4m 15s`，
+37 项任务，16 项执行、21 项 up-to-date，配置缓存保存；生产和专项 Checkstyle XML 均零 error。
+发布 JAR 已确认不含 smoke 类。
+
+构建的 `downgradeApiJar` 仍输出缺少部分非 API 类型的 ClassDowngrader 诊断，完整构建成功；
+本片未修改 API 打包配置。构建和专项实际使用 JDK 25.0.5.1；
+`shearToolSmokeNativeJdk=true` 显式 source / target8 绕行只解决本地受限 `ct.sym`，
+不作为 Java 8 API 或 Java 17 实际运行证据。本片验证生产 goal 与原生回调，
+不扩称自动感知 / 调度或完整 GTNH 整包验收。
