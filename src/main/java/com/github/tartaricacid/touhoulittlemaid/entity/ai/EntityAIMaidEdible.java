@@ -8,7 +8,6 @@ import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.ai.EntityAIBase;
 import net.minecraft.item.ItemStack;
 import net.minecraft.pathfinding.PathEntity;
-import net.minecraft.pathfinding.PathPoint;
 import net.minecraft.util.MathHelper;
 
 import com.github.tartaricacid.touhoulittlemaid.api.block.IMaidEdibleBlock;
@@ -181,8 +180,8 @@ public final class EntityAIMaidEdible extends EntityAIBase {
 
     private boolean findTarget(MaidActivity activity) {
         List<IMaidEdibleBlock> edibleBlocks = MaidEdibleBlockManager.getEdibleBlocks();
-        // PORT: one arrival map per search, shared by every candidate. Swimming uses its existing graph for now.
-        MaidPathFindingBFS arrivalMap = this.maid.isInWater() ? null : new MaidPathFindingBFS(this.maid);
+        // PORT: one arrival map per search, shared by every candidate using the current navigation graph.
+        MaidPathFindingBFS arrivalMap = new MaidPathFindingBFS(this.maid);
         MaidEdibleBlockAction previous = this.maid.getBrain()
             .getMemory(MaidBrain.EDIBLE_BLOCK_ACTION)
             .orElse(null);
@@ -303,22 +302,12 @@ public final class EntityAIMaidEdible extends EntityAIBase {
         if (!this.maid.isWithinHomeDistance(x, y, z)) {
             return false;
         }
-        if (arrivalMap != null && !arrivalMap.canReachEdible(x, y, z)) {
+        if (!arrivalMap.canReachEdible(x, y, z)) {
             return false;
         }
         PathEntity candidate = this.maid.getDistanceSq(x + 0.5D, y + 0.5D, z + 0.5D) <= REACH_SQUARED ? null
             : this.maid.getNavigator()
                 .getPathToXYZ(x + 0.5D, y, z + 0.5D);
-        if (arrivalMap == null && candidate != null) {
-            PathPoint end = candidate.getFinalPathPoint();
-            if (end == null || Math.abs(end.xCoord - x) > 1
-                || Math.abs(end.yCoord - y) > 1
-                || Math.abs(end.zCoord - z) > 1) {
-                return false;
-            }
-        } else if (arrivalMap == null && this.maid.getDistanceSq(x + 0.5D, y + 0.5D, z + 0.5D) > REACH_SQUARED) {
-            return false;
-        }
         if (!this.maid.isHomeMode()) {
             // PORT: upstream MaidMoveToBlockTask#checkOwnerPos uses a strict center distance of eight blocks.
             EntityLivingBase owner = this.maid.getOwner();

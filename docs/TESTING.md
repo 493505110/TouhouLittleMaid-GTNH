@@ -5264,3 +5264,58 @@ Mojang mappings 与 `javap` 确认：初始化起点及改善邻居时更新最�
 本片尚未完整复制上游节点邻接、全部 malus 或同分堆排序，单目标接口按 accuracy 0 工作；相同
 预算不证明任意场景下展开集合相同。专项使用 JDK 25 精简专用服务端，不代表 Java 17、客户端或
 完整 GTNH 整包验收，`source/target 8` 也不构成独立 Java 8 API 兼容性证明。
+
+## 249. P3：方块食物的水中共享可达性图
+
+2026-12-04，JDK 25.0.5.1。上游 `MaidMoveToBlockTask#getOrCreateArrivalMap` 无条件以当前导航的
+节点 evaluator 创建同次搜索共享 BFS，`MaidStealEdibleMoveBlockTask` 对水中和陆地候选均检查
+`3×3×3` 邻域；每点还接受其上方一格。第 245 节仅补齐陆地分支，水中原先仍跳过共享图，两格内
+又不请求实际路径，因此近距离隔墙食物仍可被接受。本片不把普通水路的部分结果当成图的可达证明。
+
+已对照本地 Forge 1.7.10 源码核实 `PathPoint`、`World#checkChunksExist`、`func_147461_a` 及
+`isMaterialInBB`。水中共享图复用现有水下导航的十向合法邻接、实际起点小数位置与扫掠碰撞规则；
+陆地继续使用已有原生邻居 / 门梯桥接。BFS 只按任务搜索半径、home / 女仆中心圆柱和上下各 7 格
+限制，队列耗尽后的已访问集合仍可查询；普通水路的 follow-range、累计路程与 1024 预算不适用于此图。
+实际移动仍通过现有导航，完整上游节点 evaluator 与路线为空后的随机备用点保持独立待办。
+
+专项复用 `MaidEdibleReachabilitySmoke` 的陆地四项，再让同一真实生产女仆进入 Y112 的封顶水室，
+保留非居中 X=60.65。追加水下两格内密闭目标拒绝、先遇不可达候选耗尽图后仍从已访问起点命中
+后续候选并消费、开墙后消费原近目标三项。只扩展本片必要行为，不追加独立大池或全边界审计。
+
+旧生产代码基线：
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-edible-reachability-smoke.gradle -PmaidEdibleReachabilitySmokeNativeJdk=true -PmaidEdibleReachabilityCase=fixed -PmaidEdibleReachabilitySeed=0 spotlessApply runServer --offline --no-problems-report
+```
+
+陆地四项通过后，新增首项 `sealed underwater food is rejected despite interaction distance` 失败，
+日志 `_work/edible-water-bfs-baseline.log`（24 项任务，10 项执行、14 项 up-to-date，3 分 44 秒），
+`_work/maid-edible-reachability-smoke/fixed-seed-0-1796364146478/result.txt=FAIL`。
+水下食物三维距离平方约 3.6725，仍被旧逻辑接受，证明不是普通水路部分结果修复已经覆盖的场景。
+
+修复后的完整构建及专项：
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-edible-reachability-smoke.gradle -PmaidEdibleReachabilitySmokeNativeJdk=true -PmaidEdibleReachabilityCase=fixed -PmaidEdibleReachabilitySeed=0 spotlessApply build runServer --offline --no-problems-report
+```
+
+命令成功（37 项任务，16 项执行、21 项 up-to-date，3 分 26 秒），完整构建及陆地四项、水下三项
+均通过；日志 `_work/edible-water-bfs-validation.log`，
+`_work/maid-edible-reachability-smoke/fixed-seed-0-1796364428872/result.txt=PASS`。
+水下密闭拒绝保留食物且不奖励，后两项均经真实生产回调消费一次；观察记录含
+`WORLD_PASS nativeWorld=true productionGoal=true reachabilityCases=7 landCases=4 waterCases=3`。
+
+共享邻接抽取后的既有水下导航回归：
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-swim-range-smoke.gradle -PmaidSwimRangeSmokeNativeJdk=true -PmaidSwimRangeSeed=0 runServer --offline --no-problems-report
+```
+
+命令成功（16 项任务，3 项执行、13 项 up-to-date，3 分 54 秒），27 项探针全部通过；日志
+`_work/edible-water-bfs-swim-regression.log`，
+`_work/maid-swim-range-smoke/seed-0-1796364698768/result.txt=PASS`。
+范围、累计路程、部分路径身份、预算边界与真实 40 格移动均无回归。
+完整构建生成 `build/libs/touhou_little_maid-cee9139-master+cee91397f7-dirty.jar`，
+含三个生产类而无 smoke 类；生产与食物专项 Checkstyle XML 零 error，`git diff --check` 通过。
+本片已完成完整 build，不因切换专项重复打包。验证范围为 JDK 25 精简专用服务端，
+不代表 Java 17、客户端或完整 GTNH 整包验收。

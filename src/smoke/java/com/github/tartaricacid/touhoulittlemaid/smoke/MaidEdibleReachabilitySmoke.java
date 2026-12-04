@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import net.minecraft.block.Block;
+import net.minecraft.block.material.Material;
 import net.minecraft.entity.ai.EntityAITasks;
 import net.minecraft.init.Blocks;
 import net.minecraft.pathfinding.PathEntity;
@@ -273,8 +274,111 @@ public final class MaidEdibleReachabilitySmoke {
                 + end.yCoord
                 + ","
                 + end.zCoord);
-        record("WORLD_PASS nativeWorld=true productionGoal=true reachabilityCases=4");
+        exerciseWaterReachability();
+        record("WORLD_PASS nativeWorld=true productionGoal=true reachabilityCases=7 landCases=4 waterCases=3");
         finish(null);
+    }
+
+    private void exerciseWaterReachability() {
+        final int waterY = 112;
+        goal.resetTask();
+        for (int blockX = X - 2; blockX <= X + 4; blockX++) {
+            for (int blockZ = Z - 2; blockZ <= Z + 2; blockZ++) {
+                world.setBlock(blockX, waterY - 1, blockZ, Blocks.stone);
+                for (int blockY = waterY; blockY <= waterY + 1; blockY++) {
+                    world.setBlock(blockX, blockY, blockZ, Blocks.water);
+                }
+                world.setBlock(blockX, waterY + 2, blockZ, Blocks.stone);
+            }
+        }
+        for (int blockX = X - 1; blockX <= X + 1; blockX++) {
+            for (int blockZ = Z - 1; blockZ <= Z + 1; blockZ++) {
+                if (blockX != X || blockZ != Z) {
+                    world.setBlock(blockX, waterY, blockZ, Blocks.stone);
+                    world.setBlock(blockX, waterY + 1, blockZ, Blocks.stone);
+                }
+            }
+        }
+        maid.setHomeMode(false);
+        maid.setPosition(X + 0.65D, waterY, Z + 0.5D);
+        maid.motionX = 0.0D;
+        maid.motionY = 0.0D;
+        maid.motionZ = 0.0D;
+        maid.setSchedulePoint("work", X, waterY, Z);
+        maid.setSchedulePoint("idle", X, waterY, Z);
+        maid.setSchedulePoint("rest", X, waterY, Z);
+        maid.setHomeMode(true);
+        require(maid.handleWaterMovement() && maid.isInWater(), "real reachability maid enters the sealed water cell");
+        require(maid.isInsideOfMaterial(Material.water), "sealed water probe starts with submerged eyes");
+        require(world.setBlock(NEAR_TARGET_X, waterY, Z, Blocks.melon_block), "place near food outside the water cell");
+        clearSearchCooldown();
+        edible.expect(NEAR_TARGET_X, waterY);
+        int consumed = edible.consumeCalls;
+        int favorability = maid.getFavorability();
+        require(distanceSquared(NEAR_TARGET_X, waterY) < 4.0D, "sealed water food is inside interaction distance");
+        require(!goal.shouldExecute(), "sealed underwater food is rejected despite interaction distance");
+        require(edible.matched, "underwater food reaches the production predicate before map rejection");
+        require(
+            edible.consumeCalls == consumed && maid.getFavorability() == favorability
+                && world.getBlock(NEAR_TARGET_X, waterY, Z) == Blocks.melon_block,
+            "sealed water rejection keeps food and grants no consumption reward");
+        require(
+            !goal.continueExecuting() && maid.getNavigator()
+                .noPath(),
+            "sealed water rejection leaves no target or route");
+        record(
+            "WATER_SEALED_NEAR_TARGET PASS selected=false consumed=0 distanceSquared="
+                + distanceSquared(NEAR_TARGET_X, waterY));
+
+        require(
+            world.setBlock(NEAR_TARGET_X, waterY - 1, Z, Blocks.melon_block),
+            "place earlier unreachable water candidate");
+        require(
+            world.setBlock(X, waterY + 1, Z, Blocks.melon_block),
+            "place later water candidate around the start node");
+        clearSearchCooldown();
+        edible.expect(X, waterY + 1);
+        edible.competeAt(NEAR_TARGET_X, waterY - 1);
+        require(goal.shouldExecute(), "water search reuses visited cells after the first candidate exhausts the map");
+        require(
+            edible.earlierMatched && edible.matched,
+            "water search checks the unreachable candidate before its cached match");
+        goal.startExecuting();
+        goal.updateTask();
+        require(
+            edible.consumeCalls == consumed + 1 && world.isAirBlock(X, waterY + 1, Z),
+            "later water candidate is consumed through the real callback");
+        require(
+            world.getBlock(NEAR_TARGET_X, waterY - 1, Z) == Blocks.melon_block,
+            "earlier water candidate remains rejected");
+        require(world.setBlock(NEAR_TARGET_X, waterY - 1, Z, Blocks.stone), "restore the water fixture floor");
+        require(
+            world.setBlock(X, waterY + 1, Z, Blocks.water),
+            "restore submerged eyes after cached target consumption");
+        require(
+            maid.handleWaterMovement() && maid.isInsideOfMaterial(Material.water),
+            "cached-map probe remains submerged");
+        record("WATER_EXHAUSTED_MAP_LATER_CANDIDATE PASS earlierRejected=true laterConsumed=true");
+
+        require(world.setBlock(X + 1, waterY, Z, Blocks.water), "open the lower eastern wall into water");
+        require(world.setBlock(X + 1, waterY + 1, Z, Blocks.water), "open the upper eastern wall into water");
+        clearSearchCooldown();
+        edible.expect(NEAR_TARGET_X, waterY);
+        require(goal.shouldExecute(), "opening the water cell makes the original nearby food reachable");
+        require(edible.matched, "opened water food reaches the production predicate");
+        goal.startExecuting();
+        require(
+            maid.getNavigator()
+                .noPath(),
+            "opened nearby water food uses immediate interaction");
+        goal.updateTask();
+        require(
+            edible.consumeCalls == consumed + 2 && world.isAirBlock(NEAR_TARGET_X, waterY, Z),
+            "opened water target is actually consumed exactly once");
+        require(!goal.continueExecuting(), "successful water use clears the selected target");
+        record(
+            "WATER_OPENED_NEAR_TARGET PASS selected=true consumed=1 distanceSquared="
+                + distanceSquared(NEAR_TARGET_X, waterY));
     }
 
     private double distanceSquared(int targetX, int targetY) {
@@ -300,7 +404,8 @@ public final class MaidEdibleReachabilitySmoke {
         try {
             if (maid != null) maid.setDead();
             for (ForgeChunkManager.Ticket ticket : chunkTickets) ForgeChunkManager.releaseTicket(ticket);
-            if (failure == null) record("PASS actualWorld=true productionGoal=true reachabilityCases=4");
+            if (failure == null)
+                record("PASS actualWorld=true productionGoal=true reachabilityCases=7 landCases=4 waterCases=3");
             Files.write(Paths.get("observations.txt"), observations, StandardCharsets.UTF_8);
             Files.write(Paths.get("result.txt"), (failure == null ? "PASS" : "FAIL").getBytes(StandardCharsets.UTF_8));
         } catch (Throwable cleanupFailure) {
@@ -344,6 +449,8 @@ public final class MaidEdibleReachabilitySmoke {
         private boolean matched;
         private boolean competing;
         private boolean earlierMatched;
+        private int earlierX;
+        private int earlierY;
 
         private void expect(int targetX, int targetY) {
             this.targetX = targetX;
@@ -351,13 +458,21 @@ public final class MaidEdibleReachabilitySmoke {
             this.matched = false;
             this.competing = false;
             this.earlierMatched = false;
+            this.earlierX = NEAR_TARGET_X;
+            this.earlierY = Y - 1;
+        }
+
+        private void competeAt(int x, int y) {
+            this.competing = true;
+            this.earlierX = x;
+            this.earlierY = y;
         }
 
         @Override
         public boolean shouldMoveTo(EntityMaid candidate, int x, int y, int z, Block block, int metadata) {
             if (this.competing && candidate == maid
-                && x == NEAR_TARGET_X
-                && y == Y - 1
+                && x == this.earlierX
+                && y == this.earlierY
                 && z == Z
                 && block == Blocks.melon_block) {
                 require(!this.matched, "earlier unreachable candidate is checked first");

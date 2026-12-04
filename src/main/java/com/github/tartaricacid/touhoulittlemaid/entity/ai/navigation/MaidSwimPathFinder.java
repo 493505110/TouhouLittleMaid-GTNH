@@ -177,11 +177,7 @@ public final class MaidSwimPathFinder {
 
     /** Finds a water destination or returns the closest explored route when the destination is unreachable. */
     PathEntity findPath(PathPoint goal, float range) {
-        PathPoint startCell = new PathPoint(
-            MathHelper.floor_double(this.bounds.minX),
-            MathHelper.floor_double(this.bounds.minY + 0.5D),
-            MathHelper.floor_double(this.bounds.minZ));
-        Node searchStart = new Node(startCell, null, this.start.x, this.start.y, this.start.z, 0);
+        Node searchStart = targetStart();
         boolean boarding = isBoardingTarget(goal);
         TargetResult result = searchTargetPath(searchStart, goal, boarding, range);
         Node end = result.end;
@@ -198,6 +194,32 @@ public final class MaidSwimPathFinder {
             positions[node.steps - 1] = Vec3.createVectorHelper(node.x, node.y, node.z);
         }
         return new SwimPath(points, positions, goal, result.reached);
+    }
+
+    // Shared with the arrival map; preserve the physical position alongside the evaluator's rounded cell.
+    Node targetStart() {
+        PathPoint startCell = new PathPoint(
+            MathHelper.floor_double(this.bounds.minX),
+            MathHelper.floor_double(this.bounds.minY + 0.5D),
+            MathHelper.floor_double(this.bounds.minZ));
+        return new Node(startCell, null, this.start.x, this.start.y, this.start.z, 0);
+    }
+
+    // Only the caller applies search bounds or budgets. Both searches use identical swept collision checks.
+    List<Node> targetNeighbors(Node from, Predicate<Node> accepts) {
+        List<Node> neighbors = new ArrayList<>();
+        for (DirectionStep direction : TARGET_DIRECTIONS) {
+            PathPoint cell = new PathPoint(
+                from.cell.xCoord + direction.x,
+                from.cell.yCoord + direction.y,
+                from.cell.zCoord + direction.z);
+            int surfaceMalus = from.surfaceMalus + (isSurfaceRise(from.cell, direction) ? 1 : 0);
+            Node next = step(from, direction.x, direction.y, direction.z, cell, surfaceMalus);
+            if (accepts.test(next) && canEnter(next)) {
+                neighbors.add(next);
+            }
+        }
+        return neighbors;
     }
 
     // PORT: upstream MaidSelectivePathFinding / MaidUnderWaterBoardingPathFinder and vanilla 1.20 PathFinder.
@@ -225,34 +247,21 @@ public final class MaidSwimPathFinder {
             if (!(node.cell.distanceTo(searchStart.cell) < range)) {
                 continue;
             }
-            for (DirectionStep direction : TARGET_DIRECTIONS) {
-                PathPoint cell = new PathPoint(
-                    node.cell.xCoord + direction.x,
-                    node.cell.yCoord + direction.y,
-                    node.cell.zCoord + direction.z);
-                if (closed.contains(cell)) {
-                    continue;
-                }
-                int surfaceMalus = node.surfaceMalus + (isSurfaceRise(node.cell, direction) ? 1 : 0);
-                Node next = step(node, direction.x, direction.y, direction.z, cell, surfaceMalus);
+            for (Node next : targetNeighbors(node, candidate -> {
+                Node previous = visited.get(candidate.cell);
                 // Range bounds geometric travel; surface penalties only affect path preference.
-                if (!(next.walkedDistance < range)) {
-                    continue;
+                return !closed.contains(candidate.cell) && candidate.walkedDistance < range
+                    && (previous == null || targetCost(previous) > targetCost(candidate));
+            })) {
+                PathPoint cell = next.cell;
+                visited.put(cell, next);
+                // Target.updateBest runs when an improved node is generated, before it is popped.
+                float distance = pathHeuristic(cell, goal, boarding);
+                if (distance < bestDistance) {
+                    bestCell = cell;
+                    bestDistance = distance;
                 }
-                Node previous = visited.get(cell);
-                if (previous != null && targetCost(previous) <= targetCost(next)) {
-                    continue;
-                }
-                if (canEnter(next)) {
-                    visited.put(cell, next);
-                    // Target.updateBest runs when an improved node is generated, before it is popped.
-                    float distance = pathHeuristic(cell, goal, boarding);
-                    if (distance < bestDistance) {
-                        bestCell = cell;
-                        bestDistance = distance;
-                    }
-                    pending.add(next);
-                }
+                pending.add(next);
             }
         }
         // Nodes are immutable here. An open best cell can improve before the search ends.
@@ -394,7 +403,7 @@ public final class MaidSwimPathFinder {
         return route;
     }
 
-    private record Node(PathPoint cell, Node previous, double x, double y, double z, int steps, int surfaceMalus,
+    record Node(PathPoint cell, Node previous, double x, double y, double z, int steps, int surfaceMalus,
         float walkedDistance, float pathCost) {
 
         private Node(PathPoint cell, Node previous, double x, double y, double z, int steps, int surfaceMalus) {
