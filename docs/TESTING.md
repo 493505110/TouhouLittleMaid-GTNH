@@ -6024,3 +6024,46 @@ SHA256 为 `771F278B26C22AA7953FD2AE0DD3CF71F27F9115A0AC03890AB8D5DCFF1242A7`。
 实际构建和专用服使用 JDK 25；专项 source / target8 仅绕过本地 `ct.sym` 限制，
 不作为 Java17 运行证据。本轮验证注册任务创建的真实生产 goal、世界候选、占座与原生路径，
 不扩称自动调度、完整行走入座、真人联机或完整 GTNH 整包验收。
+
+## 262. P3：普通农场接受 Crop 类型的非 BlockCrops 种子
+
+2026-12-04。上游 `entity/task/TaskNormalFarm#isSeed` 按 Forge `PlantType.CROP` 与非空气植物识别，
+`canPlant` 按底座支持判断；本端额外要求 `BlockCrops`，漏掉原版南瓜和西瓜茎。
+上游与本端 `TaskMelon` 均只负责果实收获，种茎属于普通农场职责。
+
+真实 1.7.10 源码核对：`ItemSeeds` 实现物品 `IPlantable`，除下界疣为 `Nether` 外返回 `Crop`；
+`BlockStem` 继承 `BlockBush`，不是 `BlockCrops`，`BlockBush#getPlantType` 明确将两种茎列为 `Crop`。
+`Block#canSustainPlant` 在底座 y+1 查询植物与类型，`Crop` 支持 farmland。
+本端通过物品 `IPlantable#getPlant` / `getPlantType` / `getPlantMetadata` 映射上游 block plantable，
+保留 seed handler 优先与既有收获逻辑；底座 handler 路由另列未完成项。
+
+新增独立 `MaidFarmSeedSmoke` 与 init script，使用真实 WorldServer、注册普通农场及其生产 goal。
+12 组包含主手南瓜、副手西瓜替换草丛、可用小背包槽小麦、自定义非 BlockCrops Crop 植物与目标 metadata3；
+验证实际方块、扣一份种子、对应手挥动和目标坐标查询。拒绝 Plains 却返回 BlockCrops 的错误类型、
+空气 / null 植物、null / 零数量栈；回归普通 Item 的旧 seed handler void 回调、handler 否决和内置下界疣。
+baseline / fixed 仅改变标签，执行相同矩阵。自定义探针仅为专项注册的扩展，不代表已发布附属模组。
+
+```powershell
+$env:GRADLE_USER_HOME = Join-Path (Get-Location) '_work/gradle-home'
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-farm-seed-smoke.gradle -PfarmSeedSmokeNativeJdk=true -PfarmSeedCase=baseline runServer --offline --no-problems-report
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-farm-seed-smoke.gradle -PfarmSeedSmokeNativeJdk=true -PfarmSeedCase=fixed spotlessApply build runServer --offline --no-problems-report
+```
+
+有效基线 `_work/maid-farm-seed-smoke/baseline-seed-0-1796385183420/result.txt=FAIL`，
+`_work/farm-seed-baseline.log` 为 `BUILD FAILED in 3m 26s`，`SUMMARY cases=12 failures=4`。
+南瓜、西瓜、自定义 Crop 非 BlockCrops 植物未识别，Plains 却返回 BlockCrops 的探针被误收；
+小麦背包种植、内置下界疣、旧 handler 回调与否决、其余无效种子拒绝均通过。
+
+修复后 `_work/maid-farm-seed-smoke/fixed-seed-0-1796385396841/result.txt=PASS`，
+`SUMMARY cases=12 failures=0`。主手南瓜、副手西瓜替草丛、背包小麦与扩展 Crop 均真实放置，
+metadata 正确，3 份种子减至 2 份，对应工作手挥动；扩展 metadata 在目标坐标查询一次。
+Plains 类型正确拒绝，旧 handler 与下界疣回归通过。
+`_work/farm-seed-fixed.log` 为 `BUILD SUCCESSFUL in 3m 11s`，37 项任务，
+16 项执行、21 项 up-to-date，配置缓存保存，生产及专项 Checkstyle 零 error。
+发布 JAR `touhou_little_maid-4239b81-master+4239b813a9-dirty.jar` 包含生产类且不含 smoke 类，
+SHA256 为 `2AB7A5B7B2F202D8E9B48385886C623108C95F27F3997CD7CE1AAE2379473401`。
+`downgradeApiJar` 的既有非 API 类型缺失诊断仍存在，任务与完整构建成功。
+
+实际构建和服务端使用 JDK 25，专项 source / target8 为本地 `ct.sym` 绕行，不作为 Java17 运行证据。
+所有地块均在 2.5 格实际交互范围内；本轮验证真实生产 goal 的选种、放置与库存行为，
+不扩称自动调度、自然行走、完整 GTNH 整包或外部已发布附属验收。

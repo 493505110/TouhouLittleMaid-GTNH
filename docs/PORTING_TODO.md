@@ -789,6 +789,12 @@
       - [x] P3 普通作物和内置下界疣允许在可替换的非液体方块处播种，仍要求对应底座。
             普通种子通过 1.7.10 的 `IPlantable` 获取作物和初始 metadata；内置播种确认方块放置成功后播放音效并扣种。
             特殊作物处理器可返回实际种子成本，旧 `plant` 回调继续通过默认方法接入。
+      - [x] P3 普通农场默认种子按上游 `TaskNormalFarm#isSeed` 的 Forge `Crop` 类型和非空气植物识别，
+            不再要求植物继承 `BlockCrops`，因而接受原版南瓜 / 西瓜茎。默认 `canPlant` 继续检查真实底座支持与
+            可替换空间；收获成熟度仍适用 `BlockCrops`，瓜果收获仍属 `TaskMelon`。主副手 / 背包扣种和旧扩展专项见
+            `TESTING.md` 第 262 节。
+      - [ ] P3 特殊作物 `canPlant` 的底座 handler 入口：上游先按支持方块查询 block crop handler，
+            本端仍先按 seed 查询；需独立补齐底座优先和既有 seed handler 兼容回归。
       - [x] P3 对齐上游 `MaidFarmlandTrample`：Forge 1.7.10 没有可取消的耕地踩踏事件，
             女仆覆写 `EntityLivingBase#updateFallState`，在保留水中移动、跌落伤害和落地粒子的同时跳过
             `Blocks.farmland#onFallenUpon`。普通实体继续使用原版踩踏规则。

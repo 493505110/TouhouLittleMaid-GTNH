@@ -5,10 +5,12 @@ import java.util.List;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockCrops;
 import net.minecraft.enchantment.EnchantmentHelper;
+import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemHoe;
 import net.minecraft.item.ItemStack;
 import net.minecraft.world.World;
+import net.minecraftforge.common.EnumPlantType;
 import net.minecraftforge.common.IPlantable;
 import net.minecraftforge.common.util.ForgeDirection;
 
@@ -29,7 +31,7 @@ import com.github.tartaricacid.touhoulittlemaid.util.SoundUtil;
  * mode: drops go straight into the maid backpack and the crop is reset to age
  * 0 so it regrows. With a hoe in the main hand the maid destroys the crop
  * instead. {@code ISpecialCropHandler} handles registered seed and crop
- * overrides before the vanilla {@code BlockCrops} rules.
+ * overrides before default seed/harvest rules. Crop-type plantables need not extend BlockCrops.
  * </p>
  */
 public class TaskNormalFarm implements IFarmTask {
@@ -57,7 +59,12 @@ public class TaskNormalFarm implements IFarmTask {
         if (handler != null) {
             return handler.isSeed(maid, stack);
         }
-        return stack != null && stack.stackSize > 0 && getPlant(maid, stack, 0, 0, 0) instanceof BlockCrops;
+        if (stack == null || stack.stackSize <= 0 || !(stack.getItem() instanceof IPlantable plantable)) {
+            return false;
+        }
+        Block plant = plantable.getPlant(maid.worldObj, 0, 0, 0);
+        return plantable.getPlantType(maid.worldObj, 0, 0, 0) == EnumPlantType.Crop && plant != null
+            && plant != Blocks.air;
     }
 
     @Override
@@ -108,7 +115,7 @@ public class TaskNormalFarm implements IFarmTask {
             return false;
         }
         Block plant = getPlant(maid, seed, x, y, z);
-        if (!(plant instanceof BlockCrops)) {
+        if (plant == null || plant == Blocks.air) {
             return false;
         }
         Block soil = world.getBlock(x, y - 1, z);
@@ -146,7 +153,7 @@ public class TaskNormalFarm implements IFarmTask {
     }
 
     private static Block getPlant(EntityMaid maid, ItemStack seed, int x, int y, int z) {
-        if (seed == null || !(seed.getItem() instanceof IPlantable)) {
+        if (seed == null || seed.stackSize <= 0 || !(seed.getItem() instanceof IPlantable)) {
             return null;
         }
         return ((IPlantable) seed.getItem()).getPlant(maid.worldObj, x, y, z);
