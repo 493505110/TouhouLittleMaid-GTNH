@@ -5,11 +5,15 @@ import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.locks.LockSupport;
 
 import net.minecraft.command.ICommandSender;
 import net.minecraft.entity.passive.EntityCow;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.init.Blocks;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.management.ItemInWorldManager;
 import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.ChunkCoordinates;
@@ -17,7 +21,15 @@ import net.minecraft.util.IChatComponent;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
 
+import org.apache.logging.log4j.core.LogEvent;
+import org.apache.logging.log4j.core.Logger;
+import org.apache.logging.log4j.core.appender.AbstractAppender;
+
+import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
+import com.github.tartaricacid.touhoulittlemaid.capability.MaidNumCapability;
+import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.mojang.authlib.GameProfile;
 
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.Mod;
@@ -50,8 +62,12 @@ public final class MaidCommandSmoke {
         }
         try {
             testCommand();
+            testMaidNum();
+            testAiDiagnostics();
             complete("PASS");
-            System.out.println("MAID_COMMAND_XP_PASS permission=1 maid=1 wrongType=1 missing=1 negativeClamp=1");
+            System.out.println(
+                "MAID_COMMAND_XP_PASS permission=1 maid=1 wrongType=1 missing=1 negativeClamp=1"
+                    + " maidNumSelectors=true twoPlayers=true aiSlowLog=true disabledSilent=true noAiSilent=true");
         } catch (Throwable failure) {
             failure.printStackTrace();
             complete("FAIL");
@@ -108,6 +124,150 @@ public final class MaidCommandSmoke {
         require(
             hasTranslation(sender.messages, "commands.touhou_little_maid.maid.xp.success"),
             "clamped success feedback");
+    }
+
+    private void testMaidNum() {
+        MinecraftServer server = MinecraftServer.getServer();
+        WorldServer world = server.worldServerForDimension(0);
+        EntityPlayerMP first = new EntityPlayerMP(
+            server,
+            world,
+            new GameProfile(UUID.randomUUID(), "CountFirst"),
+            new ItemInWorldManager(world));
+        EntityPlayerMP second = new EntityPlayerMP(
+            server,
+            world,
+            new GameProfile(UUID.randomUUID(), "CountSecond"),
+            new ItemInWorldManager(world));
+        List<EntityPlayerMP> players = server.getConfigurationManager().playerEntityList;
+        require(players.isEmpty(), "isolated command world has no connected players");
+        int originalLimit = GeneralConfig.ownerMaxMaidNum;
+        try {
+            players.add(first);
+            players.add(second);
+            GeneralConfig.ownerMaxMaidNum = 100;
+            CapturingSender sender = new CapturingSender(world, true);
+            require(execute(sender, "tlm maid_num set @a 10") == 1, "set accepts two native selector results");
+            require(
+                MaidNumCapability.get(first) == 10 && MaidNumCapability.get(second) == 10,
+                "set reaches both players");
+            require(execute(sender, "tlm maid_num add @a 4") == 1, "add accepts multiple players");
+            require(
+                MaidNumCapability.get(first) == 14 && MaidNumCapability.get(second) == 14,
+                "add reaches both players");
+            require(execute(sender, "tlm maid_num min @a 3") == 1, "min accepts multiple players");
+            require(
+                MaidNumCapability.get(first) == 11 && MaidNumCapability.get(second) == 11,
+                "min reaches both players");
+            sender.messages.clear();
+            require(
+                execute(sender, "tlm maid_num get @a") == 1 && sender.messages.size() == 2,
+                "query returns one value per selected player");
+            require(execute(sender, "tlm maid_num set CountFirst 4") == 1, "literal username fallback");
+            require(
+                MaidNumCapability.get(first) == 4 && MaidNumCapability.get(second) == 11,
+                "name selects one player");
+            require(execute(sender, "tlm maid_num set @a[name=CountSecond] 5") == 1, "filtered selector");
+            require(
+                MaidNumCapability.get(first) == 4 && MaidNumCapability.get(second) == 5,
+                "filter selects one player");
+            require(
+                execute(new CapturingSender(world, false), "tlm maid_num set @a 0") == 0,
+                "root permission still enforced");
+            require(execute(sender, "tlm maid_num set @a -1") == 0, "invalid count rejected before mutation");
+            require(
+                execute(sender, "tlm maid_num set @a[name=MissingCount] 0") == 0,
+                "empty selector reports missing player");
+            require(
+                MaidNumCapability.get(first) == 4 && MaidNumCapability.get(second) == 5,
+                "rejected commands leave both counts intact");
+        } finally {
+            players.remove(first);
+            players.remove(second);
+            GeneralConfig.ownerMaxMaidNum = originalLimit;
+        }
+    }
+
+    private void testAiDiagnostics() {
+        require(!GeneralConfig.maidAiTimeDebug, "AI timing defaults off in the fresh config");
+        boolean originalDebug = GeneralConfig.maidAiTimeDebug;
+        int originalRange = GeneralConfig.maidNonHomeRange;
+        Logger logger = (Logger) TouhouLittleMaid.LOGGER;
+        CapturingAppender appender = new CapturingAppender();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            WorldServer world = MinecraftServer.getServer()
+                .worldServerForDimension(0);
+            EntityMaid maid = new EntityMaid(world);
+            maid.setPosition(33.5D, 80.0D, 33.5D);
+            GeneralConfig.maidNonHomeRange = 13;
+            final int[] sensorCalls = { 0 };
+            maid.getBrain()
+                .addSensor(1, entity -> {
+                    sensorCalls[0]++;
+                    long deadline = System.nanoTime() + 75_000_000L;
+                    while (System.nanoTime() < deadline) LockSupport.parkNanos(1_000_000L);
+                });
+            maid.ticksExisted++;
+            maid.getBrain()
+                .tick();
+            require(
+                sensorCalls[0] == 1 && appender.messages.isEmpty(),
+                "slow sensor runs without logging when disabled");
+            GeneralConfig.maidAiTimeDebug = true;
+            maid.ticksExisted++;
+            maid.getBrain()
+                .tick();
+            require(appender.messages.size() == 1, "enabled slow Brain emits one warning");
+            String message = appender.messages.get(0);
+            require(
+                message.contains("Pos: (33,80,33)") && message.contains(
+                    "Task ID: " + maid.getTask()
+                        .getId())
+                    && message.contains("Search Range: 13"),
+                "warning carries actual position, task and non-home range");
+            maid.setHomeMode(true);
+            maid.setHomeArea(33, 80, 33, 19);
+            maid.ticksExisted++;
+            maid.getBrain()
+                .tick();
+            require(
+                appender.messages.size() == 2 && appender.messages.get(1)
+                    .contains("Search Range: 19"),
+                "home diagnostic uses actual restriction radius");
+            maid.setNoAi(true);
+            maid.ticksExisted++;
+            maid.getBrain()
+                .tick();
+            require(appender.messages.size() == 2 && sensorCalls[0] == 3, "NoAI skips sensors and timing log");
+            EntityMaid fast = new EntityMaid(world);
+            fast.setPosition(33.5D, 80.0D, 33.5D);
+            fast.getBrain()
+                .tick();
+            require(appender.messages.size() == 2, "ordinary fast Brain does not emit a slow warning");
+        } finally {
+            logger.removeAppender(appender);
+            appender.stop();
+            GeneralConfig.maidAiTimeDebug = originalDebug;
+            GeneralConfig.maidNonHomeRange = originalRange;
+        }
+    }
+
+    private static final class CapturingAppender extends AbstractAppender {
+
+        private final List<String> messages = new ArrayList<>();
+
+        private CapturingAppender() {
+            super("MaidAiTimingSmoke", null, null);
+        }
+
+        @Override
+        public void append(LogEvent event) {
+            String message = event.getMessage()
+                .getFormattedMessage();
+            if (message.startsWith("Maid's AI taking too long!")) messages.add(message);
+        }
     }
 
     private static int execute(CapturingSender sender, String command) {

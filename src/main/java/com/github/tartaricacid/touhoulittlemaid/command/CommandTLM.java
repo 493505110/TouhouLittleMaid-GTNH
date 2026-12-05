@@ -52,32 +52,7 @@ public class CommandTLM extends CommandBase {
             return;
         }
         if (args.length > 0 && "maid_num".equals(args[0])) {
-            if (args.length < 3 || !("get".equals(args[1]) || "set".equals(args[1])
-                || "add".equals(args[1])
-                || "min".equals(args[1]))) {
-                sender.addChatMessage(new ChatComponentText(getCommandUsage(sender)));
-                return;
-            }
-            EntityPlayerMP target = getPlayer(sender, args[2]);
-            if (!"get".equals(args[1])) {
-                if (args.length != 4) {
-                    sender.addChatMessage(new ChatComponentText(getCommandUsage(sender)));
-                    return;
-                }
-                int count = parseIntBounded(sender, args[3], 0, Integer.MAX_VALUE);
-                switch (args[1]) {
-                    case "set" -> MaidNumCapability.set(target, count);
-                    case "add" -> MaidNumCapability.add(target, count);
-                    case "min" -> MaidNumCapability.min(target, count);
-                    default -> {}
-                }
-            }
-            sender.addChatMessage(
-                new ChatComponentText(
-                    target.getCommandSenderName() + ": "
-                        + MaidNumCapability.get(target)
-                        + "/"
-                        + GeneralConfig.ownerMaxMaidNum));
+            handleMaidNum(sender, args);
             return;
         }
         if (args.length > 0 && "status".equals(args[0])) {
@@ -205,6 +180,35 @@ public class CommandTLM extends CommandBase {
             builder.append(value);
         }
         return builder.toString();
+    }
+
+    // PORT: upstream command/subcommand/MaidNumCommand — 1.7.10 player selectors return arrays.
+    private void handleMaidNum(ICommandSender sender, String[] args) {
+        boolean query = args.length == 3 && "get".equals(args[1]);
+        boolean change = args.length == 4 && ("set".equals(args[1]) || "add".equals(args[1]) || "min".equals(args[1]));
+        if (!query && !change) {
+            sender.addChatMessage(new ChatComponentText(getCommandUsage(sender)));
+            return;
+        }
+        int count = query ? 0 : parseIntBounded(sender, args[3], 0, Integer.MAX_VALUE);
+        EntityPlayerMP[] targets = PlayerSelector.matchPlayers(sender, args[2]);
+        if (targets == null || targets.length == 0) {
+            targets = new EntityPlayerMP[] { getPlayer(sender, args[2]) };
+        }
+        for (EntityPlayerMP target : targets) {
+            switch (args[1]) {
+                case "set" -> MaidNumCapability.set(target, count);
+                case "add" -> MaidNumCapability.add(target, count);
+                case "min" -> MaidNumCapability.min(target, count);
+                default -> {}
+            }
+            sender.addChatMessage(
+                new ChatComponentText(
+                    target.getCommandSenderName() + ": "
+                        + MaidNumCapability.get(target)
+                        + "/"
+                        + GeneralConfig.ownerMaxMaidNum));
+        }
     }
 
     private void handlePower(ICommandSender sender, String[] args) {

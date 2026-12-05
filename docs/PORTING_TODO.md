@@ -3,6 +3,74 @@
 规则：任何发现的 API 降级、依赖缺失、行为差异都记录在这里，并标注阶段。
 完成的条目不删除，改为 `[x]` 并备注验证方式。
 
+## 上游差距续查（2026-12-05，a121f08）
+
+基准为本端 `a121f085d500` 与只读 `ref/upstream-1.20` 的
+`8a3ac5e9eacf0c6d63adf8832949f3ce81484fe6`。本轮抽查实体 / 战斗、导航、
+物品 / 方块、客户端模型及管理入口；以下为静态调用链确认的差异，后续修复及验证分别记录在条目中。
+条目的 P 编号是移植阶段，不是缺陷严重程度；未列出的功能不据此视为完全等价。
+
+- [ ] P3：补齐女仆近战的原版附魔处理链。本端 `entity/passive/EntityMaid.java:1812–1823`
+      只读取攻击属性、调用目标受伤并执行 `Item#hitEntity`；没有额外附魔伤害、击退、
+      火焰附加或双方附魔命中回调。上游 `EntityMaid.java:926` 通过 `super.doHurtTarget`
+      继承原生处理。因此给相同的剑添加锋利 / 亡灵杀手、击退或火焰附加，不会获得对应效果；
+      目标荆棘等依赖命中回调的效果也缺少入口。目标平台已有这些 API，见本端反编译
+      `build/rfg/minecraft-src/java/net/minecraft/entity/monster/EntityMob.java:129–163` 的
+      `EnchantmentHelper`、击退和点燃调用。这不是横扫之刃等现代附魔缺失的范围边界。
+- [ ] P3：补齐幼年妖精的飞行速度差异。上游 `entity/monster/EntityFairy.java:49–50,223–235`
+      在幼年状态为飞行速度施加 `MULTIPLY_BASE +0.2`；本端同类 `:119–121` 仅同步标志，
+      `moveEntityWithHeading:159–182` 的加速度和阻尼不读取幼年状态，成年 / 幼年使用同一运动规则。
+      1.7.10 飞行导航改写是既有适配边界，但幼年相对成年更快的规则尚未复现；不能将其
+      表述为本端实际飞行速度精确比上游低 20%。
+- [ ] P2：恢复祭坛实体占位物的直接生成操作。本端 `item/ItemEntityPlaceholder.java:49–55`
+      仅右键打开 NEI，没有 `onItemUse`；`ModItems.java:460–463` 已会创建带 `RecipeId`
+      的创造栏占位物。上游同类 `:90–103` 在点击方块顶面时按配方生成实体并消耗物品。
+      因此本端创造栏的实体占位物无法按上游直接生成对应产物；NEI 查询替代不包含该操作。
+      文件头“尚无祭坛配方注册器”的早期说明也已过时。此项不表示正常祭坛仪式不能生成实体。
+- [ ] P5：区分 Gecko 条件动画中的可饮用与喷溅药水。本端
+      `client/animation/gecko/condition/InnerClassify.java:48–49` 对所有 `ItemPotion` 返回
+      `throwable_potion`；上游同类 `:35–36` 只匹配 `ThrowablePotionItem`。
+      1.7.10 饮用 / 喷溅药水共用一个物品类，已有 `ItemPotion.isSplash(metadata)` 可区分。
+      普通药水或水瓶因此会选择投掷药水的持物 / 挥手 clip；内置动画已有对应 clip。
+      此结论不表示实际喝药、药效或 `drink` 动画失效。
+- [ ] P5：对齐女仆模型包实体缩放的范围限制。上游
+      `client/resource/pojo/MaidModelInfo.java:256` 将 `render_entity_scale` 夹到 0.2–2.0；
+      本端 `client/resource/MaidModelPacks.java:452,638–648` 只检查有限正数，
+      `client/renderer/entity/RenderMaid.java:173–174` 直接应用该值。
+      同一包配置 10 时上游缩放为 2，本端为 10；配置 0.1 时分别为 0.2 和 0.1。
+      本端坐垫加载器已保留该限制；本项仅针对女仆模型，不把物品缩放错误并入结论。
+- [ ] P2 / P5：手办名称读取自定义模型包元数据。本端 `item/ItemGarageKit.java:107–121`
+      只查询 `skin.touhou_little_maid.<modelId>`，缺少语言键时直接显示原始 ID；上游同类
+      `:96–100` 从模型条目读取名称并经 `ParseI18n` 本地化。本端模型列表已有
+      `MaidModelPacks#getDisplayName`，但手办未接入。自定义包没有另行提供上述旧语言键时，
+      手办会显示 `namespace:model`，与模型选择页及上游名称不同。
+- [x] P6：补齐 `maid_num` 管理命令的多玩家选择器。本端 `command/CommandTLM.java:61`
+      使用 `CommandBase#getPlayer` 且未覆写 `isUsernameIndex`；原生 `matchOnePlayer`
+      对多个结果返回 null，因此两人以上在线时 `/tlm maid_num set @a 0` 会报找不到玩家。
+      上游 `command/subcommand/MaidNumCommand.java:29–49` 接受并遍历多个玩家。
+      1.7.10 的 `PlayerSelector.matchPlayers` 已可用，本端 `power` 分支也已使用该入口；
+      该差异不需要引入 Brigadier 或现代实体选择器。
+      已用原生玩家选择器数组遍历处理 get / set / add / min；保留权限、单用户名回退和先验证参数再修改。
+      两个真实 EntityPlayerMP 加入原生玩家列表后的命令分发专项及完整构建通过，见 `TESTING.md` 第 297 节。
+- [x] P6：补齐上游可选的 AI 超时诊断。上游 `config/ServerConfig.java:27–29` 提供
+      `MaidAITimeDebug`，`entity/passive/EntityMaid.java:509–528` 在 Brain 单次超过 50 ms 时
+      记录耗时、坐标、任务和范围。本端 `GeneralConfig` 没有对应开关，
+      `EntityMaid.java:2447` 直接调用 Brain，亦没有等价计时日志；现有 `debugLog` 不是替代。
+      这是运维诊断差距，不是已有性能退化的原因或证明。
+      已增加默认关闭的 `general.MaidAITimeDebug`；只计时服务端启用 AI 的 Brain，超过 50 ms 记录
+      真实坐标、任务 ID 与家园 / 非家园范围。关闭时不读取时钟；NoAI 保持原跳过行为。
+      真实扩展传感器延迟与 Log4j 日志捕获、关闭 / 快速 / NoAI 静默检查及完整构建通过，见第 297 节。
+
+既有差异继续单独跟踪：陆地 evaluator 仍依赖 1.7.10 `getSafePoint` 和部分现代规则筛选，
+未知模组路径类型 / 碰撞仍需适配；弓箭沿用原生碰撞，缺少上游命中时的友军保护；本地模型包
+需重启而非 F3+T 热重载。以上已有记录，不将最新已补齐的梯子入口重新列为遗漏。
+在线下载、游泳碰撞箱、LLM / TTS / STT、将棋及缺少目标依赖的兼容层仍遵守既定范围。
+
+验证：Amazon Corretto 25.0.4 执行标准 `gradlew.bat build` 成功（2m 8s，
+30 项任务，14 项执行、16 项 up-to-date，保留配置缓存），`test` 为 `NO-SOURCE`。
+初次构建的 `downgradeTestClasses` 输出了项目类查找 ERROR，但任务和完整构建返回成功；
+本轮没有据此声明单元测试、Java 17 实际运行或客户端 / 专用服行为通过。
+
 ## 上游差距复核（2026-12-05）
 
 本次对照本端 `3a44da84` 与锁定上游 `8a3ac5e9`，核查 AI、物品 / 方块、

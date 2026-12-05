@@ -7354,3 +7354,29 @@ SHA-256：`3CD09E59F9C8A9A65F69D70AE62731CEB5BFAF91744965FE14A2B5DCC4468D2E`；
 ```powershell
 .\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-land-path-smoke.gradle -PmaidLandPathSmokeNativeJdk=true spotlessApply build runServer --offline --no-problems-report
 ```
+
+## 297. P6：多玩家女仆数量命令与 AI 超时诊断
+
+2026-12-05。对照上游 `command/subcommand/MaidNumCommand`、`config/ServerConfig` 和
+`entity/passive/EntityMaid#customServerAiStep`，完成续查中的两项管理入口差异。
+1.7.10 的 `PlayerSelector.matchPlayers` 返回玩家数组；原生 `CommandBase#getPlayer` 仅接受单个结果。
+女仆数量命令改为先验证参数再遍历结果，保留等级 2 权限和单用户名回退。
+`general.MaidAITimeDebug` 默认关闭；开启后只计时服务端启用 AI 的 Brain 更新，超过 50 ms
+以 ERROR 级别记录耗时、方块坐标、任务和当前家园 / 非家园范围。关闭时不增加时钟调用。
+
+扩充既有 `MaidCommandSmoke`，在真实 Forge 服务端通过原生命令管理器验证：两个
+`EntityPlayerMP` 进入原生玩家列表后，`@a` 的 get / set / add / min 均作用于两个玩家；
+单用户名、按名称过滤、权限拒绝、负数及空选择器也通过。玩家是隔离构造的原生实例，
+本专项不声称进行了两个联网客户端的实际操作。
+真实 Brain 扩展传感器各延迟至少 75 ms，Log4j 捕获两条生产日志，实测 75.3113 / 76.0428 ms，
+坐标 `(33,80,33)`、任务 `touhou_little_maid:idle`，非家园 / 家园范围分别为 13 / 19。
+关闭诊断、普通快速 Brain 及 NoAI 不产生慢日志；原 XP 命令检查同时通过。
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-command-smoke.gradle -PmaidCommandSmokeNativeJdk=true spotlessApply build runServer --offline --no-problems-report
+```
+
+Amazon Corretto 25.0.4，配置缓存保留；完整构建和专项成功，1m 26s、37 项任务。
+日志 `_work/upstream-fixes-p6.log`，结果目录 `_work/maid-command-smoke/run-1796474697966/`，
+`result.txt=PASS`，输出 `MAID_COMMAND_XP_PASS` 并含 `maidNumSelectors=true twoPlayers=true aiSlowLog=true`。
+NativeJdk 的 source / target 8 仅为夹具编译设置，不作为 Java 17 实际运行证明。

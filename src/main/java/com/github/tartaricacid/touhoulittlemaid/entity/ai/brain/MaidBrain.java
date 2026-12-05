@@ -15,10 +15,13 @@ import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.ai.EntityAIBase;
 import net.minecraft.entity.monster.EntityCreeper;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.util.MathHelper;
 import net.minecraftforge.common.MinecraftForge;
 
+import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidBrainSetupEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.task.IMaidTask;
+import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidPanic;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.VehicleManager;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.sensor.MaidPickupEntitiesSensor;
@@ -128,6 +131,30 @@ public final class MaidBrain {
         if (this.maid.worldObj.isRemote || this.maid.isNoAi()) {
             return;
         }
+        if (!GeneralConfig.maidAiTimeDebug) {
+            tickBrain();
+            return;
+        }
+        // PORT: upstream EntityMaid#customServerAiStep — time only this maid's server Brain update.
+        long started = System.nanoTime();
+        tickBrain();
+        long elapsed = System.nanoTime() - started;
+        if (elapsed > 50_000_000L) {
+            int range = this.maid.isHomeMode() && this.maid.hasHome() ? Math.round(this.maid.func_110174_bM())
+                : GeneralConfig.maidNonHomeRange;
+            TouhouLittleMaid.LOGGER.error(
+                "Maid's AI taking too long! Time: {} ms, Pos: ({},{},{}), Task ID: {}, Search Range: {}",
+                elapsed / 1_000_000.0D,
+                MathHelper.floor_double(this.maid.posX),
+                MathHelper.floor_double(this.maid.posY),
+                MathHelper.floor_double(this.maid.posZ),
+                this.maid.getTask()
+                    .getId(),
+                range);
+        }
+    }
+
+    private void tickBrain() {
         tickPanic();
         boolean panicEnabled = this.maid.getTask()
             .enablePanic(this.maid);

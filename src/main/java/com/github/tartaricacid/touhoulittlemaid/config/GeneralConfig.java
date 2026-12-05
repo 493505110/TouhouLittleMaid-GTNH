@@ -33,6 +33,8 @@ public final class GeneralConfig {
 
     /** Enables verbose logging for porting diagnostics. */
     public static boolean debugLog = false;
+    /** PORT: upstream ServerConfig.MAID_AI_TIME_DEBUG — server-side Brain calls slower than 50 ms. */
+    public static boolean maidAiTimeDebug = false;
 
     /**
      * Global multiplier for maid voice frequency, in percent. Upstream
@@ -112,6 +114,11 @@ public final class GeneralConfig {
         MaidTipConfig.load(configuration);
 
         debugLog = configuration.getBoolean("debugLog", CATEGORY_GENERAL, false, "Enable verbose porting diagnostics");
+        maidAiTimeDebug = configuration.getBoolean(
+            "MaidAITimeDebug",
+            CATEGORY_GENERAL,
+            false,
+            "Log maid Brain updates taking more than 50 ms, including position, task and search range");
         globalMaidSoundFrequency = configuration.getInt(
             "globalMaidSoundFrequency",
             CATEGORY_GENERAL,
