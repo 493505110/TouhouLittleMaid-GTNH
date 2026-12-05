@@ -6601,3 +6601,48 @@ compile-only fastutil，报 `NoClassDefFoundError: ReferenceArrayList`。已仅�
 为 `BUILD SUCCESSFUL in 46s`，37 项任务，生产和专项 Checkstyle 通过，输出
 `GECKO_ACTION_ANIMATION_SMOKE PASS checks=18`；配置缓存保存。
 本片验证控制器时序和 clip 选择，未启动游戏窗口，不扩称客户端视觉验收或 Java 17 运行验证。
+
+## 277. P3 / P6：管理员 NoAI 命令与停止 / 恢复
+
+2026-12-05。对照上游 `command/subcommand/MaidCommand` 与 `EntityMaid` 的更新边界，
+补齐 `/tlm maid <entityId> no_ai true|false`，保留 XP 命令和等级 2 管理员权限。
+Forge 1.7.10 没有 `Mob#setNoAi`；已核对 `CommandBase#parseBoolean`、
+`EntityAITasks#removeTask` 及 `EntityLiving(Base)` 的实际调度入口。使用独立 `NoAI` NBT
+和已有 int DataWatcher 的空闲位，避免 GUI byte flags 覆盖。旧档没有该键时默认开启 AI。
+
+禁用时移除并按原顺序重加相同目标实例，使原生调度器只对运行中的目标调用 `resetTask`，
+并清理攻击目标、主动用物、导航、跳跃和移动控制。禁用期间暂停 Brain、目标与主动拾取，
+保持 `isAIEnabled()` 为 true，避免原生改走旧游荡 / 浮水分支；重力、伤害、氧气、
+日程家园中心刷新、物品计时、背包、无线 IO、饰品、护盾被动响应和备份继续运行。
+NoAI 阻止按敌人主动举盾，但受箭矢触发的被动举盾仍正常到期收回。
+
+P3 适配边界：本端回家传送属于 `EntityAIMaidReturnHome` goal，NoAI 时暂停；
+上游 `SchedulePos#tick` 在外层更新中仍可按家园越界条件传送。这里保留本端冻结主动移动的
+语义，不把命令补齐声明为所有日程边界完全等价。
+
+新增 `MaidNoAiSmoke`，通过注册命令管理器和真实 `WorldServer#updateEntityWithOptionalForce`
+检查权限、错误布尔 / 目标反馈、重复禁用、GUI flags、XP、目标与扩展 Brain 传感器停止，
+以及导航 / 跳跃请求清理、主动拾取暂停、被动扩展背包继续、恢复后自然走到小麦并收割。
+另验证压缩 NBT 文件往返和旧档默认、原生 watcher 数据包编码 / 解码、落地和受伤、
+水下物理下沉与氧气减少，并加载完整包的真实 Battlegear 铁盾验证伤害拦截、耐久和 8 tick 被动时序。
+专项的可选盾依赖仅由 init script 注入，发布依赖未改变；可用 `-PnoAiShieldJar=<jar>` 指定测试 JAR。
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-no-ai-smoke.gradle -PnoAiSmokeNativeJdk=true spotlessApply build runServer --offline --no-problems-report
+```
+
+首轮 `_work/upstream-audit-20261205/no-ai-fixed.log` 的生产 build 任务通过，但专项设置
+`spawn-animals=false` 使原生 WorldServer 删除继承 EntityAnimal 的女仆；已允许动物实体，
+并用 `doMobSpawning=false` 关闭自然刷怪。第二轮 `no-ai-verified.log` 的生产 build 仍通过，
+但 watcher 夹具调用客户端专用 `updateWatchedObjectsFromList`，专用服报 `NoSuchMethodError`；
+已改为原生 `PacketBuffer` 编码 / 解码后用 common setter 应用至服务端镜像。
+
+最终 `_work/upstream-audit-20261205/no-ai-final.log` 为 `BUILD SUCCESSFUL in 1m 10s`，
+37 项任务，6 项执行、31 项 up-to-date，生产和专项 Checkstyle 通过、配置缓存保存。
+`_work/maid-no-ai-smoke/run-1796428873399/result.txt=PASS`，日志记录三个分组通过、
+`nativeUpdates=396`，被动背包累计 323 tick，重力落地 Y=80，水中 Y≈80.49、air=80。
+
+构建与服务端均为 JDK 25；source / target 8 仅绕行本机 ct.sym，不建立 Java 17 运行证据。
+本专项在固定世界时钟下推进原生实体更新；NBT 没有跨 JVM，watcher 镜像没有客户端联机，
+盾测试使用实际箭矢伤害源与 Forge 攻击事件，没有验证箭实体飞行 / 碰撞。
+未做完整 GTNH 整包或本轮 Gecko 客户端视觉验收。

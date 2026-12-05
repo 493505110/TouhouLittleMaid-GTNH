@@ -388,6 +388,7 @@ commands.touhou_little_maid.power.handle.info=已更新 %s 名玩家的 P 点。
 commands.touhou_little_maid.maid.entity_not_found=当前维度中不存在实体 ID %s。
 commands.touhou_little_maid.maid.not_maid=目标实体不是女仆。
 commands.touhou_little_maid.maid.xp.success=已将女仆经验设置为 %s。
+commands.touhou_little_maid.maid.no_ai.success=已将女仆的 No AI 属性设置为 %s。
 message.touhou_little_maid.maid_backup.usage=用法：/tlm backup get <玩家> [女仆UUID [文件名]]
 message.touhou_little_maid.maid_backup.player.separator====== %s 的女仆备份 =====
 message.touhou_little_maid.maid_backup.player.no_data=没有找到玩家 %s 的女仆备份数据。

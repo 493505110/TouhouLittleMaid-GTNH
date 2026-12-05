@@ -125,7 +125,7 @@ public final class MaidBrain {
 
     /** Server-side only; called once per living tick. */
     public void tick() {
-        if (this.maid.worldObj.isRemote) {
+        if (this.maid.worldObj.isRemote || this.maid.isNoAi()) {
             return;
         }
         tickPanic();

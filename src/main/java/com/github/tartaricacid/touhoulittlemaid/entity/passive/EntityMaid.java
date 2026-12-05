@@ -17,6 +17,7 @@ import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.ai.EntityAISwimming;
+import net.minecraft.entity.ai.EntityAITasks;
 import net.minecraft.entity.ai.attributes.AttributeModifier;
 import net.minecraft.entity.ai.attributes.IAttribute;
 import net.minecraft.entity.ai.attributes.RangedAttribute;
@@ -223,6 +224,7 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
     private static final int FLAG_BEGGING = 128;
     private static final int FLAG_SWIMMING = 256;
     private static final int FLAG_INVULNERABLE = 512;
+    private static final int FLAG_NO_AI = 1024;
     private final ItemStack snowballForRender = new ItemStack(Items.snowball);
     private static final String TASK_NBT = "MaidTask";
     private static final String FLAGS_NBT = "MaidFlags";
@@ -332,6 +334,64 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
     @Override
     protected boolean isAIEnabled() {
         return true;
+    }
+
+    /** PORT: upstream Mob#setNoAi; Forge 1.7.10 has no built-in NoAI flag. */
+    public boolean isNoAi() {
+        return hasFlag(FLAG_NO_AI);
+    }
+
+    public void setNoAi(boolean noAi) {
+        if (isNoAi() == noAi) {
+            return;
+        }
+        setMaidFlag(FLAG_NO_AI, noAi);
+        if (noAi && !this.worldObj.isRemote) {
+            // removeTask calls resetTask only for running goals; re-add the same ordered goal instances.
+            stopRunningGoals(this.tasks);
+            stopRunningGoals(this.targetTasks);
+            setAttackTarget(null);
+            stopUsingItem();
+            setBegging(false);
+            setSnowballFightPose(-1, false);
+            setMaidFlag(FLAG_SWIMMING, false);
+            stopAiMovement();
+        }
+    }
+
+    private static void stopRunningGoals(EntityAITasks selector) {
+        List<EntityAITasks.EntityAITaskEntry> entries = new ArrayList<>(selector.taskEntries);
+        for (EntityAITasks.EntityAITaskEntry entry : entries) {
+            selector.removeTask(entry.action);
+        }
+        for (EntityAITasks.EntityAITaskEntry entry : entries) {
+            selector.addTask(entry.priority, entry.action);
+        }
+    }
+
+    private void stopAiMovement() {
+        getNavigator().clearPathEntity();
+        this.moveStrafing = 0.0F;
+        this.moveForward = 0.0F;
+        this.randomYawVelocity = 0.0F;
+        this.swimDirection = null;
+        setCombatStrafe(0.0F, 0.0F);
+        setAIMoveSpeed(0.0F);
+        // Consume queued control requests without applying them on the first enabled tick.
+        getMoveHelper().setMoveTo(this.posX, MathHelper.floor_double(this.boundingBox.minY + 0.5D), this.posZ, 0.0D);
+        getMoveHelper().onUpdateMoveHelper();
+        getJumpHelper().doJump();
+        setJumping(false);
+    }
+
+    @Override
+    protected void updateAITasks() {
+        // Keep isAIEnabled true: false would enable 1.7.10's legacy wandering/swimming AI instead.
+        if (isNoAi()) {
+            stopAiMovement();
+            return;
+        }
+        super.updateAITasks();
     }
 
     @Override
@@ -1990,6 +2050,7 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
             tag.setTag(TANK_BACKPACK_NBT, tank);
         }
         tag.setBoolean(INVULNERABLE_NBT, isMaidInvulnerable());
+        tag.setBoolean("NoAI", isNoAi());
         tag.setInteger(EXPERIENCE_NBT, getExperience());
         tag.setInteger(FAVORABILITY_NBT, getFavorability());
         tag.setBoolean(FAVORABILITY_ATTRIBUTES_NBT, true);
@@ -2101,6 +2162,7 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
         // The constructor installed the default task; rebuild for the saved id.
         refreshTaskAI();
         updateHomeRestriction();
+        setNoAi(tag.getBoolean("NoAI"));
     }
 
     private void readMaidInventory(NBTTagCompound tag) {
@@ -2380,9 +2442,12 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
         this.swimDirection = null;
         setCombatStrafe(0.0F, 0.0F);
         updateHomeRestriction();
-        this.brain.tick();
-        if (!this.worldObj.isRemote && isEntityAlive()) {
-            this.edibleBlockAI.tickSearchCooldown();
+        boolean aiEnabled = !isNoAi();
+        if (aiEnabled) {
+            this.brain.tick();
+            if (!this.worldObj.isRemote && isEntityAlive()) {
+                this.edibleBlockAI.tickSearchCooldown();
+            }
         }
         super.onLivingUpdate();
         this.itemUseState.tick();
@@ -2408,7 +2473,9 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
                     index.track(this);
                 }
             }
-            pickupNearbyItems();
+            if (aiEnabled) {
+                pickupNearbyItems();
+            }
             syncEquipment();
             syncBackpackShowItem();
             tickChatBubble();

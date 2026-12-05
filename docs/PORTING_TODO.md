@@ -55,12 +55,20 @@
       该项限定 Gecko 持竿动画，不等同于鱼钩、鱼线或旧 Bedrock 动画缺失。
       已在有效鱼钩且双手均未挥动 / 用物时优先选择该 clip，缺失时回退普通持物；
       复用既有鱼钩归属同步。完整构建及专项通过，见 `TESTING.md` 第 276 节，未做客户端视觉验收。
-- [ ] P3 / P6：管理员女仆命令缺少 `no_ai` 分支。
+- [x] P3 / P6：补齐管理员女仆命令的 `no_ai` 分支。
       上游 `command/subcommand/MaidCommand.java:22–47` 支持
       `/tlm maid <target> no_ai <boolean>`；本端 `command/CommandTLM.java:171–175`
       只接受 `xp`，传入 `no_ai` 会返回用法，且没有对应停用 AI 的实现。
       这是管理功能缺口，不能直接移入 1.20 的 `setNoAi` API；补齐时需定义本端 AI
       停止 / 恢复与存档语义并核对 Forge 1.7.10 实际入口。
+      已支持 `/tlm maid <entityId> no_ai true|false`，沿用等级 2 权限、当前维度实体查询及
+      原生命令布尔解析；独立 `NoAI` NBT 和 int watcher 位保存 / 同步状态，旧档默认开启 AI。
+      禁用时重置运行目标并清导航 / 用物，暂停 Brain、目标、移动控制与主动拾取；
+      保留物理、伤害、日程家园中心刷新、被动装备 / 背包 / 护盾及备份。不能把
+      `isAIEnabled()` 改为 false，否则 1.7.10 会执行旧游荡 / 浮水 AI。
+      P3 适配边界：回家传送属于本端 ReturnHome goal，NoAI 时一并暂停；上游外层
+      `SchedulePos#tick` 在满足家园越界条件时仍可能传送，不声称此边界完全等价。
+      完整构建和真实服 396 次原生实体更新专项通过，见 `TESTING.md` 第 277 节。
 
 既有边界继续沿用原记录：在线下载及 LLM / TTS / STT 等范围排除、暂缓的游泳碰撞箱、
 普通水下寻路限制、灭火主人目标的 12 格约束以及大量女仆性能，不作为本次新增缺陷。

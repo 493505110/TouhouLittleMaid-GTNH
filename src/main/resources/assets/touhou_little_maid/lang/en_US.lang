@@ -388,6 +388,7 @@ commands.touhou_little_maid.power.handle.info=Updated Power for %s player(s).
 commands.touhou_little_maid.maid.entity_not_found=No entity with ID %s exists in this dimension.
 commands.touhou_little_maid.maid.not_maid=The target entity is not a maid.
 commands.touhou_little_maid.maid.xp.success=Set the maid's experience to %s.
+commands.touhou_little_maid.maid.no_ai.success=Set the maid's No AI property to %s.
 message.touhou_little_maid.maid_backup.usage=Usage: /tlm backup get <player> [maidUUID [file]]
 message.touhou_little_maid.maid_backup.player.separator====== %s's Maid Backups =====
 message.touhou_little_maid.maid_backup.player.no_data=No maid backup data found for player %s.

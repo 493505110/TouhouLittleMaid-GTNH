@@ -38,7 +38,8 @@ public final class MaidShield {
     }
 
     public boolean canGuardAgainst(EntityLivingBase target) {
-        return TaskAttack.ID.equals(maid.getTaskId()) && target != null
+        return !maid.isNoAi() && TaskAttack.ID.equals(maid.getTaskId())
+            && target != null
             && target.isEntityAlive()
             && maid.getDistanceSqToEntity(target) < ACTIVE_RANGE_SQ
             && usable(offhand());

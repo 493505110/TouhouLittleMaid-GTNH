@@ -29,7 +29,7 @@ public class CommandTLM extends CommandBase {
     @Override
     public String getCommandUsage(ICommandSender sender) {
         return "/tlm spawn | /tlm status | /tlm task <id> | /tlm <maid_num|power> <get|set|add|min> <player> [count]"
-            + " | /tlm maid <entityId> xp <count> | /tlm backup get <player> [maidUUID [file]]";
+            + " | /tlm maid <entityId> <xp count|no_ai true/false> | /tlm backup get <player> [maidUUID [file]]";
     }
 
     @Override
@@ -169,12 +169,11 @@ public class CommandTLM extends CommandBase {
     }
 
     private void handleMaid(ICommandSender sender, String[] args) {
-        if (args.length != 4 || !"xp".equals(args[2])) {
+        if (args.length != 4 || !("xp".equals(args[2]) || "no_ai".equals(args[2]))) {
             sender.addChatMessage(new ChatComponentText(getCommandUsage(sender)));
             return;
         }
         int entityId = parseInt(sender, args[1]);
-        int experience = parseInt(sender, args[3]);
         Entity target = sender.getEntityWorld()
             .getEntityByID(entityId);
         if (target == null) {
@@ -186,9 +185,15 @@ public class CommandTLM extends CommandBase {
             sender.addChatMessage(new ChatComponentTranslation("commands.touhou_little_maid.maid.not_maid"));
             return;
         }
-        maid.setExperience(experience);
-        sender.addChatMessage(
-            new ChatComponentTranslation("commands.touhou_little_maid.maid.xp.success", maid.getExperience()));
+        if ("no_ai".equals(args[2])) {
+            boolean noAi = parseBoolean(sender, args[3]);
+            maid.setNoAi(noAi);
+            sender.addChatMessage(new ChatComponentTranslation("commands.touhou_little_maid.maid.no_ai.success", noAi));
+        } else {
+            maid.setExperience(parseInt(sender, args[3]));
+            sender.addChatMessage(
+                new ChatComponentTranslation("commands.touhou_little_maid.maid.xp.success", maid.getExperience()));
+        }
     }
 
     private static String join(Iterable<String> values) {
