@@ -9,6 +9,7 @@ import java.util.UUID;
 import java.util.concurrent.locks.LockSupport;
 
 import net.minecraft.command.ICommandSender;
+import net.minecraft.entity.ai.EntityAIBase;
 import net.minecraft.entity.passive.EntityCow;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.init.Blocks;
@@ -210,15 +211,13 @@ public final class MaidCommandSmoke {
                     while (System.nanoTime() < deadline) LockSupport.parkNanos(1_000_000L);
                 });
             maid.ticksExisted++;
-            maid.getBrain()
-                .tick();
+            tickBrainOnly(maid);
             require(
                 sensorCalls[0] == 1 && appender.messages.isEmpty(),
                 "slow sensor runs without logging when disabled");
             GeneralConfig.maidAiTimeDebug = true;
             maid.ticksExisted++;
-            maid.getBrain()
-                .tick();
+            tickBrainOnly(maid);
             require(appender.messages.size() == 1, "enabled slow Brain emits one warning");
             String message = appender.messages.get(0);
             require(
@@ -230,27 +229,181 @@ public final class MaidCommandSmoke {
             maid.setHomeMode(true);
             maid.setHomeArea(33, 80, 33, 19);
             maid.ticksExisted++;
-            maid.getBrain()
-                .tick();
+            tickBrainOnly(maid);
             require(
                 appender.messages.size() == 2 && appender.messages.get(1)
                     .contains("Search Range: 19"),
                 "home diagnostic uses actual restriction radius");
             maid.setNoAi(true);
             maid.ticksExisted++;
-            maid.getBrain()
-                .tick();
+            tickBrainOnly(maid);
             require(appender.messages.size() == 2 && sensorCalls[0] == 3, "NoAI skips sensors and timing log");
             EntityMaid fast = new EntityMaid(world);
             fast.setPosition(33.5D, 80.0D, 33.5D);
-            fast.getBrain()
-                .tick();
+            tickBrainOnly(fast);
             require(appender.messages.size() == 2, "ordinary fast Brain does not emit a slow warning");
+            testNativeAiDiagnostics(world, appender);
         } finally {
             logger.removeAppender(appender);
             appender.stop();
             GeneralConfig.maidAiTimeDebug = originalDebug;
             GeneralConfig.maidNonHomeRange = originalRange;
+        }
+    }
+
+    private void testNativeAiDiagnostics(WorldServer world, CapturingAppender appender) {
+        // World.updateEntity needs the native 32-block chunk halo before it will call onUpdate.
+        for (int cx = 0; cx <= 4; cx++) for (int cz = 0; cz <= 4; cz++) world.theChunkProviderServer.loadChunk(cx, cz);
+        EntityMaid maid = new EntityMaid(world);
+        maid.setPosition(33.5D, 80.0D, 33.5D);
+        SlowGoal goal = new SlowGoal();
+        maid.tasks.addTask(0, goal);
+        require(world.spawnEntityInWorld(maid), "spawn slow-goal maid for native updates");
+        try {
+            int before = appender.messages.size();
+            GeneralConfig.maidAiTimeDebug = false;
+            updateNative(world, maid);
+            require(
+                goal.calls == 1 && appender.messages.size() == before,
+                "disabled diagnostic keeps native slow goal silent");
+            GeneralConfig.maidAiTimeDebug = true;
+            updateNative(world, maid);
+            require(goal.calls == 2 && appender.messages.size() == before + 1, "native slow goal emits one timing log");
+            require(
+                appender.messages.get(before)
+                    .contains(
+                        "Task ID: " + maid.getTask()
+                            .getId()),
+                "native goal diagnostic retains task metadata");
+            maid.setNoAi(true);
+            updateNative(world, maid);
+            require(goal.calls == 2 && appender.messages.size() == before + 1, "NoAI skips native goal and timing log");
+        } finally {
+            maid.setDead();
+        }
+
+        EntityMaid targetMaid = new EntityMaid(world);
+        targetMaid.setPosition(34.5D, 80.0D, 33.5D);
+        SlowGoal targetGoal = new SlowGoal();
+        targetMaid.targetTasks.addTask(0, targetGoal);
+        require(world.spawnEntityInWorld(targetMaid), "spawn slow-target-goal maid");
+        try {
+            int before = appender.messages.size();
+            updateNative(world, targetMaid);
+            require(
+                targetGoal.calls == 1 && appender.messages.size() == before + 1,
+                "native target selector is included in timing");
+        } finally {
+            targetMaid.setDead();
+        }
+
+        EntityMaid both = new EntityMaid(world);
+        both.setPosition(35.5D, 80.0D, 33.5D);
+        SlowGoal bothGoal = new SlowGoal();
+        both.tasks.addTask(0, bothGoal);
+        final int[] sensorCalls = { 0 };
+        both.getBrain()
+            .addSensor(1, entity -> {
+                sensorCalls[0]++;
+                pauseAi();
+            });
+        require(world.spawnEntityInWorld(both), "spawn combined sensor/goal maid");
+        try {
+            int before = appender.messages.size();
+            updateNative(world, both);
+            require(sensorCalls[0] == 1 && bothGoal.calls == 1, "both phases run in one natural entity update");
+            require(appender.messages.size() == before + 1, "two slow phases emit at most one log per entity tick");
+            require(loggedMillis(appender.messages.get(before)) >= 150.0D, "log includes both complete slow phases");
+            updateNative(world, both);
+            require(
+                sensorCalls[0] == 2 && bothGoal.calls == 2 && appender.messages.size() == before + 2,
+                "next native tick has its own timing record");
+        } finally {
+            both.setDead();
+        }
+
+        EntityMaid combined = new EntityMaid(world);
+        combined.setPosition(36.5D, 80.0D, 33.5D);
+        SlowGoal shortGoal = new SlowGoal(30_000_000L);
+        combined.tasks.addTask(0, shortGoal);
+        final long[] sensorNanos = { 0L };
+        combined.getBrain()
+            .addSensor(1, entity -> {
+                long started = System.nanoTime();
+                pauseAi(30_000_000L);
+                sensorNanos[0] = System.nanoTime() - started;
+            });
+        require(world.spawnEntityInWorld(combined), "spawn combined sub-threshold phases maid");
+        try {
+            int before = appender.messages.size();
+            updateNative(world, combined);
+            require(
+                sensorNanos[0] < 50_000_000L && shortGoal.lastElapsedNanos < 50_000_000L,
+                "individual artificial delays stay below the warning threshold");
+            require(
+                shortGoal.calls == 1 && appender.messages.size() == before + 1,
+                "two sub-threshold phases produce one combined warning");
+            require(loggedMillis(appender.messages.get(before)) >= 60.0D, "combined warning contains both delays");
+        } finally {
+            combined.setDead();
+        }
+        System.out.println(
+            "MAID_AI_NATIVE_TIMING_PASS goal=true targetSelector=true disabledSilent=true noAiSilent=true"
+                + " phasesDeduplicated=true nextTick=true completeDuration=true combinedThreshold=true");
+    }
+
+    private static void tickBrainOnly(EntityMaid maid) {
+        maid.getBrain()
+            .tick();
+        maid.getBrain()
+            .finishAiTime();
+    }
+
+    private static double loggedMillis(String message) {
+        int start = message.indexOf("Time: ") + "Time: ".length();
+        return Double.parseDouble(message.substring(start, message.indexOf(" ms", start)));
+    }
+
+    private static void updateNative(WorldServer world, EntityMaid maid) {
+        int previous = maid.ticksExisted;
+        world.updateEntityWithOptionalForce(maid, true);
+        require(maid.ticksExisted > previous && !maid.isDead, "natural WorldServer entity update actually ran");
+    }
+
+    private static void pauseAi() {
+        pauseAi(75_000_000L);
+    }
+
+    private static void pauseAi(long nanos) {
+        long deadline = System.nanoTime() + nanos;
+        while (System.nanoTime() < deadline) LockSupport.parkNanos(1_000_000L);
+    }
+
+    private static final class SlowGoal extends EntityAIBase {
+
+        private int calls;
+        private final long delayNanos;
+        private long lastElapsedNanos;
+
+        private SlowGoal() {
+            this(75_000_000L);
+        }
+
+        private SlowGoal(long delayNanos) {
+            this.delayNanos = delayNanos;
+        }
+
+        @Override
+        public boolean shouldExecute() {
+            return true;
+        }
+
+        @Override
+        public void updateTask() {
+            this.calls++;
+            long started = System.nanoTime();
+            pauseAi(this.delayNanos);
+            this.lastElapsedNanos = System.nanoTime() - started;
         }
     }
 

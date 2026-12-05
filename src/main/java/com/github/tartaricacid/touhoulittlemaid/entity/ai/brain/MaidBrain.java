@@ -56,6 +56,9 @@ public final class MaidBrain {
     private MaidActivity scheduledPhase;
     private EnumMap<MaidActivity, List<ExtraBehavior>> extraBehaviors;
     private List<ExtraSensor> extraSensors;
+    private int aiTimeTick = Integer.MIN_VALUE;
+    private long aiTimeNanos;
+    private boolean aiTimeLogged;
 
     public MaidBrain(EntityMaid maid) {
         this.maid = maid;
@@ -135,16 +138,40 @@ public final class MaidBrain {
             tickBrain();
             return;
         }
-        // PORT: upstream EntityMaid#customServerAiStep — time only this maid's server Brain update.
+        // PORT: upstream Brain runs sensors and behaviors together; native goals run later on 1.7.10.
         long started = System.nanoTime();
-        tickBrain();
-        long elapsed = System.nanoTime() - started;
-        if (elapsed > 50_000_000L) {
+        try {
+            tickBrain();
+        } finally {
+            recordAiTime(System.nanoTime() - started);
+        }
+    }
+
+    /** Accumulate one server AI phase; the living update reports the completed tick. */
+    public void recordAiTime(long elapsedNanos) {
+        if (!GeneralConfig.maidAiTimeDebug || this.maid.worldObj.isRemote || this.maid.isNoAi()) {
+            return;
+        }
+        if (this.aiTimeTick != this.maid.ticksExisted) {
+            this.aiTimeTick = this.maid.ticksExisted;
+            this.aiTimeNanos = 0L;
+            this.aiTimeLogged = false;
+        }
+        this.aiTimeNanos += elapsedNanos;
+    }
+
+    /** Report both Brain and native goals together, including ticks that skip the native AI phase. */
+    public void finishAiTime() {
+        if (!GeneralConfig.maidAiTimeDebug || this.maid.worldObj.isRemote || this.maid.isNoAi()) {
+            return;
+        }
+        if (this.aiTimeTick == this.maid.ticksExisted && !this.aiTimeLogged && this.aiTimeNanos > 50_000_000L) {
+            this.aiTimeLogged = true;
             int range = this.maid.isHomeMode() && this.maid.hasHome() ? Math.round(this.maid.func_110174_bM())
                 : GeneralConfig.maidNonHomeRange;
             TouhouLittleMaid.LOGGER.error(
                 "Maid's AI taking too long! Time: {} ms, Pos: ({},{},{}), Task ID: {}, Search Range: {}",
-                elapsed / 1_000_000.0D,
+                this.aiTimeNanos / 1_000_000.0D,
                 MathHelper.floor_double(this.maid.posX),
                 MathHelper.floor_double(this.maid.posY),
                 MathHelper.floor_double(this.maid.posZ),

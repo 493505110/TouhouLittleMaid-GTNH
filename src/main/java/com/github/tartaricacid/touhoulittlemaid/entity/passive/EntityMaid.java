@@ -391,7 +391,17 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
             stopAiMovement();
             return;
         }
-        super.updateAITasks();
+        if (!GeneralConfig.maidAiTimeDebug || this.worldObj.isRemote) {
+            super.updateAITasks();
+            return;
+        }
+        // PORT: upstream Brain includes behavior updates; 1.7.10 dispatches them through native EntityAITasks.
+        long started = System.nanoTime();
+        try {
+            super.updateAITasks();
+        } finally {
+            this.brain.recordAiTime(System.nanoTime() - started);
+        }
     }
 
     @Override
@@ -2468,13 +2478,17 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
         setCombatStrafe(0.0F, 0.0F);
         updateHomeRestriction();
         boolean aiEnabled = !isNoAi();
-        if (aiEnabled) {
-            this.brain.tick();
-            if (!this.worldObj.isRemote && isEntityAlive()) {
-                this.edibleBlockAI.tickSearchCooldown();
+        try {
+            if (aiEnabled) {
+                this.brain.tick();
+                if (!this.worldObj.isRemote && isEntityAlive()) {
+                    this.edibleBlockAI.tickSearchCooldown();
+                }
             }
+            super.onLivingUpdate();
+        } finally {
+            this.brain.finishAiTime();
         }
-        super.onLivingUpdate();
         this.itemUseState.tick();
         if (this.playerHurtSoundCooldown > 0) {
             --this.playerHurtSoundCooldown;

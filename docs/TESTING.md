@@ -7462,3 +7462,32 @@ CommonProxy 保留普通语言键 / 原始 ID 回退，不加载客户端模型�
 日志 checks=99 含启动轮询断言，不代表 99 个独立功能场景。
 两轮均为 Amazon Corretto 25.0.4 / Angelica，保留配置缓存；新增脚本执行期不捕获 Project。
 本专项不覆盖 Java 17 完整 GTNH 整包或真实外部模型包的全部兼容性。
+
+## 301. P6：AI 诊断覆盖原生调度并报告完整耗时
+
+2026-12-05。完成第 297 节诊断的后续适配：上游 `EntityMaid#customServerAiStep` 的
+Brain 同时调度传感器和行为，本端 Brain 与 1.7.10 `EntityLiving#updateAITasks` 分开执行。
+仅包住本端 Brain 会漏记原生任务；首阶段越过阈值即输出又会低报双阶段的总耗时。
+现对两阶段分别计时、按 `ticksExisted` 合计，在 `onLivingUpdate` 的 finally 统一输出，
+每 tick 至多一条；原生阶段包含目标选择器、任务、导航和控制器。该范围是旧版适配边界，
+不声称与现代 Brain 逐方法一致。默认关闭、客户端及 NoAI 不增加时钟调用。
+
+扩充 `MaidCommandSmoke`，加载原生世界更新所需区块后，通过
+`WorldServer#updateEntityWithOptionalForce` 驱动实体，而非手工调用 goal：
+
+- 慢任务、慢目标选择器均产生告警；关闭诊断时慢任务仍执行但静默，NoAI 跳过任务及日志。
+- 传感器 / 原生任务各延迟至少 75 ms，同一 tick 只有一条日志，报告 153.1557 ms；
+  下一 tick 独立报告 150.791 ms，没有在第一阶段提前写出约 75 ms 的不完整结果。
+- 两个各自小于 50 ms 的 30 ms 延迟合计产生一条 62.2158 ms 告警。
+- 原 Brain 单阶段、家园 / 非家园元数据、普通快速 Brain、多玩家选择器及 XP 命令回归同时通过。
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-command-smoke.gradle -PmaidCommandSmokeNativeJdk=true spotlessApply build runServer --offline --no-problems-report
+```
+
+Amazon Corretto 25.0.4；配置缓存保留并存储；完整构建与原生服务端专项通过，
+1m 35s、37 项任务。日志 `_work/continue-ai-timing.log`，结果目录
+`_work/maid-command-smoke/run-1796479636590/` 的 result.txt 为 PASS。
+输出 `MAID_AI_NATIVE_TIMING_PASS`（含 `completeDuration=true combinedThreshold=true`）
+及 `MAID_COMMAND_XP_PASS`，服务端正常保存并卸载三维度。`test` 仍为 NO-SOURCE，
+行为证据来自独立 Forge 冒烟；本轮未重跑 Java 17 / 完整 GTNH 整包验收。
