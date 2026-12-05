@@ -7341,3 +7341,16 @@ SHA-256：`3CD09E59F9C8A9A65F69D70AE62731CEB5BFAF91744965FE14A2B5DCC4468D2E`；
 ```
 
 普通候选的逐边碰撞采样、更多特殊类型及未知模组碰撞形状仍需后续逐项对照。
+
+## 296. P3：陆地 evaluator 梯子上行入口
+
+2026-12-05。对照上游 `MaidNodeEvaluator#createClimbNode`，攀爬启用时除检查当前节点梯子格外，
+还检查同列上方一格；若该格是可攀爬梯子，则加入一个向上的独立路径节点。本端先确认梯子方块所在区块已加载，
+再确认目标节点成本非负并将其按现代实现设为零 malus；梯子竖向边不使用普通地面阶高门控。
+
+真实 Forge 服务端保留同格起始梯子的启用 / 禁用探针，并新增梯子从脚节点上方一格开始的封闭竖井：
+攀爬启用时可达 Y+3，禁用时不可达。33 项探针零失败，图查询不加载额外区块，真实女仆仍以 20 点生命值绕火抵达。
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-land-path-smoke.gradle -PmaidLandPathSmokeNativeJdk=true spotlessApply build runServer --offline --no-problems-report
+```

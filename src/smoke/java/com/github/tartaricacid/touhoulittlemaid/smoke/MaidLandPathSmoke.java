@@ -114,6 +114,8 @@ public final class MaidLandPathSmoke {
             probe("OPEN_GATE_DISABLED", () -> gate(true, false, true));
             probe("LADDER_DISABLED", () -> ladder(false));
             probe("LADDER_ENABLED", () -> ladder(true));
+            probe("LADDER_ABOVE_ORIGIN_DISABLED", () -> ladderAboveOrigin(false));
+            probe("LADDER_ABOVE_ORIGIN_ENABLED", () -> ladderAboveOrigin(true));
             probe("LOADED_CHUNK_EDGE", this::loadedEdge);
             if (failures > 0) {
                 finish(new AssertionError(failures + " independent graph probes failed"));
@@ -469,6 +471,15 @@ public final class MaidLandPathSmoke {
     private void ladder(boolean enabled) {
         fill(X, Y, Z, TARGET_X, Y + 1, Z, Blocks.stone);
         for (int y = Y; y <= Y + 4; y++) world.setBlock(X, y, Z, Blocks.ladder, 4, 2);
+        maid.setActiveClimbing(enabled);
+        checkRoutes(X, Y + 3, Z, enabled);
+    }
+
+    private void ladderAboveOrigin(boolean enabled) {
+        fill(X, Y, Z, TARGET_X, Y + 1, Z, Blocks.stone);
+        world.setBlockToAir(X, Y, Z);
+        world.setBlockToAir(X, Y + 1, Z);
+        for (int y = Y + 1; y <= Y + 4; y++) world.setBlock(X, y, Z, Blocks.ladder, 4, 2);
         maid.setActiveClimbing(enabled);
         checkRoutes(X, Y + 3, Z, enabled);
     }

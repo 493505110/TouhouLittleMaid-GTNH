@@ -298,6 +298,19 @@ final class MaidLandNodeEvaluator {
         }
     }
 
+    /**
+     * Modern createClimbNode adds ladder nodes as walkable nodes directly. A ladder-to-ladder
+     * move is not a ground step, so applying the ordinary floor-rise gate can disconnect a run.
+     */
+    private void offerClimb(Map<PathPoint, PathPoint> result, PathPoint point) {
+        if (point != null && hasLoadedEvaluationColumn(point.xCoord, point.yCoord, point.zCoord) && cost(point) >= 0) {
+            // createClimbNode marks a ladder node WALKABLE with zero malus, independent of the
+            // ordinary standing-cell malus used by the ground evaluator.
+            this.costs.put(point, 0);
+            result.putIfAbsent(point, point);
+        }
+    }
+
     private boolean floorRiseAllowed(PathPoint from, PathPoint to) {
         double rise = floorLevel(to) - floorLevel(from);
         return Double.isFinite(rise) && rise <= Math.max(1.125D, this.maid.stepHeight) + 1.0E-7D;
@@ -337,6 +350,9 @@ final class MaidLandNodeEvaluator {
 
     private void addSpecialNeighbors(PathPoint from, Map<PathPoint, PathPoint> result) {
         int y = from.yCoord;
+        if (ladderAt(from.xCoord, y + 1, from.zCoord)) {
+            offerClimb(result, new PathPoint(from.xCoord, y + 1, from.zCoord));
+        }
         for (int i = 0; i < STEP_X.length; i++) {
             int x = from.xCoord + STEP_X[i];
             int z = from.zCoord + STEP_Z[i];
@@ -353,10 +369,10 @@ final class MaidLandNodeEvaluator {
         }
         if (ladderAt(from.xCoord, y, from.zCoord) && isClear(from.xCoord, y + 2, from.zCoord)
             && canStand(from.xCoord, y + 1, from.zCoord)) {
-            offer(result, from, new PathPoint(from.xCoord, y + 1, from.zCoord));
+            offerClimb(result, new PathPoint(from.xCoord, y + 1, from.zCoord));
         }
-        if (ladderAt(from.xCoord, y - 1, from.zCoord) && canStand(from.xCoord, y - 1, from.zCoord)) {
-            offer(result, from, new PathPoint(from.xCoord, y - 1, from.zCoord));
+        if (ladderAt(from.xCoord, y - 1, from.zCoord)) {
+            offerClimb(result, new PathPoint(from.xCoord, y - 1, from.zCoord));
         }
     }
 
