@@ -28,11 +28,15 @@
       已将上游幼年倍率映射为本端转向加速度 ×1.2，继续使用原有阻尼及碰撞移动。
       真实 World 中实际 mover 的十步距离比为 1.2，重复设置、NBT 重载和恢复成年均通过；
       本端飞行器仍是既有适配实现，不声明绝对航迹与现代导航相同。验证见第 298 节。
-- [ ] P2：恢复祭坛实体占位物的直接生成操作。本端 `item/ItemEntityPlaceholder.java:49–55`
+- [x] P2：恢复祭坛实体占位物的直接生成操作。本端 `item/ItemEntityPlaceholder.java:49–55`
       仅右键打开 NEI，没有 `onItemUse`；`ModItems.java:460–463` 已会创建带 `RecipeId`
       的创造栏占位物。上游同类 `:90–103` 在点击方块顶面时按配方生成实体并消耗物品。
       因此本端创造栏的实体占位物无法按上游直接生成对应产物；NEI 查询替代不包含该操作。
       文件头“尚无祭坛配方注册器”的早期说明也已过时。此项不表示正常祭坛仪式不能生成实体。
+      已接入原生 onItemUse 和既有配方生成器：仅顶面及可编辑位置接受，成功扣一件，创造由原生
+      管理器恢复；取消 / 碰撞 / 无效配方保留物品，空中 NEI 查询保留。按上游 null 库存语义跳过
+      原料 NBT 复制，支持占位物生成默认女仆；真实祭坛缺少胶片仍拒绝。原生玩家入口、已有祭坛
+      与 CraftTweaker 回归及完整构建通过，见 `TESTING.md` 第 299 节。
 - [ ] P5：区分 Gecko 条件动画中的可饮用与喷溅药水。本端
       `client/animation/gecko/condition/InnerClassify.java:48–49` 对所有 `ItemPotion` 返回
       `throwable_potion`；上游同类 `:35–36` 只匹配 `ThrowablePotionItem`。

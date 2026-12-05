@@ -337,7 +337,8 @@ public final class AltarRecipe {
     }
 
     private NBTTagCompound findCopyData(List<ItemStack> inventory) {
-        if (this.copyInput == null) {
+        // PORT: upstream spawnOutputEntity accepts null for creative-menu placeholders.
+        if (this.copyInput == null || inventory == null) {
             return new NBTTagCompound();
         }
         for (ItemStack stack : inventory) {

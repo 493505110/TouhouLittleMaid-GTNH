@@ -14,6 +14,7 @@ import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.item.EntityItemFrame;
 import net.minecraft.entity.item.EntityPainting;
 import net.minecraft.entity.passive.EntityPig;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
@@ -21,9 +22,14 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagDouble;
 import net.minecraft.nbt.NBTTagFloat;
 import net.minecraft.nbt.NBTTagList;
+import net.minecraft.network.NetHandlerPlayServer;
+import net.minecraft.network.NetworkManager;
+import net.minecraft.network.Packet;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.management.ItemInWorldManager;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
+import net.minecraft.world.WorldSettings;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.common.util.FakePlayer;
 import net.minecraftforge.common.util.ForgeDirection;
@@ -35,6 +41,10 @@ import com.github.tartaricacid.touhoulittlemaid.capability.PowerCapability;
 import com.github.tartaricacid.touhoulittlemaid.crafting.AltarIngredient;
 import com.github.tartaricacid.touhoulittlemaid.crafting.AltarRecipe;
 import com.github.tartaricacid.touhoulittlemaid.crafting.AltarRecipes;
+import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityBox;
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.item.ItemEntityPlaceholder;
+import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityAltar;
 import com.github.tartaricacid.touhoulittlemaid.util.MultiBlockStructure;
 import com.mojang.authlib.GameProfile;
@@ -59,6 +69,7 @@ public final class AltarEntitySmoke {
     private boolean done;
     private boolean cancelPig;
     private Entity lastSpawn;
+    private int pigJoinAttempts;
 
     @Mod.EventHandler
     public void init(FMLInitializationEvent event) {
@@ -73,6 +84,7 @@ public final class AltarEntitySmoke {
     public void joining(EntityJoinWorldEvent event) {
         if (event.world.isRemote) return;
         lastSpawn = event.entity;
+        if (event.entity instanceof EntityPig) ++pigJoinAttempts;
         if (cancelPig && event.entity instanceof EntityPig) event.setCanceled(true);
     }
 
@@ -90,6 +102,7 @@ public final class AltarEntitySmoke {
             hangingOutputs(world);
             scriptedRecipes(world);
             actualAltar(world);
+            placeholderOutputs(world);
             Files.write(Paths.get("result.txt"), "PASS".getBytes(StandardCharsets.UTF_8));
             System.out.println("ALTAR_ENTITY_COMPLETE_PASS");
         } catch (Throwable failure) {
@@ -375,6 +388,114 @@ public final class AltarEntitySmoke {
             "successful entity craft spends once");
         require(lastSpawn instanceof EntityPig && ((EntityPig) lastSpawn).getSaddled(), "real altar uses custom data");
         System.out.println("ALTAR_ENTITY_REAL_ALTAR_CONSERVATION_PASS");
+    }
+
+    private void placeholderOutputs(WorldServer world) {
+        EntityPlayerMP player = placeholderPlayer(world);
+        world.setBlock(24, 79, 24, Blocks.stone);
+        for (int y = 80; y <= 82; y++) world.setBlockToAir(24, y, 24);
+        for (boolean creative : new boolean[] { false, true }) {
+            player.theItemInWorldManager
+                .setGameType(creative ? WorldSettings.GameType.CREATIVE : WorldSettings.GameType.SURVIVAL);
+            ItemStack source = placeholder("smoke:pig");
+            NBTTagCompound original = (NBTTagCompound) source.getTagCompound()
+                .copy();
+            int attempts = pigJoinAttempts;
+            require(usePlaceholder(player, source, 1), "native placeholder entity spawn");
+            require(source.stackSize == (creative ? 1 : 0), "native manager restores only creative placeholder count");
+            require(original.equals(source.getTagCompound()), "successful placeholder preserves recipe NBT");
+            require(pigJoinAttempts == attempts + 1 && lastSpawn instanceof EntityPig, "one pig spawn attempt");
+            EntityPig pig = (EntityPig) lastSpawn;
+            require(pig.getSaddled(), "placeholder applies scripted recipe entity NBT without copying ingredients");
+            require(pig.posX == 24.5 && pig.posY == 80 && pig.posZ == 24.5, "placeholder spawns above clicked block");
+            require(world.loadedEntityList.contains(pig), "successful placeholder output enters the real world");
+            pig.setDead();
+
+            source = placeholder("smoke:pig");
+            ItemStack unchanged = source.copy();
+            attempts = pigJoinAttempts;
+            cancelPig = true;
+            try {
+                require(!usePlaceholder(player, source, 1), "canceled placeholder spawn fails");
+            } finally {
+                cancelPig = false;
+            }
+            require(pigJoinAttempts == attempts + 1, "Forge receives the actual canceled output");
+            require(!world.loadedEntityList.contains(lastSpawn), "canceled placeholder output never enters the world");
+            require(ItemStack.areItemStacksEqual(unchanged, source), "canceled spawn preserves count and recipe NBT");
+        }
+
+        player.theItemInWorldManager.setGameType(WorldSettings.GameType.SURVIVAL);
+        ItemStack source = placeholder("smoke:pig");
+        int attempts = pigJoinAttempts;
+        for (int side : new int[] { 0, 2, 3, 4, 5 }) {
+            require(!usePlaceholder(player, source, side), "non-top face rejects placeholder output");
+        }
+        require(source.stackSize == 1 && pigJoinAttempts == attempts, "non-top faces preserve item without spawning");
+        for (String id : new String[] { null, "smoke:missing", "smoke:entity_item" }) {
+            source = placeholder(id);
+            ItemStack unchanged = source.copy();
+            require(!usePlaceholder(player, source, 1), "missing or non-entity recipe rejected");
+            require(ItemStack.areItemStacksEqual(unchanged, source), "rejected recipe preserves exact item");
+        }
+        source = placeholder("smoke:pig");
+        source.stackSize = 0;
+        require(!usePlaceholder(player, source, 1), "empty placeholder cannot spawn another entity");
+        require(pigJoinAttempts == attempts, "invalid recipe and empty item never attempt entity creation");
+
+        world.setBlock(24, 80, 24, Blocks.stone);
+        source = placeholder("smoke:pig");
+        require(!usePlaceholder(player, source, 1), "blocked placeholder output fails collision check");
+        require(source.stackSize == 1 && pigJoinAttempts == attempts, "blocked spawn preserves item before Forge join");
+        world.setBlockToAir(24, 80, 24);
+
+        source = placeholder("spawn_box");
+        require(usePlaceholder(player, source, 1), "builtin summoning-box placeholder");
+        require(
+            source.stackSize == 0 && lastSpawn instanceof EntityBox,
+            "box placeholder creates one box and spends once");
+        lastSpawn.setDead();
+        source = placeholder("reborn_maid");
+        require(usePlaceholder(player, source, 1), "maid placeholder has no altar ingredient inventory");
+        require(source.stackSize == 0 && lastSpawn instanceof EntityMaid, "maid placeholder creates a fresh maid");
+        require(
+            ((EntityMaid) lastSpawn).getHealth() > 0 && !((EntityMaid) lastSpawn).isTamed(),
+            "fresh maid is healthy and ownerless");
+        lastSpawn.setDead();
+        require(
+            !recipe("reborn_maid").spawnOutput(world, 24.5, 80, 24.5, Collections.<ItemStack>emptyList()),
+            "actual altar inventory still requires the film to copy");
+        System.out.println(
+            "ALTAR_ENTITY_PLACEHOLDER_PASS nativePlayerEntry=true survival=true creative=true cancel=true invalidRecipe=true topFaceOnly=true collision=true box=true maid=true");
+    }
+
+    private static ItemStack placeholder(String recipeId) {
+        ItemStack stack = new ItemStack(ModItems.ENTITY_PLACEHOLDER);
+        if (recipeId != null) ItemEntityPlaceholder.setRecipeId(stack, recipeId);
+        return stack;
+    }
+
+    private static boolean usePlaceholder(EntityPlayerMP player, ItemStack source, int side) {
+        player.inventory.setInventorySlotContents(0, source);
+        return player.theItemInWorldManager
+            .activateBlockOrUseItem(player, player.worldObj, source, 24, 79, 24, side, 0.5F, 1.0F, 0.5F);
+    }
+
+    private static EntityPlayerMP placeholderPlayer(WorldServer world) {
+        MinecraftServer server = MinecraftServer.getServer();
+        EntityPlayerMP player = new EntityPlayerMP(
+            server,
+            world,
+            new GameProfile(UUID.randomUUID(), "PlaceholderSmoke"),
+            new ItemInWorldManager(world));
+        player.setPosition(24.5, 80, 20.5);
+        player.inventory.currentItem = 0;
+        player.playerNetServerHandler = new NetHandlerPlayServer(server, new NetworkManager(false), player) {
+
+            @Override
+            public void sendPacket(Packet packet) {}
+        };
+        return player;
     }
 
     private static void failedAltar(WorldServer world, FakePlayer player, int[] positions, TileEntityAltar slot,

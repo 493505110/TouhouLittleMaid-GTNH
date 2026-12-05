@@ -12,7 +12,7 @@ gradle.beforeProject { p ->
             // CraftTweaker's vanilla ingredients reference IC2 API types even without IC2 running.
             def ic2 = p.file(p.findProperty('altarIc2Jar') ?: '_work/prism/instances/GT New Horizons 2.9.0/.minecraft/mods/industrialcraft-2-2.2.828-experimental.jar')
             def ic2Api = p.tasks.register('altarEntityIc2ApiJar', Jar) {
-                from({ p.zipTree(ic2) }) { include('ic2/api/**') }
+                from(p.zipTree(ic2)) { include('ic2/api/**') }
                 destinationDirectory.set(p.layout.projectDirectory.dir('_work/maid-altar-entity-smoke/api'))
                 archiveFileName.set('ic2-api-only.jar')
                 doFirst { if (!ic2.isFile()) throw new GradleException("Supply -PaltarIc2Jar=<GTNH IC2 jar>: ${ic2}") }

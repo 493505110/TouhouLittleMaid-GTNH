@@ -7407,3 +7407,29 @@ Amazon Corretto 25.0.4，保留配置缓存；完整构建与专项成功，2m 8
 日志 `_work/upstream-fixes-p3.log`；结果目录 `_work/maid-melee-smoke/seed-0-1796474910219/`，
 `result.txt=PASS`。输出 `MAID_MELEE_ENCHANTMENT_PASS`、`MAID_FAIRY_FLIGHT_PASS`、
 `MAID_MELEE_AI_650_PASS` 及 `MAID_MELEE_COMPLETE_PASS`。未补 Java 17 完整 GTNH 验收。
+
+## 299. P2：实体占位物生成与消耗
+
+2026-12-05。对照上游 `item/ItemEntityPlaceholder#useOn`，本端使用真实 1.7.10
+`Item#onItemUse`：点击可编辑方块顶面，按 RecipeId 查找非物品配方并调用既有 spawnOutput；
+生成成功后扣一件。`ItemInWorldManager#activateBlockOrUseItem` 恢复创造模式的物品数与 metadata；
+取消生成或碰撞失败保留原物品。空中右键 NEI 查询保留，中英文提示和旧类说明已更新。
+上游占位物传入 null 库存并跳过原料复制；本端 findCopyData 同样允许 null，
+但真实祭坛传入非 null 库存时仍要求复活胶片，不放宽实际祭坛的材料规则。
+
+复用 AltarEntitySmoke 和真实 CraftTweaker 3.4.8：通过原生 ItemInWorldManager 验证
+生存 / 创造成功和 EntityJoinWorldEvent 取消，各一次生成尝试、正确物品数量及 NBT；
+五个非顶面、无标签 / 无效 RecipeId / 物品配方、空栈和碰撞拒绝均通过。
+内置召唤箱与默认女仆均能从占位物生成；真实空祭坛库存仍不能无胶片复活。
+原有实体附加 NBT、UUID / 碰撞、挂画 / 物品框 / 绳结、脚本重载和真实祭坛守恒检查同时通过。
+测试损坏 NBT 的拒绝分支会主动产生错误日志，不能把这些预期错误当作专项失败。
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-altar-entity-smoke.gradle spotlessApply build runServer --offline --no-problems-report
+```
+
+专项脚本将 IC2 API 的 zipTree 在配置阶段解析，移除执行期闭包对 Project 的捕获；
+未新增生产依赖，也未禁用配置缓存。本次完整构建及专项在 Amazon Corretto 25.0.4 成功，
+1m 38s、38 项任务，配置缓存已存储。日志 `_work/upstream-fixes-p2.log`，
+目录 `_work/maid-altar-entity-smoke/run-1796475173024/` 的 result.txt 为 PASS；
+输出 `ALTAR_ENTITY_PLACEHOLDER_PASS` 和 `ALTAR_ENTITY_COMPLETE_PASS`。未执行完整 GTNH 整包验收。
