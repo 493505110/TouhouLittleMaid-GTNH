@@ -15,6 +15,7 @@ import java.util.Set;
 import java.util.function.Predicate;
 
 import net.minecraft.block.Block;
+import net.minecraft.block.BlockBush;
 import net.minecraft.block.BlockDoor;
 import net.minecraft.block.BlockFence;
 import net.minecraft.block.BlockFenceGate;
@@ -59,6 +60,7 @@ public final class MaidSwimPathFinder {
     private final double eyeHeight;
     private final int maxFallDistance;
     private final Node start;
+    private final Map<PathPoint, Terrain> terrainCache = new HashMap<>();
 
     public MaidSwimPathFinder(EntityMaid maid) {
         this.world = maid.worldObj;
@@ -208,6 +210,7 @@ public final class MaidSwimPathFinder {
     }
 
     private SwimPath findTargetPath(Set<PathPoint> goals, float range, int accuracy, float searchDepthMultiplier) {
+        this.terrainCache.clear();
         if (goals.isEmpty()) {
             return null;
         }
@@ -299,8 +302,8 @@ public final class MaidSwimPathFinder {
         return neighbors;
     }
 
-    private static void offerNeighbor(List<Node> neighbors, Node next, Predicate<Node> accepts) {
-        if (accepts.test(next)) {
+    private void offerNeighbor(List<Node> neighbors, Node next, Predicate<Node> accepts) {
+        if (acceptedTarget(next) != null && accepts.test(next)) {
             neighbors.add(next);
         }
     }
@@ -332,7 +335,7 @@ public final class MaidSwimPathFinder {
         Node level = horizontalStep(from, dx, 0, dz);
         if (hasClearance(from, level)) {
             if (hasSupport(level)) {
-                return level;
+                return acceptedTarget(level);
             }
             // An OPEN land cell must resolve to a supported node within the safe-fall limit.
             // Move over the edge before descending; a single swept box would intersect the ledge.
@@ -342,7 +345,7 @@ public final class MaidSwimPathFinder {
                     return null;
                 }
                 if (hasSupport(lower)) {
-                    return lower;
+                    return acceptedTarget(lower);
                 }
             }
             return null;
@@ -362,7 +365,16 @@ public final class MaidSwimPathFinder {
         // Fractional collision floors and custom max-step attributes remain separate adaptation limits.
         Node raised = step(from, 0, 1, 0, new PathPoint(from.cell.xCoord, from.cell.yCoord + 1, from.cell.zCoord));
         Node upper = horizontalStep(from, dx, 1, dz);
-        return hasClearance(from, raised) && hasClearance(raised, upper) && hasSupport(upper) ? upper : null;
+        return hasClearance(from, raised) && hasClearance(raised, upper) && hasSupport(upper) ? acceptedTarget(upper)
+            : null;
+    }
+
+    private Node acceptedTarget(Node node) {
+        if (node.terrain == null) {
+            node.terrain = terrainAt(node.cell);
+        }
+        // Both A* and food BFS reject negative types; positive hazards remain reachable.
+        return node.terrain.malus >= 0 ? node : null;
     }
 
     private static Node horizontalStep(Node from, int dx, int dy, int dz) {
@@ -532,8 +544,13 @@ public final class MaidSwimPathFinder {
 
     private record TargetResult(Node end, PathPoint goal, boolean reached) {}
 
-    // Legacy standing-volume path types; modern hazard and mod-provided classifications remain separate.
+    // PORT: upstream MaidUnderWaterNodeEvaluator / vanilla WalkNodeEvaluator hazard types.
+    // Cache only within this target query (or the arrival map's single candidate scan).
     private Terrain terrainAt(PathPoint cell) {
+        return this.terrainCache.computeIfAbsent(cell, this::classifyTerrain);
+    }
+
+    private Terrain classifyTerrain(PathPoint cell) {
         Terrain result = Terrain.OPEN;
         int width = MathHelper.floor_double(this.bounds.maxX - this.bounds.minX + 1.0D);
         int height = MathHelper.floor_double(this.bounds.maxY - this.bounds.minY + 1.0D);
@@ -542,6 +559,9 @@ public final class MaidSwimPathFinder {
             for (int y = cell.yCoord; y < cell.yCoord + height; y++) {
                 for (int z = cell.zCoord; z < cell.zCoord + depth; z++) {
                     Terrain type = terrainAt(x, y, z);
+                    if (type.malus < 0) {
+                        return type;
+                    }
                     if (type.malus > result.malus || type == Terrain.WATER && result == Terrain.OPEN) {
                         result = type;
                     }
@@ -556,6 +576,10 @@ public final class MaidSwimPathFinder {
             return Terrain.OPEN;
         }
         Block block = this.world.getBlock(x, y, z);
+        Terrain hazard = hazardAt(block, x, y, z);
+        if (hazard != null) {
+            return hazard;
+        }
         if (block.getMaterial() == Material.water) {
             for (DirectionStep direction : DIRECTIONS) {
                 if (isRawBlocked(x + direction.x, y + direction.y, z + direction.z)) {
@@ -564,14 +588,63 @@ public final class MaidSwimPathFinder {
             }
             return Terrain.WATER;
         }
-        if (block.getMaterial() == Material.air && this.world.blockExists(x, y - 1, z)
-            && World.doesBlockHaveSolidTopSurface(this.world, x, y - 1, z)) {
+        // Ordinary passable flowers/grass are raw OPEN too; lily pads keep their special trapdoor type.
+        boolean rawOpen = block.getMaterial() == Material.air
+            || block instanceof BlockBush && block != Blocks.waterlily && block.getBlocksMovement(this.world, x, y, z);
+        if (rawOpen && this.world.blockExists(x, y - 1, z)) {
             Block support = this.world.getBlock(x, y - 1, z);
-            if (support != Blocks.cactus && support != Blocks.fire) {
-                return Terrain.WALKABLE;
+            Terrain below = hazardAt(support, x, y - 1, z);
+            // WalkNodeEvaluator propagates direct damage upwards before checking WALKABLE neighbors.
+            if (below == Terrain.DAMAGE_FIRE || below == Terrain.DAMAGE_OTHER) {
+                return below;
+            }
+            if (World.doesBlockHaveSolidTopSurface(this.world, x, y - 1, z)) {
+                return nearbyTerrain(x, y, z);
             }
         }
         return Terrain.OPEN;
+    }
+
+    private Terrain hazardAt(Block block, int x, int y, int z) {
+        if (block == Blocks.cactus) {
+            return Terrain.DAMAGE_OTHER;
+        }
+        // Lava itself is forbidden, even though neighboring lava is a positive fire danger.
+        if (block.getMaterial() == Material.lava) {
+            return Terrain.LAVA;
+        }
+        return isBurning(block, x, y, z) ? Terrain.DAMAGE_FIRE : null;
+    }
+
+    private Terrain nearbyTerrain(int x, int y, int z) {
+        // WalkNodeEvaluator checks 24 neighbors in x/y/z order, skipping the entire center column.
+        // The first match wins (including water), rather than the maximum danger in the neighborhood.
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dy = -1; dy <= 1; dy++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    if (dx == 0 && dz == 0 || !this.world.blockExists(x + dx, y + dy, z + dz)) {
+                        continue;
+                    }
+                    Block block = this.world.getBlock(x + dx, y + dy, z + dz);
+                    if (block == Blocks.cactus) {
+                        return Terrain.DANGER_OTHER;
+                    }
+                    if (isBurning(block, x + dx, y + dy, z + dz)) {
+                        return Terrain.DANGER_FIRE;
+                    }
+                    if (block.getMaterial() == Material.water) {
+                        return Terrain.WATER_BORDER;
+                    }
+                }
+            }
+        }
+        return Terrain.WALKABLE;
+    }
+
+    private boolean isBurning(Block block, int x, int y, int z) {
+        Material material = block.getMaterial();
+        // Forge's real 1.7.10 contact-damage hook, not Material#getCanBurn (flammability).
+        return material == Material.fire || material == Material.lava || block.isBurning(this.world, x, y, z);
     }
 
     private boolean isRawBlocked(int x, int y, int z) {
@@ -583,7 +656,7 @@ public final class MaidSwimPathFinder {
         // These have distinct vanilla raw path types, even when their collision blocks movement.
         // 1.7.10 exposes no modern path-type hook; other blocks use its actual movement predicate.
         if (material == Material.air || material.isLiquid()
-            || material == Material.fire
+            || isBurning(block, x, y, z)
             || material == Material.cactus
             || block == Blocks.waterlily
             || block instanceof BlockDoor
@@ -603,7 +676,12 @@ public final class MaidSwimPathFinder {
         OPEN(0),
         WATER(0),
         WATER_BORDER(4),
-        WALKABLE(6);
+        WALKABLE(6),
+        LAVA(-1),
+        DAMAGE_FIRE(16),
+        DANGER_FIRE(8),
+        DAMAGE_OTHER(-1),
+        DANGER_OTHER(8);
 
         private final int malus;
 

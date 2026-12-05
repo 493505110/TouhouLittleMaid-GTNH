@@ -1,5 +1,7 @@
 package com.github.tartaricacid.touhoulittlemaid.smoke;
 
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
@@ -12,6 +14,7 @@ import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.ai.EntityAITasks;
 import net.minecraft.init.Blocks;
 import net.minecraft.pathfinding.PathEntity;
+import net.minecraft.pathfinding.PathPoint;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.ChunkCoordIntPair;
@@ -91,6 +94,11 @@ public final class MaidSwimEvaluatorSmoke {
             probe("DRY_SHORE_STEP", this::shoreStep);
             probe("DRY_SHORE_SAFE_FALL", () -> shoreFall(3));
             probe("DRY_SHORE_EXCESS_FALL_REJECTED", () -> shoreFall(4));
+            probe("FIRE_POSITIVE_COST_REACHABLE", this::fireCorridor);
+            probe("FIRE_ROUTE_AVOIDANCE", () -> avoidHazard(Blocks.fire, true));
+            probe("CACTUS_NEIGHBOR_ROUTE_AVOIDANCE", () -> avoidHazard(Blocks.cactus, false));
+            probe("LAVA_NEIGHBOR_ROUTE_AVOIDANCE", () -> avoidHazard(Blocks.lava, false));
+            probe("CACTUS_NEGATIVE_COST_REJECTED", this::cactusCorridor);
             if (failures > 0) {
                 finish(new AssertionError(failures + " independent graph probes failed"));
             } else {
@@ -198,6 +206,101 @@ public final class MaidSwimEvaluatorSmoke {
     private void waterExit(int waterY) {
         fill(X, waterY - 3, Z, X, waterY, Z, Blocks.water);
         fill(X, waterY + 1, Z, X, waterY + 5, Z, Blocks.air);
+    }
+
+    private void hazardRoom(boolean alternative) {
+        waterExit(Y);
+        int radius = alternative ? 2 : 0;
+        // A two-block roof prevents routes from climbing over the hazard or its neighboring cells.
+        fill(X + 1, Y + 1, Z - radius, X + 6, Y + 2, Z + radius, Blocks.air);
+    }
+
+    private void fireCorridor() {
+        hazardRoom(false);
+        world.setBlock(X + 3, Y + 1, Z, Blocks.fire, 0, 2);
+        spawnAt(Y);
+        checkRoutes(X + 6, Y + 1, Z, true);
+        checkTerrain(X + 3, Y + 1, Z, "DAMAGE_FIRE", 16);
+        checkTerrain(X + 3, Y + 2, Z, "DAMAGE_FIRE", 16);
+        checkTerrain(X + 2, Y + 1, Z, "DANGER_FIRE", 8);
+        world.setBlock(X + 2, Y + 1, Z, Blocks.tallgrass, 1, 2);
+        checkTerrain(X + 2, Y + 1, Z, "DANGER_FIRE", 8);
+        checkRoutes(X + 6, Y + 1, Z, true);
+        world.setBlock(X + 2, Y + 1, Z, Blocks.red_flower, 0, 2);
+        checkTerrain(X + 2, Y + 1, Z, "DANGER_FIRE", 8);
+        checkRoutes(X + 6, Y + 1, Z, true);
+        require(
+            new MaidPathFindingBFS(maid).canReachEdible(X + 6, Y + 1, Z),
+            "positive-cost fire leaves the actual food-neighborhood query reachable");
+    }
+
+    private void avoidHazard(Block hazard, boolean inCorridor) {
+        hazardRoom(true);
+        int hazardZ = inCorridor ? Z : Z + 1;
+        world.setBlock(X + 3, Y + 1, hazardZ, hazard, 0, 2);
+        spawnAt(Y);
+        MaidSwimPathFinder.SwimPath path = checkRoutes(X + 6, Y + 1, Z, true);
+        boolean detoured = false;
+        boolean crossedHazard = false;
+        StringBuilder route = new StringBuilder();
+        for (int i = 0; i < path.getCurrentPathLength(); i++) {
+            PathPoint point = path.getPathPointFromIndex(i);
+            route.append('(')
+                .append(point.xCoord)
+                .append(',')
+                .append(point.yCoord)
+                .append(',')
+                .append(point.zCoord)
+                .append(')');
+            if (point.zCoord != Z) detoured = true;
+            if (point.yCoord != Y + 1) continue;
+            if (inCorridor) {
+                if (point.xCoord == X + 3 && point.zCoord == hazardZ) crossedHazard = true;
+            } else if (Math.abs(point.xCoord - X - 3) <= 1 && Math.abs(point.zCoord - hazardZ) <= 1) {
+                crossedHazard = true;
+            }
+        }
+        record(
+            "HAZARD_ROUTE block=" + hazard.getUnlocalizedName()
+                + " detoured="
+                + detoured
+                + " crossedHazard="
+                + crossedHazard
+                + " route="
+                + route);
+        require(detoured && !crossedHazard, "ordinary search prefers the available safe dry route");
+        require(
+            new MaidPathFindingBFS(maid).canReachEdible(X + 6, Y + 1, Z),
+            "the shared food graph still accepts positive-cost neighbors");
+    }
+
+    private void cactusCorridor() {
+        hazardRoom(false);
+        world.setBlock(X + 3, Y + 1, Z, Blocks.cactus, 0, 2);
+        spawnAt(Y);
+        checkRoutes(X + 6, Y + 1, Z, false);
+        checkTerrain(X + 3, Y + 1, Z, "DAMAGE_OTHER", -1);
+        checkTerrain(X + 3, Y + 2, Z, "DAMAGE_OTHER", -1);
+    }
+
+    private void checkTerrain(int x, int y, int z, String expectedType, int expectedMalus) {
+        try {
+            MaidSwimPathFinder finder = new MaidSwimPathFinder(maid);
+            Method classify = MaidSwimPathFinder.class.getDeclaredMethod("terrainAt", int.class, int.class, int.class);
+            classify.setAccessible(true);
+            Enum<?> type = (Enum<?>) classify.invoke(finder, x, y, z);
+            Field malus = type.getClass()
+                .getDeclaredField("malus");
+            malus.setAccessible(true);
+            int cost = malus.getInt(type);
+            record("HAZARD_TYPE cell=" + x + "," + y + "," + z + " type=" + type.name() + " malus=" + cost);
+            require(
+                type.name()
+                    .equals(expectedType) && cost == expectedMalus,
+                "hazard classification matches " + expectedType + "=" + expectedMalus);
+        } catch (ReflectiveOperationException failure) {
+            throw new AssertionError("inspect the production hazard classifier", failure);
+        }
     }
 
     private void startMovement() {
@@ -334,7 +437,7 @@ public final class MaidSwimEvaluatorSmoke {
                 + landNavigation);
     }
 
-    private void checkRoutes(int x, int y, int z, boolean expected) {
+    private MaidSwimPathFinder.SwimPath checkRoutes(int x, int y, int z, boolean expected) {
         int loadedBefore = world.theChunkProviderServer.getLoadedChunkCount();
         PathEntity path = new MaidSwimPathFinder(maid)
             .findPath(Collections.singleton(new BlockPos(x, y, z)), 64.0F, 0, 1.0F);
@@ -362,6 +465,7 @@ public final class MaidSwimEvaluatorSmoke {
             reached == expected && arrival == expected,
             "ordinary and food reachability match expected=" + expected);
         require(chunksUnchanged, "graph searches load no additional chunk");
+        return (MaidSwimPathFinder.SwimPath) path;
     }
 
     private void fill(int minX, int minY, int minZ, int maxX, int maxY, int maxZ, Block block) {

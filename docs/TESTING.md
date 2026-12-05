@@ -6941,3 +6941,71 @@ SHA-256 为 `6E2A5A4F0F09064BB751B5029ECB3F8679274560152A82E8C60E01A119CC671A`�
 本节覆盖精简 JDK 25 服务端的共用图及代表性移动，不代替当前完整 GTNH / Java 17 回归。
 危险节点及第三方路径类型、特殊形状地板高度和自定义阶高仍独立跟踪；1.7.10 无原生水浸状态。
 站姿尺寸继续保留，低矮游泳碰撞箱按用户决定放弃。
+
+## 285. P3：共用水下图的危险分类与选路成本
+
+2026-12-05。接续第 284 节，对照锁定上游
+`entity/ai/navigation/MaidUnderWaterNodeEvaluator` 及本地官方 1.20.1 客户端 / 映射，
+核对 `WalkNodeEvaluator` 的 raw 类型、脚下伤害继承和邻近危险扫描，以及
+`AmphibiousNodeEvaluator` 的 WATER=0、WALKABLE=6、WATER_BORDER=4。
+官方反编译与映射保留于 `_work/swim-alignment/`，没有写入 `ref/`。
+
+本端增加 DAMAGE_FIRE=16、DANGER_FIRE=8、DAMAGE_OTHER=-1、DANGER_OTHER=8 和 LAVA=-1：
+火 / 仙人掌上方的开放格继承直接伤害类型；只有 WALKABLE 扫描 24 格邻域，
+按 x / y / z 顺序跳过整条中心竖列，每格按仙人掌、燃烧、水的顺序首命中返回。
+水格继续走水 / 水边类型，不因邻近危险直接变为 DANGER。
+体积中任一负成本类型优先返回，目标邻接统一拒绝负类型；正成本仍能进入食物 BFS，
+普通 A* 只增加代价。分类结果按单次目标查询 / 食物候选扫描缓存。
+空气出口 BFS 与海平面回退仍使用原有碰撞 / 邻接入口。
+
+Forge 1.7.10 API 已核对本地反编译 `Block#isBurning(IBlockAccess, int, int, int)`、
+`Block#getBlocksMovement`、`BlockBush` 和 `Material`。燃烧判断使用火 / 熔岩材质及
+真实 `isBurning` 接触伤害钩子，不把木头等可燃材质视作正在燃烧。
+开放格后处理覆盖空气及确实可通行的 `BlockBush` 花草，排除现代为特殊类型的睡莲；
+其他 raw 类型、第三方专有危险行为、特殊地板高度和自定义阶高继续单独跟踪。
+1.20 的甜浆果、岩浆块、营火和熔岩炼药锅没有 1.7 原生对应，不按方块名称猜测替代。
+
+`MaidSwimEvaluatorSmoke` 新增五组独立危险场景，均在从水中出发后的两格高干地区域：
+
+- 唯一通道穿火：普通路径、食物 BFS 和实际 `canReachEdible` 均可达；直接火 / 上方火成本 16，
+  邻近火成本 8。后续同一入口补草格与花格的分类及可达检查。
+- 中央火、侧边仙人掌、侧边熔岩三组：有替代时实际 A* 路线绕行，食物图仍可达。
+- 仙人掌堵死窄廊：两图均不可达，本格与上方为 DAMAGE_OTHER=-1。
+  该场景同时受仙人掌碰撞和屋顶限制，不单独证明负成本过滤机制；统一过滤另由调用链复核确认。
+
+修改前基线 `_work/swim-hazards-20261205/baseline-formatted.log` 完成生产 build 任务后，
+专项按预期失败：15 组图探针中五组失败，三个危险场景都选择直路。
+结果目录 `_work/maid-swim-evaluator-smoke/seed-0-1796447408093/` 保留 FAIL 及独立观察。
+最初未格式化的 `baseline.log` 因 smoke 源码格式检查失败，随后 `spotlessApply` 后才运行上述行为基线。
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-swim-evaluator-smoke.gradle -PmaidSwimEvaluatorSmokeNativeJdk=true spotlessApply build runServer --offline --no-problems-report
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-swim-search-smoke.gradle -PmaidSwimSearchSmokeNativeJdk=true runServer --offline --no-problems-report
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-swim-range-smoke.gradle -PmaidSwimRangeSmokeNativeJdk=true runServer --offline --no-problems-report
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-edible-reachability-smoke.gradle -PmaidEdibleReachabilitySmokeNativeJdk=true runServer --offline --no-problems-report
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-swim-smoke.gradle -PswimSmokeNativeJdk=true runServer --offline --no-problems-report
+```
+
+危险分类首版 `fixed.log` 为完整构建与 16 组专项通过，1m 41s。
+随后串行执行以上四项既有回归，日志均在 `_work/swim-hazards-20261205/`：
+
+- `search-regression.log`：多目标 / 队列 / 成本 13 组通过，58s。
+- `range-regression.log`：27 组通过，含原请求、预算与真实 40 格游动，207 tick 抵达，46s。
+- `edible-regression.log`：实际生产 goal 九组可达性通过（陆地六组、水中三组），34s。
+- `swim-regression.log`：低氧、呼吸物品、海平面回退及综合游泳通过，41s；
+  主场景 75 tick，最低空气 6、生命 20。
+
+以上四项回归后，仅补齐可通行花草的 raw OPEN 后处理，并在原火廊场景加入草 / 花检查。
+受影响专项及完整构建再次执行相同 evaluator 命令，日志 `final-evaluator.log` 为
+`BUILD SUCCESSFUL in 1m 31s`，37 项任务、14 项执行、23 项 up-to-date；
+最终 `_work/maid-swim-evaluator-smoke/seed-0-1796447903672/result.txt` 为 PASS，
+`SUMMARY probes=16 failures=0`，每次图查询 `chunksAdded=0`。
+实际上岸移动仍于第 10 tick 交给原生陆地导航，第 29 tick 落地抵达，站姿保持 0.6 × 1.8。
+新增危险场景验证生产图与选路，不扩称全部危险地形的自然行走或客户端视觉验收。
+
+构建和实际服务端均使用 Amazon Corretto 25.0.4，保留 Gradle 配置缓存；
+NativeJdk 的 source / target 8 仅沿用既有 smoke 编译适配，不构成 Java 17 实际运行证据。
+最终产物 `build/libs/touhou_little_maid-1cb7658-master+1cb7658818-dirty.jar`，
+SHA-256 为 `36E15FF4D957A675D8D54735BE5C02525F5A5F60F6092FA1C7CDB2FBE5427C92`，已检查不包含 smoke 类。
+本节专项使用开发类路径；该产物尚未完成 Java 17 完整 GTNH 客户端 / 专用服回归，
+不沿用第 282–283 节旧 SHA 的验收结果。
