@@ -7131,3 +7131,84 @@ $env:GRADLE_USER_HOME='D:\.gradle'
 `6EA76B48CD8B98A7BB4AF22ECD49A93BA71AEDCB60EFD43E004E4C66FFEE141E`；已检查不包含 smoke 类。
 文件名反映提交前 HEAD / dirty 状态。本产物尚未完成 Java 17 完整 GTNH 客户端 / 专用服验收，
 不沿用旧 SHA 的整包结果。特殊碰撞地板、第三方及其他未适配的 raw 路径类型和陆地原生图差异继续独立待办。
+
+## 288. P3：特殊碰撞地板与其余可映射原版路径类型
+
+2026-12-05。接续第 284–287 节，在普通目标 A* 与食物 BFS 的共用水下图中完成本片。
+搜索范围、预算、堆顺序、独立空气 BFS 与站姿尺寸 0.6 × 1.8 保持原有契约。
+
+### 碰撞地板与移动
+
+- `MaidSwimPathFinder` 对干燥候选下方调用真实 `Block#addCollisionBoxesToList`，从所有盒取最高顶面，
+  按单次查询缓存；不使用 `doesBlockHaveSolidTopSurface` 的面附着语义代替可站立碰撞。
+  半砖回调会按 metadata 更新共享 block bounds；楼梯回调可能产生 2 / 3 个盒，并在结束后重置 bounds，
+  所以直接读取一次 `getCollisionBoundingBoxFromPool` 不能替代其真实多盒形状。
+- 整数 PathPoint 继续标识逻辑节点，Vec3 与站姿扫掠使用实际脚底高度。
+  即使源 / 目标的逻辑 Y 相同，实际高度变化也拆成先升后横或先横后落，并生成同样的移动拐点。
+  使用实际脚底差检查 `max(1.125, stepHeight)`，保留顶空、安全下落和逐层特殊障碍限制。
+- 接地改用脚底下方 0.06 格的原生碰撞探测，保留上升余量必须完成的规则；没有传送、缩小尺寸、
+  加速或放宽节点超时。低速出水仍经自然世界 / 实体 tick 与原生碰撞。
+- 原生数据与现代形状不同：下半砖为 1/2、上半砖为 1；雪层碰撞为 `(metadata & 7)/8`，
+  不是可见的 `(metadata+1)/8`；灵魂沙为 7/8，并保留原生水平减速；
+  1.7.10 耕地实际碰撞是整格 1，不能按渲染的 15/16 计算；睡莲为 1/64。
+  证据来自本地 `BlockSlab / BlockStairs / BlockSnow / BlockSoulSand / BlockFarmland / BlockLilyPad` 源码。
+- 已加载检查对 Stairs / Fence / Wall / Pane 的原生连接形状回调额外核对四个水平依赖格，
+  仅拒绝依赖未加载的候选，不给所有普通方块增加 halo。
+  预扫描精确匹配 `World#func_147461_a` 的三轴 `floor(max+1)-1` 上界及下方额外一层，
+  避免浮点舍入使 `floor(max)` 漏掉原生实际枚举的列。
+
+### raw 类型与平台边界
+
+- 新增包内 `MaidSwimTerrain`：BLOCKED、OPEN、WALKABLE、水 / 水边、现有火 / 仙人掌 / 熔岩危险，
+  以及门、栅栏 / 墙 / 栅栏门、活板门 / 睡莲、铁轨、树叶、可可。
+  体积聚合按官方优先处理 FENCE、UNPASSABLE_RAIL、负成本，再比较成本；保留原点 OPEN 的零成本特例。
+- 水下遵从 `MaidUnderWaterPathNavigation` 的 canPassDoors=true / canOpenDoors=false：
+  已打开的木 / 铁门可通行，闭门仍是负成本，陆地开门设置不改变这个裁决。
+  门上下半均读取组合 metadata。开放门处眼睛所在格是木 / 铁材料，不能沿用只允许 air / water 的旧目标门槛；
+  普通目标图改由实际站姿碰撞、熔岩与体积路径类型裁决，独立空气 BFS 保留旧眼部材料条件。
+- 起点脚格或下方没有轨道时，RAIL 变为 UNPASSABLE_RAIL；起点在轨道上下文时保留 RAIL=0。
+  LEAVES=-1；女仆 COCOA=-1 由上游先构造的 `MaidPathNavigation` 设置为 mob 全局成本，水下也生效。
+  原版危险传播、24 邻格首命中顺序及 WATER_BORDER 只检查 raw BLOCKED 的规则保持。
+- 第三方使用目标平台真实存在的 `isAir / isLeaves / isBurning / getBlocksMovement / addCollisionBoxesToList`；
+  不按方块或模组名称猜测危险类型。1.7.10 没有现代 getBlockPathType、原生水浸、蜂蜜 / 粉雪等状态，
+  不伪造现代类或 hook。模组专用语义、未知碰撞回调及其任意邻居读取仍需逐模组适配 / 验收；
+  本片不能保证任意第三方回调绝不加载区块。陆地原生图的危险 / 门梯语义仍独立跟踪。
+
+### 验证记录
+
+日志均在 `_work/swim-special-20261205/`，继续使用 JDK 25、离线依赖及配置缓存。
+
+- `baseline.log`：旧 finder / mover 配合新增夹具，35 组图中 10 组失败，结果目录
+  `seed-0-1796452888845` 为 FAIL，整体 1m 53s。失败包括特殊地板不可达或物理高度错误，以及缺少可可、门、活板门分类。
+  这是修复前证据，不能把其中通过的旧用例或已完成的 build 当作整个专项通过。
+- `fixed-evaluator.log`：地板及 raw 类型接入后，35 图仅开放门通行失败；类型本身已正确，
+  进一步定位为旧眼部材料门槛，结果 `seed-0-1796453057189` 为 FAIL，整体 1m 36s。
+- `final-evaluator.log`：修复目标图的眼部误拒绝后，`spotlessApply build runServer` 成功，1m 59s；
+  结果 `seed-0-1796453215591` 为 PASS，`SUMMARY probes=44 failures=0`。
+  35 图包括原 22 组与新增 13 组矩阵：上下石半砖、交替木半砖 metadata、楼梯全部 8 metadata 及内 / 外角多盒、
+  雪 0 / 1 / 7、灵魂沙、耕地、睡莲、低顶空拒绝、实际上升 1.5 拒绝 / 1.125 接受、
+  可可 / 树叶 / 铁轨负类型的真实路线拒绝、门上下半 / 栅栏门开闭、活板门真实碰撞。
+  普通 A* 与食物 BFS 结论一致，图查询没有增加已加载区块。
+- 原 7 场真实移动分别为 29 / 33 / 86 / 65 / 73 / 117 / 45 tick；新增下半砖与灵魂沙分别 95 / 120 tick。
+  新夹具在第 52 / 54 tick 实际接地，脚底分别为 81.5 / 81.875；并非仅检查有路线或最后到达。
+  九场均保持满血和站姿尺寸，观察到原生陆地交接，最终干燥且 grounded。
+- 此后复核修正上面记录的碰撞预扫描上界，最终生产源码执行 `spotlessApply build runServer` 范围回归：
+  `range-regression.log` 成功，1m 36s，结果 `seed-0-1796453372942` 为 PASS；27 项范围 / 原请求 / 预算 / 部分路线与真实移动通过，
+  40 格实际游泳仍为 207 tick，部分路线停点也通过。没有重新运行已经完成的 44 项阶段。
+- 最终生产源码的 `swim-regression.log` 成功，43s，结果 `seed-0-1796453413779` 为 PASS；
+  脱险、家园 / 侧空气出口、呼吸药水 / 食物 / 饰品、营养消费与消息相关回归通过。
+  主脱险 75 tick，最低空气 6，最终生命 20；家园与侧空气出口沿用 14 tick。
+
+```powershell
+$env:JAVA_HOME='C:\Program Files\Amazon Corretto\jdk25.0.4_7'
+$env:GRADLE_USER_HOME='D:\.gradle'
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-swim-evaluator-smoke.gradle -PmaidSwimEvaluatorSmokeNativeJdk=true spotlessApply build runServer --offline --no-problems-report
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-swim-range-smoke.gradle -PmaidSwimRangeSmokeNativeJdk=true spotlessApply build runServer --offline --no-problems-report
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-swim-smoke.gradle -PswimSmokeNativeJdk=true runServer --offline --no-problems-report
+```
+
+最终构建产物 `build/libs/touhou_little_maid-84b23dc-master+84b23dc8c6-dirty.jar`，
+SHA-256：`3CD09E59F9C8A9A65F69D70AE62731CEB5BFAF91744965FE14A2B5DCC4468D2E`。
+已检查不包含 smoke 类；文件名反映本片提交前 HEAD / dirty 状态。
+最终生产源码此后未再修改。当前产物尚未完成 Java 17 完整 GTNH 客户端 / 专用服验收，
+不沿用第 282–283 节旧 SHA 的结果。第三方专用路径语义及陆地原生 evaluator 仍不是本片完成声明。

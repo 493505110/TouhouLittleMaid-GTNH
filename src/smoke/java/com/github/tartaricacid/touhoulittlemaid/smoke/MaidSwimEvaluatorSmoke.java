@@ -16,6 +16,7 @@ import net.minecraft.init.Blocks;
 import net.minecraft.pathfinding.PathEntity;
 import net.minecraft.pathfinding.PathPoint;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.ChunkCoordIntPair;
 import net.minecraft.world.WorldServer;
@@ -50,7 +51,9 @@ public final class MaidSwimEvaluatorSmoke {
         new MovementCase("WORLD_SLOW_SHORE_STEP_MOVEMENT", 1, 0.5D, true),
         new MovementCase("WORLD_SLOW_CUSTOM_SHORE_STEP_MOVEMENT", 2, 0.5D, true),
         new MovementCase("WORLD_SLOW_CUSTOM_SIX_STEP_MOVEMENT", 6, 0.5D, true),
-        new MovementCase("WORLD_NON_DIVISIBLE_SHORE_STEP_MOVEMENT", 1, 0.7D, true) };
+        new MovementCase("WORLD_NON_DIVISIBLE_SHORE_STEP_MOVEMENT", 1, 0.7D, true),
+        new MovementCase("WORLD_LOWER_SLAB_SHORE_MOVEMENT", 1, 0.5D, true, "slab", Y + 1.5D),
+        new MovementCase("WORLD_SOUL_SAND_SHORE_MOVEMENT", 1, 0.5D, true, "soul_sand", Y + 1.875D) };
 
     private static final class MovementCase {
 
@@ -58,12 +61,21 @@ public final class MaidSwimEvaluatorSmoke {
         private final int rise;
         private final double requestedSpeed;
         private final boolean requireLandNavigation;
+        private final String floorKind;
+        private final double floorY;
 
         private MovementCase(String name, int rise, double requestedSpeed, boolean requireLandNavigation) {
+            this(name, rise, requestedSpeed, requireLandNavigation, null, Double.NaN);
+        }
+
+        private MovementCase(String name, int rise, double requestedSpeed, boolean requireLandNavigation,
+            String floorKind, double floorY) {
             this.name = name;
             this.rise = rise;
             this.requestedSpeed = requestedSpeed;
             this.requireLandNavigation = requireLandNavigation;
+            this.floorKind = floorKind;
+            this.floorY = floorY;
         }
     }
 
@@ -76,12 +88,14 @@ public final class MaidSwimEvaluatorSmoke {
     private int failures;
     private int movementTicks;
     private int movementTargetY;
+    private int movementTargetX;
     private int movementScenario;
     private int startEntityTick;
     private long startWorldTick;
     private boolean moving;
     private boolean landNavigationSeen;
     private boolean previousLandNavigation;
+    private boolean movementFloorSeen;
     private boolean done;
 
     @Mod.EventHandler
@@ -130,6 +144,19 @@ public final class MaidSwimEvaluatorSmoke {
             probe("CUSTOM_STEP_3_THREE_BLOCK", () -> customShoreStep(3, 3.0F, false, true));
             probe("CUSTOM_STEP_2_HEADROOM_REJECTED", () -> customShoreStep(2, 2.0F, true, false));
             probe("CUSTOM_STEP_6_SIX_BLOCK", () -> customShoreStep(6, 6.0F, false, true));
+            probe("LOWER_STONE_SLAB_FLOOR", () -> fractionalFloor(Blocks.stone_slab, 0, 0.5D));
+            probe("UPPER_STONE_SLAB_FLOOR", () -> fractionalFloor(Blocks.stone_slab, 8, 1.0D));
+            probe("WOOD_SLAB_METADATA_FLOORS", this::woodSlabFloors);
+            probe("STAIR_MULTI_BOX_FLOORS", this::stairFloors);
+            probe("SNOW_COLLISION_FLOORS", this::snowFloors);
+            probe("SOUL_SAND_COLLISION_FLOOR", () -> fractionalFloor(Blocks.soul_sand, 0, 0.875D));
+            probe("FARMLAND_COLLISION_FLOOR", () -> fractionalFloor(Blocks.farmland, 7, 1.0D));
+            probe("LILY_PAD_COLLISION_FLOOR", () -> fractionalFloor(Blocks.waterlily, 0, 0.015625D));
+            probe("FRACTIONAL_FLOOR_LOW_CEILING_REJECTED", this::fractionalLowCeiling);
+            probe("FRACTIONAL_FLOOR_RISE_LIMIT", this::fractionalRiseLimit);
+            probe("RAW_SPECIAL_PATH_TYPES", this::rawSpecialTypes);
+            probe("DOOR_AND_GATE_PATH_TYPES", this::doorAndGateTypes);
+            probe("TRAPDOOR_ACTUAL_COLLISION", this::trapdoorTypes);
             if (failures > 0) {
                 finish(new AssertionError(failures + " independent graph probes failed"));
             } else {
@@ -246,6 +273,183 @@ public final class MaidSwimEvaluatorSmoke {
         fill(X, waterY + 1, Z, X, waterY + 5, Z, Blocks.air);
     }
 
+    private void floorRoom() {
+        waterExit(Y);
+        fill(X + 1, Y + 1, Z, X + 6, Y + 5, Z, Blocks.air);
+        // The two final full blocks give the actual movement fixture an unambiguous dry destination.
+        fill(X + 5, Y + 1, Z, X + 6, Y + 1, Z, Blocks.stone);
+    }
+
+    private void placeFloor(Block block, int meta) {
+        floorRoom();
+        for (int x = X + 3; x <= X + 4; x++) {
+            if (block == Blocks.waterlily) world.setBlock(x, Y, Z, Blocks.water, 0, 2);
+            world.setBlock(x, Y + 1, Z, block, meta, 2);
+        }
+        spawnAt(Y);
+    }
+
+    private void fractionalFloor(Block block, int meta, double top) {
+        placeFloor(block, meta);
+        MaidSwimPathFinder.SwimPath path = checkRoutes(X + 6, Y + 2, Z, true);
+        checkFloorPoint(path, X + 3, Y + 1 + top);
+        checkFloorPoint(path, X + 4, Y + 1 + top);
+        record("COLLISION_FLOOR block=" + block.getUnlocalizedName() + " meta=" + meta + " physicalY=" + (Y + 1 + top));
+    }
+
+    private void checkFloorPoint(PathEntity path, int x, double expectedY) {
+        boolean found = false;
+        for (int i = 0; i < path.getCurrentPathLength(); i++) {
+            PathPoint point = path.getPathPointFromIndex(i);
+            if (point.xCoord == x && point.zCoord == Z
+                && Math.abs(path.getVectorFromIndex(maid, i).yCoord - expectedY) < 1.0E-6D) {
+                found = true;
+            }
+        }
+        record("PHYSICAL_FLOOR_POINT x=" + x + " expectedY=" + expectedY + " found=" + found);
+        require(found, "the actual path contains the collision-floor height at x=" + x + " y=" + expectedY);
+        AxisAlignedBB feet = maid.boundingBox
+            .getOffsetBoundingBox(x + 0.5D - maid.posX, expectedY - maid.boundingBox.minY, Z + 0.5D - maid.posZ);
+        require(
+            world.func_147461_a(feet)
+                .isEmpty(),
+            "the standing path volume clears the actual floor geometry");
+        require(
+            !world.func_147461_a(feet.getOffsetBoundingBox(0, -0.001D, 0))
+                .isEmpty(),
+            "the claimed physical floor has actual collision immediately beneath the feet");
+    }
+
+    private void woodSlabFloors() {
+        floorRoom();
+        int[] metadata = { 0, 8, 1, 9 };
+        for (int i = 0; i < metadata.length; i++)
+            world.setBlock(X + 2 + i, Y + 1, Z, Blocks.wooden_slab, metadata[i], 2);
+        spawnAt(Y);
+        MaidSwimPathFinder.SwimPath path = checkRoutes(X + 6, Y + 2, Z, true);
+        for (int i = 0; i < metadata.length; i++)
+            checkFloorPoint(path, X + 2 + i, Y + 1 + ((metadata[i] & 8) == 0 ? 0.5D : 1.0D));
+    }
+
+    private void stairFloors() {
+        for (int meta = 0; meta < 8; meta++) {
+            reset();
+            fractionalFloor(Blocks.stone_stairs, meta, 1.0D);
+            checkStairBoxes(X + 3, 2);
+        }
+        for (int corner = 0; corner < 2; corner++) {
+            reset();
+            placeFloor(Blocks.stone_stairs, 0);
+            // East-facing stair: a perpendicular front neighbor forms the outer corner; a back neighbor the inner.
+            world.setBlock(corner == 0 ? X + 4 : X + 2, Y + 1, Z, Blocks.stone_stairs, 3, 2);
+            MaidSwimPathFinder.SwimPath path = checkRoutes(X + 6, Y + 2, Z, true);
+            checkFloorPoint(path, X + 3, Y + 2);
+            checkStairBoxes(X + 3, corner == 0 ? 2 : 3);
+        }
+    }
+
+    private void checkStairBoxes(int x, int expectedCount) {
+        List<AxisAlignedBB> boxes = new ArrayList<AxisAlignedBB>();
+        world.getBlock(x, Y + 1, Z)
+            .addCollisionBoxesToList(
+                world,
+                x,
+                Y + 1,
+                Z,
+                AxisAlignedBB.getBoundingBox(x, Y + 1, Z, x + 1, Y + 2, Z + 1),
+                boxes,
+                maid);
+        record("STAIR_BOXES x=" + x + " meta=" + world.getBlockMetadata(x, Y + 1, Z) + " count=" + boxes.size());
+        require(
+            boxes.size() == expectedCount,
+            "the stair fixture exposes its real straight/inner/outer collision boxes");
+    }
+
+    private void snowFloors() {
+        int[] layers = { 0, 1, 7 };
+        for (int meta : layers) {
+            reset();
+            // 1.7.10 collision is metadata/8, while the visible snow is (metadata+1)/8.
+            fractionalFloor(Blocks.snow_layer, meta, meta / 8.0D);
+        }
+    }
+
+    private void fractionalLowCeiling() {
+        placeFloor(Blocks.stone_slab, 0);
+        fill(X + 3, Y + 3, Z, X + 6, Y + 5, Z, Blocks.stone);
+        checkRoutes(X + 4, Y + 2, Z, false);
+    }
+
+    private void fractionalRiseLimit() {
+        for (int scenario = 0; scenario < 2; scenario++) {
+            reset();
+            placeFloor(scenario == 0 ? Blocks.stone_slab : Blocks.soul_sand, 0);
+            fill(X + 4, Y + 1, Z, X + 6, Y + 2, Z, Blocks.stone);
+            boolean expected = scenario == 1;
+            // Actual rises are 1.5 (rejected) and exactly 1.125 (accepted), although logical nodes differ by one.
+            checkRoutes(X + 6, Y + 3, Z, expected);
+        }
+    }
+
+    private void rawSpecialTypes() {
+        hazardRoom(false);
+        spawnAt(Y);
+        world.setBlock(X + 3, Y + 1, Z, Blocks.cocoa, 0, 2);
+        checkTerrain(X + 3, Y + 1, Z, "COCOA", -1);
+        checkRoutes(X + 6, Y + 1, Z, false);
+        world.setBlock(X + 3, Y + 1, Z, Blocks.leaves, 4, 2);
+        checkTerrain(X + 3, Y + 1, Z, "LEAVES", -1);
+        checkRoutes(X + 6, Y + 1, Z, false);
+        world.setBlock(X + 3, Y + 1, Z, Blocks.fence, 0, 2);
+        checkTerrain(X + 3, Y + 1, Z, "FENCE", -1);
+        checkRoutes(X + 6, Y + 1, Z, false);
+        world.setBlock(X + 3, Y + 1, Z, Blocks.rail, 1, 2);
+        checkTerrain(X + 3, Y + 1, Z, "UNPASSABLE_RAIL", -1);
+        checkRoutes(X + 6, Y + 1, Z, false);
+        maid.setPosition(X + 3.5D, Y + 1, Z + 0.5D);
+        checkTerrain(X + 3, Y + 1, Z, "RAIL", 0);
+    }
+
+    private void doorAndGateTypes() {
+        Block[] doors = { Blocks.wooden_door, Blocks.iron_door };
+        for (Block door : doors) {
+            reset();
+            hazardRoom(false);
+            spawnAt(Y);
+            world.setBlock(X + 3, Y + 1, Z, door, 0, 2);
+            world.setBlock(X + 3, Y + 2, Z, door, 8, 2);
+            String type = door == Blocks.wooden_door ? "DOOR_WOOD_CLOSED" : "DOOR_IRON_CLOSED";
+            maid.setOpenDoor(true);
+            checkTerrain(X + 3, Y + 1, Z, type, -1);
+            checkTerrain(X + 3, Y + 2, Z, type, -1);
+            checkRoutes(X + 6, Y + 1, Z, false);
+            maid.setOpenDoor(false);
+            world.setBlockMetadataWithNotify(X + 3, Y + 1, Z, 4, 2);
+            checkTerrain(X + 3, Y + 1, Z, "DOOR_OPEN", 0);
+            checkTerrain(X + 3, Y + 2, Z, "DOOR_OPEN", 0);
+            checkRoutes(X + 6, Y + 1, Z, true);
+        }
+        reset();
+        hazardRoom(false);
+        spawnAt(Y);
+        world.setBlock(X + 3, Y + 1, Z, Blocks.fence_gate, 1, 2);
+        checkTerrain(X + 3, Y + 1, Z, "FENCE", -1);
+        checkRoutes(X + 6, Y + 1, Z, false);
+        world.setBlockMetadataWithNotify(X + 3, Y + 1, Z, 5, 2);
+        checkRoutes(X + 6, Y + 1, Z, true);
+    }
+
+    private void trapdoorTypes() {
+        hazardRoom(false);
+        spawnAt(Y);
+        world.setBlock(X + 3, Y + 1, Z, Blocks.trapdoor, 0, 2);
+        checkTerrain(X + 3, Y + 1, Z, "TRAPDOOR", 0);
+        checkRoutes(X + 6, Y + 1, Z, false);
+        world.setBlockMetadataWithNotify(X + 3, Y + 1, Z, 6, 2);
+        checkTerrain(X + 3, Y + 1, Z, "TRAPDOOR", 0);
+        checkRoutes(X + 6, Y + 1, Z, false);
+    }
+
     private void hazardRoom(boolean alternative) {
         waterExit(Y);
         int radius = alternative ? 2 : 0;
@@ -350,12 +554,21 @@ public final class MaidSwimEvaluatorSmoke {
         MovementCase movement = MOVEMENT_CASES[scenario];
         int rise = movement.rise;
         double requestedSpeed = movement.requestedSpeed;
-        customShoreStep(rise, rise == 1 ? -1.0F : rise, false, true);
+        if (movement.floorKind == null) {
+            customShoreStep(rise, rise == 1 ? -1.0F : rise, false, true);
+        } else {
+            fractionalFloor(
+                "slab".equals(movement.floorKind) ? Blocks.stone_slab : Blocks.soul_sand,
+                0,
+                movement.floorY - Y - 1);
+        }
         movementScenario = scenario;
+        movementTargetX = movement.floorKind == null ? X + 4 : X + 6;
         movementTargetY = Y + 1 + rise;
         movementTicks = 0;
         landNavigationSeen = false;
         previousLandNavigation = false;
+        movementFloorSeen = false;
         for (EntityAITasks.EntityAITaskEntry entry : new ArrayList<EntityAITasks.EntityAITaskEntry>(
             maid.tasks.taskEntries)) {
             maid.tasks.removeTask(entry.action);
@@ -373,7 +586,7 @@ public final class MaidSwimEvaluatorSmoke {
         require(world.spawnEntityInWorld(maid), "spawn the actual shore-traversal maid");
         require(
             maid.getNavigator()
-                .tryMoveToXYZ(X + 4.5D, movementTargetY, Z + 0.5D, requestedSpeed),
+                .tryMoveToXYZ(movementTargetX + 0.5D, movementTargetY, Z + 0.5D, requestedSpeed),
             "install the native water-to-staircase route");
         PathEntity path = maid.getNavigator()
             .getPath();
@@ -414,7 +627,24 @@ public final class MaidSwimEvaluatorSmoke {
             movementDiagnostic(path, landNavigation);
         }
         previousLandNavigation = landNavigation;
-        boolean nearTarget = maid.getDistanceSq(X + 4.5D, movementTargetY, Z + 0.5D) < 1.0D
+        MovementCase activeMovement = MOVEMENT_CASES[movementScenario];
+        if (activeMovement.floorKind != null && !movementFloorSeen
+            && maid.posX >= X + 3.1D
+            && maid.posX <= X + 4.7D
+            && Math.abs(maid.boundingBox.minY - activeMovement.floorY) < 1.0E-4D) {
+            movementFloorSeen = true;
+            record(
+                "WORLD_COLLISION_FLOOR_CONTACT case=" + activeMovement.name
+                    + " tick="
+                    + movementTicks
+                    + " x="
+                    + maid.posX
+                    + " physicalY="
+                    + maid.boundingBox.minY
+                    + " onGround="
+                    + maid.onGround);
+        }
+        boolean nearTarget = maid.getDistanceSq(movementTargetX + 0.5D, movementTargetY, Z + 0.5D) < 1.0D
             && Math.abs(maid.boundingBox.minY - movementTargetY) < 0.1D;
         if (maid.getNavigator()
             .noPath()) {
@@ -436,6 +666,9 @@ public final class MaidSwimEvaluatorSmoke {
                 require(landNavigationSeen, "water navigation hands the dry shore route to native land navigation");
             }
             require(maid.onGround && !maid.isInWater(), "final raised shore destination is dry and grounded");
+            require(
+                movement.floorKind == null || movementFloorSeen,
+                "the real moving maid traversed the required fractional collision floor");
             probes++;
             record(
                 movement.name + " PASS ticks="

@@ -205,11 +205,7 @@ public final class MaidNavigate extends PathNavigate {
             double verticalSpeed = dy * scale;
             if (!maid.isInWater() && dy <= 0.0D
                 && Math.abs(dy) < 0.06D
-                && World.doesBlockHaveSolidTopSurface(
-                    world,
-                    MathHelper.floor_double(maid.posX),
-                    MathHelper.floor_double(maid.boundingBox.minY - 0.06D),
-                    MathHelper.floor_double(maid.posZ))) {
+                && MaidSwimPathFinder.hasGroundSupport(world, maid.boundingBox)) {
                 // A downward move lets 1.7.10 set onGround even on an exactly level shore.
                 verticalSpeed = Math.min(-0.08D, verticalSpeed);
             }
