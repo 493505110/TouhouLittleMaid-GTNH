@@ -7571,3 +7571,102 @@ Amazon Corretto 25.0.4，配置缓存保留；完整构建、客户端专项与�
 集成服正常卸载后客户端退出。独立重混淆夹具
 `_work/maid-model-reload-smoke/package/tlm-model-reload-smoke.jar` 的目标为 Java 17，
 包装验证不代替实际完整 GTNH / Java 17 运行；该证据另记下一节。
+
+## 305. P5 / P6：Java 17 完整 GTNH 模型热重载验收
+
+2026-12-05 22:47–22:54。使用 Prism GT New Horizons 2.9.0 的隔离实例、
+Microsoft OpenJDK 17.0.16+8-LTS 和实际 NVIDIA P106-100（OpenGL 4.6.0，驱动 582.70）。
+归档清单包含 244 个 JAR（含一个测试 JAR），FML 报告 325 个模组标识。
+生产包为 `build/libs/touhou_little_maid-6749d73.jar`，SHA-256：
+`1BC0FD48DD26994A03CB57948C09D9E01C937804F83CD53F7FC4B6A6766978AB`。
+
+```powershell
+.\scripts\run-maid-full-pack-smoke.ps1 -JavaExecutable 'C:/Users/zhou2008/.jdks/ms-17.0.16/bin/java.exe' -Mode visual -ProductionJar 'build/libs/touhou_little_maid-6749d73.jar' -SmokeJar '_work/maid-model-reload-smoke/package/tlm-model-reload-smoke.jar' -ReuseDirectory '_work/maid-full-pack-smoke/performance-50-20261205-100041-614' -SkipBuild
+```
+
+runner 将模型重载专项复制为 `tlm-client-smoke.jar`，SHA-256 为
+`E477646429890EF3F9667AECD7CEA0A8568917279F53D807997C9E05C9BD22D5`；
+实际资源列表含 `Maid model reload smoke`。22:54:22 输出
+`MAID_MODEL_RELOAD_PASS checks=48`，覆盖文件夹 / ZIP 增改删、元数据、几何、动画、条件、
+GL 纹理、现有实体、已打开浏览器 / 坐垫详情、重复重载及声音重载。
+根目录及归档 `result.txt` 均为 PASS，22:54:28 正常保存并卸载集成服。
+
+聚合日志 `_work/remaining-align/java17-client-reload.log` 输出
+`MAID_FULL_PACK_RUNNER_PASS count=50`。完整证据归档在
+`_work/maid-full-pack-smoke/performance-50-20261205-100041-614/runs/20261205-224700-382/count-50/`，
+含 JVM 参数、运行时信息、模组哈希清单、图形信息、stdout / stderr 和 PASS 文件。
+`count=50` 是复用 runner 的默认标签，本次执行模型重载夹具，不是 50 女仆性能测量。
+日志仍有 AE2 CSV Export 及 Forge load-complete 等第三方诊断，本节不声称日志零错误、
+系统 IME 或真人音频听测通过。
+
+同一发布包已核查基础类 2956 个，最大 major 52，Java 21 覆盖层 555 个，
+Multi-Release=true；无 smoke 类或 `net/minecraft/` 类，包含 ArrowImpactMixin，
+不含已移除的 PathFinderAccessor。检查结果为 `_work/remaining-align/release-verification.json`。
+
+## 306. P3 / P6：Java 17 完整专用服弓箭与寻路回归
+
+2026-12-05。使用第 305 节同 SHA-256 的 `touhou_little_maid-6749d73.jar`，
+将第 302 节弓箭检查及第 303 节代表性陆地 evaluator 检查加入独立专用服控制器。
+初轮目录 `_work/maid-dedicated-acceptance/java17-20261205-224602-348/` 的
+`DEDICATED_LAND_EVALUATOR_PASS` 和既有行为检查通过，弓箭首例在“箭继续飞行”断言失败。
+主人生命、未点燃、无嵌箭和无击退断言均已通过；失败存档确认旧备份夹具的
+`backup-automatic-min-hash` 女仆正处在箭道中，生命由 13 降为 6、Fire=86，且受正向击退。
+这证明箭穿过主人后实际命中了另一名异主实体，不能据此修改生产命中保护。
+
+夹具移到 `(736,120,736)` 的独立场地，预载实体更新需要的区块范围、检查无外部实体并
+清空射线空间，全部 15 场景断言保留。Witchery 的加入世界监听器会绕过
+`NetHandlerPlayServer#sendPacket`，通过 FML 直接读取 NetworkManager.channel；
+原夹具的空 channel 导致 NPE。现使用原生 EmbeddedChannel 激活 NetworkManager，
+没有握手 dispatcher 时 FML 正常忽略外发，finally 关闭通道并释放消息。
+这些是 P6 测试隔离及整包夹具适配，不改变发布包生产代码，也不构成真实网络玩家验证。
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-arrow-protection-smoke.gradle -I scripts/maid-dedicated-acceptance.gradle -PmaidArrowSmokeNativeJdk=true -PdedicatedNativeJdk=true spotlessApply build verifyMaidDedicatedAcceptanceJars runServer --offline --no-problems-report
+.\scripts\run-maid-dedicated-acceptance.ps1 -JavaExecutable 'C:/Users/zhou2008/.jdks/ms-17.0.16/bin/java.exe' -JavaMajor 17 -ReleaseJar 'build/libs/touhou_little_maid-6749d73.jar' -SkipBuild
+```
+
+JDK 25 完整构建、专项及 Java 17 夹具打包通过（2m 23s，46 项任务），配置缓存保留。
+日志 `_work/remaining-align/arrow-isolated-build-smoke.log`，独立弓箭专项仍为
+`MAID_ARROW_PROTECTION_PASS cases=15`。打包校验附属 5 个、控制器 13 个 class，
+major 均不超过 61；控制器 SHA-256 为
+`0F8E9B15C2339440D4237787DF70606D7ABA12CF3AD260CEF5B352FE00CFA18D`。
+
+第二轮 `_work/maid-dedicated-acceptance/java17-20261205-231619-925/` 的前六个弓箭场景
+及陆地检查通过，普通骷髅箭伤害断言未通过，未生成 write PASS。后续将普通箭场景的 Cow
+目标分别创建，避免不同场景复用目标状态；增加只读 LivingAttack / LivingHurt 旁听和实体前后状态，
+不修改事件取消、伤害或生产判定。现有证据不能仅凭失败断言认定 Battlegear 替换箭或模组禁止
+骷髅伤害动物。该版完整构建、全部 15 场景及夹具包装通过（43s，46 项任务），日志
+`_work/remaining-align/arrow-isolated-diagnostic-build.log`，独立结果目录
+`_work/maid-arrow-protection-smoke/run-1796484364659/` 为 PASS。
+该版控制器 14 个 class，major 不超过 61，SHA-256 为
+`AE06FC0E0C6767C94EA08BAAFE669D2D41574B6A47C1F7F2FBFB2777AEA7E6E6`。
+
+第三轮 `_work/maid-dedicated-acceptance/java17-20261205-232752-640/` 的普通玩家、骷髅和
+无主箭均实际造成 8 点伤害，保留点燃、嵌箭和事件分发；陌生玩家场景没有触发伤害事件，
+未生成 write PASS。原生箭在命中前会跳过 capabilities.disableDamage 玩家；夹具在创建和
+world spawn 后都通过原生管理器设置 SURVIVAL，并在每次射击前检查生存能力、原生碰撞候选及射线交点，保护场景
+也执行同样的前置断言。停放点移到同一区块的射线外以简化场地，输出区块归属、玩家能力和
+同队判定；现有证据不据此认定此前失败由跨区块缓存或特定模组造成。
+
+最终 JDK 25 完整构建、全部 15 场景及 Java 17 包装通过（40s，46 项任务），配置缓存保留。
+日志 `_work/remaining-align/arrow-post-join-build.log`，独立结果目录
+`_work/maid-arrow-protection-smoke/run-1796485434564/` 为 PASS。测试源码集使用 Java 8
+语法目标，新增诊断使用显式类型转换；生产代码的现代 Java 配置保持原有规则。
+最终控制器 14 个 class、附属 5 个 class，major 均不超过 61；控制器 SHA-256：
+`106D9B5C9164F9EDF3A82509B5E461CD1A59F6E4B578A3645063A503A8B5E9F2`，
+附属 SHA-256：`6281E93EA44FF1D4A3DB07087E679B6220A15F6008DE582A7374A07CC560395D`。
+
+2026-12-06 00:00–00:03，使用 Microsoft OpenJDK 17.0.16+8-LTS，
+同一固定生产包 SHA-256 `1BC0FD48DD26994A03CB57948C09D9E01C937804F83CD53F7FC4B6A6766978AB`，
+在独立 219 JAR GTNH 2.9.0 专用服目录完成 write / read 双 JVM 验收：
+`_work/maid-dedicated-acceptance/java17-20261205-235631-321/` 的两个 result 文件均为 PASS，
+日志分别输出 `DEDICATED_ACCEPTANCE_COMPLETE_PASS phase=write/read java=17.0.16`；
+写入阶段 `DEDICATED_ARROW_PROTECTION_PASS cases=15`、`DEDICATED_LAND_EVALUATOR_PASS`，
+读取阶段 `MAID_BACKUP_RESTART_PHOTO_COMMAND_PLACE_PASS`、
+`MAID_BACKUP_UNLOADED_DUPLICATE_STALE_INDEX_PASS`、`DEDICATED_REAL_ENTITY_ANVIL_RELOAD_PASS`
+及 `DEDICATED_NO_AI_CROSS_JVM_NBT_PASS` 均通过。最终控制器 SHA-256 为
+`106D9B5C9164F9EDF3A82509B5E461CD1A59F6E4B578A3645063A503A8B5E9F2`，附属为
+`6281E93EA44FF1D4A3DB07087E679B6220A15F6008DE582A7374A07CC560395D`。
+runner 输出 `_work/remaining-align/java17-dedicated-final-final.log` 的
+`DEDICATED_ACCEPTANCE_RUNNER_PASS java=17`。运行还包含第三方加载诊断，本结果只声明列出的
+行为检查、写入和重载成功。
