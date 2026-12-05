@@ -196,6 +196,7 @@ public class EntityAIMaidHome extends EntityAIBase {
         World world = maid.worldObj;
         int range = maid.isHomeMode() && maid.hasHome() ? (int) maid.func_110174_bM() : GeneralConfig.maidNonHomeRange;
         int sx = maid.isHomeMode() && maid.hasHome() ? maid.getHomePosition().posX : MathHelper.floor_double(maid.posX);
+        int sy = maid.isHomeMode() && maid.hasHome() ? maid.getHomePosition().posY : MathHelper.floor_double(maid.posY);
         int sz = maid.isHomeMode() && maid.hasHome() ? maid.getHomePosition().posZ : MathHelper.floor_double(maid.posZ);
         int rangeSq = range * range;
         List<TileEntity> nearby = new ArrayList<>();
@@ -206,8 +207,8 @@ public class EntityAIMaidHome extends EntityAIBase {
                     continue;
                 }
                 for (TileEntity tile : world.getChunkFromChunkCoords(cx, cz).chunkTileEntityMap.values()) {
-                    if (distanceSq(sx + 0.5D, sz + 0.5D, tile.xCoord + 0.5D, tile.zCoord + 0.5D) <= rangeSq
-                        && usable(tile)) {
+                    // PORT: upstream PoiManager#getInRange includes all three block-coordinate axes.
+                    if (distanceSq(sx, sy, sz, tile.xCoord, tile.yCoord, tile.zCoord) <= rangeSq && usable(tile)) {
                         nearby.add(tile);
                     }
                 }
@@ -216,10 +217,11 @@ public class EntityAIMaidHome extends EntityAIBase {
         return nearby;
     }
 
-    private static double distanceSq(double fromX, double fromZ, double toX, double toZ) {
+    private static double distanceSq(double fromX, double fromY, double fromZ, double toX, double toY, double toZ) {
         double dx = fromX - toX;
+        double dy = fromY - toY;
         double dz = fromZ - toZ;
-        return dx * dx + dz * dz;
+        return dx * dx + dy * dy + dz * dz;
     }
 
     private int preference(TileEntity tile) {

@@ -7670,3 +7670,73 @@ world spawn 后都通过原生管理器设置 SURVIVAL，并在每次射击前�
 runner 输出 `_work/remaining-align/java17-dedicated-final-final.log` 的
 `DEDICATED_ACCEPTANCE_RUNNER_PASS java=17`。运行还包含第三方加载诊断，本结果只声明列出的
 行为检查、写入和重载成功。
+
+## 307. P2 / P3 / P5 / P6：六项上游行为差异修复（2026-12-06）
+
+基于本端 `ff133e5` 和锁定上游 `8a3ac5e9`，完成雕像材料、墓碑提取、跨维度拦截、
+日程三维范围、MoLang 用物查询和死亡坐标通知六项修复。
+新增夹具仅在显式 init 脚本中编译，不进入发布 JAR。
+
+实际执行命令（Amazon Corretto 25.0.4）：
+
+```powershell
+.\gradlew.bat -I scripts/maid-statue-restore-smoke.gradle spotlessApply build runServer
+.\gradlew.bat -I scripts/maid-entity-parity-smoke.gradle spotlessApply build runServer
+.\gradlew.bat -I scripts/maid-home-range-smoke.gradle spotlessApply build runServer
+.\gradlew.bat -I scripts/maid-molang-use-query-smoke.gradle -PwithAngelica=false spotlessApply build runClient
+```
+
+四组最终调用均保留 configuration cache 并返回成功；无需禁用缓存或使用 NativeJdk 绕过开关。
+服务端夹具使用 `release=8`，客户端夹具使用 `release=17`，实际执行 JVM 均为 Java 25，
+这些编译级别不是 Java 8 / 17 实际运行证据。标准 `test` 仍为 `NO-SOURCE`。
+
+- 雕像：`MAID_STATUE_RESTORE_PASS cases=12`。通过真实凿子玩家入口创建四尺寸雕像，
+  经原生 `ItemInWorldManager.tryHarvestBlock` 验证核心 / 非核心及生存 / 创造破坏。
+  大型 54 格只移除被破坏格，其余 53 格为黏土且无残留 TE；生存仅掉一块黏土。
+  原生 `Explosion.doExplosionB` 的单格影响列表覆盖核心 / 非核心回调，不掉隐藏雕像物品；
+  微型雕像仍能在有支撑的火上烘焙。爆炸测试不覆盖射线选点 / 爆炸事件取消；
+  大范围爆炸仍可继续摧毁影响列表中的黏土。构建与专项 1m 40s、37 项任务，
+  日志 `_work/six-parity-statue-smoke.log`。
+- 墓碑 / 维度 / 死亡通知：`MAID_ENTITY_PARITY_PASS assertions=43`。
+  覆盖整座墓碑累计容量预检、普通满包原子拒绝、潜行强取、63+64 原生部分合并、
+  `ItemTossEvent` 和 `EntityJoinWorldEvent` 取消后的 NBT 余量守恒及重试。
+  对 `travelToDimension(-1/1)` 验证当前世界 / 维度 / UUID 不变、安全落点、无加载落点及死亡对象。
+  这是原生迁移入口验证，不等同于自然走入完整门框的端到端场景。
+  确认死亡后发送模型名、取整 XYZ 和数字维度；默认 / 显式开启、关闭、重复回调、
+  两层死亡取消及离线主人均通过。构建与专项 41s、37 项任务，
+  日志 `_work/six-parity-entity-smoke.log`。
+- 日程：`MAID_HOME_RANGE_PASS cases=15`。保留六个原水平半径用例，新增纯纵向超界、
+  圆柱内球外、球内不同楼层、非家园纵向 / 斜向精确边界，以及家园范围和中心 Y 用例。
+  先用不带 home 的真实导航证明地形可达，再附加家园限制并运行生产 goal，防止把不可达当成范围拒绝。
+  采用中心附近的真实石阶；不声明自然调度完整走完楼梯或联机表现通过。
+  构建与专项 40s、37 项任务，日志 `_work/six-parity-home-range-smoke-fixed.log`。
+- MoLang：`MAID_MOLANG_USE_QUERY_PASS serverChecks=51 clientChecks=142`（客户端数含启动检查）。
+  真实客户端及集成服使用生产 `MolangParser`、`AnimationContext` 和原生实体，
+  核对六种查询、query / q 别名、主手进食、加速进食、副手弓、停止、睡眠 / 苏醒及秒单位。
+  从真实女仆复制 watcher 到客户端女仆并调用生产用物状态 tick，验证剩余时间来自同步值；
+  同一批表达式在女仆 / 玩家 / 牛之间切换，普通生物回退为 false / 0，复合表达式保持有效。
+  使用 `withAngelica=false` 的精简客户端，没有新增视觉截图或模型包逐帧外观验收。
+  构建与专项 1m 3s、39 项任务，日志 `_work/six-parity-molang-smoke-final.log`。
+
+API / 平台适配：
+
+- `PoiManager#getInRange` 的三维球及包含边界语义已直接核对 Mojang 官方 1.20.1 字节码和映射。
+  本地证据在 `_work/upstream-home-range-20261206/`，包含官方 manifest、映射和 javap 输出；
+  仅用于核对，不纳入提交。
+- 本地传送复用既有 helper，候选 X/Z 为 ±8、Y 为脚底取整后 [-8,7]，最多 16 次、首次成功即停。
+  上游外层循环可能继续多次成功传送；现代发光效果不移植。本轮修复保证不进入目标维度，
+  不宣称绝对航迹或现代状态效果完全等价。
+- 原版 1.7.10 没有 `showDeathMessages` gamerule。缺省按上游默认开启，若显式添加并设为 false 则关闭。
+  数字维度消息通过字符串断言；JourneyMap 实际导入 UI 未单独验收。
+
+专项夹具修正与保留日志：日程首轮在添加 home 后仍要求超界路径，触发现有家园节点限制，
+失败见 `_work/six-parity-home-range-smoke.log`；调整预检时序与阶梯几何后 15 例通过。
+MoLang 首轮的复合运算采用 float，旧绝对容差 1e-7 对 1.6 秒加权过严；
+独立查询仍用 1e-7，复合改为 max(1e-6, 4 × float ULP)，此容差仍足以检测缺失的布尔分支及整体归零。
+第二轮行为断言通过，但在 tick 内卸载世界触发原版 `thePlayer` 空指针；
+改为让当前 tick 返回后走原生 shutdown，最终命令和 result.txt 均成功。
+前两轮分别保留 `_work/six-parity-molang-smoke.log` 和 `_work/six-parity-molang-smoke-fixed.log`。
+最终日志末尾仍有无完整堆栈的 `Client Shutdown Thread` 提示，Gradle 返回 0；
+本专项不以临时世界保存或重进作为验收目标，不将该提示包装为已验证的无警告关机。
+
+本节不扩展为 Java 17、完整 GTNH 客户端 / 专用服、多人联机或既有性能目标验收。

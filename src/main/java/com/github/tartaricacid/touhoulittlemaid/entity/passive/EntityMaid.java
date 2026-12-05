@@ -44,6 +44,7 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.potion.Potion;
 import net.minecraft.util.AxisAlignedBB;
+import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.DamageSource;
 import net.minecraft.util.IIcon;
 import net.minecraft.util.MathHelper;
@@ -1703,6 +1704,11 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
         return this.itemUseState.getTicksUsingItem();
     }
 
+    /** Remaining synchronized item-use duration in ticks, including the maid's use-speed adjustment. */
+    public int getItemUseRemainingTicks() {
+        return this.itemUseState.getRemainingUseTicks();
+    }
+
     public void startUsingItem(int hand) {
         startUsingItem(hand, 0);
     }
@@ -2251,6 +2257,12 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
         return this.taskData.getSyncData();
     }
 
+    // PORT: upstream EntityMaid#changeDimension avoids portals by teleporting locally instead of changing worlds.
+    @Override
+    public void travelToDimension(int dimensionId) {
+        MaidBaubleHelper.teleportRandomly(this);
+    }
+
     @Override
     public void onDeath(DamageSource source) {
         if (this.dead) {
@@ -2275,6 +2287,28 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
         clearActivePotions();
         reduceFavorabilityOnDeath();
         MaidDeathInventory.drop(this);
+        sendMaidDeathPosition();
+    }
+
+    // PORT: upstream EntityMaid#sendMaidPos — 1.7.10 uses numeric dimension IDs and plain chat components.
+    private void sendMaidDeathPosition() {
+        // Vanilla 1.7.10 does not register this modern rule; absence keeps the upstream enabled default.
+        boolean showDeathMessages = !this.worldObj.getGameRules()
+            .hasRule("showDeathMessages") || this.worldObj.getGameRules()
+                .getGameRuleBooleanValue("showDeathMessages");
+        if (showDeathMessages && getOwner() instanceof EntityPlayerMP owner) {
+            String modelId = getModelId();
+            String modelName = modelId.substring(modelId.indexOf(':') + 1);
+            owner.addChatMessage(
+                new ChatComponentText(
+                    String.format(
+                        "[name:\"%s\", x:%d, y:%d, z:%d, dim:%d]",
+                        modelName,
+                        MathHelper.floor_double(this.posX),
+                        MathHelper.floor_double(this.posY),
+                        MathHelper.floor_double(this.posZ),
+                        this.dimension)));
+        }
     }
 
     private void restoreHealthAfterCancelledDeath() {

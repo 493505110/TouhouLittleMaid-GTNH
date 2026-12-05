@@ -76,10 +76,17 @@ public class BlockStatue extends Block {
                 if ((bx == x && by == y && bz == z) || world.getBlock(bx, by, bz) != this) {
                     continue;
                 }
-                world.setBlockToAir(bx, by, bz);
+                // PORT: upstream BlockStatue#restoreClayBlock retains the unbroken clay volume.
+                world.setBlock(bx, by, bz, Blocks.clay, 0, 3);
             }
         }
         super.breakBlock(world, x, y, z, block, meta);
+    }
+
+    @Override
+    public int quantityDropped(Random random) {
+        // No hidden statue ItemBlock from explosions; player harvest returns clay explicitly below.
+        return 0;
     }
 
     @Override

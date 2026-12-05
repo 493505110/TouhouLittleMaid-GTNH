@@ -236,8 +236,8 @@ public final class MaidBaubleHelper {
         }
     }
 
-    /** PORT: {@code TeleportHelper.teleport} — up to 16 random spots nearby. */
-    private static boolean teleportRandomly(EntityMaid maid) {
+    /** PORT: {@code TeleportHelper.teleport} — up to 16 safe local spots for accessories and portal avoidance. */
+    public static boolean teleportRandomly(EntityMaid maid) {
         World world = maid.worldObj;
         if (world.isRemote || !maid.isEntityAlive()) {
             return false;

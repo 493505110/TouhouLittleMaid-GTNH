@@ -1,8 +1,12 @@
 package com.github.tartaricacid.touhoulittlemaid.geckolib4.core.molang.builtin;
 
 import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.item.EnumAction;
+import net.minecraft.item.ItemStack;
 import net.minecraft.util.MathHelper;
 
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.core.molang.binding.ContextBinding;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.core.molang.builtin.query.EmptyFunction;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.core.molang.builtin.query.ItemNameAny;
@@ -44,12 +48,51 @@ public class QueryBinding extends ContextBinding {
         livingEntityVar("health", ctx -> ctx.entity().getHealth());
         livingEntityVar("max_health", ctx -> ctx.entity().getMaxHealth());
         livingEntityVar("hurt_time", ctx -> ctx.entity().hurtTime);
-        livingEntityVar("is_using_item", ctx -> 0.0D);
+        livingEntityVar("is_using_item", ctx -> isUsingItem(ctx.entity()));
+        livingEntityVar("is_eating", ctx -> {
+            ItemStack stack = itemInUse(ctx.entity());
+            return stack != null && stack.getItemUseAction() == EnumAction.eat;
+        });
+        livingEntityVar("is_sleeping", ctx -> isSleeping(ctx.entity()));
+        livingEntityVar("item_in_use_duration", ctx -> ticksUsingItem(ctx.entity()) / 20.0D);
+        livingEntityVar("item_max_use_duration", ctx -> {
+            ItemStack stack = itemInUse(ctx.entity());
+            return stack == null ? 0.0D : stack.getMaxItemUseDuration() / 20.0D;
+        });
+        livingEntityVar("item_remaining_use_duration", ctx -> remainingUseTicks(ctx.entity()) / 20.0D);
 
         var("has_cape", ctx -> 0.0D);
         var("cape_flap_amount", ctx -> 0.0D);
         mobEntityVar("is_jumping", ctx -> !ctx.entity().onGround && !ctx.entity().isInWater() ? 1.0D : 0.0D);
         maidEntityVar("player_level", ctx -> ctx.entity().getExperience());
+    }
+
+    // PORT: upstream QueryBinding — 1.7.10 only players expose native item-use state.
+    private static boolean isUsingItem(EntityLivingBase entity) {
+        return entity instanceof EntityMaid maid ? maid.isUsingItem()
+            : entity instanceof EntityPlayer player && player.isUsingItem();
+    }
+
+    private static ItemStack itemInUse(EntityLivingBase entity) {
+        if (entity instanceof EntityMaid maid) {
+            return maid.isUsingItem() ? maid.getItemInHand(maid.getUsedItemHand()) : null;
+        }
+        return entity instanceof EntityPlayer player ? player.getItemInUse() : null;
+    }
+
+    private static boolean isSleeping(EntityLivingBase entity) {
+        return entity instanceof EntityMaid maid ? maid.isSleeping()
+            : entity instanceof EntityPlayer player && player.isPlayerSleeping();
+    }
+
+    private static int ticksUsingItem(EntityLivingBase entity) {
+        return entity instanceof EntityMaid maid ? maid.getTicksUsingItem()
+            : entity instanceof EntityPlayer player ? player.getItemInUseDuration() : 0;
+    }
+
+    private static int remainingUseTicks(EntityLivingBase entity) {
+        return entity instanceof EntityMaid maid ? maid.getItemUseRemainingTicks()
+            : entity instanceof EntityPlayer player ? player.getItemInUseCount() : 0;
     }
 
     private static double bodyXRotation(com.github.tartaricacid.touhoulittlemaid.geckolib4.core.molang.context.IContext<EntityLivingBase> ctx) {

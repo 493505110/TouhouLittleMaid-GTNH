@@ -3,10 +3,14 @@ package com.github.tartaricacid.touhoulittlemaid.smoke;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.List;
 
 import net.minecraft.init.Blocks;
+import net.minecraft.pathfinding.PathEntity;
 import net.minecraft.pathfinding.PathPoint;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.util.ChunkCoordinates;
 import net.minecraft.world.WorldServer;
 
 import com.github.tartaricacid.touhoulittlemaid.block.ModBlocks;
@@ -31,6 +35,7 @@ public final class MaidHomeRangeSmoke {
     private int ticks;
     private boolean done;
     private WorldServer world;
+    private int cases;
 
     @Mod.EventHandler
     public void init(FMLInitializationEvent event) {
@@ -54,9 +59,9 @@ public final class MaidHomeRangeSmoke {
             for (int cx = -3; cx <= 6; cx++) for (int cz = -3; cz <= 6; cz++) {
                 world.theChunkProviderServer.loadChunk(cx, cz);
             }
-            for (int x = 20; x <= 58; x++) for (int z = 29; z <= 35; z++) {
+            for (int x = 20; x <= 58; x++) for (int z = 20; z <= 35; z++) {
                 world.setBlock(x, 79, z, Blocks.stone);
-                for (int y = 80; y <= 83; y++) world.setBlockToAir(x, y, z);
+                for (int y = 80; y <= 94; y++) world.setBlockToAir(x, y, z);
             }
             scenario("default_8_rejects_10", 8, 10, false, false);
             scenario("extended_20_accepts_16", 20, 16, false, true);
@@ -64,7 +69,17 @@ public final class MaidHomeRangeSmoke {
             scenario("configured_12_accepts_10", 12, 10, false, true);
             scenario("home_6_ignores_nonhome_3", 3, 5, true, true);
             scenario("home_6_rejects_10_despite_nonhome_20", 20, 10, true, false);
-            System.out.println("MAID_HOME_RANGE_PASS cases=6 productionGoal=true nativePaths=true");
+            scenario("vertical_9_outside_sphere", 8, 0, 9, false, 0, false);
+            scenario("diagonal_inside_cylinder_outside_sphere", 8, 6, 6, false, 0, false);
+            scenario("other_floor_inside_sphere", 8, 4, 3, false, 0, true);
+            scenario("vertical_exact_nonhome_boundary", 8, 0, 8, false, 0, true);
+            scenario("diagonal_exact_nonhome_boundary", 5, 3, 4, false, 0, true);
+            scenario("home_other_floor_inside_sphere", 20, 4, 3, true, 0, true);
+            scenario("home_exact_boundary_remains_excluded", 20, 0, 6, true, 0, false);
+            scenario("home_search_uses_center_y", 3, 0, 8, true, 4, true);
+            scenario("home_search_rejects_above_center_range", 20, 0, 11, true, 4, false);
+            System.out.println(
+                "MAID_HOME_RANGE_PASS cases=" + cases + " productionGoal=true nativePaths=true threeDimensional=true");
             complete("PASS");
         } catch (Throwable failure) {
             failure.printStackTrace();
@@ -76,34 +91,105 @@ public final class MaidHomeRangeSmoke {
     }
 
     private void scenario(String label, int radius, int distance, boolean home, boolean expected) {
+        scenario(label, radius, distance, 0, home, 0, expected);
+    }
+
+    private void scenario(String label, int radius, int dx, int dy, boolean home, int homeDy, boolean expected) {
         GeneralConfig.maidNonHomeRange = radius;
+        List<ChunkCoordinates> routeBlocks = new ArrayList<>();
+        int targetX = 32 + dx;
+        int targetY = 80 + dy;
+        if (dy > 0) buildUpperRoute(targetX, targetY, routeBlocks);
         EntityMaid maid = new EntityMaid(world);
         maid.setPosition(32.5D, 80.0D, 32.5D);
         maid.onGround = true;
         maid.setTamed(true);
         require(world.spawnEntityInWorld(maid), label + " spawn actual maid");
+        require(world.setBlock(targetX, targetY, 32, ModBlocks.KEYBOARD), label + " place actual keyboard");
+        // Check terrain before attaching home: the production navigator deliberately blocks out-of-home nodes.
+        requirePath(
+            maid,
+            maid.getNavigator()
+                .getPathToXYZ(targetX + 0.5D, targetY, 32.5D),
+            targetX,
+            targetY,
+            label);
         if (home) {
             maid.setHomeMode(true);
-            maid.setHomeArea(32, 80, 32, 6);
+            maid.setHomeArea(32, 80 + homeDy, 32, 6);
         }
         maid.getBrain()
             .tick();
-        int targetX = 32 + distance;
-        require(world.setBlock(targetX, 80, 32, ModBlocks.KEYBOARD), label + " place actual keyboard");
         EntityAIMaidHome goal = new EntityAIMaidHome(maid);
         boolean found = goal.shouldExecute();
         require(found == expected, label + " found=" + found + " expected=" + expected);
         if (found) {
             goal.startExecuting();
-            PathPoint end = maid.getNavigator()
-                .getPath()
-                .getFinalPathPoint();
-            require(end != null && Math.abs(end.xCoord - targetX) <= 1, label + " native route approaches target");
+            requirePath(
+                maid,
+                maid.getNavigator()
+                    .getPath(),
+                targetX,
+                targetY,
+                label + " chosen");
             goal.resetTask();
         }
+        cases++;
         System.out.println("MAID_HOME_RANGE_CASE " + label + " found=" + found);
-        world.setBlockToAir(targetX, 80, 32);
+        world.setBlockToAir(targetX, targetY, 32);
         maid.setDead();
+        for (ChunkCoordinates block : routeBlocks) world.setBlockToAir(block.posX, block.posY, block.posZ);
+    }
+
+    private void buildUpperRoute(int targetX, int targetY, List<ChunkCoordinates> routeBlocks) {
+        int rise = targetY - 80;
+        // The compact staircase also stays inside the six-block home used by accepted home scenarios.
+        int[][] steps = { { 1, 0 }, { 2, 0 }, { 2, 1 }, { 2, 2 }, { 1, 2 }, { 0, 2 }, { -1, 2 }, { -2, 2 }, { -2, 1 },
+            { -2, 0 }, { -2, -1 } };
+        require(rise <= steps.length, "staircase supports requested floor");
+        for (int step = 0; step < rise; step++) {
+            routeBlock(32 + steps[step][0], 80 + step, 32 + steps[step][1], routeBlocks);
+        }
+        int x = 32 + steps[rise - 1][0];
+        int z = 32 + steps[rise - 1][1];
+        if (rise <= 4) {
+            // Move outside the ascending edge before returning, keeping headroom over its last steps.
+            while (x < 35) routeBlock(++x, targetY - 1, z, routeBlocks);
+        } else {
+            if (z == 34) routeBlock(x, targetY - 1, --z, routeBlocks);
+            while (x < 32) routeBlock(++x, targetY - 1, z, routeBlocks);
+            while (x > 32) routeBlock(--x, targetY - 1, z, routeBlocks);
+        }
+        while (z < 32) routeBlock(x, targetY - 1, ++z, routeBlocks);
+        while (z > 32) routeBlock(x, targetY - 1, --z, routeBlocks);
+        while (x < targetX) routeBlock(++x, targetY - 1, z, routeBlocks);
+        while (x > targetX) routeBlock(--x, targetY - 1, z, routeBlocks);
+    }
+
+    private void routeBlock(int x, int y, int z, List<ChunkCoordinates> routeBlocks) {
+        if (world.getBlock(x, y, z) == Blocks.stone) return;
+        require(world.setBlock(x, y, z, Blocks.stone), "place actual staircase support");
+        routeBlocks.add(new ChunkCoordinates(x, y, z));
+    }
+
+    private static void requirePath(EntityMaid maid, PathEntity path, int targetX, int targetY, String label) {
+        PathPoint end = path == null ? null : path.getFinalPathPoint();
+        require(
+            end != null && Math.abs(end.xCoord - targetX) <= 1
+                && Math.abs(end.yCoord - targetY) <= 1
+                && Math.abs(end.zCoord - 32) <= 1,
+            label + " native route approaches target on the correct floor; start="
+                + maid.posX
+                + ","
+                + maid.boundingBox.minY
+                + ","
+                + maid.posZ
+                + " target="
+                + targetX
+                + ","
+                + targetY
+                + ",32 end="
+                + (end == null ? "null" : end.xCoord + "," + end.yCoord + "," + end.zCoord));
     }
 
     private void complete(String result) {

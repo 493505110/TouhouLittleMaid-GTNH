@@ -65,6 +65,12 @@ final class MaidUseItemState {
         return (state & 3) == 0 ? 0 : this.itemUseStartDuration - remainingUseTicks(state);
     }
 
+    int getRemainingUseTicks() {
+        int state = maid.getDataWatcher()
+            .getWatchableObjectInt(watcher);
+        return (state & 3) == 0 ? 0 : remainingUseTicks(state);
+    }
+
     boolean start(int hand, int minimumDuration, boolean continuous) {
         ItemStack stack = maid.getItemInHand(hand);
         if (maid.worldObj.isRemote || isUsingItem() || stack == null || stack.stackSize <= 0) {

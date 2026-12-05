@@ -3,6 +3,84 @@
 规则：任何发现的 API 降级、依赖缺失、行为差异都记录在这里，并标注阶段。
 完成的条目不删除，改为 `[x]` 并备注验证方式。
 
+## 上游差距续查（2026-12-06，ff133e5）
+
+本轮对照本端 `ff133e5` 与只读上游
+`8a3ac5e9eacf0c6d63adf8832949f3ce81484fe6`，抽查物品 / 方块、实体 / 战斗、
+AI / 日程及客户端 / 网络。以下保留初查发现，并追加本轮修复和原生专项证据；
+不据此宣称其余功能完全等价。条目的 P 编号表示移植阶段，不是缺陷严重程度。
+既定的在线下载、游泳碰撞箱、LLM / TTS / STT 等放弃项和范围排除保持不变。
+
+- [x] P2：拆除多格雕像时保留其余黏土材料。本端 `block/BlockStatue.java:68–89`
+      对其它占用格调用 `setBlockToAir`，仅为玩家挖掘的一格掉落一个黏土块；上游同类
+      `:48–65,152–158` 通过 `restoreClayBlock` 将其余格恢复为黏土。
+      因此正常生存挖掘一个由 3×6×3 黏土制成的大型雕像，本端只返还一块黏土，
+      其余 53 格材料消失；上游保留其余 53 格。1.7.10 已有方块替换 API，
+      这不是现代方块状态缺失导致的必然降级。已将未破坏格恢复为黏土，并阻止爆炸掉落隐藏雕像物品。
+      四尺寸核心 / 非核心、生存 / 创造、单格爆炸回调及微型烘焙共 12 例通过；大型保留 53 格，
+      见 `TESTING.md` 第 307 节。较大爆炸仍可正常摧毁其影响列表中的已恢复黏土。
+- [x] P2 / P6：墓碑恢复非潜行取物的库存满保护，并保留掉落失败的物品。
+      本端 `entity/item/EntityTombstone.java:95–105` 在插不进玩家背包时直接调用
+      `dropPlayerItemWithRandomChoice`，随后清槽并销毁墓碑；没有普通右键与潜行强制取出的区分。
+      上游同类 `:70–85` 在非潜行且检测到无法插入时提示并拒绝取出。
+      背包全满的普通右键会把安全库存变为地面掉落，在岩浆等位置存在物品损失风险。
+      此外，已核对本端原生 `EntityPlayer.java:827–829` 与 Forge
+      `ForgeHooks.java:366–369`：该掉落进入可取消的 `ItemTossEvent`，取消时返回 null；
+      本端忽略结果并继续清槽。原生 `InventoryPlayer.java:425–439` 在部分合并后仍有
+      剩余且无空位时返回 false。已模拟整座墓碑的累计库存占用，普通满包时拒绝并提示，
+      潜行强取只有成功入世界的掉落才清槽；`ItemTossEvent` / `EntityJoinWorldEvent`
+      取消时保留余量及 NBT，支持之后重试。真实玩家 / 库存 / 事件专项通过，见第 307 节。
+- [x] P3：拦截女仆的原版跨维度传送门行为。本端 `entity/passive/EntityMaid.java`
+      没有覆写 `travelToDimension` 或等价拦截，`:2460–2463` 正常进入父类实体更新；
+      原生 `Entity.java:2369–2407` 会将女仆复制 / 转移到目标维度。
+      上游 `EntityMaid.java:1000–1009` 的 `changeDimension` 只在当前世界尝试随机传送，
+      最终返回 null，明确不进入目标维度。本端女仆接触有效地狱 / 末地传送门后可离开主人维度，
+      且既有跟随只处理同维度。已覆写本端 `travelToDimension`，复用既有本地安全传送，
+      不进入目标维度。原生 -1 / 1 入口的世界、维度及 UUID 保留、安全落点、无落点与死亡对象
+      通过第 307 节。沿用本端最多 16 个候选、首次成功即停；上游外层可继续多次成功传送，
+      现代发光状态未移植，不声明绝对航迹等价。
+- [x] P3：非家园日程目标的候选范围包含 Y 距离。本端
+      `entity/ai/EntityAIMaidHome.java:195–222` 按 X/Z 距离扫描区块的全部 TileEntity，
+      没有搜索中心 Y；`:229–231` 的家园校验在非家园时也不会限制高度。
+      已核对原生 `EntityCreature.java:297–299`，解除家园限制后该校验恒放行。
+      上游 `MaidJoyTask.java:74–80`、`MaidBedTask.java:70–75` 和
+      `MaidFindHomeMealTask.java:70–76` 使用 `PoiManager.getInRange` 的三维范围。
+      默认非家园半径 8 时，同 X/Z 而高度相差超过 8 的娱乐方块 / 床 / 野餐垫仍可进入本端候选；
+      能否自然抵达或被跟随抢占须另作实际验证。既有 `MaidHomeRangeSmoke` 只覆盖同高度距离，
+      已补搜索中心 Y 及三维球距离，保留非家园包含精确边界、家园原有严格边界。
+      官方 1.20.1 字节码已确认 `getInRange` 为三维距离；15 组生产候选及原生路线专项通过，
+      含纯纵向、斜向、不同楼层、精确边界和家园中心 Y，见第 307 节；不外推自然完整走完楼梯。
+- [x] P5：补齐自定义 Gecko 包的用物 / 睡眠 MoLang 查询。
+      本端 `geckolib4/core/molang/builtin/QueryBinding.java:47` 将
+      `query.is_using_item` 恒定绑定为 0，且缺少 `is_eating`、`is_sleeping`、
+      `item_in_use_duration`、`item_max_use_duration`、`item_remaining_use_duration`；
+      上游 `geckolib3/core/molang/builtin/QueryBinding.java:70–76` 均读取真实状态。
+      `PrimaryBinding.java:26–27` 固定使用此查询集，没有其它绑定补齐；缺失查询经
+      `molang/parser/MolangParserImpl.java:143–148` 抛错，再由
+      `geckolib4/core/molang/MolangParser.java:24–30` 将整个表达式替换为零。
+      本端 `EntityMaid.java:1690–1703,1744–1745` 已有使用态 / 时长 / 睡眠态，
+      不是目标平台无法提供状态。影响引用这些查询的外部 Gecko 模型；本轮未在内置包找到对应引用，
+      不将其表述为内置进食或蓄力动作本身失效。已接入女仆及玩家的真实状态，
+      六类查询按上游秒单位计算；女仆剩余时间直接读同步 watcher，保留加速用物。
+      真实客户端 / 集成服、生产解析器及女仆 / 玩家 / 牛上下文通过 51 项服务端和
+      142 项客户端检查（含启动检查）；正常解析的复合表达式不再因缺查询整体归零，见第 307 节。
+- [x] P3 / P6：女仆确认死亡后向在线主人发送坐标与维度。
+      本端 `entity/passive/EntityMaid.java:2255–2278` 完成死亡、好感及墓碑处理后没有位置通知；
+      上游同类 `:1045–1064` 在 `showDeathMessages` 开启且主人在线时发送女仆名、坐标与维度。
+      狐卷轴索引是另一个主动查询入口，不能替代该自动死亡消息；1.7.10 的数字维度名称及
+      JourneyMap 可识别格式需按目标平台适配，不直接照搬现代维度 ResourceLocation。
+      已在确认死亡后发送模型名、取整坐标和数字维度；原生 1.7.10 无该 gamerule，
+      缺省按上游默认开启，显式 `showDeathMessages=false` 时关闭。
+      默认 / 开 / 关、重复回调、女仆及 Forge 死亡取消、离线主人通过第 307 节，未做地图 UI 导入验收。
+
+审查基线验证：Amazon Corretto 25.0.4 执行标准 `gradlew.bat build` 成功（1m 41s，
+30 项任务，16 项执行、14 项 up-to-date，保留配置缓存）；`test` 为 `NO-SOURCE`。
+`downgradeTestClasses` 仍输出项目类查找 ERROR，未使完整构建失败；
+本轮不据构建成功宣称上述行为、Java 17 实际运行或完整 GTNH 客户端 / 专用服专项通过。
+
+后续修复已通过标准完整构建与第 307 节的四组 JDK 25 原生专项；
+上段保留初始只读审查时的验证边界，本轮仍未新增 Java 17 或完整 GTNH 包验收。
+
 ## 上游差距续查（2026-12-05，a121f08）
 
 基准为本端 `a121f085d500` 与只读 `ref/upstream-1.20` 的

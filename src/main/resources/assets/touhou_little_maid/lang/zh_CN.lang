@@ -550,6 +550,8 @@ entity.touhou_little_maid.tombstone.name=墓碑
 entity.touhou_little_maid.tombstone.display=女仆之墓
 message.touhou_little_maid.tombstone.not_yours.1=这不是你的墓碑
 message.touhou_little_maid.tombstone.not_yours.2=使用主人转换工具可以强制取回其中的物品
+message.touhou_little_maid.tombstone.player_inventory_full.1=你的背包无法容纳墓碑中的全部物品。
+message.touhou_little_maid.tombstone.player_inventory_full.2=请先清理背包，或潜行右键强制取出。
 
 item.touhou_little_maid.advancement_icon.name=进度图标
 tooltips.touhou_little_maid.advancement_icon.desc=仅用于进度图标显示的物品（1.7.10 无进度系统）

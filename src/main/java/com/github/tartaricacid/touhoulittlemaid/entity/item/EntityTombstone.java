@@ -1,6 +1,7 @@
 package com.github.tartaricacid.touhoulittlemaid.entity.item;
 
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
@@ -92,20 +93,75 @@ public class EntityTombstone extends Entity {
         ItemStack held = player.getCurrentEquippedItem();
         boolean ntrTool = held != null && held.getItem() == ModItems.OWNER_CONVERSION_TOOL;
         if (isOwner(player) || ntrTool) {
+            // PORT: upstream EntityTombstone#interact reserves forced extraction for sneaking players.
+            if (!player.isSneaking() && !canFitItems(player)) {
+                player.addChatMessage(
+                    new ChatComponentTranslation("message.touhou_little_maid.tombstone.player_inventory_full.1"));
+                player.addChatMessage(
+                    new ChatComponentTranslation("message.touhou_little_maid.tombstone.player_inventory_full.2"));
+                return true;
+            }
+            boolean emptied = true;
             for (int i = 0; i < SLOT_COUNT; i++) {
                 ItemStack stack = this.items[i];
                 if (stack == null) {
                     continue;
                 }
-                if (!player.inventory.addItemStackToInventory(stack)) {
-                    player.dropPlayerItemWithRandomChoice(stack, false);
+                player.inventory.addItemStackToInventory(stack);
+                if (stack.stackSize > 0) {
+                    EntityItem dropped = player.dropPlayerItemWithRandomChoice(stack.copy(), false);
+                    // Either ItemTossEvent or EntityJoinWorldEvent can reject the forced drop.
+                    if (dropped == null || dropped.isDead || !this.worldObj.loadedEntityList.contains(dropped)) {
+                        emptied = false;
+                        continue;
+                    }
                 }
                 this.items[i] = null;
             }
-            setDead();
+            if (emptied) {
+                setDead();
+            }
         } else {
             player.addChatMessage(new ChatComponentTranslation("message.touhou_little_maid.tombstone.not_yours.1"));
             player.addChatMessage(new ChatComponentTranslation("message.touhou_little_maid.tombstone.not_yours.2"));
+        }
+        return true;
+    }
+
+    /** Simulate the entire extraction so separate grave slots cannot reserve the same free inventory space. */
+    private boolean canFitItems(EntityPlayer player) {
+        ItemStack[] inventory = new ItemStack[player.inventory.mainInventory.length];
+        for (int slot = 0; slot < inventory.length; slot++) {
+            inventory[slot] = ItemStack.copyItemStack(player.inventory.mainInventory[slot]);
+        }
+        for (ItemStack stack : this.items) {
+            if (stack == null || stack.stackSize <= 0) {
+                continue;
+            }
+            int remaining = stack.stackSize;
+            for (ItemStack existing : inventory) {
+                if (existing != null && existing.isStackable()
+                    && existing.getItem() == stack.getItem()
+                    && (!existing.getHasSubtypes() || existing.getItemDamage() == stack.getItemDamage())
+                    && ItemStack.areItemStackTagsEqual(existing, stack)) {
+                    int capacity = Math.min(existing.getMaxStackSize(), player.inventory.getInventoryStackLimit());
+                    int move = Math.min(remaining, Math.max(0, capacity - existing.stackSize));
+                    existing.stackSize += move;
+                    remaining -= move;
+                }
+            }
+            for (int slot = 0; slot < inventory.length && remaining > 0; slot++) {
+                if (inventory[slot] == null) {
+                    ItemStack inserted = stack.copy();
+                    inserted.stackSize = Math
+                        .min(remaining, Math.min(stack.getMaxStackSize(), player.inventory.getInventoryStackLimit()));
+                    inventory[slot] = inserted;
+                    remaining -= inserted.stackSize;
+                }
+            }
+            if (remaining > 0) {
+                return false;
+            }
         }
         return true;
     }

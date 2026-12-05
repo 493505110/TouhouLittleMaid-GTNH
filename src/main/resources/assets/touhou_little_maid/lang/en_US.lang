@@ -550,6 +550,8 @@ entity.touhou_little_maid.tombstone.name=Tombstone
 entity.touhou_little_maid.tombstone.display=Maid's Grave
 message.touhou_little_maid.tombstone.not_yours.1=This tombstone is not yours
 message.touhou_little_maid.tombstone.not_yours.2=Use the owner conversion tool to force-open it
+message.touhou_little_maid.tombstone.player_inventory_full.1=Your inventory cannot hold all items in this tombstone.
+message.touhou_little_maid.tombstone.player_inventory_full.2=Make room first, or sneak-right-click to force extraction.
 
 item.touhou_little_maid.advancement_icon.name=Advancement Icon
 tooltips.touhou_little_maid.advancement_icon.desc=For advancement icon display only (no advancement system in 1.7.10)
