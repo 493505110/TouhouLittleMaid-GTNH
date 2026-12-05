@@ -44,6 +44,28 @@ public final class MaidSwimEvaluatorSmoke {
     private static final int X = 24;
     private static final int Y = 80;
     private static final int Z = 24;
+    private static final MovementCase[] MOVEMENT_CASES = { new MovementCase("WORLD_SHORE_STEP_MOVEMENT", 1, 1.0D, true),
+        new MovementCase("WORLD_CUSTOM_SHORE_STEP_MOVEMENT", 2, 1.0D, false),
+        new MovementCase("WORLD_CUSTOM_SIX_STEP_MOVEMENT", 6, 0.625D, false),
+        new MovementCase("WORLD_SLOW_SHORE_STEP_MOVEMENT", 1, 0.5D, true),
+        new MovementCase("WORLD_SLOW_CUSTOM_SHORE_STEP_MOVEMENT", 2, 0.5D, true),
+        new MovementCase("WORLD_SLOW_CUSTOM_SIX_STEP_MOVEMENT", 6, 0.5D, true),
+        new MovementCase("WORLD_NON_DIVISIBLE_SHORE_STEP_MOVEMENT", 1, 0.7D, true) };
+
+    private static final class MovementCase {
+
+        private final String name;
+        private final int rise;
+        private final double requestedSpeed;
+        private final boolean requireLandNavigation;
+
+        private MovementCase(String name, int rise, double requestedSpeed, boolean requireLandNavigation) {
+            this.name = name;
+            this.rise = rise;
+            this.requestedSpeed = requestedSpeed;
+            this.requireLandNavigation = requireLandNavigation;
+        }
+    }
 
     private final List<String> observations = new ArrayList<String>();
     private final List<ForgeChunkManager.Ticket> tickets = new ArrayList<ForgeChunkManager.Ticket>();
@@ -325,9 +347,10 @@ public final class MaidSwimEvaluatorSmoke {
 
     private void startMovement(int scenario) {
         reset();
-        int rise = scenario == 0 ? 1 : scenario == 1 ? 2 : 6;
-        double requestedSpeed = scenario == 2 ? 0.625D : 1.0D;
-        customShoreStep(rise, scenario == 0 ? -1.0F : rise, false, true);
+        MovementCase movement = MOVEMENT_CASES[scenario];
+        int rise = movement.rise;
+        double requestedSpeed = movement.requestedSpeed;
+        customShoreStep(rise, rise == 1 ? -1.0F : rise, false, true);
         movementScenario = scenario;
         movementTargetY = Y + 1 + rise;
         movementTicks = 0;
@@ -344,7 +367,7 @@ public final class MaidSwimEvaluatorSmoke {
         maid.setHomeMode(false);
         // Keep the native land navigator's range+8 chunk cache inside the forced fixture area.
         maid.getEntityAttribute(SharedMonsterAttributes.followRange)
-            .setBaseValue(scenario == 2 ? 12.0D : 8.0D);
+            .setBaseValue(rise == 6 ? 12.0D : 8.0D);
         maid.setPickupEnabled(false);
         maid.forceSpawn = true;
         require(world.spawnEntityInWorld(maid), "spawn the actual shore-traversal maid");
@@ -361,13 +384,15 @@ public final class MaidSwimEvaluatorSmoke {
         startWorldTick = world.getTotalWorldTime();
         moving = true;
         record(
-            "MOVEMENT_START nativeWorld=true nativeNavigation=true surface=true dryFlatCells=2 stairHeight=" + rise
+            "MOVEMENT_START case=" + movement.name
+                + " nativeWorld=true nativeNavigation=true surface=true dryFlatCells=2 stairHeight="
+                + rise
                 + " stepHeight="
                 + maid.stepHeight
                 + " requestedSpeed="
                 + requestedSpeed
                 + " requireLandNavigation="
-                + (scenario == 0));
+                + movement.requireLandNavigation);
     }
 
     private void checkMovement() {
@@ -406,21 +431,20 @@ public final class MaidSwimEvaluatorSmoke {
                     + " landNavigation="
                     + landNavigationSeen);
             require(nearTarget, "native navigation cannot stop before reaching the raised dry destination");
-            if (movementScenario == 0) {
+            MovementCase movement = MOVEMENT_CASES[movementScenario];
+            if (movement.requireLandNavigation) {
                 require(landNavigationSeen, "water navigation hands the dry shore route to native land navigation");
             }
             require(maid.onGround && !maid.isInWater(), "final raised shore destination is dry and grounded");
             probes++;
             record(
-                (movementScenario == 0 ? "WORLD_SHORE_STEP_MOVEMENT"
-                    : movementScenario == 1 ? "WORLD_CUSTOM_SHORE_STEP_MOVEMENT" : "WORLD_CUSTOM_SIX_STEP_MOVEMENT")
-                    + " PASS ticks="
+                movement.name + " PASS ticks="
                     + movementTicks
                     + " landNavigation="
                     + landNavigationSeen
                     + " standing=0.6x1.8 stepHeight="
                     + maid.stepHeight);
-            if (movementScenario == 2) {
+            if (movementScenario + 1 == MOVEMENT_CASES.length) {
                 finish(null);
             } else {
                 startMovement(movementScenario + 1);

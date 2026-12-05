@@ -7073,3 +7073,61 @@ SHA-256 为 `36E15FF4D957A675D8D54735BE5C02525F5A5F60F6092FA1C7CDB2FBE5427C92`�
 `B536477C8F8744CFAF41DF6BD17B24BEA98F6BE250685BE286833E366F6ADBED`，已检查不包含 smoke 类。
 文件名记录构建时的提交前 HEAD / dirty 状态；本产物尚未完成 Java 17 完整 GTNH 客户端 / 专用服验收，
 不沿用旧 SHA 的整包结果。特殊 / 分数地板、其他 raw 类型与第三方路径类型仍独立待办。
+
+## 287. P3：低速出水的岸沿停滞
+
+2026-12-05。接续第 286 节单独记录的每 tick 0.1 格停滞，仅修复 `MaidNavigate#swimAlong`
+接受上升航点及向下落地修正的条件，不重写寻路图、搜索成本或原生陆地导航。
+
+核对本地 1.7.10 `Entity#moveEntity` 与 `AxisAlignedBB#calculateXOffset`：先裁剪并移动 Y，
+再按实际碰撞体裁剪 X / Z；脚底只要仍低于岸面，就可能被岸沿水平阻挡。
+旧实现距离小于 0.06 即接受上升航点。速度 0.5 对应每 tick 0.1 格，上浮至
+`80.99999999999994` 时提前切到水平航点；剩余高度再乘水平缩放比例后小于该坐标的半 ULP，
+每 tick 加回仍不改变脚底。此时 `isInWater=false`、`onGround=false`，中心下方仍是水，
+既有岸上向下接地条件无法触发。速度 0.7 的 0.14 格步进还可能在差 0.02 格时提前接受上升航点。
+
+现仅在距离小于 0.06 且 `dy<=0` 时接受航点；正高度余量继续走一帧，此时既有最小步长 0.1
+使 scale 为 1，完整剩余位移交给原生碰撞。向下接地另要求 `dy<=0`，不抵消未完成的上升。
+`EntityLivingBase` 的 0.005 motion 截断发生在 navigation 之前，不会清除本帧新写入的余量。
+没有 `setPosition`、额外上抬补偿、碰撞箱缩小或速度 / 35 tick 节点超时放宽；下降容差保持原样。
+
+复用 `MaidSwimEvaluatorSmoke`，保留 22 组共用图检查和原三场移动，新增 speed=0.5 的默认一格、
+自定义两格 / 六格，以及 speed=0.7 的默认一格移动。新增四场均要求真实世界与实体自然 tick、
+满血、0.6 × 1.8 站姿碰撞、最终干燥且 grounded，并观察到原生陆地导航交接。
+
+日志位于 `_work/swim-water-edge-20261205/`：
+
+- `baseline.log`：未修复生产的 22 组图及原三场移动通过，新增 speed=0.5 默认一格在第 46 tick
+  停于 `(24.69999998807907,80.99999999999994,24.5)`，未到目标、未交接陆地，断言失败；
+  结果目录 `_work/maid-swim-evaluator-smoke/seed-0-1796451803262/` 为 FAIL，整体 1m 47s。
+  其 `SUMMARY probes=25 failures=0` 只统计已完成探针和独立图异常；移动断言由外层捕获写入 FAIL，不能视为通过。
+- `fixed-evaluator.log`：修复后 `spotlessApply build runServer` 全部通过，整体 1m 52s，
+  37 项任务、15 项执行、22 项 up-to-date；结果目录 `seed-0-1796451950217/` 为 PASS，
+  `SUMMARY probes=29 failures=0`。原三场为 29 / 33 / 86 tick；新增四场为 63 / 72 / 116 / 44 tick，
+  七场均观察到陆地交接。共用 A* / 食物 BFS 图检查无新增区块。
+
+```powershell
+$env:JAVA_HOME='C:\Program Files\Amazon Corretto\jdk25.0.4_7'
+$env:GRADLE_USER_HOME='D:\.gradle'
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-swim-evaluator-smoke.gradle -PmaidSwimEvaluatorSmokeNativeJdk=true spotlessApply runServer --offline --no-problems-report
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-swim-evaluator-smoke.gradle -PmaidSwimEvaluatorSmokeNativeJdk=true spotlessApply build runServer --offline --no-problems-report
+```
+
+生产代码此后未再修改，串行复用两项受影响的既有回归：
+
+- `range-regression.log`：27 项范围 / 原请求 / 预算及真实移动检查通过，1m 11s；
+  40 格实际游泳在 207 tick 抵达，部分路径停点检查也通过。
+- `swim-regression.log`：水下脱险、家园内本地空气出口、呼吸物品及进食相关回归通过，40s；
+  主脱险场景 75 tick，最低空气 6、最终满血，家园与侧向空气出口均在 14 tick 完成。
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-swim-range-smoke.gradle -PmaidSwimRangeSmokeNativeJdk=true runServer --offline --no-problems-report
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-swim-smoke.gradle -PswimSmokeNativeJdk=true runServer --offline --no-problems-report
+```
+
+构建和实际服务端使用 Amazon Corretto 25.0.4，保留配置缓存；NativeJdk 的 source / target 8
+不作为 Java 17 运行证明。分发 JAR 为
+`build/libs/touhou_little_maid-36aa96f-master+36aa96f549-dirty.jar`，SHA-256 为
+`6EA76B48CD8B98A7BB4AF22ECD49A93BA71AEDCB60EFD43E004E4C66FFEE141E`；已检查不包含 smoke 类。
+文件名反映提交前 HEAD / dirty 状态。本产物尚未完成 Java 17 完整 GTNH 客户端 / 专用服验收，
+不沿用旧 SHA 的整包结果。特殊碰撞地板、第三方及其他未适配的 raw 路径类型和陆地原生图差异继续独立待办。

@@ -190,7 +190,9 @@ public final class MaidNavigate extends PathNavigate {
             double dy = next.yCoord - maid.boundingBox.minY;
             double dz = next.zCoord - maid.posZ;
             double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
-            if (distance < 0.06D) {
+            // Finish rising before turning across a ledge, even when only rounding error remains.
+            // Within this tolerance the next movement uses scale=1 and clears the actual shore height.
+            if (distance < 0.06D && dy <= 0.0D) {
                 path.incrementPathIndex();
                 swimTicksOnNode = 0;
                 continue;
@@ -201,7 +203,8 @@ public final class MaidNavigate extends PathNavigate {
             }
             double scale = Math.min(1.0D, MathHelper.clamp_double(requestedSpeed * 0.20D, 0.10D, 0.30D) / distance);
             double verticalSpeed = dy * scale;
-            if (!maid.isInWater() && Math.abs(dy) < 0.06D
+            if (!maid.isInWater() && dy <= 0.0D
+                && Math.abs(dy) < 0.06D
                 && World.doesBlockHaveSolidTopSurface(
                     world,
                     MathHelper.floor_double(maid.posX),
