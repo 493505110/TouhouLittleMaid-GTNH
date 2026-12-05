@@ -167,9 +167,12 @@ public class EntityFairy extends EntityMob {
             double dz = target.posZ - this.posZ;
             double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
             if (distance < 40.0D && (distance > 8.0D || !canEntityBeSeen(target))) {
-                this.motionX += dx / distance * 0.06D;
-                this.motionY += dy / distance * 0.06D;
-                this.motionZ += dz / distance * 0.06D;
+                // PORT: upstream setBaby adds 0.2 MULTIPLY_BASE to FLYING_SPEED, absent in 1.7.10.
+                // Scale the steering acceleration so the legacy flyer's terminal speed also grows by 20%.
+                double acceleration = 0.06D * (isBabyFairy() ? 1.2D : 1.0D);
+                this.motionX += dx / distance * acceleration;
+                this.motionY += dy / distance * acceleration;
+                this.motionZ += dz / distance * acceleration;
             }
             if (isCollidedHorizontally) {
                 this.motionY = Math.min(0.35D, this.motionY + 0.1D);

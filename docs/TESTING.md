@@ -7380,3 +7380,30 @@ Amazon Corretto 25.0.4，配置缓存保留；完整构建和专项成功，1m 2
 日志 `_work/upstream-fixes-p6.log`，结果目录 `_work/maid-command-smoke/run-1796474697966/`，
 `result.txt=PASS`，输出 `MAID_COMMAND_XP_PASS` 并含 `maidNumSelectors=true twoPlayers=true aiSlowLog=true`。
 NativeJdk 的 source / target 8 仅为夹具编译设置，不作为 Java 17 实际运行证明。
+
+## 298. P3：近战附魔链与幼年妖精速度
+
+2026-12-05。对照上游 `entity/passive/EntityMaid#doHurtTarget` 与
+`entity/monster/EntityFairy#setBaby`，完成续查中的两项实体行为差异。
+本地反编译 `EntityMob#attackEntityAsMob` 与 `EnchantmentHelper` 已核对真实 API：
+额外附魔伤害在目标受伤前计算；成功命中后应用击退、攻击者水平减速、火焰附加和双方
+`func_151384_a` / `func_151385_b` 回调，再保留现有物品命中耐久及女仆事件。
+
+扩充既有 `MaidMeleeSmoke`：锋利 II 对普通目标造成 10.5 而非 8 点原始伤害；
+亡灵杀手 II 只对亡灵加成；击退 II、火焰附加 II 与双方扩展附魔回调均通过。
+目标拒绝受伤时，不施加击退、点燃、附魔回调或武器耐久消耗。
+原有装备替换、六槽属性、存档和 650 tick 实际近战 AI 回归仍通过，45 次命中。
+
+1.7.10 没有现代 FLYING_SPEED 属性；幼年加成映射为本端飞行转向加速度 ×1.2，
+沿用原来的阻尼与实际世界碰撞。十次实际 mover 调用的成年 / 幼年位移为
+2.3212999068 / 2.7855598881 格，比值 1.1999999999999957；重复设幼年不叠加，
+NBT 往返保留，恢复成年后回到原速度。该对照不是自然实体 tick 或现代绝对航迹等价证明。
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-melee-smoke.gradle -PmeleeSmokeNativeJdk=true spotlessApply build runServer --offline --no-problems-report
+```
+
+Amazon Corretto 25.0.4，保留配置缓存；完整构建与专项成功，2m 8s、37 项任务。
+日志 `_work/upstream-fixes-p3.log`；结果目录 `_work/maid-melee-smoke/seed-0-1796474910219/`，
+`result.txt=PASS`。输出 `MAID_MELEE_ENCHANTMENT_PASS`、`MAID_FAIRY_FLIGHT_PASS`、
+`MAID_MELEE_AI_650_PASS` 及 `MAID_MELEE_COMPLETE_PASS`。未补 Java 17 完整 GTNH 验收。

@@ -1809,8 +1809,33 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
         // arm swing (and therefore the swing animation state) needs it here.
         swingItem();
         float damage = (float) getEntityAttribute(SharedMonsterAttributes.attackDamage).getAttributeValue();
+        int knockback = 0;
+        if (target instanceof EntityLivingBase living) {
+            damage += EnchantmentHelper.getEnchantmentModifierLiving(this, living);
+            knockback = EnchantmentHelper.getKnockbackModifier(this, living);
+        }
         boolean hit = target.attackEntityFrom(DamageSource.causeMobDamage(this), damage);
         if (!worldObj.isRemote) {
+            // PORT: upstream super.doHurtTarget delegates these effects to Mob; use EntityMob's 1.7.10 hooks.
+            if (hit) {
+                if (knockback > 0) {
+                    float yaw = this.rotationYaw * (float) Math.PI / 180.0F;
+                    target.addVelocity(
+                        -MathHelper.sin(yaw) * knockback * 0.5D,
+                        0.1D,
+                        MathHelper.cos(yaw) * knockback * 0.5D);
+                    this.motionX *= 0.6D;
+                    this.motionZ *= 0.6D;
+                }
+                int fireAspect = EnchantmentHelper.getFireAspectModifier(this);
+                if (fireAspect > 0) {
+                    target.setFire(fireAspect * 4);
+                }
+                if (target instanceof EntityLivingBase living) {
+                    EnchantmentHelper.func_151384_a(living, this);
+                }
+                EnchantmentHelper.func_151385_b(this, target);
+            }
             ItemStack weapon = getHeldItem();
             if (hit && weapon != null && target instanceof EntityLivingBase living) {
                 // PORT: upstream hurtEnemy is Item#hitEntity in 1.7.10.
