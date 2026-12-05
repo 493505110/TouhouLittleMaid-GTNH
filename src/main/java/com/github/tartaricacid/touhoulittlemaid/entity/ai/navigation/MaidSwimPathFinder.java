@@ -59,6 +59,8 @@ public final class MaidSwimPathFinder {
     private final AxisAlignedBB bounds;
     private final double eyeHeight;
     private final int maxFallDistance;
+    private final int maxStepNodes;
+    private final double maxStepRise;
     private final Node start;
     private final Map<PathPoint, Terrain> terrainCache = new HashMap<>();
 
@@ -68,6 +70,9 @@ public final class MaidSwimPathFinder {
         this.eyeHeight = maid.posY + maid.getEyeHeight() - bounds.minY;
         // PORT: Entity#getMaxSafePointTries is the legacy pathfinder's safe-fall limit (normally 3).
         this.maxFallDistance = maid.getMaxSafePointTries();
+        // PORT: maxUpStep maps to the real legacy movement field, retaining vanilla's one-block jump.
+        this.maxStepNodes = MathHelper.floor_float(Math.max(1.0F, maid.stepHeight));
+        this.maxStepRise = Math.max(1.125D, maid.stepHeight);
         PathPoint startCell = new PathPoint(
             MathHelper.floor_double(maid.posX),
             MathHelper.floor_double(this.bounds.minY),
@@ -233,6 +238,14 @@ public final class MaidSwimPathFinder {
                 // Execute the same two segments that cleared the standing collision checks.
                 // The legacy swim mover cannot follow a straight diagonal through the ledge.
                 boolean rising = node.y > from.y;
+                if (rising) {
+                    // Large custom steps must not exceed the mover's per-waypoint timeout at low speed.
+                    // The full source-column sweep already checked every intermediate standing position.
+                    for (double y = from.y + 1.0D; y < node.y; y += 1.0D) {
+                        points.add(new PathPoint(from.cell.xCoord, MathHelper.floor_double(y), from.cell.zCoord));
+                        positions.add(Vec3.createVectorHelper(from.x, y, from.z));
+                    }
+                }
                 points.add(
                     new PathPoint(
                         rising ? from.cell.xCoord : node.cell.xCoord,
@@ -350,23 +363,43 @@ public final class MaidSwimPathFinder {
             }
             return null;
         }
-        Block obstacle = blockAt(level.cell);
-        if (obstacle == null || obstacle.getMaterial()
-            .isLiquid()
-            || obstacle instanceof BlockFence
-            || obstacle instanceof BlockWall
-            || obstacle instanceof BlockFenceGate
-            || obstacle instanceof BlockDoor
-            || obstacle instanceof BlockTrapDoor
-            || obstacle instanceof BlockRailBase) {
+        if (!canStepOver(level.cell)
+            || terrainAt(new PathPoint(from.cell.xCoord, from.cell.yCoord + 1, from.cell.zCoord)).malus < 0) {
             return null;
         }
-        // PORT: one full-block land step, with standing headroom checked before the horizontal segment.
-        // Fractional collision floors and custom max-step attributes remain separate adaptation limits.
-        Node raised = step(from, 0, 1, 0, new PathPoint(from.cell.xCoord, from.cell.yCoord + 1, from.cell.zCoord));
-        Node upper = horizontalStep(from, dx, 1, dz);
-        return hasClearance(from, raised) && hasClearance(raised, upper) && hasSupport(upper) ? acceptedTarget(upper)
-            : null;
+        // WalkNodeEvaluator retries above blocked cells using floor(max(1, maxUpStep)).
+        // Keep the standing rise-then-horizontal sweep; fractional collision floors remain separate.
+        for (int rise = 1; rise <= this.maxStepNodes; rise++) {
+            Node raised = step(
+                from,
+                0,
+                rise,
+                0,
+                new PathPoint(from.cell.xCoord, from.cell.yCoord + rise, from.cell.zCoord));
+            Node upper = horizontalStep(from, dx, rise, dz);
+            if (upper.y - from.y > this.maxStepRise || !hasClearance(from, raised)) {
+                return null;
+            }
+            if (hasClearance(raised, upper)) {
+                return hasSupport(upper) ? acceptedTarget(upper) : null;
+            }
+            if (!canStepOver(upper.cell)) {
+                return null;
+            }
+        }
+        return null;
+    }
+
+    private boolean canStepOver(PathPoint cell) {
+        Block obstacle = blockAt(cell);
+        return obstacle != null && !obstacle.getMaterial()
+            .isLiquid()
+            && !(obstacle instanceof BlockFence)
+            && !(obstacle instanceof BlockWall)
+            && !(obstacle instanceof BlockFenceGate)
+            && !(obstacle instanceof BlockDoor)
+            && !(obstacle instanceof BlockTrapDoor)
+            && !(obstacle instanceof BlockRailBase);
     }
 
     private Node acceptedTarget(Node node) {

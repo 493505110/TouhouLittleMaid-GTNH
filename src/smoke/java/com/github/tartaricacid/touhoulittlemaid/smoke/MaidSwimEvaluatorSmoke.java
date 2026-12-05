@@ -53,6 +53,8 @@ public final class MaidSwimEvaluatorSmoke {
     private int probes;
     private int failures;
     private int movementTicks;
+    private int movementTargetY;
+    private int movementScenario;
     private int startEntityTick;
     private long startWorldTick;
     private boolean moving;
@@ -99,6 +101,13 @@ public final class MaidSwimEvaluatorSmoke {
             probe("CACTUS_NEIGHBOR_ROUTE_AVOIDANCE", () -> avoidHazard(Blocks.cactus, false));
             probe("LAVA_NEIGHBOR_ROUTE_AVOIDANCE", () -> avoidHazard(Blocks.lava, false));
             probe("CACTUS_NEGATIVE_COST_REJECTED", this::cactusCorridor);
+            probe("DEFAULT_TWO_BLOCK_STEP_REJECTED", () -> customShoreStep(2, -1.0F, false, false));
+            probe("CUSTOM_STEP_1_99_TWO_BLOCK_REJECTED", () -> customShoreStep(2, 1.99F, false, false));
+            probe("CUSTOM_STEP_2_TWO_BLOCK", () -> customShoreStep(2, 2.0F, false, true));
+            probe("CUSTOM_STEP_2_99_THREE_BLOCK_REJECTED", () -> customShoreStep(3, 2.99F, false, false));
+            probe("CUSTOM_STEP_3_THREE_BLOCK", () -> customShoreStep(3, 3.0F, false, true));
+            probe("CUSTOM_STEP_2_HEADROOM_REJECTED", () -> customShoreStep(2, 2.0F, true, false));
+            probe("CUSTOM_STEP_6_SIX_BLOCK", () -> customShoreStep(6, 6.0F, false, true));
             if (failures > 0) {
                 finish(new AssertionError(failures + " independent graph probes failed"));
             } else {
@@ -184,12 +193,19 @@ public final class MaidSwimEvaluatorSmoke {
     }
 
     private void shoreStep() {
+        customShoreStep(1, -1.0F, false, true);
+    }
+
+    private void customShoreStep(int rise, float stepHeight, boolean roof, boolean expected) {
         waterExit(Y);
-        // One flat dry cell separates the water exit from the raised section.
-        fill(X + 1, Y + 1, Z, X + 2, Y + 5, Z, Blocks.air);
-        fill(X + 3, Y + 2, Z, X + 4, Y + 5, Z, Blocks.air);
+        // Two dry approach cells keep the full-block rise separate from water's half-block floor proxy.
+        fill(X + 1, Y + 1, Z, X + 2, Y + rise + 3, Z, Blocks.air);
+        fill(X + 3, Y + 1 + rise, Z, X + 4, Y + rise + 3, Z, Blocks.air);
+        if (roof) world.setBlock(X + 2, Y + 4, Z, Blocks.stone, 0, 2);
         spawnAt(Y);
-        checkRoutes(X + 4, Y + 2, Z, true);
+        if (stepHeight >= 0.0F) maid.stepHeight = stepHeight;
+        record("CUSTOM_STEP rise=" + rise + " stepHeight=" + maid.stepHeight + " roof=" + roof);
+        checkRoutes(X + 4, Y + 1 + rise, Z, expected);
     }
 
     private void shoreFall(int drop) {
@@ -304,8 +320,19 @@ public final class MaidSwimEvaluatorSmoke {
     }
 
     private void startMovement() {
+        startMovement(0);
+    }
+
+    private void startMovement(int scenario) {
         reset();
-        shoreStep();
+        int rise = scenario == 0 ? 1 : scenario == 1 ? 2 : 6;
+        double requestedSpeed = scenario == 2 ? 0.625D : 1.0D;
+        customShoreStep(rise, scenario == 0 ? -1.0F : rise, false, true);
+        movementScenario = scenario;
+        movementTargetY = Y + 1 + rise;
+        movementTicks = 0;
+        landNavigationSeen = false;
+        previousLandNavigation = false;
         for (EntityAITasks.EntityAITaskEntry entry : new ArrayList<EntityAITasks.EntityAITaskEntry>(
             maid.tasks.taskEntries)) {
             maid.tasks.removeTask(entry.action);
@@ -317,13 +344,13 @@ public final class MaidSwimEvaluatorSmoke {
         maid.setHomeMode(false);
         // Keep the native land navigator's range+8 chunk cache inside the forced fixture area.
         maid.getEntityAttribute(SharedMonsterAttributes.followRange)
-            .setBaseValue(8.0D);
+            .setBaseValue(scenario == 2 ? 12.0D : 8.0D);
         maid.setPickupEnabled(false);
         maid.forceSpawn = true;
         require(world.spawnEntityInWorld(maid), "spawn the actual shore-traversal maid");
         require(
             maid.getNavigator()
-                .tryMoveToXYZ(X + 4.5D, Y + 2, Z + 0.5D, 1.0D),
+                .tryMoveToXYZ(X + 4.5D, movementTargetY, Z + 0.5D, requestedSpeed),
             "install the native water-to-staircase route");
         PathEntity path = maid.getNavigator()
             .getPath();
@@ -333,7 +360,14 @@ public final class MaidSwimEvaluatorSmoke {
         startEntityTick = maid.ticksExisted;
         startWorldTick = world.getTotalWorldTime();
         moving = true;
-        record("MOVEMENT_START nativeWorld=true nativeNavigation=true surface=true dryFlatCells=2 stairHeight=1");
+        record(
+            "MOVEMENT_START nativeWorld=true nativeNavigation=true surface=true dryFlatCells=2 stairHeight=" + rise
+                + " stepHeight="
+                + maid.stepHeight
+                + " requestedSpeed="
+                + requestedSpeed
+                + " requireLandNavigation="
+                + (scenario == 0));
     }
 
     private void checkMovement() {
@@ -355,8 +389,8 @@ public final class MaidSwimEvaluatorSmoke {
             movementDiagnostic(path, landNavigation);
         }
         previousLandNavigation = landNavigation;
-        boolean nearTarget = maid.getDistanceSq(X + 4.5D, Y + 2, Z + 0.5D) < 1.0D
-            && Math.abs(maid.boundingBox.minY - Y - 2) < 0.1D;
+        boolean nearTarget = maid.getDistanceSq(X + 4.5D, movementTargetY, Z + 0.5D) < 1.0D
+            && Math.abs(maid.boundingBox.minY - movementTargetY) < 0.1D;
         if (maid.getNavigator()
             .noPath()) {
             record(
@@ -372,11 +406,25 @@ public final class MaidSwimEvaluatorSmoke {
                     + " landNavigation="
                     + landNavigationSeen);
             require(nearTarget, "native navigation cannot stop before reaching the raised dry destination");
-            require(landNavigationSeen, "water navigation hands the dry shore route to native land navigation");
+            if (movementScenario == 0) {
+                require(landNavigationSeen, "water navigation hands the dry shore route to native land navigation");
+            }
             require(maid.onGround && !maid.isInWater(), "final raised shore destination is dry and grounded");
             probes++;
-            record("WORLD_SHORE_STEP_MOVEMENT PASS ticks=" + movementTicks + " landNavigation=true standing=0.6x1.8");
-            finish(null);
+            record(
+                (movementScenario == 0 ? "WORLD_SHORE_STEP_MOVEMENT"
+                    : movementScenario == 1 ? "WORLD_CUSTOM_SHORE_STEP_MOVEMENT" : "WORLD_CUSTOM_SIX_STEP_MOVEMENT")
+                    + " PASS ticks="
+                    + movementTicks
+                    + " landNavigation="
+                    + landNavigationSeen
+                    + " standing=0.6x1.8 stepHeight="
+                    + maid.stepHeight);
+            if (movementScenario == 2) {
+                finish(null);
+            } else {
+                startMovement(movementScenario + 1);
+            }
             return;
         }
         if (movementTicks % 20 == 0) {

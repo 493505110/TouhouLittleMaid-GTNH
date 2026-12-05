@@ -7009,3 +7009,67 @@ NativeJdk 的 source / target 8 仅沿用既有 smoke 编译适配，不构成 J
 SHA-256 为 `36E15FF4D957A675D8D54735BE5C02525F5A5F60F6092FA1C7CDB2FBE5427C92`，已检查不包含 smoke 类。
 本节专项使用开发类路径；该产物尚未完成 Java 17 完整 GTNH 客户端 / 专用服回归，
 不沿用第 282–283 节旧 SHA 的验收结果。
+
+## 286. P3：共用水下图的自定义整格阶高与长抬升航点
+
+2026-12-05。接续第 285 节，仅补齐从水中开始的普通目标图与方块食物 BFS 在整格岸地上的
+自定义阶高，不重写陆地原生图，也不合并特殊 / 分数碰撞地板的剩余适配。
+对照锁定上游 `entity/ai/navigation/MaidUnderWaterNodeEvaluator` 及其父类官方 1.20.1
+`WalkNodeEvaluator`；本地 `_work/swim-alignment/decompiled/dxy.java` 的向上次数为
+`floor(max(1, maxUpStep))`，不是 ceil：`client_mappings.txt:52562` 明确将 `apa.d(float)`
+映射为 floor，`:52567` 的 `apa.f(float)` 才是 ceil。候选另受 `max(1.125, maxUpStep)` 的高度差限制。
+
+1.7.10 API 已核对 `_work/model-build/rfg/minecraft-src/java/net/minecraft/entity/Entity.java`：
+`stepHeight` 是真实 public float，原生 `moveEntity` 也读取此字段；`EntityLivingBase` 默认设为 0.5。
+本端 finder 每次创建时读取该字段，保留普通一格跳跃，逐层检查障碍与源竖列顶空，
+在整格岸地按实际脚底差限制上升。源上方负类型、门 / 活板门 / 栅栏等原有特殊障碍排除、
+对角侧节点限制及斜向水到干地过滤继续保留。
+
+原输出只在上升的水平边前插入一个最终高度折点；新可达的大阶高会让该单航点超过 mover 的
+35 tick 超时。现将已通过完整 swept-AABB 检查的源竖列按每段不超过一格细分，再保留最终折点
+与水平目的点；`points` / 实际 `positions` 同步追加。没有放宽超时或速度，也不改变 A* 节点成本、
+候选选择与食物图。空气 BFS、海平面回退和 0.6 × 1.8 站姿尺寸保持原样。
+
+`MaidSwimEvaluatorSmoke` 新增七组图检查：默认拒绝两格、1.99 拒绝两格、2.0 可达两格、
+2.99 拒绝三格、3.0 可达三格、2.0 但源抬升顶空受阻拒绝、6.0 可达六格。
+每组同时查询实际 A* 与食物 BFS；两格干地将岸阶与水格的半格 floor 代理分开。
+六格目标相对出发点 +7，保留食物图原有垂直搜索界限；真实移动第三场 follow-range 取 12，
+使累计约 10.08 的路线不被前两场的 8 截断，原生区块缓存仍在九个强制加载的夹具区块内。
+
+日志均在 `_work/swim-stepheight-20261205/`，前后证据按实际顺序保留：
+
+- `baseline.log`：旧生产完成 build 任务，21 组图检查仅自定义两格 / 三格可达两例失败；
+  结果目录 `_work/maid-swim-evaluator-smoke/seed-0-1796448631922/` 为 FAIL，整体 1m 49s。
+- `fixed.log`：首版阶高实现完整构建及当时 23 项通过，1m 34s；尚未增加六格慢速移动。
+- `long-segment-baseline.log`：增加六格、speed=0.5 后在水边失败，第 46 tick 停在
+  `(24.69999998807907, 80.99999999999994, 24.5)`，尚未进入高台抬升段；该结果不是长竖段超时证据。
+  观察到 0.1 格步进的水面脚底略低于整格，本片未处理，作为独立剩余边界记录。
+- `long-segment-isolated-baseline.log`：仅将第三场 speed 改为 0.625，实际步进 0.125 可精确表示，
+  六格仍需 48 tick。未拆分生产的图检查通过，但第 60 tick 在源竖列 `(26.5,85.375,24.5)`
+  清路，未到 Y=87；结果目录 `seed-0-1796448981025/` 为 FAIL，整体 42s。
+- `final-evaluator.log`：拆分航点后完整构建和 25 项全部通过，`BUILD SUCCESSFUL in 1m 34s`，
+  37 项任务、14 项执行、23 项 up-to-date。最终结果目录
+  `_work/maid-swim-evaluator-smoke/seed-0-1796449102637/` 为 PASS，`SUMMARY probes=25 failures=0`。
+  22 组图检查没有增加区块；默认一格 / 两格 / 慢速六格的真实实体分别在 29 / 33 / 86 tick
+  满血、干燥且 grounded 抵达，均观察到最终陆地交接。六格移动先经过实际逐格抬升，未传送或手工推进 tick。
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-swim-evaluator-smoke.gradle -PmaidSwimEvaluatorSmokeNativeJdk=true spotlessApply build runServer --offline --no-problems-report
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-swim-search-smoke.gradle -PmaidSwimSearchSmokeNativeJdk=true runServer --offline --no-problems-report
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-swim-range-smoke.gradle -PmaidSwimRangeSmokeNativeJdk=true runServer --offline --no-problems-report
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-edible-reachability-smoke.gradle -PmaidEdibleReachabilitySmokeNativeJdk=true runServer --offline --no-problems-report
+```
+
+最终生产修改后串行复用三项受影响的既有回归，全部通过：
+
+- `search-regression.log`：搜索核心 / 多目标 / 队列 / 成本 13 组，36s。
+- `range-regression.log`：范围 / 原请求 / 预算及实际移动 27 组，45s；真实 40 格移动在 207 tick 抵达。
+- `edible-regression.log`：生产 goal 九组可达性（陆地六组、水中三组），33s。
+
+两个长竖段基线只执行 `spotlessApply runServer`，此前首版完整构建已通过；最终生产修改后重新执行上述完整构建。
+构建和实际服务端均使用 Amazon Corretto 25.0.4，保留配置缓存；NativeJdk 的 source / target 8
+仅沿用现有 smoke 编译适配，不作为 Java 17 运行证明。分发 JAR
+`build/libs/touhou_little_maid-d26a276-master+d26a276317-dirty.jar` 的 SHA-256 为
+`B536477C8F8744CFAF41DF6BD17B24BEA98F6BE250685BE286833E366F6ADBED`，已检查不包含 smoke 类。
+文件名记录构建时的提交前 HEAD / dirty 状态；本产物尚未完成 Java 17 完整 GTNH 客户端 / 专用服验收，
+不沿用旧 SHA 的整包结果。特殊 / 分数地板、其他 raw 类型与第三方路径类型仍独立待办。
