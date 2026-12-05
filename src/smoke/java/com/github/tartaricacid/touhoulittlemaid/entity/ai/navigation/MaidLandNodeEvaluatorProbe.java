@@ -17,4 +17,9 @@ public final class MaidLandNodeEvaluatorProbe {
     public static PathPoint start(EntityMaid maid) {
         return new MaidLandNodeEvaluator(maid).start();
     }
+
+    public static String sweepState(EntityMaid maid, PathPoint from, PathPoint to) {
+        MaidLandNodeEvaluator evaluator = new MaidLandNodeEvaluator(maid);
+        return "source=" + evaluator.requiresSpecialSourceSweep(from) + " clear=" + evaluator.sweepTo(to);
+    }
 }

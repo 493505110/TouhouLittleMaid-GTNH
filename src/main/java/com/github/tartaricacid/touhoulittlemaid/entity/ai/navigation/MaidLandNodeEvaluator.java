@@ -164,10 +164,45 @@ final class MaidLandNodeEvaluator {
         PathFinderAccessor accessor = (PathFinderAccessor) this.legacy;
         PathPoint direct = accessor.touhou_little_maid$getSafePoint(this.maid, x, y, z, this.size, 0);
         if (isAccepted(from, direct)) {
-            return direct;
+            if (!requiresSpecialSourceSweep(from) || sweepTo(direct)) {
+                return direct;
+            }
         }
         PathPoint raised = findRaisedNode(from, x, y + 1, z, maxStepNodes - 1, accessor);
         return raised != null && requiresStepClearance(raised) && !stepClearance(from, raised) ? null : raised;
+    }
+
+    boolean requiresSpecialSourceSweep(PathPoint from) {
+        MaidPathTerrain.Terrain type = this.terrain.classify(from);
+        return type == MaidPathTerrain.Terrain.FENCE || type == MaidPathTerrain.Terrain.DOOR_WOOD_CLOSED
+            || type == MaidPathTerrain.Terrain.DOOR_IRON_CLOSED;
+    }
+
+    boolean sweepTo(PathPoint target) {
+        double dx = target.xCoord - this.maid.posX + this.maid.width * 0.5D;
+        double dy = target.yCoord - this.maid.posY + this.maid.height * 0.5D;
+        double dz = target.zCoord - this.maid.posZ + this.maid.width * 0.5D;
+        int samples = (int) Math.ceil(Math.sqrt(dx * dx + dy * dy + dz * dz) / this.maid.width);
+        if (samples == 0) {
+            return true;
+        }
+        dx /= samples;
+        dy /= samples;
+        dz /= samples;
+        AxisAlignedBB box = this.maid.boundingBox;
+        for (int i = 0; i < samples; i++) {
+            box = AxisAlignedBB.getBoundingBox(
+                box.minX + dx,
+                box.minY + dy,
+                box.minZ + dz,
+                box.maxX + dx,
+                box.maxY + dy,
+                box.maxZ + dz);
+            if (!this.terrain.isBlockCollisionFree(box)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private PathPoint findRaisedNode(PathPoint from, int x, int y, int z, int remaining, PathFinderAccessor accessor) {

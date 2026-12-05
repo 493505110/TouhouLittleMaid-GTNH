@@ -92,6 +92,7 @@ public final class MaidLandPathSmoke {
             probe("AIRBORNE_START", this::airborneStart);
             probe("START_CENTER_CELL", this::startCenterCell);
             probe("START_CORNER_FALLBACK", this::startCornerFallback);
+            probe("SPECIAL_SOURCE_SWEEP", this::specialSourceSweep);
             probe("MULTI_LEVEL_STEP", this::multiLevelStep);
             probe("STEP_RECURSION_TYPE", this::stepRecursionType);
             probe("ONE_SIDE_BLOCKED", this::oneSideBlocked);
@@ -308,6 +309,30 @@ public final class MaidLandPathSmoke {
         require(
             first.xCoord == start.xCoord && first.yCoord == start.yCoord && first.zCoord == start.zCoord,
             "A* uses the same valid corner start as the evaluator");
+    }
+
+    private void specialSourceSweep() {
+        fill(X - 1, Y + 2, Z - 1, X + 2, Y + 2, Z + 1, Blocks.air);
+        maid.setPosition(X + 0.4D, Y, Z + 0.5D);
+        maid.setOpenDoor(false);
+        world.setBlock(X, Y, Z, Blocks.wooden_door, 2, 2);
+        world.setBlock(X, Y + 1, Z, Blocks.wooden_door, 8, 2);
+        PathPoint from = new PathPoint(X, Y, Z);
+        PathPoint to = new PathPoint(X + 1, Y, Z);
+        require(
+            "source=true clear=false".equals(MaidLandNodeEvaluatorProbe.sweepState(maid, from, to)),
+            "closed source door activates the sweep and intersects its first samples");
+        require(
+            !MaidLandNodeEvaluatorProbe.hasNeighbor(maid, from, to),
+            "a narrow maid cannot sweep through the closed source-door collision");
+        world.setBlockToAir(X, Y + 1, Z);
+        world.setBlockToAir(X, Y, Z);
+        require(
+            "source=false clear=true".equals(MaidLandNodeEvaluatorProbe.sweepState(maid, from, to)),
+            "ordinary source cells skip this special sweep");
+        require(
+            MaidLandNodeEvaluatorProbe.hasNeighbor(maid, from, to),
+            "the same direct node is accepted after the source-door collision is removed");
     }
 
     private void multiLevelStep() {

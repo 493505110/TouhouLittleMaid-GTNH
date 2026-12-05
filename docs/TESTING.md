@@ -7324,3 +7324,20 @@ SHA-256：`3CD09E59F9C8A9A65F69D70AE62731CEB5BFAF91744965FE14A2B5DCC4468D2E`；
 ```
 
 起点的竖向扫描和角点判断使用 1.7.10 方块通行与地形成本 API；其它类型和碰撞采样差异仍见 `PORTING_TODO.md`。
+
+## 295. P3：陆地 evaluator 特殊源节点碰撞扫掠
+
+2026-12-05。对照上游 `WalkNodeEvaluator#findAcceptedNode`，源节点路径类型为 `FENCE`、
+`DOOR_WOOD_CLOSED` 或 `DOOR_IRON_CLOSED` 时，对已接受的直接候选执行女仆实际包围盒扫掠；采样数按
+`ceil(位移长度 / width)` 计算。每个采样位置复用 1.7.10 世界碰撞盒查询，并先检查所需区块及连接形状邻格，
+不加载新区块。普通源节点不额外套用这项特殊检查；多层抬升仍由既有竖向净空探针处理。
+
+真实 Forge 服务端将女仆放在宽度 0.6 的站姿下，以源节点栅栏和相邻空地构造直接候选：沿途实际碰撞盒相交时
+邻接拒绝；移除栅栏后同一候选接受。此前空中起点、中心节点及角点回退也通过；总计 31 项探针通过，图查询未
+额外加载区块，真实女仆自然 tick 绕火到达且全程满血、未着火。
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-land-path-smoke.gradle -PmaidLandPathSmokeNativeJdk=true spotlessApply build runServer --offline --no-problems-report
+```
+
+普通候选的逐边碰撞采样、更多特殊类型及未知模组碰撞形状仍需后续逐项对照。
