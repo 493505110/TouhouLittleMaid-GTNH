@@ -995,6 +995,9 @@ public final class MaidSwimSmoke {
                 if (z != centerZ || x != startX && x != targetX) world.setBlock(x, y, z, Blocks.leaves);
             }
         }
+        // A closed bottom trapdoor blocks the lower cell without allowing a direct water-to-water
+        // step onto the upper crossing. This keeps the explicit surface-exit cost isolated.
+        world.setBlock(startX + 1, y, centerZ, Blocks.trapdoor, 0, 2);
         PathEntity surfaceOnly = probe.getNavigator()
             .getPathToXYZ(targetX + 0.5D, y, centerZ + 0.5D);
         require(
@@ -1003,9 +1006,10 @@ public final class MaidSwimSmoke {
         float surfaceTravel = surfaceFixtureTravel(surfaceOnly, startX, y, centerZ);
         float surfaceCost = swimmingPathCost(surfaceOnly, startX, y, centerZ, targetX, y, centerZ);
         require(surfaceTravel == 4.0F && surfaceCost == 5.0F, "surface route costs four travel plus one entry malus");
+        float actualSurfaceCost = surfaceFixtureProductionCost(probe, targetX, y, centerZ);
         require(
-            surfaceFixtureProductionCost(probe, targetX, y, centerZ) == surfaceCost,
-            "the actual search accumulator includes the surface-entry malus");
+            actualSurfaceCost == surfaceCost,
+            "actual surface accumulator=" + actualSurfaceCost + " expected=" + surfaceCost);
 
         for (int x = startX - 1; x <= targetX + 1; x++) {
             for (int z = centerZ - 5; z <= centerZ + 5; z++) {
@@ -1013,6 +1017,7 @@ public final class MaidSwimSmoke {
                 world.setBlock(x, y + 2, z, Blocks.leaves);
             }
         }
+        world.setBlock(startX + 1, y, centerZ, Blocks.trapdoor, 0, 2);
         PathEntity submergedOnly = probe.getNavigator()
             .getPathToXYZ(targetX + 0.5D, y, centerZ + 0.5D);
         require(

@@ -49,22 +49,23 @@ public final class MaidSwimPathFinder {
     private static final DirectionStep[] DIRECTIONS = { new DirectionStep(0, 1, 0), new DirectionStep(0, 0, -1),
         new DirectionStep(0, 0, 1), new DirectionStep(-1, 0, 0), new DirectionStep(1, 0, 0),
         new DirectionStep(0, -1, 0) };
-    // Ordinary target paths follow the upstream amphibious evaluator's horizontal diagonals.
-    // Air-search and sea-level fallback keep six-axis movement for their escape semantics.
-    private static final DirectionStep[] TARGET_DIRECTIONS = { new DirectionStep(0, 1, 0), new DirectionStep(0, 0, -1),
-        new DirectionStep(0, 0, 1), new DirectionStep(-1, 0, 0), new DirectionStep(1, 0, 0),
-        new DirectionStep(0, -1, 0), new DirectionStep(-1, 0, -1), new DirectionStep(-1, 0, 1),
-        new DirectionStep(1, 0, -1), new DirectionStep(1, 0, 1) };
+    // WalkNodeEvaluator emits south/west/east/north, then northwest/northeast/southwest/southeast.
+    // Amphibious vertical neighbors and the maid's explicit surface exit follow these land neighbors.
+    private static final DirectionStep[] HORIZONTAL_DIRECTIONS = { new DirectionStep(0, 0, 1),
+        new DirectionStep(-1, 0, 0), new DirectionStep(1, 0, 0), new DirectionStep(0, 0, -1) };
 
     private final World world;
     private final AxisAlignedBB bounds;
     private final double eyeHeight;
+    private final int maxFallDistance;
     private final Node start;
 
     public MaidSwimPathFinder(EntityMaid maid) {
         this.world = maid.worldObj;
         this.bounds = maid.boundingBox.copy();
         this.eyeHeight = maid.posY + maid.getEyeHeight() - bounds.minY;
+        // PORT: Entity#getMaxSafePointTries is the legacy pathfinder's safe-fall limit (normally 3).
+        this.maxFallDistance = maid.getMaxSafePointTries();
         PathPoint startCell = new PathPoint(
             MathHelper.floor_double(maid.posX),
             MathHelper.floor_double(this.bounds.minY),
@@ -220,14 +221,36 @@ public final class MaidSwimPathFinder {
             // PathNavigate rejects empty routes; preserve the physical start rather than centering it.
             route.add(result.end);
         }
-        PathPoint[] points = new PathPoint[route.size()];
-        Vec3[] positions = new Vec3[route.size()];
-        for (int i = 0; i < route.size(); i++) {
-            Node node = route.get(i);
-            points[i] = node.cell;
-            positions[i] = Vec3.createVectorHelper(node.x, node.y, node.z);
+        List<PathPoint> points = new ArrayList<>();
+        List<Vec3> positions = new ArrayList<>();
+        for (Node node : route) {
+            Node from = node.previous;
+            if (from != null && from.cell.yCoord != node.cell.yCoord
+                && (from.cell.xCoord != node.cell.xCoord || from.cell.zCoord != node.cell.zCoord)) {
+                // Execute the same two segments that cleared the standing collision checks.
+                // The legacy swim mover cannot follow a straight diagonal through the ledge.
+                boolean rising = node.y > from.y;
+                points.add(
+                    new PathPoint(
+                        rising ? from.cell.xCoord : node.cell.xCoord,
+                        rising ? node.cell.yCoord : from.cell.yCoord,
+                        rising ? from.cell.zCoord : node.cell.zCoord));
+                positions.add(
+                    Vec3.createVectorHelper(
+                        rising ? from.x : node.x,
+                        rising ? node.y : from.y,
+                        rising ? from.z : node.z));
+            }
+            points.add(node.cell);
+            positions.add(Vec3.createVectorHelper(node.x, node.y, node.z));
         }
-        return new SwimPath(points, positions, result.goal, result.reached, goals, accuracy);
+        return new SwimPath(
+            points.toArray(new PathPoint[0]),
+            positions.toArray(new Vec3[0]),
+            result.goal,
+            result.reached,
+            goals,
+            accuracy);
     }
 
     // Shared with the arrival map; preserve the physical position alongside the evaluator's rounded cell.
@@ -239,21 +262,140 @@ public final class MaidSwimPathFinder {
         return new Node(startCell, null, this.start.x, this.start.y, this.start.z, 0);
     }
 
-    // Only the caller applies search bounds or budgets. Both searches use identical swept collision checks.
+    // PORT: upstream MaidUnderWaterNodeEvaluator and vanilla AmphibiousNodeEvaluator/WalkNodeEvaluator.
+    // Only the caller applies search bounds or budgets; A* and food BFS share the same standing-volume graph.
     List<Node> targetNeighbors(Node from, Predicate<Node> accepts) {
         List<Node> neighbors = new ArrayList<>();
-        for (DirectionStep direction : TARGET_DIRECTIONS) {
-            PathPoint cell = new PathPoint(
-                from.cell.xCoord + direction.x,
-                from.cell.yCoord + direction.y,
-                from.cell.zCoord + direction.z);
-            int surfaceMalus = from.surfaceMalus + (isSurfaceRise(from.cell, direction) ? 1 : 0);
-            Node next = step(from, direction.x, direction.y, direction.z, cell, surfaceMalus);
-            if (accepts.test(next) && canEnter(next)) {
-                neighbors.add(next);
+        Node[] cardinal = new Node[HORIZONTAL_DIRECTIONS.length];
+        for (int i = 0; i < HORIZONTAL_DIRECTIONS.length; i++) {
+            DirectionStep direction = HORIZONTAL_DIRECTIONS[i];
+            Node next = horizontalNeighbor(from, direction.x, direction.z);
+            // Keep side nodes even when visited: diagonal validity does not require unvisited sides.
+            cardinal[i] = next;
+            if (next != null && !isSlantedShore(from, next)) {
+                offerNeighbor(neighbors, next, accepts);
+            }
+        }
+        offerDiagonal(neighbors, from, cardinal[1], cardinal[3], -1, -1, accepts);
+        offerDiagonal(neighbors, from, cardinal[2], cardinal[3], 1, -1, accepts);
+        offerDiagonal(neighbors, from, cardinal[1], cardinal[0], -1, 1, accepts);
+        offerDiagonal(neighbors, from, cardinal[2], cardinal[0], 1, 1, accepts);
+        offerVertical(neighbors, from, 1, accepts);
+        if (!(blockAt(from.cell) instanceof BlockTrapDoor)) {
+            offerVertical(neighbors, from, -1, accepts);
+        }
+        if (isSurfaceRise(from.cell, DIRECTIONS[0])) {
+            Node exit = step(
+                from,
+                0,
+                1,
+                0,
+                new PathPoint(from.cell.xCoord, from.cell.yCoord + 1, from.cell.zCoord),
+                from.surfaceMalus + 1);
+            if (canEnter(exit)) {
+                offerNeighbor(neighbors, exit, accepts);
             }
         }
         return neighbors;
+    }
+
+    private static void offerNeighbor(List<Node> neighbors, Node next, Predicate<Node> accepts) {
+        if (accepts.test(next)) {
+            neighbors.add(next);
+        }
+    }
+
+    private void offerVertical(List<Node> neighbors, Node from, int dy, Predicate<Node> accepts) {
+        Node next = step(from, 0, dy, 0, new PathPoint(from.cell.xCoord, from.cell.yCoord + dy, from.cell.zCoord));
+        // Amphibious accepts only pure WATER vertically, not WATER_BORDER or a dry unsupported node.
+        if (canEnter(next) && terrainAt(next.cell) == Terrain.WATER) {
+            offerNeighbor(neighbors, next, accepts);
+        }
+    }
+
+    private void offerDiagonal(List<Node> neighbors, Node from, Node sideX, Node sideZ, int dx, int dz,
+        Predicate<Node> accepts) {
+        if (sideX == null || sideZ == null
+            || sideX.cell.yCoord > from.cell.yCoord
+            || sideZ.cell.yCoord > from.cell.yCoord
+            || isClosedDoor(sideX.cell)
+            || isClosedDoor(sideZ.cell)) {
+            return;
+        }
+        Node next = horizontalNeighbor(from, dx, dz);
+        if (next != null && !isClosedDoor(next.cell)) {
+            offerNeighbor(neighbors, next, accepts);
+        }
+    }
+
+    private Node horizontalNeighbor(Node from, int dx, int dz) {
+        Node level = horizontalStep(from, dx, 0, dz);
+        if (hasClearance(from, level)) {
+            if (hasSupport(level)) {
+                return level;
+            }
+            // An OPEN land cell must resolve to a supported node within the safe-fall limit.
+            // Move over the edge before descending; a single swept box would intersect the ledge.
+            for (int drop = 1; drop <= this.maxFallDistance; drop++) {
+                Node lower = horizontalStep(from, dx, -drop, dz);
+                if (!hasClearance(level, lower)) {
+                    return null;
+                }
+                if (hasSupport(lower)) {
+                    return lower;
+                }
+            }
+            return null;
+        }
+        Block obstacle = blockAt(level.cell);
+        if (obstacle == null || obstacle.getMaterial()
+            .isLiquid()
+            || obstacle instanceof BlockFence
+            || obstacle instanceof BlockWall
+            || obstacle instanceof BlockFenceGate
+            || obstacle instanceof BlockDoor
+            || obstacle instanceof BlockTrapDoor
+            || obstacle instanceof BlockRailBase) {
+            return null;
+        }
+        // PORT: one full-block land step, with standing headroom checked before the horizontal segment.
+        // Fractional collision floors and custom max-step attributes remain separate adaptation limits.
+        Node raised = step(from, 0, 1, 0, new PathPoint(from.cell.xCoord, from.cell.yCoord + 1, from.cell.zCoord));
+        Node upper = horizontalStep(from, dx, 1, dz);
+        return hasClearance(from, raised) && hasClearance(raised, upper) && hasSupport(upper) ? upper : null;
+    }
+
+    private static Node horizontalStep(Node from, int dx, int dy, int dz) {
+        PathPoint cell = new PathPoint(from.cell.xCoord + dx, from.cell.yCoord + dy, from.cell.zCoord + dz);
+        return new Node(
+            cell,
+            from,
+            cell.xCoord + 0.5D,
+            dy == 0 ? from.y : cell.yCoord,
+            cell.zCoord + 0.5D,
+            from.steps + 1);
+    }
+
+    private boolean isSlantedShore(Node from, Node next) {
+        Block origin = blockAt(from.cell);
+        Block destination = blockAt(next.cell);
+        return origin != null && destination != null
+            && origin.getMaterial() == Material.water
+            && !destination.getMaterial()
+                .isLiquid()
+            && from.cell.yCoord != next.cell.yCoord;
+    }
+
+    private Block blockAt(PathPoint cell) {
+        return this.world.blockExists(cell.xCoord, cell.yCoord, cell.zCoord)
+            ? this.world.getBlock(cell.xCoord, cell.yCoord, cell.zCoord)
+            : null;
+    }
+
+    private boolean isClosedDoor(PathPoint cell) {
+        Block block = blockAt(cell);
+        return block instanceof BlockDoor
+            && !block.getBlocksMovement(this.world, cell.xCoord, cell.yCoord, cell.zCoord);
     }
 
     // PORT: upstream MaidSelectivePathFinding / MaidUnderWaterBoardingPathFinder and vanilla 1.20 PathFinder.
@@ -390,8 +532,7 @@ public final class MaidSwimPathFinder {
 
     private record TargetResult(Node end, PathPoint goal, boolean reached) {}
 
-    // Only evaluate costs on the existing swept collision graph. This is not a replacement for the
-    // modern evaluator's step/fall, hazard or mod-provided path types, and does not change passability.
+    // Legacy standing-volume path types; modern hazard and mod-provided classifications remain separate.
     private Terrain terrainAt(PathPoint cell) {
         Terrain result = Terrain.OPEN;
         int width = MathHelper.floor_double(this.bounds.maxX - this.bounds.minX + 1.0D);
@@ -559,6 +700,10 @@ public final class MaidSwimPathFinder {
     private record DirectionStep(int x, int y, int z) {}
 
     private boolean canEnter(Node next) {
+        return hasClearance(next.previous, next) && hasSupport(next);
+    }
+
+    private boolean hasClearance(Node from, Node next) {
         int eyeY = MathHelper.floor_double(next.y + this.eyeHeight);
         if (next.y < 0 || next.y + (bounds.maxY - bounds.minY) > world.getActualHeight()
             || !world.blockExists(next.cell.xCoord, eyeY, next.cell.zCoord)) {
@@ -568,23 +713,28 @@ public final class MaidSwimPathFinder {
         if (eye != Material.water && eye != Material.air) {
             return false;
         }
-        Node from = next.previous;
         AxisAlignedBB destination = bounds.getOffsetBoundingBox(next.x - start.x, next.y - start.y, next.z - start.z);
         AxisAlignedBB swept = destination.addCoord(from.x - next.x, from.y - next.y, from.z - next.z);
         return world.checkChunksExist(
             MathHelper.floor_double(swept.minX),
-            eyeY,
+            MathHelper.floor_double(swept.minY),
             MathHelper.floor_double(swept.minZ),
             MathHelper.floor_double(swept.maxX),
-            eyeY,
+            MathHelper.floor_double(swept.maxY),
             MathHelper.floor_double(swept.maxZ))
             && world.func_147461_a(swept)
                 .isEmpty()
-            && !world.isMaterialInBB(swept, Material.lava)
-            && (eye == Material.water || world.isMaterialInBB(destination, Material.water)
-                || world.getBlock(next.cell.xCoord, next.cell.yCoord - 1, next.cell.zCoord)
+            && !world.isMaterialInBB(swept, Material.lava);
+    }
+
+    private boolean hasSupport(Node next) {
+        AxisAlignedBB destination = bounds.getOffsetBoundingBox(next.x - start.x, next.y - start.y, next.z - start.z);
+        return eyeMaterial(next) == Material.water || world.isMaterialInBB(destination, Material.water)
+            || world.blockExists(next.cell.xCoord, next.cell.yCoord - 1, next.cell.zCoord)
+                && (world.getBlock(next.cell.xCoord, next.cell.yCoord - 1, next.cell.zCoord)
                     .getMaterial() == Material.water
-                || World.doesBlockHaveSolidTopSurface(world, next.cell.xCoord, next.cell.yCoord - 1, next.cell.zCoord));
+                    || World
+                        .doesBlockHaveSolidTopSurface(world, next.cell.xCoord, next.cell.yCoord - 1, next.cell.zCoord));
     }
 
     private Material eyeMaterial(Node node) {

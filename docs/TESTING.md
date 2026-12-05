@@ -6879,3 +6879,65 @@ runner 新增显式 `-ProductionJar`，避免对照时按最新修改时间误�
 并在任何 JAR 清理前明确拒绝该重叠路径。实际保护检查保存于
 `_work/remaining-todo-20261205/fullpack-input-overlap-check.json`：选中 JAR 与旁边哨兵 JAR 均保留、
 选中 SHA-256 不变，PowerShell AST 无解析错误。该保护修正不改变上述外部输入的 A/B 条件或生产 JAR。
+
+## 284. P3：水下邻接、岸上台阶与方块食物共用可达性
+
+2026-12-05。对照锁定上游 `entity/ai/navigation/MaidUnderWaterNodeEvaluator`，以及本地官方
+1.20.1 客户端及映射所确认的 `AmphibiousNodeEvaluator` / `WalkNodeEvaluator`：先生成
+南 / 西 / 东 / 北、四个水平对角，再生成上 / 下，最后增加 maid 的独立水面出口。
+普通垂直候选要求聚合类型严格为 WATER；WATER_BORDER 仍可水平通行。对角检查两侧
+cardinal 存在且没有抬升，闭门不参与对角；已打开门继续按实际碰撞检查。
+水到干燥岸点的 cardinal 升降仍按上游拒绝。
+
+本端在固定 `0.6 × 1.8` 站姿下适配一格岸上台阶和安全落差，使用实际 Forge 1.7.10
+`Entity#getMaxSafePointTries()`（默认 3）、`World#func_147461_a` 和 `AxisAlignedBB#addCoord`。
+台阶先检查原位抬升再横移，落差先横移再下降；最终 SwimPath 增加对应中间航点，让执行
+路线采用相同分段。搜索成本和候选优先级仍按图节点计算，中间移动航点不改变原请求身份。
+`MaidPathFindingBFS` 复用同一 evaluator，空气 BFS 和海平面回退继续保留独立规则。
+
+新增 `MaidSwimEvaluatorSmoke`。旧生产实现基线日志为
+`_work/swim-evaluator-20261205/baseline.log`，结果目录
+`_work/maid-swim-evaluator-smoke/seed-0-1796440976146`：十组独立场景中四组 FAIL，
+普通 A* 与食物 BFS 均把贴墙水柱向上 / 向下误判为可达，岸上台阶和安全落差均漏判。
+开放水域上下、贴墙水平、水面出口 / 顶板及超限落差的原有正反例保留。
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-swim-evaluator-smoke.gradle -PmaidSwimEvaluatorSmokeNativeJdk=true spotlessApply build runServer --offline --no-problems-report
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-swim-search-smoke.gradle -PmaidSwimSearchSmokeNativeJdk=true runServer --offline --no-problems-report
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-swim-range-smoke.gradle -PmaidSwimRangeSmokeNativeJdk=true runServer --offline --no-problems-report
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-edible-reachability-smoke.gradle -PmaidEdibleReachabilitySmokeNativeJdk=true runServer --offline --no-problems-report
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-swim-smoke.gradle -PswimSmokeNativeJdk=true spotlessApply build runServer --offline --no-problems-report
+```
+
+全部使用 JDK 25；实际精简服务端报告 Amazon Corretto 25.0.4。上述专项串行执行，保留配置缓存。
+`movement-diagnostic.log` 为 `BUILD SUCCESSFUL in 58s`，37 项任务、8 项执行；新专项结果目录
+`_work/maid-swim-evaluator-smoke/seed-0-1796441601242` 为 PASS，十组图场景的 A* / 食物 BFS
+均符合预期且 `chunksAdded=0`。随后真实世界实体从水面出发，通过平岸及一格高台阶：
+第 10 tick 已切换至原生 PathEntity，第 29 tick 在 `(28.089, 82, 24.487)` 停止，
+离水、落地、满血，世界与实体 tick 一致，汇总 `probes=11 failures=0`。
+
+首轮图检查已全过，但移动夹具使用 64 格范围时未观察到陆地交接，日志保留于 `fixed-build.log`；
+移动阶段单独设为 8 格，使原生导航的 range+8 缓存足迹落在九个强制区块内，保持原有交接与
+落地断言后通过，未修改生产交接逻辑。图查询仍使用 64 格。最初直接 `build` 的格式问题
+保留在 `first-build.log`，后续 `spotlessApply build` 已通过。
+
+本轮回归日志均位于 `_work/swim-evaluator-20261205/`：
+
+- `search-regression.log`：13 组搜索 / 成本场景通过，33 秒。
+- `range-regression.log`：27 组通过，含原请求 / 部分路线及真实 40 格游动，207 tick 抵达，44 秒。
+- `edible-regression.log`：真实生产 goal 的九组可达性通过（陆地六组、水中三组），33 秒。
+- `swim-verified.log`：完整构建与综合游泳回归通过，40 秒、37 项任务，5 项执行、32 项 up-to-date。
+  低氧主场景 75 tick 完成，最低空气 6、生命 20；呼吸物品、海平面回退和上岸偏置继续通过。
+
+完整构建产物为 `build/libs/touhou_little_maid-c8586a7-master+c8586a7a90-dirty.jar`，
+SHA-256 为 `6E2A5A4F0F09064BB751B5029ECB3F8679274560152A82E8C60E01A119CC671A`。
+本节服务端专项使用 Gradle 开发类路径；该产物尚未追加完整 GTNH 发布环境运行验收。
+
+综合回归的首轮失败保留在 `swim-regression.log`：旧水面成本夹具的叶子障碍会产生新的
+水到水台阶边，因而不再隔离显式水面出口。改用底部关闭活板门阻止该台阶旁路，保留原来
+四格几何路程、真实搜索成本 5 / 4 的精确断言；`MAID_SWIM_SURFACE_MALUS_PASS` 确认通过。
+该修改仅调整夹具，生产寻路未在这些回归之间改变。
+
+本节覆盖精简 JDK 25 服务端的共用图及代表性移动，不代替当前完整 GTNH / Java 17 回归。
+危险节点及第三方路径类型、特殊形状地板高度和自定义阶高仍独立跟踪；1.7.10 无原生水浸状态。
+站姿尺寸继续保留，低矮游泳碰撞箱按用户决定放弃。
