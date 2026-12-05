@@ -89,6 +89,7 @@ public final class MaidLandPathSmoke {
             probe("OPEN_DIAGONAL", this::openDiagonal);
             probe("FLOOR_RISE_LIMIT", this::floorRiseLimit);
             probe("WATER_FLOAT_FLOOR", this::waterFloatFloor);
+            probe("AIRBORNE_START", this::airborneStart);
             probe("MULTI_LEVEL_STEP", this::multiLevelStep);
             probe("STEP_RECURSION_TYPE", this::stepRecursionType);
             probe("ONE_SIDE_BLOCKED", this::oneSideBlocked);
@@ -262,6 +263,21 @@ public final class MaidLandPathSmoke {
         require(
             !MaidLandNodeEvaluatorProbe.hasNeighbor(maid, from, new PathPoint(X + 1, Y + 1, Z)),
             "water surface height counts toward the modern floor-rise limit");
+    }
+
+    private void airborneStart() {
+        fill(X, Y, Z, X + 2, Y + 3, Z, Blocks.air);
+        maid.setPosition(X + 0.5D, Y + 2.0D, Z + 0.5D);
+        maid.onGround = false;
+        PathPoint start = MaidLandNodeEvaluatorProbe.start(maid);
+        require(
+            start.xCoord == X && start.yCoord == Y && start.zCoord == Z,
+            "airborne evaluator start descends to the first supported standing cell");
+        PathEntity path = checkRoutes(X + 1, Y, Z, true);
+        PathPoint first = path.getPathPointFromIndex(0);
+        require(
+            first.xCoord == start.xCoord && first.yCoord == start.yCoord && first.zCoord == start.zCoord,
+            "land A* begins at the evaluator's grounded airborne start");
     }
 
     private void multiLevelStep() {
@@ -462,6 +478,17 @@ public final class MaidLandPathSmoke {
         require(
             !world.theChunkProviderServer.chunkExists(chunkX - 1, chunkZ),
             "ordinary paths do not load the western chunk");
+        fill(edgeX, Y, edgeZ, edgeX + 2, Y + 3, edgeZ, Blocks.air);
+        maid.setPosition(edgeX + 0.5D, Y + 2.0D, edgeZ + 0.5D);
+        maid.onGround = false;
+        PathPoint start = MaidLandNodeEvaluatorProbe.start(maid);
+        require(
+            start.xCoord == edgeX && start.yCoord == Y && start.zCoord == edgeZ,
+            "airborne start descends within its loaded edge column");
+        checkRoutes(edgeX + 1, Y, edgeZ, true);
+        require(
+            !world.theChunkProviderServer.chunkExists(chunkX - 1, chunkZ),
+            "airborne start scanning does not load an adjacent chunk");
     }
 
     private void startMovement() {

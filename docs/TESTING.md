@@ -7307,3 +7307,18 @@ SHA-256：`3CD09E59F9C8A9A65F69D70AE62731CEB5BFAF91744965FE14A2B5DCC4468D2E`；
 ```
 
 阶高接受规则仍通过 1.7.10 地形与碰撞 API 近似；现代特殊路径类型和沿途碰撞采样尚未完整移植。
+
+## 294. P3：陆地 evaluator 空中起点下落
+
+2026-12-05。对照上游 `WalkNodeEvaluator#getStart`，未着地且不处于水中的女仆从当前位置方块开始，
+按 1.7.10 可验证的空气 / 移动通行条件沿竖直列向下扫描，并将首个不可通行方块上方设为起点。陆地 A* 与
+方块食物 BFS 共用 evaluator 起点；每次读方块前检查当前区块已加载。已着地起点及水下专用起点维持原路径。
+
+真实 Forge 服务端新增空中起点回归：女仆在平地上方两格、`onGround=false` 时，A* 首节点和探针均落到地面
+节点，邻接地面目标可达；同样的起点放到已加载区块边缘时仍能到达区块内目标，且未加载西侧区块保持卸载。
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-land-path-smoke.gradle -PmaidLandPathSmokeNativeJdk=true spotlessApply build runServer --offline --no-problems-report
+```
+
+现代起点在着地分支使用中心方块坐标，并会在中心节点无效时按包围盒角点寻找备用点；这两项尚未移植。

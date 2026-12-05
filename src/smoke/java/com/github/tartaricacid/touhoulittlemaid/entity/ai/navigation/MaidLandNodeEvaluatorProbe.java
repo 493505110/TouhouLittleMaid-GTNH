@@ -13,4 +13,8 @@ public final class MaidLandNodeEvaluatorProbe {
         return new MaidLandNodeEvaluator(maid).neighbors(from)
             .contains(to);
     }
+
+    public static PathPoint start(EntityMaid maid) {
+        return new MaidLandNodeEvaluator(maid).start();
+    }
 }

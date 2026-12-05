@@ -60,10 +60,45 @@ final class MaidLandNodeEvaluator {
     }
 
     PathPoint start() {
-        return new PathPoint(
+        PathPoint current = new PathPoint(
             MathHelper.floor_double(this.maid.boundingBox.minX),
             MathHelper.floor_double(this.maid.boundingBox.minY + 0.5D),
             MathHelper.floor_double(this.maid.boundingBox.minZ));
+        if (this.maid.onGround || this.maid.isInWater()) {
+            return current;
+        }
+        PathPoint airborne = new PathPoint(
+            MathHelper.floor_double(this.maid.posX),
+            current.yCoord,
+            MathHelper.floor_double(this.maid.posZ));
+        return findAirborneStart(airborne);
+    }
+
+    private PathPoint findAirborneStart(PathPoint current) {
+        for (int y = current.yCoord; y > 0; y--) {
+            if (!this.world.blockExists(current.xCoord, y, current.zCoord)) {
+                return current;
+            }
+            Block block = this.world.getBlock(current.xCoord, y, current.zCoord);
+            if (!isAirOrPathfindable(block, current.xCoord, y, current.zCoord)) {
+                int startY = y + 1;
+                return hasLoadedEvaluationColumn(current.xCoord, startY, current.zCoord)
+                    ? new PathPoint(current.xCoord, startY, current.zCoord)
+                    : current;
+            }
+        }
+        // 1.7.10 has a fixed zero build-height floor; mirror the modern above-stop candidate there.
+        return new PathPoint(current.xCoord, 1, current.zCoord);
+    }
+
+    private boolean isAirOrPathfindable(Block block, int x, int y, int z) {
+        if (block.isAir(this.world, x, y, z) || block.getBlocksMovement(this.world, x, y, z)) {
+            return true;
+        }
+        if (block instanceof BlockDoor door) {
+            return door.func_150015_f(this.world, x, y, z);
+        }
+        return block instanceof BlockFenceGate && BlockFenceGate.isFenceGateOpen(this.world.getBlockMetadata(x, y, z));
     }
 
     List<PathPoint> neighbors(PathPoint from) {

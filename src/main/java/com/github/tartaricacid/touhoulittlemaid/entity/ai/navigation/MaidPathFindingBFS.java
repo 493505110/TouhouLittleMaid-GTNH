@@ -37,12 +37,8 @@ public final class MaidPathFindingBFS {
             MathHelper.floor_float(maid.width + 1.0F));
         this.swimEvaluator = maid.isInWater() ? new MaidSwimPathFinder(maid) : null;
         MaidSwimPathFinder.Node swimStart = this.swimEvaluator == null ? null : this.swimEvaluator.targetStart();
-        PathPoint start = swimStart == null
-            ? new PathPoint(
-                MathHelper.floor_double(maid.boundingBox.minX),
-                MathHelper.floor_double(maid.boundingBox.minY + 0.5D),
-                MathHelper.floor_double(maid.boundingBox.minZ))
-            : swimStart.cell();
+        this.evaluator = this.swimEvaluator == null ? new MaidLandNodeEvaluator(maid) : null;
+        PathPoint start = swimStart == null ? this.evaluator.start() : swimStart.cell();
         if (maid.hasHome()) {
             var home = maid.getHomePosition();
             this.center = new PathPoint(home.posX, home.posY, home.posZ);
@@ -56,7 +52,6 @@ public final class MaidPathFindingBFS {
             .searchRadius(maid);
         this.rangeSquared = range * (double) range;
         this.restrictNodes = maid.hasHome() && maid.isWithinHomeDistanceCurrentPosition();
-        this.evaluator = this.swimEvaluator == null ? new MaidLandNodeEvaluator(maid) : null;
         // Upstream marks the evaluator's starting cell before applying bounds to newly discovered neighbors.
         this.visited.add(start);
         this.pending.add(new ArrivalStep(start, swimStart));
