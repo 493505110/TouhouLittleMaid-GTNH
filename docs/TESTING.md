@@ -7207,8 +7207,28 @@ $env:GRADLE_USER_HOME='D:\.gradle'
 .\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-swim-smoke.gradle -PswimSmokeNativeJdk=true runServer --offline --no-problems-report
 ```
 
-最终构建产物 `build/libs/touhou_little_maid-84b23dc-master+84b23dc8c6-dirty.jar`，
-SHA-256：`3CD09E59F9C8A9A65F69D70AE62731CEB5BFAF91744965FE14A2B5DCC4468D2E`。
-已检查不包含 smoke 类；文件名反映本片提交前 HEAD / dirty 状态。
-最终生产源码此后未再修改。当前产物尚未完成 Java 17 完整 GTNH 客户端 / 专用服验收，
-不沿用第 282–283 节旧 SHA 的结果。第三方专用路径语义及陆地原生 evaluator 仍不是本片完成声明。
+第 288 节构建产物 `build/libs/touhou_little_maid-84b23dc-master+84b23dc8c6-dirty.jar`，
+SHA-256：`3CD09E59F9C8A9A65F69D70AE62731CEB5BFAF91744965FE14A2B5DCC4468D2E`；
+已检查不包含 smoke 类，文件名反映当时的 HEAD / dirty 状态。后续陆地地形分类与选路改动见第 289 节。
+该构建产物未完成 Java 17 完整 GTNH 客户端 / 专用服验收，不沿用第 282–283 节旧 SHA 的结果。
+第三方专用路径语义及陆地原生 evaluator 仍不是第 288 节的完成声明。
+
+## 289. P3：陆地寻路与方块食物共享地形成本
+
+2026-12-05。陆地 A* 与食物 BFS 改为共享 `MaidLandNodeEvaluator`，并将水下图的类型分类抽到
+`MaidPathTerrain`。A* 对负成本节点拒绝、对正成本加权；食物 BFS 忽略正成本以保留物理可达性，
+但拒绝负成本。`PathNavigateMixin` 在原版路径 shortcut 平滑期间验证经过单元的成本，避免 A* 绕过
+危险节点后又由原生平滑线穿回危险区。现代 evaluator 的完整邻接 / 几何规则仍未移植，范围见
+`PORTING_TODO.md` 对应未完成项。
+
+专项在真实服务端世界通过 19 项探针：火、仙人掌和熔岩邻近成本，火 / 熔岩 / 仙人掌 / 可可负类型，
+安全替代路线、门、栅栏门、梯子、未加载区块边缘，以及陆地 A*、食物 BFS 与路径平滑结论。
+实际女仆在自然实体 tick 下绕过火焰并于 55 tick 抵达，全程生命值 20、未着火；图查询没有额外加载区块。
+日志与世界位于 `_work/maid-land-path-smoke/seed-0-1796461205946/`，结果为 `PASS`，
+`SUMMARY probes=19 graphFailures=0 actualWorld=true`。
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-land-path-smoke.gradle -PmaidLandPathSmokeNativeJdk=true spotlessApply build runServer --offline --no-problems-report
+```
+
+本专项不证明现代 evaluator 完全等价，也未完成 Java 17 完整 GTNH 整包验收。

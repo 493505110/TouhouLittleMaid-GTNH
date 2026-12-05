@@ -32,7 +32,7 @@ import net.minecraft.util.MathHelper;
 import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
 
-import com.github.tartaricacid.touhoulittlemaid.entity.ai.navigation.MaidSwimTerrain.Terrain;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.navigation.MaidPathTerrain.Terrain;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.gtnewhorizon.gtnhlib.blockpos.BlockPos;
 
@@ -56,7 +56,7 @@ public final class MaidSwimPathFinder {
         new DirectionStep(-1, 0, 0), new DirectionStep(1, 0, 0), new DirectionStep(0, 0, -1) };
 
     private final World world;
-    private final MaidSwimTerrain terrain;
+    private final MaidPathTerrain terrain;
     private final AxisAlignedBB bounds;
     private final double eyeHeight;
     private final int maxFallDistance;
@@ -68,7 +68,7 @@ public final class MaidSwimPathFinder {
 
     public MaidSwimPathFinder(EntityMaid maid) {
         this.world = maid.worldObj;
-        this.terrain = new MaidSwimTerrain(maid);
+        this.terrain = new MaidPathTerrain(maid);
         this.bounds = maid.boundingBox.copy();
         this.eyeHeight = maid.posY + maid.getEyeHeight() - bounds.minY;
         // PORT: Entity#getMaxSafePointTries is the legacy pathfinder's safe-fall limit (normally 3).

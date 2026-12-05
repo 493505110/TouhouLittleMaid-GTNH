@@ -1,38 +1,54 @@
 package com.github.tartaricacid.touhoulittlemaid.entity.ai.navigation;
 
+import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.List;
 
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockDoor;
 import net.minecraft.block.BlockFence;
 import net.minecraft.block.BlockFenceGate;
 import net.minecraft.block.BlockLeavesBase;
+import net.minecraft.block.BlockPane;
 import net.minecraft.block.BlockRailBase;
+import net.minecraft.block.BlockStairs;
 import net.minecraft.block.BlockTrapDoor;
 import net.minecraft.block.BlockWall;
 import net.minecraft.block.material.Material;
 import net.minecraft.init.Blocks;
 import net.minecraft.pathfinding.PathPoint;
+import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
 
+import com.github.tartaricacid.touhoulittlemaid.block.ModBlocks;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 
-// MIT. PORT: upstream MaidUnderWaterNodeEvaluator / vanilla WalkNodeEvaluator raw and aggregate path types.
+// MIT. PORT: upstream MaidNodeEvaluator / MaidUnderWaterNodeEvaluator and vanilla WalkNodeEvaluator path types.
 // Legacy collision shapes and motion remain the caller's responsibility; no modern path-type hook is invented.
-final class MaidSwimTerrain {
+final class MaidPathTerrain {
 
     private static final int[][] DIRECTIONS = { { 0, -1, 0 }, { 0, 1, 0 }, { 0, 0, -1 }, { 0, 0, 1 }, { -1, 0, 0 },
         { 1, 0, 0 } };
 
+    private final EntityMaid maid;
     private final World world;
+    private final boolean land;
+    private final boolean restrictNodes;
     private final int width;
     private final int height;
     private final int depth;
     private final boolean startsOnRail;
 
-    MaidSwimTerrain(EntityMaid maid) {
+    MaidPathTerrain(EntityMaid maid) {
+        this(maid, false);
+    }
+
+    private MaidPathTerrain(EntityMaid maid, boolean land) {
+        this.maid = maid;
         this.world = maid.worldObj;
+        this.land = land;
+        this.restrictNodes = land && maid.hasHome() && maid.isWithinHomeDistanceCurrentPosition();
         this.width = MathHelper.floor_double(maid.boundingBox.maxX - maid.boundingBox.minX + 1.0D);
         this.height = MathHelper.floor_double(maid.boundingBox.maxY - maid.boundingBox.minY + 1.0D);
         this.depth = MathHelper.floor_double(maid.boundingBox.maxZ - maid.boundingBox.minZ + 1.0D);
@@ -40,6 +56,23 @@ final class MaidSwimTerrain {
         int y = MathHelper.floor_double(maid.boundingBox.minY);
         int z = MathHelper.floor_double(maid.posZ);
         this.startsOnRail = isRail(x, y, z) || isRail(x, y - 1, z);
+    }
+
+    static MaidPathTerrain forLand(EntityMaid maid) {
+        return new MaidPathTerrain(maid, true);
+    }
+
+    /** Amphibious navigation overrides these three mob costs; ordinary land navigation does not. */
+    int malus(Terrain type) {
+        if (this.land) {
+            if (type == Terrain.WALKABLE) {
+                return 0;
+            }
+            if (type == Terrain.WATER || type == Terrain.WATER_BORDER) {
+                return 8;
+            }
+        }
+        return type.malus;
     }
 
     /** Classifies the standing node volume, including the maid's rail-entry restriction. */
@@ -66,20 +99,20 @@ final class MaidSwimTerrain {
         }
         Terrain result = Terrain.BLOCKED;
         for (Terrain type : types) {
-            if (type.malus < 0) {
+            if (malus(type) < 0) {
                 return type;
             }
-            if (type.malus >= result.malus) {
+            if (malus(type) >= malus(result)) {
                 result = type;
             }
         }
-        return origin == Terrain.OPEN && result.malus == 0 && this.width <= 1 ? Terrain.OPEN : result;
+        return origin == Terrain.OPEN && malus(result) == 0 && this.width <= 1 ? Terrain.OPEN : result;
     }
 
     /** Classifies one logical node cell, then applies support, nearby hazards and rail context. */
     Terrain typeAt(int x, int y, int z) {
         Terrain type = rawTypeAt(x, y, z);
-        if (type == Terrain.WATER) {
+        if (!this.land && type == Terrain.WATER) {
             for (int[] direction : DIRECTIONS) {
                 if (isRawBlocked(x + direction[0], y + direction[1], z + direction[2])) {
                     return Terrain.WATER_BORDER;
@@ -99,6 +132,9 @@ final class MaidSwimTerrain {
         if (type == Terrain.WALKABLE) {
             type = nearbyTypeAt(x, y, z);
         }
+        if (this.land && type == Terrain.DOOR_WOOD_CLOSED) {
+            return Terrain.WALKABLE_DOOR;
+        }
         if (type == Terrain.RAIL && !this.startsOnRail) {
             return Terrain.UNPASSABLE_RAIL;
         }
@@ -109,9 +145,45 @@ final class MaidSwimTerrain {
     Terrain rawTypeAt(int x, int y, int z) {
         // Callers independently enforce loaded search bounds and collision-column checks.
         if (!this.world.blockExists(x, y, z)) {
-            return Terrain.OPEN;
+            return this.land ? Terrain.BLOCKED : Terrain.OPEN;
         }
         Block block = this.world.getBlock(x, y, z);
+        if (this.land) {
+            if (this.restrictNodes && !this.maid.isWithinHomeDistance(x, y, z)) {
+                return Terrain.BLOCKED;
+            }
+            // The port's snack-stand mapping is the cabinet, also used by IMaidEdibleBlock.
+            // Upstream MAID_AVOID_BLOCK includes its snack-stand tag before all other raw checks.
+            if (block == ModBlocks.SNACK_CABINET) {
+                return Terrain.DAMAGE_OTHER;
+            }
+            if (block.isAir(this.world, x, y, z)) {
+                return Terrain.OPEN;
+            }
+            if (block instanceof BlockFenceGate) {
+                if (BlockFenceGate.isFenceGateOpen(this.world.getBlockMetadata(x, y, z))) {
+                    return Terrain.DOOR_OPEN;
+                }
+                return this.maid.isOpenFenceGate() ? Terrain.DOOR_WOOD_CLOSED : Terrain.DOOR_IRON_CLOSED;
+            }
+            if (this.maid.isActiveClimbing() && block.isLadder(this.world, x, y, z, this.maid)) {
+                return Terrain.WALKABLE;
+            }
+            Terrain type = baseRawTypeAt(block, x, y, z);
+            if (type != Terrain.BLOCKED && type != Terrain.DOOR_OPEN
+                && type != Terrain.DOOR_WOOD_CLOSED
+                && collisionHeight(block, x, y, z) > 0.5D) {
+                type = Terrain.BLOCKED;
+            }
+            if (type == Terrain.DOOR_WOOD_CLOSED && !this.maid.isOpenDoor()) {
+                return Terrain.DOOR_IRON_CLOSED;
+            }
+            return type;
+        }
+        return baseRawTypeAt(block, x, y, z);
+    }
+
+    private Terrain baseRawTypeAt(Block block, int x, int y, int z) {
         Material material = block.getMaterial();
         if (block.isAir(this.world, x, y, z)) {
             return Terrain.OPEN;
@@ -154,6 +226,37 @@ final class MaidSwimTerrain {
             return Terrain.BLOCKED;
         }
         return material == Material.water ? Terrain.WATER : Terrain.OPEN;
+    }
+
+    private double collisionHeight(Block block, int x, int y, int z) {
+        // 1.7.10's multi-box callback is the equivalent of inspecting the local collision shape.
+        // In particular it refreshes metadata-dependent bounds before reporting boxes.
+        if (!canReadCollisionShape(block, x, y, z)) {
+            return Double.POSITIVE_INFINITY;
+        }
+        AxisAlignedBB mask = AxisAlignedBB.getBoundingBox(x, y, z, x + 1.0D, y + 2.0D, z + 1.0D);
+        List<AxisAlignedBB> boxes = new ArrayList<>();
+        block.addCollisionBoxesToList(this.world, x, y, z, mask, boxes, null);
+        double height = 0.0D;
+        for (AxisAlignedBB box : boxes) {
+            height = Math.max(height, box.maxY - y);
+        }
+        return height;
+    }
+
+    private boolean canReadCollisionShape(Block block, int x, int y, int z) {
+        // Match the swim graph's known connected-shape dependencies, without adding a halo to normal cells.
+        if (!(block instanceof BlockStairs || block instanceof BlockFence
+            || block instanceof BlockWall
+            || block instanceof BlockPane)) {
+            return true;
+        }
+        for (int[] direction : DIRECTIONS) {
+            if (direction[1] == 0 && !this.world.blockExists(x + direction[0], y, z + direction[2])) {
+                return false;
+            }
+        }
+        return true;
     }
 
     boolean isRawBlocked(int x, int y, int z) {

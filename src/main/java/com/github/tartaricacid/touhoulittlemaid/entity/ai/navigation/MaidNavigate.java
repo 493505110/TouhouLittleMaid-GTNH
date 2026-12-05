@@ -48,8 +48,7 @@ public final class MaidNavigate extends PathNavigate {
         if (swimming != null) {
             return swimming;
         }
-        PathEntity path = super.getPathToXYZ(x, y, z);
-        return completePath(path, x, y, z);
+        return findLandPath(x, y, z);
     }
 
     @Override
@@ -59,8 +58,10 @@ public final class MaidNavigate extends PathNavigate {
         if (swimming != null) {
             return swimming;
         }
-        PathEntity path = super.getPathToEntityLiving(target);
-        return completePath(path, target.posX, target.boundingBox.minY, target.posZ);
+        if (this.world.isRemote || this.maid.isInWater() || this.maid.isRiding()) {
+            return super.getPathToEntityLiving(target);
+        }
+        return findLandPath(target.posX, target.boundingBox.minY, target.posZ);
     }
 
     // PORT: upstream MaidNavigationManager / MaidUnderWaterPathNavigation.
@@ -98,23 +99,16 @@ public final class MaidNavigate extends PathNavigate {
         return true;
     }
 
-    private PathEntity completePath(PathEntity path, double x, double y, double z) {
-        if (this.world.isRemote || this.maid.isInWater()
-            || this.maid.isRiding()
-            || !(this.maid.isOpenDoor() || this.maid.isOpenFenceGate() || this.maid.isActiveClimbing())) {
-            return path;
+    private PathEntity findLandPath(double x, double y, double z) {
+        if (this.world.isRemote || this.maid.isInWater() || this.maid.isRiding()) {
+            return super.getPathToXYZ(x, y, z);
         }
         PathPoint goal = new PathPoint(
             MathHelper.floor_double(x),
             MathHelper.floor_double(y),
             MathHelper.floor_double(z));
         float range = getPathSearchRange();
-        PathPoint end = path == null ? null : path.getFinalPathPoint();
-        if (goal.equals(end) || this.maid.getDistanceSq(x, y, z) > range * range) {
-            return path;
-        }
-        PathEntity alternate = new MaidPathFinder(this.maid, goal, range).find();
-        return alternate == null ? path : alternate;
+        return new MaidPathFinder(this.maid, goal, range).find();
     }
 
     @Override
@@ -162,8 +156,7 @@ public final class MaidNavigate extends PathNavigate {
     }
 
     private boolean turnToLand(PathPoint end) {
-        PathEntity land = super.getPathToXYZ(end.xCoord, end.yCoord, end.zCoord);
-        PathEntity route = completePath(land, end.xCoord, end.yCoord, end.zCoord);
+        PathEntity route = findLandPath(end.xCoord, end.yCoord, end.zCoord);
         return route != null && end.equals(route.getFinalPathPoint()) && setPath(route, requestedSpeed);
     }
 

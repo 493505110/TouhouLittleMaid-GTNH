@@ -1,0 +1,465 @@
+package com.github.tartaricacid.touhoulittlemaid.smoke;
+
+import java.lang.reflect.Method;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.List;
+
+import net.minecraft.block.Block;
+import net.minecraft.entity.SharedMonsterAttributes;
+import net.minecraft.entity.ai.EntityAITasks;
+import net.minecraft.init.Blocks;
+import net.minecraft.pathfinding.PathEntity;
+import net.minecraft.pathfinding.PathNavigate;
+import net.minecraft.pathfinding.PathPoint;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.util.MathHelper;
+import net.minecraft.util.Vec3;
+import net.minecraft.world.ChunkCoordIntPair;
+import net.minecraft.world.WorldServer;
+import net.minecraftforge.common.ForgeChunkManager;
+
+import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.navigation.MaidPathFindingBFS;
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.task.TaskIdle;
+
+import cpw.mods.fml.common.FMLCommonHandler;
+import cpw.mods.fml.common.Mod;
+import cpw.mods.fml.common.event.FMLInitializationEvent;
+import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+import cpw.mods.fml.common.gameevent.TickEvent;
+
+/** MIT. Black-box land navigation, edible arrival-map, and natural movement regressions. */
+@Mod(
+    modid = "tlm_land_path_smoke",
+    name = "Maid land path smoke",
+    version = "1",
+    dependencies = "required-after:touhou_little_maid")
+public final class MaidLandPathSmoke {
+
+    private static final int X = 24;
+    private static final int Y = 80;
+    private static final int Z = 24;
+    private static final int TARGET_X = X + 8;
+    private static final int HAZARD_X = X + 4;
+
+    private final List<String> observations = new ArrayList<String>();
+    private final List<ForgeChunkManager.Ticket> tickets = new ArrayList<ForgeChunkManager.Ticket>();
+    private WorldServer world;
+    private EntityMaid maid;
+    private int ticks;
+    private int probes;
+    private int failures;
+    private int movementTicks;
+    private int startEntityTick;
+    private long startWorldTick;
+    private boolean moving;
+    private boolean detourSeen;
+    private boolean done;
+
+    @Mod.EventHandler
+    public void init(FMLInitializationEvent event) {
+        FMLCommonHandler.instance()
+            .bus()
+            .register(this);
+        ForgeChunkManager.setForcedChunkLoadingCallback(
+            this,
+            (loaded, level) -> {
+                for (ForgeChunkManager.Ticket ticket : loaded) ForgeChunkManager.releaseTicket(ticket);
+            });
+    }
+
+    @SubscribeEvent
+    public void tick(TickEvent.ServerTickEvent event) {
+        if (done || event.phase != TickEvent.Phase.END) return;
+        try {
+            ticks++;
+            if (moving) {
+                movementTicks++;
+                checkMovement();
+                return;
+            }
+            if (ticks != 40) return;
+            setup();
+            probe("FLAT_REACHABLE", () -> checkRoutes(TARGET_X, Y, Z, true));
+            probe("CLEAR_LAND_SHORTCUT", this::clearShortcut);
+            probe("FIRE_ONLY_CORRIDOR_POSITIVE_COST", () -> hazardCorridor(Blocks.fire, true));
+            probe("FIRE_SAFE_ROUTE", () -> safeRoute(Blocks.fire));
+            probe("CACTUS_NEIGHBOR_SAFE_ROUTE", () -> safeRoute(Blocks.cactus));
+            probe("LAVA_NEIGHBOR_SAFE_ROUTE", () -> safeRoute(Blocks.lava));
+            probe("LAVA_NEGATIVE_TYPE", () -> hazardCorridor(Blocks.lava, false));
+            probe("CACTUS_NEGATIVE_TYPE", () -> hazardCorridor(Blocks.cactus, false));
+            probe("COCOA_NEGATIVE_TYPE", () -> hazardCorridor(Blocks.cocoa, false));
+            probe("CLOSED_DOOR_DISABLED", () -> door(false, false, false));
+            probe("CLOSED_DOOR_ENABLED", () -> door(false, true, true));
+            probe("OPEN_DOOR_DISABLED", () -> door(true, false, true));
+            probe("CLOSED_GATE_DISABLED", () -> gate(false, false, false));
+            probe("CLOSED_GATE_ENABLED", () -> gate(false, true, true));
+            probe("OPEN_GATE_DISABLED", () -> gate(true, false, true));
+            probe("LADDER_DISABLED", () -> ladder(false));
+            probe("LADDER_ENABLED", () -> ladder(true));
+            probe("LOADED_CHUNK_EDGE", this::loadedEdge);
+            if (failures > 0) {
+                finish(new AssertionError(failures + " independent graph probes failed"));
+            } else {
+                startMovement();
+            }
+        } catch (Throwable failure) {
+            finish(failure);
+        }
+    }
+
+    private void setup() {
+        world = MinecraftServer.getServer()
+            .worldServerForDimension(0);
+        world.getGameRules()
+            .setOrCreateGameRule("doMobSpawning", "false");
+        world.getGameRules()
+            .setOrCreateGameRule("doFireTick", "false");
+        world.getGameRules()
+            .setOrCreateGameRule("doDaylightCycle", "false");
+        world.setWorldTime(1000L);
+        GeneralConfig.maidNonHomeRange = 16;
+        ForgeChunkManager.Ticket ticket = null;
+        int held = 24;
+        // Also cover the legacy native navigator's range+16 cache while recording the failing baseline.
+        for (int cx = -1; cx <= 3; cx++) {
+            for (int cz = -1; cz <= 3; cz++) {
+                if (held == 24) {
+                    ticket = ForgeChunkManager.requestTicket(this, world, ForgeChunkManager.Type.NORMAL);
+                    require(ticket != null, "allocate graph fixture chunk ticket");
+                    tickets.add(ticket);
+                    held = 0;
+                }
+                world.theChunkProviderServer.loadChunk(cx, cz);
+                ForgeChunkManager.forceChunk(ticket, new ChunkCoordIntPair(cx, cz));
+                held++;
+            }
+        }
+    }
+
+    private void probe(String name, Runnable action) {
+        probes++;
+        try {
+            reset();
+            action.run();
+            record(name + " PASS");
+        } catch (Throwable failure) {
+            failures++;
+            failure.printStackTrace();
+            record(name + " FAIL " + failure);
+        }
+    }
+
+    private void reset() {
+        if (maid != null) maid.setDead();
+        // Thick solid sides, floor, and roof forbid jumping or routing around the fixture.
+        fill(X - 3, Y - 3, Z - 5, TARGET_X + 3, Y + 6, Z + 5, Blocks.stone);
+        fill(X, Y, Z, TARGET_X, Y + 1, Z, Blocks.air);
+        maid = createMaid(X, Y, Z);
+    }
+
+    private EntityMaid createMaid(int x, int y, int z) {
+        EntityMaid result = new EntityMaid(world);
+        result.setPosition(x + 0.5D, y, z + 0.5D);
+        result.onGround = true;
+        result.setOpenDoor(false);
+        result.setOpenFenceGate(false);
+        result.setActiveClimbing(false);
+        result.setHomeMode(false);
+        result.setPickupEnabled(false);
+        require(result.setTask(TaskIdle.ID), "select real idle task for food search bounds");
+        result.getEntityAttribute(SharedMonsterAttributes.followRange)
+            .setBaseValue(16.0D);
+        result.getRNG()
+            .setSeed(Long.getLong("tlm.land.path.seed", 0L));
+        require(result.width == 0.6F && result.height == 1.8F, "retain standing collision dimensions");
+        return result;
+    }
+
+    private void hazardCorridor(Block hazard, boolean expected) {
+        world.setBlock(HAZARD_X, Y, Z, hazard, 0, 2);
+        checkRoutes(TARGET_X, Y, Z, expected);
+    }
+
+    private PathEntity safeRoute(Block hazard) {
+        fill(X, Y, Z - 3, TARGET_X, Y + 1, Z + 3, Blocks.air);
+        world.setBlock(HAZARD_X, Y, Z, hazard, 0, 2);
+        PathEntity xyz = checkRoutes(TARGET_X, Y, Z, true);
+        requireSafeNodes(xyz);
+        require(
+            !directShortcut(maid, X + 0.5D, Y + 0.5D, Z + 0.5D, TARGET_X + 0.5D, Y + 0.5D, Z + 0.5D),
+            "native path smoothing rejects the direct line through fire");
+        EntityMaid target = createMaid(TARGET_X, Y, Z);
+        requireSafeNodes(
+            maid.getNavigator()
+                .getPathToEntityLiving(target));
+        // Positive cost affects ordinary path selection, never food BFS reachability.
+        require(
+            new MaidPathFindingBFS(maid).canPathReach(HAZARD_X, Y, Z - 1),
+            "food BFS accepts positive-cost hazard neighbors");
+        return xyz;
+    }
+
+    private void clearShortcut() {
+        // The native smoother checks a two-block-wide lead footprint around its center line.
+        fill(X - 1, Y, Z - 1, TARGET_X + 1, Y + 1, Z + 1, Blocks.air);
+        boolean nativeShortcut = directShortcut(
+            maid,
+            X + 0.5D,
+            Y + 0.5D,
+            Z + 0.5D,
+            TARGET_X + 0.5D,
+            Y + 0.5D,
+            Z + 0.5D);
+        require(nativeShortcut, "native path smoothing accepts a clear flat line");
+    }
+
+    private static boolean directShortcut(EntityMaid candidate, double startX, double startY, double startZ,
+        double endX, double endY, double endZ) {
+        try {
+            Method directPath = null;
+            for (Method method : PathNavigate.class.getDeclaredMethods()) {
+                Class<?>[] parameters = method.getParameterTypes();
+                if (method.getReturnType() == boolean.class && parameters.length == 5
+                    && parameters[0] == Vec3.class
+                    && parameters[1] == Vec3.class
+                    && parameters[2] == int.class
+                    && parameters[3] == int.class
+                    && parameters[4] == int.class) {
+                    directPath = method;
+                    break;
+                }
+            }
+            require(directPath != null, "find the native five-argument direct-path safety method");
+            directPath.setAccessible(true);
+            return (Boolean) directPath.invoke(
+                candidate.getNavigator(),
+                Vec3.createVectorHelper(startX, startY, startZ),
+                Vec3.createVectorHelper(endX, endY, endZ),
+                1,
+                2,
+                1);
+        } catch (ReflectiveOperationException failure) {
+            throw new IllegalStateException("invoke the native direct-path safety check", failure);
+        }
+    }
+
+    private void requireSafeNodes(PathEntity path) {
+        boolean detoured = false;
+        require(path != null, "safe ordinary route exists");
+        StringBuilder nodes = new StringBuilder();
+        for (int i = 0; i < path.getCurrentPathLength(); i++) {
+            PathPoint point = path.getPathPointFromIndex(i);
+            nodes.append(' ')
+                .append(point.xCoord)
+                .append(',')
+                .append(point.yCoord)
+                .append(',')
+                .append(point.zCoord);
+            if (Math.abs(point.zCoord - Z) >= 2) detoured = true;
+        }
+        record("SAFE_PATH" + nodes);
+        for (int i = 0; i < path.getCurrentPathLength(); i++) {
+            PathPoint point = path.getPathPointFromIndex(i);
+            require(
+                !isDangerCell(point.xCoord, point.zCoord),
+                "ordinary route avoids both the hazard and its adjacent danger cells");
+        }
+        require(detoured, "ordinary route takes the available safe detour");
+    }
+
+    private void door(boolean open, boolean enabled, boolean expected) {
+        world.setBlock(HAZARD_X, Y, Z, Blocks.wooden_door, open ? 4 : 0, 2);
+        world.setBlock(HAZARD_X, Y + 1, Z, Blocks.wooden_door, 8, 2);
+        maid.setOpenDoor(enabled);
+        checkRoutes(TARGET_X, Y, Z, expected);
+    }
+
+    private void gate(boolean open, boolean enabled, boolean expected) {
+        world.setBlock(HAZARD_X, Y, Z, Blocks.fence_gate, open ? 4 : 0, 2);
+        maid.setOpenFenceGate(enabled);
+        checkRoutes(TARGET_X, Y, Z, expected);
+    }
+
+    private void ladder(boolean enabled) {
+        fill(X, Y, Z, TARGET_X, Y + 1, Z, Blocks.stone);
+        for (int y = Y; y <= Y + 4; y++) world.setBlock(X, y, Z, Blocks.ladder, 4, 2);
+        maid.setActiveClimbing(enabled);
+        checkRoutes(X, Y + 3, Z, enabled);
+    }
+
+    private PathEntity checkRoutes(int x, int y, int z, boolean expected) {
+        int loadedBefore = world.theChunkProviderServer.getLoadedChunkCount();
+        PathEntity xyz = maid.getNavigator()
+            .getPathToXYZ(x + 0.5D, y, z + 0.5D);
+        EntityMaid target = createMaid(x, y, z);
+        PathEntity entity = maid.getNavigator()
+            .getPathToEntityLiving(target);
+        boolean xyzReached = reached(xyz, x, y, z);
+        boolean entityReached = reached(entity, x, y, z);
+        boolean bfsReached = new MaidPathFindingBFS(maid).canPathReach(x, y, z);
+        int added = world.theChunkProviderServer.getLoadedChunkCount() - loadedBefore;
+        record(
+            "ROUTES target=" + x
+                + ","
+                + y
+                + ","
+                + z
+                + " expected="
+                + expected
+                + " xyz="
+                + xyzReached
+                + " entity="
+                + entityReached
+                + " foodBfs="
+                + bfsReached
+                + " chunksAdded="
+                + added);
+        require(
+            xyzReached == expected && entityReached == expected && bfsReached == expected,
+            "XYZ, entity, and food BFS agree with expected=" + expected);
+        require(added == 0, "ordinary paths and food BFS load no additional chunks");
+        return xyz;
+    }
+
+    private static boolean reached(PathEntity path, int x, int y, int z) {
+        PathPoint end = path == null ? null : path.getFinalPathPoint();
+        return end != null && end.xCoord == x && end.yCoord == y && end.zCoord == z;
+    }
+
+    private void loadedEdge() {
+        int edgeX = 2048;
+        int edgeZ = 2052;
+        int chunkX = edgeX >> 4;
+        int chunkZ = edgeZ >> 4;
+        world.theChunkProviderServer.loadChunk(chunkX, chunkZ);
+        fill(edgeX, Y - 2, edgeZ - 2, edgeX + 8, Y + 3, edgeZ + 2, Blocks.stone);
+        fill(edgeX, Y, edgeZ, edgeX + 6, Y + 1, edgeZ, Blocks.air);
+        world.theChunkProviderServer.unloadChunksIfNotNearSpawn(chunkX - 1, chunkZ);
+        world.theChunkProviderServer.unloadQueuedChunks();
+        require(!world.theChunkProviderServer.chunkExists(chunkX - 1, chunkZ), "western edge chunk starts unloaded");
+        maid.setDead();
+        maid = createMaid(edgeX, Y, edgeZ);
+        maid.setOpenDoor(true);
+        maid.setOpenFenceGate(true);
+        maid.setActiveClimbing(true);
+        checkRoutes(edgeX + 5, Y, edgeZ, true);
+        checkRoutes(edgeX - 2, Y, edgeZ, false);
+        require(
+            !world.theChunkProviderServer.chunkExists(chunkX - 1, chunkZ),
+            "ordinary paths do not load the western chunk");
+    }
+
+    private void startMovement() {
+        reset();
+        PathEntity path = safeRoute(Blocks.fire);
+        for (EntityAITasks.EntityAITaskEntry entry : new ArrayList<EntityAITasks.EntityAITaskEntry>(
+            maid.tasks.taskEntries)) {
+            maid.tasks.removeTask(entry.action);
+        }
+        for (EntityAITasks.EntityAITaskEntry entry : new ArrayList<EntityAITasks.EntityAITaskEntry>(
+            maid.targetTasks.taskEntries)) {
+            maid.targetTasks.removeTask(entry.action);
+        }
+        maid.forceSpawn = true;
+        require(world.spawnEntityInWorld(maid), "spawn the actual land traversal maid");
+        require(
+            maid.getNavigator()
+                .setPath(path, 0.8D),
+            "install production safe detour path");
+        startEntityTick = maid.ticksExisted;
+        startWorldTick = world.getTotalWorldTime();
+        moving = true;
+        record("MOVEMENT_START actualEntity=true nativeNavigation=true hazard=fire");
+    }
+
+    private void checkMovement() {
+        require(
+            maid.isEntityAlive() && maid.getHealth() == maid.getMaxHealth(),
+            "natural traversal remains alive and full health");
+        require(!maid.isBurning(), "natural traversal never catches fire");
+        require(
+            world.getTotalWorldTime() - startWorldTick == movementTicks
+                && maid.ticksExisted - startEntityTick == movementTicks,
+            "movement advances only through real world and entity ticks");
+        int x = MathHelper.floor_double(maid.posX);
+        int z = MathHelper.floor_double(maid.posZ);
+        require(!isDangerCell(x, z), "native shortcut does not cross fire or adjacent danger cells");
+        if (Math.abs(z - Z) >= 2) detourSeen = true;
+        if (movementTicks % 20 == 0 || maid.getNavigator()
+            .noPath()) {
+            record(
+                "MOVEMENT tick=" + movementTicks
+                    + " x="
+                    + maid.posX
+                    + " y="
+                    + maid.boundingBox.minY
+                    + " z="
+                    + maid.posZ
+                    + " noPath="
+                    + maid.getNavigator()
+                        .noPath());
+        }
+        if (maid.getNavigator()
+            .noPath()) {
+            require(
+                maid.getDistanceSq(TARGET_X + 0.5D, Y, Z + 0.5D) < 1.0D,
+                "natural navigation reaches the intended destination");
+            require(maid.onGround && detourSeen, "natural movement completes the safe grounded detour");
+            probes++;
+            record(
+                "WORLD_FIRE_SAFE_MOVEMENT PASS ticks=" + movementTicks
+                    + " health="
+                    + maid.getHealth()
+                    + " burning=false detour=true nativeTicks=true");
+            finish(null);
+            return;
+        }
+        require(movementTicks < 240, "natural safe detour finishes before timeout");
+    }
+
+    private static boolean isDangerCell(int x, int z) {
+        return Math.abs(x - HAZARD_X) <= 1 && Math.abs(z - Z) <= 1;
+    }
+
+    private void fill(int minX, int minY, int minZ, int maxX, int maxY, int maxZ, Block block) {
+        for (int x = minX; x <= maxX; x++) {
+            for (int y = minY; y <= maxY; y++) {
+                for (int z = minZ; z <= maxZ; z++) world.setBlock(x, y, z, block, 0, 2);
+            }
+        }
+    }
+
+    private void record(String value) {
+        observations.add(value);
+        System.out.println("MAID_LAND_PATH " + value);
+    }
+
+    private void finish(Throwable failure) {
+        done = true;
+        if (failure != null) {
+            failure.printStackTrace();
+            record("FAIL " + failure);
+        }
+        try {
+            if (maid != null) maid.setDead();
+            for (ForgeChunkManager.Ticket ticket : tickets) ForgeChunkManager.releaseTicket(ticket);
+            record("SUMMARY probes=" + probes + " graphFailures=" + failures + " actualWorld=true");
+            Files.write(Paths.get("observations.txt"), observations, StandardCharsets.UTF_8);
+            Files.write(Paths.get("result.txt"), (failure == null ? "PASS" : "FAIL").getBytes(StandardCharsets.UTF_8));
+        } catch (Throwable cleanupFailure) {
+            cleanupFailure.printStackTrace();
+        } finally {
+            MinecraftServer.getServer()
+                .initiateShutdown();
+        }
+    }
+
+    private static void require(boolean value, String message) {
+        if (!value) throw new AssertionError(message);
+    }
+}

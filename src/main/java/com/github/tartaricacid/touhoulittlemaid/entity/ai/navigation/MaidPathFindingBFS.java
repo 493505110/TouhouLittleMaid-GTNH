@@ -5,24 +5,21 @@ import java.util.HashSet;
 import java.util.Queue;
 import java.util.Set;
 
-import net.minecraft.pathfinding.PathFinder;
 import net.minecraft.pathfinding.PathPoint;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
-import com.github.tartaricacid.touhoulittlemaid.mixin.PathFinderAccessor;
 
 // MIT. PORT: upstream entity/passive/MaidPathFindingBFS — share the active node graph across candidates.
-// The legacy runtime has no NodeEvaluator; land delegates to PathFinder and swimming reuses its swept evaluator.
+// Land and swimming each reuse the same node evaluator as ordinary navigation.
 public final class MaidPathFindingBFS {
 
     private static final int VERTICAL_SEARCH_RANGE = 7;
 
     private final EntityMaid maid;
     private final World world;
-    private final PathFinder evaluator;
-    private final MaidPathFinder specialEvaluator;
+    private final MaidLandNodeEvaluator evaluator;
     private final MaidSwimPathFinder swimEvaluator;
     private final PathPoint size;
     private final PathPoint center;
@@ -59,16 +56,7 @@ public final class MaidPathFindingBFS {
             .searchRadius(maid);
         this.rangeSquared = range * (double) range;
         this.restrictNodes = maid.hasHome() && maid.isWithinHomeDistanceCurrentPosition();
-        this.evaluator = this.swimEvaluator == null
-            ? new PathFinder(
-                this.world,
-                true,
-                maid.isOpenDoor(),
-                maid.getNavigator()
-                    .getAvoidsWater(),
-                false)
-            : null;
-        this.specialEvaluator = this.swimEvaluator == null ? new MaidPathFinder(maid, start, range) : null;
+        this.evaluator = this.swimEvaluator == null ? new MaidLandNodeEvaluator(maid) : null;
         // Upstream marks the evaluator's starting cell before applying bounds to newly discovered neighbors.
         this.visited.add(start);
         this.pending.add(new ArrivalStep(start, swimStart));
@@ -110,31 +98,7 @@ public final class MaidPathFindingBFS {
             }
             return;
         }
-        if (!hasLoadedEvaluationColumn(from.xCoord, from.yCoord, from.zCoord)) {
-            return;
-        }
-        // Keep the native findPathOptions order and step-up gate, but check each column independently.
-        // An unloaded western neighbor must not erase a reachable route towards the loaded east.
-        int stepHeight = this.evaluator
-            .getVerticalOffset(this.maid, from.xCoord, from.yCoord + 1, from.zCoord, this.size) == 1 ? 1 : 0;
-        offerLandNeighbor(from.xCoord, from.yCoord, from.zCoord + 1, stepHeight);
-        offerLandNeighbor(from.xCoord - 1, from.yCoord, from.zCoord, stepHeight);
-        offerLandNeighbor(from.xCoord + 1, from.yCoord, from.zCoord, stepHeight);
-        offerLandNeighbor(from.xCoord, from.yCoord, from.zCoord - 1, stepHeight);
-        if (this.maid.isOpenDoor() || this.maid.isOpenFenceGate() || this.maid.isActiveClimbing()) {
-            for (MaidPathFinder.Step step : this.specialEvaluator.getNeighbors(from)) {
-                offer(step.point());
-            }
-        }
-    }
-
-    private void offerLandNeighbor(int x, int y, int z, int step) {
-        if (!hasLoadedEvaluationColumn(x, y, z)) {
-            return;
-        }
-        PathPoint neighbor = ((PathFinderAccessor) this.evaluator)
-            .touhou_little_maid$getSafePoint(this.maid, x, y, z, this.size, step);
-        if (neighbor != null) {
+        for (PathPoint neighbor : this.evaluator.neighbors(from)) {
             offer(neighbor);
         }
     }
@@ -163,11 +127,4 @@ public final class MaidPathFindingBFS {
     }
 
     private record ArrivalStep(PathPoint point, MaidSwimPathFinder.Node swimNode) {}
-
-    private boolean hasLoadedEvaluationColumn(int x, int y, int z) {
-        // Native getSafePoint reads only this footprint, including step-up headroom and safe-fall cells.
-        int lowestY = Math.max(0, y - this.maid.getMaxSafePointTries() - 1);
-        int highestY = Math.min(this.world.getActualHeight() - 1, y + this.size.yCoord);
-        return this.world.checkChunksExist(x, lowestY, z, x + this.size.xCoord - 1, highestY, z + this.size.zCoord - 1);
-    }
 }
