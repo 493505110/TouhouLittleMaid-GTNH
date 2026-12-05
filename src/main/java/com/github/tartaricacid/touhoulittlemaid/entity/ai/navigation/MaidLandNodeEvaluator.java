@@ -117,7 +117,7 @@ final class MaidLandNodeEvaluator {
             if (cannotStepPast(x, y + step - 1, z)) {
                 break;
             }
-            PathPoint raised = accessor.touhou_little_maid$getSafePoint(this.maid, x, y, z, this.size, step);
+            PathPoint raised = accessor.touhou_little_maid$getSafePoint(this.maid, x, y + step, z, this.size, 0);
             if (raised != null && raised.yCoord > y && isAccepted(from, raised) && stepClearance(from, raised)) {
                 return raised;
             }
@@ -201,6 +201,10 @@ final class MaidLandNodeEvaluator {
 
     private double floorLevel(PathPoint point) {
         return this.floorLevels.computeIfAbsent(point, cell -> {
+            if (this.terrain.typeAt(cell.xCoord, cell.yCoord, cell.zCoord) == MaidPathTerrain.Terrain.WATER) {
+                // MaidPathNavigation enables floating; modern WalkNodeEvaluator puts water feet at mid-block.
+                return cell.yCoord + 0.5D;
+            }
             int floorY = cell.yCoord - 1;
             if (!this.world.blockExists(cell.xCoord, floorY, cell.zCoord)) {
                 return Double.NaN;

@@ -7272,3 +7272,21 @@ SHA-256：`3CD09E59F9C8A9A65F69D70AE62731CEB5BFAF91744965FE14A2B5DCC4468D2E`；
 
 此片仍使用 1.7.10 的安全点和下落候选生成，不能视为现代 evaluator 的完整移植；余项记录在
 `PORTING_TODO.md`。
+
+## 292. P3：浮水陆地节点的地板高度
+
+2026-12-05。陆地导航对应上游 `MaidPathNavigation#setCanFloat(true)`，水节点地板高度按现代 evaluator
+规则设为节点 `y + 0.5`。为使抬升候选能接受水节点，阶高搜索从每个逐层抬升的节点坐标调用 1.7.10
+安全点生成，再通过共享成本与地板高度规则筛选。
+
+真实 Forge 服务端在此前 25 项基础上新增浮水高度场景：同层浅水邻居可达；以石块作水下支撑、但水面高出
+干燥起点 1.5 格的候选因超过 `max(1.125, stepHeight)` 被拒。共 26 项探针全部通过；真实女仆自然 tick
+绕火 57 tick 抵达，生命值 20、未着火，图查询没有额外加载区块。日志与世界位于
+`_work/maid-land-path-smoke/seed-0-1796465070799/`，结果为 `PASS`，
+`SUMMARY probes=26 graphFailures=0 actualWorld=true`。
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-land-path-smoke.gradle -PmaidLandPathSmokeNativeJdk=true spotlessApply build runServer --offline --no-problems-report
+```
+
+该规则补齐了浮水节点地板高度，但节点类型分类、`findAcceptedNode` 递归和完整碰撞扫掠仍有差异。

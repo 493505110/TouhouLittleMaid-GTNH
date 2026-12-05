@@ -88,6 +88,7 @@ public final class MaidLandPathSmoke {
             probe("FLAT_REACHABLE", () -> checkRoutes(TARGET_X, Y, Z, true));
             probe("OPEN_DIAGONAL", this::openDiagonal);
             probe("FLOOR_RISE_LIMIT", this::floorRiseLimit);
+            probe("WATER_FLOAT_FLOOR", this::waterFloatFloor);
             probe("MULTI_LEVEL_STEP", this::multiLevelStep);
             probe("ONE_SIDE_BLOCKED", this::oneSideBlocked);
             probe("CORNER_CUT_BLOCKED", this::blockedCorner);
@@ -246,6 +247,20 @@ public final class MaidLandPathSmoke {
         require(
             !MaidLandNodeEvaluatorProbe.hasNeighbor(maid, from, oneBlockUp),
             "a two-block actual floor rise is rejected even when the target cell is clear");
+    }
+
+    private void waterFloatFloor() {
+        fill(X, Y, Z, X + 1, Y + 3, Z, Blocks.air);
+        PathPoint from = new PathPoint(X, Y, Z);
+        world.setBlock(X + 1, Y, Z, Blocks.water, 0, 2);
+        require(
+            MaidLandNodeEvaluatorProbe.hasNeighbor(maid, from, new PathPoint(X + 1, Y, Z)),
+            "floating land navigation accepts same-level shallow water");
+        world.setBlock(X + 1, Y, Z, Blocks.stone, 0, 2);
+        world.setBlock(X + 1, Y + 1, Z, Blocks.water, 0, 2);
+        require(
+            !MaidLandNodeEvaluatorProbe.hasNeighbor(maid, from, new PathPoint(X + 1, Y + 1, Z)),
+            "water surface height counts toward the modern floor-rise limit");
     }
 
     private void multiLevelStep() {
