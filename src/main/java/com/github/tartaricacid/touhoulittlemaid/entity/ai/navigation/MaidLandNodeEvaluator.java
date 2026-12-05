@@ -61,17 +61,35 @@ final class MaidLandNodeEvaluator {
 
     PathPoint start() {
         PathPoint current = new PathPoint(
-            MathHelper.floor_double(this.maid.boundingBox.minX),
-            MathHelper.floor_double(this.maid.boundingBox.minY + 0.5D),
-            MathHelper.floor_double(this.maid.boundingBox.minZ));
-        if (this.maid.onGround || this.maid.isInWater()) {
-            return current;
-        }
-        PathPoint airborne = new PathPoint(
             MathHelper.floor_double(this.maid.posX),
-            current.yCoord,
+            MathHelper.floor_double(this.maid.posY + 0.5D),
             MathHelper.floor_double(this.maid.posZ));
-        return findAirborneStart(airborne);
+        if (this.maid.onGround || this.maid.isInWater()) {
+            return validStartOrCorner(current);
+        }
+        return validStartOrCorner(findAirborneStart(current));
+    }
+
+    private PathPoint validStartOrCorner(PathPoint center) {
+        if (isValidStart(center)) {
+            return center;
+        }
+        int minX = MathHelper.floor_double(this.maid.boundingBox.minX);
+        int maxX = MathHelper.floor_double(this.maid.boundingBox.maxX);
+        int minZ = MathHelper.floor_double(this.maid.boundingBox.minZ);
+        int maxZ = MathHelper.floor_double(this.maid.boundingBox.maxZ);
+        PathPoint[] corners = { new PathPoint(minX, center.yCoord, minZ), new PathPoint(minX, center.yCoord, maxZ),
+            new PathPoint(maxX, center.yCoord, minZ), new PathPoint(maxX, center.yCoord, maxZ) };
+        for (PathPoint corner : corners) {
+            if (isValidStart(corner)) {
+                return corner;
+            }
+        }
+        return center;
+    }
+
+    private boolean isValidStart(PathPoint point) {
+        return hasLoadedEvaluationColumn(point.xCoord, point.yCoord, point.zCoord) && cost(point) >= 0;
     }
 
     private PathPoint findAirborneStart(PathPoint current) {

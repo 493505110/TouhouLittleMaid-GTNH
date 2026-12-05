@@ -7316,9 +7316,11 @@ SHA-256：`3CD09E59F9C8A9A65F69D70AE62731CEB5BFAF91744965FE14A2B5DCC4468D2E`；
 
 真实 Forge 服务端新增空中起点回归：女仆在平地上方两格、`onGround=false` 时，A* 首节点和探针均落到地面
 节点，邻接地面目标可达；同样的起点放到已加载区块边缘时仍能到达区块内目标，且未加载西侧区块保持卸载。
+随后覆盖中心坐标边界及无效中心回退：贴近方块西北边缘时起点使用实体中心方块；中心格放置仙人掌后，起点按
+上游顺序回退到首个有效包围盒角点，A* 与食物 BFS 仍共享该起点。
 
 ```powershell
 .\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-land-path-smoke.gradle -PmaidLandPathSmokeNativeJdk=true spotlessApply build runServer --offline --no-problems-report
 ```
 
-现代起点在着地分支使用中心方块坐标，并会在中心节点无效时按包围盒角点寻找备用点；这两项尚未移植。
+起点的竖向扫描和角点判断使用 1.7.10 方块通行与地形成本 API；其它类型和碰撞采样差异仍见 `PORTING_TODO.md`。

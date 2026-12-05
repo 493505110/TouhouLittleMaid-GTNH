@@ -90,6 +90,8 @@ public final class MaidLandPathSmoke {
             probe("FLOOR_RISE_LIMIT", this::floorRiseLimit);
             probe("WATER_FLOAT_FLOOR", this::waterFloatFloor);
             probe("AIRBORNE_START", this::airborneStart);
+            probe("START_CENTER_CELL", this::startCenterCell);
+            probe("START_CORNER_FALLBACK", this::startCornerFallback);
             probe("MULTI_LEVEL_STEP", this::multiLevelStep);
             probe("STEP_RECURSION_TYPE", this::stepRecursionType);
             probe("ONE_SIDE_BLOCKED", this::oneSideBlocked);
@@ -278,6 +280,34 @@ public final class MaidLandPathSmoke {
         require(
             first.xCoord == start.xCoord && first.yCoord == start.yCoord && first.zCoord == start.zCoord,
             "land A* begins at the evaluator's grounded airborne start");
+    }
+
+    private void startCenterCell() {
+        maid.setPosition(X + 0.1D, Y, Z + 0.1D);
+        maid.onGround = true;
+        PathPoint start = MaidLandNodeEvaluatorProbe.start(maid);
+        require(
+            start.xCoord == X && start.yCoord == Y && start.zCoord == Z,
+            "grounded start uses the maid center block instead of the bounding-box minimum");
+        PathEntity path = checkRoutes(X + 1, Y, Z, true);
+        PathPoint first = path.getPathPointFromIndex(0);
+        require(first.xCoord == X && first.yCoord == Y && first.zCoord == Z, "A* preserves the centered start cell");
+    }
+
+    private void startCornerFallback() {
+        fill(X - 1, Y, Z - 1, X + 2, Y + 1, Z + 2, Blocks.air);
+        world.setBlock(X, Y, Z, Blocks.cactus, 0, 2);
+        maid.setPosition(X + 0.1D, Y, Z + 0.1D);
+        maid.onGround = true;
+        PathPoint start = MaidLandNodeEvaluatorProbe.start(maid);
+        require(
+            start.xCoord == X - 1 && start.yCoord == Y && start.zCoord == Z - 1,
+            "invalid center start falls back to the first valid bounding-box corner");
+        PathEntity path = checkRoutes(X + 2, Y, Z, true);
+        PathPoint first = path.getPathPointFromIndex(0);
+        require(
+            first.xCoord == start.xCoord && first.yCoord == start.yCoord && first.zCoord == start.zCoord,
+            "A* uses the same valid corner start as the evaluator");
     }
 
     private void multiLevelStep() {
