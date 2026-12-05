@@ -21,7 +21,7 @@ public final class MaidPathFindingBFS {
 
     private final EntityMaid maid;
     private final World world;
-    private final PathFinderAccessor evaluator;
+    private final PathFinder evaluator;
     private final MaidPathFinder specialEvaluator;
     private final MaidSwimPathFinder swimEvaluator;
     private final PathPoint size;
@@ -60,7 +60,7 @@ public final class MaidPathFindingBFS {
         this.rangeSquared = range * (double) range;
         this.restrictNodes = maid.hasHome() && maid.isWithinHomeDistanceCurrentPosition();
         this.evaluator = this.swimEvaluator == null
-            ? (PathFinderAccessor) new PathFinder(
+            ? new PathFinder(
                 this.world,
                 true,
                 maid.isOpenDoor(),
@@ -110,20 +110,32 @@ public final class MaidPathFindingBFS {
             }
             return;
         }
-        if (!hasLoadedEvaluationArea(from)) {
+        if (!hasLoadedEvaluationColumn(from.xCoord, from.yCoord, from.zCoord)) {
             return;
         }
-        // Native findPathOptions normally clips around a target in 3D. Only the outer upstream cylinder clips here.
-        int count = this.evaluator
-            .touhou_little_maid$findPathOptions(this.maid, from, this.size, this.center, Float.MAX_VALUE);
-        PathPoint[] neighbors = this.evaluator.touhou_little_maid$getPathOptions();
-        for (int index = 0; index < count; index++) {
-            offer(neighbors[index]);
-        }
+        // Keep the native findPathOptions order and step-up gate, but check each column independently.
+        // An unloaded western neighbor must not erase a reachable route towards the loaded east.
+        int stepHeight = this.evaluator
+            .getVerticalOffset(this.maid, from.xCoord, from.yCoord + 1, from.zCoord, this.size) == 1 ? 1 : 0;
+        offerLandNeighbor(from.xCoord, from.yCoord, from.zCoord + 1, stepHeight);
+        offerLandNeighbor(from.xCoord - 1, from.yCoord, from.zCoord, stepHeight);
+        offerLandNeighbor(from.xCoord + 1, from.yCoord, from.zCoord, stepHeight);
+        offerLandNeighbor(from.xCoord, from.yCoord, from.zCoord - 1, stepHeight);
         if (this.maid.isOpenDoor() || this.maid.isOpenFenceGate() || this.maid.isActiveClimbing()) {
             for (MaidPathFinder.Step step : this.specialEvaluator.getNeighbors(from)) {
                 offer(step.point());
             }
+        }
+    }
+
+    private void offerLandNeighbor(int x, int y, int z, int step) {
+        if (!hasLoadedEvaluationColumn(x, y, z)) {
+            return;
+        }
+        PathPoint neighbor = ((PathFinderAccessor) this.evaluator)
+            .touhou_little_maid$getSafePoint(this.maid, x, y, z, this.size, step);
+        if (neighbor != null) {
+            offer(neighbor);
         }
     }
 
@@ -152,17 +164,10 @@ public final class MaidPathFindingBFS {
 
     private record ArrivalStep(PathPoint point, MaidSwimPathFinder.Node swimNode) {}
 
-    private boolean hasLoadedEvaluationArea(PathPoint point) {
-        // findPathOptions reads all four horizontal neighbors, their headroom, and safe-fall columns.
-        // Checking the full envelope before invoking it also protects special door/gate/ladder steps.
-        int lowestY = Math.max(0, point.yCoord - this.maid.getMaxSafePointTries() - 1);
-        int highestY = Math.min(this.world.getActualHeight() - 1, point.yCoord + this.size.yCoord + 1);
-        return this.world.checkChunksExist(
-            point.xCoord - 1,
-            lowestY,
-            point.zCoord - 1,
-            point.xCoord + this.size.xCoord,
-            highestY,
-            point.zCoord + this.size.zCoord);
+    private boolean hasLoadedEvaluationColumn(int x, int y, int z) {
+        // Native getSafePoint reads only this footprint, including step-up headroom and safe-fall cells.
+        int lowestY = Math.max(0, y - this.maid.getMaxSafePointTries() - 1);
+        int highestY = Math.min(this.world.getActualHeight() - 1, y + this.size.yCoord);
+        return this.world.checkChunksExist(x, lowestY, z, x + this.size.xCoord - 1, highestY, z + this.size.zCoord - 1);
     }
 }

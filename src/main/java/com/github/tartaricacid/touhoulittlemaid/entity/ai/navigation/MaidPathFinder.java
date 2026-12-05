@@ -129,6 +129,9 @@ final class MaidPathFinder {
     }
 
     private boolean isClear(int x, int y, int z) {
+        if (!this.world.blockExists(x, y, z)) {
+            return false;
+        }
         Block block = this.world.getBlock(x, y, z);
         Material material = block.getMaterial();
         if (material.isLiquid() || material == Material.fire || material == Material.cactus) {
@@ -141,8 +144,9 @@ final class MaidPathFinder {
     }
 
     private boolean ladderAt(int x, int y, int z) {
-        return this.maid.isActiveClimbing() && this.world.getBlock(x, y, z)
-            .isLadder(this.world, x, y, z, this.maid);
+        return this.maid.isActiveClimbing() && this.world.blockExists(x, y, z)
+            && this.world.getBlock(x, y, z)
+                .isLadder(this.world, x, y, z, this.maid);
     }
 
     private static PathEntity toPath(Node last) {

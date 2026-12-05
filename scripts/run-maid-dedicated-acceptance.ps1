@@ -40,7 +40,17 @@ try {
     foreach ($required in @('java9args.txt','lwjgl3ify-forgePatches.jar','minecraft_server.1.7.10.jar','mods','libraries')) {
         if (!(Test-Path -LiteralPath (Join-Path $source $required))) { throw "Official cached server input missing: $required" }
     }
-    $javaVersion = (& $java -version 2>&1 | Out-String).Trim()
+    # File redirection avoids the LOCAL named output pipes denied by some Windows sandboxes.
+    $probeRoot = Join-Path $repo '_work/maid-dedicated-acceptance'
+    New-Item -ItemType Directory -Path $probeRoot -Force | Out-Null
+    $probeName = 'java-version-' + [Guid]::NewGuid().ToString('N')
+    $versionStdout = Join-Path $probeRoot ($probeName + '.stdout.log')
+    $versionStderr = Join-Path $probeRoot ($probeName + '.stderr.log')
+    $versionProcess = Start-Process -FilePath $java -ArgumentList '-version' -WindowStyle Hidden -PassThru -Wait -RedirectStandardOutput $versionStdout -RedirectStandardError $versionStderr
+    try {
+        if ($versionProcess.ExitCode -ne 0) { throw "Java version query failed: $java" }
+        $javaVersion = (@(Get-Content -LiteralPath $versionStdout; Get-Content -LiteralPath $versionStderr) -join "`n").Trim()
+    } finally { $versionProcess.Dispose() }
     if ($javaVersion -notmatch 'version "(\d+)\.') { throw 'Cannot parse selected actual JVM' }
     if ([int]$Matches[1] -ne $JavaMajor) { throw "Selected Java differs from $JavaMajor" }
     $release = (Resolve-Path -LiteralPath $ReleaseJar).Path
@@ -116,30 +126,20 @@ pause-when-empty-seconds=0
         topLevelModJars=(Get-ChildItem -LiteralPath (Join-Path $run 'mods') -Filter '*.jar' -File).Count;
         allModDirectoryJars=(Get-ChildItem -LiteralPath (Join-Path $run 'mods') -Recurse -Filter '*.jar' -File).Count} | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $run 'runtime.json')
     foreach ($phase in @('write','read')) {
-        $info = [Diagnostics.ProcessStartInfo]::new()
-        $info.FileName = $java
-        $info.WorkingDirectory = $run
-        $info.UseShellExecute = $false
-        $info.CreateNoWindow = $true
-        $info.RedirectStandardInput = $true
-        $info.RedirectStandardOutput = $true
-        $info.RedirectStandardError = $true
-        foreach ($argument in @('-Xms1G','-Xmx6G','-Djava.awt.headless=true','-Dfml.readTimeout=180','-Duser.language=en',
-            "-Dtlm.dedicated.expectedJava=$JavaMajor","-Dtlm.backup.phase=$phase",'@java9args.txt','-jar','lwjgl3ify-forgePatches.jar','nogui')) { $info.ArgumentList.Add($argument) }
+        # These arguments are generated constants or validated integer/enum values, with no
+        # whitespace or user-provided paths. Start-Process therefore preserves them when
+        # joining its ArgumentList; the executable and working directory use separate APIs.
+        $launchArguments = @('-Xms1G','-Xmx6G','-Djava.awt.headless=true','-Dfml.readTimeout=180','-Duser.language=en',
+            "-Dtlm.dedicated.expectedJava=$JavaMajor","-Dtlm.backup.phase=$phase",'@java9args.txt','-jar','lwjgl3ify-forgePatches.jar','nogui')
         $outPath = Join-Path $run "$phase.stdout.log"
         $errPath = Join-Path $run "$phase.stderr.log"
-        $stdout = [IO.FileStream]::new($outPath,[IO.FileMode]::Create,[IO.FileAccess]::Write,[IO.FileShare]::ReadWrite)
-        $stderr = [IO.FileStream]::new($errPath,[IO.FileMode]::Create,[IO.FileAccess]::Write,[IO.FileShare]::ReadWrite)
-        $process = [Diagnostics.Process]::Start($info)
-        $outTask = $process.StandardOutput.BaseStream.CopyToAsync($stdout)
-        $errTask = $process.StandardError.BaseStream.CopyToAsync($stderr)
+        $process = Start-Process -FilePath $java -ArgumentList $launchArguments -WorkingDirectory $run -WindowStyle Hidden -PassThru -RedirectStandardOutput $outPath -RedirectStandardError $errPath
         try {
             Write-Output "DEDICATED_ACCEPTANCE_RUNNING java=$JavaMajor phase=$phase directory=$run"
             $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
             while (!$process.HasExited -and [DateTime]::UtcNow -lt $deadline) { Start-Sleep -Milliseconds 500 }
             if (!$process.HasExited) { throw "Dedicated $phase timeout: $run" }
-            [void]$outTask.GetAwaiter().GetResult()
-            [void]$errTask.GetAwaiter().GetResult()
+            $process.WaitForExit()
             if ($process.ExitCode -ne 0) { throw "Dedicated $phase exited $($process.ExitCode): $run" }
             $result = Join-Path $run "dedicated-result-$phase.txt"
             if (!(Test-Path -LiteralPath $result) -or (Get-Content -LiteralPath $result -Raw).Trim() -ne 'PASS') { throw "Dedicated $phase lacks PASS: $run" }
@@ -147,12 +147,15 @@ pause-when-empty-seconds=0
             foreach ($marker in @('DEDICATED_ACCEPTANCE_RUNTIME_PASS','DEDICATED_INDEPENDENT_ADDON_JAR_PASS',"MAID_BACKUP_COMPLETE_PASS phase=$phase", "DEDICATED_ACCEPTANCE_COMPLETE_PASS phase=$phase")) {
                 if (!$log.Contains($marker)) { throw "Dedicated $phase lacks marker: $marker" }
             }
-            $extra = if ($phase -eq 'write') { @('REAL_COMPAT_INDEPENDENT_ADDON_DISCOVERED','DEDICATED_INDEPENDENT_BACKPACK_COMPLETE_PASS','DEDICATED_REAL_ENTITY_ALTAR_WRITE_PASS') }
-                else { @('MAID_BACKUP_RESTART_PHOTO_COMMAND_PLACE_PASS','MAID_BACKUP_UNLOADED_DUPLICATE_STALE_INDEX_PASS','DEDICATED_REAL_ENTITY_ANVIL_RELOAD_PASS') }
+            $extra = if ($phase -eq 'write') { @('REAL_COMPAT_INDEPENDENT_ADDON_DISCOVERED','DEDICATED_INDEPENDENT_BACKPACK_COMPLETE_PASS','DEDICATED_REAL_ENTITY_ALTAR_WRITE_PASS',
+                'DEDICATED_PICNIC_NATIVE_PASS','DEDICATED_BED_DYE_NATIVE_PASS','DEDICATED_NO_AI_COMMAND_PASS','DEDICATED_NON_HOME_RANGE_PASS',
+                'DEDICATED_NAVIGATION_FOOD_PASS','DEDICATED_CURRENT_BEHAVIORS_WRITE_PASS') }
+                else { @('MAID_BACKUP_RESTART_PHOTO_COMMAND_PLACE_PASS','MAID_BACKUP_UNLOADED_DUPLICATE_STALE_INDEX_PASS','DEDICATED_REAL_ENTITY_ANVIL_RELOAD_PASS',
+                    'DEDICATED_NO_AI_CROSS_JVM_NBT_PASS') }
             foreach ($marker in $extra) { if (!$log.Contains($marker)) { throw "Dedicated $phase lacks marker: $marker" } }
         } finally {
             if (!$process.HasExited) { $process.Kill($true); $process.WaitForExit() }
-            $stdout.Dispose(); $stderr.Dispose(); $process.Dispose()
+            $process.Dispose()
         }
         if (Test-Path -LiteralPath (Join-Path $run 'logs/fml-server-latest.log')) { Copy-Item -LiteralPath (Join-Path $run 'logs/fml-server-latest.log') -Destination (Join-Path $run "$phase.fml.log") }
     }

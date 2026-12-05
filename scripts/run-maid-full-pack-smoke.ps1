@@ -11,6 +11,7 @@ param(
     [string[]]$JvmArgument = @(),
     [string[]]$NativeLibraryDirectory = @(),
     [string]$SmokeJar,
+    [string]$ProductionJar,
     [string[]]$AddonJar = @(),
     [int]$TimeoutSeconds = 1200,
     [string]$ReuseDirectory,
@@ -227,17 +228,25 @@ try {
             }
         }
     }
-    # Only copied project/test JARs are replaced. The source game and saves remain untouched.
+    $releaseJar = if ($ProductionJar) { Get-Item -LiteralPath (Resolve-Path -LiteralPath $ProductionJar).Path } else {
+        Get-ChildItem -LiteralPath (Join-Path $repo 'build/libs') -Filter '*.jar' | Where-Object {
+            $_.Name -notmatch '-(dev|sources|api|preshadow|predowngrade)\.jar$'
+        } | Sort-Object LastWriteTime | Select-Object -Last 1
+    }
+    if (!$releaseJar) { throw 'Build a release JAR first' }
+    if (!$releaseJar.Name.StartsWith('touhou_little_maid-') -or !$releaseJar.Name.EndsWith('.jar') -or
+        $releaseJar.Name -match '-(dev|sources|api|preshadow|predowngrade)\.jar$') { throw 'ProductionJar must be a release touhou_little_maid JAR' }
+    if (!(Test-Path -LiteralPath $testJar -PathType Leaf)) { throw 'Package the client smoke JAR first' }
+    # Validate selected input before replacing copied JARs in a reused run.
     $modsDirectory = Join-Path $runDirectory 'mods'
+    if ($releaseJar.DirectoryName -eq $modsDirectory) {
+        throw 'ProductionJar must be outside the run mods directory so the selected input is preserved'
+    }
+    # Only copied project/test JARs are replaced. The source game and saves remain untouched.
     Get-ChildItem -LiteralPath $modsDirectory -Filter '*.jar' | Where-Object {
         $_.Name -like 'touhou_little_maid-*.jar' -or $_.Name -like 'tlm-client-smoke*.jar' -or
             $_.Name -like 'tlm-real-compat-smoke*.jar' -or $_.Name -like 'tlm-independent-backpack-addon*.jar'
     } | ForEach-Object { Remove-Item -LiteralPath $_.FullName }
-    $releaseJar = Get-ChildItem -LiteralPath (Join-Path $repo 'build/libs') -Filter '*.jar' | Where-Object {
-        $_.Name -notmatch '-(dev|sources|api|preshadow|predowngrade)\.jar$'
-    } | Sort-Object LastWriteTime | Select-Object -Last 1
-    if (!$releaseJar) { throw 'Build a release JAR first' }
-    if (!(Test-Path -LiteralPath $testJar -PathType Leaf)) { throw 'Package the client smoke JAR first' }
     Copy-Item -LiteralPath $releaseJar.FullName -Destination $modsDirectory
     Copy-Item -LiteralPath $testJar -Destination (Join-Path $modsDirectory 'tlm-client-smoke.jar')
     foreach ($addon in $addonFiles) {
@@ -276,8 +285,14 @@ try {
     if (!$angelica.ContainsKey('advanced')) { $angelica.advanced = @{} }
     $angelica.advanced.multi_draw_mode = 'DIRECT'
     $angelica | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath $angelicaFile
-    $javaVersion = @(& $java -version 2>&1 | ForEach-Object { $_.ToString() })
-    if ($LASTEXITCODE -ne 0) { throw "Java version query failed: $java" }
+    # Use file redirection consistently with the actual client launch. Restricted Windows
+    # sessions can deny the transient .NET named pipe used by native PowerShell pipelines.
+    $versionStdout = Join-Path $runDirectory 'java-version.stdout.log'
+    $versionStderr = Join-Path $runDirectory 'java-version.stderr.log'
+    $versionProcess = Start-Process -FilePath $java -ArgumentList '-version' -WindowStyle Hidden `
+        -PassThru -Wait -RedirectStandardOutput $versionStdout -RedirectStandardError $versionStderr
+    if ($versionProcess.ExitCode -ne 0) { throw "Java version query failed: $java" }
+    $javaVersion = @(Get-Content -LiteralPath $versionStdout; Get-Content -LiteralPath $versionStderr)
     $versionHeader = $javaVersion | Where-Object { $_ -match 'version "([0-9]+)' } | Select-Object -First 1
     if (!$versionHeader -or $versionHeader -notmatch 'version "([0-9]+)') { throw "Cannot determine Java version: $($javaVersion -join ' ')" }
     $javaMajor = [int]$Matches[1]

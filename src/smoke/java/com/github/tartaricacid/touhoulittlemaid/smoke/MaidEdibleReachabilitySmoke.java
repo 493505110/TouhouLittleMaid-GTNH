@@ -27,6 +27,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidBrain;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.edible.MaidEdibleBlockAction;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.edible.MaidEdibleBlockManager;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.navigation.MaidNavigate;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.navigation.MaidPathFindingBFS;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidSchedule;
 import com.github.tartaricacid.touhoulittlemaid.task.TaskIdle;
@@ -279,8 +280,43 @@ public final class MaidEdibleReachabilitySmoke {
 
         exerciseRandomPathFallback();
         exerciseWaterReachability();
-        record("WORLD_PASS nativeWorld=true productionGoal=true reachabilityCases=9 landCases=5 waterCases=3");
+        exerciseLoadedChunkEdge();
+        record("WORLD_PASS nativeWorld=true productionGoal=true reachabilityCases=9 landCases=6 waterCases=3");
         finish(null);
+    }
+
+    private void exerciseLoadedChunkEdge() {
+        // Keep the entire route in one far chunk and unload its western neighbor through the real provider.
+        // A missing unrelated direction must not discard the native eastward neighbors.
+        final int edgeX = 2048;
+        final int edgeZ = 2052;
+        final int chunkX = edgeX >> 4;
+        final int chunkZ = edgeZ >> 4;
+        world.theChunkProviderServer.loadChunk(chunkX, chunkZ);
+        for (int x = edgeX; x <= edgeX + 6; x++) {
+            for (int z = edgeZ - 2; z <= edgeZ + 2; z++) {
+                world.setBlock(x, Y - 1, z, Blocks.stone, 0, 2);
+                for (int y = Y; y <= Y + 3; y++) world.setBlock(x, y, z, Blocks.air, 0, 2);
+            }
+        }
+        world.theChunkProviderServer.unloadChunksIfNotNearSpawn(chunkX - 1, chunkZ);
+        world.theChunkProviderServer.unloadQueuedChunks();
+        require(!world.theChunkProviderServer.chunkExists(chunkX - 1, chunkZ), "western edge neighbor is unloaded");
+        require(world.blockExists(edgeX, Y, edgeZ), "route chunk remains loaded");
+        EntityMaid edgeMaid = new EntityMaid(world);
+        edgeMaid.setPosition(edgeX + 0.65D, Y, edgeZ + 0.5D);
+        edgeMaid.setOpenDoor(true);
+        edgeMaid.setOpenFenceGate(true);
+        edgeMaid.setActiveClimbing(true);
+        int loadedBefore = world.theChunkProviderServer.getLoadedChunkCount();
+        MaidPathFindingBFS map = new MaidPathFindingBFS(edgeMaid);
+        require(map.canPathReach(edgeX + 4, Y, edgeZ), "loaded inward route remains reachable at an unloaded edge");
+        require(!map.canPathReach(edgeX - 2, Y, edgeZ), "unloaded outside destination remains unreachable");
+        require(map.canPathReach(edgeX + 4, Y, edgeZ), "exhausted edge map retains the reachable destination");
+        require(!world.theChunkProviderServer.chunkExists(chunkX - 1, chunkZ), "BFS does not load western neighbor");
+        require(world.theChunkProviderServer.getLoadedChunkCount() == loadedBefore, "BFS loads no additional chunk");
+        record("LOADED_CHUNK_EDGE PASS actualProvider=true inwardReachable=true unloadedRejected=true chunksAdded=0");
+        edgeMaid.setDead();
     }
 
     private void exerciseRandomPathFallback() {
@@ -458,7 +494,7 @@ public final class MaidEdibleReachabilitySmoke {
             if (maid != null) maid.setDead();
             for (ForgeChunkManager.Ticket ticket : chunkTickets) ForgeChunkManager.releaseTicket(ticket);
             if (failure == null)
-                record("PASS actualWorld=true productionGoal=true reachabilityCases=9 landCases=5 waterCases=3");
+                record("PASS actualWorld=true productionGoal=true reachabilityCases=9 landCases=6 waterCases=3");
             Files.write(Paths.get("observations.txt"), observations, StandardCharsets.UTF_8);
             Files.write(Paths.get("result.txt"), (failure == null ? "PASS" : "FAIL").getBytes(StandardCharsets.UTF_8));
         } catch (Throwable cleanupFailure) {

@@ -66,6 +66,10 @@ public final class MaidClientSmoke {
     private volatile long frames;
     private volatile long maidRenderCalls;
     private volatile long framesWithMaids;
+    private volatile int clientMaidCount;
+    private int syncTicks;
+    private EntityMaid camera;
+    private boolean screenshotSaved;
     private int maidsThisFrame;
 
     @Mod.EventHandler
@@ -111,6 +115,7 @@ public final class MaidClientSmoke {
                     next.getRNG()
                         .setSeed(index);
                     next.setMaidOwner(player);
+                    next.setSkinId("winefox");
                     next.setPosition((index % 10) - 4.5, 80, 5.5 + index / 10);
                     next.setSchedule(MaidSchedule.ALL);
                     next.setPickupEnabled(false);
@@ -136,6 +141,12 @@ public final class MaidClientSmoke {
                         player.capabilities.isCreativeMode = true;
                     }
                 }
+            }
+            if (performance && clientMaidCount < count) {
+                if (++syncTicks % 100 == 0) System.out.println(
+                    "MAID_CLIENT_SYNC waiting=" + syncTicks + " server=" + maids.size() + " client=" + clientMaidCount);
+                require(syncTicks < 1200, "all spawned maids reach the client count=" + clientMaidCount);
+                return;
             }
             ++worldTicks;
             if (performance) {
@@ -171,10 +182,7 @@ public final class MaidClientSmoke {
                         // A circular path may end near its starting X; measure actual planar travel.
                         if (movement[index][2] > 0.2) moved++;
                     }
-                    require(moved >= Math.max(1, count * 9 / 10), "90% of maids actively follow moved=" + moved);
                     double elapsed = (System.nanoTime() - frameStart) / 1e9;
-                    require(frames > 0 && frameStart > 0 && elapsed > 1, "client actually rendered during sampling");
-                    require(framesWithMaids >= frames * 0.8, "maids visible in at least 80% of sampled frames");
                     String result = "count=" + count
                         + " moved="
                         + moved
@@ -197,9 +205,15 @@ public final class MaidClientSmoke {
                         + " mods="
                         + cpw.mods.fml.common.Loader.instance()
                             .getModList()
-                            .size();
-                    System.out.println("MAID_ACTIVE_PERFORMANCE_PASS " + result);
+                            .size()
+                        + " clientMaids="
+                        + clientMaidCount;
                     Files.write(Paths.get("metrics.txt"), result.getBytes(StandardCharsets.UTF_8));
+                    System.out.println("MAID_ACTIVE_PERFORMANCE_SAMPLE " + result);
+                    require(moved >= Math.max(1, count * 9 / 10), "90% of maids actively follow moved=" + moved);
+                    require(frames > 0 && frameStart > 0 && elapsed > 1, "client actually rendered during sampling");
+                    require(framesWithMaids >= frames * 0.8, "maids visible in at least 80% of sampled frames");
+                    System.out.println("MAID_ACTIVE_PERFORMANCE_PASS " + result);
                     done = true;
                 }
             } else {
@@ -259,10 +273,25 @@ public final class MaidClientSmoke {
             if (mc.theWorld != null && mc.thePlayer != null) {
                 if (performance) {
                     mc.displayGuiScreen(null);
-                    EntityMaid focus = (EntityMaid) mc.theWorld.getEntityByID(entityId);
-                    if (focus != null) mc.thePlayer.rotationYaw = (float) Math
-                        .toDegrees(Math.atan2(focus.posZ - mc.thePlayer.posZ, focus.posX - mc.thePlayer.posX)) - 90;
-                    mc.thePlayer.rotationPitch = 10;
+                    mc.gameSettings.hideGUI = true;
+                    int loadedMaids = 0;
+                    for (Object entity : mc.theWorld.loadedEntityList) {
+                        if (entity instanceof EntityMaid next && next.isEntityAlive()) {
+                            loadedMaids++;
+                        }
+                    }
+                    clientMaidCount = loadedMaids;
+                    // Keep the whole circular follow course in a fixed view, independently
+                    // of player teleport packets and nearby followers crossing the player.
+                    if (camera == null || camera.worldObj != mc.theWorld) camera = new EntityMaid(mc.theWorld);
+                    camera.setPositionAndRotation(0, 94, 25, 180, 30);
+                    camera.prevPosX = camera.lastTickPosX = camera.posX;
+                    camera.prevPosY = camera.lastTickPosY = camera.posY;
+                    camera.prevPosZ = camera.lastTickPosZ = camera.posZ;
+                    camera.prevRotationYaw = camera.rotationYaw;
+                    camera.prevRotationPitch = camera.rotationPitch;
+                    mc.renderViewEntity = camera;
+                    mc.gameSettings.thirdPersonView = 0;
                 } else if (worldTicks >= 50 && clientTicks % 20 == 0) {
                     if (guiPhase > 0) ScreenShotHelper
                         .saveScreenshot(mc.mcDataDir, mc.displayWidth, mc.displayHeight, mc.getFramebuffer());
@@ -304,9 +333,12 @@ public final class MaidClientSmoke {
                 }
             }
             if (done) {
-                if (failure == null) {
+                if (!screenshotSaved) {
                     ScreenShotHelper
                         .saveScreenshot(mc.mcDataDir, mc.displayWidth, mc.displayHeight, mc.getFramebuffer());
+                    screenshotSaved = true;
+                }
+                if (failure == null) {
                     Files.write(Paths.get("result.txt"), "PASS".getBytes(StandardCharsets.UTF_8));
                     System.out
                         .println("MAID_CLIENT_COMPLETE_PASS mode=" + System.getProperty("tlm.client.mode", "visual"));

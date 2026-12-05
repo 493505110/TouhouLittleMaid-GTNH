@@ -2,6 +2,7 @@ package com.github.tartaricacid.touhoulittlemaid.entity.ai.navigation;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.Deque;
 import java.util.HashMap;
@@ -13,8 +14,17 @@ import java.util.Queue;
 import java.util.Set;
 import java.util.function.Predicate;
 
+import net.minecraft.block.Block;
+import net.minecraft.block.BlockDoor;
+import net.minecraft.block.BlockFence;
+import net.minecraft.block.BlockFenceGate;
+import net.minecraft.block.BlockLeavesBase;
+import net.minecraft.block.BlockRailBase;
+import net.minecraft.block.BlockTrapDoor;
+import net.minecraft.block.BlockWall;
 import net.minecraft.block.material.Material;
 import net.minecraft.entity.Entity;
+import net.minecraft.init.Blocks;
 import net.minecraft.pathfinding.PathEntity;
 import net.minecraft.pathfinding.PathPoint;
 import net.minecraft.util.AxisAlignedBB;
@@ -23,6 +33,7 @@ import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.gtnewhorizon.gtnhlib.blockpos.BlockPos;
 
 // PORT: upstream MaidBreathAirTask / MaidPathFindingBFS — search loaded 1.7.10 water cells in three dimensions.
 public final class MaidSwimPathFinder {
@@ -30,6 +41,9 @@ public final class MaidSwimPathFinder {
     // PORT: PathNavigation constructs its budget once from the default follow range (64 * 16).
     private static final int MAX_VISITS = 1024;
     private static final int MAX_FALLBACK_VISITS = 65_536;
+    // PORT: 1.7.10 has no getSeaLevel. Its vanilla overworld generator uses 63; average ground level
+    // is the spawn-height proxy (64 normally, 4 for flat worlds), not the sea level.
+    private static final int VANILLA_SEA_LEVEL = 63;
     private static final int RANGE = 16;
     private static final int UNLIMITED = -1;
     private static final DirectionStep[] DIRECTIONS = { new DirectionStep(0, 1, 0), new DirectionStep(0, 0, -1),
@@ -177,23 +191,43 @@ public final class MaidSwimPathFinder {
 
     /** Finds a water destination or returns the closest explored route when the destination is unreachable. */
     PathEntity findPath(PathPoint goal, float range) {
-        Node searchStart = targetStart();
-        boolean boarding = isBoardingTarget(goal);
-        TargetResult result = searchTargetPath(searchStart, goal, boarding, range);
-        Node end = result.end;
-        int length = Math.max(1, end.steps);
-        PathPoint[] points = new PathPoint[length];
-        Vec3[] positions = new Vec3[length];
-        if (end.previous == null) {
-            // PathNavigate rejects empty routes; a start-only result must not move toward the cell center.
-            points[0] = end.cell;
-            positions[0] = Vec3.createVectorHelper(end.x, end.y, end.z);
+        return findTargetPath(Collections.singleton(goal), range, 0, 1.0F);
+    }
+
+    /**
+     * Finds a route to any requested block, using Manhattan arrival accuracy and a scaled node budget.
+     * The current 1.7.10 standing collision volume remains authoritative for every candidate.
+     */
+    public PathEntity findPath(Set<BlockPos> goals, float range, int accuracy, float searchDepthMultiplier) {
+        Set<PathPoint> targets = new HashSet<>();
+        for (BlockPos goal : goals) {
+            targets.add(new PathPoint(goal.getX(), goal.getY(), goal.getZ()));
         }
-        for (Node node = end; node.previous != null; node = node.previous) {
-            points[node.steps - 1] = node.cell;
-            positions[node.steps - 1] = Vec3.createVectorHelper(node.x, node.y, node.z);
+        return findTargetPath(targets, range, accuracy, searchDepthMultiplier);
+    }
+
+    private SwimPath findTargetPath(Set<PathPoint> goals, float range, int accuracy, float searchDepthMultiplier) {
+        if (goals.isEmpty()) {
+            return null;
         }
-        return new SwimPath(points, positions, goal, result.reached);
+        TargetResult result = searchTargetPath(targetStart(), goals, range, accuracy, searchDepthMultiplier);
+        List<Node> route = new ArrayList<>();
+        for (Node node = result.end; node.previous != null; node = node.previous) {
+            route.add(node);
+        }
+        Collections.reverse(route);
+        if (route.isEmpty()) {
+            // PathNavigate rejects empty routes; preserve the physical start rather than centering it.
+            route.add(result.end);
+        }
+        PathPoint[] points = new PathPoint[route.size()];
+        Vec3[] positions = new Vec3[route.size()];
+        for (int i = 0; i < route.size(); i++) {
+            Node node = route.get(i);
+            points[i] = node.cell;
+            positions[i] = Vec3.createVectorHelper(node.x, node.y, node.z);
+        }
+        return new SwimPath(points, positions, result.goal, result.reached, goals, accuracy);
     }
 
     // Shared with the arrival map; preserve the physical position alongside the evaluator's rounded cell.
@@ -223,55 +257,218 @@ public final class MaidSwimPathFinder {
     }
 
     // PORT: upstream MaidSelectivePathFinding / MaidUnderWaterBoardingPathFinder and vanilla 1.20 PathFinder.
-    private TargetResult searchTargetPath(Node searchStart, PathPoint goal, boolean boarding, float range) {
-        Queue<Node> pending = new PriorityQueue<>(
-            Comparator.comparingDouble(
-                (Node node) -> node.previous == null ? pathHeuristic(node.cell, goal, boarding)
-                    : targetCost(node) + pathHeuristic(node.cell, goal, boarding) * 1.5F));
+    private TargetResult searchTargetPath(Node searchStart, Set<PathPoint> goals, float range, int accuracy,
+        float searchDepthMultiplier) {
+        List<Target> targets = new ArrayList<>();
+        boolean boarding = false;
+        for (PathPoint goal : goals) {
+            targets.add(new Target(goal));
+            boarding |= isBoardingTarget(goal);
+        }
+        NodeHeap pending = new NodeHeap();
         Map<PathPoint, Node> visited = new HashMap<>();
-        Set<PathPoint> closed = new HashSet<>();
-        PathPoint bestCell = searchStart.cell;
-        float bestDistance = pathHeuristic(bestCell, goal, boarding);
+        searchStart.priority = updateBestTargets(searchStart, targets, boarding);
         pending.add(searchStart);
         visited.put(searchStart.cell, searchStart);
-        for (int visits = 1; !pending.isEmpty() && visits < MAX_VISITS;) {
+        int budget = (int) (MAX_VISITS * searchDepthMultiplier);
+        boolean reached = false;
+        for (int visits = 0; !pending.isEmpty();) {
+            if (++visits >= budget) {
+                break;
+            }
             Node node = pending.remove();
-            if (visited.get(node.cell) != node || !closed.add(node.cell)) {
-                continue;
+            node.closed = true;
+            for (Target target : targets) {
+                if (manhattanDistance(node.cell, target.goal) <= accuracy) {
+                    target.reached = true;
+                    reached = true;
+                }
             }
-            visits++;
-            if (node.cell.equals(goal)) {
-                return new TargetResult(node, true);
+            if (reached) {
+                break;
             }
-            // PORT: vanilla 1.20 PathFinder checks the popped node before expanding its neighbors.
             if (!(node.cell.distanceTo(searchStart.cell) < range)) {
                 continue;
             }
-            for (Node next : targetNeighbors(node, candidate -> {
-                Node previous = visited.get(candidate.cell);
-                // Range bounds geometric travel; surface penalties only affect path preference.
-                return !closed.contains(candidate.cell) && candidate.walkedDistance < range
-                    && (previous == null || targetCost(previous) > targetCost(candidate));
+            for (Node candidate : targetNeighbors(node, next -> {
+                Node previous = visited.get(next.cell);
+                return previous == null || !previous.closed;
             })) {
-                PathPoint cell = next.cell;
-                visited.put(cell, next);
-                // Target.updateBest runs when an improved node is generated, before it is popped.
-                float distance = pathHeuristic(cell, goal, boarding);
-                if (distance < bestDistance) {
-                    bestCell = cell;
-                    bestDistance = distance;
+                Node next = visited.get(candidate.cell);
+                if (next == null) {
+                    next = candidate;
+                    visited.put(next.cell, next);
                 }
-                pending.add(next);
+                float distance = node.cell.distanceTo(next.cell);
+                if (next.terrain == null) {
+                    next.terrain = terrainAt(next.cell);
+                }
+                // WalkNodeEvaluator retains the maximum base malus on its canonical node. Amphibious
+                // then adds a shallow-water preference on each emitted WATER node, not WATER_BORDER.
+                next.costMalus = Math.max(next.costMalus, next.terrain.malus);
+                if (next.terrain == Terrain.WATER && next.cell.yCoord < VANILLA_SEA_LEVEL - 10) {
+                    next.costMalus++;
+                }
+                // Like the upstream evaluator, the extra surface-entry penalty belongs to the cached node.
+                next.costMalus += candidate.surfaceMalus - node.surfaceMalus;
+                next.walkedDistance = node.walkedDistance + distance;
+                float cost = node.pathCost + distance + next.costMalus;
+                if (!(next.walkedDistance < range) || next.heapIndex >= 0 && !(cost < next.pathCost)) {
+                    continue;
+                }
+                next.previous = node;
+                next.x = candidate.x;
+                next.y = candidate.y;
+                next.z = candidate.z;
+                next.steps = node.steps + 1;
+                next.surfaceMalus = candidate.surfaceMalus;
+                next.pathCost = cost;
+                float priority = cost + updateBestTargets(next, targets, boarding) * 1.5F;
+                if (next.heapIndex >= 0) {
+                    pending.update(next, priority);
+                } else {
+                    next.priority = priority;
+                    pending.add(next);
+                }
             }
         }
-        // Nodes are immutable here. An open best cell can improve before the search ends.
-        return new TargetResult(visited.get(bestCell), false);
+        Target chosen = null;
+        for (Target target : targets) {
+            if (reached && !target.reached) {
+                continue;
+            }
+            if (chosen == null || isBetterTarget(target, chosen, reached)) {
+                chosen = target;
+            }
+        }
+        return new TargetResult(chosen.best, chosen.goal, reached);
     }
 
-    private record TargetResult(Node end, boolean reached) {}
+    private static boolean isBetterTarget(Target candidate, Target previous, boolean reached) {
+        if (!reached) {
+            int distance = manhattanDistance(candidate.best.cell, candidate.goal);
+            int previousDistance = manhattanDistance(previous.best.cell, previous.goal);
+            if (distance != previousDistance) {
+                return distance < previousDistance;
+            }
+        }
+        return nodeCount(candidate.best) < nodeCount(previous.best);
+    }
 
-    private static float targetCost(Node node) {
-        return node.pathCost;
+    private static int nodeCount(Node node) {
+        int count = 0;
+        for (Node cursor = node; cursor != null; cursor = cursor.previous) {
+            count++;
+        }
+        return count;
+    }
+
+    private static float updateBestTargets(Node node, List<Target> targets, boolean boarding) {
+        float best = Float.MAX_VALUE;
+        for (Target target : targets) {
+            float distance = pathHeuristic(node.cell, target.goal, boarding);
+            if (distance < target.distance) {
+                target.best = node;
+                target.distance = distance;
+            }
+            best = Math.min(best, distance);
+        }
+        return best;
+    }
+
+    private static final class Target {
+
+        private final PathPoint goal;
+        private float distance = Float.MAX_VALUE;
+        private Node best;
+        private boolean reached;
+
+        private Target(PathPoint goal) {
+            this.goal = goal;
+        }
+    }
+
+    private record TargetResult(Node end, PathPoint goal, boolean reached) {}
+
+    // Only evaluate costs on the existing swept collision graph. This is not a replacement for the
+    // modern evaluator's step/fall, hazard or mod-provided path types, and does not change passability.
+    private Terrain terrainAt(PathPoint cell) {
+        Terrain result = Terrain.OPEN;
+        int width = MathHelper.floor_double(this.bounds.maxX - this.bounds.minX + 1.0D);
+        int height = MathHelper.floor_double(this.bounds.maxY - this.bounds.minY + 1.0D);
+        int depth = MathHelper.floor_double(this.bounds.maxZ - this.bounds.minZ + 1.0D);
+        for (int x = cell.xCoord; x < cell.xCoord + width; x++) {
+            for (int y = cell.yCoord; y < cell.yCoord + height; y++) {
+                for (int z = cell.zCoord; z < cell.zCoord + depth; z++) {
+                    Terrain type = terrainAt(x, y, z);
+                    if (type.malus > result.malus || type == Terrain.WATER && result == Terrain.OPEN) {
+                        result = type;
+                    }
+                }
+            }
+        }
+        return result;
+    }
+
+    private Terrain terrainAt(int x, int y, int z) {
+        if (!this.world.blockExists(x, y, z)) {
+            return Terrain.OPEN;
+        }
+        Block block = this.world.getBlock(x, y, z);
+        if (block.getMaterial() == Material.water) {
+            for (DirectionStep direction : DIRECTIONS) {
+                if (isRawBlocked(x + direction.x, y + direction.y, z + direction.z)) {
+                    return Terrain.WATER_BORDER;
+                }
+            }
+            return Terrain.WATER;
+        }
+        if (block.getMaterial() == Material.air && this.world.blockExists(x, y - 1, z)
+            && World.doesBlockHaveSolidTopSurface(this.world, x, y - 1, z)) {
+            Block support = this.world.getBlock(x, y - 1, z);
+            if (support != Blocks.cactus && support != Blocks.fire) {
+                return Terrain.WALKABLE;
+            }
+        }
+        return Terrain.OPEN;
+    }
+
+    private boolean isRawBlocked(int x, int y, int z) {
+        if (!this.world.blockExists(x, y, z)) {
+            return false;
+        }
+        Block block = this.world.getBlock(x, y, z);
+        Material material = block.getMaterial();
+        // These have distinct vanilla raw path types, even when their collision blocks movement.
+        // 1.7.10 exposes no modern path-type hook; other blocks use its actual movement predicate.
+        if (material == Material.air || material.isLiquid()
+            || material == Material.fire
+            || material == Material.cactus
+            || block == Blocks.waterlily
+            || block instanceof BlockDoor
+            || block instanceof BlockFence
+            || block instanceof BlockFenceGate
+            || block instanceof BlockWall
+            || block instanceof BlockTrapDoor
+            || block instanceof BlockRailBase
+            || block instanceof BlockLeavesBase) {
+            return false;
+        }
+        return !block.getBlocksMovement(this.world, x, y, z);
+    }
+
+    private enum Terrain {
+
+        OPEN(0),
+        WATER(0),
+        WATER_BORDER(4),
+        WALKABLE(6);
+
+        private final int malus;
+
+        Terrain(int malus) {
+            this.malus = malus;
+        }
     }
 
     private boolean isSurfaceRise(PathPoint from, DirectionStep direction) {
@@ -403,53 +600,159 @@ public final class MaidSwimPathFinder {
         return route;
     }
 
-    record Node(PathPoint cell, Node previous, double x, double y, double z, int steps, int surfaceMalus,
-        float walkedDistance, float pathCost) {
+    static final class Node {
+
+        private final PathPoint cell;
+        private Node previous;
+        private double x;
+        private double y;
+        private double z;
+        private int steps;
+        private int surfaceMalus;
+        private float walkedDistance;
+        private float pathCost;
+        private float costMalus;
+        private float priority;
+        private Terrain terrain;
+        private int heapIndex = -1;
+        private boolean closed;
 
         private Node(PathPoint cell, Node previous, double x, double y, double z, int steps, int surfaceMalus) {
-            this(
-                cell,
-                previous,
-                x,
-                y,
-                z,
-                steps,
-                surfaceMalus,
-                previous == null ? 0.0F : previous.walkedDistance + cell.distanceTo(previous.cell),
-                previous == null ? 0.0F
-                    : previous.pathCost + cell.distanceTo(previous.cell) + (surfaceMalus - previous.surfaceMalus));
+            this.cell = cell;
+            this.previous = previous;
+            this.x = x;
+            this.y = y;
+            this.z = z;
+            this.steps = steps;
+            this.surfaceMalus = surfaceMalus;
+            this.walkedDistance = previous == null ? 0.0F : previous.walkedDistance + cell.distanceTo(previous.cell);
+            this.pathCost = previous == null ? 0.0F
+                : previous.pathCost + cell.distanceTo(previous.cell) + surfaceMalus - previous.surfaceMalus;
         }
 
         private Node(PathPoint cell, Node previous, double x, double y, double z, int steps) {
             this(cell, previous, x, y, z, steps, previous == null ? 0 : previous.surfaceMalus);
         }
+
+        PathPoint cell() {
+            return this.cell;
+        }
     }
 
-    static final class SwimPath extends PathEntity {
+    // MIT. Indexed minimum heap with the upstream strict comparisons and right-child equal-cost rule.
+    // Updating a cached node in place avoids stale queue entries changing the expansion order or budget.
+    private static final class NodeHeap {
+
+        private final List<Node> nodes = new ArrayList<>();
+
+        private boolean isEmpty() {
+            return this.nodes.isEmpty();
+        }
+
+        private void add(Node node) {
+            if (node.heapIndex >= 0) {
+                throw new IllegalStateException("Node is already queued");
+            }
+            node.heapIndex = this.nodes.size();
+            this.nodes.add(node);
+            rise(node);
+        }
+
+        private Node remove() {
+            Node first = this.nodes.get(0);
+            Node tail = this.nodes.remove(this.nodes.size() - 1);
+            first.heapIndex = -1;
+            if (!this.nodes.isEmpty()) {
+                tail.heapIndex = 0;
+                this.nodes.set(0, tail);
+                sink(tail);
+            }
+            return first;
+        }
+
+        private void update(Node node, float priority) {
+            float old = node.priority;
+            node.priority = priority;
+            if (priority < old) {
+                rise(node);
+            } else {
+                sink(node);
+            }
+        }
+
+        private void rise(Node node) {
+            while (node.heapIndex > 0) {
+                Node parent = this.nodes.get((node.heapIndex - 1) / 2);
+                if (!(node.priority < parent.priority)) {
+                    break;
+                }
+                swap(node, parent);
+            }
+        }
+
+        private void sink(Node node) {
+            while (node.heapIndex * 2 + 1 < this.nodes.size()) {
+                int left = node.heapIndex * 2 + 1;
+                int right = left + 1;
+                int child = right < this.nodes.size()
+                    && !(this.nodes.get(left).priority < this.nodes.get(right).priority) ? right : left;
+                Node next = this.nodes.get(child);
+                if (!(next.priority < node.priority)) {
+                    break;
+                }
+                swap(node, next);
+            }
+        }
+
+        private void swap(Node first, Node second) {
+            int index = first.heapIndex;
+            this.nodes.set(second.heapIndex, first);
+            first.heapIndex = second.heapIndex;
+            this.nodes.set(index, second);
+            second.heapIndex = index;
+        }
+    }
+
+    public static final class SwimPath extends PathEntity {
 
         private final Vec3[] positions;
         private final PathPoint requestedGoal;
         private final boolean reached;
+        private final Set<PathPoint> requestedGoals;
+        private final int accuracy;
 
         SwimPath(PathPoint[] points, Vec3[] positions, PathPoint requestedGoal, boolean reached) {
+            this(points, positions, requestedGoal, reached, Collections.singleton(requestedGoal), 0);
+        }
+
+        private SwimPath(PathPoint[] points, Vec3[] positions, PathPoint requestedGoal, boolean reached,
+            Set<PathPoint> requestedGoals, int accuracy) {
             super(points);
             this.positions = positions;
             this.requestedGoal = requestedGoal;
             this.reached = reached;
+            this.requestedGoals = new HashSet<>(requestedGoals);
+            this.accuracy = accuracy;
         }
 
         boolean hasTarget(PathPoint goal) {
-            return this.requestedGoal.equals(goal);
+            return this.accuracy == 0 && this.requestedGoals.size() == 1 && this.requestedGoal.equals(goal);
         }
 
-        boolean canReach() {
+        public BlockPos getTarget() {
+            return new BlockPos(this.requestedGoal.xCoord, this.requestedGoal.yCoord, this.requestedGoal.zCoord);
+        }
+
+        public boolean canReach() {
             return this.reached;
         }
 
         @Override
         public boolean isSamePath(PathEntity other) {
             return other instanceof SwimPath swimming && this.reached == swimming.reached
-                && hasTarget(swimming.requestedGoal)
+                && this.accuracy == swimming.accuracy
+                && this.requestedGoal.equals(swimming.requestedGoal)
+                && this.requestedGoals.equals(swimming.requestedGoals)
                 && super.isSamePath(other);
         }
 

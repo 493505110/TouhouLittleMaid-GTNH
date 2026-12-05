@@ -6646,3 +6646,236 @@ P3 适配边界：本端回家传送属于 `EntityAIMaidReturnHome` goal，NoAI 
 本专项在固定世界时钟下推进原生实体更新；NBT 没有跨 JVM，watcher 镜像没有客户端联机，
 盾测试使用实际箭矢伤害源与 Forge 攻击事件，没有验证箭实体飞行 / 碰撞。
 未做完整 GTNH 整包或本轮 Gecko 客户端视觉验收。
+
+## 278. P3：方块食物的已加载区块边缘
+
+2026-12-05。`MaidPathFindingBFS` 原先在四个方向的整体读取包内出现任一未加载区块时，
+跳过当前节点的全部邻居。真实 provider 西侧卸载、东侧保持加载的夹具先在旧实现复现
+`AssertionError: loaded inward route remains reachable at an unloaded edge`；
+`_work/remaining-todo-20261205/edible-edge-baseline.log` 为 `BUILD FAILED in 1m 17s`。
+
+核对 `build/rfg/minecraft-src/java/net/minecraft/pathfinding/PathFinder.java` 的
+`findPathOptions`、`getSafePoint` 和 `func_82565_a` 后，保留原版南 / 西 / 东 / 北顺序及
+抬升门槛，改为分别检查目标足迹、抬升头顶与安全下落列，再通过 Mixin 调用原生私有
+`getSafePoint`。门 / 栏 / 梯备用读取增加 `blockExists`，不隐式加载区块。
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-edible-reachability-smoke.gradle -I scripts/maid-mesh-cache-smoke.gradle -I scripts/maid-client-smoke.gradle -PmaidEdibleReachabilitySmokeNativeJdk=true -PclientSmokeNativeJdk=true spotlessApply build maidMeshCacheSmoke packageMaidClientSmoke runServer --offline --no-problems-report
+```
+
+修复后日志 `_work/remaining-todo-20261205/navigation-mesh-build-smoke-fixed.log` 为
+`BUILD SUCCESSFUL in 1m 32s`，44 项任务，23 项执行、21 项 up-to-date；
+`_work/maid-edible-reachability-smoke/fixed-seed-0-1796435776511/result.txt=PASS`。
+九组检查包括陆地 / 水中隔墙、开墙、耗尽后缓存、抬高目标、随机备用路线以及真实区块边缘。
+新增边缘输出 `inwardReachable=true unloadedRejected=true chunksAdded=0`。
+这项边缘检查验证生产 BFS 图，不扩称自然行走或完整现代节点评估器验收。
+
+## 279. P3：普通水下搜索核心
+
+2026-12-05。对照锁定上游 `MaidSelectivePathFinding`、`MaidUnderWaterBoardingPathFinder`
+与本地官方 1.20.1 字节码，使用可原地更新的索引最小堆，保持严格比较和同分右子节点规则，
+避免 Java `PriorityQueue` 的不同平局顺序及重复旧条目改变访问预算。
+新增 `Set<GTNHLib BlockPos>` 多目标入口、Manhattan accuracy、预算倍率和请求快照。
+到达候选按路径节点数选择，未到达候选先比较剩余 Manhattan 距离，再比较节点数。
+非空移动路线仍省略起点，零长度结果保存实际小数起点；空气 BFS 和海平面回退独立。
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-swim-search-smoke.gradle -PmaidSwimSearchSmokeNativeJdk=true spotlessApply build runServer --offline --no-problems-report
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-swim-range-smoke.gradle -PmaidSwimRangeSmokeNativeJdk=true build runServer --offline --no-problems-report
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-swim-smoke.gradle -PswimSmokeNativeJdk=true build runServer --offline --no-problems-report
+```
+
+初轮 `_work/remaining-todo-20261205/swim-search-build-smoke.log` 为
+`BUILD SUCCESSFUL in 36s`，10 组通过，含同分堆、增减优先级、多目标、请求快照、
+Manhattan 容差、零预算和缩放预算。对应
+`_work/maid-swim-search-smoke/seed-0-1796435939322/result.txt=PASS`。
+既有范围专项 `swim-range-regression.log` 为 `BUILD SUCCESSFUL in 47s`，27 探针通过，
+包含 1024 预算边界、部分路线停止和实际 40 格移动；
+`_work/maid-swim-range-smoke/seed-0-1796436053448/result.txt=PASS`。
+综合 `swim-full-regression.log` 为 `BUILD SUCCESSFUL in 42s`，
+`_work/maid-swim-smoke/seed-0-1796436151752/result.txt=PASS`，
+保留脱险、游泳跳跃门槛、呼吸补充、营养、物品守恒与实际实体更新检查。
+
+以上编译和开发服均使用 JDK 25；NativeJdk 属性仅绕行本机 `ct.sym`，不作为 Java 17 运行证据。
+搜索核心对齐不表示本端站姿扫掠碰撞图与现代 evaluator 等价；节点分类与成本的后续检查另行记录。
+
+续接复核发现普通女仆水路实际使用 `AmphibiousNodeEvaluator(true)` 的水边 / 可步行格成本和
+深水惩罚，故在现有合法碰撞图上补齐。足迹取最大基础 malus，缓存节点保留最大基础成本；
+WATER_BORDER=4、WALKABLE=6，纯 WATER 且 Y<53 时每次输出累计 +1，保留既有水面进入惩罚。
+1.7.10 没有现代 `getSeaLevel`；`getAverageGroundLevel` 实为出生高度代理（普通 64、超平坦 4），
+这里使用原版 `ChunkProviderGenerate` 的海平面常数 63。自定义维度海平面仍有适配边界。
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-swim-search-smoke.gradle -PmaidSwimSearchSmokeNativeJdk=true runServer --offline --no-problems-report
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-swim-search-smoke.gradle -I scripts/maid-dedicated-acceptance.gradle -I scripts/maid-client-smoke.gradle -PmaidSwimSearchSmokeNativeJdk=true -PdedicatedNativeJdk=true -PclientSmokeNativeJdk=true spotlessApply build verifyMaidDedicatedAcceptanceJars packageMaidClientSmoke runServer --offline --no-problems-report
+```
+
+第一条在旧生产上先运行新增用例；`swim-malus-baseline.log` 为 `BUILD FAILED in 33s`，
+原 10 组通过，首个新增检查报 `open water is preferred over the shorter route alongside blocked stone`。
+修复后 `swim-malus-fixed-build.log` 为 `BUILD SUCCESSFUL in 1m 24s`，50 项任务，
+21 项执行、29 项 up-to-date；13 组全部通过，含贴墙绕行、避开干燥桥、Y52 上浮与 Y53 保持深度。
+`_work/maid-swim-search-smoke/seed-0-1796437362384/result.txt=PASS`。
+这些成本只影响普通 A* 偏好，食物 BFS 的可达性、站姿尺寸和邻接图保持原契约；
+现代危险方块分类、第三方路径类型、水浸方块、台阶落差及部分邻接仍未完整移植。
+
+成本补齐后再次运行范围专项，`swim-range-malus-regression.log` 为
+`BUILD SUCCESSFUL in 1m 9s`，33 项任务、7 项执行，27 探针及真实 40 格移动全部通过。
+综合专项的旧夹具则先后在 `swim-full-malus-regression.log`、`swim-full-malus-final.log` 失败：
+水面等长路线的石地板额外引入 WATER_BORDER，上岸偏好夹具的石墙 / 屋顶使约 6930 个候选在
+默认 1024 访问预算内只返回部分路线。`swim-target-budget-diagnostic.log` 保留诊断：默认终点
+`(56,83,30)`，8 倍预算可到目标 `(56,85,30)`；这不是最终验收或提高生产预算的依据。
+
+仅调整专项：使用仍碰撞、但分类为 LEAVES 的墙 / 顶隔离 WATER_BORDER，并分别封路测量
+两条候选及实际搜索累计成本。水面 / 水下几何长度均为 4，成本分别为 5 / 4；
+上岸偏好仍用默认 1024 预算，水下低路成本 23、上路约 25.142，原有目标与路线断言保留。
+最终没有改动已用于第 282–283 节验收的生产代码或 JAR。
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-swim-smoke.gradle -PswimSmokeNativeJdk=true spotlessApply build runServer --offline --no-problems-report
+```
+
+最终 `_work/remaining-todo-20261205/swim-full-malus-verified.log` 为
+`BUILD SUCCESSFUL in 48s`，37 项任务、6 项执行、31 项 up-to-date，配置缓存保存；
+`_work/maid-swim-smoke/seed-0-1796439884694/result.txt=PASS`。
+水面 / 上岸偏好、起点偏移、空气搜索、导航门槛、家园与侧向脱险、呼吸保护、营养消息和
+药瓶 / 持物守恒通过，最终主场景运行 75 tick、最低氧气 6、生命 20。
+
+## 280. P5 / P6：女仆静态顶点缓存
+
+2026-12-05。`MaidMeshVertices` 按已烘焙 `GeoMesh` 缓存坐标 / UV，使用弱引用键允许旧模型回收，
+不缓存实体或骨骼动画。`RenderMaid` 保留即时 Tessellator / GL11 提交，只有实际含内置附件的
+四个定位骨才执行附件矩阵操作。缓存构造保留原 float 加法顺序和面顺序。
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-mesh-cache-smoke.gradle -I scripts/maid-dedicated-acceptance.gradle -I scripts/maid-client-smoke.gradle -PdedicatedNativeJdk=true -PclientSmokeNativeJdk=true spotlessApply build maidMeshCacheSmoke verifyMaidDedicatedAcceptanceJars packageMaidClientSmoke --offline --no-problems-report
+```
+
+续接构建日志 `_work/remaining-todo-20261205/resumed-build.log` 为
+`BUILD SUCCESSFUL in 17s`，50 项任务，16 项执行、34 项 up-to-date，配置缓存保存。
+生产和全部专项 Checkstyle 通过。独立 JVM 读取 winefox / matured / jk / hanfu 四款真实模型，
+逐项比较原始 Tessellator 缓冲区，输出
+`MAID_MESH_CACHE_PASS models=4 meshesChecked=444 cubes=1848 vertices=44240 checks=1344`。
+三轮 400 次提交，原分配均为 27,430,400 字节，缓存后均为 12,800 字节，减少约 99.95%；
+本次局部耗时为原路径 31.84–36.96 ms、缓存 29.14–29.61 ms。
+这只测 CPU 顶点提交，不代替 GL 视觉、整包 FPS、服务器 tick 或上游性能对照。
+
+初轮整包性能夹具瞄准首个贴近玩家的活动女仆，群体绕行后在“80% 帧可见女仆”断言失败。
+`fullpack-baseline-50.log` 及 `performance-50-20261205-100041-614` 保留为失败记录；
+不把它写成启动失败或生产渲染失败。中间尝试过群体中心和第三人称尾随；最终夹具使用独立的
+固定外部相机、隐藏 UI，并等待全部女仆同步到客户端后再预热。失败前也记录指标与截图。
+之后的优化前后比较使用相同最终夹具，见第 283 节，不能与第 162 节旧镜头数据直接比较。
+
+## 281. P4 / P5 / P6：声音解码与人工验收边界
+
+2026-12-05。新增 `scripts/check-maid-sounds.py`，解析实际 `sounds.json` 中的事件及样本引用，
+拒绝缺失或越出 assets 的路径，并通过 FFmpeg 对每一个随附 OGG 实际解码。
+
+```powershell
+python scripts/check-maid-sounds.py --output _work/remaining-todo-20261205/sounds-decode-continued.json --jobs 4
+```
+
+本轮报告 `passed=true events=70 sampleReferences=1805 uniqueReferencedFiles=445
+shippedFiles=445 decodedFiles=445 errors=[]`，16.088 秒。报告保存每个文件的 SHA-256、
+解码状态和 registry SHA-256，并显式记录 `listeningTest=NOT_PERFORMED`。
+`_work/remaining-todo-20261205/sounds-release-resources.json` 进一步逐项核对第 282 节当前
+发布 JAR 的注册表和 445 个音频，均与实际解码文件哈希一致。
+静态事件引用及文件解码通过，不建立 Minecraft OpenAL 播放、真实输出设备或音量、失真、
+空间感、声道听感证据；这些人工验收仍为未完成。
+
+当前会话的原生应用控制不可用，无法操作系统 IME 组合 / 候选 / 焦点切换。
+第 193 节 SDL 文本与码点专项继续有效，但不将文本事件注入当作系统输入法验收，
+也不将工具缺少原生控制能力归因于游戏输入功能失败。
+
+## 282. P3 / P6：当前发布 JAR 的 Java 17 完整专用服回归
+
+2026-12-05。在第 253 节独立控制器基础上新增 `DedicatedBehaviorChecks`，通过服务端
+`EntityPlayerMP` 夹具的原生用物 / 破坏入口、命令管理器、实体更新和导航检查本轮功能。
+控制器与附属分别打包，未将生产代码装进测试 JAR；没有真实网络玩家联机。
+`verifyMaidDedicatedAcceptanceJars` 确认附属 5 个、控制器 10 个 class，major 均不超过 61。
+
+```powershell
+.\scripts\run-maid-dedicated-acceptance.ps1 -JavaExecutable 'C:/Users/zhou2008/.jdks/ms-17.0.16/bin/java.exe' -JavaMajor 17 -ReleaseJar 'build/libs/touhou_little_maid-2557662-master+2557662ddd-dirty.jar' -SourceServerDirectory '_work/maid-dedicated-acceptance/java17-python-20261205-101851-723398' -SkipBuild
+```
+
+来源目录是本次官方 GTNH 2.9.0 服务端解压后的独立克隆：216 个源模组 JAR 与原始官方目录和
+输入清单逐项 SHA-256 一致，没有复制任何存档；另预种同版本已有的 5 个运行时缓存 JAR，
+有独立缓存清单。实际正式运行使用仓库 PowerShell runner；目录名中的 python 仅指前期复制准备，
+没有用 Python 替换正式验证。原始官方压缩包大小 568,348,402 字节，SHA-256 为
+`0ab3de26e4d0de80a2df286916570d9af31c3394cb1f44aee8b9aa1f2ead9831`。
+
+runner 的 Java 版本查询及启动改用隐藏的 `Start-Process` 和文件重定向，避免当前 Windows
+沙箱拒绝 `.NET LOCAL/dotnet_*` 命名管道。保留超时、正常退出、分阶段 PASS、各子流程标记及
+输入 JAR 哈希复核；PowerShell AST 和实际 Java 17 `-PlanOnly` 通过。
+没有改变 Gradle 配置缓存，也没有因命名管道错误添加全局 `--no-configuration-cache`。
+
+运行目录 `_work/maid-dedicated-acceptance/java17-20261205-102428-215`，
+实际 Microsoft OpenJDK 17.0.16、物理 SERVER；216 个官方源包加生产、控制器和附属，共 219 个 JAR。
+固定生产 SHA-256 为 `C27B528A76B0B3C1206DF788783DA3C61B0F7B17D3092E9494045EC8B9D3F1D3`。
+聚合日志 `_work/remaining-todo-20261205/dedicated-java17-continued.log` 最终为
+`DEDICATED_ACCEPTANCE_RUNNER_PASS java=17`，write / read 两个独立 JVM 均正常退出。
+
+- write 于 10:28:20 完成，`dedicated-result-write.txt=PASS`。野餐九槽与侧边拆垫、取消放置守恒，
+  七色床染色，NoAI 禁用 40 tick / 恢复农作 / NBT，非家园 8 / 20 范围，水下生产路径和
+  蛋糕封闭拒绝 / 开口消费均通过；其中 NoAI 夹具显式推进 303 次原生实体更新（3 + 40 + 260）。
+- 既有独立背包附属发现、字段 / NBT 契约、死亡 / 卸包、自动备份轮换和真实暮色祭坛链继续通过。
+- read 于 10:30:52 完成，`dedicated-result-read.txt=PASS`。NoAI 与 XP 的跨 JVM NBT 为
+  `disabled=true xp=73 legacyDefault=true`，备份照片恢复和未加载原实体重复 UUID 保护通过；
+  暮色小鸟 UUID `bec6de1a-4dfe-4c0f-862b-e2495c0ee68a` 的 Anvil 重载一致。
+
+结束后原始 216 个官方 JAR、219 个验收输入 JAR和 5 个缓存库的哈希均保持一致。
+两服务端进程已结束。以上是当前生产 JAR 的选定功能链回归，不代表所有新增功能或任意第三方扩展
+都完成整包验收；服务端容器监听也不代替真实联网 GUI。专用服不验证 Gecko 视觉、系统 IME 或听感。
+
+## 283. P5 / P6：当前发布 JAR 的完整客户端视觉与固定相机性能对照
+
+2026-12-05。使用本地 GTNH 2.9.0 隔离副本、Microsoft OpenJDK 17.0.16 和实际 NVIDIA
+P106-100（OpenGL 4.6.0，驱动 582.70）。输入含 244 个模组 JAR，Forge 报告 326 个容器。
+生产 JAR 名称均为 `touhou_little_maid-2557662-master+2557662ddd-dirty.jar`：
+
+- 本轮修改前基线 SHA-256：`23254D1D5D9581C1E8D253231BB40DB43DCD0483E4AEF5B67EEC6DB1B71F74BC`。
+- 当前 SHA-256：`C27B528A76B0B3C1206DF788783DA3C61B0F7B17D3092E9494045EC8B9D3F1D3`。
+- 三次运行共用烟测 JAR SHA-256：`7052D1BF39965AE584597C81701D9C8FDA0BAD24DA8A9846563774D90CFF2388`。
+
+```powershell
+& scripts/run-maid-full-pack-smoke.ps1 -Mode visual -JavaExecutable 'C:\Users\zhou2008\.jdks\ms-17.0.16\bin\java.exe' -ProductionJar 'build/libs/touhou_little_maid-2557662-master+2557662ddd-dirty.jar' -JvmArgument '-Djava.awt.headless=true' -SkipBuild -TimeoutSeconds 1200 -ReuseDirectory '_work/maid-full-pack-smoke/performance-50-20261205-100041-614' *> '_work/remaining-todo-20261205/fullpack-current-visual.log'
+& scripts/run-maid-full-pack-smoke.ps1 -Mode performance -MaidCount 50 -JavaExecutable 'C:\Users\zhou2008\.jdks\ms-17.0.16\bin\java.exe' -ProductionJar '_work/remaining-todo-20261205/baseline/touhou_little_maid-2557662-master+2557662ddd-dirty.jar' -JvmArgument '-Djava.awt.headless=true' -SkipBuild -TimeoutSeconds 1200 -ReuseDirectory '_work/maid-full-pack-smoke/performance-50-20261205-100041-614' *> '_work/remaining-todo-20261205/fullpack-baseline-fixed-camera.log'
+& scripts/run-maid-full-pack-smoke.ps1 -Mode performance -MaidCount 50 -JavaExecutable 'C:\Users\zhou2008\.jdks\ms-17.0.16\bin\java.exe' -ProductionJar 'build/libs/touhou_little_maid-2557662-master+2557662ddd-dirty.jar' -JvmArgument '-Djava.awt.headless=true' -SkipBuild -TimeoutSeconds 1200 -ReuseDirectory '_work/maid-full-pack-smoke/performance-50-20261205-100041-614' *> '_work/remaining-todo-20261205/fullpack-current-fixed-camera.log'
+```
+
+当前视觉运行 `MAID_CLIENT_COMPLETE_PASS mode=visual`，runner 正常通过。
+`_work/remaining-todo-20261205/fullpack-current-visual/` 保存输出、运行信息与截图：
+259 个模型、17 页附件图集、4 个 GUI、Gecko 关键帧、15 组定位矩阵、7 种背包、257 个头部适配
+及真实旗帜矩阵检查通过；实际查看图集首尾页，未见异常。visual 模式实际生成 1 名女仆，
+runner 目录 / 外层默认 count=50 只是标签，不能据此声称 50 名视觉专项。
+
+性能夹具明确使用 winefox，固定外部相机 `(0, 94, 25)`、yaw=180、pitch=30，隐藏 UI，
+渲染距离 4、帧率上限 120。等待客户端收到全部 50 名女仆后预热 200 tick，再采样 200 tick。
+基线与当前串行运行，采样期间未并发运行其他 Java 测试或 Gradle。
+两侧 `java.args` 完全一致，244 项模组清单除生产 JAR 外全部同哈希；对照结果保存在
+`_work/remaining-todo-20261205/fullpack-ab-comparison.json`。
+
+| 指标 | 本轮修改前基线 | 当前版本 |
+| --- | ---: | ---: |
+| FPS | 17.909 | 16.626 |
+| 平均服务端 tick / ms | 12.353 | 14.982 |
+| 峰值服务端 tick / ms | 688.276 | 859.322 |
+| 实际移动女仆 / 客户端女仆 | 50 / 50 | 50 / 50 |
+| 有女仆的帧 / 采样帧 | 179 / 179 | 167 / 167 |
+| 平均每帧女仆渲染调用 | 50.073 | 49.838 |
+| 采样时长 / 秒 | 9.995 | 10.045 |
+
+两侧均有 `MAID_FULL_PACK_RUNNER_PASS count=50`，分别归档于
+`_work/remaining-todo-20261205/fullpack-baseline/` 和 `fullpack-current/`，含指标、stdout / stderr、
+输入清单、运行参数及截图。当前原始运行归档为
+`_work/maid-full-pack-smoke/performance-50-20261205-100041-614/runs/20261205-104001-868/count-50/`。
+
+本轮 FPS 低约 7.2%，平均 tick 高约 21.3%，没有建立端到端性能改善证据。
+这里只完成一对约十秒的新世界样本，实体 UUID、调度和加载 / GC 噪声未完全固定；
+也不是仅切换网格缓存的隔离对照，不能将差异归因于某一项修改。
+第 280 节的局部缓冲区一致和分配减少证据仍成立，大量女仆 FPS / tick 性能总待办继续开放。
+
+runner 新增显式 `-ProductionJar`，避免对照时按最新修改时间误选同名 JAR。
+续接复核还发现选定输入若放在复用目录的 `mods/` 内，会在解析前被清除；已将解析与校验前置，
+并在任何 JAR 清理前明确拒绝该重叠路径。实际保护检查保存于
+`_work/remaining-todo-20261205/fullpack-input-overlap-check.json`：选中 JAR 与旁边哨兵 JAR 均保留、
+选中 SHA-256 不变，PowerShell AST 无解析错误。该保护修正不改变上述外部输入的 A/B 条件或生产 JAR。

@@ -1,11 +1,15 @@
 package com.github.tartaricacid.touhoulittlemaid.smoke;
 
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Deque;
 import java.util.Random;
+import java.util.Set;
 
 import net.minecraft.block.material.Material;
 import net.minecraft.entity.SharedMonsterAttributes;
@@ -39,6 +43,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.ai.navigation.MaidSwimPat
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
+import com.gtnewhorizon.gtnhlib.blockpos.BlockPos;
 
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.Mod;
@@ -965,19 +970,65 @@ public final class MaidSwimSmoke {
         int centerZ = 44;
         for (int x = startX - 1; x <= targetX + 1; x++) {
             for (int z = centerZ - 5; z <= centerZ + 5; z++) {
-                world.setBlock(x, y - 1, z, Blocks.stone);
+                // Leaves collide, but have the distinct LEAVES raw type instead of BLOCKED.
+                // They isolate this fixture from the independent WATER_BORDER cost.
+                world.setBlock(x, y - 1, z, Blocks.leaves);
                 world.setBlock(x, y, z, Blocks.water);
                 world.setBlock(x, y + 1, z, Blocks.air);
                 world.setBlock(x, y + 2, z, Blocks.air);
-                world.setBlock(x, y + 3, z, Blocks.stone);
+                world.setBlock(x, y + 3, z, Blocks.leaves);
             }
         }
-        // The four-step submerged detour ties with the four-step route that rises above the surface.
-        world.setBlock(startX + 1, y, centerZ, Blocks.stone);
+        // Both candidates have four axis-aligned steps. The water above the central obstacle keeps
+        // the upper crossing WATER rather than air on solid support (which would cost WALKABLE=6).
+        world.setBlock(startX + 1, y, centerZ, Blocks.leaves);
+        world.setBlock(startX + 1, y + 1, centerZ, Blocks.water);
 
         EntityMaid probe = new EntityMaid(world);
         probe.setPosition(startX + 0.5D, y, centerZ + 0.5D);
         require(probe.handleWaterMovement() && probe.isInWater(), "surface malus probe starts submerged");
+
+        // Measure the upper route with every submerged side exit sealed. Each of its dry nodes is
+        // directly above water, so none can pick up WALKABLE. No raw BLOCKED block borders the water.
+        for (int x = startX - 1; x <= targetX + 1; x++) {
+            for (int z = centerZ - 5; z <= centerZ + 5; z++) {
+                if (z != centerZ || x != startX && x != targetX) world.setBlock(x, y, z, Blocks.leaves);
+            }
+        }
+        PathEntity surfaceOnly = probe.getNavigator()
+            .getPathToXYZ(targetX + 0.5D, y, centerZ + 0.5D);
+        require(
+            surfaceOnly != null && surfaceOnly.getCurrentPathLength() == 4,
+            "isolated surface route has four steps");
+        float surfaceTravel = surfaceFixtureTravel(surfaceOnly, startX, y, centerZ);
+        float surfaceCost = swimmingPathCost(surfaceOnly, startX, y, centerZ, targetX, y, centerZ);
+        require(surfaceTravel == 4.0F && surfaceCost == 5.0F, "surface route costs four travel plus one entry malus");
+        require(
+            surfaceFixtureProductionCost(probe, targetX, y, centerZ) == surfaceCost,
+            "the actual search accumulator includes the surface-entry malus");
+
+        for (int x = startX - 1; x <= targetX + 1; x++) {
+            for (int z = centerZ - 5; z <= centerZ + 5; z++) {
+                world.setBlock(x, y, z, x == startX + 1 && z == centerZ ? Blocks.leaves : Blocks.water);
+                world.setBlock(x, y + 2, z, Blocks.leaves);
+            }
+        }
+        PathEntity submergedOnly = probe.getNavigator()
+            .getPathToXYZ(targetX + 0.5D, y, centerZ + 0.5D);
+        require(
+            submergedOnly != null && minimumPathY(submergedOnly) == y && maximumPathY(submergedOnly) == y,
+            "lower ceiling isolates the submerged route");
+        float submergedTravel = surfaceFixtureTravel(submergedOnly, startX, y, centerZ);
+        float submergedCost = swimmingPathCost(submergedOnly, startX, y, centerZ, targetX, y, centerZ);
+        require(
+            submergedTravel == surfaceTravel && submergedCost == 4.0F,
+            "submerged route has equal geometric travel and no surface entry malus");
+        require(
+            surfaceFixtureProductionCost(probe, targetX, y, centerZ) == submergedCost,
+            "the actual submerged search accumulator has no additional terrain or surface malus");
+        for (int x = startX - 1; x <= targetX + 1; x++) {
+            for (int z = centerZ - 5; z <= centerZ + 5; z++) world.setBlock(x, y + 2, z, Blocks.air);
+        }
         PathEntity path = probe.getNavigator()
             .getPathToXYZ(targetX + 0.5D, y, centerZ + 0.5D);
         require(path != null, "equal-cost surface and underwater routes are reachable");
@@ -996,8 +1047,19 @@ public final class MaidSwimSmoke {
                 .append(point.zCoord);
         }
         System.out.println(
-            "MAID_SWIM_SURFACE_MALUS_PASS steps=" + path
-                .getCurrentPathLength() + " minY=" + minimumPathY(path) + " route=" + route);
+            "MAID_SWIM_SURFACE_MALUS_PASS steps=" + path.getCurrentPathLength()
+                + " minY="
+                + minimumPathY(path)
+                + " surfaceTravel="
+                + surfaceTravel
+                + " submergedTravel="
+                + submergedTravel
+                + " surfaceCost="
+                + surfaceCost
+                + " submergedCost="
+                + submergedCost
+                + " route="
+                + route);
         require(
             minimumPathY(path) == y && maximumPathY(path) == y,
             "the equal-cost route avoids rising above the water surface: " + route);
@@ -1012,6 +1074,51 @@ public final class MaidSwimSmoke {
         }
     }
 
+    private float surfaceFixtureTravel(PathEntity path, int startX, int startY, int startZ) {
+        PathPoint previous = new PathPoint(startX, startY, startZ);
+        float travel = 0.0F;
+        for (int i = 0; i < path.getCurrentPathLength(); i++) {
+            PathPoint point = path.getPathPointFromIndex(i);
+            Material feet = world.getBlock(point.xCoord, point.yCoord, point.zCoord)
+                .getMaterial();
+            require(
+                feet == Material.water
+                    || feet == Material.air && world.getBlock(point.xCoord, point.yCoord - 1, point.zCoord)
+                        .getMaterial() == Material.water,
+                "surface fixture never traverses dry air above solid WALKABLE support");
+            travel += point.distanceTo(previous);
+            previous = point;
+        }
+        return travel;
+    }
+
+    private float surfaceFixtureProductionCost(EntityMaid probe, int goalX, int goalY, int goalZ) {
+        try {
+            MaidSwimPathFinder finder = new MaidSwimPathFinder(probe);
+            Class<?> nodeType = Class.forName(MaidSwimPathFinder.class.getName() + "$Node");
+            Method start = MaidSwimPathFinder.class.getDeclaredMethod("targetStart");
+            Method search = MaidSwimPathFinder.class
+                .getDeclaredMethod("searchTargetPath", nodeType, Set.class, float.class, int.class, float.class);
+            start.setAccessible(true);
+            search.setAccessible(true);
+            Object result = search.invoke(
+                finder,
+                start.invoke(finder),
+                Collections.singleton(new PathPoint(goalX, goalY, goalZ)),
+                64.0F,
+                0,
+                1.0F);
+            Method end = result.getClass()
+                .getDeclaredMethod("end");
+            end.setAccessible(true);
+            Field cost = nodeType.getDeclaredField("pathCost");
+            cost.setAccessible(true);
+            return cost.getFloat(end.invoke(result));
+        } catch (ReflectiveOperationException failure) {
+            throw new AssertionError("read the actual surface fixture search cost", failure);
+        }
+    }
+
     private void testBoardingTargetBias() {
         int startX = 44;
         int startY = 80;
@@ -1020,6 +1127,8 @@ public final class MaidSwimSmoke {
         int goalX = 56;
         int goalY = 86;
 
+        // This fixture isolates the boarding heuristic. Leaves preserve the wall/roof collision
+        // while their raw LEAVES type avoids adding the independent WATER_BORDER malus to either gap.
         for (int x = 40; x <= 60; x++) {
             for (int z = 14; z <= 46; z++) {
                 for (int y = 74; y <= 83; y++) {
@@ -1029,12 +1138,12 @@ public final class MaidSwimSmoke {
         }
         for (int z = 14; z <= 46; z++) {
             for (int y = 74; y <= 90; y++) {
-                world.setBlock(wallX, y, z, Blocks.stone);
+                world.setBlock(wallX, y, z, Blocks.leaves);
             }
         }
         for (int x = 40; x <= 60; x++) {
             for (int z = 14; z <= 46; z++) {
-                world.setBlock(x, 84, z, Blocks.stone);
+                world.setBlock(x, 84, z, Blocks.leaves);
             }
         }
         // The shorter crossing descends through the low gap; the longer crossing rises through the upper gap.
@@ -1059,6 +1168,34 @@ public final class MaidSwimSmoke {
         PathEntity waterPath = probe.getNavigator()
             .getPathToXYZ(goalX + 0.5D, goalY - 1, startZ + 0.5D);
         require(isSwimPath(waterPath), "water target remains reachable with the surface-rise malus");
+        PathPoint defaultEnd = waterPath.getFinalPathPoint();
+        if (defaultEnd.xCoord != goalX || defaultEnd.yCoord != goalY - 1 || defaultEnd.zCoord != startZ) {
+            PathEntity deeper = new MaidSwimPathFinder(probe).findPath(
+                Collections.singleton(new BlockPos(goalX, goalY - 1, startZ)),
+                probe.getNavigator()
+                    .getPathSearchRange(),
+                0,
+                8.0F);
+            PathPoint deeperEnd = deeper.getFinalPathPoint();
+            System.out.println(
+                "MAID_SWIM_BOARDING_BUDGET defaultEnd=" + defaultEnd.xCoord
+                    + ","
+                    + defaultEnd.yCoord
+                    + ","
+                    + defaultEnd.zCoord
+                    + " defaultLength="
+                    + waterPath.getCurrentPathLength()
+                    + " depthEightEnd="
+                    + deeperEnd.xCoord
+                    + ","
+                    + deeperEnd.yCoord
+                    + ","
+                    + deeperEnd.zCoord
+                    + " depthEightLength="
+                    + deeper.getCurrentPathLength()
+                    + " depthEightReached="
+                    + ((MaidSwimPathFinder.SwimPath) deeper).canReach());
+        }
         require(
             waterPath.getFinalPathPoint().xCoord == goalX && waterPath.getFinalPathPoint().yCoord == goalY - 1
                 && waterPath.getFinalPathPoint().zCoord == startZ,
@@ -1066,7 +1203,7 @@ public final class MaidSwimSmoke {
         int waterMinimumY = minimumPathY(waterPath);
 
         // Measure the competing routes instead of keeping a preference tied to the old unit-step cost.
-        for (int y = 76; y <= 78; y++) world.setBlock(wallX, y, startZ, Blocks.stone);
+        for (int y = 76; y <= 78; y++) world.setBlock(wallX, y, startZ, Blocks.leaves);
         probe.getNavigator()
             .clearPathEntity();
         PathEntity upperOnly = probe.getNavigator()
@@ -1087,7 +1224,7 @@ public final class MaidSwimSmoke {
             usedBoardingPrefix = true;
         }
         for (int y = 76; y <= 78; y++) world.setBlock(wallX, y, startZ, Blocks.water);
-        for (int y = 83; y <= 84; y++) world.setBlock(wallX, y, 24, Blocks.stone);
+        for (int y = 83; y <= 84; y++) world.setBlock(wallX, y, 24, Blocks.leaves);
         probe.getNavigator()
             .clearPathEntity();
         PathEntity lowerOnly = probe.getNavigator()

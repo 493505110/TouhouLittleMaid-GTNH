@@ -1,0 +1,26 @@
+// MIT. Pure JVM parity/allocation check for the real maid mesh submission path.
+// gradlew.bat -I scripts/maid-mesh-cache-smoke.gradle maidMeshCacheSmoke
+gradle.beforeProject { p ->
+    p.afterEvaluate {
+        if (p == p.rootProject) {
+            def smoke = p.sourceSets.create('maidMeshCacheRegression')
+            smoke.java.srcDir(p.file('src/smoke/java'))
+            smoke.java.include('**/MaidMeshCacheSmoke.java')
+            smoke.compileClasspath += p.sourceSets.main.output + p.sourceSets.main.compileClasspath
+            smoke.runtimeClasspath += p.sourceSets.main.output + p.sourceSets.main.runtimeClasspath + p.sourceSets.main.compileClasspath
+            p.tasks.named(smoke.compileJavaTaskName, JavaCompile).configure {
+                dependsOn(p.tasks.named('classes'))
+                javaCompiler.set(p.javaToolchains.compilerFor { languageVersion = JavaLanguageVersion.of(25) })
+                options.release.set(25)
+            }
+            p.tasks.register('maidMeshCacheSmoke', JavaExec) {
+                dependsOn(p.tasks.named(smoke.classesTaskName))
+                classpath = smoke.runtimeClasspath
+                mainClass.set('com.github.tartaricacid.touhoulittlemaid.smoke.MaidMeshCacheSmoke')
+                javaLauncher.set(p.javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) })
+                workingDir(p.rootDir)
+                systemProperty('java.awt.headless', 'true')
+            }
+        }
+    }
+}

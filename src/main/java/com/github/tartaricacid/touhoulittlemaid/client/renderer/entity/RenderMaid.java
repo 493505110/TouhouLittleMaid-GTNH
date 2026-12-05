@@ -37,6 +37,7 @@ import org.lwjgl.opengl.GL11;
 import com.github.tartaricacid.touhoulittlemaid.api.chatbubble.IMaidChatBubble;
 import com.github.tartaricacid.touhoulittlemaid.api.event.client.RenderMaidEvent;
 import com.github.tartaricacid.touhoulittlemaid.client.animation.MaidAnimatable;
+import com.github.tartaricacid.touhoulittlemaid.client.model.geo.MaidMeshVertices;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.geckolayer.GeckoLayerMaidBackpack;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.geckolayer.GeckoLayerMaidBanner;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.item.HeldModelItemRenderer;
@@ -274,6 +275,12 @@ public class RenderMaid extends RendererLivingEntity {
         }
         String name = bone.geoBone()
             .name();
+        // Only these four bones have built-in layers. Avoid an empty matrix pass on every decorative bone.
+        if (!"RightHandLocator".equals(name) && !"LeftHandLocator".equals(name)
+            && !"Head".equals(name)
+            && !"BackpackLocator".equals(name)) {
+            return;
+        }
         // The bone matrix keeps its origin at the parent-space origin; mesh
         // vertices already carry the pivot. An external model (ItemRenderer /
         // ModelBiped) has to be moved onto the pivot first.
@@ -540,55 +547,11 @@ public class RenderMaid extends RendererLivingEntity {
         Tessellator tessellator = Tessellator.instance;
         tessellator.startDrawingQuads();
         try {
-            for (int i = 0; i < mesh.cubeCount(); i++) {
-                Vector3f p = mesh.position(i);
-                Vector3f dx = mesh.dx(i);
-                Vector3f dy = mesh.dy(i);
-                Vector3f dz = mesh.dz(i);
-                Vector3f c100 = add(p, dx);
-                Vector3f c010 = add(p, dy);
-                Vector3f c110 = add(c100, dy);
-                Vector3f c001 = add(p, dz);
-                Vector3f c101 = add(c100, dz);
-                Vector3f c011 = add(c010, dz);
-                Vector3f c111 = add(c110, dz);
-                int faces = mesh.faces(i);
-                if ((faces & 1) != 0) {
-                    quad(tessellator, mesh, i, 0, c101, c001, p, c100);
-                }
-                if ((faces & 2) != 0) {
-                    quad(tessellator, mesh, i, 1, c110, c010, c011, c111);
-                }
-                if ((faces & 4) != 0) {
-                    quad(tessellator, mesh, i, 2, c100, p, c010, c110);
-                }
-                if ((faces & 8) != 0) {
-                    quad(tessellator, mesh, i, 3, c001, c101, c111, c011);
-                }
-                if ((faces & 16) != 0) {
-                    quad(tessellator, mesh, i, 4, p, c001, c011, c010);
-                }
-                if ((faces & 32) != 0) {
-                    quad(tessellator, mesh, i, 5, c101, c100, c110, c111);
-                }
-            }
+            MaidMeshVertices.get(mesh)
+                .appendTo(tessellator);
         } finally {
             tessellator.draw();
         }
-    }
-
-    private void quad(Tessellator tessellator, GeoMesh mesh, int cube, int face, Vector3f v0, Vector3f v1, Vector3f v2,
-        Vector3f v3) {
-        tessellator.setColorRGBA_F(1.0F, 1.0F, 1.0F, 1.0F);
-        tessellator.setNormal(0.0F, 1.0F, 0.0F);
-        tessellator.addVertexWithUV(v0.x, v0.y, v0.z, mesh.u0(cube, face), mesh.v1(cube, face));
-        tessellator.addVertexWithUV(v1.x, v1.y, v1.z, mesh.u1(cube, face), mesh.v1(cube, face));
-        tessellator.addVertexWithUV(v2.x, v2.y, v2.z, mesh.u1(cube, face), mesh.v0(cube, face));
-        tessellator.addVertexWithUV(v3.x, v3.y, v3.z, mesh.u0(cube, face), mesh.v0(cube, face));
-    }
-
-    private static Vector3f add(Vector3f a, Vector3f b) {
-        return new Vector3f(a.x + b.x, a.y + b.y, a.z + b.z);
     }
 
     private static float clamp(float value, float min, float max) {

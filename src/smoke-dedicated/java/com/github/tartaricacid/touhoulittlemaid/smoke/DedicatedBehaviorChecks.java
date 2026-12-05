@@ -1,0 +1,551 @@
+package com.github.tartaricacid.touhoulittlemaid.smoke;
+
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+import net.minecraft.command.ICommandSender;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.ai.EntityAIBase;
+import net.minecraft.entity.item.EntityItem;
+import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.init.Blocks;
+import net.minecraft.init.Items;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.CompressedStreamTools;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.network.NetHandlerPlayServer;
+import net.minecraft.network.NetworkManager;
+import net.minecraft.network.Packet;
+import net.minecraft.pathfinding.PathEntity;
+import net.minecraft.pathfinding.PathPoint;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.management.ItemInWorldManager;
+import net.minecraft.util.AxisAlignedBB;
+import net.minecraft.util.ChatComponentText;
+import net.minecraft.util.ChunkCoordinates;
+import net.minecraft.util.IChatComponent;
+import net.minecraft.world.World;
+import net.minecraft.world.WorldServer;
+import net.minecraft.world.WorldSettings;
+import net.minecraftforge.event.world.BlockEvent;
+
+import com.github.tartaricacid.touhoulittlemaid.block.ModBlocks;
+import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidEdible;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidHome;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidBrain;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.edible.MaidEdibleBlockAction;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.navigation.MaidSwimPathFinder;
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidSchedule;
+import com.github.tartaricacid.touhoulittlemaid.item.ItemMaidBed;
+import com.github.tartaricacid.touhoulittlemaid.item.ItemPicnicBasket;
+import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
+import com.github.tartaricacid.touhoulittlemaid.task.TaskNormalFarm;
+import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityMaidBed;
+import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityPicnicMat;
+import com.mojang.authlib.GameProfile;
+
+import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+
+/** MIT. Current release behavior through native player, command and navigation entry points. */
+public final class DedicatedBehaviorChecks {
+
+    private static final int Y = 100;
+    private static final Path NO_AI_STATE = Paths.get("dedicated-behavior-no-ai.dat");
+    private final List<Entity> fixtures = new ArrayList<>();
+    private WorldServer world;
+    private EntityPlayerMP player;
+    private ItemStack source;
+    private boolean cancelPlacement;
+    private int placeEvents;
+    private int nativeUpdates;
+    private int sensorTicks;
+
+    public void check(WorldServer world, String phase) throws Exception {
+        this.world = world;
+        if ("read".equals(phase)) {
+            readNoAi();
+            return;
+        }
+        int previousRange = GeneralConfig.maidNonHomeRange;
+        long previousTime = world.getWorldTime();
+        boolean previousGriefing = world.getGameRules()
+            .getGameRuleBooleanValue("mobGriefing");
+        try {
+            for (int cx = 28; cx <= 41; cx++) for (int cz = 28; cz <= 39; cz++) {
+                world.theChunkProviderServer.loadChunk(cx, cz);
+            }
+            this.player = player(world);
+            picnic();
+            bedDyes();
+            noAi();
+            homeRanges();
+            navigationAndFood();
+            System.out.println(
+                "DEDICATED_CURRENT_BEHAVIORS_WRITE_PASS nativeEntityUpdates=" + this.nativeUpdates
+                    + " picnic=true bedDyes=true noAi=true homeRange=true swimRoute=true edibleGoal=true");
+        } finally {
+            this.cancelPlacement = false;
+            GeneralConfig.maidNonHomeRange = previousRange;
+            world.setWorldTime(previousTime);
+            world.getGameRules()
+                .setOrCreateGameRule("mobGriefing", Boolean.toString(previousGriefing));
+            for (Entity fixture : this.fixtures) fixture.setDead();
+        }
+    }
+
+    @SubscribeEvent
+    public void multiPlace(BlockEvent.MultiPlaceEvent event) {
+        if (event.player != this.player || event.placedBlock != ModBlocks.PICNIC_MAT) return;
+        this.placeEvents++;
+        require(
+            event.getReplacedBlockSnapshots()
+                .size() == 25,
+            "all 25 picnic cells participate in Forge rollback");
+        require(event.itemInHand == this.source, "Forge exposes the actual source basket");
+        if (this.cancelPlacement) event.setCanceled(true);
+    }
+
+    private void picnic() {
+        final int x = 520, z = 520;
+        floor(x - 3, x + 3, z - 3, z + 3);
+        this.player.setPosition(x + 0.5D, Y, z - 4.0D);
+        this.source = basket();
+        ItemStack original = this.source.copy();
+        this.player.inventory.setInventorySlotContents(0, this.source);
+        this.placeEvents = 0;
+        require(place(x, z), "native survival basket placement");
+        require(
+            this.source.stackSize == 0 && this.placeEvents == 1,
+            "survival charges one basket through real Forge event");
+        TileEntityPicnicMat mat = (TileEntityPicnicMat) this.world.getTileEntity(x, Y, z);
+        require(mat != null && mat.isCenter(), "native picnic center exists");
+        ItemStack[] expected = ItemPicnicBasket.readContainer(original);
+        for (int slot = 0; slot < expected.length; slot++) {
+            require(
+                ItemStack.areItemStacksEqual(expected[slot], mat.getStackInSlot(slot)),
+                "picnic center food slot " + slot);
+        }
+        this.player.inventory.setInventorySlotContents(0, null);
+        require(this.player.theItemInWorldManager.tryHarvestBlock(x + 2, Y, z), "native side mat harvest");
+        List<EntityItem> drops = drops(x, z, ModItems.PICNIC_BASKET);
+        require(
+            drops.size() == 1 && drops.get(0)
+                .getEntityItem().stackSize == 1,
+            "harvest returns exactly one basket");
+        ItemStack[] returned = ItemPicnicBasket.readContainer(
+            drops.get(0)
+                .getEntityItem());
+        for (int slot = 0; slot < expected.length; slot++) {
+            require(
+                ItemStack.areItemStacksEqual(expected[slot], returned[slot]),
+                "harvest preserves food slot " + slot);
+        }
+        drops.get(0)
+            .setDead();
+        for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
+            require(this.world.isAirBlock(x + dx, Y, z + dz), "side harvest removes the complete mat");
+        }
+        this.source = basket();
+        original = this.source.copy();
+        this.player.inventory.setInventorySlotContents(0, this.source);
+        this.placeEvents = 0;
+        this.cancelPlacement = true;
+        try {
+            require(!place(x, z), "native basket placement is canceled by Forge");
+        } finally {
+            this.cancelPlacement = false;
+        }
+        require(
+            this.placeEvents == 1 && ItemStack.areItemStacksEqual(original, this.source),
+            "cancel preserves exact basket and NBT");
+        require(drops(x, z, ModItems.PICNIC_BASKET).isEmpty(), "rollback creates no duplicate basket drop");
+        for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
+            require(
+                this.world.isAirBlock(x + dx, Y, z + dz) && this.world.getTileEntity(x + dx, Y, z + dz) == null,
+                "rollback removes mat and tile");
+        }
+        System.out
+            .println("DEDICATED_PICNIC_NATIVE_PASS survival=true sideHarvest=true foodSlots=9 cancelConservation=true");
+    }
+
+    private static ItemStack basket() {
+        ItemStack basket = new ItemStack(ModItems.PICNIC_BASKET);
+        ItemStack[] contents = new ItemStack[ItemPicnicBasket.SLOT_COUNT];
+        for (int slot = 0; slot < contents.length; slot++) {
+            contents[slot] = new ItemStack(Items.bread, slot + 1);
+            contents[slot].stackTagCompound = new NBTTagCompound();
+            contents[slot].stackTagCompound.setInteger("DedicatedFoodSlot", slot);
+        }
+        ItemPicnicBasket.writeContainer(basket, contents);
+        return basket;
+    }
+
+    private void bedDyes() {
+        final int x = 536, z = 520;
+        int[] metadata = { 15, 0, 11, 4, 2, 5, 9 };
+        int[] colors = { 0, 15, 4, 11, 13, 10, 6 };
+        for (int index = 0; index < metadata.length; index++) {
+            floor(x - 2, x + 2, z - 2, z + 3);
+            for (EntityItem drop : drops(x, z, Item.getItemFromBlock(ModBlocks.MAID_BED))) drop.setDead();
+            ItemStack bed = new ItemStack(Item.getItemFromBlock(ModBlocks.MAID_BED));
+            ItemMaidBed.setColor(bed, colors[index] == 6 ? 0 : 6);
+            this.player.rotationYaw = 0.0F;
+            this.player.setPosition(x + 0.5D, Y, z - 3.0D);
+            this.player.inventory.setInventorySlotContents(0, bed);
+            require(place(x, z), "native colored bed placement");
+            require(
+                this.world.getBlock(x, Y, z) == ModBlocks.MAID_BED
+                    && this.world.getBlock(x, Y, z + 1) == ModBlocks.MAID_BED,
+                "native two-part bed");
+            ItemStack dye = new ItemStack(Items.dye, 3, metadata[index]);
+            this.player.inventory.setInventorySlotContents(0, dye);
+            require(
+                this.player.theItemInWorldManager.activateBlockOrUseItem(
+                    this.player,
+                    this.world,
+                    dye,
+                    x,
+                    Y,
+                    (index & 1) == 0 ? z : z + 1,
+                    1,
+                    0.5F,
+                    0.5F,
+                    0.5F),
+                "native dye activation");
+            TileEntityMaidBed head = (TileEntityMaidBed) this.world.getTileEntity(x, Y, z + 1);
+            require(
+                head != null && head.getColor() == colors[index] && dye.stackSize == 2,
+                "semantic color and survival dye cost metadata=" + metadata[index]);
+        }
+        System.out.println("DEDICATED_BED_DYE_NATIVE_PASS semanticColors=7 survivalCost=true bothEntryParts=true");
+    }
+
+    private void noAi() throws Exception {
+        final int x = 520, z = 548;
+        this.world.setWorldTime(1000L);
+        floor(x - 4, x + 14, z - 4, z + 4);
+        EntityMaid maid = maid(x + 0.5D, z + 0.5D);
+        maid.setHomeMode(true);
+        require(maid.setTask(TaskNormalFarm.ID), "NoAI fixture uses actual farming task");
+        this.world.setBlock(x + 6, Y - 1, z, Blocks.farmland, 7, 3);
+        this.world.setBlock(x + 6, Y, z, Blocks.wheat, 7, 3);
+        CountingGoal goal = new CountingGoal();
+        maid.tasks.addTask(0, goal);
+        maid.getBrain()
+            .addSensor(1, entity -> this.sensorTicks++);
+        advance(maid, 3);
+        require(goal.updates > 0 && this.sensorTicks > 0, "native scheduler and Brain sensor initially run");
+        require(this.world.getBlockMetadata(x + 6, Y, z) == 7, "ripe target is not already harvested");
+        Sender sender = new Sender(this.world, true);
+        require(
+            execute(new Sender(this.world, false), maid, "no_ai true") == 0 && !maid.isNoAi(),
+            "registered command permission gate");
+        require(execute(sender, maid, "no_ai true") == 1 && maid.isNoAi(), "registered no_ai true command");
+        require(
+            goal.resets == 1 && maid.getNavigator()
+                .noPath(),
+            "disable resets running goal and navigation");
+        int frozenGoal = goal.updates, frozenSensor = this.sensorTicks;
+        for (int i = 0; i < 40; i++) {
+            maid.getNavigator()
+                .tryMoveToXYZ(x + 6.5D, Y, z + 0.5D, EntityMaid.TASK_SPEED);
+            maid.getJumpHelper()
+                .setJumping();
+            advance(maid, 1);
+            require(
+                maid.getNavigator()
+                    .noPath() && !maid.isJumping,
+                "NoAI continuously clears new movement requests");
+        }
+        require(goal.updates == frozenGoal && this.sensorTicks == frozenSensor, "native goals and Brain stay paused");
+        require(this.world.getBlockMetadata(x + 6, Y, z) == 7, "disabled maid does not harvest");
+        require(execute(sender, maid, "xp 73") == 1 && maid.getExperience() == 73, "existing XP command still works");
+        require(!Files.exists(NO_AI_STATE), "fresh behavior write NBT path");
+        NBTTagCompound saved = new NBTTagCompound();
+        maid.writeEntityToNBT(saved);
+        require(saved.getBoolean("NoAI"), "disabled state saved in explicit NoAI tag");
+        try (OutputStream output = Files.newOutputStream(NO_AI_STATE)) {
+            CompressedStreamTools.writeCompressed(saved, output);
+        }
+        require(execute(sender, maid, "no_ai false") == 1 && !maid.isNoAi(), "registered command restores AI");
+        advance(maid, 260);
+        require(goal.updates > frozenGoal && this.sensorTicks > frozenSensor, "native goals and Brain resume");
+        require(
+            this.world.getBlock(x + 6, Y, z) == Blocks.wheat && this.world.getBlockMetadata(x + 6, Y, z) < 7
+                && count(maid, Items.wheat) > 0,
+            "re-enabled production farm reaches and harvests actual wheat");
+        require(maid.getExperience() == 73, "XP remains stable through re-enable and work");
+        System.out.println("DEDICATED_NO_AI_COMMAND_PASS nativePauseUpdates=40 resumedFarm=true diskNBTWritten=true");
+    }
+
+    private void readNoAi() throws Exception {
+        NBTTagCompound saved;
+        try (InputStream input = Files.newInputStream(NO_AI_STATE)) {
+            saved = CompressedStreamTools.readCompressed(input);
+        }
+        EntityMaid restored = new EntityMaid(this.world);
+        restored.readEntityFromNBT(saved);
+        require(restored.isNoAi() && restored.getExperience() == 73, "NoAI and XP survive separate dedicated JVM");
+        restored.setNoAi(false);
+        require(!restored.isNoAi(), "restored disabled maid can be re-enabled");
+        saved.removeTag("NoAI");
+        EntityMaid legacy = new EntityMaid(this.world);
+        legacy.readEntityFromNBT(saved);
+        require(!legacy.isNoAi(), "legacy missing NoAI tag defaults to enabled");
+        restored.setDead();
+        legacy.setDead();
+        System.out.println("DEDICATED_NO_AI_CROSS_JVM_NBT_PASS disabled=true xp=73 legacyDefault=true");
+    }
+
+    private void homeRanges() {
+        this.world.setWorldTime(13000L);
+        final int x = 552, z = 548;
+        floor(x - 2, x + 20, z - 3, z + 3);
+        homeRange(x, z, 8, 10, false);
+        homeRange(x, z, 20, 16, true);
+        System.out.println(
+            "DEDICATED_NON_HOME_RANGE_PASS default8Rejects10=true configured20Accepts16=true nativeRoute=true");
+    }
+
+    private void homeRange(int x, int z, int radius, int distance, boolean expected) {
+        GeneralConfig.maidNonHomeRange = radius;
+        EntityMaid maid = maid(x + 0.5D, z + 0.5D);
+        require(!maid.isHomeMode() && !maid.hasHome(), "actual non-home activity search");
+        maid.getBrain()
+            .tick();
+        this.world.setBlock(x + distance, Y, z, ModBlocks.KEYBOARD);
+        EntityAIMaidHome goal = new EntityAIMaidHome(maid);
+        require(goal.shouldExecute() == expected, "non-home candidate radius=" + radius);
+        if (expected) {
+            goal.startExecuting();
+            PathEntity route = maid.getNavigator()
+                .getPath();
+            PathPoint end = route == null ? null : route.getFinalPathPoint();
+            require(
+                end != null && Math.abs(end.xCoord - x - distance) <= 1,
+                "native route approaches selected keyboard");
+            goal.resetTask();
+        }
+        this.world.setBlockToAir(x + distance, Y, z);
+        maid.setDead();
+    }
+
+    private void navigationAndFood() {
+        this.world.setWorldTime(1000L);
+        this.world.getGameRules()
+            .setOrCreateGameRule("mobGriefing", "true");
+        GeneralConfig.maidNonHomeRange = 8;
+        final int x = 552, z = 520;
+        floor(x - 3, x + 5, z - 3, z + 3);
+        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
+            for (int y = Y; y <= Y + 2; y++) {
+                if (dx != 0 || dz != 0 || y == Y + 2) this.world.setBlock(x + dx, y, z + dz, Blocks.stone);
+            }
+        }
+        EntityMaid eater = maid(x + 0.65D, z + 0.5D);
+        eater.setHomeMode(true);
+        eater.getBrain()
+            .tick();
+        this.world.setBlock(x + 2, Y - 1, z, ModBlocks.SNACK_CABINET);
+        this.world.setBlock(x + 2, Y, z, Blocks.cake, 0, 3);
+        eater.getBrain()
+            .setMemory(MaidBrain.EDIBLE_BLOCK_ACTION, MaidEdibleBlockAction.TRY_STEAL);
+        EntityAIMaidEdible goal = new EntityAIMaidEdible(eater);
+        require(!goal.shouldExecute(), "production edible search rejects nearby cake behind sealed wall");
+        require(this.world.getBlockMetadata(x + 2, Y, z) == 0, "blocked cake is not consumed");
+        this.world.setBlockToAir(x + 1, Y, z);
+        this.world.setBlockToAir(x + 1, Y + 1, z);
+        goal = new EntityAIMaidEdible(eater);
+        require(goal.shouldExecute(), "opening the same wall makes default cake selectable");
+        goal.startExecuting();
+        goal.updateTask();
+        require(
+            this.world.getBlockMetadata(x + 2, Y, z) == 1 && !goal.continueExecuting(),
+            "actual default cake callback consumes one bite and clears goal");
+        eater.setDead();
+        final int waterX = 520, waterZ = 536;
+        floor(waterX, waterX + 10, waterZ, waterZ + 4);
+        for (int px = waterX; px <= waterX + 10; px++) for (int pz = waterZ; pz <= waterZ + 4; pz++) {
+            for (int y = Y; y <= Y + 3; y++) this.world.setBlock(px, y, pz, Blocks.water, 0, 2);
+            this.world.setBlock(px, Y + 4, pz, Blocks.stone);
+        }
+        EntityMaid swimmer = maid(waterX + 1.5D, waterZ + 2.5D);
+        swimmer.setPosition(waterX + 1.5D, Y + 1.0D, waterZ + 2.5D);
+        require(swimmer.handleWaterMovement() && swimmer.isInWater(), "real submerged maid activates water navigation");
+        PathEntity route = swimmer.getNavigator()
+            .getPathToXYZ(waterX + 7.5D, Y + 1, waterZ + 2.5D);
+        require(
+            route instanceof MaidSwimPathFinder.SwimPath && ((MaidSwimPathFinder.SwimPath) route).canReach(),
+            "production navigator finds complete underwater target route");
+        PathPoint end = route.getFinalPathPoint();
+        require(
+            end != null && end.xCoord == waterX + 7 && end.yCoord == Y + 1 && end.zCoord == waterZ + 2,
+            "underwater route reaches the requested cell");
+        require(
+            swimmer.getNavigator()
+                .setPath(route, EntityMaid.TASK_SPEED),
+            "production navigator accepts underwater route");
+        System.out.println("DEDICATED_NAVIGATION_FOOD_PASS sealedRejected=true defaultCakeBites=1 swimRouteOnly=true");
+    }
+
+    private void floor(int minX, int maxX, int minZ, int maxZ) {
+        for (int x = minX; x <= maxX; x++) for (int z = minZ; z <= maxZ; z++) {
+            this.world.setBlock(x, Y - 1, z, Blocks.stone, 0, 2);
+            for (int y = Y; y <= Y + 4; y++) this.world.setBlock(x, y, z, Blocks.air, 0, 2);
+        }
+    }
+
+    private boolean place(int x, int z) {
+        return this.player.theItemInWorldManager.activateBlockOrUseItem(
+            this.player,
+            this.world,
+            this.player.getHeldItem(),
+            x,
+            Y - 1,
+            z,
+            1,
+            0.5F,
+            1.0F,
+            0.5F);
+    }
+
+    private List<EntityItem> drops(int x, int z, Item item) {
+        List<EntityItem> result = new ArrayList<>();
+        for (EntityItem entity : this.world.getEntitiesWithinAABB(
+            EntityItem.class,
+            AxisAlignedBB.getBoundingBox(x - 5, Y - 3, z - 5, x + 6, Y + 4, z + 6))) {
+            if (!entity.isDead && entity.getEntityItem()
+                .getItem() == item) result.add(entity);
+        }
+        return result;
+    }
+
+    private EntityMaid maid(double x, double z) {
+        EntityMaid maid = new EntityMaid(this.world);
+        maid.setPosition(x, Y, z);
+        maid.onGround = true;
+        maid.setTamed(true);
+        maid.setFavorability(64);
+        maid.setSchedule(MaidSchedule.DAY);
+        maid.forceSpawn = true;
+        require(this.world.spawnEntityInWorld(maid), "spawn actual release maid");
+        this.fixtures.add(maid);
+        return maid;
+    }
+
+    private void advance(EntityMaid maid, int ticks) {
+        for (int i = 0; i < ticks; i++) {
+            int previous = maid.ticksExisted;
+            this.world.updateEntityWithOptionalForce(maid, true);
+            require(maid.ticksExisted > previous && !maid.isDead, "native dedicated world entity update actually ran");
+            this.nativeUpdates++;
+        }
+    }
+
+    private static int count(EntityMaid maid, Item item) {
+        int total = 0;
+        for (int slot = 0; slot < maid.getMaidInventory()
+            .getSizeInventory(); slot++) {
+            ItemStack stack = maid.getMaidInventory()
+                .getStackInSlot(slot);
+            if (stack != null && stack.getItem() == item) total += stack.stackSize;
+        }
+        return total;
+    }
+
+    private static int execute(Sender sender, EntityMaid maid, String command) {
+        return MinecraftServer.getServer()
+            .getCommandManager()
+            .executeCommand(sender, "tlm maid " + maid.getEntityId() + " " + command);
+    }
+
+    private static EntityPlayerMP player(WorldServer world) {
+        MinecraftServer server = MinecraftServer.getServer();
+        EntityPlayerMP player = new EntityPlayerMP(
+            server,
+            world,
+            new GameProfile(UUID.randomUUID(), "DedicatedBehavior"),
+            new ItemInWorldManager(world));
+        player.theItemInWorldManager.setGameType(WorldSettings.GameType.SURVIVAL);
+        player.inventory.currentItem = 0;
+        player.playerNetServerHandler = new NetHandlerPlayServer(server, new NetworkManager(false), player) {
+
+            @Override
+            public void sendPacket(Packet packet) {}
+        };
+        return player;
+    }
+
+    private static void require(boolean value, String message) {
+        DedicatedAcceptanceSmoke.require(value, message);
+    }
+
+    private static final class CountingGoal extends EntityAIBase {
+
+        private int updates;
+        private int resets;
+
+        @Override
+        public boolean shouldExecute() {
+            return true;
+        }
+
+        @Override
+        public void updateTask() {
+            this.updates++;
+        }
+
+        @Override
+        public void resetTask() {
+            this.resets++;
+        }
+    }
+
+    private static final class Sender implements ICommandSender {
+
+        private final World world;
+        private final boolean permitted;
+
+        private Sender(World world, boolean permitted) {
+            this.world = world;
+            this.permitted = permitted;
+        }
+
+        @Override
+        public String getCommandSenderName() {
+            return "DedicatedBehavior";
+        }
+
+        @Override
+        public IChatComponent func_145748_c_() {
+            return new ChatComponentText(getCommandSenderName());
+        }
+
+        @Override
+        public void addChatMessage(IChatComponent message) {}
+
+        @Override
+        public boolean canCommandSenderUseCommand(int level, String command) {
+            return this.permitted && level <= 2;
+        }
+
+        @Override
+        public ChunkCoordinates getPlayerCoordinates() {
+            return new ChunkCoordinates(520, Y, 548);
+        }
+
+        @Override
+        public World getEntityWorld() {
+            return this.world;
+        }
+    }
+}
