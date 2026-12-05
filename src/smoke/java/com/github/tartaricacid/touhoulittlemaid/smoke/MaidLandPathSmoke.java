@@ -22,6 +22,7 @@ import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.ForgeChunkManager;
 
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.navigation.MaidLandNodeEvaluatorProbe;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.navigation.MaidPathFindingBFS;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.task.TaskIdle;
@@ -85,6 +86,12 @@ public final class MaidLandPathSmoke {
             if (ticks != 40) return;
             setup();
             probe("FLAT_REACHABLE", () -> checkRoutes(TARGET_X, Y, Z, true));
+            probe("OPEN_DIAGONAL", this::openDiagonal);
+            probe("FLOOR_RISE_LIMIT", this::floorRiseLimit);
+            probe("MULTI_LEVEL_STEP", this::multiLevelStep);
+            probe("ONE_SIDE_BLOCKED", this::oneSideBlocked);
+            probe("CORNER_CUT_BLOCKED", this::blockedCorner);
+            probe("DIAGONAL_OPENABLE_DOOR", this::doorCorner);
             probe("CLEAR_LAND_SHORTCUT", this::clearShortcut);
             probe("FIRE_ONLY_CORRIDOR_POSITIVE_COST", () -> hazardCorridor(Blocks.fire, true));
             probe("FIRE_SAFE_ROUTE", () -> safeRoute(Blocks.fire));
@@ -216,6 +223,86 @@ public final class MaidLandPathSmoke {
             Y + 0.5D,
             Z + 0.5D);
         require(nativeShortcut, "native path smoothing accepts a clear flat line");
+    }
+
+    private void openDiagonal() {
+        fill(X, Y, Z, X + 1, Y + 1, Z + 1, Blocks.air);
+        PathPoint from = new PathPoint(X, Y, Z);
+        PathPoint to = new PathPoint(X + 1, Y, Z + 1);
+        require(MaidLandNodeEvaluatorProbe.hasNeighbor(maid, from, to), "open same-level diagonal is emitted");
+        PathEntity path = checkRoutes(X + 1, Y, Z + 1, true);
+        require(path.getCurrentPathLength() == 2, "weighted land path uses the direct diagonal edge");
+    }
+
+    private void floorRiseLimit() {
+        fill(X, Y, Z, X + 1, Y + 2, Z, Blocks.air);
+        world.setBlock(X + 1, Y, Z, Blocks.stone, 0, 2);
+        PathPoint from = new PathPoint(X, Y, Z);
+        PathPoint oneBlockUp = new PathPoint(X + 1, Y + 1, Z);
+        require(
+            MaidLandNodeEvaluatorProbe.hasNeighbor(maid, from, oneBlockUp),
+            "a one-block floor rise stays within the modern 1.125 limit");
+        world.setBlockToAir(X, Y - 1, Z);
+        require(
+            !MaidLandNodeEvaluatorProbe.hasNeighbor(maid, from, oneBlockUp),
+            "a two-block actual floor rise is rejected even when the target cell is clear");
+    }
+
+    private void multiLevelStep() {
+        fill(X, Y, Z, X + 1, Y + 3, Z, Blocks.air);
+        world.setBlock(X + 1, Y, Z, Blocks.stone, 0, 2);
+        world.setBlock(X + 1, Y + 1, Z, Blocks.stone, 0, 2);
+        PathPoint from = new PathPoint(X, Y, Z);
+        PathPoint twoBlocksUp = new PathPoint(X + 1, Y + 2, Z);
+        maid.stepHeight = 1.99F;
+        require(
+            !MaidLandNodeEvaluatorProbe.hasNeighbor(maid, from, twoBlocksUp),
+            "a 1.99 step height does not generate a two-block rise");
+        maid.stepHeight = 2.0F;
+        require(
+            MaidLandNodeEvaluatorProbe.hasNeighbor(maid, from, twoBlocksUp),
+            "a 2.0 step height permits a clear two-block rise");
+        world.setBlock(X, Y + 2, Z, Blocks.stone, 0, 2);
+        require(
+            !MaidLandNodeEvaluatorProbe.hasNeighbor(maid, from, twoBlocksUp),
+            "a source-column overhang blocks the upward clearance check");
+        world.setBlockToAir(X, Y + 2, Z);
+        world.setBlock(X + 1, Y + 1, Z, Blocks.lava, 0, 2);
+        require(
+            !MaidLandNodeEvaluatorProbe.hasNeighbor(maid, from, twoBlocksUp),
+            "a dangerous intermediate node blocks recursive step-up");
+    }
+
+    private void blockedCorner() {
+        fill(X, Y, Z, X + 1, Y + 1, Z + 1, Blocks.air);
+        world.setBlock(X + 1, Y, Z, Blocks.stone, 0, 2);
+        world.setBlock(X, Y, Z + 1, Blocks.stone, 0, 2);
+        PathPoint from = new PathPoint(X, Y, Z);
+        PathPoint to = new PathPoint(X + 1, Y, Z + 1);
+        require(!MaidLandNodeEvaluatorProbe.hasNeighbor(maid, from, to), "two blocked sides forbid corner cutting");
+        checkRoutes(X + 1, Y, Z + 1, false);
+    }
+
+    private void oneSideBlocked() {
+        fill(X, Y, Z, X + 1, Y + 1, Z + 1, Blocks.air);
+        fill(X + 1, Y, Z, X + 1, Y + 1, Z, Blocks.stone);
+        PathPoint from = new PathPoint(X, Y, Z);
+        PathPoint to = new PathPoint(X + 1, Y, Z + 1);
+        require(!MaidLandNodeEvaluatorProbe.hasNeighbor(maid, from, to), "one blocked side forbids diagonal edge");
+        PathEntity path = checkRoutes(X + 1, Y, Z + 1, true);
+        require(path.getCurrentPathLength() > 2, "one-side obstacle is routed around orthogonally");
+    }
+
+    private void doorCorner() {
+        fill(X, Y, Z, X + 1, Y + 1, Z + 1, Blocks.air);
+        world.setBlock(X + 1, Y, Z, Blocks.wooden_door, 0, 2);
+        world.setBlock(X + 1, Y + 1, Z, Blocks.wooden_door, 8, 2);
+        maid.setOpenDoor(true);
+        PathPoint from = new PathPoint(X, Y, Z);
+        PathPoint to = new PathPoint(X + 1, Y, Z + 1);
+        require(!MaidLandNodeEvaluatorProbe.hasNeighbor(maid, from, to), "openable door is not crossed diagonally");
+        PathEntity path = checkRoutes(X + 1, Y, Z + 1, true);
+        require(path.getCurrentPathLength() > 2, "door route approaches and leaves orthogonally");
     }
 
     private static boolean directShortcut(EntityMaid candidate, double startX, double startY, double startZ,

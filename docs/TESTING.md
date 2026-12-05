@@ -7232,3 +7232,43 @@ SHA-256：`3CD09E59F9C8A9A65F69D70AE62731CEB5BFAF91744965FE14A2B5DCC4468D2E`；
 ```
 
 本专项不证明现代 evaluator 完全等价，也未完成 Java 17 完整 GTNH 整包验收。
+
+## 290. P3：陆地 evaluator 斜向邻接与地板抬升
+
+2026-12-05。陆地节点在原有南 / 西 / 东 / 北邻居后新增 NW / NE / SW / SE 同层斜向候选，
+并使用原生 `getSafePoint` 生成候选。斜向边要求目标与两个侧向节点都存在，侧节点不能高于起点，
+目标成本非负；可开启木门节点不允许被斜穿。普通陆地 A* 与方块食物 BFS 共用该邻接实现。
+候选边另按节点下方方块的 1.7.10 碰撞盒最高点估算地板高度，拒绝超过 `max(1.125, stepHeight)` 的
+向上抬升；下落仍由旧版安全点几何和安全落差限制处理。
+
+真实 Forge 服务端复跑原 19 项，并新增开放斜角直达、单侧障碍拒绝斜边但允许正向绕行、双侧封堵拒绝切角、
+可开启木门要求正向通过、普通一格台阶接受而两格实际地板抬升拒绝五项，共 24 项通过。自然 tick 下的绕火移动
+56 tick 抵达，生命值 20、未着火；节点图查询没有加载额外区块。日志与世界位于
+`_work/maid-land-path-smoke/seed-0-1796463018930/`，结果为 `PASS`，
+`SUMMARY probes=24 graphFailures=0 actualWorld=true`。
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-land-path-smoke.gradle -PmaidLandPathSmokeNativeJdk=true spotlessApply build runServer --offline --no-problems-report
+```
+
+此片仍沿用 1.7.10 的安全点与下落候选生成。地板高度通过 1.7.10 方块碰撞盒计算；完整节点类型分支与
+现代 findAcceptedNode 行为仍未完全移植。
+
+## 291. P3：陆地 evaluator 多层阶高及抬升净空
+
+2026-12-05。陆地节点按 `floor(max(1, stepHeight))` 逐层尝试抬升候选，并保留 `max(1.125, stepHeight)`
+实际地板抬升上限。对宽度小于 1 的女仆，还会检查源节点脚下至目标地板高度的竖向碰撞净空；碰撞查询先验证
+相关区块及楼梯 / 栅栏 / 墙 / 铁栏杆的邻接依赖均已加载，再查询方块碰撞盒，不将实体碰撞作为障碍。
+
+真实 Forge 服务端在原 24 项探针上新增阶高边界验证：`stepHeight=1.99` 不生成两格抬升，`2.0` 可生成；
+源节点上方的悬挑方块及两格抬升中间的熔岩节点都会阻断该路线。阶高候选还要求源节点上方有非负路径成本，
+且源节点不处于水中。25 项全部通过，自然 tick 绕火移动 57 tick 抵达、生命值 20、未着火，
+图查询没有额外加载区块。日志与世界位于 `_work/maid-land-path-smoke/seed-0-1796464159933/`，结果为
+`PASS`，`SUMMARY probes=25 graphFailures=0 actualWorld=true`。
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-land-path-smoke.gradle -PmaidLandPathSmokeNativeJdk=true spotlessApply build runServer --offline --no-problems-report
+```
+
+此片仍使用 1.7.10 的安全点和下落候选生成，不能视为现代 evaluator 的完整移植；余项记录在
+`PORTING_TODO.md`。

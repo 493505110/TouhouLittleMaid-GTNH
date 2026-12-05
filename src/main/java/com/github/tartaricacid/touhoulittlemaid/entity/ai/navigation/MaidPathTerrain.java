@@ -244,7 +244,7 @@ final class MaidPathTerrain {
         return height;
     }
 
-    private boolean canReadCollisionShape(Block block, int x, int y, int z) {
+    boolean canReadCollisionShape(Block block, int x, int y, int z) {
         // Match the swim graph's known connected-shape dependencies, without adding a halo to normal cells.
         if (!(block instanceof BlockStairs || block instanceof BlockFence
             || block instanceof BlockWall
@@ -257,6 +257,30 @@ final class MaidPathTerrain {
             }
         }
         return true;
+    }
+
+    boolean isBlockCollisionFree(AxisAlignedBB bounds) {
+        int minX = MathHelper.floor_double(bounds.minX);
+        int minY = MathHelper.floor_double(bounds.minY);
+        int minZ = MathHelper.floor_double(bounds.minZ);
+        int maxX = MathHelper.floor_double(bounds.maxX + 1.0D) - 1;
+        int maxY = MathHelper.floor_double(bounds.maxY + 1.0D) - 1;
+        int maxZ = MathHelper.floor_double(bounds.maxZ + 1.0D) - 1;
+        if (!this.world.checkChunksExist(minX, minY, minZ, maxX, maxY, maxZ)) {
+            return false;
+        }
+        // Match World#func_147461_a's extra lower collision row before invoking block callbacks.
+        for (int x = minX; x <= maxX; x++) {
+            for (int z = minZ; z <= maxZ; z++) {
+                for (int y = minY - 1; y <= maxY; y++) {
+                    if (!canReadCollisionShape(this.world.getBlock(x, y, z), x, y, z)) {
+                        return false;
+                    }
+                }
+            }
+        }
+        return this.world.func_147461_a(bounds)
+            .isEmpty();
     }
 
     boolean isRawBlocked(int x, int y, int z) {

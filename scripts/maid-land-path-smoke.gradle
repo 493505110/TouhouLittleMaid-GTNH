@@ -6,7 +6,7 @@ gradle.beforeProject { p ->
             def runRoot = p.file('_work/maid-land-path-smoke')
             def smoke = p.sourceSets.create('maidLandPathRegression')
             smoke.java.srcDir(p.file('src/smoke/java'))
-            smoke.java.include('**/MaidLandPathSmoke.java')
+            smoke.java.include('**/MaidLandPathSmoke.java', '**/MaidLandNodeEvaluatorProbe.java')
             smoke.compileClasspath += p.sourceSets.main.output + p.sourceSets.main.compileClasspath
             p.tasks.named(smoke.compileJavaTaskName, JavaCompile).configure {
                 dependsOn(p.tasks.named('classes'))
