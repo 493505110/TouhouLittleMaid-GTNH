@@ -113,22 +113,38 @@ final class MaidLandNodeEvaluator {
         if (isAccepted(from, direct)) {
             return direct;
         }
-        for (int step = 1; step <= maxStepNodes; step++) {
-            if (cannotStepPast(x, y + step - 1, z)) {
-                break;
-            }
-            PathPoint raised = accessor.touhou_little_maid$getSafePoint(this.maid, x, y + step, z, this.size, 0);
-            if (raised != null && raised.yCoord > y && isAccepted(from, raised) && stepClearance(from, raised)) {
-                return raised;
-            }
+        PathPoint raised = findRaisedNode(from, x, y + 1, z, maxStepNodes - 1, accessor);
+        return raised != null && requiresStepClearance(raised) && !stepClearance(from, raised) ? null : raised;
+    }
+
+    private PathPoint findRaisedNode(PathPoint from, int x, int y, int z, int remaining, PathFinderAccessor accessor) {
+        if (remaining < 0 || !hasLoadedEvaluationColumn(x, y, z) || !hasLoadedEvaluationColumn(x, y + remaining, z)) {
+            return null;
         }
-        return null;
+        PathPoint candidate = accessor.touhou_little_maid$getSafePoint(this.maid, x, y, z, this.size, 0);
+        if (isAccepted(from, candidate)) {
+            return candidate;
+        }
+        if (remaining == 0 || cannotStepPast(x, y, z)) {
+            return null;
+        }
+        PathPoint raised = findRaisedNode(from, x, y + 1, z, remaining - 1, accessor);
+        if (raised == null) {
+            return null;
+        }
+        return requiresStepClearance(raised) && !stepClearance(from, raised) ? null : raised;
+    }
+
+    private boolean requiresStepClearance(PathPoint point) {
+        MaidPathTerrain.Terrain type = this.terrain.typeAt(point.xCoord, point.yCoord, point.zCoord);
+        return type == MaidPathTerrain.Terrain.OPEN || type == MaidPathTerrain.Terrain.WALKABLE;
     }
 
     private boolean cannotStepPast(int x, int y, int z) {
         MaidPathTerrain.Terrain type = this.terrain.typeAt(x, y, z);
-        return type == MaidPathTerrain.Terrain.FENCE || type == MaidPathTerrain.Terrain.LAVA
-            || type == MaidPathTerrain.Terrain.DAMAGE_OTHER;
+        // Modern recursion stops at fences (unless canWalkOverFences), trapdoors and unpassable rails.
+        return type == MaidPathTerrain.Terrain.FENCE || type == MaidPathTerrain.Terrain.TRAPDOOR
+            || type == MaidPathTerrain.Terrain.UNPASSABLE_RAIL;
     }
 
     private boolean isAccepted(PathPoint from, PathPoint point) {

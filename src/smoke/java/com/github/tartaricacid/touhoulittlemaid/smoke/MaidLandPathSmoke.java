@@ -90,6 +90,7 @@ public final class MaidLandPathSmoke {
             probe("FLOOR_RISE_LIMIT", this::floorRiseLimit);
             probe("WATER_FLOAT_FLOOR", this::waterFloatFloor);
             probe("MULTI_LEVEL_STEP", this::multiLevelStep);
+            probe("STEP_RECURSION_TYPE", this::stepRecursionType);
             probe("ONE_SIDE_BLOCKED", this::oneSideBlocked);
             probe("CORNER_CUT_BLOCKED", this::blockedCorner);
             probe("DIAGONAL_OPENABLE_DOOR", this::doorCorner);
@@ -281,11 +282,18 @@ public final class MaidLandPathSmoke {
         require(
             !MaidLandNodeEvaluatorProbe.hasNeighbor(maid, from, twoBlocksUp),
             "a source-column overhang blocks the upward clearance check");
-        world.setBlockToAir(X, Y + 2, Z);
-        world.setBlock(X + 1, Y + 1, Z, Blocks.lava, 0, 2);
+    }
+
+    private void stepRecursionType() {
+        fill(X, Y, Z, X + 1, Y + 3, Z, Blocks.air);
+        world.setBlock(X + 1, Y, Z, Blocks.stone, 0, 2);
+        world.setBlock(X + 1, Y + 1, Z, Blocks.trapdoor, 0, 2);
+        maid.stepHeight = 2.0F;
+        PathPoint from = new PathPoint(X, Y, Z);
+        PathPoint twoBlocksUp = new PathPoint(X + 1, Y + 2, Z);
         require(
             !MaidLandNodeEvaluatorProbe.hasNeighbor(maid, from, twoBlocksUp),
-            "a dangerous intermediate node blocks recursive step-up");
+            "a closed trapdoor type blocks recursive step-up");
     }
 
     private void blockedCorner() {

@@ -7290,3 +7290,20 @@ SHA-256：`3CD09E59F9C8A9A65F69D70AE62731CEB5BFAF91744965FE14A2B5DCC4468D2E`；
 ```
 
 该规则补齐了浮水节点地板高度，但节点类型分类、`findAcceptedNode` 递归和完整碰撞扫掠仍有差异。
+
+## 293. P3：陆地阶高递归与中间节点类型
+
+2026-12-05。阶高候选现在按现代 `findAcceptedNode` 的递归形状逐层评估，每一层先调用旧版安全点并验证
+成本和地板抬升，再决定是否递归。栅栏、活板门和不可通行铁轨遵守现代的递归终止条件；1.7.10 没有粉雪类型。
+宽度小于 1 的女仆在最终节点为 OPEN / WALKABLE 时继续执行源节点竖向碰撞净空检查。
+
+真实 Forge 服务端保留此前 26 项，并增加两格阶高中间活板门拒绝用例；`stepHeight=1.99/2.0` 边界、两格石墙
+可达及源头悬挑阻挡仍通过。27 项探针零失败，女仆自然 tick 绕火 56 tick 抵达，生命值 20、未着火；
+查询未加载额外区块。日志与世界位于 `_work/maid-land-path-smoke/seed-0-1796466110162/`，结果为 `PASS`，
+`SUMMARY probes=27 graphFailures=0 actualWorld=true`。
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-land-path-smoke.gradle -PmaidLandPathSmokeNativeJdk=true spotlessApply build runServer --offline --no-problems-report
+```
+
+阶高接受规则仍通过 1.7.10 地形与碰撞 API 近似；现代特殊路径类型和沿途碰撞采样尚未完整移植。
