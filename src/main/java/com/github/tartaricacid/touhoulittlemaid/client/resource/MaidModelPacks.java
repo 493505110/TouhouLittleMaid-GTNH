@@ -643,7 +643,14 @@ public final class MaidModelPacks {
             return 1.0F;
         }
         float scale = value.getAsFloat();
-        return Float.isFinite(scale) && scale > 0.0F ? scale : 1.0F;
+        if (!Float.isFinite(scale)) {
+            return 1.0F;
+        }
+        // PORT: upstream MaidModelInfo#decorate limits entity scale, but leaves item scale independent.
+        if ("render_entity_scale".equals(key)) {
+            return Math.max(0.2F, Math.min(2.0F, scale));
+        }
+        return scale > 0.0F ? scale : 1.0F;
     }
 
     public static String textOr(JsonObject json, String key, String fallback) {

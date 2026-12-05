@@ -114,11 +114,7 @@ public class ItemGarageKit extends ItemBlock {
             String entityName = StatCollector.translateToLocal(key);
             return prefix + (entityName.equals(key) ? id : entityName);
         }
-        String name = StatCollector.translateToLocal("skin.touhou_little_maid." + skin);
-        if (name.equals("skin.touhou_little_maid." + skin)) {
-            name = skin;
-        }
-        return prefix + name;
+        return prefix + TouhouLittleMaid.PROXY.garageKitModelName(skin);
     }
 
     @Override

@@ -45,7 +45,7 @@ public final class InnerClassify {
         if (item instanceof ItemHoe) {
             return extraPre + "hoe";
         }
-        if (item instanceof ItemPotion) {
+        if (item instanceof ItemPotion && ItemPotion.isSplash(stack.getItemDamage())) {
             return extraPre + "throwable_potion";
         }
         if (BattlegearShieldCompat.isShield(stack)) {

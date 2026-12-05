@@ -7433,3 +7433,32 @@ Amazon Corretto 25.0.4，保留配置缓存；完整构建与专项成功，2m 8
 1m 38s、38 项任务，配置缓存已存储。日志 `_work/upstream-fixes-p2.log`，
 目录 `_work/maid-altar-entity-smoke/run-1796475173024/` 的 result.txt 为 PASS；
 输出 `ALTAR_ENTITY_PLACEHOLDER_PASS` 和 `ALTAR_ENTITY_COMPLETE_PASS`。未执行完整 GTNH 整包验收。
+
+## 300. P5：药水动画分类、模型缩放与手办名称
+
+2026-12-05。对照上游 InnerClassify、MaidModelInfo#decorate 和 ItemGarageKit#getName。
+1.7.10 ItemPotion.isSplash(metadata) 区分喷溅与可饮用药水；女仆包实体缩放夹取
+0.2–2.0，保留有限数校验和独立的物品缩放；手办经客户端代理读取模型元数据名称，
+CommonProxy 保留普通语言键 / 原始 ID 回退，不加载客户端模型类。
+
+新增隔离原生客户端专项，不改变生产模型资产：使用既有 winefox 几何 / 纹理生成本地测试包，
+包位于忽略运行目录并附来源 / CC BY-NC-SA 4.0 说明，生产目录无新资产。
+实际验证水瓶、普通与喷溅药水四种 metadata 的双手 hold / swing 条件，普通 drink 动作保留；
+真实载入 -1、0、0.1、10、0.65 五种实体缩放，结果分别为 0.2、0.2、0.2、2、0.65，
+每项 render_item_scale=10 均保持独立；中英文模型包名称、字面名称、内置短 ID、
+未知模型、普通 / 未注册实体名称及实际 ItemStack tooltip 均通过。
+测试覆盖真实客户端生产谓词与资源数据，不替代动画逐帧肉眼验收。
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-client-parity-smoke.gradle -PclientParityNativeJdk=true spotlessApply build runClient --offline --no-problems-report
+```
+
+初次 `_work/upstream-fixes-p5.log` 已通过行为检查及构建（1m 59s），但 JVM 退出与
+集成服保存竞争，末尾出现无完整堆栈的 Client Shutdown Thread 异常。
+夹具调整为先原生 loadWorld(null) 等待集成服停止再 shutdown，生产逻辑未因此修改。
+复跑 `_work/upstream-fixes-p5-final.log` 完整构建 / 客户端成功（56s、40 项任务），
+集成服正常保存、卸载三维度，没有上述退出异常。结果目录
+`_work/maid-client-parity-smoke/run-1796475574765/` 为 PASS，输出 MAID_CLIENT_PARITY_PASS。
+日志 checks=99 含启动轮询断言，不代表 99 个独立功能场景。
+两轮均为 Amazon Corretto 25.0.4 / Angelica，保留配置缓存；新增脚本执行期不捕获 Project。
+本专项不覆盖 Java 17 完整 GTNH 整包或真实外部模型包的全部兼容性。

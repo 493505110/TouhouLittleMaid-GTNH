@@ -99,6 +99,7 @@ import com.github.tartaricacid.touhoulittlemaid.gui.GuiSchedulePosWarning;
 import com.github.tartaricacid.touhoulittlemaid.gui.GuiServantBellSet;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemChair;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
+import com.github.tartaricacid.touhoulittlemaid.model.MaidSkins;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidAttackListMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidBaubleMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidEquipmentMessage;
@@ -147,6 +148,14 @@ public class ClientProxy extends CommonProxy {
     @Override
     public List<String> garageKitModelIds() {
         return List.copyOf(MaidModelPacks.ids());
+    }
+
+    @Override
+    public String garageKitModelName(String modelId) {
+        if (MaidSkins.exists(modelId) || !MaidModelPacks.exists(modelId)) {
+            return super.garageKitModelName(modelId);
+        }
+        return MaidModelPacks.getDisplayName(modelId);
     }
 
     @Override

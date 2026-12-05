@@ -37,23 +37,30 @@
       管理器恢复；取消 / 碰撞 / 无效配方保留物品，空中 NEI 查询保留。按上游 null 库存语义跳过
       原料 NBT 复制，支持占位物生成默认女仆；真实祭坛缺少胶片仍拒绝。原生玩家入口、已有祭坛
       与 CraftTweaker 回归及完整构建通过，见 `TESTING.md` 第 299 节。
-- [ ] P5：区分 Gecko 条件动画中的可饮用与喷溅药水。本端
+- [x] P5：区分 Gecko 条件动画中的可饮用与喷溅药水。本端
       `client/animation/gecko/condition/InnerClassify.java:48–49` 对所有 `ItemPotion` 返回
       `throwable_potion`；上游同类 `:35–36` 只匹配 `ThrowablePotionItem`。
       1.7.10 饮用 / 喷溅药水共用一个物品类，已有 `ItemPotion.isSplash(metadata)` 可区分。
       普通药水或水瓶因此会选择投掷药水的持物 / 挥手 clip；内置动画已有对应 clip。
       此结论不表示实际喝药、药效或 `drink` 动画失效。
-- [ ] P5：对齐女仆模型包实体缩放的范围限制。上游
+      已使用原生 ItemPotion.isSplash 过滤；真实客户端验证水瓶、普通药水和喷溅药水的
+      双手持物 / 挥手条件，以及可饮用药水的 drink 动作保留，见 `TESTING.md` 第 300 节。
+- [x] P5：对齐女仆模型包实体缩放的范围限制。上游
       `client/resource/pojo/MaidModelInfo.java:256` 将 `render_entity_scale` 夹到 0.2–2.0；
       本端 `client/resource/MaidModelPacks.java:452,638–648` 只检查有限正数，
       `client/renderer/entity/RenderMaid.java:173–174` 直接应用该值。
       同一包配置 10 时上游缩放为 2，本端为 10；配置 0.1 时分别为 0.2 和 0.1。
       本端坐垫加载器已保留该限制；本项仅针对女仆模型，不把物品缩放错误并入结论。
-- [ ] P2 / P5：手办名称读取自定义模型包元数据。本端 `item/ItemGarageKit.java:107–121`
+      已只对 render_entity_scale 夹取 0.2–2.0，保留有限值校验及独立的物品缩放规则；
+      隔离本地包的负数、零、0.1、10、0.65 五种配置实际载入通过，见第 300 节。
+- [x] P2 / P5：手办名称读取自定义模型包元数据。本端 `item/ItemGarageKit.java:107–121`
       只查询 `skin.touhou_little_maid.<modelId>`，缺少语言键时直接显示原始 ID；上游同类
       `:96–100` 从模型条目读取名称并经 `ParseI18n` 本地化。本端模型列表已有
       `MaidModelPacks#getDisplayName`，但手办未接入。自定义包没有另行提供上述旧语言键时，
       手办会显示 `namespace:model`，与模型选择页及上游名称不同。
+      已经客户端代理读取自定义包模型元数据名称；普通实体、内置短 ID 和未知 ID 保留原回退。
+      CommonProxy 不引用客户端模型类。原生客户端验证中英文 / 字面名称及真实 ItemStack tooltip，
+      完整构建与专项通过，见第 300 节。
 - [x] P6：补齐 `maid_num` 管理命令的多玩家选择器。本端 `command/CommandTLM.java:61`
       使用 `CommandBase#getPlayer` 且未覆写 `isUsernameIndex`；原生 `matchOnePlayer`
       对多个结果返回 null，因此两人以上在线时 `/tlm maid_num set @a 0` 会报找不到玩家。

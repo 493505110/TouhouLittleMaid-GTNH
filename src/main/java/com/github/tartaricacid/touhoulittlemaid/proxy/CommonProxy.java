@@ -3,6 +3,7 @@ package com.github.tartaricacid.touhoulittlemaid.proxy;
 import java.util.List;
 
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.StatCollector;
 import net.minecraftforge.common.MinecraftForge;
 
 import com.github.tartaricacid.touhoulittlemaid.Tags;
@@ -243,6 +244,13 @@ public class CommonProxy {
 
     public List<String> garageKitModelIds() {
         return MaidSkins.getAll();
+    }
+
+    /** PORT: upstream ItemGarageKit#getName resolves client model metadata without loading it on a server. */
+    public String garageKitModelName(String modelId) {
+        String key = "skin.touhou_little_maid." + modelId;
+        String name = StatCollector.translateToLocal(key);
+        return name.equals(key) ? modelId : name;
     }
 
     protected void registerEntities() {
