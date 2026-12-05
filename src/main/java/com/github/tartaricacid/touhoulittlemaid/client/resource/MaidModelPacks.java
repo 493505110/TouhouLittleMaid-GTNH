@@ -13,9 +13,11 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
@@ -33,6 +35,8 @@ import com.github.tartaricacid.touhoulittlemaid.client.animation.legacy.LegacyFe
 import com.github.tartaricacid.touhoulittlemaid.client.animation.legacy.LegacyMaidAnimation;
 import com.github.tartaricacid.touhoulittlemaid.client.animation.legacy.LegacyMaidPose;
 import com.github.tartaricacid.touhoulittlemaid.client.animation.legacy.LegacyScriptAnimation;
+import com.github.tartaricacid.touhoulittlemaid.client.gui.entity.cache.MaidThumbnailCache;
+import com.github.tartaricacid.touhoulittlemaid.client.model.bedrock.StaticGeoModelLoader;
 import com.github.tartaricacid.touhoulittlemaid.client.model.chair.ChairModelLoader;
 import com.github.tartaricacid.touhoulittlemaid.client.model.geo.MaidAssetLoader;
 import com.github.tartaricacid.touhoulittlemaid.client.model.geo.MaidGeoModel;
@@ -77,9 +81,37 @@ public final class MaidModelPacks {
     private static final Map<String, MaidModelEntry> HASHED_EGGS = new LinkedHashMap<>();
     private static final List<MaidModelPack> PACKS = new ArrayList<>();
     private static final MaidPackLanguages LANGUAGES = new MaidPackLanguages();
+    private static final Set<Integer> TEXTURES = new HashSet<>();
     private static boolean loaded;
+    private static long revision;
 
     private MaidModelPacks() {}
+
+    /** PORT: upstream ReloadResourceEvent; called on the client thread after the resource manager reloads. */
+    public static void reload() {
+        MaidThumbnailCache.clear();
+        TEXTURES.forEach(TextureUtil::deleteTexture);
+        TEXTURES.clear();
+        ENTRIES.clear();
+        NORMAL_EGGS.clear();
+        HASHED_EGGS.clear();
+        PACKS.clear();
+        LANGUAGES.clear();
+        ChairModelLoader.clear();
+        MaidAssetLoader.clear();
+        StaticGeoModelLoader.clearCache();
+        loaded = false;
+        try {
+            load();
+        } finally {
+            // Existing entities and open browsers must drop animation queues and metadata from the previous load.
+            revision++;
+        }
+    }
+
+    public static long revision() {
+        return revision;
+    }
 
     public static void load() {
         if (loaded) {
@@ -628,6 +660,7 @@ public final class MaidModelPacks {
                 TextureUtil.deleteTexture(id);
                 throw failure;
             }
+            TEXTURES.add(id);
             return new MaidModelPack.Icon(id, frames, delay);
         } catch (IOException | RuntimeException e) {
             TouhouLittleMaid.LOGGER.warn("Failed to load model pack icon from {}", sourceName, e);
@@ -743,7 +776,9 @@ public final class MaidModelPacks {
             texture.loadTexture(
                 Minecraft.getMinecraft()
                     .getResourceManager());
-            return texture.getGlTextureId();
+            int id = texture.getGlTextureId();
+            TEXTURES.add(id);
+            return id;
         }
     }
 
@@ -780,7 +815,9 @@ public final class MaidModelPacks {
             texture.loadTexture(
                 Minecraft.getMinecraft()
                     .getResourceManager());
-            return texture.getGlTextureId();
+            int id = texture.getGlTextureId();
+            TEXTURES.add(id);
+            return id;
         }
     }
 }

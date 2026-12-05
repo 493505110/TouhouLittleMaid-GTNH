@@ -1,0 +1,57 @@
+// MIT. Native F3+T resource-lifecycle regression. Generated fixtures stay in the isolated run directory.
+gradle.beforeProject { p ->
+    p.afterEvaluate {
+        if (p == p.rootProject) {
+            def runDir = p.file(p.findProperty('modelReloadDir') ?: "_work/maid-model-reload-smoke/run-${System.currentTimeMillis()}")
+            def smoke = p.sourceSets.create('maidModelReloadRegression')
+            smoke.java.srcDir(p.file('src/smoke/java'))
+            smoke.java.include('**/MaidModelReloadSmoke.java')
+            smoke.compileClasspath += p.sourceSets.main.output + p.sourceSets.main.compileClasspath
+            p.tasks.named(smoke.compileJavaTaskName, JavaCompile).configure {
+                dependsOn(p.tasks.named('classes'))
+                if ((p.findProperty('modelReloadNativeJdk') ?: 'false').toString().toBoolean()) {
+                    options.release.unset()
+                    sourceCompatibility = '17'
+                    targetCompatibility = '17'
+                } else options.release.set(17)
+            }
+            def smokeDevJar = p.tasks.register('maidModelReloadSmokeDevJar', Jar) {
+                dependsOn(p.tasks.named(smoke.classesTaskName))
+                from(smoke.output)
+                destinationDirectory.set(p.layout.projectDirectory.dir('_work/maid-model-reload-smoke/package'))
+                archiveFileName.set('tlm-model-reload-smoke-dev.jar')
+            }
+            def release = p.tasks.named('reobfJar').get()
+            p.tasks.register('packageMaidModelReloadSmoke', release.class.superclass) {
+                setInputJarFromTask(smokeDevJar)
+                mcVersion.set(release.mcVersion)
+                srg.set(release.srg)
+                fieldCsv.set(release.fieldCsv)
+                methodCsv.set(release.methodCsv)
+                exceptorCfg.set(release.exceptorCfg)
+                recompMcJar.set(release.recompMcJar)
+                referenceClasspath.from(release.referenceClasspath, smoke.compileClasspath)
+                destinationDirectory.set(p.layout.projectDirectory.dir('_work/maid-model-reload-smoke/package'))
+                archiveFileName.set('tlm-model-reload-smoke.jar')
+            }
+            p.tasks.named('runClient', JavaExec).configure {
+                dependsOn(p.tasks.named(smoke.classesTaskName))
+                classpath(smoke.output)
+                workingDir(runDir)
+                args('--width', '854', '--height', '480')
+                doFirst {
+                    runDir.mkdirs()
+                    new File(runDir, 'result.txt').delete()
+                    def config = new File(runDir, 'config/angelica-options.json')
+                    config.parentFile.mkdirs()
+                    config.text = '{"advanced":{"multi_draw_mode":"DIRECT"}}\n'
+                    logger.lifecycle('MAID_MODEL_RELOAD_DIRECTORY ' + runDir)
+                }
+                doLast {
+                    def result = new File(runDir, 'result.txt')
+                    if (!result.isFile() || result.text.trim() != 'PASS') throw new GradleException('Model reload smoke did not report PASS: ' + runDir)
+                }
+            }
+        }
+    }
+}

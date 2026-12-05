@@ -7491,3 +7491,83 @@ Amazon Corretto 25.0.4；配置缓存保留并存储；完整构建与原生服�
 输出 `MAID_AI_NATIVE_TIMING_PASS`（含 `completeDuration=true combinedThreshold=true`）
 及 `MAID_COMMAND_XP_PASS`，服务端正常保存并卸载三维度。`test` 仍为 NO-SOURCE，
 行为证据来自独立 Forge 冒烟；本轮未重跑 Java 17 / 完整 GTNH 整包验收。
+
+## 302. P3：弓箭友军命中保护
+
+2026-12-05。对照锁定上游 `event/EntityHurtEvent#onArrowImpact`，以
+`ArrowImpactMixin` 在原生 EntityArrow 的碰撞候选查询中过滤同主宠物、主人 / 同队实体和
+`maidRangedAttackIgnore`。已核对真实 `EntityTameable#func_152113_b`、`isOnSameTeam`
+与 `EntityArrow#onUpdate`；空主人串不构成同主关系。1.7.10 没有 ProjectileImpactEvent，
+原生箭在伤害调用前点燃、拒绝伤害又会反弹，因此只取消伤害事件无法复现保护。
+
+独立无 Mod 注解的 MaidArrowProtectionChecks 由精简服 wrapper 或整包 controller 调用，
+通过实际 WorldServer.updateEntityWithOptionalForce 更新 EntityArrow / EntityMaidArrow。
+15 场景检查生命、点燃、击退、嵌箭、存活和飞行方向，覆盖主人、同主狼 / 女仆、队友、
+忽略名单、异主宠物、陌生生存玩家、空主人串、其他驯服射手、普通玩家 / 骷髅 / 无主箭、
+友军后方目标、方块嵌入及女仆早期重力补偿。普通箭不会因女仆的命中忽略配置而失去原生伤害。
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-arrow-protection-smoke.gradle -PmaidArrowSmokeNativeJdk=true spotlessApply build runServer --offline --no-problems-report
+```
+
+Amazon Corretto 25.0.4，完整构建和专项成功（3m 23s，37 项任务），配置缓存保留。
+日志 `_work/remaining-align/arrow-build-smoke.log`，结果目录
+`_work/maid-arrow-protection-smoke/run-1796480797823/` 为 PASS，输出 MAID_ARROW_PROTECTION_PASS cases=15。
+服务端正常保存 / 卸载三维度。平台适配允许同一 tick 命中被保护友军背后的敌人，不声称与
+现代取消最近命中后的逐 tick 射线时序完全相同。
+
+## 303. P3：替换陆地原生安全点并对齐类型接受流程
+
+2026-12-05。依据上游 MaidNodeEvaluator 和锁定 1.20.1 WalkNodeEvaluator，移除本端
+PathFinder.getSafePoint 及 PathFinderAccessor。陆地 A* 与食物 BFS 共享现代类型接受流程：
+全体积类型 / 成本缓存、逐层阶高和下落、方向相关净空、部分碰撞源扫掠、独立梯子节点、
+浮水起点与 OPEN 中心的包围盒角落回退。修正把 WATER 当成禁止阶高来源的错误；现代限制
+STICKY_HONEY 在目标原版不存在。普通候选按类型接受，扫掠用于现代对应的特殊分支。
+
+既有 32 组图检查扩充为 42 组，覆盖水中和边缘触水起点、OPEN 角落、底部闭合活板门、
+轨道起点上下文、半砖、3 格接受 / 4 格拒绝的落差、下落熔岩、水源阶高及斜向悬挑净空。
+连同原生 tick 绕火移动共 43 项，零失败；女仆 56 tick 满血抵达，未点燃，图查询零新增区块。
+普通坐标导航、实体目标导航和食物 BFS 的对应路线判断同时通过。
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-land-path-smoke.gradle -PmaidLandPathSmokeNativeJdk=true spotlessApply build runServer --offline --no-problems-report
+```
+
+Amazon Corretto 25.0.4，完整构建及专项通过（1m 33s，37 项任务），配置缓存保留。
+初轮 `_work/remaining-align/land-build-smoke.log` 的 42 项通过后，交叉审查发现深落差拒绝会污染
+同坐标的原始地形缓存。现将原始地形与可变节点状态分离，仅部分碰撞节点关闭；
+新增同一个 evaluator 先拒绝 4 格、再从较低来源接受同一 3 格落点的回归，避免新建 evaluator 掩盖时序问题。
+最终日志 `_work/remaining-align/land-final-build-smoke.log`，结果目录
+`_work/maid-land-path-smoke/seed-0-1796481525160/` 为 PASS；SUMMARY probes=43 graphFailures=0。
+地板和净空使用 Forge 1.7.10 实际碰撞回调；没有引入现代 Minecraft API。
+粉雪 / 蜂蜜 / 水浸状态及任意第三方现代路径 hook 没有通用对应入口，保留明确的平台边界。
+水下仍使用既有站姿图；本节不恢复已放弃的游泳碰撞箱或低矮水道通行。
+
+## 304. P5：本地女仆与坐垫模型包 F3+T 完整重载
+
+2026-12-05。对照上游 ReloadResourceEvent、CustomPackLoader 和 GeckoModelLoader，在
+ClientProxy 注册真正的 IReloadableResourceManager listener，注册时立即初始化，F3+T 时
+重新扫描 tlm_custom_pack 文件夹 / ZIP。释放加载器拥有的纹理、图标、缩略图、几何、动画、
+条件和语言数据，移除坐垫在 TextureManager 中保留的旧 ZIP 纹理对象；不清理附属手动注册的条件。
+版本号使现有女仆 / 坐垫重建动画队列，已打开的列表和详情改用新元数据；删包时返回列表或默认
+外观，保留实体原有模型 ID。玩家外观请求仍由既有请求身份校验阻止过期异步结果提交。
+本地包手册改为 F3+T 文案；既有音效资源域枚举触发的重载路径保留。
+
+MaidModelReloadSmoke 在真实客户端调用 Minecraft.refreshResources（F3+T 同一路径），
+使用夹具原创生成的 MIT 几何、动画与 PNG，执行文件夹 / ZIP 增改删；检查真实 GL 贴图红→绿、
+几何与 clip 替换、已删条件消失、旧实体 / 浏览器 / 女仆详情 / 坐垫详情更新、GPU 缩略图释放、
+重复重载无资源数量累积、删包不改存档 ID、外部条件对象保留及声音资源版本增长。48 项断言通过。
+初轮 `_work/remaining-align/reload-build-smoke.log` 因夹具没有启用默认关闭的模型图标缓存，
+在“重载前确实已有 GPU 缩略图”断言失败；夹具临时开启并 finally 恢复配置，保留此断言，
+没有把空缓存清理当作通过证据。生产同时将条件清理收窄至 owned animation keys。
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-model-reload-smoke.gradle -I scripts/maid-dedicated-acceptance.gradle -PmodelReloadNativeJdk=true -PdedicatedNativeJdk=true spotlessApply build packageMaidModelReloadSmoke verifyMaidDedicatedAcceptanceJars runClient --offline --no-problems-report
+```
+
+Amazon Corretto 25.0.4，配置缓存保留；完整构建、客户端专项与独立验收 JAR 包装成功，
+2m 1s、50 项任务。最终日志 `_work/remaining-align/reload-final-build-smoke.log`，
+目录 `_work/maid-model-reload-smoke/run-1796481590543/` 为 PASS，输出 MAID_MODEL_RELOAD_PASS checks=48。
+集成服正常卸载后客户端退出。独立重混淆夹具
+`_work/maid-model-reload-smoke/package/tlm-model-reload-smoke.jar` 的目标为 Java 17，
+包装验证不代替实际完整 GTNH / Java 17 运行；该证据另记下一节。

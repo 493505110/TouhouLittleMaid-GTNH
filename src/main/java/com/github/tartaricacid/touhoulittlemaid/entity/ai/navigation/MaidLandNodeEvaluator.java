@@ -2,26 +2,23 @@ package com.github.tartaricacid.touhoulittlemaid.entity.ai.navigation;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import net.minecraft.block.Block;
-import net.minecraft.block.BlockDoor;
-import net.minecraft.block.BlockFenceGate;
 import net.minecraft.block.material.Material;
-import net.minecraft.entity.Entity;
-import net.minecraft.pathfinding.PathFinder;
 import net.minecraft.pathfinding.PathPoint;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
-import com.github.tartaricacid.touhoulittlemaid.mixin.PathFinderAccessor;
 
 // MIT. PORT: upstream entity/ai/navigation/MaidNodeEvaluator — share land types and costs between A* and food BFS.
-// Legacy getSafePoint supplies fall geometry; modern diagonal, step-rise and clearance checks filter the graph.
+// PORT: vanilla 1.20 WalkNodeEvaluator — use its typed step/fall recursion with actual 1.7.10 block callbacks.
 final class MaidLandNodeEvaluator {
 
     private static final int[] STEP_X = { 0, -1, 1, 0 };
@@ -33,9 +30,11 @@ final class MaidLandNodeEvaluator {
     private final EntityMaid maid;
     private final World world;
     private final MaidPathTerrain terrain;
-    private final PathFinder legacy;
     private final PathPoint size;
     private final Map<PathPoint, Integer> costs = new HashMap<>();
+    private final Map<PathPoint, MaidPathTerrain.Terrain> types = new HashMap<>();
+    private final Map<PathPoint, MaidPathTerrain.Terrain> nodeTypes = new HashMap<>();
+    private final Set<PathPoint> closed = new HashSet<>();
     private final Map<PathPoint, Double> floorLevels = new HashMap<>();
 
     MaidLandNodeEvaluator(EntityMaid maid) {
@@ -46,17 +45,6 @@ final class MaidLandNodeEvaluator {
             MathHelper.floor_float(maid.width + 1.0F),
             MathHelper.floor_float(maid.height + 1.0F),
             MathHelper.floor_float(maid.width + 1.0F));
-        // Modern land navigation permits water with a positive malus, rather than forbidding all water cells.
-        this.legacy = new PathFinder(this.world, true, maid.isOpenDoor(), false, false) {
-
-            @Override
-            public int getVerticalOffset(Entity entity, int x, int y, int z, PathPoint footprint) {
-                int offset = super.getVerticalOffset(entity, x, y, z, footprint);
-                // Intercept passable cells before getSafePoint uses them for stepping or falling.
-                // Solid supports retain the native blocking result; a negative standing type is never emitted.
-                return (offset == 1 || offset == 2) && cost(new PathPoint(x, y, z)) < 0 ? 0 : offset;
-            }
-        };
     }
 
     PathPoint start() {
@@ -64,7 +52,16 @@ final class MaidLandNodeEvaluator {
             MathHelper.floor_double(this.maid.posX),
             MathHelper.floor_double(this.maid.posY + 0.5D),
             MathHelper.floor_double(this.maid.posZ));
-        if (this.maid.onGround || this.maid.isInWater()) {
+        if (this.maid.isInWater()) {
+            int y = MathHelper.floor_double(this.maid.posY);
+            while (y < this.world.getActualHeight() && this.world.blockExists(current.xCoord, y, current.zCoord)
+                && this.world.getBlock(current.xCoord, y, current.zCoord)
+                    .getMaterial() == Material.water) {
+                y++;
+            }
+            return validStartOrCorner(new PathPoint(current.xCoord, y - 1, current.zCoord));
+        }
+        if (this.maid.onGround) {
             return validStartOrCorner(current);
         }
         return validStartOrCorner(findAirborneStart(current));
@@ -89,7 +86,9 @@ final class MaidLandNodeEvaluator {
     }
 
     private boolean isValidStart(PathPoint point) {
-        return hasLoadedEvaluationColumn(point.xCoord, point.yCoord, point.zCoord) && cost(point) >= 0;
+        return hasLoadedEvaluationColumn(point.xCoord, point.yCoord, point.zCoord)
+            && type(point) != MaidPathTerrain.Terrain.OPEN
+            && cost(point) >= 0;
     }
 
     private PathPoint findAirborneStart(PathPoint current) {
@@ -110,13 +109,7 @@ final class MaidLandNodeEvaluator {
     }
 
     private boolean isAirOrPathfindable(Block block, int x, int y, int z) {
-        if (block.isAir(this.world, x, y, z) || block.getBlocksMovement(this.world, x, y, z)) {
-            return true;
-        }
-        if (block instanceof BlockDoor door) {
-            return door.func_150015_f(this.world, x, y, z);
-        }
-        return block instanceof BlockFenceGate && BlockFenceGate.isFenceGateOpen(this.world.getBlockMetadata(x, y, z));
+        return block.isAir(this.world, x, y, z) || block.getBlocksMovement(this.world, x, y, z);
     }
 
     List<PathPoint> neighbors(PathPoint from) {
@@ -129,53 +122,111 @@ final class MaidLandNodeEvaluator {
         for (int i = 0; i < STEP_X.length; i++) {
             int x = from.xCoord + STEP_X[i];
             int z = from.zCoord + STEP_Z[i];
-            cardinal[i] = safePoint(from, x, from.yCoord, z, stepNodes);
+            cardinal[i] = safePoint(from, x, from.yCoord, z, stepNodes, STEP_X[i], STEP_Z[i]);
             offer(result, from, cardinal[i]);
         }
         for (int i = 0; i < DIAGONAL_X.length; i++) {
             int x = from.xCoord + DIAGONAL_X[i];
             int z = from.zCoord + DIAGONAL_Z[i];
-            PathPoint diagonal = safePoint(from, x, from.yCoord, z, stepNodes);
+            // WalkNodeEvaluator passes the north/south direction for a diagonal's recursive clearance column.
+            PathPoint diagonal = safePoint(from, x, from.yCoord, z, stepNodes, 0, DIAGONAL_Z[i]);
             PathPoint xSide = cardinal[DIAGONAL_SIDES[i][0]];
             PathPoint zSide = cardinal[DIAGONAL_SIDES[i][1]];
             if (isDiagonalValid(from, xSide, zSide, diagonal)) {
                 offer(result, from, diagonal);
             }
         }
-        if (this.maid.isOpenDoor() || this.maid.isOpenFenceGate() || this.maid.isActiveClimbing()) {
+        if (this.maid.isActiveClimbing()) {
             addSpecialNeighbors(from, result);
         }
         return new ArrayList<>(result.values());
     }
 
     private int maxStepNodes(PathPoint from) {
-        MaidPathTerrain.Terrain origin = this.terrain.typeAt(from.xCoord, from.yCoord, from.zCoord);
-        MaidPathTerrain.Terrain above = this.terrain.typeAt(from.xCoord, from.yCoord + 1, from.zCoord);
-        if (origin == MaidPathTerrain.Terrain.WATER || this.terrain.malus(above) < 0) {
+        if (terrainCost(new PathPoint(from.xCoord, from.yCoord + 1, from.zCoord)) < 0) {
             return 0;
         }
+        // Modern STICKY_HONEY disables stepping; 1.7.10 has no honey block/state. Water does not disable it.
         return MathHelper.floor_float(Math.max(1.0F, this.maid.stepHeight));
     }
 
-    private PathPoint safePoint(PathPoint from, int x, int y, int z, int maxStepNodes) {
-        if (!hasLoadedEvaluationColumn(x, y, z) || !hasLoadedEvaluationColumn(x, y + maxStepNodes, z)) {
+    private PathPoint safePoint(PathPoint from, int x, int y, int z, int maxStepNodes, int directionX, int directionZ) {
+        if (!hasLoadedEvaluationColumn(x, y, z)) {
             return null;
         }
-        PathFinderAccessor accessor = (PathFinderAccessor) this.legacy;
-        PathPoint direct = accessor.touhou_little_maid$getSafePoint(this.maid, x, y, z, this.size, 0);
-        if (isAccepted(from, direct)) {
-            if (!requiresSpecialSourceSweep(from) || sweepTo(direct)) {
-                return direct;
+        PathPoint cell = new PathPoint(x, y, z);
+        if (!floorRiseAllowed(from, cell)) {
+            return null;
+        }
+        MaidPathTerrain.Terrain cellType = type(cell);
+        PathPoint accepted = terrainCost(cell) >= 0 ? accepted(cell) : null;
+        if (requiresSpecialSourceSweep(from) && accepted != null && !sweepTo(accepted)) {
+            accepted = null;
+        }
+        if (cellType == MaidPathTerrain.Terrain.WALKABLE) {
+            return accepted;
+        }
+        if (accepted == null && maxStepNodes > 0 && !cannotStepPast(cellType)) {
+            accepted = safePoint(from, x, y + 1, z, maxStepNodes - 1, directionX, directionZ);
+            if (accepted != null && requiresStepClearance(accepted)
+                && !stepClearance(x - directionX, y + 1, z - directionZ, accepted)) {
+                accepted = null;
             }
         }
-        PathPoint raised = findRaisedNode(from, x, y + 1, z, maxStepNodes - 1, accessor);
-        return raised != null && requiresStepClearance(raised) && !stepClearance(from, raised) ? null : raised;
+        // Land navigation has canFloat=true, so WATER stays at its surface rather than sinking to the bottom.
+        if (cellType == MaidPathTerrain.Terrain.OPEN) {
+            int fall = 0;
+            while (cellType == MaidPathTerrain.Terrain.OPEN) {
+                if (--y < 0) {
+                    return blocked(cell);
+                }
+                if (fall++ >= this.maid.getMaxSafePointTries()) {
+                    return blocked(new PathPoint(x, y, z));
+                }
+                if (!hasLoadedEvaluationColumn(x, y, z)) {
+                    return null;
+                }
+                PathPoint below = new PathPoint(x, y, z);
+                cellType = type(below);
+                if (cellType != MaidPathTerrain.Terrain.OPEN && terrainCost(below) >= 0) {
+                    accepted = accepted(below);
+                    break;
+                }
+                if (terrainCost(below) < 0) {
+                    return blocked(below);
+                }
+            }
+        }
+        if (isPartialCollision(cellType) && accepted == null) {
+            this.nodeTypes.put(cell, cellType);
+            this.costs.put(cell, this.terrain.malus(cellType));
+            this.closed.add(cell);
+            return cell;
+        }
+        return accepted;
+    }
+
+    private PathPoint blocked(PathPoint cell) {
+        this.costs.put(cell, -1);
+        this.nodeTypes.put(cell, MaidPathTerrain.Terrain.BLOCKED);
+        // Modern getBlockedNode does not close the node or alter the raw terrain-type cache.
+        // A later approach with a smaller fall must be able to accept this coordinate again.
+        return cell;
+    }
+
+    private PathPoint accepted(PathPoint cell) {
+        this.nodeTypes.put(cell, type(cell));
+        this.costs.put(cell, Math.max(this.costs.getOrDefault(cell, 0), terrainCost(cell)));
+        return cell;
+    }
+
+    private static boolean isPartialCollision(MaidPathTerrain.Terrain type) {
+        return type == MaidPathTerrain.Terrain.FENCE || type == MaidPathTerrain.Terrain.DOOR_WOOD_CLOSED
+            || type == MaidPathTerrain.Terrain.DOOR_IRON_CLOSED;
     }
 
     boolean requiresSpecialSourceSweep(PathPoint from) {
-        MaidPathTerrain.Terrain type = this.terrain.classify(from);
-        return type == MaidPathTerrain.Terrain.FENCE || type == MaidPathTerrain.Terrain.DOOR_WOOD_CLOSED
-            || type == MaidPathTerrain.Terrain.DOOR_IRON_CLOSED;
+        return isPartialCollision(type(from));
     }
 
     boolean sweepTo(PathPoint target) {
@@ -205,52 +256,33 @@ final class MaidLandNodeEvaluator {
         return true;
     }
 
-    private PathPoint findRaisedNode(PathPoint from, int x, int y, int z, int remaining, PathFinderAccessor accessor) {
-        if (remaining < 0 || !hasLoadedEvaluationColumn(x, y, z) || !hasLoadedEvaluationColumn(x, y + remaining, z)) {
-            return null;
-        }
-        PathPoint candidate = accessor.touhou_little_maid$getSafePoint(this.maid, x, y, z, this.size, 0);
-        if (isAccepted(from, candidate)) {
-            return candidate;
-        }
-        if (remaining == 0 || cannotStepPast(x, y, z)) {
-            return null;
-        }
-        PathPoint raised = findRaisedNode(from, x, y + 1, z, remaining - 1, accessor);
-        if (raised == null) {
-            return null;
-        }
-        return requiresStepClearance(raised) && !stepClearance(from, raised) ? null : raised;
-    }
-
     private boolean requiresStepClearance(PathPoint point) {
-        MaidPathTerrain.Terrain type = this.terrain.typeAt(point.xCoord, point.yCoord, point.zCoord);
+        MaidPathTerrain.Terrain type = nodeType(point);
         return type == MaidPathTerrain.Terrain.OPEN || type == MaidPathTerrain.Terrain.WALKABLE;
     }
 
-    private boolean cannotStepPast(int x, int y, int z) {
-        MaidPathTerrain.Terrain type = this.terrain.typeAt(x, y, z);
+    private boolean cannotStepPast(MaidPathTerrain.Terrain type) {
         // Modern recursion stops at fences (unless canWalkOverFences), trapdoors and unpassable rails.
         return type == MaidPathTerrain.Terrain.FENCE || type == MaidPathTerrain.Terrain.TRAPDOOR
             || type == MaidPathTerrain.Terrain.UNPASSABLE_RAIL;
     }
 
     private boolean isAccepted(PathPoint from, PathPoint point) {
-        return point != null && cost(point) >= 0 && floorRiseAllowed(from, point);
+        return point != null && !this.closed.contains(point) && (cost(point) >= 0 || cost(from) < 0);
     }
 
-    private boolean stepClearance(PathPoint from, PathPoint to) {
+    private boolean stepClearance(int x, int y, int z, PathPoint to) {
         if (this.maid.width >= 1.0F) {
             return true;
         }
-        double floor = floorLevel(from);
+        double floor = floorLevel(new PathPoint(x, y, z));
         double ceiling = floorLevel(to) + this.maid.height;
         if (!Double.isFinite(floor) || !Double.isFinite(ceiling) || ceiling <= floor) {
             return false;
         }
         double halfWidth = this.maid.width * 0.5D;
-        double centerX = from.xCoord + 0.5D;
-        double centerZ = from.zCoord + 0.5D;
+        double centerX = x + 0.5D;
+        double centerZ = z + 0.5D;
         AxisAlignedBB clearance = AxisAlignedBB.getBoundingBox(
             centerX - halfWidth,
             floor + 0.001D,
@@ -269,27 +301,36 @@ final class MaidLandNodeEvaluator {
             || isWalkableDoor(xSide)
             || isWalkableDoor(zSide)
             || isWalkableDoor(diagonal)
+            || this.closed.contains(diagonal)
             || cost(diagonal) < 0) {
             return false;
         }
-        boolean narrowDoubleFence = this.maid.width < 0.5F
-            && this.terrain.typeAt(xSide.xCoord, xSide.yCoord, xSide.zCoord) == MaidPathTerrain.Terrain.FENCE
-            && this.terrain.typeAt(zSide.xCoord, zSide.yCoord, zSide.zCoord) == MaidPathTerrain.Terrain.FENCE;
+        boolean narrowDoubleFence = this.maid.width < 0.5F && nodeType(xSide) == MaidPathTerrain.Terrain.FENCE
+            && nodeType(zSide) == MaidPathTerrain.Terrain.FENCE;
         return (xSide.yCoord < origin.yCoord || cost(xSide) >= 0 || narrowDoubleFence)
             && (zSide.yCoord < origin.yCoord || cost(zSide) >= 0 || narrowDoubleFence);
     }
 
     private boolean isWalkableDoor(PathPoint point) {
-        return this.terrain.typeAt(point.xCoord, point.yCoord, point.zCoord) == MaidPathTerrain.Terrain.WALKABLE_DOOR;
+        return nodeType(point) == MaidPathTerrain.Terrain.WALKABLE_DOOR;
     }
 
     int cost(PathPoint point) {
-        return this.costs.computeIfAbsent(point, cell -> {
-            if (cell.yCoord < 0 || cell.yCoord + this.size.yCoord > this.world.getActualHeight()) {
-                return -1;
-            }
-            return this.terrain.malus(this.terrain.classify(cell));
-        });
+        return this.costs.computeIfAbsent(point, this::terrainCost);
+    }
+
+    private int terrainCost(PathPoint cell) {
+        return cell.yCoord < 0 || cell.yCoord + this.size.yCoord > this.world.getActualHeight() ? -1
+            : this.terrain.malus(type(cell));
+    }
+
+    private MaidPathTerrain.Terrain type(PathPoint cell) {
+        return this.types.computeIfAbsent(cell, this.terrain::classify);
+    }
+
+    private MaidPathTerrain.Terrain nodeType(PathPoint cell) {
+        MaidPathTerrain.Terrain nodeType = this.nodeTypes.get(cell);
+        return nodeType == null ? type(cell) : nodeType;
     }
 
     private void offer(Map<PathPoint, PathPoint> result, PathPoint from, PathPoint point) {
@@ -303,10 +344,13 @@ final class MaidLandNodeEvaluator {
      * move is not a ground step, so applying the ordinary floor-rise gate can disconnect a run.
      */
     private void offerClimb(Map<PathPoint, PathPoint> result, PathPoint point) {
-        if (point != null && hasLoadedEvaluationColumn(point.xCoord, point.yCoord, point.zCoord) && cost(point) >= 0) {
+        if (point != null && !this.closed.contains(point)
+            && hasLoadedEvaluationColumn(point.xCoord, point.yCoord, point.zCoord)
+            && terrainCost(point) >= 0) {
             // createClimbNode marks a ladder node WALKABLE with zero malus, independent of the
             // ordinary standing-cell malus used by the ground evaluator.
             this.costs.put(point, 0);
+            this.nodeTypes.put(point, MaidPathTerrain.Terrain.WALKABLE);
             result.putIfAbsent(point, point);
         }
     }
@@ -353,50 +397,9 @@ final class MaidLandNodeEvaluator {
         if (ladderAt(from.xCoord, y + 1, from.zCoord)) {
             offerClimb(result, new PathPoint(from.xCoord, y + 1, from.zCoord));
         }
-        for (int i = 0; i < STEP_X.length; i++) {
-            int x = from.xCoord + STEP_X[i];
-            int z = from.zCoord + STEP_Z[i];
-            if (!hasLoadedEvaluationColumn(x, y, z)) {
-                continue;
-            }
-            if (canStand(x, y, z)) {
-                offer(result, from, new PathPoint(x, y, z));
-            } else if (isClear(from.xCoord, y + 2, from.zCoord) && canStand(x, y + 1, z)) {
-                offer(result, from, new PathPoint(x, y + 1, z));
-            } else if (isClear(x, y + 1, z) && isClear(x, y, z) && canStand(x, y - 1, z)) {
-                offer(result, from, new PathPoint(x, y - 1, z));
-            }
-        }
-        if (ladderAt(from.xCoord, y, from.zCoord) && isClear(from.xCoord, y + 2, from.zCoord)
-            && canStand(from.xCoord, y + 1, from.zCoord)) {
-            offerClimb(result, new PathPoint(from.xCoord, y + 1, from.zCoord));
-        }
         if (ladderAt(from.xCoord, y - 1, from.zCoord)) {
             offerClimb(result, new PathPoint(from.xCoord, y - 1, from.zCoord));
         }
-    }
-
-    private boolean canStand(int x, int y, int z) {
-        return y > 0 && y + this.size.yCoord <= this.world.getActualHeight()
-            && isClear(x, y, z)
-            && isClear(x, y + 1, z)
-            && (World.doesBlockHaveSolidTopSurface(this.world, x, y - 1, z) || ladderAt(x, y, z)
-                || ladderAt(x, y - 1, z));
-    }
-
-    private boolean isClear(int x, int y, int z) {
-        if (!this.world.blockExists(x, y, z)) {
-            return false;
-        }
-        Block block = this.world.getBlock(x, y, z);
-        Material material = block.getMaterial();
-        if (material.isLiquid()) {
-            return false;
-        }
-        return block.getBlocksMovement(this.world, x, y, z)
-            || block instanceof BlockDoor && material == Material.wood && this.maid.isOpenDoor()
-            || block instanceof BlockFenceGate && this.maid.isOpenFenceGate()
-            || ladderAt(x, y, z);
     }
 
     private boolean ladderAt(int x, int y, int z) {

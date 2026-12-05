@@ -357,7 +357,8 @@ public class ClientProxy extends CommonProxy {
         RenderingRegistry.registerBlockHandler(new ScarecrowRenderer());
         // PORT: upstream CustomPackLoader#reloadPacks; installs the bundled
         // pack, then scans tlm_custom_pack for Gecko and legacy model packs.
-        MaidModelPacks.load();
+        ((IReloadableResourceManager) Minecraft.getMinecraft()
+            .getResourceManager()).registerReloadListener(manager -> MaidModelPacks.reload());
         AnimationRegister.registerAnimationState();
         this.maidRenderer = new RenderMaid();
         RenderingRegistry.registerEntityRenderingHandler(EntityMaid.class, this.maidRenderer);

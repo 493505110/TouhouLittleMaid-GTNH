@@ -54,6 +54,20 @@ public final class ConditionManager {
             .addTest(name);
     }
 
+    /** Remove one reloaded animation file without erasing conditions registered by another extension. */
+    public static void remove(ResourceLocation id) {
+        SWING_MAINHAND.remove(id);
+        SWING_OFFHAND.remove(id);
+        USE_MAINHAND.remove(id);
+        USE_OFFHAND.remove(id);
+        HOLD_MAINHAND.remove(id);
+        HOLD_OFFHAND.remove(id);
+        ARMOR.remove(id);
+        VEHICLE.remove(id);
+        PASSENGER.remove(id);
+        CHAIR.remove(id);
+    }
+
     public static void clear() {
         SWING_MAINHAND.clear();
         SWING_OFFHAND.clear();

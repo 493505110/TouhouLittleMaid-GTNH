@@ -5,9 +5,11 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.ResourceLocation;
@@ -51,6 +53,8 @@ public final class MaidAssetLoader {
         new ResourceLocation(TouhouLittleMaid.MOD_ID, "animation/im.animation.json") };
 
     private static final Map<ResourceLocation, AnimationFile> DEFAULT_FILES = new HashMap<>();
+    private static final Set<ResourceLocation> MODELS = new HashSet<>();
+    private static final Set<ResourceLocation> ANIMATIONS = new HashSet<>();
     private static final Map<String, String> LEGACY_MAID_BONES = Map.of(
         "head",
         "Head",
@@ -70,6 +74,17 @@ public final class MaidAssetLoader {
         "BackpackLocator");
 
     private MaidAssetLoader() {}
+
+    /** PORT: upstream GeckoModelLoader#reload; invalidate only assets owned by this loader. */
+    public static void clear() {
+        GeckoLibCache cache = GeckoLibCache.getInstance();
+        MODELS.forEach(cache.getGeoModels()::remove);
+        ANIMATIONS.forEach(cache.getAnimations()::remove);
+        ANIMATIONS.forEach(ConditionManager::remove);
+        MODELS.clear();
+        ANIMATIONS.clear();
+        DEFAULT_FILES.clear();
+    }
 
     public static void load(ResourceLocation modelId, ResourceLocation animationId) {
         load(modelId, animationId, List.of(animationId));
@@ -105,6 +120,7 @@ public final class MaidAssetLoader {
             }
             cache.getAnimations()
                 .put(animationId, animationFile);
+            ANIMATIONS.add(animationId);
         } catch (Exception e) {
             TouhouLittleMaid.LOGGER.error("Failed to load maid assets {} / {}", modelId, animationId, e);
         }
@@ -149,6 +165,7 @@ public final class MaidAssetLoader {
         GeckoLibCache.getInstance()
             .getGeoModels()
             .put(modelId, model);
+        MODELS.add(modelId);
     }
 
     // PORT: upstream client/model/bedrock/BedrockModel and animation/inner/MaidBaseAnimation.
@@ -221,6 +238,7 @@ public final class MaidAssetLoader {
         GeckoLibCache.getInstance()
             .getAnimations()
             .put(id, animationFile);
+        ANIMATIONS.add(id);
     }
 
     private static AnimationFile parseAnimationFile(ResourceLocation animationId) throws Exception {

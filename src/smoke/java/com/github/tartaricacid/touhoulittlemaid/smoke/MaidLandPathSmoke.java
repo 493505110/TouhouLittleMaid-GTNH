@@ -92,6 +92,16 @@ public final class MaidLandPathSmoke {
             probe("AIRBORNE_START", this::airborneStart);
             probe("START_CENTER_CELL", this::startCenterCell);
             probe("START_CORNER_FALLBACK", this::startCornerFallback);
+            probe("OPEN_START_CORNER_FALLBACK", this::openStartCornerFallback);
+            probe("FLOATING_WATER_START", this::floatingWaterStart);
+            probe("TYPED_SAFE_FALL", this::typedSafeFall);
+            probe("FALL_CACHE_REAPPROACH", this::fallCacheReapproach);
+            probe("FALL_NEGATIVE_TYPE", this::fallNegativeType);
+            probe("TRAPDOOR_NODE", this::trapdoorNode);
+            probe("RAIL_ENTRY_CONTEXT", this::railEntryContext);
+            probe("FRACTIONAL_SUPPORT", this::fractionalSupport);
+            probe("WATER_SOURCE_STEP", this::waterSourceStep);
+            probe("DIAGONAL_STEP_COLUMN", this::diagonalStepColumn);
             probe("SPECIAL_SOURCE_SWEEP", this::specialSourceSweep);
             probe("MULTI_LEVEL_STEP", this::multiLevelStep);
             probe("STEP_RECURSION_TYPE", this::stepRecursionType);
@@ -335,6 +345,121 @@ public final class MaidLandPathSmoke {
         require(
             MaidLandNodeEvaluatorProbe.hasNeighbor(maid, from, to),
             "the same direct node is accepted after the source-door collision is removed");
+    }
+
+    private void openStartCornerFallback() {
+        fill(X - 1, Y, Z - 1, X + 2, Y + 1, Z + 2, Blocks.air);
+        world.setBlockToAir(X, Y - 1, Z);
+        world.setBlockToAir(X, Y - 2, Z);
+        maid.setPosition(X + 0.1D, Y, Z + 0.1D);
+        maid.onGround = true;
+        require(
+            new PathPoint(X - 1, Y, Z - 1).equals(MaidLandNodeEvaluatorProbe.start(maid)),
+            "an OPEN center is not a valid start when the first bounding-box corner has support");
+    }
+
+    private void floatingWaterStart() {
+        fill(X, Y, Z, X, Y + 4, Z, Blocks.air);
+        fill(X, Y, Z, X, Y + 2, Z, Blocks.water);
+        require(maid.handleWaterMovement(), "native water movement marks the maid submerged");
+        require(
+            new PathPoint(X, Y + 2, Z).equals(MaidLandNodeEvaluatorProbe.start(maid)),
+            "floating land start selects the top water cell instead of the submerged feet");
+        fill(X, Y, Z, X, Y + 2, Z, Blocks.air);
+        world.setBlock(X - 1, Y, Z, Blocks.water, 0, 2);
+        maid.setPosition(X + 0.1D, Y, Z + 0.5D);
+        require(maid.handleWaterMovement(), "native water contact may occur beside an air center cell");
+        require(
+            new PathPoint(X, Y - 1, Z).equals(MaidLandNodeEvaluatorProbe.start(maid)),
+            "floating start retains the modern decrement when feet touch water beside an air center");
+    }
+
+    private void typedSafeFall() {
+        fill(X + 1, Y - 3, Z, X + 1, Y + 1, Z, Blocks.air);
+        world.setBlock(X + 1, Y - 4, Z, Blocks.stone, 0, 2);
+        PathPoint from = new PathPoint(X, Y, Z);
+        require(
+            MaidLandNodeEvaluatorProbe.hasNeighbor(maid, from, new PathPoint(X + 1, Y - 3, Z)),
+            "three OPEN cells descend to the supported safe-fall limit");
+        world.setBlockToAir(X + 1, Y - 4, Z);
+        world.setBlock(X + 1, Y - 5, Z, Blocks.stone, 0, 2);
+        require(
+            !MaidLandNodeEvaluatorProbe.hasNeighbor(maid, from, new PathPoint(X + 1, Y - 4, Z)),
+            "a four-block fall is not emitted at the native safe-fall limit");
+    }
+
+    private void fallNegativeType() {
+        fill(X + 1, Y - 3, Z, X + 1, Y + 1, Z, Blocks.air);
+        world.setBlock(X + 1, Y - 2, Z, Blocks.lava, 0, 2);
+        require(
+            !MaidLandNodeEvaluatorProbe.hasNeighbor(maid, new PathPoint(X, Y, Z), new PathPoint(X + 1, Y - 2, Z)),
+            "falling through OPEN cells stops before a negative lava node");
+    }
+
+    private void fallCacheReapproach() {
+        fill(X + 1, Y - 4, Z, X + 1, Y + 1, Z, Blocks.air);
+        world.setBlock(X + 1, Y - 5, Z, Blocks.stone, 0, 2);
+        fill(X + 2, Y - 1, Z, X + 2, Y + 1, Z, Blocks.air);
+        require(
+            MaidLandNodeEvaluatorProbe.recoversAfterDeepFall(
+                maid,
+                new PathPoint(X, Y, Z),
+                new PathPoint(X + 2, Y - 1, Z),
+                new PathPoint(X + 1, Y - 4, Z)),
+            "one evaluator rejects a four-block drop then accepts the same landing from a three-block approach");
+    }
+
+    private void trapdoorNode() {
+        world.setBlock(X + 1, Y, Z, Blocks.trapdoor, 0, 2);
+        require(
+            MaidLandNodeEvaluatorProbe.hasNeighbor(maid, new PathPoint(X, Y, Z), new PathPoint(X + 1, Y, Z)),
+            "a bottom trapdoor is accepted by its nonnegative TRAPDOOR type, without legacy -4 rejection");
+        checkRoutes(X + 1, Y, Z, true);
+        world.setBlockMetadataWithNotify(X + 1, Y, Z, 8, 2);
+        require(
+            !MaidLandNodeEvaluatorProbe.hasNeighbor(maid, new PathPoint(X, Y, Z), new PathPoint(X + 1, Y, Z)),
+            "a top trapdoor keeps the maid's greater-than-half-height collision rejection");
+    }
+
+    private void railEntryContext() {
+        world.setBlock(X + 1, Y, Z, Blocks.rail, 0, 2);
+        require(
+            !MaidLandNodeEvaluatorProbe.hasNeighbor(maid, new PathPoint(X, Y, Z), new PathPoint(X + 1, Y, Z)),
+            "a maid starting off rails does not enter an UNPASSABLE_RAIL node");
+        world.setBlock(X, Y, Z, Blocks.rail, 0, 2);
+        require(
+            MaidLandNodeEvaluatorProbe.hasNeighbor(maid, new PathPoint(X, Y, Z), new PathPoint(X + 1, Y, Z)),
+            "the same rail is traversable when the maid starts on rails");
+    }
+
+    private void fractionalSupport() {
+        world.setBlock(X + 1, Y - 1, Z, Blocks.stone_slab, 0, 2);
+        require(
+            MaidLandNodeEvaluatorProbe.hasNeighbor(maid, new PathPoint(X, Y, Z), new PathPoint(X + 1, Y, Z)),
+            "a lower slab uses its real half-height collision top as standing support");
+        checkRoutes(X + 1, Y, Z, true);
+    }
+
+    private void waterSourceStep() {
+        fill(X, Y, Z, X + 1, Y + 3, Z, Blocks.air);
+        world.setBlock(X, Y, Z, Blocks.water, 0, 2);
+        world.setBlock(X, Y + 1, Z, Blocks.water, 0, 2);
+        world.setBlock(X + 1, Y, Z, Blocks.stone, 0, 2);
+        require(
+            MaidLandNodeEvaluatorProbe.hasNeighbor(maid, new PathPoint(X, Y, Z), new PathPoint(X + 1, Y + 1, Z)),
+            "WATER source nodes retain modern step recursion when the floor rise and source clearance allow it");
+    }
+
+    private void diagonalStepColumn() {
+        fill(X, Y, Z, X + 1, Y + 3, Z + 1, Blocks.air);
+        world.setBlock(X + 1, Y, Z + 1, Blocks.stone, 0, 2);
+        PathPoint from = new PathPoint(X, Y, Z);
+        PathPoint to = new PathPoint(X + 1, Y + 1, Z + 1);
+        require(MaidLandNodeEvaluatorProbe.hasNeighbor(maid, from, to), "clear diagonal step is available");
+        world.setBlock(X + 1, Y + 2, Z, Blocks.stone, 0, 2);
+        require(
+            !MaidLandNodeEvaluatorProbe.hasNeighbor(maid, from, to),
+            "diagonal step recursion checks the modern direction-relative column, not only the origin column");
     }
 
     private void multiLevelStep() {

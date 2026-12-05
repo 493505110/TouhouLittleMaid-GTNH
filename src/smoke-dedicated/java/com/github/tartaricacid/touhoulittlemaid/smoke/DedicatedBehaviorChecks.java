@@ -42,6 +42,8 @@ import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidEdible;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidHome;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidBrain;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.edible.MaidEdibleBlockAction;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.navigation.MaidLandNodeEvaluatorProbe;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.navigation.MaidPathFindingBFS;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.navigation.MaidSwimPathFinder;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidSchedule;
@@ -89,6 +91,7 @@ public final class DedicatedBehaviorChecks {
             noAi();
             homeRanges();
             navigationAndFood();
+            landEvaluator();
             System.out.println(
                 "DEDICATED_CURRENT_BEHAVIORS_WRITE_PASS nativeEntityUpdates=" + this.nativeUpdates
                     + " picnic=true bedDyes=true noAi=true homeRange=true swimRoute=true edibleGoal=true");
@@ -402,6 +405,61 @@ public final class DedicatedBehaviorChecks {
             this.world.setBlock(x, Y - 1, z, Blocks.stone, 0, 2);
             for (int y = Y; y <= Y + 4; y++) this.world.setBlock(x, y, z, Blocks.air, 0, 2);
         }
+    }
+
+    private void landEvaluator() {
+        final int x = 592, z = 560;
+        floor(x - 2, x + 4, z - 2, z + 2);
+        EntityMaid walker = maid(x + 0.5D, z + 0.5D);
+        PathPoint from = new PathPoint(x, Y, z);
+        PathPoint adjacent = new PathPoint(x + 1, Y, z);
+        this.world.setBlock(x + 1, Y, z, Blocks.trapdoor, 0, 2);
+        require(
+            MaidLandNodeEvaluatorProbe.hasNeighbor(walker, from, adjacent),
+            "modern TRAPDOOR node is accepted through release evaluator");
+        require(
+            new MaidPathFindingBFS(walker).canPathReach(x + 1, Y, z),
+            "food BFS uses the same accepted trapdoor graph");
+        PathEntity route = walker.getNavigator()
+            .getPathToXYZ(x + 1.5D, Y, z + 0.5D);
+        require(
+            route != null && route.getFinalPathPoint()
+                .equals(adjacent),
+            "ordinary release navigation reaches the same trapdoor node");
+
+        this.world.setBlockToAir(x + 1, Y, z);
+        this.world.setBlockToAir(x, Y - 1, z);
+        this.world.setBlockToAir(x, Y - 2, z);
+        walker.setPosition(x + 0.1D, Y, z + 0.1D);
+        walker.onGround = true;
+        require(
+            MaidLandNodeEvaluatorProbe.start(walker)
+                .equals(new PathPoint(x - 1, Y, z - 1)),
+            "OPEN center falls back to the first supported bounding-box corner");
+
+        this.world.setBlock(x, Y - 1, z, Blocks.stone, 0, 2);
+        walker.setPosition(x + 0.5D, Y, z + 0.5D);
+        walker.onGround = true;
+        for (int y = Y - 1; y >= Y - 3; y--) this.world.setBlockToAir(x + 1, y, z);
+        this.world.setBlock(x + 1, Y - 4, z, Blocks.stone, 0, 2);
+        require(
+            MaidLandNodeEvaluatorProbe.hasNeighbor(walker, from, new PathPoint(x + 1, Y - 3, z)),
+            "typed falling accepts default three-block safe drop");
+        this.world.setBlockToAir(x + 1, Y - 4, z);
+        this.world.setBlock(x + 1, Y - 5, z, Blocks.stone, 0, 2);
+        require(
+            !MaidLandNodeEvaluatorProbe.hasNeighbor(walker, from, new PathPoint(x + 1, Y - 4, z)),
+            "typed falling rejects a four-block drop");
+        this.world.setBlockToAir(x + 2, Y - 1, z);
+        this.world.setBlock(x + 2, Y - 2, z, Blocks.stone, 0, 2);
+        require(
+            MaidLandNodeEvaluatorProbe
+                .recoversAfterDeepFall(walker, from, new PathPoint(x + 2, Y - 1, z), new PathPoint(x + 1, Y - 4, z)),
+            "one search recovers a landing rejected earlier from a greater height");
+        walker.setDead();
+        System.out.println(
+            "DEDICATED_LAND_EVALUATOR_PASS trapdoor=true sharedFoodGraph=true cornerStart=true safeFall=true"
+                + " fallReapproach=true");
     }
 
     private boolean place(int x, int z) {

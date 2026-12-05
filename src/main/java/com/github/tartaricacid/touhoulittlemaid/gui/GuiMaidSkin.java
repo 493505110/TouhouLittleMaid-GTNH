@@ -81,6 +81,7 @@ public final class GuiMaidSkin extends GuiScreen {
     private int ticks;
     private boolean draggingScroll;
     private int scrollGrabOffset;
+    private long resourceRevision = -1L;
 
     public GuiMaidSkin(EntityMaid maid) {
         this(
@@ -117,6 +118,7 @@ public final class GuiMaidSkin extends GuiScreen {
 
     @Override
     public void initGui() {
+        this.resourceRevision = MaidModelPacks.revision();
         this.packs = MaidModelPacks.packs();
         this.allModels = this.packs.stream()
             .flatMap(
@@ -389,8 +391,13 @@ public final class GuiMaidSkin extends GuiScreen {
         }
     }
 
+    private void refreshResources() {
+        if (this.resourceRevision != MaidModelPacks.revision()) initGui();
+    }
+
     @Override
     public void updateScreen() {
+        refreshResources();
         this.ticks++;
         this.preview.ticksExisted++;
         this.searchBox.updateCursorCounter();
@@ -403,6 +410,7 @@ public final class GuiMaidSkin extends GuiScreen {
 
     @Override
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
+        refreshResources();
         drawDefaultBackground();
         this.mc.getTextureManager()
             .bindTexture(BG);

@@ -11,6 +11,8 @@ import java.util.List;
 import java.util.Map;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.texture.ITextureObject;
+import net.minecraft.client.renderer.texture.TextureManager;
 import net.minecraft.util.ResourceLocation;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
@@ -36,6 +38,8 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.blaze3d.vertex.PoseStack;
 
+import cpw.mods.fml.common.ObfuscationReflectionHelper;
+
 /**
  * PORT: upstream {@code ChairModels} and chair entries in {@code CustomPackLoader}.
  */
@@ -49,6 +53,31 @@ public final class ChairModelLoader {
     private static boolean loaded;
 
     private ChairModelLoader() {}
+
+    /** Release custom textures and Gecko entries before rescanning the manifests after F3+T. */
+    public static void clear() {
+        TextureManager manager = Minecraft.getMinecraft()
+            .getTextureManager();
+        Map<ResourceLocation, ITextureObject> textures = ObfuscationReflectionHelper
+            .getPrivateValue(TextureManager.class, manager, "mapTextureObjects", "field_110585_a");
+        for (Info info : INFOS.values()) {
+            if (info.packGeometry == null) continue;
+            manager.deleteTexture(info.texture);
+            // 1.7.10 deleteTexture leaves the object cached, including its old ZIP bytes.
+            textures.remove(info.texture);
+            if (info.gecko) {
+                GeckoLibCache.getInstance()
+                    .getGeoModels()
+                    .remove(info.texture);
+                GeckoLibCache.getInstance()
+                    .getAnimations()
+                    .remove(info.texture);
+            }
+        }
+        INFOS.clear();
+        PACKS.clear();
+        loaded = false;
+    }
 
     public static final class Info {
 

@@ -67,10 +67,16 @@ public final class PlayerMaidModels {
                 .release())
         .build();
     private static MaidModelEntry fallback;
+    private static DynamicTexture fallbackTexture;
 
     private PlayerMaidModels() {}
 
     static void load() {
+        SKINS.invalidateAll();
+        SKINS.cleanUp();
+        if (fallbackTexture != null) fallbackTexture.deleteGlTexture();
+        fallbackTexture = null;
+        fallback = null;
         try {
             registerModel(STANDARD);
             registerModel(SLIM);
@@ -79,7 +85,8 @@ public final class PlayerMaidModels {
                 if (image == null) {
                     throw new IOException("Missing default player skin");
                 }
-                fallback = entry(STANDARD, new DynamicTexture(PlayerMaidSkins.normalize(image)));
+                fallbackTexture = new DynamicTexture(PlayerMaidSkins.normalize(image));
+                fallback = entry(STANDARD, fallbackTexture);
             }
         } catch (Exception e) {
             TouhouLittleMaid.LOGGER.error("Failed to load player maid models", e);

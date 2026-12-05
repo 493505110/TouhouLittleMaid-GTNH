@@ -152,6 +152,10 @@ public final class DedicatedAcceptanceSmoke {
                     .worldServerForDimension(0);
                 if (!this.behaviorChecked) {
                     this.behavior.check(world, phase());
+                    if ("write".equals(phase())) {
+                        int arrowCases = MaidArrowProtectionChecks.run(world);
+                        System.out.println("DEDICATED_ARROW_PROTECTION_PASS cases=" + arrowCases);
+                    }
                     this.behaviorChecked = true;
                 }
                 if (!this.entity.check(world, phase())) return;

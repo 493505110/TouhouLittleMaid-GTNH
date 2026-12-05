@@ -7,6 +7,8 @@ gradle.beforeProject { p ->
             addon.compileClasspath += p.sourceSets.main.output + p.sourceSets.main.compileClasspath
             def controller = p.sourceSets.create('maidDedicatedController')
             controller.java.srcDir(p.file('src/smoke-dedicated/java'))
+            controller.java.srcDir(p.file('src/smoke/java'))
+            controller.java.include('**/Dedicated*.java', '**/MaidArrowProtectionChecks.java', '**/MaidLandNodeEvaluatorProbe.java')
             controller.compileClasspath += p.sourceSets.main.output + p.sourceSets.main.compileClasspath + addon.output
             [addon, controller].each { source ->
                 p.tasks.named(source.compileJavaTaskName, JavaCompile).configure {

@@ -40,6 +40,7 @@ public class MaidAnimatable extends AnimatableEntity<EntityMaid> {
     private ResourceLocation lastAnimation;
     private boolean appearanceChanged;
     private PoseStack legacyTransform;
+    private long resourceRevision = -1L;
 
     public MaidAnimatable(EntityMaid maid) {
         super(maid, 20);
@@ -125,7 +126,8 @@ public class MaidAnimatable extends AnimatableEntity<EntityMaid> {
             return false;
         }
         ResourceLocation animation = getAnimationFileLocation();
-        boolean animationChanged = !animation.equals(this.lastAnimation);
+        long revision = MaidModelPacks.revision();
+        boolean animationChanged = revision != this.resourceRevision || !animation.equals(this.lastAnimation);
         this.appearanceChanged = previous != getCurrentModel() || animationChanged;
         if (animationChanged) {
             // Blue shares the base geometry, so Gecko does not rebuild its
@@ -136,6 +138,9 @@ public class MaidAnimatable extends AnimatableEntity<EntityMaid> {
             }
             this.headRot.zero();
             this.lastAnimation = animation;
+            this.resourceRevision = revision;
+            this.legacyTransform = null;
+            getAnimationProcessor().reloadAnimations = true;
         }
         return true;
     }

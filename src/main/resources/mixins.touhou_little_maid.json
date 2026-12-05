@@ -6,10 +6,10 @@
   "target": "@env(DEFAULT)",
   "compatibilityLevel": "JAVA_8",
   "mixins": [
+    "ArrowImpactMixin",
     "BlockReedMixin",
     "BonusChestMixin",
     "FishHookLootMixin",
-    "PathFinderAccessor",
     "PathNavigateMixin",
     "StructureChestMixin",
     "WeightedChestLootMixin"

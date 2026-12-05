@@ -4,6 +4,7 @@ import java.util.List;
 
 import net.minecraft.util.ResourceLocation;
 
+import com.github.tartaricacid.touhoulittlemaid.client.resource.MaidModelPacks;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityChair;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.core.AnimatableEntity;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.core.PlayState;
@@ -19,6 +20,7 @@ import com.github.tartaricacid.touhoulittlemaid.geckolib4.model.provider.data.En
 public final class ChairAnimatable extends AnimatableEntity<EntityChair> {
 
     private final ResourceLocation id;
+    private long resourceRevision = -1L;
 
     public ChairAnimatable(EntityChair chair, ResourceLocation id) {
         super(chair, 30);
@@ -36,6 +38,17 @@ public final class ChairAnimatable extends AnimatableEntity<EntityChair> {
         event.getController()
             .setAnimation(new AnimationBuilder().addAnimation(name, ILoopType.EDefaultLoopTypes.LOOP));
         return PlayState.CONTINUE;
+    }
+
+    @Override
+    public boolean updateModel() {
+        if (!super.updateModel()) return false;
+        long revision = MaidModelPacks.revision();
+        if (revision != this.resourceRevision) {
+            this.resourceRevision = revision;
+            getAnimationProcessor().reloadAnimations = true;
+        }
+        return true;
     }
 
     public AnimatedGeoModel pose(float partialTicks) {

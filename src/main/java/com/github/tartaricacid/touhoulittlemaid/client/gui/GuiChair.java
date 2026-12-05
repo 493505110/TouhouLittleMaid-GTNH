@@ -94,6 +94,7 @@ public final class GuiChair extends GuiContainer {
     private int scrollGrabOffset;
     private int lastMouseX;
     private int lastMouseY;
+    private long resourceRevision = -1L;
 
     public GuiChair(EntityChair chair) {
         super(new ChairContainer(chair));
@@ -125,6 +126,7 @@ public final class GuiChair extends GuiContainer {
 
     @Override
     public void initGui() {
+        this.resourceRevision = MaidModelPacks.revision();
         this.xSize = this.width;
         this.ySize = this.height;
         super.initGui();
@@ -468,8 +470,20 @@ public final class GuiChair extends GuiContainer {
             } else super.keyTyped(character, key);
     }
 
+    private void refreshResources() {
+        if (this.resourceRevision == MaidModelPacks.revision()) return;
+        if (this.detail != null) {
+            this.detail = ChairModelLoader.getAllInfos()
+                .get(this.detail.getModelId());
+            if (this.detail == null) setPassenger(false);
+            else this.preview.applyModelData(this.detail.itemData());
+        }
+        initGui();
+    }
+
     @Override
     public void updateScreen() {
+        refreshResources();
         super.updateScreen();
         this.ticks++;
         this.preview.ticksExisted++;
@@ -493,6 +507,7 @@ public final class GuiChair extends GuiContainer {
 
     @Override
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
+        refreshResources();
         if (this.detail == null) drawBrowser(mouseX, mouseY, partialTicks);
         else {
             this.frame.drawBackground(this.mc, this.width, this.height);

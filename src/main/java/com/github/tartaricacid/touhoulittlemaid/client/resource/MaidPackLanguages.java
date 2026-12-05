@@ -24,6 +24,10 @@ final class MaidPackLanguages {
     private static final String ENGLISH = "en_us";
     private final Map<String, Map<String, String>> translations = new HashMap<>();
 
+    void clear() {
+        this.translations.clear();
+    }
+
     boolean accepts(String path) {
         return LANGUAGE_PATH.matcher(path)
             .matches();

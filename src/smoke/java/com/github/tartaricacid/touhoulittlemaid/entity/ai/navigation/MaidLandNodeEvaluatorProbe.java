@@ -18,6 +18,15 @@ public final class MaidLandNodeEvaluatorProbe {
         return new MaidLandNodeEvaluator(maid).start();
     }
 
+    public static boolean recoversAfterDeepFall(EntityMaid maid, PathPoint high, PathPoint low, PathPoint landing) {
+        MaidLandNodeEvaluator evaluator = new MaidLandNodeEvaluator(maid);
+        boolean deep = evaluator.neighbors(high)
+            .contains(landing);
+        boolean safe = evaluator.neighbors(low)
+            .contains(landing);
+        return !deep && safe;
+    }
+
     public static String sweepState(EntityMaid maid, PathPoint from, PathPoint to) {
         MaidLandNodeEvaluator evaluator = new MaidLandNodeEvaluator(maid);
         return "source=" + evaluator.requiresSpecialSourceSweep(from) + " clear=" + evaluator.sweepTo(to);

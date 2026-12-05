@@ -59,7 +59,8 @@ public final class GuiMaidModelDetails extends GuiScreen {
     private static final String[] LABELS = { "helmet", "chest", "legs", "boots", "main_hand", "off_hand" };
 
     private final GuiMaidSkin parent;
-    private final MaidModelEntry entry;
+    private MaidModelEntry entry;
+    private long resourceRevision = MaidModelPacks.revision();
     private final EntityMaid preview;
     private final EntityChair stool;
     private boolean walking;
@@ -249,8 +250,23 @@ public final class GuiMaidModelDetails extends GuiScreen {
         }
     }
 
+    private boolean refreshResources() {
+        if (this.resourceRevision == MaidModelPacks.revision()) return true;
+        this.resourceRevision = MaidModelPacks.revision();
+        if (!MaidModelPacks.exists(this.entry.id())) {
+            if (this.mc.currentScreen == this) this.mc.displayGuiScreen(this.parent);
+            return false;
+        }
+        this.entry = MaidModelPacks.get(this.entry.id());
+        this.stool.setMountedHeight(
+            ChairModelLoader.getInfo(STOOL_MODEL)
+                .getMountedHeight());
+        return true;
+    }
+
     @Override
     public void updateScreen() {
+        if (!refreshResources()) return;
         this.preview.ticksExisted++;
         this.preview.prevLimbSwingAmount = this.preview.limbSwingAmount;
         this.preview.limbSwingAmount = this.walking ? 0.5F : 0.0F;
@@ -259,6 +275,7 @@ public final class GuiMaidModelDetails extends GuiScreen {
 
     @Override
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
+        if (!refreshResources()) return;
         this.frame.drawBackground(this.mc, this.width, this.height);
         drawModel(partialTicks);
         this.frame.drawOverlay(
