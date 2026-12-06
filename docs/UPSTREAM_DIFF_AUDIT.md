@@ -20,6 +20,7 @@
 
 本轮九项已全部逐片修复并验证。下文保留 `ed3e33b` 初审证据，行号不随修复重排更新；
 既定范围差异及其它历史验收缺口继续见 `PORTING_TODO.md`，不据此声明全系统逐方法等价。
+收尾生产提交 `4c935ff` 的标准构建与发布归档检查通过，产物及 SHA-256 见 `TESTING.md` 第 322 节。
 
 下文 **L** 表示 `src/main/java/com/github/tartaricacid/touhoulittlemaid/`，
 **U** 表示 `ref/upstream-1.20/src/main/java/com/github/tartaricacid/touhoulittlemaid/`。

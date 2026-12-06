@@ -8420,3 +8420,27 @@ P5 平台映射及验收边界：
 
 日志仍有已有的纹理 / 依赖 / 音频设备告警，退出尾部出现未带栈的 `Client Shutdown Thread` 异常片段；
 两次均在 PASS 写入后正常返回退出码 0、Gradle 成功，不据此宣称客户端日志零异常。
+
+## 322. 本轮九项上游差异收尾与发布归档（2026-12-06）
+
+AUD-01–09 全部完成，生产修复依次提交为 `e811485`、`5eb20b5`、`f7f5dc2`、
+`8abe041`、`9eee5b4`、`bb6b17f`、`4c935ff`。每片均完成标准完整构建及必要原生专项，
+最终八个专项的 PASS 日志见第 315–321 节；没有将 `test NO-SOURCE` 当作行为验证。
+本地只读上游仍为 `8a3ac5e9eacf0c6d63adf8832949f3ce81484fe6` 且工作区无改动。
+
+在干净生产提交 `4c935ff` 上执行 `gradlew.bat build`：
+`BUILD SUCCESSFUL in 3m 27s`，30 项任务（16 执行 / 14 up-to-date），配置缓存成功保存；
+Spotless / Checkstyle 通过。日志 `_work/upstream-audit-20261206/alignment-final-build.log`。
+API JAR 降级仍有已记录的项目实现类查找 ERROR，未导致构建失败；不据此证明第三方消费 API JAR 可用。
+
+发布产物：`build/libs/touhou_little_maid-4c935ff.jar`，30,417,627 字节，SHA-256：
+`593543C1E9EC86F38F295E459A2646716EA8FF19B9B109F37D9C343662C3E1A5`。
+本地只读 `Verify-FinalJar.ps1` 检查报告 `_work/upstream-audit-20261206/final-jar-check.json=PASS`：
+6,786 个归档项目完整可读、无重复及 smoke / `_work` / `ref` 内容，16 个目标生产类、注册资源、
+混入配置及许可证齐全。4,340 个 class 中基础目录 major 不超过 52、无预览字节码，
+多版本目录与 `Multi-Release: true` 一致。
+Java 17 / 21 / 25 各选择 3,234 个逻辑 class，最高 major 分别为 55 / 65 / 69，均不超对应运行时。
+这只是归档与字节码选择检查，不替代类链接、Java 17 游戏运行或完整 GTNH 验收。
+
+本轮关闭的是审计报告九项新增行为缺陷；既定范围排除、全整包 / Java 17 当前产物、
+性能、系统 IME 与真实音频设备等历史验收边界继续保留在 canonical backlog。
