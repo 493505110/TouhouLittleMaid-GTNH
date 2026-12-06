@@ -148,6 +148,11 @@ public class RenderMaid extends RendererLivingEntity {
         animatable.updateHead(data, updated);
         MaidModelEntry entry = animatable.getRenderEntry();
         PoseStack legacyTransform = animatable.updateLegacyAnimations(entry, partialTicks, updated);
+        // PORT: upstream GeoReplacedEntityRenderer hides the body from players who cannot see it.
+        // Preserve 1.7.10's local-player translucent visibility hook while rendering equipment separately.
+        EntityPlayer viewer = Minecraft.getMinecraft().thePlayer;
+        float bodyAlpha = !maid.isInvisible() ? 1.0F
+            : viewer != null && !maid.isInvisibleToPlayer(viewer) ? 0.15F : 0.0F;
 
         // GeckoLib 4 in 1.20 shades the model with the packed light map only;
         // its render types never apply directional lighting. 1.7.10 leaves the
@@ -194,7 +199,7 @@ public class RenderMaid extends RendererLivingEntity {
             }
             BoneMatrixStack matrices = new BoneMatrixStack();
             for (AnimatedGeoBone bone : model.topLevelBones()) {
-                renderBone(bone, maid, entry, matrices);
+                renderBone(bone, maid, entry, matrices, bodyAlpha);
             }
             if (entry.showBackpack() && model.backpackBones()
                 .isEmpty()) {
@@ -226,7 +231,8 @@ public class RenderMaid extends RendererLivingEntity {
             && super.func_110813_b(entity);
     }
 
-    private void renderBone(AnimatedGeoBone bone, EntityMaid maid, MaidModelEntry entry, BoneMatrixStack matrices) {
+    private void renderBone(AnimatedGeoBone bone, EntityMaid maid, MaidModelEntry entry, BoneMatrixStack matrices,
+        float bodyAlpha) {
         if (bone.isHidden()) {
             return;
         }
@@ -248,9 +254,13 @@ public class RenderMaid extends RendererLivingEntity {
             GL11.glRotatef((float) Math.toDegrees(bone.getRotationY()), 0.0F, 1.0F, 0.0F);
             GL11.glRotatef((float) Math.toDegrees(bone.getRotationX()), 1.0F, 0.0F, 0.0F);
             GL11.glTranslatef(-px, -py, -pz);
-            renderMesh(geo.cubes());
+            if (bodyAlpha == 1.0F) {
+                renderMesh(geo.cubes());
+            } else if (bodyAlpha > 0.0F) {
+                renderTranslucentMesh(geo.cubes(), bodyAlpha);
+            }
             for (AnimatedGeoBone child : bone.children()) {
-                renderBone(child, maid, entry, matrices);
+                renderBone(child, maid, entry, matrices, bodyAlpha);
             }
             // Layer pass: the bone matrix is still in scope, so held items and
             // armor can be drawn in the model's own space. Drawing after the
@@ -545,6 +555,24 @@ public class RenderMaid extends RendererLivingEntity {
     }
 
     private void renderMesh(GeoMesh mesh) {
+        renderMesh(mesh, 1.0F);
+    }
+
+    private void renderTranslucentMesh(GeoMesh mesh, float alpha) {
+        GL11.glPushAttrib(
+            GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT | GL11.GL_CURRENT_BIT);
+        try {
+            GL11.glDepthMask(false);
+            GL11.glEnable(GL11.GL_BLEND);
+            GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+            GL11.glAlphaFunc(GL11.GL_GREATER, 0.003921569F);
+            renderMesh(mesh, alpha);
+        } finally {
+            GL11.glPopAttrib();
+        }
+    }
+
+    private void renderMesh(GeoMesh mesh, float alpha) {
         if (mesh == null || mesh.cubeCount() == 0) {
             return;
         }
@@ -552,7 +580,7 @@ public class RenderMaid extends RendererLivingEntity {
         tessellator.startDrawingQuads();
         try {
             MaidMeshVertices.get(mesh)
-                .appendTo(tessellator);
+                .appendTo(tessellator, alpha);
         } finally {
             tessellator.draw();
         }

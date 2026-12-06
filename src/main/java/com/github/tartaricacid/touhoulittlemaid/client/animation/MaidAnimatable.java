@@ -14,7 +14,6 @@ import com.github.tartaricacid.touhoulittlemaid.client.resource.PlayerMaidModels
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.core.AnimatableEntity;
-import com.github.tartaricacid.touhoulittlemaid.geckolib4.core.PlayState;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.core.controller.AnimationController;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.core.event.predicate.AnimationEvent;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.geo.animated.AnimatedGeoBone;
@@ -66,23 +65,12 @@ public class MaidAnimatable extends AnimatableEntity<EntityMaid> {
         addAnimationController(new AnimationController<>(this, "passenger", 2, manager::predicatePassenger));
         for (int i = 0; i < 8; i++) {
             final String animationName = "parallel" + i;
-            if (i == 3) {
-                // PORT: winefox uses parallel3 to show the mask; hide it while
-                // a head-slot item is equipped.
-                addAnimationController(
-                    new AnimationController<>(
-                        this,
-                        "parallel_" + i + "_controller",
-                        0,
-                        e -> predicateParallelWithHeadCheck(e, animationName)));
-            } else {
-                addAnimationController(
-                    new AnimationController<>(
-                        this,
-                        "parallel_" + i + "_controller",
-                        0,
-                        e -> manager.predicateParallel(e, animationName)));
-            }
+            addAnimationController(
+                new AnimationController<>(
+                    this,
+                    "parallel_" + i + "_controller",
+                    0,
+                    e -> manager.predicateParallel(e, animationName)));
         }
         addAnimationController(
             new AnimationController<>(
@@ -108,15 +96,6 @@ public class MaidAnimatable extends AnimatableEntity<EntityMaid> {
                 "feet_controller",
                 0,
                 e -> manager.predicateArmor(e, MaidInventory.FEET, "feet")));
-    }
-
-    private PlayState predicateParallelWithHeadCheck(AnimationEvent<MaidAnimatable> event, String animationName) {
-        if (entity.getMaidInventory()
-            .getStackInSlot(MaidInventory.HEAD) != null) {
-            return PlayState.STOP;
-        }
-        return AnimationManager.getInstance()
-            .predicateParallel(event, animationName);
     }
 
     @Override

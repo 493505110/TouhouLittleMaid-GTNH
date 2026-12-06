@@ -58,10 +58,14 @@ public final class MaidMeshVertices {
     }
 
     public void appendTo(Tessellator tessellator) {
+        appendTo(tessellator, 1.0F);
+    }
+
+    public void appendTo(Tessellator tessellator, float alpha) {
         if (this.vertices.length == 0) {
             return;
         }
-        tessellator.setColorRGBA_F(1.0F, 1.0F, 1.0F, 1.0F);
+        tessellator.setColorRGBA_F(1.0F, 1.0F, 1.0F, alpha);
         tessellator.setNormal(0.0F, 1.0F, 0.0F);
         for (int offset = 0; offset < this.vertices.length; offset += 5) {
             tessellator.addVertexWithUV(

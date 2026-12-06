@@ -216,8 +216,8 @@ Spotless / Checkstyle 通过。没有例行关闭配置缓存。
 | AUD-11 | 熔炉背包不向女仆结算烧成经验，原生输出槽反而向玩家发经验球 | P3 | 已修复；TESTING.md 第 324 节 |
 | AUD-12 | 妖精缺少上游基础 1 点护甲 | P3 | 已修复；TESTING.md 第 325 节 |
 | AUD-13 | 幼年妖精仅缩放外观，碰撞尺寸 / 眼高未同步缩小 | P3 | 已修复；TESTING.md 第 325 节 |
-| AUD-14 | 女仆自定义身体渲染绕过隐身判断 | P5 | 修复及专项进行中 |
-| AUD-15 | 所有模型的 parallel3 均被头盔占用条件停止 | P5 | 修复及专项进行中 |
+| AUD-14 | 女仆自定义身体渲染绕过隐身判断 | P5 | 已修复；TESTING.md 第 326 节 |
+| AUD-15 | 所有模型的 parallel3 均被头盔占用条件停止 | P5 | 已修复；TESTING.md 第 326 节 |
 
 AUD-10 的上游依据是 `network/message/MaidTaskMessage.java`：仅当当前菜单为
 `TaskConfigContainer` 时重新打开任务配置。本端 `network/MaidTaskMessageHandler.java`
@@ -242,3 +242,19 @@ AUD-12 / AUD-13：上游 `entity/monster/EntityFairy.java:75–80` 声明基础 
 适配使用真实 `setSize` 更新尺寸分类并重建居中 AABB，事先写目标 width 避开原生增宽 moveEntity 副作用。
 基础护甲通过 `getTotalArmorValue` 加 1，不借用僵尸专属 20 点封顶；旧版减伤公式仍属平台差异。
 既有视觉缩放独立保留，不是此前放弃的女仆游泳碰撞箱功能。
+
+AUD-14：本端 `client/renderer/entity/RenderMaid.java` 覆写 doRender / renderAppearance，
+绕过 RendererLivingEntity 的隐身判断，无条件绘制身体网格；背包、背部物品和气泡另有隐身条件。
+上游 `EntityMaidRenderer` 的 Gecko 分支通过 `GeoReplacedEntityRenderer.java:204–217`
+按本地可见性控制身体，装备层仍独立；旧模型继承原生隐身流程。
+本端按目标 `RendererLivingEntity.java:303–330` 恢复正常 / 本地可见半透明 0.15 / 完全隐藏三分支，
+仅控制身体网格，保持骨骼和装备层遍历。顶点缓存新增 alpha 重载，旧入口仍为 1；
+每个半透明 mesh 的 blend、depth-write、alpha-test 和当前色局部恢复。
+不引入目标平台不存在的现代轮廓渲染，也不声称 Gecko 上游自身采用相同半透明分支。
+
+AUD-15：本端 `client/animation/MaidAnimatable.java` 初审把所有模型 parallel3 都附加
+“头槽非空则 STOP”的旧酒狐特判；上游 `client/entity/GeckoMaidEntity.java:75–79`
+将全部 parallel0..7 绑定通用 predicateParallel。随附 geckolib:hailuo_new_year 的
+`animation/hailuo.main.animation.json:5197–5218` 用 parallel3 驱动 EarRight / EarLeft，
+戴头盔会因此丢掉耳部动画。酒狐 Mask 由 parallel3 隐藏，后续 head:default 条件动画设置为显示，
+不需要全模型统一 STOP。已恢复通用控制器，旧 TODO 的酒狐特判仅作为历史实现记录。

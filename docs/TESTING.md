@@ -8526,3 +8526,33 @@ Temurin JDK 25：完整构建 `BUILD SUCCESSFUL in 2m 4s`，34 项任务（16 �
 客户端默认 Angelica 2.2.43、Mesa 26.2.6 / OpenGL 4.6 Core、llvmpipe，本地驱动预加载同第 321 节。
 存在既有依赖 / Mixin / 纹理 / 音频告警；不以 PASS 声称零告警、现代绝对伤害 / 航迹相同、
 任意模组护甲或完整 GTNH / Java 17 实际运行验收。
+
+## 326. P5：身体隐身与通用 parallel3（2026-12-07）
+
+对齐上游 `GeoReplacedEntityRenderer` 的身体可见性和 `GeckoMaidEntity` 的通用并行控制器（AUD-14 / AUD-15）。
+身体按目标原生正常 / 完全隐藏 / 本地可见半透明 0.15 三分支渲染，骨骼和独立装备层仍遍历。
+MaidMeshVertices 的 alpha 重载写入实际顶点色，旧入口固定 1；半透明 mesh 局部保存 / 恢复 blend、
+depth-write、alpha-test 和当前色。所有 parallel0..7 使用同一通用谓词，移除全模型头盔停止特判。
+
+~~~powershell
+.\gradlew.bat spotlessApply build
+.\gradlew.bat -I scripts/maid-visibility-parallel-smoke.gradle -I _work/garage-kit-creative-inventory-smoke/mesa26.gradle -PvisibilityParallelDir=_work/upstream-audit-round2-20261206/client/final runClient
+~~~
+
+Temurin JDK 25：完整构建 `BUILD SUCCESSFUL in 1m 55s`，34 项任务（16 执行 / 18 up-to-date）；
+原生客户端专项 `BUILD SUCCESSFUL in 2m 33s`，19 项任务（3 执行 / 16 up-to-date）。均保存配置缓存。
+日志 `_work/upstream-audit-round2-20261206/client-build.log` 与 `client-smoke.log`；
+`client/final/result.txt=PASS`，`MAID_VISIBILITY_PARALLEL_PASS checks=180`。
+
+专项真实加载随附 `geckolib:hailuo_new_year`，对比戴 / 不戴头盔的 parallel3 当前 clip、
+运行态及 33 tick 的 EarRight / EarLeft 旋转，确认实际运动；酒狐无装备 Mask=0、装备后
+head:default 使 Mask=1 且 parallel3 继续运行。生产资源管理器装载单面红色模型，
+原生 FBO 验证正常实体红色网格、完全隐藏零着色像素、本地可见 0.15 顶点 alpha 的中心红色 35–41，
+独立持物和头饰保留、blend / depth-write / alpha-test 恢复，解除隐身后图像与正常分支一致。
+五张截图位于 `client/final/screenshots/`，已查看；这些是定位像素夹具，非完整模型外观验收。
+
+默认 Angelica 2.2.43、OpenGL 4.6 Core / Mesa 26.2.6、llvmpipe，本地驱动预加载同第 321 节。
+日志仍有依赖 / 纹理告警，退出清理出现 SoundSystem “Illegal call / Problem during Library.cleanup” 后
+继续 cleanup，最终进程退出码 0 且 Gradle 成功；不声称无告警日志或真人音频设备验收。
+本地可见半透明使用目标原生扩展 hook，不宣称上游 Gecko 也采取同一 alpha 分支；现代轮廓未引入。
+不据本专项声明任意模型逐像素等价、硬件 FPS、完整 GTNH 或 Java 17 运行通过。
