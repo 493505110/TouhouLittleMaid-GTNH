@@ -27,8 +27,14 @@ public final class SoundUtil {
         World world = maid.worldObj;
         Random rand = maid.getRNG();
         long dayTime = world.getWorldTime() % 24000L;
-        BiomeGenBase biome = world
-            .getBiomeGenForCoords(MathHelper.floor_double(maid.posX), MathHelper.floor_double(maid.posZ));
+        int x = MathHelper.floor_double(maid.posX);
+        int y = MathHelper.floor_double(maid.posY);
+        int z = MathHelper.floor_double(maid.posZ);
+        BiomeGenBase biome = world.getBiomeGenForCoords(x, z);
+        float temperature = biome.getFloatTemperature(x, y, z);
+        boolean snowyBiome = biome.getEnableSnow();
+        boolean rainBiome = biome.canSpawnLightningBolt();
+        boolean snowy = (rainBiome || snowyBiome) && (snowyBiome || temperature < 0.15F);
 
         // Roughly 6:00 - 9:00.
         if (rand.nextFloat() < probability && MORNING_START < dayTime && dayTime < MORNING_END) {
@@ -38,16 +44,19 @@ public final class SoundUtil {
         if (rand.nextFloat() < probability && EVENING_START < dayTime && dayTime < EVENING_END) {
             return "environment.night";
         }
-        if (rand.nextFloat() < probability && world.isRaining() && biome.canSpawnLightningBolt()) {
+        if (rand.nextFloat() < probability && world.isRaining()
+            && rainBiome
+            && temperature >= 0.15F
+            && temperature <= 1.0F) {
             return "environment.rain";
         }
-        if (rand.nextFloat() < probability && world.isRaining() && biome.getEnableSnow()) {
+        if (rand.nextFloat() < probability && world.isRaining() && snowy) {
             return "environment.snow";
         }
-        if (rand.nextFloat() < probability && biome.temperature < 0.15F) {
+        if (rand.nextFloat() < probability && temperature < 0.15F) {
             return "environment.cold";
         }
-        if (rand.nextFloat() < probability && biome.temperature > 1.0F) {
+        if (rand.nextFloat() < probability && temperature > 1.0F) {
             return "environment.hot";
         }
         return fallback;

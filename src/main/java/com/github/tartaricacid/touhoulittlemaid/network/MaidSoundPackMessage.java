@@ -4,7 +4,7 @@ import cpw.mods.fml.common.network.ByteBufUtils;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import io.netty.buffer.ByteBuf;
 
-/** PORT: upstream {@code PlayMaidSoundMessage}'s pack id, sent as a setting. */
+/** PORT: upstream {@code SetMaidSoundIdMessage} — selects the entity's voice pack. */
 public class MaidSoundPackMessage implements IMessage {
 
     public int entityId;

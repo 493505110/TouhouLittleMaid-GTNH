@@ -7893,3 +7893,62 @@ SHA-256 为 `EF05FD7C10DFCBE73636D34E2385E6DF4810895B50DD9048915531A92123497C`�
 归档检查 6502 项：新增运行类、9 张手册贴图、2 个声音和 Patchouli 许可 / NOTICE 均已打包，
 `src/smoke` 夹具不进入发布 JAR。`test` 仍为 NO-SOURCE，本节证据来自上述原生专项。
 本轮未重新执行 Java 17、完整 GTNH、实际多人联机和性能验收，不宣称现代插件二进制兼容。
+
+## 311. P5：声音实例、语音触发与 Vorbis / Opus 对齐（2026-12-06）
+
+对照锁定上游的 `client/sound/data/MaidSoundInstance`、`client/event/MaidSoundFreqEvent`、
+`network/message/PlayMaidSoundMessage`、`client/sound/OggReader` 及实体 / 任务触发，
+以 1.7.10 的 `MovingSound`、SimpleImpl 和 Paulscode 编码器实现对应行为。
+基础声音不再通过原版定点广播，声音实例保留客户端女仆引用；选择的包 ID 已包含在事件名中。
+继续使用原生随机声音池；仅已识别的女仆 Opus 样本使用专用 `.tlmopus` 资源别名。
+
+实际执行（Amazon Corretto 25.0.4，保留 configuration cache）：
+
+```powershell
+.\gradlew.bat spotlessApply build
+.\gradlew.bat spotlessApply -I scripts/maid-opus-codec-smoke.gradle runMaidOpusCodecSmoke
+.\gradlew.bat -I scripts/maid-sound-alignment-smoke.gradle -PwithAngelica=false -PsoundAlignmentFfmpeg=C:/Path/ffmpeg.exe spotlessApply build runClient
+```
+
+第一个完整构建为 `BUILD SUCCESSFUL in 1m 43s`。早期两次代理构建被资源加载器的
+Spotless 格式检查阻止；统一格式后编译、Checkstyle、降级及发布 JAR 构建通过。
+`downgradeTestClasses` 的既有项目类查找 ERROR 仍存在，未使完整构建失败；`test` 为 NO-SOURCE。
+
+独立解码最终日志 `_work/sound-alignment/codec-smoke-final.log` 为
+`MAID_OPUS_CODEC_PASS checks=949`、`BUILD SUCCESSFUL in 28s`。使用 FFmpeg 生成的
+1 秒单声道 / 立体声 Ogg Opus，实际经过 Concentus 解码，确认 48 kHz / 16 bit、
+非静音 PCM、声道数、pre-skip / 尾部 granule 修剪、分块与完整读取一致及结束 / 清理状态。
+同时确认原有 OGG codec 未被替换、原生声音池权重 / 音量 / 音调 / stream 属性保留、
+最终编码判定按声音池缓存、Vorbis 覆盖不使用旧 Opus 别名，以及旧模型包清单的精确迁移条件。
+两项解码依赖重定位随包，原许可证和 NOTICE 保留；没有增加独立音频模组要求。
+
+基础原生客户端日志 `_work/maid-sound-alignment-smoke/first-client.log` 为
+`MAID_SOUND_ALIGNMENT_PASS checks=277`、`BUILD SUCCESSFUL in 2m 34s`。
+真实客户端 / 集成服覆盖服务端女仆在 0% 频率时仍发送生产消息，经 SimpleImpl 到达客户端实例；
+客户端 Forge 声音事件独立取消频率为零的声音，GUI 试听豁免概率但仍遵守睡眠静音。
+声音跟随位置、实体移除停止、死亡过程保留、有效音量 / 音调 1、玩家受伤 120 tick 冷却静音、
+喂动物专属声音池、消息往返和热区 / 高海拔气候语音均通过。
+重建旧版随附模型包的原始无音频清单，再执行实际资源重载，确认两套内置包的全部 62 个事件
+计数与原生池权重保持，缺失事件仍用静音占位而不计入可用样本数。
+
+最终原生客户端日志 `_work/maid-sound-alignment-smoke/final-client.log` 为
+`MAID_SOUND_ALIGNMENT_PASS checks=311`、`BUILD SUCCESSFUL in 2m 18s`，40 项任务，
+16 项执行、24 项 up-to-date，配置缓存成功保存；隔离目录
+`_work/maid-sound-alignment-smoke/run-1796534914661/result.txt` 为 PASS。
+精简 Java 25 客户端加载 22 个模组，本轮未启用 Angelica。脚本独立用 FFmpeg 生成
+短 Vorbis、短 Opus、大于 64 KiB 的长 Vorbis 及不同信号的替换 Opus，均留在隔离目录。
+实际资源重载后核对原生混合池三份样本不累积、随机路径、权重与 stream 标记；
+Opus 别名经原生 SoundManager 资源 URL 真正解码为 1 秒非静音 PCM。
+高优先 FolderResourcePack 先用 Vorbis 覆盖原 Opus，再换为另一份 Opus，每次执行 F3+T；
+确认编码判定缓存刷新、Vorbis 保留原路径，Opus 别名读取的是覆盖后的真实字节，最后移除夹具包恢复资源。
+日志确认 OpenAL 初始化成功；这只证明本轮引擎初始化，不作为听感结论。
+
+提交前发布 JAR `build/libs/touhou_little_maid-499dcb3-master+499dcb38bc-dirty.jar`
+SHA-256 为 `D92AA1D8BD14C97DF92A3D92D932AE3894F81E69C14C69508B53942F576349D8`。
+归档核对 6762 项，新声音实例 / 消息 / 编码器和两份许可证均存在；两解码库位于本模组 shadow 包，
+不存在原始包路径，也不包含 `src/smoke` 的回归类。
+
+网络收包检查使用临时 SoundHandler 委托探针，在原生播放入口捕获收到的声音实例后继续交给原引擎。
+它不依赖输出设备，也不证明实际发声；解码检查读取真实 PCM，不将字节长度或事件派发冒充真人听测。
+早晚语音继续使用每天取模窗口，未复刻上游未取模的首日窗口问题；降水仍按 1.7.10 群系标记适配。
+本轮未重新执行完整 GTNH、Java 17 发布包或真实多人远程联机，也未完成人工听感验收。

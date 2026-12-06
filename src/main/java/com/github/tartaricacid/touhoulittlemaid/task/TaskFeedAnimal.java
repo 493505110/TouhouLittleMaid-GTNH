@@ -26,7 +26,7 @@ public class TaskFeedAnimal implements IMaidTask {
 
     @Override
     public String getAmbientSound(EntityMaid maid) {
-        return SoundUtil.environmentSound(maid, "mode.feed", 0.5F);
+        return SoundUtil.environmentSound(maid, "mode.feed_animal", 0.5F);
     }
 
     @Override

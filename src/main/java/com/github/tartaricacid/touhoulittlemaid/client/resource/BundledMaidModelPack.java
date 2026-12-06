@@ -91,7 +91,8 @@ final class BundledMaidModelPack {
 
     private static boolean include(String relativePath) {
         String normalized = relativePath.replace('\\', '/');
-        if (normalized.startsWith("assets/littlemaid_peco/") || normalized.endsWith(".ogg")) {
+        if (normalized.startsWith("assets/littlemaid_peco/") || normalized.endsWith(".ogg")
+            || normalized.endsWith("/maid_sound.json")) {
             return false;
         }
         for (String part : normalized.split("/")) {

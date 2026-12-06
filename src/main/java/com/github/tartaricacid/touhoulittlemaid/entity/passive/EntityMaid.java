@@ -116,6 +116,7 @@ import com.github.tartaricacid.touhoulittlemaid.model.MaidSoundPacks;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidEquipmentMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidHealParticleMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidTaskDataMessage;
+import com.github.tartaricacid.touhoulittlemaid.network.PlayMaidSoundMessage;
 import com.github.tartaricacid.touhoulittlemaid.proxy.CommonProxy;
 import com.github.tartaricacid.touhoulittlemaid.task.MaidTaskManager;
 import com.github.tartaricacid.touhoulittlemaid.task.TaskIdle;
@@ -2343,31 +2344,28 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
         return maidSound(eventPath.substring(0, dot), eventPath.substring(dot + 1));
     }
 
-    /**
-     * PORT: upstream {@code MaidSoundFreqEvent} rolls the per-maid
-     * {@code soundFrequency} times the global percentage on the client.
-     * 1.7.10 broadcasts a resolved sound event at a position, so roll once
-     * on the server while the source maid is still available.
-     */
+    /** PORT: upstream EntityMaid#playSound — preserve the source entity for client-side playback. */
     @Override
     public void playSound(String name, float volume, float pitch) {
-        if (name == null || (name.startsWith(TouhouLittleMaid.MOD_ID + ":maid.") && !this.worldObj.isRemote
-            && (MaidBaubleHelper.isMuted(this) || !isSoundAllowed()))) {
+        if (name == null) {
             return;
         }
-        super.playSound(name, volume, pitch);
+        if (name.startsWith(TouhouLittleMaid.MOD_ID + ":maid.")) {
+            if (!worldObj.isRemote) {
+                PlayMaidSoundMessage.sendToNearby(this, name);
+            } else {
+                TouhouLittleMaid.PROXY.playMaidSound(getEntityId(), name);
+            }
+        } else {
+            super.playSound(name, volume, pitch);
+        }
     }
 
     private boolean suppressMaidVoice() {
         // 1.7.10 replays hurt/death sounds with the client health status packet.
-        // Use the server voice so cancellation and sound frequency apply to every recipient.
+        // Use the server voice so cancellation applies once, without duplicate client health sounds.
         return this.worldObj.isRemote || MinecraftForge.EVENT_BUS.post(new MaidPlaySoundEvent(this))
             || MaidBaubleHelper.isMuted(this);
-    }
-
-    private boolean isSoundAllowed() {
-        float frequency = getSoundFreq() * GeneralConfig.globalMaidSoundFrequency / 100.0F;
-        return frequency >= 1.0F || this.rand.nextFloat() < frequency;
     }
 
     /** PORT: upstream {@code getAmbientSound()} delegates to the current task. */
@@ -2396,9 +2394,12 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
             if (source.isFireDamage()) {
                 return maidSound("ai", "hurt_fire");
             }
-            if (source.getEntity() instanceof EntityPlayer && this.playerHurtSoundCooldown <= 0) {
-                this.playerHurtSoundCooldown = 120;
-                return maidSound("ai", "hurt_player");
+            if (source.getEntity() instanceof EntityPlayer) {
+                if (this.playerHurtSoundCooldown <= 0) {
+                    this.playerHurtSoundCooldown = 120;
+                    return maidSound("ai", "hurt_player");
+                }
+                return null;
             }
         }
         return maidSound("ai", "hurt");
@@ -2752,11 +2753,6 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
             return null;
         }
         return maidSound("ai", "death");
-    }
-
-    @Override
-    protected float getSoundVolume() {
-        return 0.6F;
     }
 
     public EntityMaid(World world) {

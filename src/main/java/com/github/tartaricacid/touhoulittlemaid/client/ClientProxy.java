@@ -35,6 +35,7 @@ import com.github.tartaricacid.touhoulittlemaid.client.event.BroomInventoryKey;
 import com.github.tartaricacid.touhoulittlemaid.client.event.CarryMaidHideArmEvent;
 import com.github.tartaricacid.touhoulittlemaid.client.event.MaidAreaRenderEvent;
 import com.github.tartaricacid.touhoulittlemaid.client.event.MaidCarryHint;
+import com.github.tartaricacid.touhoulittlemaid.client.event.MaidSoundFreqEvent;
 import com.github.tartaricacid.touhoulittlemaid.client.event.ScrollRenderEvent;
 import com.github.tartaricacid.touhoulittlemaid.client.event.ShowPowerEvent;
 import com.github.tartaricacid.touhoulittlemaid.client.gui.entity.cache.MaidThumbnailCache;
@@ -76,6 +77,7 @@ import com.github.tartaricacid.touhoulittlemaid.client.resource.EmojiResources;
 import com.github.tartaricacid.touhoulittlemaid.client.resource.MaidModelPacks;
 import com.github.tartaricacid.touhoulittlemaid.client.resource.MaidSoundResourcePack;
 import com.github.tartaricacid.touhoulittlemaid.client.resource.VanillaAppearancePack;
+import com.github.tartaricacid.touhoulittlemaid.client.sound.data.MaidSoundInstance;
 import com.github.tartaricacid.touhoulittlemaid.client.tooltip.ClientItemContainerTooltip;
 import com.github.tartaricacid.touhoulittlemaid.client.tooltip.ClientStoredMaidTooltip;
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
@@ -260,6 +262,16 @@ public class ClientProxy extends CommonProxy {
     }
 
     @Override
+    public void playMaidSound(int entityId, String soundName) {
+        Minecraft mc = Minecraft.getMinecraft();
+        mc.func_152344_a(() -> {
+            if (mc.theWorld != null && mc.theWorld.getEntityByID(entityId) instanceof EntityMaid maid) {
+                MaidSoundInstance.play(soundName, maid, false);
+            }
+        });
+    }
+
+    @Override
     public void applyMaidBaubles(MaidBaubleMessage message) {
         Minecraft mc = Minecraft.getMinecraft();
         mc.func_152344_a(() -> {
@@ -335,6 +347,7 @@ public class ClientProxy extends CommonProxy {
     @Override
     public void init(FMLInitializationEvent event) {
         super.init(event);
+        MinecraftForge.EVENT_BUS.register(new MaidSoundFreqEvent());
         MinecraftForge.EVENT_BUS.register(new ShowPowerEvent());
         this.maidTips = new MaidTipsOverlay();
         MinecraftForge.EVENT_BUS.register(this.maidTips);

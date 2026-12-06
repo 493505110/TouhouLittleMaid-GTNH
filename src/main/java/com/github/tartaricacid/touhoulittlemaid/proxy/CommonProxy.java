@@ -84,6 +84,7 @@ import com.github.tartaricacid.touhoulittlemaid.network.MaidTaskMessageHandler;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidToggleTabMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidToggleTabMessageHandler;
 import com.github.tartaricacid.touhoulittlemaid.network.OpenBroomRiderInventoryMessage;
+import com.github.tartaricacid.touhoulittlemaid.network.PlayMaidSoundMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.SendNameTagMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.ServantBellSetMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.SyncMaidAreaMessage;
@@ -207,6 +208,7 @@ public class CommonProxy {
             30,
             Side.CLIENT);
         NETWORK.registerMessage(MaidHealParticleMessage.Handler.class, MaidHealParticleMessage.class, 29, Side.CLIENT);
+        NETWORK.registerMessage(PlayMaidSoundMessage.Handler.class, PlayMaidSoundMessage.class, 31, Side.CLIENT);
         NETWORK.registerMessage(BroomInventoryMessage.Handler.class, BroomInventoryMessage.class, 18, Side.SERVER);
         NETWORK.registerMessage(BroomDismountMessage.Handler.class, BroomDismountMessage.class, 24, Side.SERVER);
         NETWORK.registerMessage(
@@ -240,6 +242,8 @@ public class CommonProxy {
     public void showItemBreak(int entityId, ItemStack stack) {}
 
     public void showMaidHealParticles(int entityId, int delayTicks) {}
+
+    public void playMaidSound(int entityId, String soundName) {}
 
     public void openServantBellSetGui(EntityMaid maid) {}
 

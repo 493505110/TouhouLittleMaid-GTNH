@@ -39,7 +39,7 @@ public final class GeneralConfig {
     /**
      * Global multiplier for maid voice frequency, in percent. Upstream
      * {@code MaidConfig.GLOBAL_MAID_SOUND_FREQUENCY}; the per-maid value is
-     * multiplied by this on the server before a voice is broadcast.
+     * multiplied by this on each client before a voice is played.
      */
     public static int globalMaidSoundFrequency = 100;
     public static boolean globalMaidShowChatBubble = true;

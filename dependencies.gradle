@@ -54,6 +54,10 @@ dependencies {
     shadowImplementation("com.moandjiezana.toml:toml4j:0.7.2") { exclude group: "com.google.code.gson", module: "gson" }
     shadowImplementation("org.yaml:snakeyaml:2.6")
 
+    // Upstream's Ogg Opus voice-pack decoder, isolated behind a maid-only Paulscode codec.
+    shadowImplementation("org.gagravarr:vorbis-java-core:0.8")
+    shadowImplementation("io.github.jaredmdobson:concentus:1.0.2")
+
     // Optional GTNH NEI integration.
     compileOnly("com.github.GTNewHorizons:NotEnoughItems:2.8.143-GTNH:dev") { transitive = false }
     // Optional ZenScript altar recipe API.

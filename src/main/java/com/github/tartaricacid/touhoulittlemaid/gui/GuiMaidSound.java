@@ -17,6 +17,7 @@ import org.lwjgl.opengl.GL11;
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.client.resource.MaidSoundResourcePack;
 import com.github.tartaricacid.touhoulittlemaid.client.resource.MaidSoundResourcePack.Info;
+import com.github.tartaricacid.touhoulittlemaid.client.sound.data.MaidSoundInstance;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.model.MaidSoundPacks;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidSoundPackMessage;
@@ -319,7 +320,7 @@ public class GuiMaidSound extends GuiScreen {
         }
         String[] parts = event.split("\\.", 2);
         if (parts.length == 2) {
-            this.mc.thePlayer.playSound(MaidSoundPacks.soundName(this.selectedPack, parts[0], parts[1]), 1, 1);
+            MaidSoundInstance.play(MaidSoundPacks.soundName(this.selectedPack, parts[0], parts[1]), this.maid, true);
         }
     }
 

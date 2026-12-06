@@ -104,7 +104,7 @@ final class MaidInteraction {
                 .clearPathEntity();
             maid.setAttackTarget(null);
             maid.worldObj.setEntityState(maid, EntityMaid.STATUS_HEARTS);
-            maid.worldObj.playSoundAtEntity(player, maid.maidSound("ai", "tamed"), 1.0F, 1.0F);
+            maid.playSound(maid.maidSound("ai", "tamed"), 1.0F, 1.0F);
             MaidAchievements.TAMED_MAID.award(player);
             if (conversion) {
                 player.addChatMessage(

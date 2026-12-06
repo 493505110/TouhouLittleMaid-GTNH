@@ -204,5 +204,11 @@ accompany the binary and source jars under `META-INF/licenses/`.
 - [lunar-java 1.7.7](https://github.com/6tail/lunar-java/tree/v1.7.7)
   (MIT, copyright (c) 2018 6tail) is relocated in the mod jar for lunar festival
   animations. Its license is bundled as `META-INF/licenses/lunar-java-MIT.txt`.
+- Vorbis Java Core 0.8 (Apache-2.0, Gagravarr) and Concentus 1.0.2
+  (BSD-style, the Opus contributors and Logan Stromberg) are relocated in the mod jar
+  for external Ogg Opus voice packs. Their original license texts from the pinned upstream
+  are retained as `META-INF/licenses/vorbis-java-core-Apache-2.0.txt` and
+  `META-INF/licenses/concentus-BSD.txt`. The port's Paulscode adapter is new MIT code;
+  its decoder logic is adapted from upstream `util/OpusDecoderUtil` (MIT).
 - The animation code in `client/animation`, `client/model/geo` and
   `client/resource` is a downgrade of upstream Touhou Little Maid (MIT).

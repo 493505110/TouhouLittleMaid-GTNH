@@ -11,6 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -29,6 +30,9 @@ import java.util.zip.ZipFile;
 import javax.imageio.ImageIO;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.audio.SoundEventAccessorComposite;
+import net.minecraft.client.audio.SoundHandler;
+import net.minecraft.client.audio.SoundRegistry;
 import net.minecraft.client.renderer.texture.ITextureObject;
 import net.minecraft.client.renderer.texture.SimpleTexture;
 import net.minecraft.client.renderer.texture.TextureManager;
@@ -40,6 +44,8 @@ import net.minecraftforge.client.event.sound.PlaySoundEvent17;
 import net.minecraftforge.common.MinecraftForge;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
+import com.github.tartaricacid.touhoulittlemaid.client.sound.MaidOpusCodec;
+import com.github.tartaricacid.touhoulittlemaid.client.sound.data.MaidOpusSoundEvent;
 import com.github.tartaricacid.touhoulittlemaid.model.MaidSoundPacks;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -61,6 +67,7 @@ public final class MaidSoundResourcePack implements IResourcePack {
     private static final ResourceLocation SOUNDS = new ResourceLocation(TouhouLittleMaid.MOD_ID, "sounds.json");
     private static final Pattern MANIFEST = Pattern.compile("assets/([a-z0-9_.-]+)/maid_sound\\.json");
     private static final Pattern VOICE = Pattern.compile("(mode|ai|environment|other)/([a-z_]+)\\d*\\.ogg");
+    private static final long STREAM_THRESHOLD = 64 * 1024;
     private static final List<String> EVENTS = List.of(
         "mode.idle",
         "mode.attack",
@@ -95,6 +102,7 @@ public final class MaidSoundResourcePack implements IResourcePack {
         "other.credit");
 
     private volatile Map<ResourceLocation, Asset> assets = Map.of();
+    private volatile Map<ResourceLocation, ResourceLocation> opusAliases = Map.of();
     private volatile Map<String, Info> packs = Map.of();
     private volatile Map<String, Map<String, Integer>> counts = Map.of();
     private volatile MaidPackLanguages languages = new MaidPackLanguages();
@@ -104,6 +112,7 @@ public final class MaidSoundResourcePack implements IResourcePack {
     private MaidSoundResourcePack() {}
 
     public static void install() {
+        MaidOpusCodec.install();
         List<IResourcePack> defaults = ObfuscationReflectionHelper
             .getPrivateValue(Minecraft.class, Minecraft.getMinecraft(), "defaultResourcePacks", "field_110449_ao");
         if (!defaults.contains(INSTANCE)) {
@@ -118,13 +127,20 @@ public final class MaidSoundResourcePack implements IResourcePack {
             return;
         }
         ResourceLocation location = event.result.getPositionedSoundLocation();
-        if (TouhouLittleMaid.MOD_ID.equals(location.getResourceDomain()) && location.getResourcePath()
-            .startsWith("maid.")
-            && Minecraft.getMinecraft()
-                .getSoundHandler()
-                .getSound(location) == null) {
+        if (!TouhouLittleMaid.MOD_ID.equals(location.getResourceDomain()) || !location.getResourcePath()
+            .startsWith("maid.")) {
+            return;
+        }
+        SoundHandler handler = Minecraft.getMinecraft()
+            .getSoundHandler();
+        SoundEventAccessorComposite sound = handler.getSound(location);
+        if (sound == null) {
             // Match upstream's missing-buffer silence without 1.7.10's repeated unknown-event warnings.
             event.result = null;
+        } else if (!opusAliases.isEmpty() && !(sound instanceof MaidOpusSoundEvent)) {
+            SoundRegistry registry = ObfuscationReflectionHelper
+                .getPrivateValue(SoundHandler.class, handler, "sndRegistry", "field_147697_e");
+            registry.registerSound(new MaidOpusSoundEvent(sound, opusAliases));
         }
     }
 
@@ -151,6 +167,7 @@ public final class MaidSoundResourcePack implements IResourcePack {
 
     private void reload() {
         Map<ResourceLocation, Asset> loadedAssets = new LinkedHashMap<>();
+        Map<ResourceLocation, ResourceLocation> loadedOpusAliases = new LinkedHashMap<>();
         Map<String, Info> loadedPacks = new LinkedHashMap<>();
         Map<String, Map<String, Integer>> loadedCounts = new LinkedHashMap<>();
         MaidPackLanguages loadedLanguages = new MaidPackLanguages();
@@ -162,7 +179,14 @@ public final class MaidSoundResourcePack implements IResourcePack {
                 for (Path child : children.sorted()
                     .toList()) {
                     try {
-                        loadSource(child, loadedAssets, loadedPacks, loadedCounts, loadedLanguages, definitions);
+                        loadSource(
+                            child,
+                            loadedAssets,
+                            loadedPacks,
+                            loadedCounts,
+                            loadedLanguages,
+                            definitions,
+                            loadedOpusAliases);
                     } catch (IOException | RuntimeException error) {
                         TouhouLittleMaid.LOGGER.warn("Failed to read maid sound source {}", child, error);
                     }
@@ -173,6 +197,7 @@ public final class MaidSoundResourcePack implements IResourcePack {
         }
         discardUnusedIcons(loadedPacks);
         assets = Map.copyOf(loadedAssets);
+        opusAliases = Map.copyOf(loadedOpusAliases);
         packs = Map.copyOf(loadedPacks);
         counts = Map.copyOf(loadedCounts);
         languages = loadedLanguages;
@@ -208,8 +233,8 @@ public final class MaidSoundResourcePack implements IResourcePack {
     }
 
     private static void loadSource(Path source, Map<ResourceLocation, Asset> assets, Map<String, Info> packs,
-        Map<String, Map<String, Integer>> counts, MaidPackLanguages languages, JsonObject definitions)
-        throws IOException {
+        Map<String, Map<String, Integer>> counts, MaidPackLanguages languages, JsonObject definitions,
+        Map<ResourceLocation, ResourceLocation> opusAliases) throws IOException {
         Map<String, Asset> files = new LinkedHashMap<>();
         if (Files.isDirectory(source.resolve("assets"))) {
             try (var paths = Files.walk(source.resolve("assets"))) {
@@ -244,10 +269,14 @@ public final class MaidSoundResourcePack implements IResourcePack {
             String id = manifest.group(1);
             try (InputStream input = entry.getValue()
                 .open()) {
-                JsonObject json = new JsonParser().parse(new InputStreamReader(input, StandardCharsets.UTF_8))
+                byte[] metadata = input.readAllBytes();
+                if (isLegacyBundledManifest(source, entry.getKey(), files.keySet(), metadata)) {
+                    continue;
+                }
+                JsonObject json = new JsonParser().parse(new String(metadata, StandardCharsets.UTF_8))
                     .getAsJsonObject();
                 Info info = readInfo(json, files);
-                registerSounds(id, files.keySet(), definitions, counts);
+                registerSounds(id, files, definitions, counts, assets, opusAliases);
                 for (var file : files.entrySet()) {
                     String name = file.getKey();
                     int separator = name.indexOf('/', "assets/".length());
@@ -277,6 +306,29 @@ public final class MaidSoundResourcePack implements IResourcePack {
                     }
                 }
             }
+        }
+    }
+
+    private static boolean isLegacyBundledManifest(Path source, String manifest, Collection<String> files,
+        byte[] metadata) throws IOException {
+        String namespace = "assets/" + TouhouLittleMaid.MOD_ID + "/";
+        if (!Files.isDirectory(source) || !BundledMaidModelPack.NAME.equals(
+            source.getFileName()
+                .toString())
+            || !(namespace + "maid_sound.json").equals(manifest)
+            || files.stream()
+                .anyMatch(name -> name.startsWith(namespace + "sounds/maid/") && name.endsWith(".ogg"))) {
+            return false;
+        }
+        // Older installers copied this manifest without its audio. Ignore only that exact generated remnant;
+        // user-provided replacements, including packs using the built-in namespace, remain valid overrides.
+        String bundled = "/assets/" + TouhouLittleMaid.MOD_ID
+            + "/tlm_custom_pack/"
+            + BundledMaidModelPack.NAME
+            + "/"
+            + manifest;
+        try (InputStream input = MaidSoundResourcePack.class.getResourceAsStream(bundled)) {
+            return input != null && Arrays.equals(metadata, input.readAllBytes());
         }
     }
 
@@ -393,11 +445,21 @@ public final class MaidSoundResourcePack implements IResourcePack {
             delay);
     }
 
-    private static void registerSounds(String id, Collection<String> files, JsonObject definitions,
-        Map<String, Map<String, Integer>> counts) {
+    private static void registerSounds(String id, Map<String, Asset> files, JsonObject definitions,
+        Map<String, Map<String, Integer>> counts, Map<ResourceLocation, Asset> assets,
+        Map<ResourceLocation, ResourceLocation> opusAliases) throws IOException {
         Map<String, List<String>> events = emptyEvents();
+        Map<String, JsonElement> samples = new HashMap<>();
         String prefix = "assets/" + id + "/sounds/maid/";
-        for (String file : files) {
+        // A later pack can replace the same namespace with Vorbis, so discard its earlier Opus aliases too.
+        for (ResourceLocation original : opusAliases.keySet()
+            .stream()
+            .filter(location -> id.equals(location.getResourceDomain()))
+            .toList()) {
+            assets.remove(opusAliases.remove(original));
+        }
+        for (var entry : files.entrySet()) {
+            String file = entry.getKey();
             if (!file.startsWith(prefix)) {
                 continue;
             }
@@ -405,11 +467,34 @@ public final class MaidSoundResourcePack implements IResourcePack {
             if (voice.matches()) {
                 List<String> sounds = events.get(voice.group(1) + "." + voice.group(2));
                 if (sounds != null) {
-                    sounds.add(id + ":" + file.substring(("assets/" + id + "/sounds/").length(), file.length() - 4));
+                    String name = id + ":" + file.substring(("assets/" + id + "/sounds/").length(), file.length() - 4);
+                    Asset asset = entry.getValue();
+                    try (InputStream input = asset.open()) {
+                        if (MaidOpusCodec.isOpus(input)) {
+                            ResourceLocation original = new ResourceLocation(
+                                id,
+                                file.substring(("assets/" + id + "/").length()));
+                            ResourceLocation alias = new ResourceLocation(
+                                id,
+                                original.getResourcePath() + "." + MaidOpusCodec.EXTENSION);
+                            opusAliases.put(original, alias);
+                            assets.put(alias, new Asset(null, null, original));
+                        }
+                    } catch (IOException | RuntimeException error) {
+                        TouhouLittleMaid.LOGGER.warn("Failed to read maid voice {}", file, error);
+                        continue;
+                    }
+                    sounds.add(name);
+                    if (asset.size() > STREAM_THRESHOLD) {
+                        JsonObject sample = new JsonObject();
+                        sample.addProperty("name", name);
+                        sample.addProperty("stream", true);
+                        samples.put(name, sample);
+                    }
                 }
             }
         }
-        registerDefinitions(id, events, definitions, counts, Map.of());
+        registerDefinitions(id, events, definitions, counts, samples);
     }
 
     private static void registerDefinitions(String id, Map<String, List<String>> events, JsonObject definitions,
@@ -507,7 +592,21 @@ public final class MaidSoundResourcePack implements IResourcePack {
         }
     }
 
-    private record Asset(Path path, String entry) {
+    private record Asset(Path path, String entry, ResourceLocation original) {
+
+        private Asset(Path path, String entry) {
+            this(path, entry, null);
+        }
+
+        private long size() throws IOException {
+            if (entry == null) {
+                return Files.size(path);
+            }
+            try (ZipFile zip = new ZipFile(path.toFile())) {
+                ZipEntry file = zip.getEntry(entry);
+                return file == null ? 0 : file.getSize();
+            }
+        }
 
         private InputStream open() throws IOException {
             // 1.7.10 SoundHandler probes resources without closing their streams. Defer all file handles until read.
@@ -552,6 +651,14 @@ public final class MaidSoundResourcePack implements IResourcePack {
         }
 
         private InputStream openStream() throws IOException {
+            if (original != null) {
+                // Resolve the original through the complete resource stack, preserving ordinary resource-pack
+                // overrides.
+                return Minecraft.getMinecraft()
+                    .getResourceManager()
+                    .getResource(original)
+                    .getInputStream();
+            }
             if (entry == null) {
                 return Files.newInputStream(path);
             }
