@@ -8444,3 +8444,24 @@ Java 17 / 21 / 25 各选择 3,234 个逻辑 class，最高 major 分别为 55 / 
 
 本轮关闭的是审计报告九项新增行为缺陷；既定范围排除、全整包 / Java 17 当前产物、
 性能、系统 IME 与真实音频设备等历史验收边界继续保留在 canonical backlog。
+
+## 323. P4：切换任务时保持当前页面（2026-12-07）
+
+对齐上游 `network/message/MaidTaskMessage.java`（AUD-10），仅重建已打开的任务配置页。
+历史第 12 节的“切换后自动打开配置页”是旧行为记录，由本节限定为上游的条件式重建。
+
+~~~powershell
+.\gradlew.bat spotlessApply build
+.\gradlew.bat -I scripts/maid-task-page-smoke.gradle -PtaskPageSmokeNativeJdk=true runServer
+~~~
+
+Temurin JDK 25：完整构建 `BUILD SUCCESSFUL in 3m 54s`，34 项任务（16 执行 / 18 up-to-date）；
+精简原生服专项 `BUILD SUCCESSFUL in 55s`，16 项任务（2 执行 / 14 up-to-date），均保存配置缓存。
+日志为 `_work/upstream-audit-round2-20261206/task-page-build.log` 和 `task-page-smoke.log`。
+`_work/maid-task-page-smoke/run-1796573363811/result.txt=PASS`，`MAID_TASK_PAGE_PASS checks=12`。
+
+专项通过真实世界、女仆 / 主人及原生容器，编码再解码消息后反射调用生产服务端 apply 入口。
+验证主页面 / 女仆配置页保持、关闭后不重开、同任务重建、攻击 / 默认任务页替换、
+无效任务及距离拒绝；窗口打开由探针转给生产 MaidGuiHandler 创建对应容器。
+没有验证实际远程网络运输、客户端页面截图或完整 GTNH / Java 17 运行。
+API JAR 降级阶段仍有历史项目实现类查找 ERROR，构建退出码 0，不声称第三方 API JAR 消费已验收。

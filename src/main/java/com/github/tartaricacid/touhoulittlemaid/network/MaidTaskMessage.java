@@ -6,8 +6,8 @@ import io.netty.buffer.ByteBuf;
 
 /**
  * PORT: upstream {@code network/message/MaidTaskMessage}. The client picks a
- * task in the task list and the server applies it, then opens the task config
- * page like upstream does.
+ * task in the task list and the server applies it, refreshing the task config
+ * page when it is already open.
  */
 public class MaidTaskMessage implements IMessage {
 

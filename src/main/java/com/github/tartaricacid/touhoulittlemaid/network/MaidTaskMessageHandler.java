@@ -7,6 +7,7 @@ import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.api.task.IMaidTask;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.gui.MaidGuiHandler;
+import com.github.tartaricacid.touhoulittlemaid.gui.MaidTaskConfigContainer;
 import com.github.tartaricacid.touhoulittlemaid.init.MaidAchievements;
 import com.github.tartaricacid.touhoulittlemaid.task.MaidTaskManager;
 import com.github.tartaricacid.touhoulittlemaid.task.TaskIdle;
@@ -43,14 +44,16 @@ public class MaidTaskMessageHandler implements IMessageHandler<MaidTaskMessage, 
             if (!TaskIdle.ID.equals(task.getId())) {
                 MaidAchievements.SWITCH_TASK.award(player);
             }
-            // Upstream: after switching, the server opens the task config tab.
-            player.openGui(
-                TouhouLittleMaid.INSTANCE,
-                MaidGuiHandler.taskConfigId(maid),
-                player.worldObj,
-                maid.getEntityId(),
-                0,
-                0);
+            // PORT: upstream MaidTaskMessage — only rebuild an already open task config page.
+            if (player.openContainer instanceof MaidTaskConfigContainer) {
+                player.openGui(
+                    TouhouLittleMaid.INSTANCE,
+                    MaidGuiHandler.taskConfigId(maid),
+                    player.worldObj,
+                    maid.getEntityId(),
+                    0,
+                    0);
+            }
         }
     }
 }
