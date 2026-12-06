@@ -62,6 +62,8 @@ public class TileEntityCChessRenderer extends TileEntitySpecialRenderer {
 
         GL11.glPushMatrix();
         GL11.glTranslated(0.5D, 0, 0.5D);
+        // The top-face atlas runs opposite the logical grid and reset coordinates, independently of facing.
+        GL11.glRotatef(180.0F, 0.0F, 1.0F, 0.0F);
         StaticGeoModelRenderer.render(board, StaticGeoModelLoader.texture("cchess"));
         GL11.glPopMatrix();
 

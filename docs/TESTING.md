@@ -7791,6 +7791,42 @@ SHA-256 为 `EF05FD7C10DFCBE73636D34E2385E6DF4810895B50DD9048915531A92123497C`�
 本节使用关闭 Angelica 的精简客户端与 Java 25；未重新验收 Java 17、完整 GTNH、
 多人联机及性能指标。空模型目录路径完成源码检查，不宣称模拟了磁盘故障。
 
+## 309. P3：中国象棋盘面与棋子交点对齐（2026-12-06）
+
+截图复核发现棋盘顶面 atlas 的 U/V 与模型 X/Z 反向，网格中心与棋子横向相差约
+0.298 方块，重置纹理也落在逻辑重置区的另一侧。恢复 `TileEntityCChessRenderer`
+盘面自身的 Y180 补偿；共享 facing、棋子、选中标记及点击坐标保持原有实现。
+此前将该补偿与共享 facing 旋转混为一谈并移除的结论不成立，已更正移植记录。
+
+实际执行（Amazon Corretto 25.0.4，保留 configuration cache）：
+
+```powershell
+.\gradlew.bat -I scripts/maid-cchess-alignment-smoke.gradle build runClient
+```
+
+主工作区同时有进行中的 Patchouli 改动：首轮因 `BookPages.resolveItems` 的访问级别和
+手册格式检查失败；随后又遇到共享 `build/libs` 的 JAR 占用，独立输出尝试仍被手册格式检查阻断。
+因此在 `43f0996` 的独立检出中仅加入本次象棋修复和专项运行上述完整命令，
+生产 renderer、专项 Java 和 init 脚本均与主工作区逐一比较 SHA-256，确认完全一致。
+未修改或回退正在进行的手册工作。
+
+最终 `BUILD SUCCESSFUL in 2m 58s`，42 项任务；`test` 为 `NO-SOURCE`。
+精简客户端使用 Angelica 2.2.43 和 DIRECT 模式，输出
+`MAID_CCHESS_ALIGNMENT_PASS checks=935`，`result.txt` 为 PASS。
+专项经真实 TESR 和 512×512 FBO 验证：
+
+- 四朝向共 360 个局部点击交点映射、360 个实际 GPU 网格交点和 36 个横线之间的非对称边线采样。
+- 八个实际重置区位于对应朝向的逻辑正 X 一侧，128 个初始棋子区域与点击位置重合，四个选中标记可见。
+- 四组旧反向贴图的 GPU 负对照均被边线采样拒绝，防止仅验证坐标公式互逆而漏掉盘面纹理错位。
+- 输出八张空盘 / 选中盘 PNG；已查看四个朝向的完整棋盘，棋子与网格交点对齐，棋盘边缘和重置区完整。
+
+成功日志复制到 `_work/cchess-alignment-20261206-pass.log`，
+截图及结果复制到 `_work/cchess-alignment-validation/`。
+原始隔离检出位于 `C:\Users\zhou2008\.codex\worktrees\cchess-alignment\TouhouLittleMaid-GTNH`。
+该片验证客户端渲染及局部点击换算，不扩展为完整 GTNH、Java 17、真实右键落子对局或多人同步验收。
+日志结尾仍有无完整堆栈的 `Client Shutdown Thread` 提示；Gradle 返回 0、全部像素断言通过，
+不将该提示表述为已验证的无警告关机。
+
 ## 310. P4：补齐内置 Patchouli 通用手册功能（2026-12-06）
 
 接续内置阅读器，补齐多书 / 资源包索引、语言回退、通用页面 / 文本宏、模板组件与处理器、
