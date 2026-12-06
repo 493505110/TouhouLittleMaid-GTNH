@@ -21,6 +21,8 @@
 本轮九项已全部逐片修复并验证。下文保留 `ed3e33b` 初审证据，行号不随修复重排更新；
 既定范围差异及其它历史验收缺口继续见 `PORTING_TODO.md`，不据此声明全系统逐方法等价。
 收尾生产提交 `4c935ff` 的标准构建与发布归档检查通过，产物及 SHA-256 见 `TESTING.md` 第 322 节。
+第二轮续查的 AUD-10–15 也已全部修复，见本文末节；生产提交 `8c76f14` 的最终构建与
+产物归档检查通过，五个原生专项均为 PASS，产物及 SHA-256 见 `TESTING.md` 第 327 节。
 
 下文 **L** 表示 `src/main/java/com/github/tartaricacid/touhoulittlemaid/`，
 **U** 表示 `ref/upstream-1.20/src/main/java/com/github/tartaricacid/touhoulittlemaid/`。
@@ -258,3 +260,7 @@ AUD-15：本端 `client/animation/MaidAnimatable.java` 初审把所有模型 par
 `animation/hailuo.main.animation.json:5197–5218` 用 parallel3 驱动 EarRight / EarLeft，
 戴头盔会因此丢掉耳部动画。酒狐 Mask 由 parallel3 隐藏，后续 head:default 条件动画设置为显示，
 不需要全模型统一 STOP。已恢复通用控制器，旧 TODO 的酒狐特判仅作为历史实现记录。
+
+第二轮六项均已完成，生产提交依次为 `cfb432c`、`93fec55`、`c8c370d`、`8c76f14`。
+干净生产提交上的标准完整构建和最终 JAR 检查通过，五个原生专项 PASS；
+收尾产物、校验值及适用边界见 `TESTING.md` 第 327 节。

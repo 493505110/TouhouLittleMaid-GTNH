@@ -8552,7 +8552,33 @@ head:default 使 Mask=1 且 parallel3 继续运行。生产资源管理器装载
 五张截图位于 `client/final/screenshots/`，已查看；这些是定位像素夹具，非完整模型外观验收。
 
 默认 Angelica 2.2.43、OpenGL 4.6 Core / Mesa 26.2.6、llvmpipe，本地驱动预加载同第 321 节。
-日志仍有依赖 / 纹理告警，退出清理出现 SoundSystem “Illegal call / Problem during Library.cleanup” 后
+日志仍有依赖 / 纹理告警；PASS 前的资源重载阶段出现 Thread-16 OpenAL context
+IllegalStateException 及 ALSOFT 设备错误（0x80070005 / 0x88890004）。
+退出清理出现 SoundSystem “Illegal call / Problem during Library.cleanup” 后
 继续 cleanup，最终进程退出码 0 且 Gradle 成功；不声称无告警日志或真人音频设备验收。
 本地可见半透明使用目标原生扩展 hook，不宣称上游 Gecko 也采取同一 alpha 分支；现代轮廓未引入。
 不据本专项声明任意模型逐像素等价、硬件 FPS、完整 GTNH 或 Java 17 运行通过。
+
+## 327. 第二轮六项上游差异收尾与产物归档
+
+AUD-10–15 全部逐片修复并验证，生产提交依次为 `cfb432c`、`93fec55`、`c8c370d`、`8c76f14`。
+第 323–326 节的五个原生专项结果文件均复核为 PASS。
+本地只读上游仍为 `8a3ac5e9eacf0c6d63adf8832949f3ce81484fe6` 且工作区无改动。
+
+在干净生产提交 `8c76f14` 上使用 Temurin JDK `25.0.5.1+2` 执行标准 `gradlew.bat build`：
+`BUILD SUCCESSFUL in 1m 57s`，30 项任务（16 执行 / 14 up-to-date），配置缓存成功保存，
+Spotless / Checkstyle 通过；日志 `_work/upstream-audit-round2-20261206/final-build.log`。
+`test` 仍为 `NO-SOURCE`；API JAR 降级仍输出已记录的项目实现类查找 ERROR，未导致构建失败，
+不据此证明第三方消费 API JAR 可用。
+
+产物：`build/libs/touhou_little_maid-8c76f14.jar`，30,420,306 字节，SHA-256：
+`78663E9E347C19D311A7B21FD97E9CFDAA4309182EFCC9F8CA4652EA0CB6DED9`。
+本地只读检查报告 `_work/upstream-audit-round2-20261206/final-jar-check.json=PASS`：
+6,787 个归档项目完整可读，无重复及 smoke / `_work` / `ref` 内容，23 个目标生产类、
+注册资源、混入配置及许可证齐全。4,341 个 class 中基础目录 major 不超过 52、无预览字节码，
+多版本目录与 `Multi-Release: true` 一致。
+Java 17 / 21 / 25 各选择 3,235 个逻辑 class，最高 major 分别为 55 / 65 / 69，均不超对应运行时。
+检查只覆盖归档及字节码版本选择，不代替类链接、Java 17 游戏运行或完整 GTNH 验收。
+
+本轮关闭六项新增行为缺陷；既定范围排除及当前产物的完整 GTNH / Java 17、性能、
+系统 IME、真实音频设备等验收缺口继续保留在 `PORTING_TODO.md`，不声明两端全系统完全等价。
