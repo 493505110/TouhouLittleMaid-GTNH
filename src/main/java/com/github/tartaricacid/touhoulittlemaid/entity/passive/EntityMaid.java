@@ -2316,6 +2316,27 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
     }
 
     @Override
+    protected int getExperiencePoints(EntityPlayer player) {
+        // PORT: upstream EntityMaid#getExperienceReward returns the maid's stored experience.
+        return getExperience();
+    }
+
+    @Override
+    protected void onDeathUpdate() {
+        // PORT: upstream isAlwaysExperienceDropper. 1.7.10 gates the native XP payout on recentlyHit/isPlayer.
+        // Scope the compatibility flag to the payout tick so kill attribution and normal hit timers stay intact.
+        int previousHit = this.recentlyHit;
+        if (!this.worldObj.isRemote && this.deathTime == 19) {
+            this.recentlyHit = Math.max(1, previousHit);
+        }
+        try {
+            super.onDeathUpdate();
+        } finally {
+            this.recentlyHit = previousHit;
+        }
+    }
+
+    @Override
     protected void dropEquipment(boolean recentlyHit, int looting) {
         // Equipment is collected with the rest of the maid inventory after death is accepted.
     }

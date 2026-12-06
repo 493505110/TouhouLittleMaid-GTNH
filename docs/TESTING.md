@@ -8242,3 +8242,34 @@ Temurin 25.0.5.1+2：完整构建 `BUILD SUCCESSFUL in 1m 42s`，专项 `BUILD S
 上移后保持无重力、拾取延迟与年龄继续递增、普通过期仍销毁；普通钻石掉落物仍会受伤害销毁。
 没有把反射字段断言替代真实伤害和更新调用。本次未做完整 GTNH / Java 17 发布环境专项；
 构建中已有 API JAR 降级类查找诊断仍存在，不影响本次构建结果。
+
+
+## 316. P3 / P6：女仆死亡返还储存经验（2026-12-06）
+
+对齐上游 EntityMaid#getExperienceReward / isAlwaysExperienceDropper（AUD-02）。
+覆写本端 getExperiencePoints 返回储存经验；在原生死亡第 20 tick 发放前临时放行 recentlyHit 门，
+finally 恢复原值，没有将女仆伪装为玩家，也不改变击杀归属、普通受击计时、原生经验球拆分或 doMobLoot。
+发放仍遵守 1.7.10 的 20 tick 死亡时序，不声明现代生命周期逐方法一致。
+
+验证命令：
+
+~~~powershell
+.\gradlew.bat spotlessApply build
+.\gradlew.bat -I scripts/maid-death-experience-smoke.gradle -PdeathExperienceSmokeNativeJdk=true runServer
+~~~
+
+Temurin 25.0.5.1+2：完整构建 BUILD SUCCESSFUL in 1m 54s；最终专项 BUILD SUCCESSFUL in 44s，
+均保留并保存配置缓存。日志在 _work/upstream-audit-20261206/death-xp-build.log 和 death-xp-smoke-final.log。
+独立目录 _work/maid-death-experience-smoke/run-1796553122769/result.txt 为 PASS；
+MAID_DEATH_EXPERIENCE_PASS assertions=45。
+
+真实 EntityMaid / WorldServer 验证：环境与玩家致死返还 1234 点、零经验不产生随机动物经验、
+doMobLoot=false 不发放、前 19 tick 不提前发放、第 20 tick 单次发放、重复死亡回调不重复、
+临时标志不伪造持久玩家归属、两种可取消死亡保留经验、存活更新不发放、胶片不复制已返还经验。
+另在死亡第 10 / 19 tick 分别通过原生 NBT 保存与恢复，剩余更新后仅返还一次 357 点。
+没有将调用经验 getter 代替原生死亡更新和实际经验球总量。
+
+初版 37 项专项通过，但合成玩家没有 Netty channel，FML 装备同步打印空 channel 异常；
+最终夹具改用原生 NetworkManager + EmbeddedChannel 提供属性（无远端 dispatcher），
+上述 45 项最终日志不再出现该异常。修改仅在测试夹具，不为生产同步增加测试分支。
+本次为 JDK 25 精简专用服专项，不等同 Java 17 完整 GTNH 回归。
