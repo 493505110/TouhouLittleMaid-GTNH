@@ -2453,6 +2453,15 @@ P6 整包验收发现测试夹具共享箭道会误击备份专项实体，且�
         沿用 `statue_base` + 女仆模型（0.5 缩放；Gecko 的 y-up 几何经
         `StaticGeoModelRenderer.renderBedrock` 适配上游 legacy 坐标）
       - P3 手办通过 IItemRenderer 在物品栏、手持和掉落时显示带底座的 3D 模型；物品栏中有世界时用未生成入世界的女仆实体渲染，执行模型条件动画并应用 `render_item_scale`，避免静态骨骼预览露出火焰状辅助特效；无世界或渲染器不可用时回退静态预览。
+      - P3 / P6：NEI 列表及左侧放大预览的二维火焰也可能是 `GuiContainerManager`
+        缓存物品渲染异常后的 `Blocks.fire` 占位，不能直接当作模型辅助特效。
+        目标端 NEI 2.8.143 / 2.8.171 均在异常、矩阵栈不平衡或 Tessellator 未结束时记录失败；
+        F3+T 资源重载或重启客户端会清除此缓存，关闭背包不会。
+        全变体回归在 `geckolib:zhiban_new_year` 的 27 层骨骼上复现矩阵栈溢出；
+        动态与静态骨骼遍历改用 `BoneMatrixStack`，按当前 GL 栈余量保留 layer 空间，
+        深层骨骼用软件保存 / 恢复矩阵，避免超过目标端有限的原生栈。
+        `MaidGarageKitRenderSmoke` 经 NEI 实际入口检查全部创造变体、失败缓存和渲染状态，
+        并核对纸板狐等模型的实际输出像素、额外嵌套的放大绘制和静态回退。
       - P3：启用雕像随机 tick，只有火上方的微型雕像参与烘烤。Forge 1.7.10 在方块级开启随机 tick，
         尺寸由回调按 metadata 筛选。玩家实际拾取手办时用 FML 拾取事件授予上游 `pickup_garage_kit` 成就。
       - P3：手办 TESR 的北/东/南/西旋转对齐上游的 180°/90°/0°/-90°，

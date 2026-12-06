@@ -38,6 +38,7 @@ import com.github.tartaricacid.touhoulittlemaid.api.chatbubble.IMaidChatBubble;
 import com.github.tartaricacid.touhoulittlemaid.api.event.client.RenderMaidEvent;
 import com.github.tartaricacid.touhoulittlemaid.client.animation.MaidAnimatable;
 import com.github.tartaricacid.touhoulittlemaid.client.model.geo.MaidMeshVertices;
+import com.github.tartaricacid.touhoulittlemaid.client.renderer.BoneMatrixStack;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.geckolayer.GeckoLayerMaidBackpack;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.geckolayer.GeckoLayerMaidBanner;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.item.HeldModelItemRenderer;
@@ -191,8 +192,9 @@ public class RenderMaid extends RendererLivingEntity {
             } else {
                 bindTexture(entry.texture());
             }
+            BoneMatrixStack matrices = new BoneMatrixStack();
             for (AnimatedGeoBone bone : model.topLevelBones()) {
-                renderBone(bone, maid, entry);
+                renderBone(bone, maid, entry, matrices);
             }
             if (entry.showBackpack() && model.backpackBones()
                 .isEmpty()) {
@@ -224,7 +226,7 @@ public class RenderMaid extends RendererLivingEntity {
             && super.func_110813_b(entity);
     }
 
-    private void renderBone(AnimatedGeoBone bone, EntityMaid maid, MaidModelEntry entry) {
+    private void renderBone(AnimatedGeoBone bone, EntityMaid maid, MaidModelEntry entry, BoneMatrixStack matrices) {
         if (bone.isHidden()) {
             return;
         }
@@ -235,7 +237,7 @@ public class RenderMaid extends RendererLivingEntity {
         float px = pivot.x * 0.0625F;
         float py = pivot.y * 0.0625F;
         float pz = pivot.z * 0.0625F;
-        GL11.glPushMatrix();
+        matrices.push();
         try {
             GL11.glTranslatef(
                 px + bone.getPositionX() * 0.0625F,
@@ -248,14 +250,14 @@ public class RenderMaid extends RendererLivingEntity {
             GL11.glTranslatef(-px, -py, -pz);
             renderMesh(geo.cubes());
             for (AnimatedGeoBone child : bone.children()) {
-                renderBone(child, maid, entry);
+                renderBone(child, maid, entry, matrices);
             }
             // Layer pass: the bone matrix is still in scope, so held items and
             // armor can be drawn in the model's own space. Drawing after the
             // children keeps the model texture bound for them.
             renderBoneLayers(bone, maid, entry);
         } finally {
-            GL11.glPopMatrix();
+            matrices.pop();
         }
     }
 

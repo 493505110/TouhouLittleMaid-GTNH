@@ -7987,3 +7987,66 @@ Vorbis 文件头有效，但所有 Ogg 页的 granule position 均为零；`init
 直接从该 JAR 读取静音资源，与源码资源逐字节一致；随后仅将发布 JAR 作为资源来源再次运行
 同一原生解码专项，得到相同 PASS。归档中不包含 `MaidSilentSoundSmoke`。
 本轮为资源 / 真实解码器回归，没有启动客户端，也未重新进行完整 GTNH 或人工听测。
+
+## 313. P3 / P6：修复深层骨骼手办触发 NEI 火焰占位（2026-12-06）
+
+用户截图中的二维火焰可由 NEI 的渲染错误占位产生。直接核对本地 NEI 2.8.143 / 2.8.171：
+`GuiContainerManager.safeItemRenderContext` 捕获物品渲染异常，或检测到矩阵栈 / Tessellator
+状态不平衡时，将带 NBT 的物品记入 `renderingErrorItems` 并绘制 `Blocks.fire`；
+`ItemZoom` 放大预览使用相同入口。关闭背包不会清除此缓存，资源重载或重启才会清除。
+
+新增 `scripts/maid-garage-kit-render-smoke.gradle` 与独立 smoke source set。
+修复前通过 `ItemGarageKit#getSubItems` 枚举全部真实创造变体，再调用 NEI 实际绘制入口，
+在第 47 号（从零计数）`geckolib:zhiban_new_year` 稳定复现
+`Modelview matrix stack too deep`，随后得到同类火焰占位。
+日志为 `_work/garage-kit-creative-inventory-smoke/render-nei-all.log`，截图为
+`_work/maid-garage-kit-render-smoke/nei-all-mesa26-20261206/screenshots/garage-kit-nei-variant-failed.png`。
+该模型骨骼深度为 27，加上物品 / GUI 的调用层会超过原生矩阵栈容量。
+
+`RenderMaid` 与 `StaticGeoModelRenderer` 的骨骼递归共用 `BoneMatrixStack`：
+按 `GL_MAX_MODELVIEW_STACK_DEPTH` 与当前深度计算可用容量，为已有 layers 保留八层；
+超出部分按递归深度保存 / 恢复 modelview 矩阵，不硬编码驱动的最大层数。
+保留原变换次序、骨骼可见性与 `try/finally` 配对。
+
+最终使用 Temurin 25.0.5.1+2、Mesa 26.2.6 llvmpipe / LLVM 23.1.4 串行执行：
+
+```powershell
+.\gradlew.bat --offline -I scripts/maid-garage-kit-render-smoke.gradle -I _work/garage-kit-creative-inventory-smoke/mesa26.gradle -PwithAngelica=false -PgarageKitRenderDir=_work/maid-garage-kit-render-smoke/fixed-native-sequential-20261206 build runClient
+.\gradlew.bat --offline -I scripts/maid-garage-kit-render-smoke.gradle -I _work/garage-kit-creative-inventory-smoke/mesa26.gradle -PgarageKitRenderDir=_work/maid-garage-kit-render-smoke/fixed-angelica-sequential-20261206 runClient
+```
+
+第一轮不启用 Angelica，含完整 `build` / Checkstyle，日志
+`_work/garage-kit-creative-inventory-smoke/render-nei-native-sequential.log` 为
+`BUILD SUCCESSFUL in 2m 38s`，35 项任务，2 项执行、33 项 up-to-date，`checks=3953`。
+第二轮启用默认 Angelica 2.2.43，日志
+`_work/garage-kit-creative-inventory-smoke/render-nei-angelica-sequential.log` 为
+`BUILD SUCCESSFUL in 2m 26s`，19 项任务，1 项执行、18 项 up-to-date，`checks=4029`。
+两轮配置缓存均成功保存，运行目录 `result.txt` 均为 `PASS`。
+
+每轮均通过 254 种创造变体连续两遍、共 508 次 NEI 绘制，未清空 NEI 错误缓存，
+逐次检查缓存未新增失败、Tessellator 空闲、modelview / projection 栈平衡和 GL 错误。
+另对普通 / 新年纸板狐、普通 / 成熟酒狐、灵梦做五条入口的 25 个画面对照，
+比较实际 GPU 输出与源纹理颜色，而非只断言画面非空。
+新年纸板狐再额外保留四层真实 native 矩阵，分别验证 NEI 放大与静态模型路径的两次像素输出。
+两轮均得到 `nativeFrames=25 nestedFrames=2 nativeNesting=4 neiVariantFrames=508`。
+已人工查看正常输出的 gallery、嵌套 NEI 与静态截图；不再出现失败火焰或空白。
+运行目录 `screenshots/` 保存 `garage-kit-render-gallery.png`、
+`garage-kit-nei-nested-new-year.png`、`garage-kit-static-nested-new-year.png` 与创造栏截图。
+
+环境 / 夹具排错记录：默认 Mesa 24.1.0 会在 Angelica 启动时因 `u_MVPMatrix` 的
+invariant qualifiers 不一致而失败，沿用既有 Mesa 26 本地预加载方式。
+本地 `mesa26.gradle` 加载 `_work/full-pack-smoke/mesa-only-agent-java17.jar`，指向
+`D:/Projects/GTNH-Lite/work/toolchains/mesa26-mingw/x64/opengl32.dll`，并设置
+`GALLIUM_DRIVER=llvmpipe` 及相应 PATH；没有新增生产依赖，也未关闭 configuration cache。
+生产修复后的首轮已通过 508 次 NEI 绘制，但 gallery 的正交投影原为 ±1000，
+被 NEI 增加的 zLevel 乘以 12 倍放大后裁剪；夹具改为 ±10000 后最终两轮均通过。
+此前两次最终尝试与同一 checkout 的其他构建重叠，出现 JAR 的 invalid LOC / END header、
+类转换和 Checkstyle XML NUL 错误，均不计为通过；最终重跑时加载的 JAR 未再被重写。
+native 通过日志末尾另有无异常类型和栈帧的 `Client Shutdown Thread` 残行，
+不据此声称退出全过程无异常；渲染断言和结果文件已在正常保存 / 关闭前完成。
+
+发布 JAR `build/libs/touhou_little_maid-3de27a0-master+3de27a0cd8-dirty.jar` 为 30334614 字节，
+SHA-256 为 `897F6B1D6683A6EBF9F280B1D8C313E49CA9FA756137B771E1010455B4E65268`。
+完整读取归档 6766 项，基础与 Java 21 覆盖目录均含 `BoneMatrixStack.class`，没有 smoke 类。
+本轮覆盖精简开发客户端、当前模型包和两种渲染配置，不等同完整 GTNH 整包、任意外部模型、
+所有实体动画 / 装备 layers 或性能验收；未重新执行服务器和 Java 17 发布包验收。

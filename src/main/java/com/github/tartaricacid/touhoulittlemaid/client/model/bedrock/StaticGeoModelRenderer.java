@@ -12,6 +12,7 @@ import net.minecraft.util.ResourceLocation;
 import org.joml.Vector3f;
 import org.lwjgl.opengl.GL11;
 
+import com.github.tartaricacid.touhoulittlemaid.client.renderer.BoneMatrixStack;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.geo.animated.AnimatedGeoBone;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.geo.animated.AnimatedGeoModel;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.geo.render.built.GeoBone;
@@ -87,8 +88,9 @@ public final class StaticGeoModelRenderer {
 
     private static void renderBound(GeoModel model, Set<String> hiddenBones, Consumer<GeoBone> transform,
         Map<String, AnimatedGeoBone> pose) {
+        BoneMatrixStack matrices = new BoneMatrixStack();
         for (GeoBone bone : model.topLevelBones()) {
-            renderBone(bone, hiddenBones, transform, pose);
+            renderBone(bone, hiddenBones, transform, pose, matrices);
         }
     }
 
@@ -101,14 +103,14 @@ public final class StaticGeoModelRenderer {
             if (boneName.equals(bone.name())) {
                 bind(texture);
                 GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-                renderBone(bone, Collections.emptySet(), part -> {}, Collections.emptyMap());
+                renderBone(bone, Collections.emptySet(), part -> {}, Collections.emptyMap(), new BoneMatrixStack());
                 return;
             }
         }
     }
 
     private static void renderBone(GeoBone bone, Set<String> hiddenBones, Consumer<GeoBone> transform,
-        Map<String, AnimatedGeoBone> pose) {
+        Map<String, AnimatedGeoBone> pose, BoneMatrixStack matrices) {
         if (Boolean.TRUE.equals(bone.dontRender()) || hiddenBones.contains(bone.name())) {
             return;
         }
@@ -124,7 +126,7 @@ public final class StaticGeoModelRenderer {
         float px = pivot.x * PIXEL;
         float py = pivot.y * PIXEL;
         float pz = pivot.z * PIXEL;
-        GL11.glPushMatrix();
+        matrices.push();
         try {
             GL11.glTranslatef(px, py, pz);
             // GeoBuilder stores bone rotations in radians; GL11 takes degrees.
@@ -142,10 +144,10 @@ public final class StaticGeoModelRenderer {
             GL11.glTranslatef(-px, -py, -pz);
             renderMesh(bone.cubes());
             for (GeoBone child : bone.children()) {
-                renderBone(child, hiddenBones, transform, pose);
+                renderBone(child, hiddenBones, transform, pose, matrices);
             }
         } finally {
-            GL11.glPopMatrix();
+            matrices.pop();
         }
     }
 
