@@ -29,7 +29,7 @@
 | kaleidoscope | 3 | 不移植：外部作物 / 食物适配，目标整包无对应依赖。 |
 | kubejs | 36 | 不移植 KubeJS 脚本引擎；通用事件由 Forge API 提供，祭坛脚本由 CraftTweaker 提供。 |
 | oculus | 1 | 不移植：目标渲染栈不使用 Oculus。 |
-| patchouli | 4 | 已改写：手册阅读器和所需页面类型内置到 1.7.10 GUI；不移植通用第三方书籍注册 API。 |
+| patchouli | 4 | 已改写：内置多书阅读器、通用页面 / 模板组件、同步成就锁、文本编辑器、世界投影及第三方注册 API；现代机器 / 方块状态使用本端配方适配器与 metadata / matcher，详见 `PATCHOULI.md`。 |
 | patpat | 2 | 不移植：目标整包无对应外部模组。 |
 | ponder | 3 | 不移植：Create/Ponder 场景系统不属于目标整包。 |
 | rei | 5 | 已替代：配方查询映射到 NEI。 |

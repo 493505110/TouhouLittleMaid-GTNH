@@ -1059,3 +1059,42 @@ gui.touhou_little_maid.fox_scroll.distance.different_dimension=In another dimens
 message.touhou_little_maid.broom.unable_fly=You need a maid to sit on your broom before you can use it
 
 tooltips.touhou_little_maid.item_container.empty=Empty
+
+# Embedded Patchouli reader and projection
+gui.touhou_little_maid.guide.home=Home
+gui.touhou_little_maid.guide.books=Bookshelf
+gui.touhou_little_maid.guide.bookmarks=Bookmarks
+gui.touhou_little_maid.guide.history=Recently read
+gui.touhou_little_maid.guide.locked=Locked entry
+gui.touhou_little_maid.guide.locked_help=Complete the required achievement to unlock this entry.
+gui.touhou_little_maid.guide.editor=Text editor
+gui.touhou_little_maid.guide.editor_help=Type or paste Patchouli text below. The right page previews text commands and links in real time.
+gui.touhou_little_maid.guide.editor_header=Preview heading
+gui.touhou_little_maid.guide.quick_lookup=Hold Ctrl or Shift to open the guide (book required in hotbar)
+gui.touhou_little_maid.guide.inventory_book=Open guide
+gui.touhou_little_maid.guide.subcategories=Open subcategories
+gui.touhou_little_maid.guide.complete=Complete
+gui.touhou_little_maid.guide.incomplete=Incomplete
+gui.touhou_little_maid.guide.mark_complete=Mark complete
+gui.touhou_little_maid.guide.mark_incomplete=Mark incomplete
+gui.touhou_little_maid.guide.project=Project
+gui.touhou_little_maid.guide.recipe_link=Open the related book entry
+gui.touhou_little_maid.guide.missing_recipe=No registered recipe adapter for this page.
+gui.touhou_little_maid.guide.reload=Reload book
+gui.touhou_little_maid.guide.bookmark=Add or remove bookmark
+gui.touhou_little_maid.guide.projection.rotate=Rotate projection
+gui.touhou_little_maid.guide.projection.layer_up=Next projection layer
+gui.touhou_little_maid.guide.projection.layer_down=Previous projection layer
+gui.touhou_little_maid.guide.projection.cancel=Cancel projection
+gui.touhou_little_maid.guide.projection.complete=Structure complete!
+gui.touhou_little_maid.guide.projection.needs_air=Air spaces obstructed: %s
+gui.touhou_little_maid.guide.projection.unloaded=Unloaded positions: %s
+gui.touhou_little_maid.guide.projection.anchored=Projection anchored
+gui.touhou_little_maid.guide.projection.anchor=Right click to anchor the projection
+gui.touhou_little_maid.guide.projection.all_layers=All layers
+gui.touhou_little_maid.guide.projection.layer=Layer %s
+
+gui.touhou_little_maid.guide.edition=Edition %s
+gui.touhou_little_maid.guide.dev_edition=Development edition
+gui.touhou_little_maid.guide.book_id=Book ID: %s
+gui.touhou_little_maid.guide.updated=New chapters unlocked

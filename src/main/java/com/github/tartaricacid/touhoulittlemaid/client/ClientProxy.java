@@ -163,6 +163,12 @@ public class ClientProxy extends CommonProxy {
     }
 
     @Override
+    public void openPatchouliBook(net.minecraft.util.ResourceLocation book, String entry, int page) {
+        Minecraft.getMinecraft()
+            .func_152344_a(() -> GuiBook.open(book, entry, page));
+    }
+
+    @Override
     public void openServantBellSetGui(EntityMaid maid) {
         Minecraft.getMinecraft()
             .displayGuiScreen(new GuiServantBellSet(maid));
@@ -334,6 +340,9 @@ public class ClientProxy extends CommonProxy {
         MinecraftForge.EVENT_BUS.register(this.maidTips);
         MinecraftForge.EVENT_BUS.register(new BroomTipsOverlay());
         MinecraftForge.EVENT_BUS.register(new MaidAreaRenderEvent());
+        com.github.tartaricacid.touhoulittlemaid.patchouli.client.multiblock.MultiblockProjection.register();
+        com.github.tartaricacid.touhoulittlemaid.patchouli.client.handler.BookLookupHandler.register();
+        com.github.tartaricacid.touhoulittlemaid.patchouli.client.handler.BookToastHandler.register();
         MinecraftForge.EVENT_BUS.register(new CarryMaidHideArmEvent());
         MinecraftForge.EVENT_BUS.register(new ScrollRenderEvent());
         MinecraftForge.EVENT_BUS.register(new BoardStateTooltip());
@@ -433,6 +442,13 @@ public class ClientProxy extends CommonProxy {
         resources.registerReloadListener(manager -> MaidThumbnailCache.clear());
         resources.registerReloadListener(manager -> ConditionManager.clearEntityTags());
         resources.registerReloadListener(manager -> StaticGeoModelLoader.clearCache());
+        resources.registerReloadListener(manager -> {
+            com.github.tartaricacid.touhoulittlemaid.patchouli.client.book.BookRegistry.reload();
+            com.github.tartaricacid.touhoulittlemaid.patchouli.client.handler.BookLookupHandler.reload();
+            com.github.tartaricacid.touhoulittlemaid.patchouli.client.handler.BookToastHandler.reload();
+            com.github.tartaricacid.touhoulittlemaid.patchouli.client.multiblock.MultiblockProjection.clear();
+            if (Minecraft.getMinecraft().currentScreen instanceof GuiBook gui) gui.resourceReload();
+        });
         resources.registerReloadListener(EmojiResources.INSTANCE);
         resources.registerReloadListener(
             com.github.tartaricacid.touhoulittlemaid.client.resource.WineFoxPaintingTexture.INSTANCE);

@@ -167,9 +167,11 @@ accompany the binary and source jars under `META-INF/licenses/`.
 - Author: Vazkii and Patchouli contributors.
 - Source: https://github.com/VazkiiMods/Patchouli/tree/1a3eb97229a4763ec9d205ef0f102e1239de9c5a
 - License: CC BY-NC-SA 3.0 Unported, see `LICENSE-PATCHOULI`.
-- The port adapts the book content loader, spread layout, text commands and page
-  conventions in `touhoulittlemaid/patchouli/` to 1.7.10. It also includes the
-  upstream brown book atlas at `assets/touhou_little_maid/textures/gui/patchouli/book_brown.png`.
+- The port adapts the book content loader, spread layout, text commands, templates,
+  page components, persistent reading data, achievement locks and multiblock
+  projection conventions in `touhoulittlemaid/patchouli/` to 1.7.10. It also includes the
+  upstream book atlases and GUI sprites under `assets/touhou_little_maid/textures/gui/patchouli/`,
+  and the open/flip sounds under `assets/touhou_little_maid/sounds/patchouli/`.
 
 ### Other bundled components
 

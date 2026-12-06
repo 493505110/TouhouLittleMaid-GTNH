@@ -7790,3 +7790,70 @@ SHA-256 为 `EF05FD7C10DFCBE73636D34E2385E6DF4810895B50DD9048915531A92123497C`�
 
 本节使用关闭 Angelica 的精简客户端与 Java 25；未重新验收 Java 17、完整 GTNH、
 多人联机及性能指标。空模型目录路径完成源码检查，不宣称模拟了磁盘故障。
+
+## 310. P4：补齐内置 Patchouli 通用手册功能（2026-12-06）
+
+接续内置阅读器，补齐多书 / 资源包索引、语言回退、通用页面 / 文本宏、模板组件与处理器、
+原生成就 / flag 锁、书签 / 阅读位置 / 手动任务持久化、文本预览、三维结构投影和公共开书 API。
+新增配方产物自动映射、快捷栏持书 Ctrl/Shift 悬停查书、生存背包入口、动态名称 / 版次、
+`pamphlet`、自定义填充 / 配方贴图、正文溢出模式及真实统计同步后的解锁提示。
+接口、资源约定及明确的平台替代见 `PATCHOULI.md`。
+
+实际执行（Amazon Corretto 25.0.4，保留 configuration cache）：
+
+```powershell
+.\gradlew.bat -I scripts/patchouli-smoke.gradle spotlessApply build runClient
+.\gradlew.bat -I scripts/patchouli-server-smoke.gradle spotlessApply build runServer
+```
+
+最终客户端使用 Angelica 2.2.43 / DIRECT 与精简依赖栈，加载 25 个模组。
+`_work/patchouli-final-client.log` 为 `BUILD SUCCESSFUL in 2m 32s`，39 项任务，
+输出 `PATCHOULI_SMOKE_PASS checks=277`；隔离目录
+`_work/patchouli-smoke/run-1796529510842/result.txt` 为 PASS。
+总数包含 `PATCHOULI_LOOKUP_PASS checks=15`、`PATCHOULI_ITEM_PASS checks=15`、
+`PATCHOULI_TOAST_PASS checks=9`，不是将这三组再次相加。覆盖：
+
+- 外置 / 模组 / 启用资源包书籍发现、ZIP 追加和移除、语言覆盖与回退、父分类 / secret / flag / 原生成就锁。
+- 真实字体文本格式 / 样式栈、默认与扩展宏、链接 / tooltip / command，模板变量 / include / group / guard / processor。
+- 原生工作台 / 熔炉、`recipe2` 与命名机器适配器；产物到章节的自动映射、spotlight 显式开启和覆盖优先级。
+- 工作台四个木板输入的实际候选与 GPU 像素均可见；公开适配器复制矿辞候选，不修改原配方或矿辞列表。
+- 实际持书、背包 Init / Action / tooltip 事件、其它模组控件及 Slot 冲突、锁变化和过时入口保护。
+- 名称 / 字幕 / 版次的根元数据缓存、资源重载失效、中英文变更、旧式书籍 NBT 和高级 tooltip。
+- 真实 S37PacketStatistics 经 NetHandlerPlayClient / Mixin 后的通知、首包静默、去重、父分类锁、关闭提示和 HUD GL。
+- `pamphlet` 直接开章节、缺省滚动、TRUNCATE / RESIZE / OVERFLOW 与缩放后的正文链接点击区域。
+- 页面 / 模板 / 实体的严格 JSON NBT、显示名和自定义实体名称；普通 SNBT 的 byte / short / long 和原生数组类型保持。
+- pattern / sparse / metadata / ore / ANY / AIR、旋转、分层、实际 38 方块祭坛及转换后的原始方块信息。
+- 真实客户端确认 / 旋转 / 分层 / 取消输入入口、三维预览及世界幽灵网格、卸载清理；开书包序列化及边界拒绝。
+
+书籍、配方、编辑器、实体 / 模板、pamphlet、四种正文模式和祭坛预览共输出 14 张 PNG，
+位于上述目录的 `patchouli-screenshots/`；已查看主要页面。专项在同一测试帧直接绘制多组内容，
+书外像素不作为连续帧残影验证。日志中的缺失 `item_smoke:manual/.../missing.json` 是元数据专项
+故意缺少正文的夹具，用于确认显示名称不读取整本书。结尾仍有无完整堆栈的 `Client Shutdown Thread`
+提示；Gradle 返回 0、结果为 PASS，不把它表述为已验证的无警告关机。
+
+服务端记录 `_work/patchouli-continue-server.log` 为 `BUILD SUCCESSFUL in 57s`，37 项任务，
+输出 `PATCHOULI_SERVER_SMOKE_PASS checks=53 side=SERVER connection=none`；
+`_work/patchouli-server-smoke/run-1796529346359/result.txt` 为 PASS。
+真实专用服覆盖通用 API 初始化、客户端方法剥离（含书籍名称 / tooltip）、安全服务端物品名称、
+书籍 NBT / 旧标签、条件 / 配方映射、开书包 round trip 与损坏数据拒绝；无客户端连接，
+不将序列化专项表述为实际多人远程开书。其后修改限于客户端 NBT / 模板解析和客户端专项，
+未修改本节已通过的通用 API、数据包或服务端行为。
+
+本轮发现并修复：
+
+- 1.7.10 的 OreDictionary.UnmodifiableArrayList 委托迭代却继承空存储 spliterator，
+  现代 JDK 的 stream 会丢失实际候选；原生转换和公开 Recipe 适配器改为迭代深拷贝。
+- 客户端未加载位置仍可能 `blockExists=true`。专项记录 EmptyChunk，加载数检查前后均为 49；
+  投影拒绝该占位区块，不发起加载或方块写入。
+- 原生 JsonToNBT 保留 JSON 对象键的引号。严格 JSON 递归转原生标签，普通 SNBT 继续原生解析。
+- `scripts/patchouli-server-smoke.gradle` 初次完整运行虽输出 51 项 PASS，Gradle 最后报告
+  `cannot serialize object of type 'org.gradle.api.internal.project.DefaultProject'`；
+  原因为执行期闭包捕获 Project。把实例 File 在配置期解析后，后续 53 项及构建通过，缓存成功保存。
+  未添加例行 `--no-configuration-cache`。
+
+客户端验收使用的提交前发布 JAR 为
+`build/libs/touhou_little_maid-43f0996-master+43f0996e16-dirty.jar`，SHA-256：
+`7EFCCE61C51966E6EF3A19EBC41160E1B9E3A59517534979A814340EB6E245DB`。
+归档检查 6502 项：新增运行类、9 张手册贴图、2 个声音和 Patchouli 许可 / NOTICE 均已打包，
+`src/smoke` 夹具不进入发布 JAR。`test` 仍为 NO-SOURCE，本节证据来自上述原生专项。
+本轮未重新执行 Java 17、完整 GTNH、实际多人联机和性能验收，不宣称现代插件二进制兼容。

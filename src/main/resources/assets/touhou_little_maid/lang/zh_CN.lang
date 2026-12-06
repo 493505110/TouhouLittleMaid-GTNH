@@ -1057,3 +1057,42 @@ gui.touhou_little_maid.fox_scroll.distance.different_dimension=位于其他维�
 message.touhou_little_maid.broom.unable_fly=你需要一个女仆也坐在扫帚上才能使用它
 
 tooltips.touhou_little_maid.item_container.empty=空
+
+# Embedded Patchouli reader and projection
+gui.touhou_little_maid.guide.home=返回首页
+gui.touhou_little_maid.guide.books=书架
+gui.touhou_little_maid.guide.bookmarks=书签
+gui.touhou_little_maid.guide.history=最近阅读
+gui.touhou_little_maid.guide.locked=条目未解锁
+gui.touhou_little_maid.guide.locked_help=完成所需成就后解锁此条目。
+gui.touhou_little_maid.guide.editor=文本编辑器
+gui.touhou_little_maid.guide.editor_help=在下方输入或粘贴 Patchouli 文本，右页会实时预览格式命令和链接。
+gui.touhou_little_maid.guide.editor_header=切换预览标题
+gui.touhou_little_maid.guide.quick_lookup=按住 Ctrl 或 Shift 查阅手册（需放在快捷栏）
+gui.touhou_little_maid.guide.inventory_book=打开手册
+gui.touhou_little_maid.guide.subcategories=打开子分类
+gui.touhou_little_maid.guide.complete=已完成
+gui.touhou_little_maid.guide.incomplete=未完成
+gui.touhou_little_maid.guide.mark_complete=标记完成
+gui.touhou_little_maid.guide.mark_incomplete=取消完成
+gui.touhou_little_maid.guide.project=世界投影
+gui.touhou_little_maid.guide.recipe_link=打开关联手册条目
+gui.touhou_little_maid.guide.missing_recipe=此页面尚无已注册的配方适配器。
+gui.touhou_little_maid.guide.reload=重新加载手册
+gui.touhou_little_maid.guide.bookmark=添加或移除书签
+gui.touhou_little_maid.guide.projection.rotate=旋转投影
+gui.touhou_little_maid.guide.projection.layer_up=投影上一层
+gui.touhou_little_maid.guide.projection.layer_down=投影下一层
+gui.touhou_little_maid.guide.projection.cancel=取消投影
+gui.touhou_little_maid.guide.projection.complete=结构已完成！
+gui.touhou_little_maid.guide.projection.needs_air=空气格被占用：%s
+gui.touhou_little_maid.guide.projection.unloaded=未加载位置：%s
+gui.touhou_little_maid.guide.projection.anchored=已固定投影
+gui.touhou_little_maid.guide.projection.anchor=右键固定投影位置
+gui.touhou_little_maid.guide.projection.all_layers=显示全部层
+gui.touhou_little_maid.guide.projection.layer=第 %s 层
+
+gui.touhou_little_maid.guide.edition=第 %s 版
+gui.touhou_little_maid.guide.dev_edition=开发版
+gui.touhou_little_maid.guide.book_id=书籍 ID：%s
+gui.touhou_little_maid.guide.updated=手册内容已解锁

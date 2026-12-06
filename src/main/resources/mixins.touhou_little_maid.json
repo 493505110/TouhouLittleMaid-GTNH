@@ -16,7 +16,8 @@
   ],
   "client": [
     "client.HumanoidModelMixin",
-    "client.PaintingRendererMixin"
+    "client.PaintingRendererMixin",
+    "client.PatchouliStatisticsMixin"
   ],
   "server": []
 }

@@ -201,6 +201,11 @@ public class CommonProxy {
         NETWORK.registerMessage(MaidAttackListMessage.Handler.class, MaidAttackListMessage.class, 16, Side.CLIENT);
         NETWORK.registerMessage(MaidBaubleMessage.Handler.class, MaidBaubleMessage.class, 17, Side.CLIENT);
         NETWORK.registerMessage(MaidTaskDataMessage.Handler.class, MaidTaskDataMessage.class, 28, Side.CLIENT);
+        NETWORK.registerMessage(
+            com.github.tartaricacid.touhoulittlemaid.network.OpenPatchouliBookMessage.Handler.class,
+            com.github.tartaricacid.touhoulittlemaid.network.OpenPatchouliBookMessage.class,
+            30,
+            Side.CLIENT);
         NETWORK.registerMessage(MaidHealParticleMessage.Handler.class, MaidHealParticleMessage.class, 29, Side.CLIENT);
         NETWORK.registerMessage(BroomInventoryMessage.Handler.class, BroomInventoryMessage.class, 18, Side.SERVER);
         NETWORK.registerMessage(BroomDismountMessage.Handler.class, BroomDismountMessage.class, 24, Side.SERVER);
@@ -311,6 +316,8 @@ public class CommonProxy {
     }
 
     public void openGuideBook() {}
+
+    public void openPatchouliBook(net.minecraft.util.ResourceLocation book, String entry, int page) {}
 
     public void showAltarRecipe(String id) {}
 

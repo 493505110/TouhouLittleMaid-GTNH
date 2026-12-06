@@ -2249,5 +2249,17 @@
     "sounds": [
       "touhou_little_maid:ui/recording_end"
     ]
+  },
+  "patchouli.book_open": {
+    "category": "master",
+    "sounds": [
+      "touhou_little_maid:patchouli/book_open"
+    ]
+  },
+  "patchouli.book_flip": {
+    "category": "master",
+    "sounds": [
+      "touhou_little_maid:patchouli/book_flip"
+    ]
   }
 }

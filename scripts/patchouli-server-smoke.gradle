@@ -1,0 +1,52 @@
+// MIT. Dedicated-server side-stripping, book API and packet serialization acceptance.
+// Run: gradlew.bat -I scripts/patchouli-server-smoke.gradle build runServer
+gradle.beforeProject { p ->
+    p.afterEvaluate {
+        if (p == p.rootProject) {
+            def runRoot = p.file('_work/patchouli-server-smoke')
+            def serverDir = p.file(p.findProperty('patchouliServerSmokeDir') ?: new File(runRoot, "run-${System.currentTimeMillis()}"))
+            def smoke = p.sourceSets.create('patchouliServerRegression')
+            smoke.java.srcDir(p.file('src/smoke/java'))
+            smoke.java.include('**/PatchouliServerSmoke.java')
+            smoke.compileClasspath += p.sourceSets.main.output + p.sourceSets.main.compileClasspath
+            p.tasks.named(smoke.compileJavaTaskName, JavaCompile).configure {
+                dependsOn(p.tasks.named('classes'))
+                options.release.set(17)
+            }
+            p.tasks.named('runServer', JavaExec).configure {
+                dependsOn(p.tasks.named(smoke.classesTaskName))
+                def modernServer = p.tasks.named('runServer25').get()
+                classpath = modernServer.classpath.plus(smoke.output)
+                extraJvmArgs.addAll(modernServer.extraJvmArgs)
+                javaLauncher.set(p.javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) })
+                systemProperty('gradlestart.bouncerServer', 'com.gtnewhorizons.retrofuturabootstrap.Main')
+                doFirst {
+                    workingDir(serverDir)
+                    serverDir.mkdirs()
+                    new File(serverDir, 'result.txt').delete()
+                    new File(serverDir, 'eula.txt').text = 'eula=true\n'
+                    def settings = new Properties()
+                    settings.setProperty('server-ip', '127.0.0.1')
+                    settings.setProperty('server-port', '0')
+                    settings.setProperty('online-mode', 'false')
+                    settings.setProperty('level-name', 'world')
+                    settings.setProperty('level-type', 'FLAT')
+                    settings.setProperty('level-seed', '0')
+                    settings.setProperty('generate-structures', 'false')
+                    settings.setProperty('spawn-animals', 'false')
+                    settings.setProperty('spawn-monsters', 'false')
+                    settings.setProperty('spawn-npcs', 'false')
+                    settings.setProperty('difficulty', '0')
+                    settings.setProperty('view-distance', '3')
+                    settings.setProperty('snooper-enabled', 'false')
+                    new File(serverDir, 'server.properties').withOutputStream { stream -> settings.store(stream, 'Isolated Patchouli server acceptance') }
+                    logger.lifecycle('PATCHOULI_SERVER_SMOKE_DIRECTORY ' + serverDir)
+                }
+                doLast {
+                    def result = new File(workingDir, 'result.txt')
+                    if (!result.isFile() || result.text.trim() != 'PASS') throw new GradleException('Patchouli server smoke did not report PASS: ' + workingDir)
+                }
+            }
+        }
+    }
+}
