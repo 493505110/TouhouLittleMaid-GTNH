@@ -98,10 +98,19 @@ public final class BookRecipeRegistry {
                 inputs.add(alternatives);
             } else inputs.add(List.of());
         }
-        return recipe.getRecipeOutput() == null ? null : new Recipe(inputs, width, recipe.getRecipeOutput());
+        return recipe.getRecipeOutput() == null ? null
+            : new Recipe(
+                inputs,
+                width,
+                recipe.getRecipeOutput(),
+                recipe instanceof ShapelessRecipes || recipe instanceof ShapelessOreRecipe);
     }
 
-    public record Recipe(List<List<ItemStack>> inputs, int width, ItemStack output) {
+    public record Recipe(List<List<ItemStack>> inputs, int width, ItemStack output, boolean shapeless) {
+
+        public Recipe(List<List<ItemStack>> inputs, int width, ItemStack output) {
+            this(inputs, width, output, false);
+        }
 
         public Recipe {
             if (width < 1 || width > 3 || inputs.size() > 9 || output == null || output.getItem() == null) {

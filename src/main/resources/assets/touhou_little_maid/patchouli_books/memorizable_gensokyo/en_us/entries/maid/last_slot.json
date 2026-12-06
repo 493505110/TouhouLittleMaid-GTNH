@@ -7,6 +7,13 @@
     {
       "type": "text",
       "text": "patchouli.touhou_little_maid.book.entries.maid.last_slot.pages.0.text"
+    },
+    {
+      "type": "image",
+      "images": [
+        "touhou_little_maid:textures/book/last_slot.png"
+      ],
+      "text": "patchouli.touhou_little_maid.book.entries.maid.last_slot.pages.1.text"
     }
   ]
 }

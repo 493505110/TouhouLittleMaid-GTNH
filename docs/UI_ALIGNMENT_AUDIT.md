@@ -1,4 +1,4 @@
-# UI 上游对齐审计（2026-11-30 复核）
+# UI 上游对齐审计（2026-12-06 手册补充）
 
 初次审计基准：本端 HEAD 为 `5153a82`，上游为 `ref/upstream-1.20/` 的
 `8a3ac5e9eacf0c6d63adf8832949f3ce81484fe6`（1.5.3 / Minecraft 1.20.1），已核对实际 Git revision。
@@ -6,6 +6,39 @@
 “基本对齐”指静态源码中的主要结构和操作对应，不表示像素、运行效果或多人交互已经验收。
 静态审计本身不修改生产代码；发现的差距在 `PORTING_TODO.md` 的 GUI / 网络节跟踪。
 后续资源包管理切片的历史记录已补充到 UI-07；2026-12-01用户决定放弃在线下载，当前范围见下节。
+
+## 2026-12-06 手册阅读器布局与交互
+
+此切片单独复核内置手册。Touhou Little Maid 内容基准仍为上述固定 revision；
+阅读器基准为 Patchouli `1a3eb97229a4763ec9d205ef0f102e1239de9c5a`，
+上游路径位于 `Xplat/src/main/java/vazkii/patchouli/`。
+直接对照 `client/book/gui/GuiBook`、`GuiBookLanding`、`GuiBookEntryList`、
+`GuiBookEntry`、`GuiBookWriter`、`gui/button/GuiButtonCategory`、`GuiButtonEntry` 及核心 page 实现。
+下面列出生产实现的对应关系；实际构建、原生点击和截图证据以 `TESTING.md` 的本次手册专项为准，
+不把源码坐标一致扩大为所有平台的像素一致。
+
+| 部分 | 本端实现及对照 |
+|---|---|
+| 书本 / 首页 | 272×180 书本，左右页起点 x=15 / 141，顶部留白 18，正文 116×156；首页名称牌和四列分类图标使用原图集，分类从 (151,43) 起按 24px 间隔排列，附总目录图标。 |
+| 章节目录 / 搜索 | 首个双页左侧说明、右侧 11 个章节；后续每双页 26 个，左右各 13，行距 11。条目使用半尺寸图标及悬停背景；非空查询显示页底搜索纸条，按本地化标题及关联配方物品名称筛选，唯一结果可按 Enter 打开。 |
+| 翻页 / 返回 / 工具 | 外侧翻页箭头及中央返回箭头恢复图集；首页工具使用缩放、历史、可选成就、创作编辑器图标。Backspace / 右键返回，Shift 返回首页，Esc 关闭，滚轮通常翻页。移除旧字母底栏；本端多书书架与重载另保留 B / R 快捷键。 |
+| 书签 / 进度 | 书签恢复右侧外部标签，按章节及双页记录，Shift 点击移除，目录 Shift 点击可切换首页书签。show_progress 未关闭且未禁用成就支持时显示解锁进度条，阅读状态不作为解锁比例。未读 / 待提交 / 已完成使用图集标记，分类递归汇总；最近阅读独立记录实际打开过的 13 个章节，标为已读不追加历史。 |
+| 编辑器 / 缩放 | 编辑输入、模拟标题图标与预览恢复上游相对位置；手册独立比例按窗口和 Unicode 字体限制计算并保存，最大比例大于 2 时才提供缩放图标。 |
+| 文本 / 图片 | 正文默认黑色、9px 行距，章节第 0 页为文本页时显示章节标题和分隔线；默认溢出模式改为上游 RESIZE，另保留 OVERFLOW / TRUNCATE。图片恢复 100×100 视窗、标题 / 说明及图集翻图箭头。显式 SCROLL 作为本端扩展。 |
+| 物品 / 配方 / 实体 | 聚焦物品框、原生工作台 / 熔炉配方背景、机器图标和无序合成标记恢复；link / quest 使用目标端原生按钮。实体与多方块使用 106×106 图集边框，多方块眼睛图标控制投影。 |
+| 祭坛 | 对照 `ref/upstream-1.20/src/main/resources/assets/touhou_little_maid/patchouli_books/memorizable_gensokyo/en_us/templates/altar_recipe.json`，恢复六材料框、标题 / 分隔线、P 点图标及消耗、箭头和产物位置；实体产物使用只读客户端预览。 |
+
+本端证据路径为 `patchouli/client/book/gui/GuiBook.java`、`BookPages.java`、`BookRecipeRegistry.java`，
+持久书签与比例位于 `patchouli/client/book/BookData.java`。
+移植继续使用 Forge 1.7.10 `GuiScreen` / `FontRenderer`、GL11、原生物品与实体渲染；
+配置的成就入口打开 1.7.10 `GuiAchievements`，不复制现代 advancement 树界面。
+字体度量、现代注册内容、原生按钮和实体渲染随运行时不同而有差异；
+本端显式正文滚动、多书书架和世界投影操作属于保留扩展。
+本轮截图复核保留上游工具 / 进度条固定坐标，仅将首页正文底界限制在工具栏顶部减 3px，
+显示进度条的目录说明底界限制在书本 y=132，以重新排版避让 1.7.10 字体度量造成的重叠；这是明确的目标端字体适配。
+实体页另补齐女仆妖精的上游中英文名称键（女仆妖精 / Maid Fairy），不再显示原始翻译键。
+内容适配、51 个上游章节及 1 个本端补充章节、许可和范围排除见 `PATCHOULI.md` 与 `NOTICE.md`。
+本节不改变下方其它界面历史审计的证据边界。
 
 ## 2026-12-01 范围变更：放弃在线下载
 
@@ -130,7 +163,7 @@ UI-03 / UI-04 / UI-05 / UI-09 的生产实现已补齐，并通过本地原生�
 | `item/ServantBellSetScreen` | `gui/GuiServantBellSet` | UI-04 生产实现已补齐：UUID/空输入提示、聚焦、键盘生命周期和 resize 草稿保留，正常物品入口已接通；通过本地原生客户端专项，见第177节。 |
 | `item/FoxScrollScreen` | `client/gui/GuiFoxScroll` | UI-08 已补数字维度栏、每维度五卡片、距离与独立追踪；实际物品入口、双端专项和五张截图通过，见第183节。 |
 | `compat/cloth/MenuIntegration` 打开的 Cloth 配置页 | `compat/cloth/MenuIntegration` + 内置 `clothconfig2/gui/ClothConfigScreen` | 六分类与 AI 子分类、Globalized 目录、搜索、滚动、重置/校验/保存确认已适配；远程服只读，Forge cfg/重启策略及禁用占位项不等于上游功能均已实现。 |
-| `compat/patchouli` 打开的手册 | 内置 `patchouli/client/book/gui/GuiBook` | 双页、分类、搜索、历史返回、锚点、图文/物品/实体/配方可用；祭坛二维分层，缺世界投影/进度锁/编辑器/通用书籍 API，属于已记录边界。 |
+| `compat/patchouli` 打开的手册 | 内置 `patchouli/client/book/gui/GuiBook` | 双页、分类、搜索、历史返回、锚点及图文/物品/实体/配方可用；已补齐三维祭坛预览/世界投影、成就锁、编辑器和通用多书 API。正文与插图按当前实现复核，现代进度/方块状态/机器配方的适配边界见 `PATCHOULI.md`。 |
 
 ## 应优先处理的缺陷
 
@@ -291,8 +324,8 @@ U `client/gui/entity/maid/MaidSideTabs.java:21`/`:58`/`:63`、`client/gui/widget
   远程服只读，部分配置重启生效；Curios、弩、三叉戟、枪械和 AI 等不可用项目显示禁用占位，不是功能完成证明。
   L `compat/cloth/MenuIntegration.java:39`/`:203`、`compat/cloth/GlobalAIIntegration.java:20`、`clothconfig2/gui/ClothConfigScreen.java:1281`。
 - 手册：内置阅读器取代独立 Patchouli，缺依赖 `PatchouliWarningScreen` 无需复刻。
-  L `patchouli/client/book/gui/GuiBook.java:41`/`:73`/`:171`、`BookPages.java:85`/`:178`；
-  配方/物品 ID 按本端改写，世界投影、进度锁、编辑器、通用第三方书籍 API 已在待办说明。
+  2026-12-06 的阅读器图集、布局和交互切片见本文手册专节；L `patchouli/client/book/gui/GuiBook.java`、`BookPages.java`。
+  配方 / 物品 ID 按本端改写，世界投影、进度锁、编辑器、通用第三方书籍 API 及运行时边界见 `PATCHOULI.md`。
 - `entity/maid/ai/` 的聊天、历史、设定、LLM/TTS/STT 设置中心、服务站点编辑及配置页遵守 PLAN 非目标，不另列待实现 UI。
 - `entity/ModelDownloadGui` 及在线目录 / 服务端 URL 下载按2026-12-01用户决定放弃；下载页 UI-07 不另列待实现 UI。
 - `compat/curios/client/CuriosContainerScreen`、YSM 专用模型入口与现代模组集成按 PLAN 排除；独立女仆饰品页已单独审计。

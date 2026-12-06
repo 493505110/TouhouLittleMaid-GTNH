@@ -153,6 +153,9 @@ read-only development reference.
   localizations, and inventory icon are from Touhou Little Maid at the pinned
   commit above. The port adapts pages and prose to 1.7.10. They are distributed
   under CC BY-NC-SA 4.0.
+  The restored `assets/touhou_little_maid/textures/book/{last_slot,slime}.png`
+  illustrations are copied unchanged from that commit and retain the same
+  attribution and share-alike terms.
 
 The sources are in [TouhouLittleMaid at the pinned upstream commit](https://github.com/TartaricAcid/TouhouLittleMaid/tree/8a3ac5e9eacf0c6d63adf8832949f3ce81484fe6).
 Voice-pack metadata preserves individual authors. The default voice uses
@@ -174,6 +177,10 @@ accompany the binary and source jars under `META-INF/licenses/`.
   projection conventions in `touhoulittlemaid/patchouli/` to 1.7.10. It also includes the
   upstream book atlases and GUI sprites under `assets/touhou_little_maid/textures/gui/patchouli/`,
   and the open/flip sounds under `assets/touhou_little_maid/sounds/patchouli/`.
+  The `patchouli.gui.lexicon.*` translations embedded in the English and Chinese
+  lang files are adapted from the same pinned Patchouli commit and retain
+  CC BY-NC-SA 3.0. The 1.7.10 reader follows its layouts, atlas coordinates,
+  category and entry controls, bookmarks, writer and text overflow defaults.
 
 ### Other bundled components
 

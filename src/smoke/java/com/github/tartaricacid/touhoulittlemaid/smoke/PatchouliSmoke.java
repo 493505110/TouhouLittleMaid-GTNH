@@ -520,6 +520,35 @@ public final class PatchouliSmoke {
             "state isolated by book ID");
         BookData.set(BOOK, "bookmarks", "basics", false);
         require(!BookData.contains(BOOK, "bookmarks", "basics"), "bookmark removal persisted");
+        ResourceLocation historyBook = new ResourceLocation("demo", "history_data");
+        for (int i = 0; i < 15; i++) BookData.visit(historyBook, "chapter" + i);
+        List<String> history = new ArrayList<>(BookData.values(historyBook, "history"));
+        require(
+            history.size() == 13 && history.get(0)
+                .equals("chapter14")
+                && history.get(12)
+                    .equals("chapter2"),
+            "reading history keeps the thirteen most recent visits in order");
+        BookData.set(historyBook, "read", "never_visited", true);
+        require(
+            !BookData.contains(historyBook, "history", "never_visited"),
+            "mark-read does not pollute reading history");
+        BookData.visit(historyBook, "chapter8");
+        require(
+            new ArrayList<>(BookData.values(historyBook, "history")).get(0)
+                .equals("chapter8"),
+            "revisiting a chapter moves it to the front of history");
+        BookData.addBookmark(historyBook, "chapter8", 1);
+        BookData.addBookmark(historyBook, "chapter8", 2);
+        require(
+            BookData.bookmarks(historyBook)
+                .size() == 2,
+            "one chapter can have bookmarks on distinct spreads");
+        BookData.removeBookmark(historyBook, "chapter8", 1);
+        require(
+            BookData.bookmarks(historyBook)
+                .equals(List.of(new BookData.Bookmark("chapter8", 2))),
+            "removing one spread bookmark preserves the other spread");
     }
 
     private void verifyGui(Minecraft mc) throws Exception {
@@ -546,21 +575,25 @@ public final class PatchouliSmoke {
             "public GUI opens requested book");
         GuiBook gui = (GuiBook) mc.currentScreen;
         screenshot(mc, gui, "reader");
-        click(gui, 106, 168);
-        require(BookData.contains(BOOK, "bookmarks", "basics"), "real footer click adds bookmark");
-        click(gui, 55, 168);
+        click(gui, 278, 22);
+        require(BookData.contains(BOOK, "bookmarks", "basics"), "real external tab click adds bookmark");
+        key(gui, '\0', org.lwjgl.input.Keyboard.KEY_B);
         screenshot(mc, gui, "bookshelf");
         require(
             field(gui, "view").toString()
                 .contains("@books"),
-            "bookshelf footer navigates to multi-book shelf");
-        click(gui, 89, 168);
-        require((Boolean) field(gui, "editing"), "editor footer activates live editor");
+            "bookshelf shortcut navigates to multi-book shelf");
+        key(gui, '\0', org.lwjgl.input.Keyboard.KEY_HOME);
+        int editorX = 20 + ((Integer) field(gui, "maxScale") > 2 ? 2 : 1) * 15;
+        click(gui, editorX + 5, 123);
+        require((Boolean) field(gui, "editing"), "creative landing icon activates live editor");
         GuiTextField editor = (GuiTextField) field(gui, "editor");
         editor.setText("$(l)Live editor$()$(br2)$(l:basics)Linked text$(/l)");
         screenshot(mc, gui, "editor");
-        key(gui, '\0', org.lwjgl.input.Keyboard.KEY_ESCAPE);
-        require(!(Boolean) field(gui, "editing"), "Escape leaves editor");
+        key(gui, '\0', org.lwjgl.input.Keyboard.KEY_BACK);
+        require(
+            !(Boolean) field(gui, "editing") && mc.currentScreen == gui,
+            "Backspace leaves unfocused editor through reader history");
         gui.openLink("basics#tail");
         screenshot(mc, gui, "extension");
         require(extensionDraws.get() > 0, "registered extension renderer executes in real page draw");
@@ -625,13 +658,16 @@ public final class PatchouliSmoke {
         GuiBook gui = constructor.newInstance(contents, false);
         mc.displayGuiScreen(gui);
         screenshot(mc, gui, "pamphlet");
-        click(gui, 151, 42);
+        click(gui, 151, 22);
         require(
             gui.entryId()
                 .equals("chapter"),
             "pamphlet landing directly opens its chapter");
+        screenshot(mc, gui, "overflow-default-resize");
+        require(((int[]) field(gui, "scrollLimit"))[0] == 0, "default long text follows upstream RESIZE");
+        metadata.addProperty("text_overflow_mode", "SCROLL");
         screenshot(mc, gui, "overflow-scroll");
-        require(((int[]) field(gui, "scrollLimit"))[0] > 0, "default long text remains scrollable");
+        require(((int[]) field(gui, "scrollLimit"))[0] > 0, "explicit SCROLL keeps long text scrollable");
         for (String mode : List.of("TRUNCATE", "RESIZE", "OVERFLOW")) {
             metadata.addProperty("text_overflow_mode", mode);
             screenshot(mc, gui, "overflow-" + mode.toLowerCase(java.util.Locale.ROOT));
@@ -644,11 +680,11 @@ public final class PatchouliSmoke {
                     int hitX = (Integer) method(hit, "x");
                     int hitY = (Integer) method(hit, "y");
                     int left = (Integer) field(gui, "left"), top = (Integer) field(gui, "top");
-                    if (height < 10 && height > 0
+                    if (height < 9 && height > 0
                         && hitX >= left + 15
                         && hitX < left + 131
-                        && hitY >= top + 34
-                        && hitY < top + 160) smallLink = true;
+                        && hitY >= top + 40
+                        && hitY < top + 174) smallLink = true;
                 }
                 require(smallLink, "resized text also scales its clickable link rectangles");
             }
@@ -702,8 +738,9 @@ public final class PatchouliSmoke {
             "public recipe adapter preserves and detaches native ore dictionary candidate lists");
         double scaleX = (double) mc.displayWidth / gui.width;
         double scaleY = (double) mc.displayHeight / gui.height;
-        int x = (Integer) field(gui, "left") + 15 + 8;
-        int y = (Integer) field(gui, "top") + 34;
+        // PageCrafting: page origin (15,18), recipe offset (9,4), first ingredient offset (3,3).
+        int x = (Integer) field(gui, "left") + 27;
+        int y = (Integer) field(gui, "top") + 25;
         for (int index = 0; index < recipe.inputs()
             .size(); index++) {
             List<ItemStack> alternatives = recipe.inputs()
@@ -716,8 +753,8 @@ public final class PatchouliSmoke {
                             && stack.stackSize > 0),
                 "native crafting table input " + index + " contains actual planks");
             java.util.Set<Integer> colors = new java.util.HashSet<>();
-            int left = (int) Math.round((x + index % 2 * 18 + 2) * scaleX);
-            int top = (int) Math.round((y + index / 2 * 18 + 2) * scaleY);
+            int left = (int) Math.round((x + index % 2 * 19 + 1) * scaleX);
+            int top = (int) Math.round((y + index / 2 * 19 + 1) * scaleY);
             int width = (int) Math.round(14 * scaleX);
             int height = (int) Math.round(14 * scaleY);
             for (int py = top; py < top + height; py++) {
@@ -732,7 +769,12 @@ public final class PatchouliSmoke {
         gui.drawScreen(-1, -1, 0);
         Method click = GuiBook.class.getDeclaredMethod("mouseClicked", int.class, int.class, int.class);
         click.setAccessible(true);
-        click.invoke(gui, (Integer) field(gui, "left") + relativeX, (Integer) field(gui, "top") + relativeY, 0);
+        float scale = ((Number) field(gui, "scaleFactor")).floatValue();
+        click.invoke(
+            gui,
+            Math.round(((Integer) field(gui, "left") + relativeX) * scale),
+            Math.round(((Integer) field(gui, "top") + relativeY) * scale),
+            0);
     }
 
     private static void key(GuiBook gui, char character, int code) throws Exception {

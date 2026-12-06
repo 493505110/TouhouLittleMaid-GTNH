@@ -7914,6 +7914,50 @@ SHA-256 为 `EF05FD7C10DFCBE73636D34E2385E6DF4810895B50DD9048915531A92123497C`�
 `src/smoke` 夹具不进入发布 JAR。`test` 仍为 NO-SOURCE，本节证据来自上述原生专项。
 本轮未重新执行 Java 17、完整 GTNH、实际多人联机和性能验收，不宣称现代插件二进制兼容。
 
+### P4 手册正文与插图复核（2026-12-06）
+
+对照锁定上游的中英文手册，恢复展示槽和油库里插图页及语言键，补齐饰品保护、召唤女仆、
+祭坛和 P 点修补说明。修正原版外观页、`/tlm` 重载说明及妖精生成 / 目标描述，
+Et Futurum 旗帜、经验修补和图腾按实际条件说明。附魔之瓶与独立 P 点物品分别说明经验和 Power。
+现代进度 / 方块状态 / 配方接口及明确排除项仍见 `PATCHOULI.md`，不因文案复核宣称运行行为完全一致。
+
+静态逐文件核查通过：52 章节、129 页，书目与资源文件一致，中英文无重复手册键、缺失页面翻译
+或图片引用；上游只缺在线下载截图和前哨站生成对应的两条已排除语言键。
+恢复的 `last_slot.png`、`slime.png` SHA-256 与锁定上游一致，许可和署名已记入 `NOTICE.md`。
+现有章节内部链接及祭坛配方 ID 核查未发现无效引用。
+
+使用 Temurin 25.0.5.1+2 执行 `.\gradlew.bat build`，保留 configuration cache，
+`_work/patchouli-content-build.log` 为 `BUILD SUCCESSFUL in 2m 3s`，30 项任务。
+`test` 为 NO-SOURCE；本次静态核查不计作新增单元测试。
+
+随后执行现有客户端专项：
+
+```powershell
+.\gradlew.bat -I scripts/patchouli-smoke.gradle -PpatchouliSmokeDir=_work/patchouli-content-smoke build runClient
+```
+
+构建任务完成后，Angelica 2.2.43 在 Mesa llvmpipe 24.1.0 的 SplashProgress 启动线程中失败：
+`FFP shader link failed`，`u_MVPMatrix` 的 invariant qualifiers 不一致。
+`_work/patchouli-content-client.log` 最终为 `BUILD FAILED in 3m 28s`，
+崩溃报告位于 `_work/patchouli-content-smoke/crash-reports/crash-2026-12-06_15.34.55-client.txt`。
+此时未进入手册专项，不将此轮描述为客户端通过。
+
+使用原版渲染路径复跑同一专项：
+
+```powershell
+.\gradlew.bat -I scripts/patchouli-smoke.gradle -PpatchouliSmokeDir=_work/patchouli-content-compat-smoke -PwithAngelica=false build runClient
+```
+
+`_work/patchouli-content-compat-client.log` 为 `BUILD SUCCESSFUL in 3m 19s`，35 项任务，
+`PATCHOULI_SMOKE_PASS checks=277`；结果文件为 PASS，configuration cache 成功保存。
+输出 14 张 PNG，已查看 `reader.png` 与显示本轮新祭坛正文的 `altar-preview.png`。
+此轮覆盖既有阅读器、资源与语言重载、配方、模板、进度和投影专项；不是 52 章节逐页截图验收。
+日志仍包含既有 `item_smoke` 缺正文夹具及内存注册书籍的缺资源记录，不表述为零警告验收。
+此处结果仅适用于关闭 Angelica 的精简客户端，本轮未重跑完整 GTNH 或实际多人验收。
+
+发布 JAR `touhou_little_maid-3de27a0-master+3de27a0cd8-dirty.jar` 的归档核查通过：
+两份语言文件、两份恢复页面 JSON、两张恢复插图共六项与当前源码 SHA-256 一致。
+
 ## 311. P5：声音实例、语音触发与 Vorbis / Opus 对齐（2026-12-06）
 
 对照锁定上游的 `client/sound/data/MaidSoundInstance`、`client/event/MaidSoundFreqEvent`、
@@ -8070,3 +8114,106 @@ SHA-256 为 `897F6B1D6683A6EBF9F280B1D8C313E49CA9FA756137B771E1010455B4E65268`�
 完整读取归档 6766 项，基础与 Java 21 覆盖目录均含 `BoneMatrixStack.class`，没有 smoke 类。
 本轮覆盖精简开发客户端、当前模型包和两种渲染配置，不等同完整 GTNH 整包、任意外部模型、
 所有实体动画 / 装备 layers 或性能验收；未重新执行服务器和 Java 17 发布包验收。
+
+## 314. P4 / P5：手册正文、阅读器布局及原生交互对齐（2026-12-06）
+
+内容固定对照 Touhou Little Maid `8a3ac5e9eacf0c6d63adf8832949f3ce81484fe6`，
+阅读器固定对照 Patchouli `1a3eb97229a4763ec9d205ef0f102e1239de9c5a` 的
+`Xplat/src/main/java/vazkii/patchouli/`；不把该基准称为最新上游。
+范围、1.7.10 内容适配及既有排除项见 `PATCHOULI.md`，控件 / 页面对应见
+`UI_ALIGNMENT_AUDIT.md`。新增代码不要求安装外部 Patchouli。
+
+静态检查记录为 `_work/patchouli-ui-static-audit.txt`：当前保留范围共 52 个章节、129 页，
+引用的 142 个语言键在 `en_US.lang` 和 `zh_CN.lang` 均存在且无重复键。
+展示格的旗帜 / 武器 / 植物、Et Futurum 条件、P 点修补的随机单物品行为、
+可选原版外观替换、经验与 Power 区别、实际命令 / 资源重载、妖精生成与保护、祭坛说明
+均按目标端真实实现校对。恢复的 `last_slot.png` 与 `slime.png` 与固定上游逐字节相同，
+SHA-256 分别为 `1753739c7818ea476474b405ee7152303329ac3b96d7ebb9e33bd1e2526581f9`
+和 `903a15addbb095a785314d215c552d812f509373fb0ef01709000ed904bbfbbc`。
+资源及阅读器适配许可保留在 `NOTICE.md` / `LICENSE-PATCHOULI`。
+
+新增 `scripts/patchouli-ui-alignment-smoke.gradle` 和独立 source set 的
+`PatchouliUiAlignmentSmoke`，通过真实 `GuiScreen` 键盘 / 鼠标入口、原生文本输入缓冲、
+GPU framebuffer 和图集采样检查实际输出，不以源码坐标断言代替绘制验证。
+45 章节 / 7 分类夹具覆盖首页四列图标、首屏 11 条 / 后续 26 条、翻页 / 返回、
+输入搜索及 Enter、同章节不同双页书签、编辑器与模拟标题、长文本五种模式、
+320×240 / 640×480 / 256×240 视口和独立缩放。
+中英内置书另覆盖真实目录 / 检索、两幅恢复图片、妖精模型、祭坛旋转 / 世界投影及实体产物。
+末尾验证最近阅读顺序、返回栈，以及全部已读不污染独立历史。
+
+最终源码使用 Temurin JDK 25.0.5.1+2 串行构建和验收，保留 configuration cache：
+
+```powershell
+.\gradlew.bat spotlessApply build
+.\gradlew.bat -I scripts/patchouli-ui-alignment-smoke.gradle -I _work/patchouli-ui-audit/freeze-runtime.gradle -PwithAngelica=false -PpatchouliUiDir=_work/patchouli-ui-alignment-smoke/complete-native runClient
+```
+
+构建日志 `_work/patchouli-ui-build-complete.log`：`BUILD SUCCESSFUL in 2m 22s`，
+34 项任务，12 项执行、22 项 up-to-date；包括 Checkstyle 和发布 JAR。
+最终原生渲染日志 `_work/patchouli-ui-complete-native.log`：`checks=543`，
+`BUILD SUCCESSFUL in 4m 9s`，19 项任务，9 项执行、10 项 up-to-date。
+运行目录 `result.txt` 为 `PASS`，`patchouli-ui-screenshots/` 有 64 张实际截图；
+另对中文首页、妖精和展示格增加真实 2× 缩放截图，并断言实际 framebuffer 比例为 2。
+
+最终代码继续串行执行原有客户端及专用服务器回归：
+
+```powershell
+.\gradlew.bat -I scripts/patchouli-smoke.gradle -I _work/patchouli-ui-audit/freeze-runtime.gradle -PwithAngelica=false -PpatchouliSmokeDir=_work/patchouli-smoke/complete-native runClient
+.\gradlew.bat -I scripts/patchouli-server-smoke.gradle -I _work/patchouli-ui-audit/freeze-runtime.gradle -PwithAngelica=false -PpatchouliServerSmokeDir=_work/patchouli-server-smoke/complete runServer
+```
+
+`_work/patchouli-ui-regression-complete.log` 为 `checks=284`、`BUILD SUCCESSFUL in 2m 27s`，
+19 项任务，2 项执行、17 项 up-to-date；覆盖旧页面 / 模板 / 资源包、文本、查书、
+物品元数据、解锁提示和投影回归，并增加历史 MRU、全部已读隔离和双页书签持久化检查。
+`_work/patchouli-ui-server-complete.log` 为 `checks=53 side=SERVER connection=none`、
+`BUILD SUCCESSFUL in 51s`，16 项任务，2 项执行、14 项 up-to-date。
+两份独立运行目录的 `result.txt` 均为 `PASS`，配置缓存均成功保存。
+服务器验证包括无客户端连接时的侧剥离、书籍 API、物品入口及包序列化，
+不把客户端实体预览带入服务端加载。
+
+人工检查首页 / 目录、编辑器 / 模拟标题、书签、恢复插图、妖精、祭坛配方 / 结构、
+历史 / 全部已读及窄窗口 / 缩放截图。截图复核发现并修复两处生产问题：
+1.7.10 实体名称需要 `.name` 后缀，补齐 `entity.touhou_little_maid.fairy.name` 中英文键；
+保留上游工具及进度条位置，同时使首页说明在工具栏前、目录说明在进度标题前重新排版，
+消除长说明覆盖控件。最终截图中 `Maid Fairy` / `女仆妖精` 标题、正文与控件间距均正常。
+中文 1× 原生点阵有缺笔，已实看 2× 截图确认可读，不把英语缩放截图当作中文字体证据。
+祭坛实体产物约十像素高符合上游模板的 `render_size: 16`，不是占位物品。
+256×240 小于固定 272px 书宽，居中时封皮 / 外部标签少量裁切属于该布局边界；
+正常大小视口和正文点击已验证，不据此宣称任意极小窗口都能完整显示书本。
+
+夹具及环境排错记录：早期将 `build runClient` 放入同一任务图，以及之后另一聊天并行构建，
+均曾在运行中重写开发 JAR，出现 `EOFException`、ZIP invalid LOC / END header 和随后类加载失败；
+这些失败不计入验收。最终构建与运行串行；本地 `freeze-runtime.gradle` 只把本项目 build
+classpath 文件快照到独立目录，完整读取 JAR，并检查拷贝前后大小 / 修改时间未变化，
+运行时使用快照以隔离共享 checkout 的其它构建。它不进入生产 JAR，也不改变产品依赖。
+另一次搜索失败来自 lwjgl3ify 3.0.42 的 `MixinGuiTextField` 实际消费
+`TextFieldHandler.textBuffer`，裸反射 `keyTyped(char, 0)` 未注入字符；
+夹具改由真实 `InputEvents.TextEvent` / `TextFieldHandler.onTextInput` 注入，
+断言缓冲写入和消费后再检查搜索结果，没有在生产搜索中添加测试专用分支。
+
+原生客户端使用 Mesa 24.1.0 llvmpipe / LWJGL 3.4.3。
+默认 Angelica 2.2.43 最终验收沿用已有 Mesa 26 本地预加载方式：
+
+```powershell
+.\gradlew.bat -I scripts/patchouli-ui-alignment-smoke.gradle -I _work/patchouli-ui-audit/freeze-runtime.gradle -I _work/garage-kit-creative-inventory-smoke/mesa26.gradle -PpatchouliUiDir=_work/patchouli-ui-alignment-smoke/complete-angelica runClient
+```
+
+该命令没有 `-PwithAngelica=false`。日志 `_work/patchouli-ui-complete-angelica.log`
+确认加载 Angelica 2.2.43，OpenGL 4.6 Core / Mesa 26.2.6 / llvmpipe LLVM 23.1.4；
+`checks=543`、`BUILD SUCCESSFUL in 2m 40s`，19 项任务，1 项执行、18 项 up-to-date，
+配置缓存成功保存。独立运行目录 `result.txt` 为 `PASS`，同样生成 64 张实际截图。
+已实看该配置的中英首页 / 索引、中文展示格 / 妖精、编辑器、祭坛配方和独立缩放，
+相对原生配置未发现新增裁切、重叠或空模型。
+本地预加载脚本加载 `_work/full-pack-smoke/mesa-only-agent-java17.jar`，指定
+`D:/Projects/GTNH-Lite/work/toolchains/mesa26-mingw/x64/opengl32.dll`，设置
+`GALLIUM_DRIVER=llvmpipe` 和对应 PATH；默认 Mesa 24.1.0 下既有的 Angelica splash
+`u_MVPMatrix` invariant qualifiers 链接问题不通过修改生产 UI 绕过。
+
+本次构建的发布 JAR 为 `build/libs/touhou_little_maid-53d3624-master+53d362436d-dirty.jar`，
+30369414 字节，SHA-256 为
+`77AD0C7035D85A8CA82B9A2C0B5C303E8E938DEA2B18CC5C31033012D191CA9E`。
+完整读取 6768 个归档项目，包含两幅恢复插图、中英文妖精名称键、
+`META-INF/licenses/LICENSE-PATCHOULI` 与 `NOTICE.md`，没有 smoke 测试类。
+
+日志仍包含已有依赖、纹理和音频设备告警，不宣称整个客户端零告警；
+验收针对当前精简开发实例，不等同完整 242 模组 GTNH 整包、任意第三方书籍或跨版本逐像素一致。

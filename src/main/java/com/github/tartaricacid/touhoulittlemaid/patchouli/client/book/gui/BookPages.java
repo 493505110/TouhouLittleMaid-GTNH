@@ -19,6 +19,8 @@ import javax.imageio.ImageIO;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Gui;
+import net.minecraft.client.gui.GuiButton;
+import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.client.renderer.entity.Render;
 import net.minecraft.client.renderer.entity.RenderManager;
@@ -78,6 +80,7 @@ public final class BookPages {
     private final Map<String, Entity> entities = new HashMap<>();
     private final Map<JsonObject, Integer> rotations = new IdentityHashMap<>();
     private final Map<JsonObject, Integer> layers = new IdentityHashMap<>();
+    private final Map<JsonObject, Float> previewAngles = new IdentityHashMap<>();
     private final Map<String, JsonObject> templateSources = new HashMap<>();
     private final Map<JsonObject, TemplateEngine.Session> templateSessions = new IdentityHashMap<>();
     private final Map<String, BookPageRegistry.Renderer> customComponents = new HashMap<>();
@@ -88,6 +91,38 @@ public final class BookPages {
         for (AltarRecipe recipe : AltarRecipes.getRecipes()) {
             altarRecipes.put(recipe.getId(), recipe);
         }
+    }
+
+    boolean isFoundByQuery(BookContents.Entry entry, String query) {
+        if (gui.localize(entry.name())
+            .toLowerCase(Locale.ROOT)
+            .contains(query)) return true;
+        JsonElement extra = entry.data()
+            .get("extra_recipe_mappings");
+        if (extra != null && extra.isJsonObject()) for (var mapping : extra.getAsJsonObject()
+            .entrySet()) {
+                if (matchesQuery(items(mapping.getKey()), query)) return true;
+            }
+        for (JsonObject page : BookProgress.visiblePages(gui.contents(), entry)) {
+            String type = builtinType(BookContents.text(page, "type"));
+            if (type.equals("spotlight") && BookContents.bool(page, "link_recipe")
+                && matchesQuery(items(page.get("item")), query)) return true;
+            for (String field : List.of("recipe", "recipe2")) {
+                String id = BookContents.text(page, field);
+                if (id.isEmpty()) continue;
+                BookRecipeRegistry.Recipe recipe = BookRecipeRegistry.find(id, type);
+                if (recipe != null && matchesQuery(List.of(recipe.output()), query)) return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean matchesQuery(List<ItemStack> stacks, String query) {
+        return stacks.stream()
+            .anyMatch(
+                stack -> stack.getDisplayName()
+                    .toLowerCase(Locale.ROOT)
+                    .contains(query));
     }
 
     void draw(JsonObject page, int x, int y) {
@@ -108,62 +143,52 @@ public final class BookPages {
         }
         String type = builtinType(declaredType);
         String title = translated(page, "title");
-        boolean hasNativeTitle = switch (type) {
-            case "text", "spotlight", "image", "link", "entity", "multiblock", "crafting", "smelting", "blasting", "smoking", "campfire", "campfire_cooking", "stonecutting", "smithing", "relations" -> true;
-            default -> false;
-        };
-        if (!title.isEmpty() && hasNativeTitle) {
-            gui.heading(title, x, y);
-            y += 13;
-        }
         String text = translated(page, "text");
         switch (type) {
-            case "empty" -> filler(x, y);
-            case "text" -> gui.body(text, x, y);
+            case "empty" -> {
+                if (bool(page, "draw_filler", true)) filler(x, y);
+            }
+            case "text" -> textPage(page, title, text, x, y);
             case "spotlight" -> {
                 ItemStack stack = cycle(items(page.get("item")));
-                if (title.isEmpty() && stack != null) {
-                    gui.heading(stack.getDisplayName(), x, y);
-                    y += 13;
-                }
-                gui.slot(stack, x + 49, y + 1);
-                gui.body(text, x, y + 24);
+                gui.heading(title.isEmpty() && stack != null ? stack.getDisplayName() : title, x, y);
+                drawTexture(
+                    pageTexture("crafting_texture", "crafting.png"),
+                    x + 25,
+                    y + 10,
+                    0,
+                    102,
+                    66,
+                    26,
+                    66,
+                    26,
+                    128,
+                    256);
+                gui.slot(stack, x + 50, y + 15);
+                gui.body(text, x, y + 40);
             }
             case "image" -> {
                 image(page, x, y);
-                gui.body(text, x, y + 84);
+                if (!title.isEmpty()) gui.heading(title, x, y - 3);
+                gui.body(text, x, y + 120);
             }
             case "link" -> {
+                textPage(page, title, text, x, y);
                 String label = translated(page, "link_text");
-                int buttonY = y + 2;
-                Gui.drawRect(
-                    x,
-                    buttonY,
-                    x + GuiBook.PAGE_WIDTH,
-                    buttonY + 14,
-                    gui.hovered(x, buttonY, GuiBook.PAGE_WIDTH, 14) ? 0x407E553A : 0x247E553A);
-                gui.heading(label, x, buttonY + 3);
-                gui.click(
-                    x,
-                    buttonY,
-                    GuiBook.PAGE_WIDTH,
-                    14,
-                    List.of(label),
-                    () -> open(BookContents.text(page, "url")));
-                gui.body(text, x, y + 21);
+                nativeButton(label, x + 8, y + 121, 100, 20, () -> open(BookContents.text(page, "url")));
             }
             case "entity" -> {
+                atlas(x + 5, y + 7, 405, 149, 106, 106);
                 String name = translated(page, "name");
-                if (!name.isEmpty() && title.isEmpty()) {
-                    gui.heading(name, x, y);
-                    y += 12;
-                }
-                renderEntity(page, x + 58, y + 39, 64 * decimal(page, "scale", 1), decimal(page, "offset", 0));
-                gui.body(text, x, y + 82);
+                Entity entity = entity(BookContents.text(page, "entity"));
+                if (name.isEmpty() && entity != null) name = entity.getCommandSenderName();
+                gui.heading(name, x, y);
+                renderEntity(page, x + 58, y + 60, 100 * decimal(page, "scale", 1), decimal(page, "offset", 0));
+                gui.body(text, x, y + 115);
             }
             case "multiblock" -> {
                 multiblock(page, x, y);
-                gui.body(text, x, y + 100);
+                gui.body(text, x, y + 115);
             }
             case "altar_recipe" -> altarRecipe(BookContents.text(page, "recipe_id"), title, x, y);
             case "crafting", "smelting", "blasting", "smoking", "campfire", "campfire_cooking", "stonecutting", "smithing" -> recipes(
@@ -178,6 +203,50 @@ public final class BookPages {
         }
     }
 
+    private void textPage(JsonObject page, String title, String text, int x, int y) {
+        BookContents.Entry entry = gui.contents()
+            .entries()
+            .stream()
+            .filter(
+                candidate -> candidate.id()
+                    .equals(gui.entryId()))
+            .findFirst()
+            .orElse(null);
+        int pageNumber = entry == null ? -1
+            : entry.pages()
+                .indexOf(page);
+        if (pageNumber == 0) {
+            String addedBy = BookContents.text(entry.data(), "added_by");
+            String small = mc.gameSettings.advancedItemTooltips ? gui.contents()
+                .id()
+                .getResourceDomain() + ":"
+                + entry.id()
+                : addedBy.isEmpty() ? ""
+                    : net.minecraft.util.StatCollector
+                        .translateToLocalFormatted("patchouli.gui.lexicon.added_by", addedBy);
+            if (!small.isEmpty()) {
+                GL11.glPushMatrix();
+                try {
+                    GL11.glTranslatef(x + GuiBook.PAGE_WIDTH / 2F, y + 6, 0);
+                    GL11.glScalef(0.5F, 0.5F, 1);
+                    mc.fontRenderer.drawString(
+                        small,
+                        -mc.fontRenderer.getStringWidth(small) / 2,
+                        0,
+                        gui.color("header_color", 0x333333));
+                } finally {
+                    GL11.glPopMatrix();
+                }
+            }
+            gui.heading(gui.localize(entry.name()), x, y + (small.isEmpty() ? 0 : -3));
+            gui.separator(x, y + 12);
+            gui.body(text, x, y + 22);
+        } else {
+            if (!title.isEmpty()) gui.heading(title, x, y);
+            gui.body(text, x, y + (title.isEmpty() ? -4 : 12));
+        }
+    }
+
     private static String builtinType(String type) {
         return type.startsWith("patchouli:") ? type.substring("patchouli:".length()) : type;
     }
@@ -185,41 +254,76 @@ public final class BookPages {
     private void recipes(JsonObject page, String type, String text, int x, int y) {
         BookRecipeRegistry.Recipe first = BookRecipeRegistry.find(BookContents.text(page, "recipe"), type);
         BookRecipeRegistry.Recipe second = BookRecipeRegistry.find(BookContents.text(page, "recipe2"), type);
-        if (first != null) recipe(first, type, x + 8, y);
-        if (second != null) recipe(second, type, x + 8, y + 57);
-        if (first == null && second == null) gui.body(GuiBook.ui("missing_recipe"), x, y);
-        gui.body(text, x, y + (second != null ? 113 : first != null ? 58 : 25));
+        if (first == null && second != null) {
+            first = second;
+            second = null;
+        }
+        if (first == null) {
+            gui.body(GuiBook.ui("missing_recipe"), x, y);
+            return;
+        }
+        String title = translated(page, "title");
+        String firstTitle = title.isEmpty() ? first.output()
+            .getDisplayName() : title;
+        String secondTitle = second == null || !title.isEmpty() ? ""
+            : second.output()
+                .getDisplayName();
+        if (firstTitle.equals(secondTitle)) secondTitle = "";
+        int recipeHeight = type.equals("crafting") || first.inputs()
+            .size() != 1 ? 78 : 45;
+        recipe(first, type, firstTitle, x + 9, y + 4);
+        if (second != null)
+            recipe(second, type, secondTitle, x + 9, y + 4 + recipeHeight - (secondTitle.isEmpty() ? 10 : 0));
+        int textY = 4 + recipeHeight * (second == null ? 1 : 2) - (second != null && secondTitle.isEmpty() ? 23 : 13);
+        if (textY + 10 < 156) gui.body(text, x, y + textY);
     }
 
-    private void recipe(BookRecipeRegistry.Recipe recipe, String type, int x, int y) {
+    private void recipe(BookRecipeRegistry.Recipe recipe, String type, String title, int x, int y) {
+        gui.heading(title, x - 9, y - 10);
         if (!type.equals("crafting") && recipe.inputs()
             .size() == 1) {
-            drawTexture(pageTexture("crafting_texture", "crafting.png"), x, y + 15, 11, 71, 96, 24, 96, 24, 128, 256);
-            gui.drawItem(
+            drawTexture(pageTexture("crafting_texture", "crafting.png"), x, y, 11, 71, 96, 24, 96, 24, 128, 256);
+            gui.slot(
                 cycle(
                     recipe.inputs()
                         .get(0)),
                 x + 4,
-                y + 19);
-            if (type.equals("smelting")) gui.drawItem(new ItemStack(Blocks.furnace), x + 40, y + 19);
-            gui.slot(recipe.output(), x + 76, y + 18);
+                y + 4);
+            if (type.equals("smelting")) gui.slot(new ItemStack(Blocks.furnace), x + 40, y + 4);
+            gui.slot(recipe.output(), x + 76, y + 4);
             return;
         }
-        drawTexture(pageTexture("crafting_texture", "crafting.png"), x - 2, y - 2, 0, 0, 100, 62, 100, 56, 128, 256);
+        drawTexture(pageTexture("crafting_texture", "crafting.png"), x - 2, y - 2, 0, 0, 100, 62, 100, 62, 128, 256);
+        if (recipe.shapeless()) {
+            drawTexture(
+                pageTexture("crafting_texture", "crafting.png"),
+                x + 62,
+                y + 2,
+                0,
+                64,
+                11,
+                11,
+                11,
+                11,
+                128,
+                256);
+            gui.click(x + 62, y + 2, 11, 11, List.of(GuiBook.ui("shapeless")), () -> {});
+        }
         for (int i = 0; i < recipe.inputs()
             .size(); i++) {
             gui.slot(
                 cycle(
                     recipe.inputs()
                         .get(i)),
-                x + i % recipe.width() * 18,
-                y + i / recipe.width() * 18);
+                x + i % recipe.width() * 19 + 3,
+                y + i / recipe.width() * 19 + 3);
         }
-        gui.slot(recipe.output(), x + 78, y + 18);
+        gui.slot(recipe.output(), x + 79, y + 22);
+        gui.slot(new ItemStack(Blocks.crafting_table), x + 79, y + 41);
     }
 
     void filler(int x, int y) {
-        drawTexture(pageTexture("filler_texture", "page_filler.png"), x - 6, y - 4, 0, 0, 128, 128, 128, 128, 128, 128);
+        drawTexture(pageTexture("filler_texture", "page_filler.png"), x - 6, y + 4, 0, 0, 128, 128, 128, 128, 128, 128);
     }
 
     private ResourceLocation pageTexture(String key, String fallback) {
@@ -234,26 +338,22 @@ public final class BookPages {
     }
 
     private void relations(JsonObject page, String text, int x, int y) {
+        String title = translated(page, "title");
+        gui.heading(title.isEmpty() ? GuiBook.ui("relations") : title, x, y);
+        gui.separator(x, y + 12);
         int row = 0;
-        for (String id : BookContents.strings(page, "entries")) {
-            var entry = gui.contents()
-                .entries()
-                .stream()
-                .filter(
-                    e -> e.id()
-                        .equals(BookContents.localId(id)))
-                .findFirst()
-                .orElse(null);
-            if (entry == null || !BookProgress.visible(gui.contents(), entry)) continue;
-            boolean unlocked = BookProgress.unlocked(gui.contents(), entry);
-            gui.button(
-                unlocked ? gui.localize(entry.name()) : GuiBook.ui("locked"),
-                x,
-                y + row++ * 14,
-                GuiBook.PAGE_WIDTH,
-                () -> { if (unlocked) gui.openLink(id); });
+        Set<String> ids = new HashSet<>();
+        for (String id : BookContents.strings(page, "entries")) ids.add(BookContents.localId(id));
+        for (var entry : gui.contents()
+            .entries()
+            .stream()
+            .filter(candidate -> ids.contains(candidate.id()))
+            .filter(candidate -> BookProgress.visible(gui.contents(), candidate))
+            .sorted(gui.entryComparator())
+            .toList()) {
+            gui.entryButton(entry, x, y + 20 + row++ * 11);
         }
-        gui.body(text, x, y + row * 14 + 4);
+        gui.body(text, x, y + 22 + row * 11);
     }
 
     private void quest(JsonObject page, String text, int x, int y) {
@@ -266,40 +366,59 @@ public final class BookPages {
             "quests",
             key) : BookProgress.hasAchievement(trigger);
         String title = translated(page, "title");
-        gui.heading(title.isEmpty() ? GuiBook.ui(done ? "complete" : "incomplete") : title, x, y);
-        gui.body(text, x, y + 16);
-        if (manual) gui.button(
+        gui.heading(title.isEmpty() ? GuiBook.ui("objective") : title, x, y);
+        gui.separator(x, y + 12);
+        gui.body(text, x, y + 22);
+        if (manual) nativeButton(
             GuiBook.ui(done ? "mark_incomplete" : "mark_complete"),
-            x,
-            y + 105,
-            GuiBook.PAGE_WIDTH,
+            x + 8,
+            y + 121,
+            100,
+            20,
             () -> BookData.set(
                 gui.contents()
                     .id(),
                 "quests",
                 key,
                 !done));
+        else {
+            gui.separator(x, y + 131);
+            String status = GuiBook.ui(done ? "complete" : "incomplete");
+            mc.fontRenderer.drawString(
+                status,
+                x + (GuiBook.PAGE_WIDTH - mc.fontRenderer.getStringWidth(status)) / 2,
+                y + 139,
+                done ? 0x008B1A : gui.color("header_color", 0x333333));
+        }
     }
 
     private void multiblock(JsonObject page, int x, int y) {
         BookMultiblock model = MultiblockProjection.resolve(page);
         int rotation = rotations.getOrDefault(page, 0);
         int layer = layers.getOrDefault(page, -1);
-        MultiblockProjection.drawPreview(model, x, y, GuiBook.PAGE_WIDTH, 76, rotation, layer);
-        gui.button("<", x, y + 77, 15, () -> rotations.put(page, Math.floorMod(rotation - 1, 4)));
-        gui.button(">", x + 18, y + 77, 15, () -> rotations.put(page, (rotation + 1) % 4));
-        if (bool(page, "enable_visualize", true)) gui.button(GuiBook.ui("project"), x + 36, y + 77, 46, () -> {
-            MultiblockProjection.start(model, translated(page, "name"));
-            for (int i = 0; i < rotation; i++) MultiblockProjection.rotate();
-            MultiblockProjection.setLayer(layer);
-            mc.displayGuiScreen(null);
+        atlas(x + 5, y + 7, 405, 149, 106, 106);
+        gui.heading(translated(page, "name"), x, y);
+        float angle = previewAngles.getOrDefault(page, 0F);
+        if (!GuiScreen.isShiftKeyDown()) {
+            angle = gui.ticksInBook() * 0.5F;
+            previewAngles.put(page, angle);
+        }
+        MultiblockProjection.drawPreview(model, x, y, rotation, layer, angle);
+        if (bool(page, "enable_visualize", true))
+            spriteButton(308, 31, x + 12, y + 97, 11, 11, List.of(GuiBook.ui("project")), () -> {
+                if (MultiblockProjection.active()) {
+                    MultiblockProjection.clear();
+                    return;
+                }
+                gui.rememberProjection();
+                MultiblockProjection.start(model, translated(page, "name"));
+                for (int i = 0; i < rotation; i++) MultiblockProjection.rotate();
+                MultiblockProjection.setLayer(layer);
+            });
+        gui.click(x + 5, y + 7, 106, 106, List.of(GuiBook.ui("preview_controls")), () -> {
+            if (GuiScreen.isShiftKeyDown()) layers.put(page, layer >= model.sizeY() - 1 ? -1 : layer + 1);
+            else rotations.put(page, (rotation + 1) % 4);
         });
-        gui.button(
-            layer < 0 ? "*" : Integer.toString(layer + 1),
-            x + 85,
-            y + 77,
-            30,
-            () -> layers.put(page, layer >= model.sizeY() - 1 ? -1 : layer + 1));
     }
 
     private void template(String id, JsonObject page, int x, int y) {
@@ -377,18 +496,20 @@ public final class BookPages {
             return;
         }
         switch (type) {
-            case "text" -> componentText(data, x, y, Math.max(1, 126 - relativeY));
+            case "text" -> componentText(data, x, y, Math.max(1, 156 - relativeY));
             case "header" -> header(data, x, y);
             case "item" -> {
-                if (bool(data, "framed", false)) frame(x - 5, y - 5, 26, 26);
                 ItemStack stack = cycle(items(data.get("item")));
-                gui.slot(stack, x, y);
+                if (stack != null) {
+                    if (bool(data, "framed", false)) itemFrame(x, y);
+                    gui.slot(stack, x, y);
+                }
                 String link = BookContents.text(data, "link");
                 if (!link.isEmpty()) gui.click(x, y, 18, 18, List.of(link), () -> open(link));
             }
             case "image" -> componentImage(data, x, y);
             case "entity" -> renderEntity(data, x, y, decimal(data, "render_size", 100), 0);
-            case "separator" -> atlas(x + GuiBook.PAGE_WIDTH / 2 - 55, y, 140, 180, 110, 3);
+            case "separator" -> gui.separator(x, y);
             case "frame" -> {
                 if (data.has("width") || data.has("height"))
                     frame(x, y, number(data, "width", 106), number(data, "height", 106));
@@ -409,28 +530,57 @@ public final class BookPages {
 
     private void componentText(JsonObject data, int x, int y, int maximumHeight) {
         int width = Math.max(1, number(data, "max_width", GuiBook.PAGE_WIDTH));
-        int lineHeight = Math.max(1, number(data, "line_height", 10));
+        int lineHeight = Math.max(1, number(data, "line_height", 9));
         int color = color(data, "color", gui.color("text_color", GuiBook.TEXT_COLOR));
-        List<BookTextParser.Line> lines = BookTextParser
-            .layout(content(data.get("text")), mc.fontRenderer, width, macros());
-        int lineIndex = 0;
-        for (BookTextParser.Line line : lines) {
-            if ((lineIndex + 1) * lineHeight > maximumHeight) break;
-            int row = y + lineIndex++ * lineHeight;
-            for (BookTextParser.Span span : line.spans()) {
-                int spanX = x + span.x();
-                mc.fontRenderer
-                    .drawString(span.text(), spanX, row, span.color() == GuiBook.TEXT_COLOR ? color : span.color());
-                if (span.command() != null || span.link() != null
-                    || !span.tooltip()
-                        .isEmpty()) {
-                    gui.click(spanX, row, span.width(), lineHeight, span.tooltip(), () -> {
-                        if (span.command() != null && mc.thePlayer != null)
-                            mc.thePlayer.sendChatMessage(span.command());
-                        else if (span.link() != null) open(span.link());
-                    });
+        String text = content(data.get("text"));
+        String mode = BookContents.text(
+            gui.contents()
+                .metadata(),
+            "text_overflow_mode")
+            .toUpperCase(Locale.ROOT);
+        if (mode.isEmpty()) mode = "RESIZE";
+        int layoutWidth = width;
+        float scale = 1;
+        List<BookTextParser.Line> lines = BookTextParser.layout(text, mc.fontRenderer, layoutWidth, macros());
+        if (mode.equals("RESIZE")) {
+            while (lines.size() * lineHeight * scale > maximumHeight && layoutWidth < 4096) {
+                layoutWidth++;
+                scale = (float) width / layoutWidth;
+                lines = BookTextParser.layout(text, mc.fontRenderer, layoutWidth, macros());
+            }
+        }
+        int visible = mode.equals("OVERFLOW") ? lines.size()
+            : Math.max(1, (int) (maximumHeight / (lineHeight * scale)));
+        GL11.glPushMatrix();
+        try {
+            GL11.glTranslatef(x, y, 0);
+            GL11.glScalef(scale, scale, 1);
+            for (int lineIndex = 0; lineIndex < Math.min(visible, lines.size()); lineIndex++) {
+                int row = lineIndex * lineHeight;
+                for (BookTextParser.Span span : lines.get(lineIndex)
+                    .spans()) {
+                    int spanX = x + Math.round(span.x() * scale);
+                    int hitY = y + Math.round(row * scale);
+                    int hitWidth = Math.max(1, Math.round(span.width() * scale));
+                    int hitHeight = Math.max(1, Math.round(lineHeight * scale));
+                    int ink = span.color() == GuiBook.TEXT_COLOR ? color : span.color();
+                    if (span.link() != null) ink = gui.color(
+                        gui.hovered(spanX, hitY, hitWidth, hitHeight) ? "link_hover_color" : "link_color",
+                        gui.hovered(spanX, hitY, hitWidth, hitHeight) ? 0x8800EE : 0x0000EE);
+                    mc.fontRenderer.drawString(span.text(), span.x(), row, ink);
+                    if (span.command() != null || span.link() != null
+                        || !span.tooltip()
+                            .isEmpty()) {
+                        gui.click(spanX, hitY, hitWidth, hitHeight, span.tooltip(), () -> {
+                            if (span.command() != null && mc.thePlayer != null)
+                                mc.thePlayer.sendChatMessage(span.command());
+                            else if (span.link() != null) open(span.link());
+                        });
+                    }
                 }
             }
+        } finally {
+            GL11.glPopMatrix();
         }
     }
 
@@ -446,7 +596,7 @@ public final class BookPages {
                 title,
                 bool(data, "centered", true) ? -mc.fontRenderer.getStringWidth(title) / 2 : 0,
                 0,
-                color(data, "color", gui.color("header_color", GuiBook.TEXT_COLOR)));
+                color(data, "color", gui.color("header_color", 0x333333)));
         } finally {
             GL11.glPopMatrix();
         }
@@ -500,41 +650,79 @@ public final class BookPages {
             gui.body(GuiBook.ui("missing"), x, y);
             return;
         }
-        ItemStack output = recipe.getDisplayOutput();
-        String title = recipe.isItemCraft() ? output.getDisplayName() : GuiBook.ui("recipe." + recipe.getId());
-        gui.heading(pageTitle.isEmpty() ? title : pageTitle, x, y);
-        int[] slotX = { 10, 10, 34, 64, 88, 88 };
-        int[] slotY = { 64, 40, 22, 22, 40, 64 };
+        String title = GuiBook.ui("recipe." + (recipe.isItemCraft() ? "item_craft" : recipe.getId()));
+        centered(pageTitle.isEmpty() ? title : pageTitle, x + 58, y + 5, 0x000000, 1);
+        gui.separator(x, y + 20);
+        int[] slotX = { 13, 13, 38, 63, 88, 88 };
+        int[] slotY = { 90, 65, 40, 40, 65, 90 };
         List<AltarIngredient> ingredients = recipe.getIngredients();
         for (int i = 0; i < ingredients.size() && i < slotX.length; i++) {
             List<ItemStack> stacks = altarStacks.computeIfAbsent(ingredients.get(i), AltarIngredient::getDisplayStacks);
-            gui.slot(cycle(stacks), x + slotX[i], y + slotY[i]);
+            ItemStack stack = cycle(stacks);
+            if (stack != null) {
+                itemFrame(x + slotX[i], y + slotY[i]);
+                gui.slot(stack, x + slotX[i], y + slotY[i]);
+            }
         }
-        gui.heading(recipe.getPowerCost() + " P", x, y + 56);
-        gui.slot(output, x + 49, y + 90);
+        drawTexture(
+            new ResourceLocation(TouhouLittleMaid.MOD_ID, "textures/items/power_point.png"),
+            x + 52,
+            y + 74,
+            0,
+            0,
+            16,
+            16,
+            12,
+            12,
+            16,
+            16);
+        centered(String.format(Locale.ROOT, "x%.2f", recipe.getPowerCost()), x + 57, y + 89, 0x777777, 0.75F);
+        drawTexture(pageTexture("crafting_texture", "crafting.png"), x + 35, y + 124, 65, 27, 9, 9, 9, 9, 128, 256);
+        if (recipe.isItemCraft()) {
+            itemFrame(x + 50, y + 120);
+            gui.slot(recipe.getDisplayOutput(), x + 50, y + 120);
+        } else {
+            String key = "altar:" + recipe.getId();
+            Entity entity = entities.get(key);
+            if (entity == null || entity.worldObj != mc.theWorld) {
+                entity = recipe.createDisplayEntity(mc.theWorld);
+                if (entity != null) entities.put(key, entity);
+            }
+            if (entity != null) renderEntity(entity, x + 58, y + 129, 16, 0, gui.ticksInBook());
+        }
     }
 
     private void renderEntity(JsonObject data, int x, int y, float renderSize, float extraOffset) {
         if (mc.theWorld == null || renderSize <= 0) return;
         String specification = BookContents.text(data, "entity");
+        Entity entity = entity(specification);
+        if (entity == null) {
+            gui.body(GuiBook.ui("missing") + " " + specification, x, y);
+            return;
+        }
+        float rotation = bool(data, "rotate", true) ? gui.ticksInBook() : decimal(data, "default_rotation", -45);
+        renderEntity(entity, x, y, renderSize, extraOffset, rotation);
+    }
+
+    private Entity entity(String specification) {
         Entity entity = entities.get(specification);
         if (entity == null || entity.worldObj != mc.theWorld) {
             entity = createEntity(specification);
             if (entity != null) entities.put(specification, entity);
         }
-        if (entity == null) {
-            gui.body(GuiBook.ui("missing") + " " + specification, x, y);
-            return;
-        }
+        return entity;
+    }
+
+    private void renderEntity(Entity entity, int x, int y, float renderSize, float extraOffset, float rotation) {
         float size = Math.max(1, Math.max(entity.width, entity.height));
         float scale = renderSize / size * 0.8F;
-        float rotation = bool(data, "rotate", true) ? mc.theWorld.getTotalWorldTime() % 360
-            : decimal(data, "default_rotation", -45);
+        float offset = Math.max(entity.height, size) * 0.5F + extraOffset;
         GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
         GL11.glPushMatrix();
         try {
-            GL11.glTranslatef(x, y + entity.height * scale / 2 + extraOffset * scale, 60);
-            GL11.glScalef(-scale, scale, scale);
+            GL11.glTranslatef(x, y, 50);
+            GL11.glScalef(scale, scale, scale);
+            GL11.glTranslatef(0, offset, 0);
             GL11.glRotatef(180, 0, 0, 1);
             GL11.glRotatef(rotation, 0, 1, 0);
             GL11.glColor4f(1, 1, 1, 1);
@@ -595,32 +783,60 @@ public final class BookPages {
         int selected = Math.floorMod(imageIndex.getOrDefault(page, 0), resources.size());
         Image image = images.computeIfAbsent(resources.get(selected), this::loadImage);
         if (image.width() > 0) {
-            float scale = Math.min(100F / image.width(), 68F / image.height());
-            int width = Math.max(1, Math.round(image.width() * scale));
-            int height = Math.max(1, Math.round(image.height() * scale));
-            int left = x + (GuiBook.PAGE_WIDTH - width) / 2;
-            drawTexture(
-                image.location(),
-                left,
-                y,
-                0,
-                0,
-                image.width(),
-                image.height(),
-                width,
-                height,
-                image.width(),
-                image.height());
-            if (bool(page, "border", false)) frame(left - 2, y - 2, width + 4, height + 4);
+            drawTexture(image.location(), x + 8, y + 10, 0, 0, 200, 200, 100, 100, 256, 256);
+            if (bool(page, "border", false)) atlas(x + 5, y + 7, 405, 149, 106, 106);
         }
         if (resources.size() > 1) {
-            gui.button(
-                (selected + 1) + "/" + resources.size() + " >",
-                x + 80,
-                y + 69,
-                36,
-                () -> imageIndex.put(page, (selected + 1) % resources.size()));
+            if (bool(page, "border", false)) {
+                Gui.drawRect(x + 88, y + 98, x + 109, y + 110, 0x44000000);
+                Gui.drawRect(x + 89, y + 99, x + 109, y + 110, 0x44000000);
+            }
+            if (selected > 0) spriteButton(
+                272,
+                27,
+                x + 90,
+                y + 100,
+                5,
+                7,
+                List.of(GuiBook.ui("prev")),
+                () -> imageIndex.put(page, selected - 1));
+            if (selected + 1 < resources.size()) spriteButton(
+                272,
+                20,
+                x + 100,
+                y + 100,
+                5,
+                7,
+                List.of(GuiBook.ui("next")),
+                () -> imageIndex.put(page, selected + 1));
         }
+    }
+
+    private void itemFrame(int x, int y) {
+        drawTexture(pageTexture("crafting_texture", "crafting.png"), x - 5, y - 5, 20, 102, 26, 26, 26, 26, 128, 256);
+    }
+
+    private void centered(String text, int x, int y, int color, float scale) {
+        GL11.glPushMatrix();
+        try {
+            GL11.glTranslatef(x, y, 0);
+            GL11.glScalef(scale, scale, 1);
+            mc.fontRenderer.drawString(text, -mc.fontRenderer.getStringWidth(text) / 2, 0, color);
+        } finally {
+            GL11.glPopMatrix();
+        }
+    }
+
+    private void nativeButton(String label, int x, int y, int width, int height, Runnable action) {
+        boolean hovered = gui.hovered(x, y, width, height);
+        GuiButton button = new GuiButton(0, x, y, width, height, label);
+        button.drawButton(mc, hovered ? x : -1, hovered ? y : -1);
+        gui.click(x, y, width, height, List.of(label), action);
+    }
+
+    private void spriteButton(int u, int v, int x, int y, int width, int height, List<String> help, Runnable action) {
+        atlas(x, y, gui.hovered(x, y, width, height) ? u + width : u, v, width, height);
+        gui.click(x, y, width, height, help, action);
     }
 
     private void frame(int x, int y, int width, int height) {
@@ -889,11 +1105,11 @@ public final class BookPages {
         return result;
     }
 
-    private static ItemStack cycle(List<ItemStack> stacks) {
+    private ItemStack cycle(List<ItemStack> stacks) {
         if (stacks.isEmpty()) {
             return null;
         }
-        ItemStack item = stacks.get((int) (System.currentTimeMillis() / 1200 % stacks.size()));
+        ItemStack item = stacks.get((int) (gui.ticksInBook() / 20) % stacks.size());
         if (item.getItemDamage() == OreDictionary.WILDCARD_VALUE) {
             item = item.copy();
             item.setItemDamage(0);

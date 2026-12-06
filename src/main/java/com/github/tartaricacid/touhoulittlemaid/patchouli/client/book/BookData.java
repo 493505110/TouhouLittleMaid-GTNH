@@ -5,7 +5,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Set;
 
 import net.minecraft.client.Minecraft;
@@ -92,6 +94,17 @@ public final class BookData {
     }
 
     public static void set(ResourceLocation id, String key, String value, boolean present) {
+        if (key.equals("bookmarks")) {
+            if (present) addBookmark(id, value, bookmarkPage(id, value));
+            else {
+                List<Bookmark> marks = new ArrayList<>(bookmarks(id));
+                marks.removeIf(
+                    mark -> mark.entry()
+                        .equals(value));
+                saveBookmarks(id, marks);
+            }
+            return;
+        }
         Set<String> values = values(id, key);
         boolean changed = present ? values.add(value) : values.remove(value);
         if (changed) {
@@ -109,15 +122,99 @@ public final class BookData {
         JsonArray array = new JsonArray();
         for (String value : order) array.add(new com.google.gson.JsonPrimitive(value));
         book(id).add("read", array);
+        List<String> recent = new ArrayList<>(values(id, "history"));
+        recent.remove(entry);
+        recent.add(0, entry);
+        JsonArray history = new JsonArray();
+        for (String value : recent.subList(0, Math.min(13, recent.size())))
+            history.add(new com.google.gson.JsonPrimitive(value));
+        book(id).add("history", history);
         save();
     }
 
     public static void bookmark(ResourceLocation id, String entry, int page) {
-        set(id, "bookmarks", entry, !contains(id, "bookmarks", entry));
+        if (bookmarks(id).stream()
+            .anyMatch(
+                mark -> mark.entry()
+                    .equals(entry) && mark.page() == page))
+            removeBookmark(id, entry, page);
+        else addBookmark(id, entry, page);
+    }
+
+    public record Bookmark(String entry, int page) {}
+
+    public static List<Bookmark> bookmarks(ResourceLocation id) {
+        JsonObject data = book(id);
+        List<Bookmark> result = new ArrayList<>();
+        if (data.has("bookmark_spreads") && data.get("bookmark_spreads")
+            .isJsonArray()) {
+            for (JsonElement element : data.getAsJsonArray("bookmark_spreads")) {
+                if (!element.isJsonObject()) continue;
+                JsonObject mark = element.getAsJsonObject();
+                String entry = BookContents.text(mark, "entry");
+                if (!entry.isEmpty()) result.add(
+                    new Bookmark(
+                        entry,
+                        mark.has("page") ? Math.max(
+                            0,
+                            mark.get("page")
+                                .getAsInt())
+                            : 0));
+            }
+        } else for (String entry : values(id, "bookmarks")) result.add(new Bookmark(entry, bookmarkPage(id, entry)));
+        return List.copyOf(result);
+    }
+
+    public static void addBookmark(ResourceLocation id, String entry, int page) {
+        List<Bookmark> marks = new ArrayList<>(bookmarks(id));
+        Bookmark mark = new Bookmark(entry, Math.max(0, page));
+        if (marks.size() >= 10 || marks.contains(mark)) return;
+        marks.add(mark);
+        saveBookmarks(id, marks);
         JsonObject data = book(id);
         if (!data.has("bookmark_pages")) data.add("bookmark_pages", new JsonObject());
         data.getAsJsonObject("bookmark_pages")
             .addProperty(entry, Math.max(0, page));
+        save();
+    }
+
+    public static void removeBookmark(ResourceLocation id, String entry, int page) {
+        List<Bookmark> marks = new ArrayList<>(bookmarks(id));
+        marks.removeIf(
+            mark -> mark.entry()
+                .equals(entry) && mark.page() == page);
+        saveBookmarks(id, marks);
+    }
+
+    private static void saveBookmarks(ResourceLocation id, List<Bookmark> marks) {
+        JsonArray spreads = new JsonArray();
+        JsonArray legacy = new JsonArray();
+        Set<String> entries = new LinkedHashSet<>();
+        for (Bookmark mark : marks) {
+            JsonObject value = new JsonObject();
+            value.addProperty("entry", mark.entry());
+            value.addProperty("page", mark.page());
+            spreads.add(value);
+            entries.add(mark.entry());
+        }
+        for (String entry : entries) legacy.add(new com.google.gson.JsonPrimitive(entry));
+        book(id).add("bookmarks", legacy);
+        book(id).add("bookmark_spreads", spreads);
+        save();
+    }
+
+    public static int guiScale(ResourceLocation id) {
+        book(id);
+        return root.has("book_gui_scale") ? Math.max(
+            0,
+            root.get("book_gui_scale")
+                .getAsInt())
+            : 0;
+    }
+
+    public static void setGuiScale(ResourceLocation id, int scale) {
+        book(id);
+        root.addProperty("book_gui_scale", Math.max(0, scale));
         save();
     }
 

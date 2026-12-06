@@ -18,6 +18,7 @@ import net.minecraft.world.World;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityBox;
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.item.AbstractStoreMaidItem;
 
 /**
@@ -158,6 +159,31 @@ public final class AltarRecipe {
     public boolean isItemCraft() {
         return this.output == Output.ITEM || this.output == Output.ENTITY
             && EntityItem.class.isAssignableFrom(EntityList.stringToClassMapping.get(this.entityName));
+    }
+
+    /** Creates an unspawned client preview; never runs spawn initialization or modifies world blocks. */
+    public Entity createDisplayEntity(World world) {
+        if (world == null || !world.isRemote || isItemCraft()) {
+            return null;
+        }
+        Entity entity = switch (this.output) {
+            // The upstream book shows the summoned maid instead of the unopened cake box.
+            case BOX, MAID -> new EntityMaid(world);
+            // The vanilla constructor can ignite blocks on the logical server. Only client worlds are accepted above.
+            case LIGHTNING -> new EntityLightningBolt(world, 0, 0, 0);
+            case ENTITY -> EntityList.createEntityByName(this.entityName, world);
+            case ITEM -> null;
+        };
+        if (entity != null && this.output == Output.ENTITY) {
+            if (entity instanceof EntityPainting painting && painting.art == null) {
+                painting.art = EntityPainting.EnumArt.Kebab;
+            }
+            NBTTagCompound data = new NBTTagCompound();
+            entity.writeToNBT(data);
+            mergeEntityData(data, this.extraData, entity);
+            entity.readFromNBT(data);
+        }
+        return entity;
     }
 
     /**

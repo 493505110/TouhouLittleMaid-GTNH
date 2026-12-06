@@ -400,6 +400,66 @@ public final class MultiblockProjection {
         }
     }
 
+    /** PORT: PageMultiblock's 106px frame, 90px model bounds and continuously rotating isometric view. */
+    public static void drawPreview(BookMultiblock model, int pageX, int pageY, int quarterTurns, int layer,
+        float angle) {
+        List<Cell> renderCells = model.cells(quarterTurns);
+        int minX = renderCells.stream()
+            .mapToInt(Cell::x)
+            .min()
+            .orElse(0);
+        int maxX = renderCells.stream()
+            .mapToInt(Cell::x)
+            .max()
+            .orElse(0) + 1;
+        int minZ = renderCells.stream()
+            .mapToInt(Cell::z)
+            .min()
+            .orElse(0);
+        int maxZ = renderCells.stream()
+            .mapToInt(Cell::z)
+            .max()
+            .orElse(0) + 1;
+        int sizeX = maxX - minX;
+        int sizeZ = maxZ - minZ;
+        float diagonal = (float) Math.hypot(sizeX, sizeZ);
+        float scale = -Math.min(90F / diagonal, 90F / model.sizeY());
+        GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
+        GL11.glPushMatrix();
+        try {
+            GL11.glTranslatef(pageX + 58, pageY + 60, 100);
+            GL11.glScalef(scale, scale, scale);
+            GL11.glTranslatef(-sizeX / 2F, -model.sizeY() / 2F, 0);
+            GL11.glRotatef(-30, 1, 0, 0);
+            float offsetX = -sizeX / 2F;
+            float offsetZ = -sizeZ / 2F + 1;
+            GL11.glTranslatef(-offsetX, 0, -offsetZ);
+            GL11.glRotatef(angle + 45, 0, 1, 0);
+            GL11.glTranslatef(offsetX, 0, offsetZ);
+            // Sparse models may use negative coordinates; normalize their actual bounds for the same frame.
+            GL11.glTranslatef(-minX, -model.minY(), -minZ);
+            GL11.glEnable(GL11.GL_DEPTH_TEST);
+            GL11.glDepthMask(true);
+            GL11.glClear(GL11.GL_DEPTH_BUFFER_BIT);
+            GL11.glEnable(GL11.GL_TEXTURE_2D);
+            GL11.glEnable(GL11.GL_NORMALIZE);
+            GL11.glDisable(GL11.GL_CULL_FACE);
+            RenderHelper.enableGUIStandardItemLighting();
+            long ticks = System.currentTimeMillis() / 50;
+            for (Cell cell : renderCells) {
+                if (cell.matcher()
+                    .isAny()
+                    || cell.matcher()
+                        .isAir()
+                    || layer >= 0 && cell.y() - model.minY() != layer) continue;
+                drawBlock(cell, ticks, quarterTurns);
+            }
+        } finally {
+            GL11.glPopMatrix();
+            GL11.glPopAttrib();
+        }
+    }
+
     private static void drawBlock(Cell cell, long ticks, int rotation) {
         DisplayBlock display = cell.matcher()
             .display(ticks, rotation);

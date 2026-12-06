@@ -25,8 +25,8 @@ import net.minecraft.util.StatCollector;
 public final class BookTextParser {
 
     private static final Pattern COMMAND = Pattern.compile("\\$\\(([^)]*)\\)");
-    private static final int TEXT_COLOR = 0x392C25;
-    private static final int LINK_COLOR = 0x244987;
+    private static final int TEXT_COLOR = 0x000000;
+    private static final int LINK_COLOR = 0x0000EE;
     private static final int[] LEGACY_COLORS = { 0x000000, 0x0000AA, 0x00AA00, 0x00AAAA, 0xAA0000, 0xAA00AA, 0xFFAA00,
         0xAAAAAA, 0x555555, 0x5555FF, 0x55FF55, 0x55FFFF, 0xFF5555, 0xFF55FF, 0xFFFF55, 0xFFFFFF };
     private static final Map<String, Function<StyleStack, String>> COMMANDS = new ConcurrentHashMap<>();
@@ -165,6 +165,7 @@ public final class BookTextParser {
         private final List<Line> lines = new ArrayList<>();
         private final FontRenderer font;
         private final int width;
+        private final Locale locale;
         private final StyleStack style = new StyleStack();
         private List<Span> spans = new ArrayList<>();
         private int x;
@@ -173,6 +174,13 @@ public final class BookTextParser {
         private Layout(FontRenderer font, int width) {
             this.font = font;
             this.width = width;
+            var language = Minecraft.getMinecraft()
+                .getLanguageManager()
+                .getCurrentLanguage();
+            this.locale = language == null ? Locale.ROOT
+                : Locale.forLanguageTag(
+                    language.getLanguageCode()
+                        .replace('_', '-'));
         }
 
         private void command(String command) {
@@ -286,7 +294,7 @@ public final class BookTextParser {
             String[] paragraphs = text.split("\\r?\\n", -1);
             for (int i = 0; i < paragraphs.length; i++) {
                 if (i > 0) lineBreak();
-                BreakIterator words = BreakIterator.getLineInstance(Locale.ROOT);
+                BreakIterator words = BreakIterator.getLineInstance(locale);
                 words.setText(paragraphs[i]);
                 for (int start = words.first(), end = words.next(); end
                     != BreakIterator.DONE; start = end, end = words.next()) {
