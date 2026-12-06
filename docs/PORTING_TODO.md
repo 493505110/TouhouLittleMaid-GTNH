@@ -5,6 +5,11 @@
 
 ## P5 — 声音播放与上游对齐（2026-12-06）
 
+- [x] 修复缺失语音事件的静音占位：上游 `sounds/maid/empty.ogg` 为零时长 Vorbis，
+      1.7.10 `CodecJOrbis#readAll()` 返回 `null`，导致 OpenAL 的 `Sound buffer null`
+      与后续 source 加载 / 播放错误。替换为 22050 Hz、单声道、0.1 秒的 Vorbis 静音，
+      保留原资源路径、事件注册、缺失样本计数及用户资源包覆盖语义。
+      `MaidSilentSoundSmoke` 使用目标端真实解码器检查非空且全零的 PCM，以及整段 / 分块读取一致。
 - [x] 对照上游 `EntityMaid#playSound`、`PlayMaidSoundMessage`、`MaidSoundInstance`
       和 `MaidSoundFreqEvent`，改为 16 格内发送实体 ID 与包含语音包 ID 的事件名。
       客户端使用原生 `MovingSound` 跟随女仆，实体移除后停止；死亡过程不以血量为零提前截断。

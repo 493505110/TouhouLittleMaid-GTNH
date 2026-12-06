@@ -26,7 +26,9 @@ https://repo.maven.apache.org/maven2/org/mozilla/rhino/1.9.2/rhino-1.9.2-sources
 Upstream art and audio keep the CC BY-NC-SA 4.0 terms, attribution and
 share-alike requirements. Upstream asset copyright (c) 2019–2025 tartaric_acid.
 The port's asset adaptations include 1.7.10 resource paths, sound event
-metadata, lang files and GTNHLib blockstate/model references.
+metadata, lang files and GTNHLib blockstate/model references. The zero-duration
+upstream `sounds/maid/empty.ogg` placeholder is replaced with generated 0.1-second
+mono Vorbis silence at 22050 Hz for the 1.7.10 decoder; it retains CC BY-NC-SA 4.0.
 
 If the automated upstream fetch script (`scripts/fetch-upstream.ps1`) is used,
 the fetched sources land in `ref/`, which is gitignored and is only used as a

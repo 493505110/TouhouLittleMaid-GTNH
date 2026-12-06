@@ -7952,3 +7952,38 @@ SHA-256 为 `D92AA1D8BD14C97DF92A3D92D932AE3894F81E69C14C69508B53942F576349D8`�
 它不依赖输出设备，也不证明实际发声；解码检查读取真实 PCM，不将字节长度或事件派发冒充真人听测。
 早晚语音继续使用每天取模窗口，未复刻上游未取模的首日窗口问题；降水仍按 1.7.10 群系标记适配。
 本轮未重新执行完整 GTNH、Java 17 发布包或真实多人远程联机，也未完成人工听感验收。
+
+## 312. P5：修复零时长静音占位的 OpenAL 加载失败（2026-12-06）
+
+针对 `LibraryLWJGLOpenAL` 加载 `touhou_little_maid:sounds/maid/empty.ogg` 时的
+`Sound buffer null in method 'loadSound'` 及后续 source 创建 / 播放错误，直接使用目标端
+`com.paulscode:codecjorbis:20101023` 和 `soundsystem:20120107` 复现。
+上游原文件的 SHA-256 为 `EB8868F0F97E0E6B9E3590FC0C544BDB15ADC198EBFB204ADA517E04229F283E`，
+Vorbis 文件头有效，但所有 Ogg 页的 granule position 均为零；`initialize()` 成功，
+`readAll()` 返回 `null`。新增专项在该原文件上按预期触发非空 PCM 断言失败。
+
+将占位资源替换为独立生成的 22050 Hz、单声道、0.1 秒 Vorbis 静音；保留原路径及全部事件回退。
+生成使用临时安装在 `_work/empty-sound/python` 的 SoundFile 0.14.0 / libsndfile，
+输入为 2205 个全零 int16 样本，没有新增模组或构建依赖。新文件 3485 字节，SHA-256 为
+`69FC00CB382DD9B7B523086C6564B1A0CA23C5335ABE32E4088334A0B71969CA`。
+对应资源适配已记录于 `NOTICE.md`，沿用 CC BY-NC-SA 4.0。
+
+实际执行（Temurin 25.0.5.1+2，保留 configuration cache）：
+
+```powershell
+.\gradlew.bat -I scripts/maid-opus-codec-smoke.gradle spotlessApply build runMaidSilentSoundSmoke
+```
+
+最终日志 `_work/empty-sound/build-final.log` 为 `BUILD SUCCESSFUL in 29s`，37 项任务，
+6 项执行、31 项 up-to-date，配置缓存成功保存。`MaidSilentSoundSmoke` 输出
+`MAID_SILENT_SOUND_PASS pcmBytes=4864 seconds=0.11029478458049886`：
+目标端解码得到非空、全零、单声道 16-bit PCM，整段 / 分块读取一致且均到达 EOS。
+旧解码器包含尾部补齐，因此 PCM 时长略长于文件 granule 声明的 0.1 秒。
+首轮专项因测试复用了已 `cleanup()` 的旧解码器实例而失败；改为两个独立实例后通过，
+不改动生产解码器、事件注册或用户资源包覆盖行为。
+
+发布 JAR `build/libs/touhou_little_maid-3ff2b73-master+3ff2b737f0-dirty.jar` 的 SHA-256 为
+`B6A9B32986DC2342E7231BEC2061C75EE57059909A66F25A0B12EE35EB0C81F9`。
+直接从该 JAR 读取静音资源，与源码资源逐字节一致；随后仅将发布 JAR 作为资源来源再次运行
+同一原生解码专项，得到相同 PASS。归档中不包含 `MaidSilentSoundSmoke`。
+本轮为资源 / 真实解码器回归，没有启动客户端，也未重新进行完整 GTNH 或人工听测。
