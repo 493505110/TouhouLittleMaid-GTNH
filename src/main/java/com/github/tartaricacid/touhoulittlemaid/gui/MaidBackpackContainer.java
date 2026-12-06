@@ -8,7 +8,6 @@ import net.minecraft.inventory.InventoryCraftResult;
 import net.minecraft.inventory.InventoryCrafting;
 import net.minecraft.inventory.Slot;
 import net.minecraft.inventory.SlotCrafting;
-import net.minecraft.inventory.SlotFurnace;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.crafting.CraftingManager;
 import net.minecraft.item.crafting.FurnaceRecipes;
@@ -78,7 +77,7 @@ public class MaidBackpackContainer extends MaidContainer {
         if (furnace != null) {
             addSlotToContainer(new MaidSlot(furnace, 0, 161, 101));
             addSlotToContainer(new MaidSlot(furnace, 1, 161, 142));
-            addSlotToContainer(new SlotFurnace(player.player, furnace, 2, 221, 121));
+            addSlotToContainer(new MaidFurnaceResultSlot(player.player, furnace, 2, 221, 121));
         }
         if ("tank_backpack".equals(backpackId)) {
             BackpackTank tank = maid.getBackpackTank();

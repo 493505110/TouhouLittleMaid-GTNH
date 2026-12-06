@@ -213,7 +213,7 @@ Spotless / Checkstyle 通过。没有例行关闭配置缓存。
 | 条目 | 初查差异 | 阶段 | 处理 |
 |---|---|---|---|
 | AUD-10 | 从任意女仆页切换任务都强制打开任务配置页，关闭后的请求也会重开 | P4 | 已修复；TESTING.md 第 323 节 |
-| AUD-11 | 熔炉背包不向女仆结算烧成经验，原生输出槽反而向玩家发经验球 | P3 | 修复及专项进行中 |
+| AUD-11 | 熔炉背包不向女仆结算烧成经验，原生输出槽反而向玩家发经验球 | P3 | 已修复；TESTING.md 第 324 节 |
 | AUD-12 | 妖精缺少上游基础 1 点护甲 | P3 | 修复及专项进行中 |
 | AUD-13 | 幼年妖精仅缩放外观，碰撞尺寸 / 眼高未同步缩小 | P3 | 修复及专项进行中 |
 | AUD-14 | 女仆自定义身体渲染绕过隐身判断 | P5 | 修复及专项进行中 |
@@ -223,3 +223,12 @@ AUD-10 的上游依据是 `network/message/MaidTaskMessage.java`：仅当当前�
 `TaskConfigContainer` 时重新打开任务配置。本端 `network/MaidTaskMessageHandler.java`
 原本在任意接受请求后无条件 `openGui`，而 `gui/AbstractMaidContainerGui.java`
 的通用任务按钮可由多个页面触发。修复保留服务端任务 / 权限判定，仅限制页面重建条件。
+
+AUD-11 的上游 `entity/backpack/data/FurnaceBackpackData.java:133–140,163–169`
+在 burn 成功后把配方 XP 的整数部分与分数概率进位记入女仆。本端对应
+`entity/backpack/BackpackFurnace.java` 初审只调用 `smeltItem`，且
+`gui/MaidBackpackContainer.java` 使用 1.7.10 `SlotFurnace` 向取货玩家发经验球。
+实际入口为已装备炉背包女仆的服务端 `onLivingUpdate`；不是未使用的辅助类。
+本端改为完成烧成即记女仆 XP，专用结果槽保留原生物品 / Forge / 成就回调并省去玩家 XP。
+已通过本地官方 1.20.1 字节码核对：现代 FurnaceResultSlot 只对 AbstractFurnaceBlockEntity
+库存支付 XP，上游的 SimpleContainer 不满足，不能因同样使用原生结果槽就推断两端相同。

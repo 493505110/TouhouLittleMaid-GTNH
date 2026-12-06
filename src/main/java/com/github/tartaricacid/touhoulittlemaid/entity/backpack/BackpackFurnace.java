@@ -7,9 +7,18 @@ import net.minecraft.item.crafting.FurnaceRecipes;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.tileentity.TileEntityFurnace;
+import net.minecraft.util.MathHelper;
+
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 
 // PORT: upstream entity/backpack/data/FurnaceBackpackData — use 1.7.10 smelting and fuel rules.
 public class BackpackFurnace extends TileEntityFurnace {
+
+    private final EntityMaid maid;
+
+    public BackpackFurnace(EntityMaid maid) {
+        this.maid = maid;
+    }
 
     @Override
     public void updateEntity() {
@@ -39,6 +48,15 @@ public class BackpackFurnace extends TileEntityFurnace {
             if (++furnaceCookTime >= 200) {
                 furnaceCookTime = 0;
                 smeltItem();
+                // PORT: upstream FurnaceBackpackData pays once per recipe, independently of result stack size.
+                float experience = FurnaceRecipes.smelting()
+                    .func_151398_b(result);
+                int reward = MathHelper.floor_float(experience);
+                float fraction = experience - reward;
+                if (fraction != 0.0F && Math.random() < fraction) {
+                    ++reward;
+                }
+                this.maid.setExperience(this.maid.getExperience() + reward);
             }
         } else {
             furnaceCookTime = 0;

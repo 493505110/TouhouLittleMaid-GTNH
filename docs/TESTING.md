@@ -8448,7 +8448,7 @@ Java 17 / 21 / 25 各选择 3,234 个逻辑 class，最高 major 分别为 55 / 
 ## 323. P4：切换任务时保持当前页面（2026-12-07）
 
 对齐上游 `network/message/MaidTaskMessage.java`（AUD-10），仅重建已打开的任务配置页。
-历史第 12 节的“切换后自动打开配置页”是旧行为记录，由本节限定为上游的条件式重建。
+历史第 20 节的“切换后自动打开配置页”是旧行为记录，由本节限定为上游的条件式重建。
 
 ~~~powershell
 .\gradlew.bat spotlessApply build
@@ -8465,3 +8465,27 @@ Temurin JDK 25：完整构建 `BUILD SUCCESSFUL in 3m 54s`，34 项任务（16 �
 无效任务及距离拒绝；窗口打开由探针转给生产 MaidGuiHandler 创建对应容器。
 没有验证实际远程网络运输、客户端页面截图或完整 GTNH / Java 17 运行。
 API JAR 降级阶段仍有历史项目实现类查找 ERROR，构建退出码 0，不声称第三方 API JAR 消费已验收。
+
+## 324. P3：熔炉背包经验归属与时序（2026-12-07）
+
+对齐 `entity/backpack/data/FurnaceBackpackData.java`（AUD-11）。每次成功烧成直接给女仆
+floor(recipeXP) 加分数概率进位，不乘产物数量。专用 `MaidFurnaceResultSlot` 保留原生
+物品 onCrafting、Forge smelt event 和铁锭 / 烤鱼成就回调，不在取出时再向玩家支付经验球。
+
+~~~powershell
+.\gradlew.bat spotlessApply build
+.\gradlew.bat -I scripts/maid-furnace-experience-smoke.gradle -PfurnaceExperienceSmokeNativeJdk=true runServer
+~~~
+
+Temurin JDK 25：完整构建 `BUILD SUCCESSFUL in 2m 24s`，34 项任务（16 执行 / 18 up-to-date）；
+原生服专项 `BUILD SUCCESSFUL in 42s`，16 项任务（2 执行 / 14 up-to-date），均保存配置缓存。
+日志 `_work/upstream-audit-round2-20261206/furnace-build.log`、`furnace-smoke.log`。
+`_work/maid-furnace-experience-smoke/run-1796573720277/result.txt=PASS`；
+`MAID_FURNACE_EXPERIENCE_PASS assertions=289`，其中分数配方采样 256 次。
+0.5 / 2.5 XP 各 128 次，上进位分别 62 / 59 次，二者均出现 floor 和 ceiling。
+
+专项通过生产女仆 onLivingUpdate、真实注册配方及原生容器普通 / Shift 取货，检查 0 / 2 / 0.5 / 2.5 XP、
+一次配方产 3 件仍只结算 2 XP、满槽 / 不匹配 / 无燃料 / 未完成 / 无配方不结算、
+取货无玩家经验球 / 无重复女仆经验且回调保留、未完成与已完成 NBT 恢复。
+1.7.10 `FurnaceRecipes#func_151398_b` 按产物及 Item hook 查经验，不能表达现代同产物不同输入配方的 XP。
+不将此精简 JDK 25 专项外推为完整 GTNH / Java 17 或第三方 API 消费验收；构建已有降级诊断边界同第 323 节。

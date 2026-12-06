@@ -209,7 +209,7 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
     private int gomokuWinCount;
     public static final String FURNACE_BACKPACK_NBT = "MaidBackpackFurnace";
     public static final String TANK_BACKPACK_NBT = "MaidBackpackTank";
-    private final BackpackFurnace backpackFurnace = new BackpackFurnace();
+    private final BackpackFurnace backpackFurnace = new BackpackFurnace(this);
     private final BackpackTank backpackTank = new BackpackTank();
     private String backpackDataId;
     private IBackpackData backpackData;
