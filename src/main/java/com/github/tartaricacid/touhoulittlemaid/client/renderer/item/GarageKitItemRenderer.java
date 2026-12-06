@@ -34,10 +34,12 @@ public class GarageKitItemRenderer implements IItemRenderer {
                 GL11.glTranslatef(8, 15, 0);
                 GL11.glScalef(10, -10, 10);
                 GL11.glRotatef(20, 1, 0, 0);
+                GL11.glRotatef(180, 0, 1, 0);
             } else if (type == ItemRenderType.ENTITY) {
                 GL11.glScalef(0.8F, 0.8F, 0.8F);
             } else {
                 GL11.glTranslatef(0.5F, 0, 0.5F);
+                GL11.glRotatef(-90, 0, 1, 0);
             }
             GL11.glRotatef(30, 0, 1, 0);
             preview.setData(0, ItemGarageKit.getMaidData(item));
