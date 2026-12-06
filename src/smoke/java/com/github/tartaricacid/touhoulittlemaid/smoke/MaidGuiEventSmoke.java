@@ -73,6 +73,7 @@ public final class MaidGuiEventSmoke {
     private int buttonClicks;
     private int stage;
     private int focusOutlineCheckAfter;
+    private int focusOutlineRenderBaseline;
     private int secondGuiRenderBaseline;
     private boolean mapButtonSeen;
     private boolean buttonListSeen;
@@ -178,7 +179,9 @@ public final class MaidGuiEventSmoke {
                 return;
             }
             if (this.stage == CHECK_TASK_BOOK_FOCUS) {
-                if (this.ticks < this.focusOutlineCheckAfter) return;
+                // Catch-up ticks can run without drawing the newly focused button.
+                if (this.ticks < this.focusOutlineCheckAfter || this.renderEvents <= this.focusOutlineRenderBaseline)
+                    return;
                 require(mc.currentScreen == this.gui, "maid GUI remains open with task book focused");
                 MaidSideTabButton taskBook = findSideTab(this.gui, this.firstInitLeft + 251, this.firstInitTop + 37);
                 require(
@@ -217,6 +220,7 @@ public final class MaidGuiEventSmoke {
                 focusButton(this.gui, taskBook);
                 require(this.gui.getKeyboardFocusedButton() == taskBook, "Tab traversal focuses task book side tab");
                 this.focusOutlineCheckAfter = this.ticks + 5;
+                this.focusOutlineRenderBaseline = this.renderEvents;
                 this.stage = CHECK_TASK_BOOK_FOCUS;
                 return;
             }
@@ -354,7 +358,7 @@ public final class MaidGuiEventSmoke {
         int green = focus >> 8 & 255;
         int blue = focus & 255;
         require(
-            red > 70 && green > 60 && blue < 50 && red - (below >> 16 & 255) > 40,
+            red > 70 && green > 60 && blue * 2 < green && red - (below >> 16 & 255) > 40,
             "keyboard focus outline is visible in the framebuffer (focus pixel 0x" + Integer.toHexString(focus)
                 + ", below pixel 0x"
                 + Integer.toHexString(below)

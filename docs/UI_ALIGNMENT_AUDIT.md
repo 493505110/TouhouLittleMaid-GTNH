@@ -262,6 +262,7 @@ U `inventory/container/other/WirelessIOContainer.java:108`。
 并可登记点击回调。渲染事件提供屏幕坐标、鼠标坐标和 partial ticks；上游 `GuiGraphics` 改为旧版即时绘制环境。
 真实 `GuiMaid` 的初始化、连续帧事件、按钮列表与点击回调经精简客户端验收，见 `TESTING.md` 第190节。
 为对应上游可聚焦的侧栏 `Button`，主界面现支持 Tab / Shift+Tab 轮转按钮、Enter / 小键盘 Enter / Space 激活和可见焦点框。
+2026-12-06 按交互要求调整：焦点框只在 Tab / Shift+Tab 导航时显示，鼠标点击隐藏轮廓并保留逻辑焦点。
 1.7.10 的 `GuiScreen.keyTyped` 默认只处理 Escape，`GuiButton` 没有键盘焦点 API；按钮激活直接调用旧版 `mousePressed` 并发布 Forge `ActionPerformedEvent`，
 避免经 `GuiContainer` 的鼠标槽位处理或键盘快捷栏处理误操作物品。攻击任务配置输入框保留文本与 Enter 处理，Tab 清除输入焦点后进入按钮循环。
 原生专项覆盖焦点顺序、输入框交接、Enter / Space 激活、按钮事件和焦点框像素，见 `TESTING.md` 第192节。

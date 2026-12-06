@@ -107,6 +107,7 @@ public abstract class AbstractMaidContainerGui extends GuiContainer {
     private int nextButtonId;
     private MaidStatusMessage status;
     private GuiButton keyboardFocusedButton;
+    private boolean keyboardFocusVisible;
 
     protected AbstractMaidContainerGui(Container container, EntityMaid maid) {
         super(container);
@@ -134,6 +135,7 @@ public abstract class AbstractMaidContainerGui extends GuiContainer {
         this.eventButtonActions.clear();
         this.nextButtonId = 0;
         this.keyboardFocusedButton = null;
+        this.keyboardFocusVisible = false;
         if (this.maid == null) {
             return;
         }
@@ -683,6 +685,7 @@ public abstract class AbstractMaidContainerGui extends GuiContainer {
 
     @Override
     protected void mouseClicked(int mouseX, int mouseY, int mouseButton) {
+        this.keyboardFocusVisible = false;
         super.mouseClicked(mouseX, mouseY, mouseButton);
         if (mouseButton != 0 || this.mc.currentScreen != this) {
             return;
@@ -707,6 +710,7 @@ public abstract class AbstractMaidContainerGui extends GuiContainer {
     /** Clears keyboard focus when a child GUI consumes a click outside its buttons. */
     protected final void clearKeyboardFocus() {
         this.keyboardFocusedButton = null;
+        this.keyboardFocusVisible = false;
     }
 
     private void focusNextButton(boolean backwards) {
@@ -726,6 +730,7 @@ public abstract class AbstractMaidContainerGui extends GuiContainer {
         }
         int next = Math.floorMod(current + (backwards ? -1 : 1), focusable.size());
         this.keyboardFocusedButton = focusable.get(next);
+        this.keyboardFocusVisible = true;
     }
 
     private boolean isKeyboardFocusable(GuiButton button) {
@@ -768,7 +773,7 @@ public abstract class AbstractMaidContainerGui extends GuiContainer {
 
     private void drawKeyboardFocus() {
         GuiButton button = this.keyboardFocusedButton;
-        if (!isKeyboardFocusable(button)) {
+        if (!this.keyboardFocusVisible || !isKeyboardFocusable(button)) {
             return;
         }
         int left = Math.max(0, button.xPosition - 2);
@@ -804,11 +809,12 @@ public abstract class AbstractMaidContainerGui extends GuiContainer {
     }
 
     private static void drawKeyboardFocusQuad(int left, int top, int right, int bottom) {
+        // Match vanilla GUI winding so face culling does not hide the outline.
         GL11.glBegin(GL11.GL_QUADS);
-        GL11.glVertex2f(left, top);
-        GL11.glVertex2f(right, top);
-        GL11.glVertex2f(right, bottom);
         GL11.glVertex2f(left, bottom);
+        GL11.glVertex2f(right, bottom);
+        GL11.glVertex2f(right, top);
+        GL11.glVertex2f(left, top);
         GL11.glEnd();
     }
 

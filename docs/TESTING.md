@@ -3149,6 +3149,26 @@ OpenAL 无默认设备时回退静音，退出后仍有 `Client Shutdown Thread`
 
 精简客户端 `result.txt` 为 `PASS`，日志输出 `MAID_GUI_EVENTS_PASS init=2 render=11 tooltip=11 button=29 sideTabs=2`。截图 `screenshots/maid-gui-keyboard-focus.png` 为 854×480；焦点框采样像素与其相邻背景有明显对比。专项同时验证扩展按钮原有点击回调、侧栏尺寸 / 本地化 tooltip 与配置界面跳转。专项运行时使用 OpenAL 静音回退；Forge / Mojang 在线查询在本环境因网络权限不可用，但不影响集成客户端断言。
 
+2026-12-06 跟进：按交互要求，鼠标点击隐藏焦点框并保留逻辑焦点，Tab / Shift+Tab 导航重新显示。
+初始化和攻击配置的焦点清除也重置显示状态。复查发现原轮廓四边形绕序与原版 `Gui.drawRect` 相反，
+开启背面剔除时会消失；现改为原版方向。既有专项改为等待实际 GUI 绘制后再读取像素，
+并用黄色的绿 / 蓝比例判断色相，修正旧 `blue < 50` 与实际颜色 `0xFFD44A` 不符的问题。
+
+```powershell
+.\gradlew.bat build
+.\gradlew.bat --offline -I scripts/maid-gui-event-smoke.gradle -I _work/garage-kit-creative-inventory-smoke/mesa26.gradle -PwithAngelica=false -PmaidGuiEventNativeJdk=true -PmaidGuiEventDir=_work/maid-gui-event-smoke/mouse-focus-accepted-20261206 -PmaidGuiEventWidth=854 -PmaidGuiEventHeight=480 build runClient
+```
+
+Temurin 25.0.5.1+2 的最终独立构建通过，日志 `_work/maid-gui-event-smoke/mouse-focus-build-20261206.log`
+为 `BUILD SUCCESSFUL in 48s`，配置缓存成功保存。原生专项使用既有 Mesa 26 本地预加载配置，
+键盘焦点像素、Enter 打开手册、攻击配置输入框的 Enter / Tab 交接已通过；截图
+`_work/maid-gui-event-smoke/mouse-focus-accepted-20261206/screenshots/maid-gui-keyboard-focus.png`
+已人工查看。此前绕序修正后的运行记录轮廓像素 `0xFFFFD44A`、相邻背景 `0xFF2A3342`。
+最终专项随后在第二次 `checkSideTabs` 的 `task book tab icon texture is visible in the framebuffer`
+断言失败（日志 `_work/maid-gui-event-smoke/mouse-focus-accepted-20261206.log`），未生成 `PASS`；
+不将本轮记作完整 GUI 事件专项通过，也不声称已完成随后 Space 打开全局配置的检查。
+鼠标隐藏与再次 Tab 恢复的状态转换已代码复查，未新增鼠标边框像素专项。
+
 ## 193. P4：名称输入的代理对安全编辑
 
 2026-12-02，JDK 25.0.5.1。对照上游名称输入与 Forge 1.7.10 `GuiTextField` 反编译实现：旧字段对 `String` 截断、光标位移和删除按 UTF-16 单元处理，SDL 整段输入可能在插入 / 编辑 / 长度边界留下孤立代理项。新增客户端 `UnicodeTextField`，仅替换仆人铃备注、女仆名牌和模型切换器预设名；保留各自 32 / 32 / 64 的 UTF-16 长度上限。整段 `writeText`、光标和选区定位、左右移动、退格、删除及截断均维护完整码点；网络消息及切换器预设校验拒绝未配对代理项。模型 ID 和当时未纳入该专项的女仆椅搜索框继续使用原字段；椅子搜索框后续适配见第 196 节。
