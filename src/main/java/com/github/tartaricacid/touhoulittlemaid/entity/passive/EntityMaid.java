@@ -1962,7 +1962,8 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
                 default -> throw new IllegalArgumentException("Unknown attack modifier operation");
             }
         }
-        return (baseValue + additive + baseValue * addToBase) * multiplyTotal;
+        double adjustedBase = baseValue + additive;
+        return (adjustedBase + adjustedBase * addToBase) * multiplyTotal;
     }
 
     public String getTaskId() {

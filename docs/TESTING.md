@@ -8320,3 +8320,25 @@ Temurin JDK 25：完整构建 `BUILD SUCCESSFUL in 2m 12s`，原生专用服专�
 非家园 32 格内 30 格、离开家园终止；三项动物任务在非家园追踪时保留上游续行语义。
 另测近战主人中心选点与续行、无主人、家园女仆到目标距离、骑乘近距及种群控制 8 格。
 夹具真实装载区块、Brain 感知和原生路线，显式驱动 goal 生命周期；没有以此声称自然完整行走或完整 GTNH 回归。
+
+## 319. P3 / P6：扩展武器攻速修饰符（2026-12-06）
+
+对齐上游 `entity/ai/brain/task/MaidMeleeAttack.java` 读取原生攻速的语义（AUD-06）。
+1.7.10 未提供现代攻速属性，保留本端扩展物品适配；修正为先叠加 op0，
+op1 乘叠加后的基础值，最后应用 op2。实际原生依据为 `ModifiableAttributeInstance#computeValue`。
+
+~~~powershell
+.\gradlew.bat spotlessApply build
+.\gradlew.bat -I scripts/maid-attack-speed-smoke.gradle -PattackSpeedSmokeNativeJdk=true runServer
+~~~
+
+Temurin JDK 25：完整构建 `BUILD SUCCESSFUL in 1m 56s`，原生专用服专项 `BUILD SUCCESSFUL in 46s`，
+配置缓存成功保存。日志在 `_work/upstream-audit-20261206/attack-speed-build.log` 和 `attack-speed-smoke.log`。
+独立目录 `_work/maid-attack-speed-smoke/run-1796554112891/result.txt=PASS`；
+`MAID_ATTACK_SPEED_PASS cases=12 nativeAttributeOracle=true registeredExtensionItem=true productionCooldown=true`。
+
+真实注册扩展物品通过 `ItemStack#getAttributeModifiers` 到生产冷却入口；独立的原生
+`ServersideAttributeMap` 计算预期。覆盖纯 op0、正负 op0 与 op1、三操作混合、各类多修饰符、
+遍历顺序、零 / 负攻速兜底、最短 1 tick，另保留铁剑 12 tick 与空手 5 tick。
+例如基础 4、op0=-2、op1=0.5 现为攻速 3 / 冷却 6 tick。
+这是精简原生服中的生产数值链验证，不代表真人战斗手感或完整 GTNH / Java 17 验收。
