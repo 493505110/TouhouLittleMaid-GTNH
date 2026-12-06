@@ -39,8 +39,10 @@ final class MaidInteraction {
                 // PORT: upstream EntityMaid#mobInteract runs the held item's entity callback before opening the GUI.
                 // 1.7.10 normally calls it only after this method returns false, so invoke it here and retain the
                 // existing owner GUI / sneak behavior when the item declines the interaction.
-                ItemStack interactionStack = player.capabilities.isCreativeMode ? held.copy() : held;
-                if (interactionStack.interactWithEntity(player, maid)) {
+                // Keep callback NBT changes on the real held stack, as upstream does. EntityPlayer#interactWith
+                // restores creative stack consumption after a handled entity interaction; ItemStack#damageItem
+                // already skips creative players, so copying here would only discard binding/name changes.
+                if (held.interactWithEntity(player, maid)) {
                     return true;
                 }
             }

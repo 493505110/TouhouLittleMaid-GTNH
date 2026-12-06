@@ -77,8 +77,9 @@ public class ItemModelSwitcher extends ItemBlock {
                 if (!stack.hasTagCompound()) {
                     stack.setTagCompound(new NBTTagCompound());
                 }
-                NBTTagCompound storage = new NBTTagCompound();
-                NBTTagCompound forgeData = new NBTTagCompound();
+                NBTTagCompound storage = stack.getTagCompound()
+                    .getCompoundTag(STORAGE_DATA_TAG);
+                NBTTagCompound forgeData = storage.getCompoundTag(FORGE_DATA_TAG);
                 forgeData.setString(
                     TileEntityModelSwitcher.ENTITY_UUID,
                     target.getUniqueID()

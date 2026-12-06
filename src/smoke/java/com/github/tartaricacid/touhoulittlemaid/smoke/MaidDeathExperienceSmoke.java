@@ -134,7 +134,8 @@ public final class MaidDeathExperienceSmoke {
         world.removeEntity(original);
         EntityMaid loaded = new EntityMaid(world);
         loaded.readFromNBT(saved);
-        check(loaded.deathTime == elapsed && loaded.getExperience() == 357,
+        check(
+            loaded.deathTime == elapsed && loaded.getExperience() == 357,
             "native NBT reload retains death timer and all unpaid experience");
         for (int i = elapsed; i < 20; i++) loaded.onUpdate();
         check(loaded.isDead && experience(world) == 357, "reloaded dying maid pays all experience at tick 20");

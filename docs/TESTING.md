@@ -8273,3 +8273,27 @@ doMobLoot=false 不发放、前 19 tick 不提前发放、第 20 tick 单次发�
 最终夹具改用原生 NetworkManager + EmbeddedChannel 提供属性（无远端 dispatcher），
 上述 45 项最终日志不再出现该异常。修改仅在测试夹具，不为生产同步增加测试分支。
 本次为 JDK 25 精简专用服专项，不等同 Java 17 完整 GTNH 回归。
+
+
+## 317. P2 / P4：切换器重绑保留设置及创造交互（2026-12-06）
+
+对齐上游 item/ItemModelSwitcher.java 和 EntityMaid#mobInteract（AUD-03 / AUD-04）。
+重绑读取已有 StorageData/ForgeData，仅替换 UUID；物品回调传递真实手持栈。
+核对原生 EntityPlayer#interactWith:1261–1308 对已处理的实体交互恢复创造消耗数量、
+ItemStack#damageItem:382–385 跳过创造玩家，因此无需牺牲 NBT 修改来保留创造物品。
+
+~~~powershell
+.\gradlew.bat spotlessApply build
+.\gradlew.bat -I scripts/maid-item-interaction-smoke.gradle -PitemInteractionSmokeNativeJdk=true runServer
+~~~
+
+Temurin JDK 25：完整构建 BUILD SUCCESSFUL in 2m 2s，原生专用服专项 BUILD SUCCESSFUL in 43s；
+保留配置缓存，均成功保存。日志为 _work/upstream-audit-20261206/switcher-build.log 和 switcher-smoke.log，
+专项独立目录 result.txt=PASS，日志含 MAID_ITEM_INTERACTION_PASS。
+
+专项扩充原有 held-item-before-GUI 夹具，通过真实 owner.interactWith 路径检查生存 / 创造回调
+仅运行一次、收到真实栈、数量 / 原生耐久规则、NBT 修改保持和 GUI 短路；
+真实拆除配置过的切换器，手持掉落物重绑后用 ItemInWorldManager 原生放置，
+两预设、当前索引、名称 / 朝向 / 新 UUID 和未知嵌套标签保留；创造新物品绑定也实际写回。
+原有罗盘写入 / 清除 / 无数据和 GUI 返回行为继续通过。
+没有真人 UI 截图、真实远端联网或完整 GTNH / Java 17 验收；本专项在服务端验证原生交互及状态。
