@@ -1,5 +1,7 @@
 package com.github.tartaricacid.touhoulittlemaid.item;
 
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.item.EntityItem;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
@@ -10,6 +12,8 @@ import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidAndItemTransformEvent;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 
+import cpw.mods.fml.common.ObfuscationReflectionHelper;
+
 /**
  * PORT: upstream {@code item/AbstractStoreMaidItem.java}. Upstream stores the
  * maid with {@code saveWithoutId}/{@code EntityType.create}; 1.7.10 has no
@@ -19,12 +23,34 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 public abstract class AbstractStoreMaidItem extends Item {
 
     public static final String MAID_INFO = "MaidInfo";
+    private static final String VOID_SUSPENDED = "TouhouLittleMaidVoidSuspended";
 
     protected AbstractStoreMaidItem(String name) {
         setMaxStackSize(1);
         setCreativeTab(ModItems.TAB);
         setUnlocalizedName("touhou_little_maid." + name);
         setTextureName(TouhouLittleMaid.MOD_ID + ":" + name);
+    }
+
+    @Override
+    public boolean onEntityItemUpdate(EntityItem entity) {
+        // PORT: upstream AbstractStoreMaidItem#onEntityItemUpdate. Entity has no invulnerability setter in 1.7.10.
+        if (!entity.isEntityInvulnerable()) {
+            ObfuscationReflectionHelper.setPrivateValue(Entity.class, entity, true, "invulnerable", "field_83001_bt");
+        }
+        NBTTagCompound data = entity.getEntityData();
+        if (entity.posY < 0.0D) {
+            data.setBoolean(VOID_SUSPENDED, true);
+            entity.motionX = 0.0D;
+            entity.motionY = 0.0D;
+            entity.motionZ = 0.0D;
+            entity.setPosition(entity.posX, 0.0D, entity.posZ);
+        }
+        if (data.getBoolean(VOID_SUSPENDED)) {
+            // EntityItem subtracts this exact gravity after the hook; keep its pickup, age and Forge expiry updates.
+            entity.motionY += 0.03999999910593033D;
+        }
+        return super.onEntityItemUpdate(entity);
     }
 
     public static boolean hasMaidData(ItemStack stack) {

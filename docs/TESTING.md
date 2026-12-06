@@ -8217,3 +8217,28 @@ classpath 文件快照到独立目录，完整读取 JAR，并检查拷贝前后
 
 日志仍包含已有依赖、纹理和音频设备告警，不宣称整个客户端零告警；
 验收针对当前精简开发实例，不等同完整 242 模组 GTNH 整包、任意第三方书籍或跨版本逐像素一致。
+
+## 315. P2 / P6：女仆存储掉落物伤害与虚空保护（2026-12-06）
+
+对齐锁定上游 `item/AbstractStoreMaidItem.java#onEntityItemUpdate`（AUD-01）。
+本端 Forge hook 只有 `EntityItem` 参数；通过 FML 重映射反射设置 `Entity.invulnerable`
+（MCP `invulnerable` / SRG `field_83001_bt`），而非调用目标平台没有的 setter。
+1.7.10 世界下界固定为 0；掉入下界后清空移动并托至 Y=0，将悬浮状态保存到 ForgeData，
+后续更新抵消原生掉落物固定重力。没有短路原生拾取延迟、寿命及 `ItemExpireEvent`，也没有实现现代发光轮廓。
+
+```powershell
+.\gradlew.bat spotlessApply build
+.\gradlew.bat -I scripts/maid-stored-item-protection-smoke.gradle -PstoredItemProtectionSmokeNativeJdk=true runServer
+```
+
+Temurin 25.0.5.1+2：完整构建 `BUILD SUCCESSFUL in 1m 42s`，专项 `BUILD SUCCESSFUL in 43s`，
+均保留配置缓存并成功保存。日志分别为 `_work/upstream-audit-20261206/stored-item-build.log`
+和 `stored-item-smoke.log`。独立精简专用服目录
+`_work/maid-stored-item-protection-smoke/run-1796552653766/result.txt` 为 `PASS`，
+`MAID_STORED_ITEM_PROTECTION_PASS assertions=40`。
+
+使用原生 `EntityItem` 分别验证照片、胶片和已存女仆魂符：更新后无敌、火 / 岩浆 / 爆炸伤害、
+真实岩浆更新、从 Y=-70 托底后连续 10 tick 悬浮、动量清零、女仆 NBT 保留、原生 NBT 往返、
+上移后保持无重力、拾取延迟与年龄继续递增、普通过期仍销毁；普通钻石掉落物仍会受伤害销毁。
+没有把反射字段断言替代真实伤害和更新调用。本次未做完整 GTNH / Java 17 发布环境专项；
+构建中已有 API JAR 降级类查找诊断仍存在，不影响本次构建结果。
