@@ -49,9 +49,7 @@ public class EntityAIMaidMilk extends EntityAIBase {
 
     @Override
     public boolean continueExecuting() {
-        return this.target != null && this.maid.isWithinHome(this.target)
-            && this.target.isEntityAlive()
-            && this.maid.getDistanceSqToEntity(this.target) <= 24.0D * 24.0D;
+        return this.target != null && this.maid.isWithinHome(this.target) && this.target.isEntityAlive();
     }
 
     @Override

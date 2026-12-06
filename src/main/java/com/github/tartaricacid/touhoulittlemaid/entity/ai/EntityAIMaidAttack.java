@@ -19,7 +19,6 @@ import com.github.tartaricacid.touhoulittlemaid.task.TaskAttack;
  */
 public class EntityAIMaidAttack extends EntityAIBase {
 
-    private static final double MAX_CHASE_DISTANCE_SQ = 24.0D * 24.0D;
     private static final int REPATH_INTERVAL = 10;
 
     private final EntityMaid maid;
@@ -58,8 +57,7 @@ public class EntityAIMaidAttack extends EntityAIBase {
     public boolean continueExecuting() {
         return this.target != null && canFight()
             && isValidTarget(this.target)
-            && (this.maid.ridingEntity == null || isWithinRidingCombatRange(this.target))
-            && this.maid.getDistanceSqToEntity(this.target) <= MAX_CHASE_DISTANCE_SQ;
+            && (this.maid.ridingEntity == null || isWithinRidingCombatRange(this.target));
     }
 
     @Override
@@ -110,7 +108,17 @@ public class EntityAIMaidAttack extends EntityAIBase {
     }
 
     private boolean isValidTarget(EntityLivingBase candidate) {
-        return this.maid.canAttackTarget(candidate) && this.maid.isWithinHome(candidate) && staysNearOwner(candidate);
+        return this.maid.canAttackTarget(candidate) && this.maid.isWithinHome(candidate)
+            && isWithinTaskAttackRange(candidate);
+    }
+
+    // PORT: upstream TaskAttack#farAway uses the owner outside home mode, otherwise the maid.
+    private boolean isWithinTaskAttackRange(EntityLivingBase candidate) {
+        EntityLivingBase owner = this.maid.getOwner();
+        EntityLivingBase center = !this.maid.isHomeMode() && owner != null ? owner : this.maid;
+        float radius = this.maid.getTask()
+            .searchRadius(this.maid);
+        return center.getDistanceSqToEntity(candidate) <= (double) radius * radius;
     }
 
     private boolean isWithinReach(EntityLivingBase candidate) {

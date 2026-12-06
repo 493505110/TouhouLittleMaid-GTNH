@@ -23,7 +23,6 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 public class EntityAIMaidShears extends EntityAIBase {
 
     private static final double REACH_SQ = 4.0D;
-    private static final int MAX_TARGET_DISTANCE = 24;
 
     private final EntityMaid maid;
     private EntityLivingBase target;
@@ -117,8 +116,7 @@ public class EntityAIMaidShears extends EntityAIBase {
 
     @Override
     public boolean continueExecuting() {
-        return isShearableTarget() && ++this.targetTicks < 300
-            && this.maid.getDistanceSqToEntity(this.target) < (double) MAX_TARGET_DISTANCE * MAX_TARGET_DISTANCE;
+        return isShearableTarget() && ++this.targetTicks < 300;
     }
 
     @Override

@@ -20,7 +20,6 @@ public class EntityAIMaidFeedAnimal extends EntityAIBase {
 
     private static final double FEED_REACH_SQ = 4.0D;
     private static final double CULL_DISTANCE_SQ = 8.0D * 8.0D;
-    private static final double FEED_DISTANCE_SQ = 24.0D * 24.0D;
     private static final String ANIMAL_LIMIT_BUBBLE = "chat_bubble.touhou_little_maid.inner.feed_animal.max_number";
 
     private final EntityMaid maid;
@@ -86,7 +85,7 @@ public class EntityAIMaidFeedAnimal extends EntityAIBase {
         if (culling && animals.size() < limit - 2) {
             return false;
         }
-        double distance = culling ? CULL_DISTANCE_SQ : FEED_DISTANCE_SQ;
+        double distance = culling ? CULL_DISTANCE_SQ : Double.MAX_VALUE;
         double reachSq = reachSquared();
         for (EntityAnimal animal : animals) {
             double nextDistance = maid.getDistanceSqToEntity(animal);
@@ -137,7 +136,7 @@ public class EntityAIMaidFeedAnimal extends EntityAIBase {
         }
         double distanceSq = maid.getDistanceSqToEntity(target);
         return culling ? distanceSq <= CULL_DISTANCE_SQ && TaskAttack.hasAssaultWeapon(maid)
-            : distanceSq <= FEED_DISTANCE_SQ && visibleAnimal(target) && readyToBreed(target);
+            : visibleAnimal(target) && readyToBreed(target);
     }
 
     @Override

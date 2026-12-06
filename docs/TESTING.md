@@ -8297,3 +8297,26 @@ Temurin JDK 25：完整构建 BUILD SUCCESSFUL in 2m 2s，原生专用服专项 
 两预设、当前索引、名称 / 朝向 / 新 UUID 和未知嵌套标签保留；创造新物品绑定也实际写回。
 原有罗盘写入 / 清除 / 无数据和 GUI 返回行为继续通过。
 没有真人 UI 截图、真实远端联网或完整 GTNH / Java 17 验收；本专项在服务端验证原生交互及状态。
+
+## 318. P3：实体工作任务范围对齐（2026-12-06）
+
+对齐上游 `TaskAttack#farAway`、`MaidMilkTask`、`MaidShearTask` 和 `MaidFeedAnimalTask`（AUD-05）。
+近战在非家园且有主人时以主人为中心，否则使用女仆中心，半径取当前任务搜索半径；
+保留女仆跟随主人安全门及骑乘近距判断。挤奶、剪毛、喂动物去除额外固定 24 格限制，
+不为上游没有的非家园续行添加搜索范围门；选点仍由 Brain、家园及可达性约束。
+喂动物种群控制独立的 8 格上限保留。
+
+~~~powershell
+.\gradlew.bat spotlessApply build
+.\gradlew.bat -I scripts/maid-entity-task-range-smoke.gradle -PentityTaskRangeSmokeNativeJdk=true runServer
+~~~
+
+Temurin JDK 25：完整构建 `BUILD SUCCESSFUL in 2m 12s`，原生专用服专项 `BUILD SUCCESSFUL in 1m 13s`；
+配置缓存均成功保存。日志为 `_work/upstream-audit-20261206/task-range-build.log` 和 `task-range-smoke.log`。
+独立目录 `_work/maid-entity-task-range-smoke/run-1796553707022/result.txt=PASS`；
+`MAID_ENTITY_TASK_RANGE_PASS cases=37 actualBrain=true nativePaths=true productionGoals=true naturalTravel=false`。
+
+四项实际注册 goal 分别测试家园 32 格内 30 格、64 格内 63 格、缩小范围拒绝、家园精确边界拒绝、
+非家园 32 格内 30 格、离开家园终止；三项动物任务在非家园追踪时保留上游续行语义。
+另测近战主人中心选点与续行、无主人、家园女仆到目标距离、骑乘近距及种群控制 8 格。
+夹具真实装载区块、Brain 感知和原生路线，显式驱动 goal 生命周期；没有以此声称自然完整行走或完整 GTNH 回归。
