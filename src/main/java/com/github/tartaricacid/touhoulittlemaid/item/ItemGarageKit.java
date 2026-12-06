@@ -90,17 +90,9 @@ public class ItemGarageKit extends ItemBlock {
 
     /** 0 = north, 1 = east, 2 = south, 3 = west. */
     public static int facingFromPlayer(EntityLivingBase player) {
-        int index = MathHelper.floor_double((player.rotationYaw * 4.0F / 360.0F) + 0.5D) & 3;
-        switch (index) {
-            case 0:
-                return 2;
-            case 1:
-                return 3;
-            case 2:
-                return 0;
-            default:
-                return 1;
-        }
+        // Vanilla yaw quadrants are south, west, north, east. The kit faces
+        // the placer, so the opposite directions map to north, east, south, west.
+        return MathHelper.floor_double((player.rotationYaw * 4.0F / 360.0F) + 0.5D) & 3;
     }
 
     @Override
