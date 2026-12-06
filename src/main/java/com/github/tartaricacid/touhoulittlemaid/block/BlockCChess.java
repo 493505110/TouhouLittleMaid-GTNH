@@ -253,6 +253,7 @@ public class BlockCChess extends Block {
                 return;
             }
             chess.setCheckmate(true);
+            player.addChatComponentMessage(new ChatComponentTranslation("message.touhou_little_maid.cchess.win"));
             EntitySit seat = EntitySit
                 .findSeat(chess.getWorldObj(), chess.xCoord, chess.yCoord, chess.zCoord, EntitySit.BOARD_GAME);
             if (seat != null && seat.riddenByEntity instanceof EntityMaid maid && maid.isOwnedBy(player)) {
@@ -270,6 +271,7 @@ public class BlockCChess extends Block {
             chess.setSelectChessPoint(Position.DST(message.move));
             if (position.isMate() && CChessUtil.isPlayer(position)) {
                 chess.setCheckmate(true);
+                player.addChatComponentMessage(new ChatComponentTranslation("message.touhou_little_maid.cchess.lose"));
                 EntitySit seat = EntitySit
                     .findSeat(chess.getWorldObj(), chess.xCoord, chess.yCoord, chess.zCoord, EntitySit.BOARD_GAME);
                 if (seat != null && seat.riddenByEntity instanceof EntityMaid maid) {
@@ -279,6 +281,7 @@ public class BlockCChess extends Block {
             } else if (CChessUtil.reachMoveLimit(position) || CChessUtil.isRepeat(position)) {
                 chess.setMoveNumberLimit(CChessUtil.reachMoveLimit(position));
                 chess.setRepeat(CChessUtil.isRepeat(position));
+                player.addChatComponentMessage(new ChatComponentTranslation("message.touhou_little_maid.cchess.draw"));
             }
             chess.playMoveSound();
         }

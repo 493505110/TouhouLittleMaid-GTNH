@@ -415,6 +415,7 @@ tile.touhou_little_maid.cchess.name=Xiangqi (Chinese Chess)
 message.touhou_little_maid.cchess.check=Check! Choose another move.
 message.touhou_little_maid.cchess.lose=You lose
 message.touhou_little_maid.cchess.win=You win!
+message.touhou_little_maid.cchess.draw=Draw!
 tile.touhou_little_maid.wchess.name=Chess
 gui.touhou_little_maid.chair.title=Chair Models
 gui.touhou_little_maid.chair.page=Page %d/%d

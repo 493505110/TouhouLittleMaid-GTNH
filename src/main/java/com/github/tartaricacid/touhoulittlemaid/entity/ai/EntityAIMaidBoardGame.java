@@ -3,6 +3,8 @@ package com.github.tartaricacid.touhoulittlemaid.entity.ai;
 import java.util.ArrayList;
 
 import net.minecraft.entity.ai.EntityAIBase;
+import net.minecraft.pathfinding.PathEntity;
+import net.minecraft.pathfinding.PathPoint;
 import net.minecraft.util.ChunkCoordinates;
 import net.minecraft.util.MathHelper;
 import net.minecraft.util.Vec3;
@@ -49,8 +51,15 @@ public class EntityAIMaidBoardGame extends EntityAIBase {
             }
             Vec3 seat = board.getMaidSeatPosition();
             double nextDistance = maid.getDistanceSq(seat.xCoord, seat.yCoord, seat.zCoord);
-            if (nextDistance < distance && (nextDistance <= 4 || maid.getNavigator()
-                .getPathToXYZ(seat.xCoord, seat.yCoord, seat.zCoord) != null)) {
+            if (nextDistance < distance
+                && maid.isWithinHomeDistance(
+                    MathHelper.floor_double(seat.xCoord),
+                    MathHelper.floor_double(seat.yCoord),
+                    MathHelper.floor_double(seat.zCoord))
+                && (nextDistance <= 9.0D || reachesSeat(
+                    maid.getNavigator()
+                        .getPathToXYZ(seat.xCoord, seat.yCoord, seat.zCoord),
+                    seat))) {
                 target = board;
                 distance = nextDistance;
             }
@@ -80,13 +89,28 @@ public class EntityAIMaidBoardGame extends EntityAIBase {
                 target.zCoord + 0.5D,
                 10.0F,
                 maid.getVerticalFaceSpeed());
-        if (maid.getDistanceSq(seat.xCoord, seat.yCoord, seat.zCoord) <= 4.0D) {
-            finished = target.trySeatMaid(maid);
+        if (maid.getDistanceSq(seat.xCoord, seat.yCoord, seat.zCoord) <= 9.0D) {
+            finished = true;
+            target.trySeatMaid(maid);
         } else if (maid.getNavigator()
             .noPath()) {
-                maid.getNavigator()
-                    .tryMoveToXYZ(seat.xCoord, seat.yCoord, seat.zCoord, EntityMaid.TASK_SPEED);
+                PathEntity path = maid.getNavigator()
+                    .getPathToXYZ(seat.xCoord, seat.yCoord, seat.zCoord);
+                if (!reachesSeat(path, seat) || !maid.getNavigator()
+                    .setPath(path, EntityMaid.TASK_SPEED)) {
+                    finished = true;
+                }
             }
+    }
+
+    private static boolean reachesSeat(PathEntity path, Vec3 seat) {
+        if (path == null || path.isFinished()) {
+            return false;
+        }
+        PathPoint end = path.getFinalPathPoint();
+        return end != null && end.xCoord == MathHelper.floor_double(seat.xCoord)
+            && end.yCoord == MathHelper.floor_double(seat.yCoord)
+            && end.zCoord == MathHelper.floor_double(seat.zCoord);
     }
 
     @Override

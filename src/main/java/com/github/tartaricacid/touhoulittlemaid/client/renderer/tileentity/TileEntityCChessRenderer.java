@@ -62,8 +62,6 @@ public class TileEntityCChessRenderer extends TileEntitySpecialRenderer {
 
         GL11.glPushMatrix();
         GL11.glTranslated(0.5D, 0, 0.5D);
-        // The Gecko board faces opposite the upstream grid and reset areas in local coordinates.
-        GL11.glRotatef(180.0F, 0.0F, 1.0F, 0.0F);
         StaticGeoModelRenderer.render(board, StaticGeoModelLoader.texture("cchess"));
         GL11.glPopMatrix();
 

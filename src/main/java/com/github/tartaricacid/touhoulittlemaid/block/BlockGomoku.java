@@ -6,6 +6,7 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
 
@@ -224,6 +225,7 @@ public class BlockGomoku extends Block {
 
         Statue statue = gomoku.getStatue();
         if (statue == Statue.WIN && playerPoint.type == Point.BLACK) {
+            player.addChatComponentMessage(new ChatComponentTranslation("message.touhou_little_maid.gomoku.win"));
             EntitySit seat = EntitySit.findSeat(world, centerX, y, centerZ, EntitySit.BOARD_GAME);
             if (seat != null && seat.riddenByEntity instanceof EntityMaid maid && maid.isOwnedBy(player)) {
                 int previousRank = MaidGomokuAI.getRank(maid.getGomokuWinCount());
@@ -236,6 +238,8 @@ public class BlockGomoku extends Block {
                 maid.markGameStatue(false);
                 MaidAchievements.WIN_GOMOKU.award(player);
             }
+        } else if (statue == Statue.DRAW) {
+            player.addChatComponentMessage(new ChatComponentTranslation("message.touhou_little_maid.gomoku.draw"));
         }
 
         if (statue == Statue.IN_PROGRESS) {
@@ -299,12 +303,15 @@ public class BlockGomoku extends Block {
         if (gomoku.getStatue() == Statue.IN_PROGRESS) {
             gomoku.setPlayerTurn(true);
         } else if (gomoku.getStatue() == Statue.WIN) {
+            player.addChatComponentMessage(new ChatComponentTranslation("message.touhou_little_maid.gomoku.lose"));
             EntitySit seat = EntitySit
                 .findSeat(gomoku.getWorldObj(), gomoku.xCoord, gomoku.yCoord, gomoku.zCoord, EntitySit.BOARD_GAME);
             if (seat != null && seat.riddenByEntity instanceof EntityMaid maid) {
                 maid.markGameStatue(true);
                 maid.swingHand(MaidInventory.MAIN_HAND);
             }
+        } else if (gomoku.getStatue() == Statue.DRAW) {
+            player.addChatComponentMessage(new ChatComponentTranslation("message.touhou_little_maid.gomoku.draw"));
         }
         gomoku.playMoveSound();
         gomoku.syncToClients();

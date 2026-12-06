@@ -415,6 +415,7 @@ tile.touhou_little_maid.cchess.name=中国象棋
 message.touhou_little_maid.cchess.check=将军！请重新走子
 message.touhou_little_maid.cchess.lose=你输了
 message.touhou_little_maid.cchess.win=你赢了！
+message.touhou_little_maid.cchess.draw=和棋！
 tile.touhou_little_maid.wchess.name=国际象棋
 gui.touhou_little_maid.chair.title=椅子模型
 gui.touhou_little_maid.chair.page=第 %d/%d 页

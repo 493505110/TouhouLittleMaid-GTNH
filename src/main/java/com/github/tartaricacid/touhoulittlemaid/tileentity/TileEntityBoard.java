@@ -55,9 +55,9 @@ public abstract class TileEntityBoard extends TileEntity {
 
     public Vec3 localHit(double x, double z) {
         return switch (facing) {
-            case 1 -> Vec3.createVectorHelper(-z, 0, x);
+            case 1 -> Vec3.createVectorHelper(z, 0, -x);
             case 2 -> Vec3.createVectorHelper(-x, 0, -z);
-            case 3 -> Vec3.createVectorHelper(z, 0, -x);
+            case 3 -> Vec3.createVectorHelper(-z, 0, x);
             default -> Vec3.createVectorHelper(x, 0, z);
         };
     }
@@ -78,8 +78,9 @@ public abstract class TileEntityBoard extends TileEntity {
     }
 
     public Vec3 getMaidSeatPosition() {
-        int dx = facing == 1 ? -2 : facing == 3 ? 2 : 0;
-        int dz = facing == 0 ? -2 : facing == 2 ? 2 : 0;
+        // Upstream seats the maid on the clockwise side of the board facing.
+        int dx = facing == 0 ? 2 : facing == 2 ? -2 : 0;
+        int dz = facing == 1 ? -2 : facing == 3 ? 2 : 0;
         return Vec3.createVectorHelper(xCoord + dx + 0.5D, yCoord, zCoord + dz + 0.5D);
     }
 
@@ -114,7 +115,7 @@ public abstract class TileEntityBoard extends TileEntity {
             xCoord,
             yCoord,
             zCoord);
-        seat.rotationYaw = -facing * 90.0F;
+        seat.rotationYaw = 90.0F - facing * 90.0F;
         if (worldObj.spawnEntityInWorld(seat)) {
             maid.getNavigator()
                 .clearPathEntity();
