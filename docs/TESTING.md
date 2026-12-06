@@ -8342,3 +8342,27 @@ Temurin JDK 25：完整构建 `BUILD SUCCESSFUL in 1m 56s`，原生专用服专�
 遍历顺序、零 / 负攻速兜底、最短 1 tick，另保留铁剑 12 tick 与空手 5 tick。
 例如基础 4、op0=-2、op1=0.5 现为攻速 3 / 冷却 6 tick。
 这是精简原生服中的生产数值链验证，不代表真人战斗手感或完整 GTNH / Java 17 验收。
+
+## 320. P2：庭灯上下半碰撞与跨格灯杆选择（2026-12-06）
+
+对齐上游 `block/BlockMaidBeacon.java#getShape`（AUD-09）。碰撞入口每次读取 metadata，
+不依赖原生 Block 的共享可变 bounds；下杆 x/z 为 6.5/16–9.5/16、高 26/16，
+上罩 x/z 为 3/16–13/16、局部 y 为 1/16–1，选择 bounds 使用同一形状。
+原生 `World` 碰撞扫描额外检查 mask 下方一格，可覆盖突出灯杆；其射线 DDA 只访问经过的格，
+因此上半 `collisionRayTrace` 补查正下同庭灯的合法下半，选较近命中并恢复当前 bounds。
+盒内起点保留原生出口面，不宣称现代 VoxelShape 的 inside-hit 逐方法等价。
+
+~~~powershell
+.\gradlew.bat spotlessApply build
+.\gradlew.bat -I scripts/maid-beacon-collision-smoke.gradle -PbeaconCollisionSmokeNativeJdk=true runServer
+~~~
+
+Temurin JDK 25：完整构建 `BUILD SUCCESSFUL in 2m 4s`，原生服专项 `BUILD SUCCESSFUL in 1m 21s`；
+配置缓存均成功保存。日志在 `_work/upstream-audit-20261206/beacon-build.log` 和 `beacon-smoke.log`。
+独立目录 `_work/maid-beacon-collision-smoke/run-1796554333778/result.txt=PASS`，
+`MAID_BEACON_COLLISION_PASS checks=96`。
+
+实际 `World` 碰撞 mask、`Entity#moveEntity` 与 `World#rayTraceBlocks` 覆盖初次查询、
+上下半交错、污染为整块 bounds 后查询、上下精确形状、跨格灯杆、罩底间隙、罩外边角及 metadata 8/12。
+射线覆盖底缝轴线上选中杆、杆外穿过、选中灯罩、杆内 / 罩内 / 重叠区域起点、上下入射和出口，
+孤立上半不虚构下杆。不是仅直接读取形状数值，也没有把小型探针的通过性外推为任意玩家可穿过 1/16 缝隙。

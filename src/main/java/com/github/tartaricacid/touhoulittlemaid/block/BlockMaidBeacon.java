@@ -8,7 +8,10 @@ import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.MathHelper;
+import net.minecraft.util.MovingObjectPosition;
+import net.minecraft.util.Vec3;
 import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
 
@@ -70,10 +73,54 @@ public class BlockMaidBeacon extends Block {
     public void setBlockBoundsBasedOnState(IBlockAccess world, int x, int y, int z) {
         int meta = world.getBlockMetadata(x, y, z);
         if ((meta & UPPER_BIT) == 0) {
-            setBlockBounds(6.5F / 16.0F, 0.0F, 6.5F / 16.0F, 9.5F / 16.0F, 1.0F, 9.5F / 16.0F);
+            setBlockBounds(6.5F / 16.0F, 0.0F, 6.5F / 16.0F, 9.5F / 16.0F, 26.0F / 16.0F, 9.5F / 16.0F);
         } else {
-            setBlockBounds(3.0F / 16.0F, 0.0F, 3.0F / 16.0F, 13.0F / 16.0F, 1.0F, 13.0F / 16.0F);
+            setBlockBounds(3.0F / 16.0F, 1.0F / 16.0F, 3.0F / 16.0F, 13.0F / 16.0F, 1.0F, 13.0F / 16.0F);
         }
+    }
+
+    @Override
+    public AxisAlignedBB getCollisionBoundingBoxFromPool(World world, int x, int y, int z) {
+        // PORT: upstream getShape returns the current half's box. Native 1.7.10 World collision scans
+        // include one block below the mask (also used by fences), so the 26/16-high lower pole is safe.
+        // Read metadata for every query: Block's shared mutable bounds may describe another half.
+        if ((world.getBlockMetadata(x, y, z) & UPPER_BIT) == 0) {
+            return AxisAlignedBB.getBoundingBox(
+                x + 6.5D / 16.0D,
+                y,
+                z + 6.5D / 16.0D,
+                x + 9.5D / 16.0D,
+                y + 26.0D / 16.0D,
+                z + 9.5D / 16.0D);
+        }
+        return AxisAlignedBB.getBoundingBox(
+            x + 3.0D / 16.0D,
+            y + 1.0D / 16.0D,
+            z + 3.0D / 16.0D,
+            x + 13.0D / 16.0D,
+            y + 1.0D,
+            z + 13.0D / 16.0D);
+    }
+
+    @Override
+    public MovingObjectPosition collisionRayTrace(World world, int x, int y, int z, Vec3 start, Vec3 end) {
+        MovingObjectPosition hit = super.collisionRayTrace(world, x, y, z, start, end);
+        if (hit != null && getCollisionBoundingBoxFromPool(world, x, y, z).isVecInside(start)) {
+            // Preserve native 1.7.10 exit-face selection for a ray starting inside this half.
+            return hit;
+        }
+        if ((world.getBlockMetadata(x, y, z) & UPPER_BIT) != 0 && world.getBlock(x, y - 1, z) == this
+            && (world.getBlockMetadata(x, y - 1, z) & UPPER_BIT) == 0) {
+            // 1.7.10 ray traversal visits the upper cell without examining the pole protruding from below.
+            // Include that lower box and keep its actual block coordinate for selection and interaction.
+            MovingObjectPosition pole = super.collisionRayTrace(world, x, y - 1, z, start, end);
+            setBlockBoundsBasedOnState(world, x, y, z);
+            if (pole != null
+                && (hit == null || start.squareDistanceTo(pole.hitVec) < start.squareDistanceTo(hit.hitVec))) {
+                return pole;
+            }
+        }
+        return hit;
     }
 
     @Override
