@@ -7,17 +7,19 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.util.MathHelper;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.client.animation.gecko.molang.MolangQueryFunctions;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.core.molang.binding.ContextBinding;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.core.molang.builtin.query.EmptyFunction;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.core.molang.builtin.query.ItemNameAny;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.core.molang.builtin.query.Position;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.core.molang.builtin.query.PositionDelta;
 
-/** Minimal Bedrock query set used by the bundled winefox model. */
+/** Bedrock queries mapped to the native 1.7.10 entity and equipment state. */
 public class QueryBinding extends ContextBinding {
     public static final QueryBinding INSTANCE = new QueryBinding();
 
     private QueryBinding() {
+        MolangQueryFunctions.registerQuery(this);
         function("debug_output", new EmptyFunction());
         function("is_item_name_any", new ItemNameAny());
         function("position", new Position());
@@ -29,6 +31,8 @@ public class QueryBinding extends ContextBinding {
         var("head_y_rotation", ctx -> ctx.data().headPitch);
         var("time_stamp", ctx -> ctx.level() == null ? 0.0D : ctx.level().getWorldTime());
         var("time_of_day", ctx -> ctx.level() == null ? 0.0D : (ctx.level().getWorldTime() % 24000L) / 24000.0D);
+        var("actor_count", ctx -> ctx.level() == null ? 0 : ctx.level().loadedEntityList.size());
+        var("moon_phase", ctx -> ctx.level() == null ? 0 : ctx.level().getMoonPhase());
 
         entityVar("ground_speed", ctx -> getGroundSpeed(ctx.entity()));
         entityVar("vertical_speed", ctx -> 20.0D * (ctx.entity().posY - ctx.entity().prevPosY));
@@ -42,12 +46,23 @@ public class QueryBinding extends ContextBinding {
         entityVar("is_sprinting", ctx -> ctx.entity().isSprinting() ? 1.0D : 0.0D);
         entityVar("is_on_fire", ctx -> ctx.entity().isBurning() ? 1.0D : 0.0D);
         entityVar("is_sneaking", ctx -> ctx.entity().isSneaking() ? 1.0D : 0.0D);
+        entityVar("is_swimming", ctx -> ctx.entity() instanceof EntityMaid maid && maid.isMaidSwimming());
+        entityVar("cardinal_facing_2d", ctx -> cardinalFacing(ctx.entity().rotationYaw));
+        entityVar("distance_from_camera", ctx -> ctx.mc().renderViewEntity == null ? 0 : ctx.mc().renderViewEntity.getDistanceToEntity(ctx.entity()));
+        entityVar("eye_target_x_rotation", ctx -> ctx.entity().prevRotationPitch + (ctx.animationEvent() == null ? 0 : ctx.animationEvent().getPartialTick()) * (ctx.entity().rotationPitch - ctx.entity().prevRotationPitch));
+        entityVar("eye_target_y_rotation", ctx -> ctx.entity().prevRotationYaw + (ctx.animationEvent() == null ? 0 : ctx.animationEvent().getPartialTick()) * (ctx.entity().rotationYaw - ctx.entity().prevRotationYaw));
+        entityVar("walk_distance", ctx -> ctx.entity().distanceWalkedOnStepModified);
+        var("is_first_person", ctx -> ctx.mc().gameSettings.thirdPersonView == 0);
+        // No spectator game mode exists in vanilla 1.7.10.
+        var("is_spectator", ctx -> false);
 
         livingEntityVar("body_x_rotation", QueryBinding::bodyXRotation);
         livingEntityVar("body_y_rotation", QueryBinding::bodyYRotation);
         livingEntityVar("health", ctx -> ctx.entity().getHealth());
         livingEntityVar("max_health", ctx -> ctx.entity().getMaxHealth());
         livingEntityVar("hurt_time", ctx -> ctx.entity().hurtTime);
+        livingEntityVar("is_playing_dead", ctx -> ctx.entity().getHealth() <= 0);
+        livingEntityVar("equipment_count", ctx -> armorCount(ctx.entity()));
         livingEntityVar("is_using_item", ctx -> isUsingItem(ctx.entity()));
         livingEntityVar("is_eating", ctx -> {
             ItemStack stack = itemInUse(ctx.entity());
@@ -63,8 +78,26 @@ public class QueryBinding extends ContextBinding {
 
         var("has_cape", ctx -> 0.0D);
         var("cape_flap_amount", ctx -> 0.0D);
-        mobEntityVar("is_jumping", ctx -> !ctx.entity().onGround && !ctx.entity().isInWater() ? 1.0D : 0.0D);
+        mobEntityVar("is_jumping", ctx -> ctx.entity().ridingEntity == null && !ctx.entity().onGround && !ctx.entity().isInWater() ? 1.0D : 0.0D);
         maidEntityVar("player_level", ctx -> ctx.entity().getExperience());
+    }
+
+    private static int armorCount(EntityLivingBase entity) {
+        int count = 0;
+        for (String slot : new String[] { "head", "chest", "legs", "feet" }) {
+            if (MolangQueryFunctions.equipment(entity, slot) != null) count++;
+        }
+        return count;
+    }
+
+    private static int cardinalFacing(float yaw) {
+        // Modern Direction#get3DDataValue: south=3, west=4, north=2, east=5.
+        return switch (MathHelper.floor_double(yaw / 90.0D + 0.5D) & 3) {
+            case 0 -> 3;
+            case 1 -> 4;
+            case 2 -> 2;
+            default -> 5;
+        };
     }
 
     // PORT: upstream QueryBinding — 1.7.10 only players expose native item-use state.

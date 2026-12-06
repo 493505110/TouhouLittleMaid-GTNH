@@ -8280,7 +8280,7 @@ doMobLoot=false 不发放、前 19 tick 不提前发放、第 20 tick 单次发�
 对齐上游 item/ItemModelSwitcher.java 和 EntityMaid#mobInteract（AUD-03 / AUD-04）。
 重绑读取已有 StorageData/ForgeData，仅替换 UUID；物品回调传递真实手持栈。
 核对原生 EntityPlayer#interactWith:1261–1308 对已处理的实体交互恢复创造消耗数量、
-ItemStack#damageItem:382–385 跳过创造玩家，因此无需牺牲 NBT 修改来保留创造物品。
+ItemStack#damageItem:321–324 跳过创造玩家，因此无需牺牲 NBT 修改来保留创造物品。
 
 ~~~powershell
 .\gradlew.bat spotlessApply build
@@ -8366,3 +8366,57 @@ Temurin JDK 25：完整构建 `BUILD SUCCESSFUL in 2m 4s`，原生服专项 `BUI
 上下半交错、污染为整块 bounds 后查询、上下精确形状、跨格灯杆、罩底间隙、罩外边角及 metadata 8/12。
 射线覆盖底缝轴线上选中杆、杆外穿过、选中灯罩、杆内 / 罩内 / 重叠区域起点、上下入射和出口，
 孤立上半不虚构下杆。不是仅直接读取形状数值，也没有把小型探针的通过性外推为任意玩家可穿过 1/16 缝隙。
+
+## 321. P5：通用 MoLang 查询与睡眠闭眼（2026-12-06）
+
+对齐上游 `client/animation/gecko/molang/YSMBinding.java`、其 `functions/` 和
+`geckolib3/core/molang/builtin/QueryBinding.java` 中可映射的通用输入（AUD-07 / AUD-08）。
+补齐天气、维度、FPS、乘坐 / 睡眠 / 空气 / 护甲 / 受伤 / 梯子 / 箭数及原生属性，
+药效、附魔、相对方块名、模组版本、装备数和耐久、月相、死亡 / 朝向 / 视角等查询。
+共用装备解析覆盖女仆、原生玩家 / 生物及可选 Backhand 副手，数量不大于 0 的栈视为空。
+睡眠期间持续闭眼，清醒时按动画 tick 与 UUID 相位眨眼，沿用上游 85–90 / 90 tick 区间。
+没有改变全局表达式失败策略，而是注册缺项，防止正常复合表达式丢掉常数项。
+
+~~~powershell
+.\gradlew.bat spotlessApply build
+.\gradlew.bat -I scripts/maid-molang-common-query-smoke.gradle -I _work/garage-kit-creative-inventory-smoke/mesa26.gradle -PmolangCommonQueryDir=_work/upstream-audit-20261206/molang-common-final runClient
+.\gradlew.bat -I scripts/maid-molang-use-query-smoke.gradle -I _work/garage-kit-creative-inventory-smoke/mesa26.gradle -PmolangUseQueryDir=_work/upstream-audit-20261206/molang-use-final runClient
+~~~
+
+Temurin JDK 25：最终生产片完整构建 `BUILD SUCCESSFUL in 1m 34s`，34 项任务，11 执行 / 23 up-to-date；
+日志 `_work/upstream-audit-20261206/molang-final-build.log`。通用专项 `BUILD SUCCESSFUL in 1m 38s`，
+19 项任务，2 执行 / 17 up-to-date，`MAID_MOLANG_COMMON_QUERY_PASS serverChecks=82 clientChecks=149 expressions=72`，
+共 231 项断言。原有使用状态专项 `BUILD SUCCESSFUL in 1m 39s`，同为 19 项任务，2 执行 / 17 up-to-date，
+`MAID_MOLANG_USE_QUERY_PASS serverChecks=51 clientChecks=144`，共 195 项断言。
+配置缓存均成功保存，未例行关闭。两专项日志为 `molang-common-final-smoke.log` 和 `molang-use-final-smoke.log`，
+上述独立目录 `result.txt` 均为 `PASS`。
+
+没有 `-PwithAngelica=false`，日志确认默认 Angelica 2.2.43、OpenGL 4.6 Core / Mesa 26.2.6、
+llvmpipe LLVM 23.1.4。使用第 314 节同一本地驱动预加载方式，没有修改生产渲染依赖。
+通用专项通过真实 parser 的严格入口与模型加载回退入口解析表达式，并在状态变化及女仆 / 玩家 / 牛之间
+复用缓存表达式；覆盖空上下文、空世界、零数量装备、非法 / 未知参数、原生药效 / 附魔 / 耐久、
+天气 / 月相 / 梯子 / 水下 / 遮挡及相对方块变化。FPS 对照原生字段并临时改为 73 验证缓存表达式动态取值，
+随后恢复。女仆与玩家睡眠 / 清醒均检查真实随附眼球公式 `ysm.is_close_eyes ? 0 : 1`，
+清醒眨眼边界与健康实体已移除的死亡查询反例也通过。
+原有使用时长专项继续验证主手进食、副手弓、睡眠、秒单位、加速剩余时长同步及原生玩家状态。
+
+首轮通用专项失败于客户端负坐标区块尚未加载，`setBlock` 返回 false 后查到空气，见 `molang-common-smoke.log`。
+夹具改为原生 `WorldClient#doPreChunk` 装载两处测试区块，断言放块成功，梯子四向加合法支撑并核对 metadata；
+没有为生产查询增加测试分支。新增 false 占位值使用变量绑定，避免 vendored parser 不接受 raw Boolean 常量。
+
+P5 平台映射及验收边界：
+
+- 1.7.10 无现代药效 / 附魔名称注册表，显式映射原版及本模组可配置附魔；未知合法名称为 0，非法名称为 null，
+  二者在算术中均保留其它项。上游 `minecraft:multishot` / `quick_charge` 与本端命名空间均查到同一御币附魔。
+  `minecraft:mending` 复用已有 Et Futurum 反射桥；本开发实例日志明确 `available=false etfuturumLoaded=false`，
+  只验收缺失时 0 / 常数保留分支，不声称本次运行覆盖安装 Et Futurum 的正分支。Backhand 在此实例也未安装。
+- 维度读取当前客户端世界：三种原版维度保留 canonical ID，其它维度返回数字 ID 字符串。
+  原生高度图近似现代 MOTION_BLOCKING；梯子 hook 保留 Forge 扩展，但方向只映射当前原版 metadata，
+  未知方向及离开梯子均为 0，没有现代 `lastClimbablePos` 历史。
+- `actor_count` 取客户端已加载实体，`walk_distance` 取原生步行修改距离，摄像距离取观察实体位置，
+  不包含现代第三人称相机偏移。FPS 原生无 getter，通过缓存的 `debugFPS` / `field_71470_ab` 字段读取。
+- 没有加入现代 tags / 冻结 / 激流 / 现代专用属性或外部 YSM 运行时；占位值保持上游约定。
+  本专项验证动画输入和实际资源公式，不替代任意第三方模型逐像素截图或完整 GTNH / Java 17 验收。
+
+日志仍有已有的纹理 / 依赖 / 音频设备告警，退出尾部出现未带栈的 `Client Shutdown Thread` 异常片段；
+两次均在 PASS 写入后正常返回退出码 0、Gradle 成功，不据此宣称客户端日志零异常。
