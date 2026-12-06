@@ -8489,3 +8489,40 @@ Temurin JDK 25：完整构建 `BUILD SUCCESSFUL in 2m 24s`，34 项任务（16 �
 取货无玩家经验球 / 无重复女仆经验且回调保留、未完成与已完成 NBT 恢复。
 1.7.10 `FurnaceRecipes#func_151398_b` 按产物及 Item hook 查经验，不能表达现代同产物不同输入配方的 XP。
 不将此精简 JDK 25 专项外推为完整 GTNH / Java 17 或第三方 API 消费验收；构建已有降级诊断边界同第 323 节。
+
+## 325. P3：妖精基础护甲与幼年物理尺寸（2026-12-07）
+
+对齐上游 `entity/monster/EntityFairy.java`（AUD-12 / AUD-13）。自然护甲加 1，
+幼年使用 0.45×1.125 碰撞体和 0.85625 眼高；成年保留 0.6×1.5 和 1.275。
+原生 DataWatcher 回调同时处理设置、NBT 和客户端 metadata，避免乘法累积。
+先写目标 width 再调用 setSize，保留原生尺寸类别而抑制其增宽 moveEntity 分支，最后重建居中 AABB。
+装备护甲不额外封顶，旧版减伤公式仍按目标原生实现；渲染缩放保持独立。
+
+~~~powershell
+.\gradlew.bat spotlessApply build
+.\gradlew.bat -I scripts/maid-melee-smoke.gradle -PmeleeSmokeNativeJdk=true runServer
+.\gradlew.bat -I scripts/maid-fairy-sync-smoke.gradle -I _work/garage-kit-creative-inventory-smoke/mesa26.gradle -PfairySyncDir=_work/upstream-audit-round2-20261206/entity/client-final runClient
+~~~
+
+Temurin JDK 25：完整构建 `BUILD SUCCESSFUL in 2m 4s`，34 项任务（16 执行 / 18 up-to-date）；
+服务端最终专项 `BUILD SUCCESSFUL in 1m 19s`，16 项任务（2 / 14）；
+客户端专项 `BUILD SUCCESSFUL in 2m 14s`，19 项任务（2 / 17）。三次均保存配置缓存。
+日志在 `_work/upstream-audit-round2-20261206/fairy-build.log`、`fairy-server-final.log`、`fairy-client-smoke.log`。
+`_work/maid-melee-smoke/seed-0-1796574144881/result.txt=PASS`，
+`entity/client-final/result.txt=PASS`（后者目录相对上述审计根）。
+
+服务端覆盖原生障碍碰撞、上半身射线、尺寸 / AABB / 眼高、重复设置、NBT、watcher、四次变幼年 / 成年
+不调用 moveEntity 且位置 / 速度 / 碰撞 / 其它运动状态保留；自然 + 装备护甲、普通伤害与穿甲伤害、
+完整钻石 21 点及原生扩展装备求和 33 点保留。复用原近战属性 / 附魔和 650 tick AI 回归，
+`MAID_FAIRY_GEOMETRY_ARMOR_PASS`、`MAID_MELEE_AI_650_PASS hits=45`，幼年十步横向飞行距离比 1.2。
+飞行夹具目标高度随实际 fairy.height/2 设置，保持原横向速度 oracle。
+客户端通过真实 spawn / metadata 包检查成年初生、变幼年、恢复成年和幼年初生，
+`MAID_FAIRY_SYNC_PASS checks=34`，核对尺寸、居中 AABB、眼高及基础护甲。
+
+首轮服务端在“普通伤害”断言失败（52s），见 `fairy-server-smoke.log`：夹具使用的
+`DamageSource.generic` 在 1.7.10 带 bypassArmor，实测生命 16 而非 16.16。
+核对真实 DamageSource 源码后只将夹具改为不穿甲的伤害源，并显式断言 !isUnblockable；生产无需修改。
+
+客户端默认 Angelica 2.2.43、Mesa 26.2.6 / OpenGL 4.6 Core、llvmpipe，本地驱动预加载同第 321 节。
+存在既有依赖 / Mixin / 纹理 / 音频告警；不以 PASS 声称零告警、现代绝对伤害 / 航迹相同、
+任意模组护甲或完整 GTNH / Java 17 实际运行验收。

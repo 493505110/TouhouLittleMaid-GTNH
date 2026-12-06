@@ -32,6 +32,7 @@ public class EntityFairy extends EntityMob {
     private static final String FAIRY_TYPE_TAG = "FairyType";
     private static final int FAIRY_TYPE_COUNT = 18;
     private static final int DATA_FAIRY_TYPE = 20;
+    private static final int DATA_BABY = 21;
     private static final int PLAYER_KILL_CREDIT_TICKS = 100;
     private int attackTicks;
     private EntityPlayer creditedPlayer;
@@ -96,7 +97,7 @@ public class EntityFairy extends EntityMob {
     protected void entityInit() {
         super.entityInit();
         this.dataWatcher.addObject(DATA_FAIRY_TYPE, (byte) 0);
-        this.dataWatcher.addObject(21, (byte) 0);
+        this.dataWatcher.addObject(DATA_BABY, (byte) 0);
     }
 
     @Override
@@ -113,11 +114,41 @@ public class EntityFairy extends EntityMob {
     }
 
     public boolean isBabyFairy() {
-        return this.dataWatcher.getWatchableObjectByte(21) != 0;
+        return this.dataWatcher.getWatchableObjectByte(DATA_BABY) != 0;
     }
 
     public void setBabyFairy(boolean baby) {
-        this.dataWatcher.updateObject(21, (byte) (baby ? 1 : 0));
+        this.dataWatcher.updateObject(DATA_BABY, (byte) (baby ? 1 : 0));
+    }
+
+    // PORT: upstream onSyncedDataUpdated/getScale refresh the physical dimensions on both sides.
+    @Override
+    public void func_145781_i(int id) {
+        super.func_145781_i(id);
+        if (id == DATA_BABY) {
+            double x = this.posX;
+            double y = this.posY;
+            double z = this.posZ;
+            float scale = isBabyFairy() ? 0.75F : 1.0F;
+            // Native setSize moves a grown server entity through the world. Only resize here;
+            // supplying the target width first suppresses that branch while retaining its size enum update.
+            this.width = 0.6F * scale;
+            setSize(this.width, 1.5F * scale);
+            // Native setSize anchors the old minimum corner; recenter the resized box on the entity.
+            setPosition(x, y, z);
+        }
+    }
+
+    @Override
+    public float getEyeHeight() {
+        // PORT: upstream getStandingEyeHeight subtracts 0.1 after vanilla uses the scaled dimensions.
+        return super.getEyeHeight() - (isBabyFairy() ? 0.1F : 0.0F);
+    }
+
+    @Override
+    public int getTotalArmorValue() {
+        // PORT: upstream createFairyAttributes adds ARMOR=1; 1.7.10 uses the native armor-value hook.
+        return super.getTotalArmorValue() + 1;
     }
 
     @Override

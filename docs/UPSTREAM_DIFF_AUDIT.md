@@ -214,8 +214,8 @@ Spotless / Checkstyle 通过。没有例行关闭配置缓存。
 |---|---|---|---|
 | AUD-10 | 从任意女仆页切换任务都强制打开任务配置页，关闭后的请求也会重开 | P4 | 已修复；TESTING.md 第 323 节 |
 | AUD-11 | 熔炉背包不向女仆结算烧成经验，原生输出槽反而向玩家发经验球 | P3 | 已修复；TESTING.md 第 324 节 |
-| AUD-12 | 妖精缺少上游基础 1 点护甲 | P3 | 修复及专项进行中 |
-| AUD-13 | 幼年妖精仅缩放外观，碰撞尺寸 / 眼高未同步缩小 | P3 | 修复及专项进行中 |
+| AUD-12 | 妖精缺少上游基础 1 点护甲 | P3 | 已修复；TESTING.md 第 325 节 |
+| AUD-13 | 幼年妖精仅缩放外观，碰撞尺寸 / 眼高未同步缩小 | P3 | 已修复；TESTING.md 第 325 节 |
 | AUD-14 | 女仆自定义身体渲染绕过隐身判断 | P5 | 修复及专项进行中 |
 | AUD-15 | 所有模型的 parallel3 均被头盔占用条件停止 | P5 | 修复及专项进行中 |
 
@@ -232,3 +232,13 @@ AUD-11 的上游 `entity/backpack/data/FurnaceBackpackData.java:133–140,163–
 本端改为完成烧成即记女仆 XP，专用结果槽保留原生物品 / Forge / 成就回调并省去玩家 XP。
 已通过本地官方 1.20.1 字节码核对：现代 FurnaceResultSlot 只对 AbstractFurnaceBlockEntity
 库存支付 XP，上游的 SimpleContainer 不满足，不能因同样使用原生结果槽就推断两端相同。
+
+AUD-12 / AUD-13：上游 `entity/monster/EntityFairy.java:75–80` 声明基础 ARMOR=1，
+`:119–124,238–245` 在幼年同步状态变化时刷新尺寸、返回 0.75 scale 并降低眼高 0.1。
+本端初审只有 0.6×1.5 的固定尺寸和 watcher 标记，没有自然护甲、尺寸 hook 或眼高覆写。
+本地官方现代 LivingEntity / Entity 字节码确认 getDimensions 读取 getScale，眼高使用已缩放高度×0.85，
+故幼年目标为 0.45×1.125、眼高 0.85625；成年保持 0.6×1.5、眼高 1.275。
+本端 DataWatcher 两条更新路径均调用 `func_145781_i`，可覆盖设置、NBT 和客户端初次 / 后续 metadata。
+适配使用真实 `setSize` 更新尺寸分类并重建居中 AABB，事先写目标 width 避开原生增宽 moveEntity 副作用。
+基础护甲通过 `getTotalArmorValue` 加 1，不借用僵尸专属 20 点封顶；旧版减伤公式仍属平台差异。
+既有视觉缩放独立保留，不是此前放弃的女仆游泳碰撞箱功能。

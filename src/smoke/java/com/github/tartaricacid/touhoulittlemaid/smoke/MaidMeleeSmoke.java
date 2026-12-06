@@ -19,6 +19,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.DamageSource;
+import net.minecraft.util.Vec3;
 import net.minecraft.world.ChunkCoordIntPair;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
@@ -271,6 +272,8 @@ public class MaidMeleeSmoke {
 
     private double flightDistance(EntityFairy fairy, EntityLivingBase destination) {
         fairy.setPosition(32.5D, 90.0D, 32.5D);
+        // Keep the intended horizontal velocity oracle after physical baby scaling changes the center height.
+        destination.setPosition(48.5D, 90.0D + fairy.height * 0.5D - destination.getEyeHeight(), 32.5D);
         fairy.motionX = 0.0D;
         fairy.motionY = 0.0D;
         fairy.motionZ = 0.0D;
@@ -279,6 +282,154 @@ public class MaidMeleeSmoke {
             fairy.moveEntityWithHeading(0.0F, 0.0F);
         }
         return fairy.posX - 32.5D;
+    }
+
+    private void checkFairyGeometryAndArmor() {
+        EntityFairy fairy = new EntityFairy(world);
+        fairy.setPosition(34.75D, 90.0D, 32.5D);
+        checkFairyDimensions(fairy, false, "fresh adult");
+        require(world.setBlock(35, 90, 32, Blocks.stone), "place native side collision fixture");
+        require(
+            !world.getCollidingBoundingBoxes(fairy, fairy.boundingBox)
+                .isEmpty(),
+            "adult clips side block");
+        Vec3 rayStart = Vec3.createVectorHelper(33.5D, 91.3D, 32.5D);
+        Vec3 rayEnd = Vec3.createVectorHelper(35.5D, 91.3D, 32.5D);
+        require(
+            fairy.boundingBox.calculateIntercept(rayStart, rayEnd) != null,
+            "adult upper body intercepts native ray");
+
+        fairy.setBabyFairy(true);
+        checkFairyDimensions(fairy, true, "setter baby");
+        close(34.75D, fairy.posX, "shrink preserves center X");
+        close(32.5D, fairy.posZ, "shrink preserves center Z");
+        require(
+            world.getCollidingBoundingBoxes(fairy, fairy.boundingBox)
+                .isEmpty(),
+            "baby clears side block");
+        require(fairy.boundingBox.calculateIntercept(rayStart, rayEnd) == null, "baby upper body clears native ray");
+        fairy.setBabyFairy(true);
+        checkFairyDimensions(fairy, true, "repeat baby");
+        world.setBlockToAir(35, 90, 32);
+
+        NBTTagCompound saved = new NBTTagCompound();
+        fairy.writeToNBT(saved);
+        EntityFairy restored = new EntityFairy(world);
+        restored.readFromNBT(saved);
+        checkFairyDimensions(restored, true, "NBT baby");
+        restored.setBabyFairy(false);
+        checkFairyDimensions(restored, false, "restored adult");
+        // updateObject reaches the same native on-data-change hook used by client metadata application.
+        restored.getDataWatcher()
+            .updateObject(21, (byte) 1);
+        checkFairyDimensions(restored, true, "watcher baby");
+        restored.getDataWatcher()
+            .updateObject(21, (byte) 0);
+        checkFairyDimensions(restored, false, "watcher adult");
+        checkFairyResizeDoesNotMove();
+
+        require(restored.getTotalArmorValue() == 1, "base natural fairy armor");
+        restored.setHealth(20.0F);
+        DamageSource armorHit = new DamageSource("fairy_armor_smoke");
+        require(!armorHit.isUnblockable(), "ordinary fixture damage respects armor");
+        require(restored.attackEntityFrom(armorHit, 4.0F), "ordinary native armor hit");
+        close(20.0D - 4.0D * 24.0D / 25.0D, restored.getHealth(), "native natural-armor damage");
+        restored.hurtResistantTime = 0;
+        restored.setHealth(20.0F);
+        require(restored.attackEntityFrom(DamageSource.magic, 4.0F), "unblockable native hit");
+        close(16.0D, restored.getHealth(), "unblockable damage bypasses natural armor");
+        restored.setCurrentItemOrArmor(4, new ItemStack(Items.leather_helmet));
+        require(restored.getTotalArmorValue() == 2, "natural armor adds to equipment");
+        restored.hurtResistantTime = 0;
+        restored.setHealth(20.0F);
+        require(restored.attackEntityFrom(armorHit, 4.0F), "equipped native armor hit");
+        close(20.0D - 4.0D * 23.0D / 25.0D, restored.getHealth(), "native equipment-plus-natural damage");
+        restored.writeToNBT(saved);
+        EntityFairy equippedReload = new EntityFairy(world);
+        equippedReload.readFromNBT(saved);
+        require(equippedReload.getTotalArmorValue() == 2, "natural armor survives NBT with equipment");
+        equippedReload.setCurrentItemOrArmor(1, new ItemStack(Items.diamond_boots));
+        equippedReload.setCurrentItemOrArmor(2, new ItemStack(Items.diamond_leggings));
+        equippedReload.setCurrentItemOrArmor(3, new ItemStack(Items.diamond_chestplate));
+        equippedReload.setCurrentItemOrArmor(4, new ItemStack(Items.diamond_helmet));
+        require(equippedReload.getTotalArmorValue() == 21, "natural armor preserves full diamond armor plus one");
+        // The native equipment hook accepts extended equipment values. Keep them rather than
+        // imposing a fairy-specific 20-point cap borrowed from vanilla zombie behavior.
+        EntityCow equipmentOracle = new EntityCow(world);
+        for (int slot = 1; slot <= 4; slot++) {
+            ItemStack highArmor = new ItemStack(Items.diamond_chestplate);
+            equipmentOracle.setCurrentItemOrArmor(slot, highArmor.copy());
+            equippedReload.setCurrentItemOrArmor(slot, highArmor);
+        }
+        require(equipmentOracle.getTotalArmorValue() == 32, "native equipment oracle exceeds twenty points");
+        require(
+            equippedReload.getTotalArmorValue() == equipmentOracle.getTotalArmorValue() + 1,
+            "extended equipment sum is preserved plus natural armor");
+        equippedReload.writeToNBT(saved);
+        EntityFairy extendedReload = new EntityFairy(world);
+        extendedReload.readFromNBT(saved);
+        require(extendedReload.getTotalArmorValue() == 33, "extended native equipment armor survives NBT");
+        System.out.println(
+            "MAID_FAIRY_GEOMETRY_ARMOR_PASS setter=true watcher=true nbt=true collision=true ray=true nativeArmor=true extendedArmor=true resizeNoMove=true");
+    }
+
+    private void checkFairyResizeDoesNotMove() {
+        ResizeProbeFairy probe = new ResizeProbeFairy(world);
+        probe.setPosition(34.75D, 90.0D, 32.5D);
+        // Real onEntityUpdate clears native Entity.firstUpdate, making a later width increase
+        // eligible for the unwanted native setSize -> moveEntity branch on the server.
+        probe.onEntityUpdate();
+        for (int step = 0; step < 4; step++) {
+            probe.motionX = 0.13D;
+            probe.motionY = -0.27D;
+            probe.motionZ = 0.31D;
+            probe.onGround = true;
+            probe.isCollidedHorizontally = true;
+            probe.isCollidedVertically = true;
+            probe.isCollided = true;
+            probe.velocityChanged = true;
+            probe.ySize = 0.125F;
+            probe.fallDistance = 2.75F;
+            probe.distanceWalkedModified = 4.5F;
+            probe.distanceWalkedOnStepModified = 6.25F;
+            probe.setWebProbe(true);
+            int beforeMoves = probe.moveCalls;
+            boolean baby = step % 2 == 0;
+            probe.getDataWatcher()
+                .updateObject(21, (byte) (baby ? 1 : 0));
+            require(probe.moveCalls == beforeMoves, "metadata resize never calls moveEntity step=" + step);
+            checkFairyDimensions(probe, baby, "metadata resize state step=" + step);
+            close(34.75D, probe.posX, "metadata resize preserves X");
+            close(90.0D, probe.posY, "metadata resize preserves Y");
+            close(32.5D, probe.posZ, "metadata resize preserves Z");
+            close(0.13D, probe.motionX, "metadata resize preserves motion X");
+            close(-0.27D, probe.motionY, "metadata resize preserves motion Y");
+            close(0.31D, probe.motionZ, "metadata resize preserves motion Z");
+            require(
+                probe.onGround && probe.isCollidedHorizontally && probe.isCollidedVertically && probe.isCollided,
+                "metadata resize preserves ground and collision fields");
+            require(probe.velocityChanged && probe.webProbe(), "metadata resize preserves web and velocity flags");
+            close(0.125D, probe.ySize, "metadata resize preserves ySize");
+            close(2.75D, probe.fallDistance, "metadata resize preserves fallDistance");
+            close(4.5D, probe.distanceWalkedModified, "metadata resize preserves walked distance");
+            close(6.25D, probe.distanceWalkedOnStepModified, "metadata resize preserves walked step distance");
+            require(
+                probe.myEntitySize == Entity.EnumEntitySize.SIZE_2,
+                "metadata resize maintains native size category");
+        }
+    }
+
+    private void checkFairyDimensions(EntityFairy fairy, boolean baby, String label) {
+        double width = baby ? 0.45D : 0.6D;
+        double height = baby ? 1.125D : 1.5D;
+        close(width, fairy.width, label + " physical width");
+        close(height, fairy.height, label + " physical height");
+        close(width, fairy.boundingBox.maxX - fairy.boundingBox.minX, label + " box X width");
+        close(width, fairy.boundingBox.maxZ - fairy.boundingBox.minZ, label + " box Z width");
+        close(height, fairy.boundingBox.maxY - fairy.boundingBox.minY, label + " box height");
+        close(fairy.posX, (fairy.boundingBox.maxX + fairy.boundingBox.minX) * 0.5D, label + " box X center");
+        close(fairy.posZ, (fairy.boundingBox.maxZ + fairy.boundingBox.minZ) * 0.5D, label + " box Z center");
+        close(baby ? 0.85625D : 1.275D, fairy.getEyeHeight(), label + " scaled eye height");
     }
 
     @SubscribeEvent
@@ -388,6 +539,7 @@ public class MaidMeleeSmoke {
                     checkDamage(2, "closing removes weapon attribute");
                     checkEnchantmentBehavior();
                     checkFairyFlightSpeed();
+                    checkFairyGeometryAndArmor();
                     startAiScenario();
                     break;
                 case 650:
@@ -458,6 +610,29 @@ public class MaidMeleeSmoke {
 
         @Override
         public void setFire(int seconds) {}
+    }
+
+    private static final class ResizeProbeFairy extends EntityFairy {
+
+        private int moveCalls;
+
+        private ResizeProbeFairy(World world) {
+            super(world);
+        }
+
+        @Override
+        public void moveEntity(double x, double y, double z) {
+            this.moveCalls++;
+            super.moveEntity(x, y, z);
+        }
+
+        private void setWebProbe(boolean value) {
+            this.isInWeb = value;
+        }
+
+        private boolean webProbe() {
+            return this.isInWeb;
+        }
     }
 
     private static final class CombatProbeEnchantment extends Enchantment {
