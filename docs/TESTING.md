@@ -7740,3 +7740,53 @@ MoLang 首轮的复合运算采用 float，旧绝对容差 1e-7 对 1.6 秒加�
 本专项不以临时世界保存或重进作为验收目标，不将该提示包装为已验证的无警告关机。
 
 本节不扩展为 Java 17、完整 GTNH 客户端 / 专用服、多人联机或既有性能目标验收。
+
+## 308. P5：统一上游模型包并移除额外内置目录（2026-12-06）
+
+按用户要求取消移植版额外的五款酒狐注册、33 条椅子注册和两个虚拟内置分类，
+保留上游默认包安装、本地文件夹 / ZIP 加载及公共动作。
+默认女仆及缺失模型回退采用上游 `touhou_little_maid:hakurei_reimu`；
+酒狐短 ID 仅保留兼容映射，不再作为独立模型注册。
+
+实际执行（Amazon Corretto 25.0.4，保留 configuration cache）：
+
+```powershell
+.\gradlew.bat -I scripts/maid-model-parity-smoke.gradle -PwithAngelica=false spotlessApply build runClient
+.\gradlew.bat -I scripts/maid-model-reload-smoke.gradle -PwithAngelica=false build runClient
+```
+
+上游模型目录专项最终输出 `MAID_MODEL_PARITY_PASS checks=108`，完整构建和客户端任务
+`BUILD SUCCESSFUL in 2m 16s`，39 项任务。标准 `test` 仍为 `NO-SOURCE`；
+新夹具仅由显式 init 脚本编译，不进入发布 JAR。日志 `_work/model-parity-20261206-final.log`，
+隔离实例 `_work/maid-model-parity-smoke/run-1796525915623/` 的 `result.txt` 为 PASS。
+
+- 254 个规范女仆 ID（234 个基础条目和 20 个纹理变体）、六个女仆包、
+  63 个椅子条目与三个椅子包；无虚拟内置分类或短 ID 重复选项，女仆包顺序与上游一致。
+  默认坐垫来自包内已加载几何，缺失 ID 回退包中的默认坐垫。
+- 新女仆与空手办数据使用灵梦；未知自定义模型 ID 保留，渲染回退灵梦。
+  五种酒狐短 ID 的 setter、旧实体 NBT 读取与重存、模型条目解析及手办本地化名称通过；
+  空预设切换器不改变外观。普通资源刷新后版本递增一次，模型与椅子目录均无重复。
+- 实际 GPU 缩略图包含灵梦、五款酒狐和默认坐垫，逐张验证可见像素并导出 PNG；
+  六张女仆图各有 2231–3551 个可见像素，坐垫为 665 个。
+  已查看 `_work/model-parity-thumbnails.png` 七图合成，几何和纹理可见；
+  此项验证不等同于所有模型、动作及附件的逐项视觉验收。
+
+首轮 `_work/model-parity-20261206.log` 在加入世界首个 ClientTick 即生成缩略图，
+早于原生 RenderManager 初始化，首张透明且像素断言失败，不计为通过。
+夹具改到 RenderTick END，至少等待 20 个世界渲染帧及 10 个玩家 tick；
+最终实际为 20 帧 / 12 tick。保留原有像素断言，改为先保存 PNG 再断言以便诊断，
+未为此修改生产渲染器。
+
+随后对最终生产代码复跑既有资源生命周期专项，输出 `MAID_MODEL_RELOAD_PASS checks=48`，
+`BUILD SUCCESSFUL in 2m 24s`，35 项任务。目录 / ZIP 的元数据、几何、动画、条件、纹理，
+既有实体、已打开选择界面、坐垫详情、移除与重复重载均通过，音效资源重载也保持有效。
+日志 `_work/model-parity-reload-20261206.log`，
+隔离实例 `_work/maid-model-reload-smoke/run-1796526052980/` 的 `result.txt` 为 PASS。
+
+最终发布 JAR `build/libs/touhou_little_maid-f66e657-master+f66e657321-dirty.jar` 的
+SHA-256 为 `EF05FD7C10DFCBE73636D34E2385E6DF4810895B50DD9048915531A92123497C`。
+已检查 6405 个归档条目：移除的酒狐独立几何 / 动画 / 纹理、`MaidGeoModel` 及新专项夹具
+均不在发布 JAR；上游包内灵梦、酒狐和共享动作继续保留。
+
+本节使用关闭 Angelica 的精简客户端与 Java 25；未重新验收 Java 17、完整 GTNH、
+多人联机及性能指标。空模型目录路径完成源码检查，不宣称模拟了磁盘故障。

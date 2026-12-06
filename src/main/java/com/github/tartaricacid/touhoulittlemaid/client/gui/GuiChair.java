@@ -46,9 +46,6 @@ import cpw.mods.fml.relauncher.SideOnly;
 @SideOnly(Side.CLIENT)
 public final class GuiChair extends GuiContainer {
 
-    private static final ResourceLocation BUILTIN_ICON = new ResourceLocation(
-        TouhouLittleMaid.MOD_ID,
-        "textures/chair_icon.png");
     private static final ResourceLocation EMPTY_ICON = new ResourceLocation(
         TouhouLittleMaid.MOD_ID,
         "textures/gui/empty_model_pack_icon.png");
@@ -138,7 +135,7 @@ public final class GuiChair extends GuiContainer {
                 pack -> pack.models()
                     .stream())
             .toList();
-        this.packIndex = MathHelper.clamp_int(this.packIndex, 0, this.packs.size() - 1);
+        this.packIndex = MathHelper.clamp_int(this.packIndex, 0, Math.max(0, this.packs.size() - 1));
         this.search = new UnicodeTextField(this.fontRendererObj, this.startX - 96, this.startY + 101, 216, 18);
         this.search.setMaxStringLength(48);
         this.search.setText(this.query);
@@ -244,8 +241,9 @@ public final class GuiChair extends GuiContainer {
     private void refreshModels() {
         String lower = this.query.trim()
             .toLowerCase(Locale.ROOT);
-        this.shown = !this.searchMode ? this.packs.get(this.packIndex)
-            .models()
+        this.shown = !this.searchMode ? this.packs.isEmpty() ? List.of()
+            : this.packs.get(this.packIndex)
+                .models()
             : lower.isEmpty() ? this.allModels
                 : this.allModels.stream()
                     .filter(info -> matches(info, lower))
@@ -327,6 +325,7 @@ public final class GuiChair extends GuiContainer {
     }
 
     private void openPack(int index) {
+        if (this.packs.isEmpty()) return;
         this.packIndex = MathHelper.clamp_int(index, 0, this.packs.size() - 1);
         this.query = "";
         this.searchMode = false;
@@ -572,7 +571,7 @@ public final class GuiChair extends GuiContainer {
             false,
             false,
             partialTicks);
-        if (!this.searchMode) {
+        if (!this.searchMode && !this.packs.isEmpty()) {
             ChairModelPack pack = this.packs.get(this.packIndex);
             ModelBrowserWidgets.drawPackInfo(
                 this.mc,
@@ -618,9 +617,9 @@ public final class GuiChair extends GuiContainer {
         }
         if (this.searchMode) {
             this.search.drawTextBox();
-            if (this.shown.isEmpty())
-                drawCenteredString(this.fontRendererObj, text("no_results"), this.startX, this.startY, 0xFFFFFF);
         }
+        if (this.shown.isEmpty())
+            drawCenteredString(this.fontRendererObj, text("no_results"), this.startX, this.startY, 0xFFFFFF);
     }
 
     private void drawPackIcons() {
@@ -630,7 +629,7 @@ public final class GuiChair extends GuiContainer {
                 .icon();
             int frame = 0, frames = 1;
             if (icon == null) this.mc.getTextureManager()
-                .bindTexture(index == 0 ? BUILTIN_ICON : EMPTY_ICON);
+                .bindTexture(EMPTY_ICON);
             else {
                 GL11.glBindTexture(GL11.GL_TEXTURE_2D, icon.textureId());
                 frames = icon.frames();

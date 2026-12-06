@@ -39,7 +39,6 @@ import com.github.tartaricacid.touhoulittlemaid.client.gui.entity.cache.MaidThum
 import com.github.tartaricacid.touhoulittlemaid.client.model.bedrock.StaticGeoModelLoader;
 import com.github.tartaricacid.touhoulittlemaid.client.model.chair.ChairModelLoader;
 import com.github.tartaricacid.touhoulittlemaid.client.model.geo.MaidAssetLoader;
-import com.github.tartaricacid.touhoulittlemaid.client.model.geo.MaidGeoModel;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.texture.ByteArrayTexture;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.texture.FilePackTexture;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.file.AnimationFile;
@@ -69,6 +68,14 @@ public final class MaidModelPacks {
     private static final String PACK_FILE = "maid_model.json";
     private static final String MODEL_FOLDER = "models/entity/";
     private static final String TEXTURE_FOLDER = "textures/entity/";
+    // PORT: upstream client/resource/models/DefaultPackConstant.java — default pack display order.
+    private static final List<String> DEFAULT_PACK_ORDER = List.of(
+        "touhou_little_maid",
+        "touhou_little_maid_old",
+        "touhou_little_maid_seihou",
+        "geckolib",
+        "authors_and_credits",
+        "minecraft_15th");
     private static final ResourceLocation EASTER_EGG_MODEL = new ResourceLocation(
         TouhouLittleMaid.MOD_ID,
         "models/bedrock/entity/easter_egg_model.json");
@@ -118,17 +125,12 @@ public final class MaidModelPacks {
             return;
         }
         loaded = true;
-        registerBuiltins();
-        for (String id : MaidSkins.builtinIds()) {
-            MaidGeoModel.Builtin builtin = MaidGeoModel.builtin(id);
-            MaidAssetLoader.load(builtin.model(), builtin.animation(), builtin.animationFiles());
-        }
         PlayerMaidModels.load();
         loadEasterEggPlaceholder();
         BundledMaidModelPack.install(packDirectory());
         File folder = packDirectory().toFile();
         if (!folder.isDirectory()) {
-            TouhouLittleMaid.LOGGER.info("No {} folder, using built-in maid models", PACK_FOLDER);
+            TouhouLittleMaid.LOGGER.warn("No maid model packs found in {}", folder);
             return;
         }
         File[] children = folder.listFiles();
@@ -155,6 +157,16 @@ public final class MaidModelPacks {
                     loadZip(child);
                 }
         }
+        PACKS.sort(Comparator.comparingInt((MaidModelPack pack) -> {
+            int index = DEFAULT_PACK_ORDER.indexOf(namespace(pack));
+            return index < 0 ? Integer.MAX_VALUE : index;
+        })
+            .thenComparing(MaidModelPacks::namespace));
+    }
+
+    private static String namespace(MaidModelPack pack) {
+        String source = pack.source();
+        return source.substring(source.lastIndexOf('/') + 1);
     }
 
     public static Path packDirectory() {
@@ -163,11 +175,8 @@ public final class MaidModelPacks {
     }
 
     public static MaidModelEntry get(String id) {
-        if (ENTRIES.isEmpty()) {
-            // Renderers may be reached before ClientProxy#init on some paths.
-            registerBuiltins();
-        }
-        MaidModelEntry entry = ENTRIES.get(id);
+        load();
+        MaidModelEntry entry = ENTRIES.get(MaidSkins.resolve(id));
         if (entry == null) {
             entry = ENTRIES.get(MaidSkins.DEFAULT);
         }
@@ -197,7 +206,7 @@ public final class MaidModelPacks {
 
     public static String getDisplayName(String id) {
         MaidModelEntry entry = get(id);
-        return translate(entry.name(), entry.id());
+        return entry == null ? MaidSkins.resolve(id) : translate(entry.name(), entry.id());
     }
 
     public static String translate(String text, String fallback) {
@@ -205,52 +214,18 @@ public final class MaidModelPacks {
     }
 
     public static List<MaidModelPack> packs() {
-        registerBuiltins();
+        load();
         return List.copyOf(PACKS);
     }
 
     public static Collection<String> ids() {
-        if (ENTRIES.isEmpty()) {
-            registerBuiltins();
-        }
+        load();
         return List.copyOf(ENTRIES.keySet());
     }
 
     public static boolean exists(String id) {
-        return ENTRIES.containsKey(id);
-    }
-
-    private static void registerBuiltins() {
-        if (!PACKS.isEmpty()) {
-            return;
-        }
-        for (String id : MaidSkins.builtinIds()) {
-            MaidGeoModel.Builtin builtin = MaidGeoModel.builtin(id);
-            String nameId = "winefox_blue".equals(id) ? MaidSkins.DEFAULT : id;
-            ENTRIES.put(
-                id,
-                new MaidModelEntry(
-                    id,
-                    builtin.model(),
-                    builtin.animation(),
-                    "{model.geckolib." + nameId + ".name}",
-                    MaidSkins.get(id),
-                    -1,
-                    builtin.entityScale(),
-                    1.0F,
-                    List.of(),
-                    ""));
-        }
-        PACKS.add(
-            new MaidModelPack(
-                "{gui.touhou_little_maid.skin.built_in}",
-                TouhouLittleMaid.MOD_ID,
-                List.of(),
-                List.of(),
-                "",
-                "",
-                null,
-                List.copyOf(ENTRIES.values())));
+        load();
+        return id != null && !id.isEmpty() && ENTRIES.containsKey(MaidSkins.resolve(id));
     }
 
     private static void loadEasterEggPlaceholder() {
@@ -533,7 +508,7 @@ public final class MaidModelPacks {
             modelId,
             modelId,
             name,
-            MaidSkins.get(MaidSkins.DEFAULT),
+            texture,
             textureId,
             scale,
             itemScale,

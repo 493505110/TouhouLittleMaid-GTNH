@@ -51,9 +51,6 @@ public final class GuiMaidSkin extends GuiScreen {
     private static final ResourceLocation EMPTY_ICON = new ResourceLocation(
         TouhouLittleMaid.MOD_ID,
         "textures/gui/empty_model_pack_icon.png");
-    private static final ResourceLocation BUILTIN_ICON = new ResourceLocation(
-        TouhouLittleMaid.MOD_ID,
-        "textures/gui/maid_model_pack_icon.png");
     private static final int PACKS_PER_PAGE = 7;
     private static final int COLUMNS = 11;
     private static final int ROWS = 5;
@@ -125,7 +122,7 @@ public final class GuiMaidSkin extends GuiScreen {
                 pack -> pack.models()
                     .stream())
             .toList();
-        this.packIndex = MathHelper.clamp_int(this.packIndex, 0, this.packs.size() - 1);
+        this.packIndex = MathHelper.clamp_int(this.packIndex, 0, Math.max(0, this.packs.size() - 1));
         this.buttonList.clear();
         this.modelButtons.clear();
         this.startX = Math.min(this.width / 2 + 50, this.width - 145);
@@ -204,7 +201,9 @@ public final class GuiMaidSkin extends GuiScreen {
     }
 
     private void refreshModels() {
-        if (!this.searchMode) {
+        if (this.packs.isEmpty()) {
+            this.shown = List.of();
+        } else if (!this.searchMode) {
             this.shown = this.packs.get(this.packIndex)
                 .models();
         } else {
@@ -424,7 +423,7 @@ public final class GuiMaidSkin extends GuiScreen {
 
         String selected = this.selectedModel.get();
         drawPreview(mouseX, mouseY, selected);
-        if (!this.searchMode) {
+        if (!this.searchMode && !this.packs.isEmpty()) {
             MaidModelPack pack = this.packs.get(this.packIndex);
             ModelBrowserWidgets.drawPackInfo(
                 this.mc,
@@ -487,6 +486,9 @@ public final class GuiMaidSkin extends GuiScreen {
             GL11.glEnable(GL11.GL_SCISSOR_TEST);
             GL11.glScissor(0, 0, paneWidth * scale, this.mc.displayHeight);
             MaidModelEntry entry = MaidModelPacks.get(selected);
+            if (entry == null) {
+                return;
+            }
             this.preview.setSkinId(entry.id());
             GuiInventory.func_147046_a(
                 paneWidth / 2,
@@ -509,7 +511,7 @@ public final class GuiMaidSkin extends GuiScreen {
             int frames = 1;
             if (icon == null) {
                 this.mc.getTextureManager()
-                    .bindTexture(index == 0 ? BUILTIN_ICON : EMPTY_ICON);
+                    .bindTexture(EMPTY_ICON);
             } else {
                 GL11.glBindTexture(GL11.GL_TEXTURE_2D, icon.textureId());
                 frames = icon.frames();

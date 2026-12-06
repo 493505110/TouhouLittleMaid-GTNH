@@ -34,7 +34,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
 /**
- * Loads the bundled maid models/animations into the 4.x cache.
+ * Loads model-pack geometry and shared animations into the 4.x cache.
  *
  * <p>
  * PORT: upstream {@code GeckoModelLoader} merges the built-in

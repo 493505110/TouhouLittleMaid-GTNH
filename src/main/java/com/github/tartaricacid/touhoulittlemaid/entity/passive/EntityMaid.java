@@ -467,7 +467,7 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
     }
 
     public String getSkinId() {
-        return this.dataWatcher.getWatchableObjectString(DATA_SKIN);
+        return MaidSkins.resolve(this.dataWatcher.getWatchableObjectString(DATA_SKIN));
     }
 
     @Override
@@ -492,7 +492,7 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
 
     public void setSkinId(String id) {
         if (id != null && !id.isEmpty()) {
-            this.dataWatcher.updateObject(DATA_SKIN, id);
+            this.dataWatcher.updateObject(DATA_SKIN, MaidSkins.resolve(id));
         }
     }
 
@@ -2137,10 +2137,7 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
         IMaidTask savedTask = MaidTaskManager.get(saved);
         this.dataWatcher.updateObject(DATA_TASK_ID, savedTask != null && savedTask.isAvailable() ? saved : TaskIdle.ID);
         this.dataWatcher.updateObject(DATA_FLAGS, tag.getByte(FLAGS_NBT) & SAVED_FLAGS);
-        String skin = tag.getString(SKIN_NBT);
-        if (!skin.isEmpty()) {
-            this.dataWatcher.updateObject(DATA_SKIN, skin);
-        }
+        this.dataWatcher.updateObject(DATA_SKIN, MaidSkins.resolve(tag.getString(SKIN_NBT)));
         String soundPack = tag.getString(SOUND_PACK_NBT);
         if (MaidSoundPacks.isValidId(soundPack)) {
             this.dataWatcher.updateObject(DATA_SOUND_PACK, soundPack);

@@ -58,16 +58,11 @@ read-only development reference.
 - `assets/touhou_little_maid/textures/entity/danmaku.png` (unchanged upstream danmaku sprite atlas,
   [source](https://github.com/TartaricAcid/TouhouLittleMaid/blob/8a3ac5e/src/main/resources/assets/touhou_little_maid/textures/entity/danmaku.png),
   CC BY-NC-SA 4.0)
-- `assets/touhou_little_maid/geo/entity/winefox.json`
-- `assets/touhou_little_maid/geo/entity/winefox_{matured,jk,hanfu}.json`
-- `assets/touhou_little_maid/animations/entity/winefox.animation.json`
-- `assets/touhou_little_maid/animations/entity/{foxmaid.tac,winefox_blue,winefox_hanfu}.animation.json`
-- `assets/touhou_little_maid/animations/entity/winefox_matured.{main,condition}.animation.json`
-- `assets/touhou_little_maid/animations/entity/winefox_jk.{main,condition,tac}.animation.json`
-  (geometry and animation files copied unchanged from the upstream `geckolib`
-  model pack; its `lang/zh_cn.json` credits blue to 蓝玫瑰 and 白帆小喵,
+- The upstream `geckolib` model pack inside the bundled pack above retains its
+  geometry, textures, animations and contributor credits. Its `lang/zh_cn.json`
+  credits blue to 蓝玫瑰 and 白帆小喵,
   matured to 受不了老师, JK to 伊蕾娜家的咸鱼 and 浅陌菌, and hanfu to
-  纸板 and 海螺)
+  纸板 and 海螺.
 - `assets/touhou_little_maid/animation/{maid,chair,tac,iss,im}.animation.json`
   (the built-in maid / chair / TAC / ISS / Immersive Melodies clips merged into
   every model pack, taken from upstream `assets/touhou_little_maid/animation/`)
@@ -131,7 +126,6 @@ read-only development reference.
   `lang/*.json` under CC BY-NC-SA 4.0. The port maps supported keys to 1.7.10 names and keeps its separate
   English and Simplified Chinese adaptations.
 - `assets/touhou_little_maid/textures/slot/empty_back_show_slot.png`
-- `assets/touhou_little_maid/textures/entity/winefox{,_blue,_matured,_jk,_hanfu}.png`
 - `assets/touhou_little_maid/textures/entity/debug_floor.png` (unchanged upstream model preview grid)
 - `assets/touhou_little_maid/models/bedrock/entity/player_maid{,_slim}.json`
   (unchanged upstream player maid geometries under CC BY-NC-SA 4.0,

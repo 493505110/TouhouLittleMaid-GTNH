@@ -26,7 +26,7 @@ public final class MaidPreviewRenderer {
     private static final Set<String> HIDDEN_BONES = Collections
         .unmodifiableSet(new HashSet<>(Arrays.asList("Mask", "FOX")));
 
-    // PORT: the built-in outfits hide these helper meshes in pre_parallel0/1;
+    // PORT: the upstream Gecko outfits hide these helper meshes in pre_parallel0/1;
     // the matured outfit also hides UmbrellaArm in parallel4 outside rain.
     // Static statues/garage kits do not run those animation controllers.
     private static final Set<String> MATURED_HIDDEN_BONES = hiddenBones(
@@ -48,6 +48,9 @@ public final class MaidPreviewRenderer {
 
     public static void render(String id) {
         MaidModelEntry entry = MaidModelPacks.get(id);
+        if (entry == null) {
+            return;
+        }
         GeoModel model = GeckoLibCache.getInstance()
             .getGeoModels()
             .get(entry.model());
@@ -68,8 +71,8 @@ public final class MaidPreviewRenderer {
             // Texture variants reuse the base model key, including namespaced pack entries.
             Set<String> hiddenBones = switch (entry.model()
                 .toString()) {
-                case "touhou_little_maid:geo/entity/winefox_matured.json", "geckolib:winefox_matured" -> MATURED_HIDDEN_BONES;
-                case "touhou_little_maid:geo/entity/winefox_jk.json", "geckolib:winefox_jk" -> JK_HIDDEN_BONES;
+                case "geckolib:winefox_matured" -> MATURED_HIDDEN_BONES;
+                case "geckolib:winefox_jk" -> JK_HIDDEN_BONES;
                 default -> HIDDEN_BONES;
             };
             StaticGeoModelRenderer.renderBound(model, hiddenBones);

@@ -78,8 +78,8 @@ public final class RenderConvertedMaid extends RenderLiving {
 
     @Override
     protected ResourceLocation getEntityTexture(Entity entity) {
-        return MaidModelPacks.defaultEntry()
-            .texture();
+        var entry = MaidModelPacks.defaultEntry();
+        return entry == null ? null : entry.texture();
     }
 
     private static final class RenderView extends EntityMaid implements IExtendedEntityProperties {

@@ -134,9 +134,6 @@ public class TileEntityModelSwitcher extends TileEntity {
             return;
         }
         if (presets.isEmpty()) {
-            java.util.List<String> skins = com.github.tartaricacid.touhoulittlemaid.model.MaidSkins.getAll();
-            int current = skins.indexOf(maid.getSkinId());
-            maid.setSkinId(skins.get((current + 1) % skins.size()));
             return;
         }
         if (next) {

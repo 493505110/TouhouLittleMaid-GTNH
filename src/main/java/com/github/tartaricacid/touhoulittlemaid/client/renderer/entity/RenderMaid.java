@@ -81,10 +81,9 @@ public class RenderMaid extends RendererLivingEntity {
 
     @Override
     protected ResourceLocation getEntityTexture(net.minecraft.entity.Entity entity) {
-        return entity instanceof EntityMaid ? MaidModelPacks.get(((EntityMaid) entity).getSkinId())
-            .texture()
-            : MaidModelPacks.defaultEntry()
-                .texture();
+        MaidModelEntry entry = entity instanceof EntityMaid ? MaidModelPacks.get(((EntityMaid) entity).getSkinId())
+            : MaidModelPacks.defaultEntry();
+        return entry == null ? null : entry.texture();
     }
 
     @Override
@@ -106,6 +105,9 @@ public class RenderMaid extends RendererLivingEntity {
 
     boolean renderAppearance(EntityMaid maid, double x, double y, double z, float partialTicks, boolean maidLayers) {
         MaidAnimatable animatable = maid.getAnimatable();
+        if (animatable.getRenderEntry() == null) {
+            return false;
+        }
         EntityPlayer carrier = maid.ridingEntity instanceof EntityPlayer player ? player : null;
 
         EntityModelData data = new EntityModelData();

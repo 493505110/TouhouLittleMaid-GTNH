@@ -119,6 +119,9 @@ public final class GarageKitPreviewRenderer {
         }
         renderer.setRenderManager(manager);
         MaidModelEntry entry = MaidModelPacks.get(id);
+        if (entry == null) {
+            return;
+        }
         float scale = entry.itemScale();
         GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
         GL11.glPushMatrix();

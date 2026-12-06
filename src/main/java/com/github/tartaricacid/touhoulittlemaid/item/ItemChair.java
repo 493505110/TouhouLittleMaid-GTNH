@@ -1,9 +1,5 @@
 package com.github.tartaricacid.touhoulittlemaid.item;
 
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
 import java.util.List;
 
 import net.minecraft.creativetab.CreativeTabs;
@@ -18,26 +14,15 @@ import net.minecraftforge.common.util.ForgeDirection;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityChair;
-import com.google.gson.JsonArray;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 
 /**
  * PORT: upstream {@code item/ItemChair}. Upstream fills the creative tab from
- * the chair model pack and renders a custom model; the port loads the built-in 33-chair manifest and synchronizes the
- * selected
- * model and placement settings through entity DataWatcher fields.
+ * the chair model pack and renders a custom model; the port reads the client
+ * catalog through its proxy and synchronizes placement settings with DataWatcher.
  */
 public class ItemChair extends Item {
 
     public static final String DEFAULT_MODEL_ID = "touhou_little_maid:cushion";
-
-    private static final List<Data> CREATIVE_ITEMS = new ArrayList<>();
-
-    static {
-        loadCreativeItems();
-    }
 
     public ItemChair() {
         setMaxStackSize(1);
@@ -46,48 +31,14 @@ public class ItemChair extends Item {
         setTextureName(TouhouLittleMaid.MOD_ID + ":chair");
     }
 
-    /**
-     * PORT: upstream fills the creative tab from the chair model pack. The
-     * manifest is read from the mod jar so this also works on the server.
-     */
-    private static void loadCreativeItems() {
-        try (InputStream stream = ItemChair.class.getResourceAsStream("/assets/touhou_little_maid/maid_chair.json")) {
-            if (stream != null) {
-                JsonObject root = new JsonParser().parse(new InputStreamReader(stream, StandardCharsets.UTF_8))
-                    .getAsJsonObject();
-                JsonArray list = root.getAsJsonArray("model_list");
-                for (JsonElement element : list) {
-                    JsonObject entry = element.getAsJsonObject();
-                    String modelId = entry.get("model_id")
-                        .getAsString();
-                    if (!modelId.contains(":")) {
-                        modelId = TouhouLittleMaid.MOD_ID + ":" + modelId;
-                    }
-                    float mounted = entry.has("mounted_height") ? entry.get("mounted_height")
-                        .getAsFloat() : 0.0F;
-                    mounted = (mounted - 3.0F) * 0.0625F;
-                    boolean canRide = !entry.has("tameable_can_ride") || entry.get("tameable_can_ride")
-                        .getAsBoolean();
-                    boolean noGravity = entry.has("no_gravity") && entry.get("no_gravity")
-                        .getAsBoolean();
-                    CREATIVE_ITEMS.add(new Data(modelId, mounted, canRide, noGravity));
-                }
-            }
-        } catch (Exception e) {
-            TouhouLittleMaid.LOGGER.error("Failed to read chair model list", e);
-        }
-        if (CREATIVE_ITEMS.isEmpty()) {
-            CREATIVE_ITEMS.add(new Data(DEFAULT_MODEL_ID, 0.0F, true, false));
-        }
-    }
-
     @Override
     @SuppressWarnings("unchecked")
     public void getSubItems(Item item, CreativeTabs tab, List list) {
-        for (Data data : CREATIVE_ITEMS) {
-            list.add(setData(new ItemStack(item), data));
+        List<Data> models = TouhouLittleMaid.PROXY.customChairItems();
+        if (models.isEmpty()) {
+            list.add(setData(new ItemStack(item), new Data(DEFAULT_MODEL_ID, 0.0F, true, false)));
         }
-        for (Data data : TouhouLittleMaid.PROXY.customChairItems()) {
+        for (Data data : models) {
             list.add(setData(new ItemStack(item), data));
         }
     }

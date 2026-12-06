@@ -243,7 +243,7 @@ public class CommonProxy {
     }
 
     public List<String> garageKitModelIds() {
-        return MaidSkins.getAll();
+        return List.of(MaidSkins.DEFAULT);
     }
 
     /** PORT: upstream ItemGarageKit#getName resolves client model metadata without loading it on a server. */

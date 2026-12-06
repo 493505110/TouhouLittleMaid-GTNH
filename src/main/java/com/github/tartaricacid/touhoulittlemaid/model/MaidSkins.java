@@ -1,55 +1,21 @@
 package com.github.tartaricacid.touhoulittlemaid.model;
 
-import java.util.LinkedHashMap;
-import java.util.Map;
-
-import net.minecraft.util.ResourceLocation;
-
-import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
-
-/**
- * Legacy short IDs for the five winefox variants, kept alongside upstream's
- * namespaced model-pack entries.
- */
+/** Model IDs shared with the server; selectable models come exclusively from model packs. */
 public final class MaidSkins {
 
-    private static final Map<String, ResourceLocation> SKINS = new LinkedHashMap<>();
-
-    static {
-        register("winefox");
-        register("winefox_blue");
-        register("winefox_matured");
-        register("winefox_jk");
-        register("winefox_hanfu");
-    }
-
-    public static final String DEFAULT = "winefox";
+    // PORT: upstream entity/passive/EntityMaid.java — keep the same default without client dependencies.
+    public static final String DEFAULT = "touhou_little_maid:hakurei_reimu";
 
     private MaidSkins() {}
 
-    private static void register(String id) {
-        SKINS.put(id, new ResourceLocation(TouhouLittleMaid.MOD_ID, "textures/entity/" + id + ".png"));
-    }
-
-    public static ResourceLocation get(String id) {
-        ResourceLocation location = SKINS.get(id);
-        return location == null ? SKINS.get(DEFAULT) : location;
-    }
-
-    public static Iterable<String> ids() {
-        return SKINS.keySet();
-    }
-
-    /** Built-in skin ids only; model pack entries live in MaidModelPacks. */
-    public static java.util.Set<String> builtinIds() {
-        return java.util.Collections.unmodifiableSet(SKINS.keySet());
-    }
-
-    public static java.util.List<String> getAll() {
-        return new java.util.ArrayList<>(SKINS.keySet());
-    }
-
-    public static boolean exists(String id) {
-        return id != null && SKINS.containsKey(id);
+    /** Preserve models saved by early port versions without registering duplicate selectable entries. */
+    public static String resolve(String id) {
+        if (id == null || id.isEmpty()) {
+            return DEFAULT;
+        }
+        return switch (id) {
+            case "winefox", "winefox_blue", "winefox_matured", "winefox_jk", "winefox_hanfu" -> "geckolib:" + id;
+            default -> id;
+        };
     }
 }

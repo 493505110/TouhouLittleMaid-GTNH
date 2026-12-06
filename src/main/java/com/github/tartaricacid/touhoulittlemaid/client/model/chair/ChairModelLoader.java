@@ -2,10 +2,9 @@ package com.github.tartaricacid.touhoulittlemaid.client.model.chair;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -35,7 +34,6 @@ import com.google.common.hash.Hashing;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import com.mojang.blaze3d.vertex.PoseStack;
 
 import cpw.mods.fml.common.ObfuscationReflectionHelper;
@@ -50,7 +48,22 @@ public final class ChairModelLoader {
 
     private static final Map<String, Info> INFOS = new LinkedHashMap<>();
     private static final List<ChairModelPack> PACKS = new ArrayList<>();
-    private static boolean loaded;
+    // PORT: upstream client/resource/models/DefaultPackConstant.CHAIR_SORT.
+    private static final List<String> PACK_ORDER = List.of("touhou_little_maid", "geckolib", "next_update_model");
+    // Metadata only: absent packs have no registered geometry or selectable model entry.
+    private static final Info MISSING_MODEL = new Info(
+        DEFAULT_MODEL_ID,
+        new ResourceLocation(TouhouLittleMaid.MOD_ID, "textures/items/chair_show.png"),
+        0.0F,
+        1.0F,
+        1.0F,
+        true,
+        false,
+        List.of(),
+        null,
+        false,
+        "{model.touhou_little_maid.cushion.name}",
+        List.of());
 
     private ChairModelLoader() {}
 
@@ -76,7 +89,6 @@ public final class ChairModelLoader {
         }
         INFOS.clear();
         PACKS.clear();
-        loaded = false;
     }
 
     public static final class Info {
@@ -84,7 +96,6 @@ public final class ChairModelLoader {
         private final String modelId;
         private final String name;
         private final List<String> description;
-        private final ResourceLocation model;
         private final ResourceLocation texture;
         private final float mountedHeight;
         private final float renderScale;
@@ -97,14 +108,12 @@ public final class ChairModelLoader {
         private GeoModel poseSource;
         private AnimatedGeoModel pose;
 
-        private Info(String modelId, ResourceLocation model, ResourceLocation texture, float mountedHeight,
-            float renderScale, float renderItemScale, boolean canRide, boolean noGravity,
-            List<LegacyChairAnimation> animations, GeoModel packGeometry, boolean gecko, String name,
-            List<String> description) {
+        private Info(String modelId, ResourceLocation texture, float mountedHeight, float renderScale,
+            float renderItemScale, boolean canRide, boolean noGravity, List<LegacyChairAnimation> animations,
+            GeoModel packGeometry, boolean gecko, String name, List<String> description) {
             this.modelId = modelId;
             this.name = name;
             this.description = description;
-            this.model = model;
             this.texture = texture;
             this.mountedHeight = mountedHeight;
             this.renderScale = renderScale;
@@ -193,57 +202,7 @@ public final class ChairModelLoader {
     }
 
     private static void ensureLoaded() {
-        if (loaded) {
-            return;
-        }
-        loaded = true;
-        ResourceLocation manifest = new ResourceLocation(TouhouLittleMaid.MOD_ID, MANIFEST);
-        JsonObject root = new JsonObject();
-        try (InputStream stream = Minecraft.getMinecraft()
-            .getResourceManager()
-            .getResource(manifest)
-            .getInputStream()) {
-            root = new JsonParser().parse(new InputStreamReader(stream, StandardCharsets.UTF_8))
-                .getAsJsonObject();
-            JsonArray list = root.getAsJsonArray("model_list");
-            for (JsonElement element : list) {
-                JsonObject modelEntry = element.getAsJsonObject();
-                ResourceLocation id = modelId(TouhouLittleMaid.MOD_ID, modelEntry);
-                INFOS.put(
-                    id.toString(),
-                    readInfo(
-                        id,
-                        modelEntry,
-                        modelPath(id, modelEntry),
-                        texturePath(id, modelEntry),
-                        readAnimations(modelEntry, null),
-                        null,
-                        false));
-            }
-        } catch (Exception e) {
-            TouhouLittleMaid.LOGGER.error("Failed to load chair model manifest {}", manifest, e);
-        }
-        if (!INFOS.containsKey(DEFAULT_MODEL_ID)) {
-            INFOS.put(
-                DEFAULT_MODEL_ID,
-                new Info(
-                    DEFAULT_MODEL_ID,
-                    new ResourceLocation(TouhouLittleMaid.MOD_ID, "models/entity/cushion.json"),
-                    new ResourceLocation(TouhouLittleMaid.MOD_ID, "textures/entity/cushion.png"),
-                    0.0F,
-                    1.0F,
-                    1.0F,
-                    true,
-                    false,
-                    List.of(),
-                    null,
-                    false,
-                    "{model.touhou_little_maid.cushion.name}",
-                    List.of()));
-        }
-        PACKS.add(
-            ChairModelPack
-                .fromManifest(root, "{gui.touhou_little_maid.chair.built_in}", null, List.copyOf(INFOS.values())));
+        MaidModelPacks.load();
     }
 
     @FunctionalInterface
@@ -253,9 +212,12 @@ public final class ChairModelLoader {
     }
 
     public static List<Info> loadPack(JsonObject root, String domain, PackReader reader) {
-        ensureLoaded();
         int first = INFOS.size();
-        for (JsonElement element : root.getAsJsonArray("model_list")) {
+        JsonArray models = root.getAsJsonArray("model_list");
+        if (models == null) {
+            return List.of();
+        }
+        for (JsonElement element : models) {
             try {
                 JsonObject entry = element.getAsJsonObject();
                 ResourceLocation id = modelId(domain, entry);
@@ -278,7 +240,24 @@ public final class ChairModelLoader {
 
     public static List<ChairModelPack> packs() {
         ensureLoaded();
-        return List.copyOf(PACKS);
+        return PACKS.stream()
+            .sorted(
+                Comparator.comparingInt(ChairModelLoader::packOrder)
+                    .thenComparing(ChairModelLoader::packDomain)
+                    .thenComparing(ChairModelPack::source))
+            .toList();
+    }
+
+    private static String packDomain(ChairModelPack pack) {
+        return pack.source()
+            .substring(
+                pack.source()
+                    .lastIndexOf('/') + 1);
+    }
+
+    private static int packOrder(ChairModelPack pack) {
+        int index = PACK_ORDER.indexOf(packDomain(pack));
+        return index < 0 ? PACK_ORDER.size() : index;
     }
 
     private static void loadPackModel(PackReader reader, ResourceLocation id, JsonObject entry) throws IOException {
@@ -312,7 +291,7 @@ public final class ChairModelLoader {
         ResourceLocation cacheId = new ResourceLocation(
             TouhouLittleMaid.MOD_ID,
             "custom_chair/" + id.getResourceDomain() + "/" + id.getResourcePath());
-        Info info = readInfo(id, entry, null, cacheId, animations, geometry, gecko != null);
+        Info info = readInfo(id, entry, cacheId, animations, geometry, gecko != null);
         if (!Minecraft.getMinecraft()
             .getTextureManager()
             .loadTexture(cacheId, new ByteArrayTexture(bytes, texture.toString()))) {
@@ -376,12 +355,11 @@ public final class ChairModelLoader {
             : new ResourceLocation(id.getResourceDomain(), "textures/entity/" + id.getResourcePath() + ".png");
     }
 
-    private static Info readInfo(ResourceLocation id, JsonObject entry, ResourceLocation model,
-        ResourceLocation texture, List<LegacyChairAnimation> animations, GeoModel geometry, boolean gecko) {
+    private static Info readInfo(ResourceLocation id, JsonObject entry, ResourceLocation texture,
+        List<LegacyChairAnimation> animations, GeoModel geometry, boolean gecko) {
         ResourceLocation original = modelId(id.getResourceDomain(), entry);
         return new Info(
             id.toString(),
-            model,
             texture,
             (number(entry, "mounted_height", 0) - 3.0F) * 0.0625F,
             Math.max(0.2F, Math.min(2.0F, number(entry, "render_entity_scale", 1))),
@@ -438,12 +416,11 @@ public final class ChairModelLoader {
     public static Info getInfo(String modelId) {
         ensureLoaded();
         Info info = INFOS.get(modelId);
-        return info == null ? INFOS.get(DEFAULT_MODEL_ID) : info;
+        return info == null ? INFOS.getOrDefault(DEFAULT_MODEL_ID, MISSING_MODEL) : info;
     }
 
     public static GeoModel getModel(String modelId) {
-        Info info = getInfo(modelId);
-        return info.packGeometry == null ? StaticGeoModelLoader.get(info.model) : info.packGeometry;
+        return getInfo(modelId).packGeometry;
     }
 
     public static ResourceLocation getTexture(String modelId) {
@@ -456,9 +433,9 @@ public final class ChairModelLoader {
     }
 
     public static List<ItemChair.Data> getCustomItems() {
+        ensureLoaded();
         return INFOS.values()
             .stream()
-            .filter(info -> info.packGeometry != null)
             .map(Info::itemData)
             .toList();
     }

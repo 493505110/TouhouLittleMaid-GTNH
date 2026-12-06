@@ -152,17 +152,20 @@ public class MaidAnimatable extends AnimatableEntity<EntityMaid> {
 
     @Override
     public ResourceLocation getModelLocation() {
-        return getRenderEntry().model();
+        MaidModelEntry entry = getRenderEntry();
+        return entry == null ? null : entry.model();
     }
 
     @Override
     public ResourceLocation getTextureLocation() {
-        return getRenderEntry().texture();
+        MaidModelEntry entry = getRenderEntry();
+        return entry == null ? null : entry.texture();
     }
 
     @Override
     public ResourceLocation getAnimationFileLocation() {
-        return getRenderEntry().animation();
+        MaidModelEntry entry = getRenderEntry();
+        return entry == null ? null : entry.animation();
     }
 
     public MaidModelEntry getRenderEntry() {
