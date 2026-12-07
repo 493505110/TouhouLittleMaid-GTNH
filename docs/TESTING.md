@@ -9130,3 +9130,27 @@ RenderMaidEvent 取消、GL 状态与矩阵栈恢复以及无 GL 错误。五张
 本项为 JDK 25 精简客户端，原生绑定状态直接用于绘制，不声明远程 socket 绑定新验或现代绳索逐像素等价；
 不替代 Java 17 完整 GTNH。专项用 Java 17 编译，不进入生产 JAR。
 `test` 为 NO-SOURCE，API JAR 降级的既有实现类查找诊断不影响构建。
+
+## 348. P6：第六轮对齐收尾构建与发布归档
+
+生产代码提交 `c222058`，构建前工作区干净。本轮五个切片依次为 `45e0591`（碰撞）、
+`d746603`（床落地）、`e0c7fd7`（攀爬）、`123aca2`（坐垫同步）和 `c222058`（绳索）。
+各片原生专项已通过第 343–347 节，此处只验证最终标准构建和归档，不重复运行已通过且未改变的专项。
+
+```powershell
+.\gradlew.bat build
+```
+
+Temurin JDK `25.0.5.1+2`、默认配置缓存：`BUILD SUCCESSFUL in 2m 5s`，30 项任务
+（14 执行、16 up-to-date），Spotless / Checkstyle 通过；日志 `_work/upstream-round6-fixes/final-build.log`。
+`test` 仍为 NO-SOURCE；API JAR 降级保留既有实现类查找诊断，构建整体成功。
+
+- 发布产物：`build/libs/touhou_little_maid-c222058.jar`，30,450,827 字节。
+- SHA-256：`c0e50ba8b65d6fa263a7a8405c90e5271ffa62f6c84380c0592e71a2067176f9`。
+- 归档检查：碰撞形状、两项床 Mixin、女仆 / 导航 / 坐垫 / 绳索类、Mixin 配置与 refmap、床纹理均存在；
+  两项床 Mixin 已启用，生产 JAR 无本项目 smoke 类。
+- EntityMaid 基础 class major 为 52，保留 608 个 Java 21 override class；不由此推断 Java 8 运行支持。
+- 检查记录：`_work/upstream-round6-fixes/release-check.txt=PASS`。
+
+本次未新运行 Java 17 完整 GTNH 客户端 / 专用服，也不扩展为全系统等价或性能达标声明。
+本节及其链接的纯文档收尾按 AGENTS 规则检查 diff、链接与一致性，不额外触发 Gradle。
