@@ -9217,3 +9217,24 @@ Spotless / Checkstyle 通过，API 降级无类查找 ERROR，日志 `_work/upst
 
 本片为 JDK 25 精简专用服，假主人用内存网络通道支持原生服务端逻辑，不冒充实际 socket 联网。
 未新跑客户端或 Java 17 完整 GTNH；独立 smoke 类不进入生产 JAR，`test` 仍为 NO-SOURCE。
+
+## 351. P2：神龛与电脑分层形状
+
+AUD-37：神龛三层与电脑四层盒复用 `BlockCollisionShape`，碰撞 / 射线返回上游联合外表面，
+碰撞 broad-phase 和选择框显式返回联合 AABB。移除电脑早期只能单盒的错误说明。
+
+```powershell
+.\gradlew.bat -I scripts/maid-remaining-block-shape-smoke.gradle -PremainingBlockShapeSmokeNativeJdk=true spotlessApply build runServer --console=plain
+```
+
+Temurin JDK `25.0.5.1+2`、默认配置缓存：`BUILD SUCCESSFUL in 2m 32s`，37 项任务
+（19 执行、18 up-to-date），Spotless / 主源码与专项 Checkstyle 通过，配置缓存成功保存。
+日志 `_work/upstream-round7-fixes/shapes-build-smoke.log`，
+`_work/maid-remaining-block-shape-smoke/run-1796664272947/result.txt=PASS`，
+`MAID_REMAINING_BLOCK_SHAPE_PASS checks=176`。
+
+两方块四朝向覆盖真实 World 各层碰撞及外围空隙、每层前沿 / 外围穿透世界射线、
+联合体内部接缝跳过、原生实体移动通过 / 阻挡、台阶 / 顶面站立，以及共享 bounds 污染后的正确外框。
+目标仍用原生 AABB 列表适配现代 VoxelShape；专用服不调用 `@SideOnly(CLIENT)` 选框方法，
+后者由生产源码显式返回相同联合外框，不作为客户端运行新验。
+本片为 JDK 25 精简专用服，不替代 Java 17 完整包；smoke 类不进入发布 JAR，`test` 为 NO-SOURCE。
