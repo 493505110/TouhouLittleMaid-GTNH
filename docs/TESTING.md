@@ -9305,3 +9305,32 @@ Temurin JDK `25.0.5.1+2`、默认配置缓存：`BUILD SUCCESSFUL in 3m 3s`，37
 
 本片为 JDK 25 精简专用服，内存网络假主人不代表真实 socket；未单独新验玩家竞争、
 客户端或 Java 17 完整包。专项不进入生产 JAR，`test` 为 NO-SOURCE，API 降级无类查找 ERROR。
+
+## 354. P2 / P3：妖精刷怪蛋实体右击生成幼体
+
+AUD-38：通过原生 `Item#itemInteractionForEntity` 接入上游 `ItemFairySpawnEgg#spawnOffspringFromSpawnEgg`。
+服务端先执行正常生成初始化，再强制幼年、定位到目标妖精并继承蛋名称；成功加入世界后才扣除生存物品。
+允许与目标重叠，不额外要求成年、主人或自然生成条件；错误 / 死亡目标拒绝，客户端分支仅返回交互成功。
+
+```powershell
+.\gradlew.bat -I scripts/fairy-spawn-egg-smoke.gradle -PfairySpawnEggSmokeNativeJdk=true spotlessApply build runServer --console=plain
+```
+
+Temurin JDK `25.0.5.1+2`、默认配置缓存：`BUILD SUCCESSFUL in 2m 35s`，37 项任务
+（20 执行、17 up-to-date），Spotless / 主源码与专项 Checkstyle 通过，配置缓存成功保存。
+日志 `_work/upstream-round7-fixes/fairy-egg-build-smoke.log`；
+`_work/fairy-spawn-egg-smoke/run-1796666552025/result.txt=PASS`，
+`FAIRY_SPAWN_EGG_PASS scenarios=8 checks=94`。
+
+8 个场景均通过真实 `EntityPlayerMP#interactWith` 进入生产物品回调：
+
+- 成年 / 幼年目标分别覆盖生存与创造模式，生成一个新 UUID 的生产妖精，保留原目标。
+- 验证新妖精必定幼年、尺寸 / 眼高、精确小数位置、零旋转、蛋名称及正常生成初始化一次；
+  生存扣一枚且末枚由原生玩家代码清槽，创造保留数量，源物品 NBT 不变。
+- 非妖精与死亡目标不生成、不消耗；`EntityInteractEvent` 与 `EntityJoinWorldEvent` 取消均保留数量和 NBT，
+  取消加入的候选不进入原生实体列表或 ID 索引。
+
+本片为 JDK 25 精简专用服，内存网络玩家不代表实际 socket；`clientPrediction=not-run`，
+未新验客户端预测、画面或 Java 17 完整 GTNH。专项类不进入生产 JAR，`test` 为 NO-SOURCE；
+API 降级未出现实现类查找 ERROR。第七轮 AUD-34–40 七项至此均有逐片完整构建和对应专项记录，
+验证范围仍分别遵守第 350–354 节，不外推为完整包或跨运行时全等价。

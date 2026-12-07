@@ -1,6 +1,7 @@
 package com.github.tartaricacid.touhoulittlemaid.item;
 
 import net.minecraft.block.Block;
+import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -21,6 +22,31 @@ public class ItemFairySpawnEgg extends Item {
         setCreativeTab(ModItems.TAB);
         setUnlocalizedName("touhou_little_maid.fairy_spawn_egg");
         setTextureName(TouhouLittleMaid.MOD_ID + ":fairy_spawn_egg");
+    }
+
+    // PORT: upstream ItemFairySpawnEgg#spawnOffspringFromSpawnEgg enters through native entity interaction.
+    @Override
+    public boolean itemInteractionForEntity(ItemStack stack, EntityPlayer player, EntityLivingBase target) {
+        if (!(target instanceof EntityFairy) || !target.isEntityAlive() || stack.stackSize <= 0) {
+            return false;
+        }
+        if (target.worldObj.isRemote) {
+            return true;
+        }
+        EntityFairy fairy = new EntityFairy(target.worldObj);
+        fairy.onSpawnWithEgg(null);
+        fairy.setBabyFairy(true);
+        fairy.setLocationAndAngles(target.posX, target.posY, target.posZ, 0.0F, 0.0F);
+        if (stack.hasDisplayName()) {
+            fairy.setCustomNameTag(stack.getDisplayName());
+        }
+        if (!target.worldObj.spawnEntityInWorld(fairy)) {
+            return false;
+        }
+        if (!player.capabilities.isCreativeMode) {
+            --stack.stackSize;
+        }
+        return true;
     }
 
     @Override
