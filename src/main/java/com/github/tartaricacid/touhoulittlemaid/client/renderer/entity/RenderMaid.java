@@ -66,6 +66,8 @@ import com.mojang.blaze3d.vertex.PoseStack;
  */
 public class RenderMaid extends RendererLivingEntity {
 
+    private static final MaidLeashRenderer LEASH_RENDERER = new MaidLeashRenderer();
+
     private final FloatBuffer legacyMatrix = BufferUtils.createFloatBuffer(16);
     private final List<IMaidRenderLayer> extensionLayers = new ArrayList<>();
     private final RenderBlocks headBlocks = new RenderBlocks();
@@ -103,6 +105,7 @@ public class RenderMaid extends RendererLivingEntity {
             }
             renderChatBubble(maid, x, y, z);
         }
+        LEASH_RENDERER.render(maid, x, y, z, yaw, partialTicks);
     }
 
     boolean renderAppearance(EntityMaid maid, double x, double y, double z, float partialTicks, boolean maidLayers) {

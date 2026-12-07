@@ -9104,3 +9104,29 @@ Temurin JDK `25.0.5.1+2`、Mesa 26 llvmpipe、默认配置缓存：复跑
 夹具改为写结果并请求原生 shutdown，由游戏循环正常清理，复跑通过，生产补丁未因该失败改变。
 专项使用 Java 17 编译，运行时为 JDK 25 精简客户端，不代替 Java 17 完整 GTNH；专项类不进入生产 JAR。
 `test` 为 NO-SOURCE，API JAR 降级的既有实现类查找诊断不影响构建。
+
+## 347. P5：女仆原生牵引绳绘制
+
+AUD-30：RenderMaid 保留原继承、Entity bridge、名称规则与事件取消；通过局部 RenderLiving
+适配器调用目标原生 func_110827_b，不依赖其 renderManager 或纹理路径。用 ENABLE / CURRENT
+属性栈恢复原生画绳无条件改变的灯光、纹理、剔除与颜色状态，身体隐身时仍绘制绳索。
+
+```powershell
+.\gradlew.bat -I scripts/maid-leash-render-smoke.gradle -I _work/garage-kit-creative-inventory-smoke/mesa26.gradle -PleashRenderDir=_work/upstream-round6-fixes/leash spotlessApply build runClient
+```
+
+Temurin JDK `25.0.5.1+2`、Mesa 26 llvmpipe、默认配置缓存：
+`BUILD SUCCESSFUL in 3m 45s`，39 项任务（20 执行、19 up-to-date），Spotless / Checkstyle 通过。
+日志 `_work/upstream-round6-fixes/leash-build-smoke.log`，
+`_work/upstream-round6-fixes/leash/result.txt=PASS`，`MAID_LEASH_RENDER_PASS checks=129`。
+
+通过 RenderManager 实际注册的 RenderMaid 的 Entity 重载绘制打包 winefox 模型，读取真实 framebuffer，
+验证未拴绳基线、玩家绳索新增像素、栅栏绳结端点、partialTicks 插值、隐身身体只留绳索、解绑、
+RenderMaidEvent 取消、GL 状态与矩阵栈恢复以及无 GL 错误。五张 384×384 PNG 已实际查看：
+`_work/upstream-round6-fixes/leash/screenshots/` 下的 `visible-unbound.png`、
+`visible-player-leash.png`、`invisible-player-leash.png`、`invisible-knot-leash.png`、
+`interpolated-player-leash.png`。绳索可见且连续，玩家 / 绳结端点及插值结果有预期差别。
+
+本项为 JDK 25 精简客户端，原生绑定状态直接用于绘制，不声明远程 socket 绑定新验或现代绳索逐像素等价；
+不替代 Java 17 完整 GTNH。专项用 Java 17 编译，不进入生产 JAR。
+`test` 为 NO-SOURCE，API JAR 降级的既有实现类查找诊断不影响构建。
