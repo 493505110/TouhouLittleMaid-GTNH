@@ -5,6 +5,10 @@ import net.minecraft.network.NetworkManager;
 import net.minecraft.network.Packet;
 import net.minecraft.network.play.server.S35PacketUpdateTileEntity;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.AxisAlignedBB;
+
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
 
 /**
  * PORT: upstream {@code TileEntityMaidBed}. 1.20 stores a {@code DyeColor};
@@ -18,6 +22,13 @@ public class TileEntityMaidBed extends TileEntity {
     public static final int DEFAULT_COLOR = 6;
 
     private int color = DEFAULT_COLOR;
+
+    // PORT: upstream TileEntityMaidBedRenderer#shouldRenderOffScreen keeps the whole model visible.
+    @Override
+    @SideOnly(Side.CLIENT)
+    public AxisAlignedBB getRenderBoundingBox() {
+        return INFINITE_EXTENT_AABB;
+    }
 
     @Override
     public void writeToNBT(NBTTagCompound compound) {

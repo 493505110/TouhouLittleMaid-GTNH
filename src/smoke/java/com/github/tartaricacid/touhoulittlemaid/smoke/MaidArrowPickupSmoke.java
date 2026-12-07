@@ -76,7 +76,9 @@ public final class MaidArrowPickupSmoke {
 
     @Mod.EventHandler
     public void init(FMLInitializationEvent event) {
-        FMLCommonHandler.instance().bus().register(this);
+        FMLCommonHandler.instance()
+            .bus()
+            .register(this);
         MinecraftForge.EVENT_BUS.register(this);
     }
 
@@ -104,8 +106,10 @@ public final class MaidArrowPickupSmoke {
     }
 
     private void prepare() {
-        this.world = MinecraftServer.getServer().worldServerForDimension(0);
-        this.world.getGameRules().setOrCreateGameRule("doMobSpawning", "false");
+        this.world = MinecraftServer.getServer()
+            .worldServerForDimension(0);
+        this.world.getGameRules()
+            .setOrCreateGameRule("doMobSpawning", "false");
         this.world.setWorldTime(18000L);
         this.world.difficultySetting = EnumDifficulty.NORMAL;
         loadChunks();
@@ -144,24 +148,30 @@ public final class MaidArrowPickupSmoke {
 
     private EntityMaid maid(double z) {
         EntityMaid maid = new EntityMaid(this.world);
-        maid.func_152115_b(this.owner.getUniqueID().toString());
+        maid.func_152115_b(
+            this.owner.getUniqueID()
+                .toString());
         maid.setTamed(true);
         maid.setMaidBackpackId("small_backpack");
         maid.setPickupEnabled(true);
         maid.setPickupType(PickType.ALL);
         maid.setSchedule(MaidSchedule.ALL);
         maid.setLocationAndAngles(X + 0.5D, Y, z, -90.0F, 0.0F);
-        maid.getRNG().setSeed(0L);
+        maid.getRNG()
+            .setSeed(0L);
         return spawn(maid);
     }
 
     private void verifyPickupEntries() {
         EntityMaid maid = maid(Z + 0.5D);
         maid.setNoAi(true);
-        maid.getBaubleInventory().setInventorySlotContents(0, new ItemStack(ModItems.ITEM_MAGNET_BAUBLE));
+        maid.getBaubleInventory()
+            .setInventorySlotContents(0, new ItemStack(ModItems.ITEM_MAGNET_BAUBLE));
         EntityArrow flying = arrow(X + 4.0D, Z + 0.5D);
         flying.setThrowableHeading(1.0D, 0.0D, 0.0D, 1.6F, 0.0F);
-        check(!embedded(flying) && flying.arrowShake == 0, "native flying arrow starts with zero shake and no embedding");
+        check(
+            !embedded(flying) && flying.arrowShake == 0,
+            "native flying arrow starts with zero shake and no embedding");
         check(!maid.canPickupArrow(flying), "flying arrow fails shared pickup eligibility");
         check(!maid.pickupArrow(flying) && !flying.isDead, "direct pickup preserves the flying arrow");
         check(!MaidPickupEntitiesSensor.canTarget(maid, flying), "pickup sensor ignores a flying arrow");
@@ -173,7 +183,9 @@ public final class MaidArrowPickupSmoke {
         EntityArrow direct = embeddedArrow();
         check(maid.canPickupArrow(direct), "settled native arrow is eligible for pickup");
         check(MaidPickupEntitiesSensor.canTarget(maid, direct), "pickup sensor accepts an embedded arrow");
-        check(maid.pickupArrow(direct) && direct.isDead && arrowCount(maid) == 1, "direct embedded pickup transfers exactly one arrow");
+        check(
+            maid.pickupArrow(direct) && direct.isDead && arrowCount(maid) == 1,
+            "direct embedded pickup transfers exactly one arrow");
 
         EntityArrow magnet = embeddedArrow();
         MaidBaubleHelper.tick(maid);
@@ -181,7 +193,9 @@ public final class MaidArrowPickupSmoke {
 
         EntityArrow unavailable = embeddedArrow();
         unavailable.canBePickedUp = 0;
-        check(!maid.canPickupArrow(unavailable) && !maid.pickupArrow(unavailable), "unavailable embedded arrow remains uncollectable");
+        check(
+            !maid.canPickupArrow(unavailable) && !maid.pickupArrow(unavailable),
+            "unavailable embedded arrow remains uncollectable");
         MaidBaubleHelper.tick(maid);
         check(!unavailable.isDead && arrowCount(maid) == 2, "magnet preserves an unavailable embedded arrow");
         unavailable.setDead();
@@ -204,7 +218,9 @@ public final class MaidArrowPickupSmoke {
         arrow.onUpdate();
         check(embedded(arrow) && arrow.arrowShake > 0, "native wall collision embeds the test arrow");
         for (int i = 0; i < 8; i++) arrow.onUpdate();
-        check(embedded(arrow) && arrow.arrowShake == 0 && !arrow.isDead, "native shake countdown finishes with arrow still embedded");
+        check(
+            embedded(arrow) && arrow.arrowShake == 0 && !arrow.isDead,
+            "native shake countdown finishes with arrow still embedded");
         return arrow;
     }
 
@@ -224,18 +240,23 @@ public final class MaidArrowPickupSmoke {
         this.shooterStartAge = this.shooter.ticksExisted;
         this.bow = new ItemStack(Items.bow);
         if (infinity) this.bow.addEnchantment(Enchantment.infinity, 1);
-        this.shooter.getMaidInventory().setInventorySlotContents(MaidInventory.MAIN_HAND, this.bow);
-        this.shooter.getMaidInventory().setInventorySlotContents(MaidInventory.EQUIPMENT_SLOTS, new ItemStack(Items.arrow, INITIAL_ARROWS));
+        this.shooter.getMaidInventory()
+            .setInventorySlotContents(MaidInventory.MAIN_HAND, this.bow);
+        this.shooter.getMaidInventory()
+            .setInventorySlotContents(MaidInventory.EQUIPMENT_SLOTS, new ItemStack(Items.arrow, INITIAL_ARROWS));
         check(this.shooter.setTask("touhou_little_maid:ranged_attack"), "select production ranged attack task");
         this.victim = new EntitySkeleton(this.world);
         this.victim.tasks.taskEntries.clear();
         this.victim.targetTasks.taskEntries.clear();
-        this.victim.getEntityAttribute(SharedMonsterAttributes.maxHealth).setBaseValue(100.0D);
+        this.victim.getEntityAttribute(SharedMonsterAttributes.maxHealth)
+            .setBaseValue(100.0D);
         this.victim.setHealth(100.0F);
         this.victim.setLocationAndAngles(X + 8.5D, Y, Z + 5.5D, 90.0F, 0.0F);
         spawn(this.victim);
         check(this.shooter.canAttackTarget(this.victim), "production attack selection accepts the native skeleton");
-        check(this.shooter.isPickupEnabled() && arrowCount(this.shooter) == INITIAL_ARROWS, "natural bow trial begins with pickup enabled and eight arrows");
+        check(
+            this.shooter.isPickupEnabled() && arrowCount(this.shooter) == INITIAL_ARROWS,
+            "natural bow trial begins with pickup enabled and eight arrows");
         this.phase++;
     }
 
@@ -257,48 +278,74 @@ public final class MaidArrowPickupSmoke {
 
     private void observeNaturalShot() {
         int elapsed = this.ticks - this.trialStart;
-        check(this.shooter.ticksExisted == this.shooterStartAge + elapsed, "production shooter receives natural world ticks");
+        check(
+            this.shooter.ticksExisted == this.shooterStartAge + elapsed,
+            "production shooter receives natural world ticks");
         if (!this.shots.isEmpty() && this.firstShotTick < 0) {
             this.firstShotTick = this.ticks;
             check(this.shots.size() == 1, "one natural charged shot is emitted");
             EntityArrow arrow = this.shots.get(0);
-            check(!arrow.isDead && !embedded(arrow), "fresh natural projectile survives the shooter's same-tick pickup scan");
-            check(arrow.canBePickedUp == (this.infinite ? 0 : 1), "natural projectile retains its normal or infinity pickup permission");
+            check(
+                !arrow.isDead && !embedded(arrow),
+                "fresh natural projectile survives the shooter's same-tick pickup scan");
+            check(
+                arrow.canBePickedUp == (this.infinite ? 0 : 1),
+                "natural projectile retains its normal or infinity pickup permission");
             check(!this.shooter.canPickupArrow(arrow), "natural flying arrow cannot be picked up");
             check(this.bow.getItemDamage() == 1, "natural first shot consumes one bow durability");
-            check(arrowCount(this.shooter) == INITIAL_ARROWS - (this.infinite ? 0 : 1), "natural first shot consumes only the appropriate ammunition");
+            check(
+                arrowCount(this.shooter) == INITIAL_ARROWS - (this.infinite ? 0 : 1),
+                "natural first shot consumes only the appropriate ammunition");
         }
         if (this.hitCount > 0) {
             check(this.victim.getHealth() < 100.0F, "naturally fired arrow causes actual native target damage");
             check(this.hitCount == 1 && this.shots.size() == 1, "first natural projectile hits before another shot");
             check(this.bow.getItemDamage() == 1, "successful arrow hit retains exactly one bow durability charge");
-            check(arrowCount(this.shooter) == INITIAL_ARROWS - (this.infinite ? 0 : 1), "successful hit preserves normal or infinity ammunition accounting");
-            System.out.println("MAID_ARROW_PICKUP_NATURAL_PASS infinity=" + this.infinite + " elapsed=" + elapsed + " health=" + this.victim.getHealth());
+            check(
+                arrowCount(this.shooter) == INITIAL_ARROWS - (this.infinite ? 0 : 1),
+                "successful hit preserves normal or infinity ammunition accounting");
+            System.out.println(
+                "MAID_ARROW_PICKUP_NATURAL_PASS infinity=" + this.infinite
+                    + " elapsed="
+                    + elapsed
+                    + " health="
+                    + this.victim.getHealth());
             this.shooter.setDead();
             this.victim.setDead();
             for (EntityArrow arrow : this.shots) arrow.setDead();
             if (this.phase == 1) {
                 beginNaturalShot(true);
             } else {
-                System.out.println("MAID_ARROW_PICKUP_PASS checks=" + this.checks + " flyingRejected=true embeddedCollected=true sensor=true magnet=true normalNaturalHit=true infinityNaturalHit=true");
+                System.out.println(
+                    "MAID_ARROW_PICKUP_PASS checks=" + this.checks
+                        + " flyingRejected=true embeddedCollected=true sensor=true magnet=true normalNaturalHit=true infinityNaturalHit=true");
                 complete("PASS");
             }
         }
-        if (elapsed > 180) throw new AssertionError("natural bow trial timed out; infinity=" + this.infinite + " shots=" + this.shots.size() + " target=" + this.shooter.getAttackTarget());
+        if (elapsed > 180) throw new AssertionError(
+            "natural bow trial timed out; infinity=" + this.infinite
+                + " shots="
+                + this.shots.size()
+                + " target="
+                + this.shooter.getAttackTarget());
     }
 
     private static int arrowCount(EntityMaid maid) {
         int count = 0;
         for (int slot = MaidInventory.OFF_HAND; slot < maid.getAvailableBackpackIndex(); slot++) {
             if (slot > MaidInventory.OFF_HAND && slot < MaidInventory.EQUIPMENT_SLOTS) continue;
-            ItemStack stack = maid.getMaidInventory().getStackInSlot(slot);
+            ItemStack stack = maid.getMaidInventory()
+                .getStackInSlot(slot);
             if (stack != null && stack.getItem() == Items.arrow) count += stack.stackSize;
         }
         return count;
     }
 
     private <T extends Entity> T spawn(T entity) {
-        check(this.world.spawnEntityInWorld(entity), "spawn native fixture " + entity.getClass().getSimpleName());
+        check(
+            this.world.spawnEntityInWorld(entity),
+            "spawn native fixture " + entity.getClass()
+                .getSimpleName());
         this.created.add(entity);
         return entity;
     }
@@ -316,6 +363,7 @@ public final class MaidArrowPickupSmoke {
         } catch (Exception failure) {
             throw new IllegalStateException("write arrow pickup smoke result", failure);
         }
-        MinecraftServer.getServer().initiateShutdown();
+        MinecraftServer.getServer()
+            .initiateShutdown();
     }
 }

@@ -9238,3 +9238,40 @@ Temurin JDK `25.0.5.1+2`、默认配置缓存：`BUILD SUCCESSFUL in 2m 32s`，3
 目标仍用原生 AABB 列表适配现代 VoxelShape；专用服不调用 `@SideOnly(CLIENT)` 选框方法，
 后者由生产源码显式返回相同联合外框，不作为客户端运行新验。
 本片为 JDK 25 精简专用服，不替代 Java 17 完整包；smoke 类不进入发布 JAR，`test` 为 NO-SOURCE。
+
+## 352. P5：女仆床混色与原生边缘视锥
+
+AUD-39 / 40：蓝床显式使用 `SRC_ALPHA / ONE_MINUS_SRC_ALPHA`，另六色关闭混色；属性栈与
+finally 恢复 alpha / blend / 灯光 / 剔除 / 颜色 / 纹理绑定及矩阵。客户端 TE 覆写渲染包围盒为
+Forge 原生 `INFINITE_EXTENT_AABB`，对应上游 `shouldRenderOffScreen=true`，薄碰撞盒不变，
+dispatcher 的默认 64 格绘制距离仍生效。已核实目标 TileEntity 的方法及客户端注解。
+
+```powershell
+.\gradlew.bat -I scripts/maid-bed-render-smoke.gradle -I _work/garage-kit-creative-inventory-smoke/mesa26.gradle -PwithAngelica=false -PbedRenderDir=_work/upstream-round7-fixes/bed-native spotlessApply build runClient --console=plain
+.\gradlew.bat -I scripts/maid-bed-render-smoke.gradle -I _work/garage-kit-creative-inventory-smoke/mesa26.gradle -PbedRenderMode=appearance -PbedRenderDir=_work/upstream-round7-fixes/bed-angelica runClient --console=plain
+```
+
+Temurin JDK `25.0.5.1+2`、Mesa 26 llvmpipe、默认配置缓存：完整构建与原生专项
+`BUILD SUCCESSFUL in 1m 28s`，39 任务（5 执行、34 up-to-date）；Angelica 外观专项
+`BUILD SUCCESSFUL in 1m 34s`，19 任务（2 执行、17 up-to-date）。均保存配置缓存，
+Spotless / Checkstyle 通过。日志 `bed-native-retry.log`、`bed-angelica.log` 位于
+`_work/upstream-round7-fixes/`，对应目录 `result.txt` 均为 PASS。
+
+- 原生 all：`checks=1344 appearances=28 nativeFrustumCases=28`。真实注册 TESR 绘制打包模型，
+  验证蓝床黑 / 白背景贡献、另六色 cutout、错误 additive / 关闭混色进入时画面一致、前景遮挡和状态恢复。
+  同边缘视角先独立证明模型与原生 lightmap 绘制可见，再经真实 RenderGlobal / Frustrum 确认
+  旧床头碰撞盒被剔除时，生产渲染盒仍让床尾 / 上部绘出。
+- Angelica 2.2.43 appearance：`checks=1045 appearances=28 nativeFrustumCases=0`。
+  验证相同七色四朝向外观与状态；明确不把它称为 Angelica 区块缓存视锥验收。
+- 已实际查看十张 384×384 截图：两目录 `screenshots/` 内各四张背景 / 遮挡 / pink cutout，
+  原生另有 `blue-native-edge-facing-0.png` / `1.png`。蓝床透出背景、前景遮挡正确，边缘几何仍可见。
+
+失败记录保留：`bed-build-smoke.log` 首跑在未收到真实 chunk 时放置；原生 EmptyChunk 的
+setBlock 可返回 true 却丢弃方块，夹具改为等待真实 loaded chunk 并回读方块 / metadata / TE。
+`bed-build-smoke-retry.log` 误向 Angelica 已移除的 vanilla tileEntities 循环注入候选，
+其实际路径从已编译区块缓存取 TE；拆分原生 all 与 Angelica appearance，默认全部断言保留。
+`bed-native.log` 首个世界帧的原生 lightmap 路径仍无像素；等待 20 个真实世界渲染帧后，
+独立直接 / lit / RenderGlobal 三路径检查通过。不据此前日志独断唯一根因，也未改生产绕过失败。
+
+本片为 JDK 25 精简客户端，不替代 Java 17 完整 GTNH、真实网络或现代透明批处理排序验收；
+不声明跨运行时逐像素等价。专项类不进生产 JAR，`test` 为 NO-SOURCE。

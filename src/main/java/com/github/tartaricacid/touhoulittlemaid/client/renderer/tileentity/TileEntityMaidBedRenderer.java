@@ -32,21 +32,31 @@ public class TileEntityMaidBedRenderer extends TileEntitySpecialRenderer {
             return;
         }
         int rotation = tile.getBlockMetadata() & 3;
+        // PORT: upstream uses entityTranslucent for the blue bed and cutout for the other colors.
+        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_CURRENT_BIT | GL11.GL_TEXTURE_BIT);
         GL11.glPushMatrix();
-        GL11.glTranslated(x, y, z);
-        // rotateAround(Y -rotation * 90, 0.5, 0, 0.5)
-        GL11.glTranslatef(0.5F, 0.0F, 0.5F);
-        GL11.glRotatef(-rotation * 90.0F, 0.0F, 1.0F, 0.0F);
-        GL11.glTranslatef(-0.5F, 0.0F, -0.5F);
-        GL11.glTranslatef(0.5F, 1.5F, -0.5F);
-        GL11.glScalef(-1.0F, -1.0F, 1.0F);
-        GL11.glDisable(GL11.GL_LIGHTING);
-        GL11.glEnable(GL11.GL_ALPHA_TEST);
-        GL11.glAlphaFunc(GL11.GL_GREATER, 0.1F);
-        GL11.glDisable(GL11.GL_CULL_FACE);
-        StaticGeoModelRenderer.renderBedrock(model, StaticGeoModelLoader.texture("maid_bed/" + name));
-        GL11.glEnable(GL11.GL_CULL_FACE);
-        GL11.glEnable(GL11.GL_LIGHTING);
-        GL11.glPopMatrix();
+        try {
+            GL11.glTranslated(x, y, z);
+            // rotateAround(Y -rotation * 90, 0.5, 0, 0.5)
+            GL11.glTranslatef(0.5F, 0.0F, 0.5F);
+            GL11.glRotatef(-rotation * 90.0F, 0.0F, 1.0F, 0.0F);
+            GL11.glTranslatef(-0.5F, 0.0F, -0.5F);
+            GL11.glTranslatef(0.5F, 1.5F, -0.5F);
+            GL11.glScalef(-1.0F, -1.0F, 1.0F);
+            GL11.glDisable(GL11.GL_LIGHTING);
+            GL11.glEnable(GL11.GL_ALPHA_TEST);
+            GL11.glAlphaFunc(GL11.GL_GREATER, 0.1F);
+            GL11.glDisable(GL11.GL_CULL_FACE);
+            if (color == 11) {
+                GL11.glEnable(GL11.GL_BLEND);
+                GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+            } else {
+                GL11.glDisable(GL11.GL_BLEND);
+            }
+            StaticGeoModelRenderer.renderBedrock(model, StaticGeoModelLoader.texture("maid_bed/" + name));
+        } finally {
+            GL11.glPopMatrix();
+            GL11.glPopAttrib();
+        }
     }
 }
