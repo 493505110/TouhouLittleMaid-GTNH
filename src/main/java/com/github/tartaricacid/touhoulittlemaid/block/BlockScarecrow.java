@@ -1,18 +1,27 @@
 package com.github.tartaricacid.touhoulittlemaid.block;
 
+import java.util.List;
+
 import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
 import net.minecraft.client.renderer.texture.IIconRegister;
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.IIcon;
 import net.minecraft.util.MathHelper;
+import net.minecraft.util.MovingObjectPosition;
+import net.minecraft.util.Vec3;
 import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.monster.ScarecrowIndex;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
+
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
 
 /**
  * PORT: upstream {@code block/BlockScarecrow}. The 1.20 double block uses
@@ -28,6 +37,16 @@ import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 public class BlockScarecrow extends Block {
 
     private static final int UPPER_BIT = 8;
+    // PORT: upstream BlockScarecrow#getShape — preserve its stepped lower half and rotated upper half.
+    private static final BlockCollisionShape LOWER_SHAPE = new BlockCollisionShape(
+        new double[] { 1, 0, 1, 15, 4, 15 },
+        new double[] { 2, 4, 2, 14, 8, 14 },
+        new double[] { 4.5, 8, 4.5, 11.5, 16, 11.5 });
+    private static final BlockCollisionShape[] UPPER_SHAPES = {
+        new BlockCollisionShape(new double[] { 4, 0, 7.5, 12, 7.5, 13.5 }),
+        new BlockCollisionShape(new double[] { 4, 0, 2.5, 12, 7.5, 8.5 }),
+        new BlockCollisionShape(new double[] { 7.5, 0, 4, 13.5, 7.5, 12 }),
+        new BlockCollisionShape(new double[] { 2.5, 0, 4, 8.5, 7.5, 12 }) };
     public static int renderId;
     private IIcon lowerModelIcon;
     private IIcon upperModelIcon;
@@ -111,16 +130,33 @@ public class BlockScarecrow extends Block {
 
     @Override
     public void setBlockBoundsBasedOnState(IBlockAccess world, int x, int y, int z) {
+        getShape(world, x, y, z).setBounds(this);
+    }
+
+    private BlockCollisionShape getShape(IBlockAccess world, int x, int y, int z) {
         int meta = world.getBlockMetadata(x, y, z);
-        if ((meta & UPPER_BIT) == 0) {
-            // Upstream lower shape: 1..15 / 0..16 / 1..15.
-            setBlockBounds(1.0F / 16.0F, 0.0F, 1.0F / 16.0F, 15.0F / 16.0F, 1.0F, 15.0F / 16.0F);
-        } else {
-            float minX = (meta & 3) == 2 ? 1.0F / 16.0F : 4.0F / 16.0F;
-            float maxX = (meta & 3) == 3 ? 15.0F / 16.0F : 12.0F / 16.0F;
-            float minZ = (meta & 3) == 0 ? 1.0F / 16.0F : 4.0F / 16.0F;
-            float maxZ = (meta & 3) == 1 ? 15.0F / 16.0F : 12.0F / 16.0F;
-            setBlockBounds(minX, 0.0F, minZ, maxX, 0.5F, maxZ);
-        }
+        return (meta & UPPER_BIT) == 0 ? LOWER_SHAPE : UPPER_SHAPES[meta & 3];
+    }
+
+    @Override
+    public AxisAlignedBB getCollisionBoundingBoxFromPool(World world, int x, int y, int z) {
+        return getShape(world, x, y, z).bounds(x, y, z);
+    }
+
+    @Override
+    public void addCollisionBoxesToList(World world, int x, int y, int z, AxisAlignedBB mask,
+        List<AxisAlignedBB> result, Entity entity) {
+        getShape(world, x, y, z).addCollisionBoxes(x, y, z, mask, result);
+    }
+
+    @Override
+    public MovingObjectPosition collisionRayTrace(World world, int x, int y, int z, Vec3 start, Vec3 end) {
+        return getShape(world, x, y, z).rayTrace(x, y, z, start, end);
+    }
+
+    @Override
+    @SideOnly(Side.CLIENT)
+    public AxisAlignedBB getSelectedBoundingBoxFromPool(World world, int x, int y, int z) {
+        return getShape(world, x, y, z).bounds(x, y, z);
     }
 }

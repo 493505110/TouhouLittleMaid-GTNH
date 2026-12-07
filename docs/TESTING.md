@@ -8985,3 +8985,47 @@ Temurin JDK `25.0.5.1+2`，默认配置缓存：`BUILD SUCCESSFUL in 2m 42s`，
 索敌仍使用目标原生可攻击性和视线语义，现代数据包重载及 FlyingPathNavigation 的轨迹不由本片证明等价。
 JDK 25 精简专用服、source/target 8 opt-in 和既有 API JAR 降级诊断的边界同第 340 节；
 不代替 Java 17 完整 GTNH、独立联网画面或真人听测。
+
+## 342. 第六轮上游差异审计基线构建（2026-12-07）
+
+本端基线 `4ecc4d0b9f00769fb5e75fd1ba31c5138b28ceba`，初始工作区干净；
+`ref/upstream-1.20` 实际 HEAD 为锁定的 `8a3ac5e9eacf0c6d63adf8832949f3ce81484fe6`。
+Git 只对本次只读核对使用 `-c safe.directory=...`，没有修改全局配置或上游。
+
+```powershell
+.\gradlew.bat build
+```
+
+Temurin JDK `25.0.5.1+2`，遵守默认配置缓存设置：`BUILD SUCCESSFUL in 4m 42s`，
+30 项任务（11 执行、19 up-to-date），Spotless / Checkstyle 通过，配置缓存成功保存。
+日志 `_work/upstream-audit-round6-20261207/build.log`；`test` 为 `NO-SOURCE`。
+API JAR 的降级仍输出既有项目实现类查找 ERROR（`ModBlocks`、`MaidInventory`、
+`AbstractMaidContainerGui`），未导致构建失败；此次没有新增 API JAR 外部消费验证。
+
+AUD-29–33 来自双端源码和目标原生调用链检查，详见 `UPSTREAM_DIFF_AUDIT.md` 第六轮。
+没有修改生产实现、依赖或资产，也没有新增游戏专项；不将这次基线构建计作五项缺陷的修复 / 复现验收。
+完整 GTNH / Java 17、实际联网和客户端画面的原有独立边界继续保留。
+
+## 343. P2 / P3：床、棋盘和稻草人原生形状（2026-12-08）
+
+AUD-29：固定薄方块直接返回独立 AABB，五子棋与稻草人按上游部件 / 朝向返回多盒碰撞，
+逐盒射线跳过复合体内部接缝；选择外框保留联合包围盒。目标 1.7.10 的碰撞扫描不会刷新共享 bounds，
+因此不依赖客户端渲染或先前射线查询。未引入新坐标类型、依赖或资产。
+
+```powershell
+.\gradlew.bat -I scripts/maid-block-shape-smoke.gradle -PblockShapeSmokeNativeJdk=true spotlessApply build runServer
+```
+
+Temurin JDK `25.0.5.1+2`，默认配置缓存：`BUILD SUCCESSFUL in 1m 22s`，37 项任务
+（7 执行、30 up-to-date），完整构建、Spotless / Checkstyle 通过。
+日志 `_work/upstream-round6-fixes/collision-recheck.log`，
+`_work/maid-block-shape-smoke/run-1796659565304/result.txt=PASS`，`MAID_BLOCK_SHAPE_PASS checks=584`。
+床 16 metadata、两象棋 18 部件、五子棋 36 朝向 / 部件及稻草人 8 半体 / 朝向组合通过真实 World
+碰撞扫描、原生 moveEntity 站立 / 穿越 / 阻挡与世界射线；污染共享 bounds 和上下半交错查询仍正确。
+专项源仅在显式 init script 中编译，不进入生产 JAR。
+
+首跑生产构建已通过，但夹具用 World#setBlock 直接切换同块 metadata，触发旧块 breakBlock
+并拆掉棋盘，导致 `place test block` 失败。夹具改用原生 setBlockMetadataWithNotify 后复跑通过，
+生产修复未因该失败修改；首跑日志 `_work/upstream-round6-fixes/collision-build-smoke.log`。
+这项为 JDK 25 精简专用服验证，没有新验客户端选择外框画面或 Java 17 完整 GTNH。
+`test` 仍为 `NO-SOURCE`，API JAR 降级保留既有实现类查找诊断；专项 source/target 8 opt-in 不证明 Java 8 运行支持。

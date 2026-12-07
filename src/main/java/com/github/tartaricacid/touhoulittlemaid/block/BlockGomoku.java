@@ -1,12 +1,18 @@
 package com.github.tartaricacid.touhoulittlemaid.block;
 
+import java.util.List;
+
 import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.ChatComponentTranslation;
+import net.minecraft.util.MovingObjectPosition;
+import net.minecraft.util.Vec3;
 import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
 
@@ -28,6 +34,9 @@ import com.github.tartaricacid.touhoulittlemaid.network.GomokuRankUpMessage;
 import com.github.tartaricacid.touhoulittlemaid.proxy.CommonProxy;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityGomoku;
 
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
+
 /**
  * PORT: upstream {@code block/BlockGomoku}. The 3x3 board uses metadata for
  * {@link GomokuPart} (0-8). Facing is stored in the center tile entity and
@@ -39,6 +48,26 @@ import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityGomoku;
  * </p>
  */
 public class BlockGomoku extends Block {
+
+    private static final BlockCollisionShape[][] SHAPES = new BlockCollisionShape[2][GomokuPart.values().length];
+    static {
+        // PORT: upstream BlockGomoku#getShape — parts remain in world coordinates; facing chooses the box pair.
+        for (int axis = 0; axis < SHAPES.length; axis++) {
+            for (GomokuPart part : GomokuPart.values()) {
+                double[] board = { part.getPosX() < 0 ? 8 : 0, 0, part.getPosY() < 0 ? 8 : 0,
+                    part.getPosX() > 0 ? 8 : 16, 2, part.getPosY() > 0 ? 8 : 16 };
+                double[] box = switch (part) {
+                    case LEFT_UP -> axis == 1 ? new double[] { 11, 0, 2, 16, 4, 7 } : null;
+                    case RIGHT_UP -> axis == 0 ? new double[] { 9, 0, 11, 14, 4, 16 } : null;
+                    case LEFT_DOWN -> axis == 0 ? new double[] { 2, 0, 0, 7, 4, 5 } : null;
+                    case RIGHT_DOWN -> axis == 1 ? new double[] { 0, 0, 9, 5, 4, 14 } : null;
+                    default -> null;
+                };
+                SHAPES[axis][part.ordinal()] = box == null ? new BlockCollisionShape(board)
+                    : new BlockCollisionShape(board, box);
+            }
+        }
+    }
 
     public BlockGomoku() {
         super(Material.wood);
@@ -68,7 +97,36 @@ public class BlockGomoku extends Block {
 
     @Override
     public void setBlockBoundsBasedOnState(IBlockAccess world, int x, int y, int z) {
-        setBlockBounds(0.0F, 0.0F, 0.0F, 1.0F, 2.0F / 16.0F, 1.0F);
+        getShape(world, x, y, z).setBounds(this);
+    }
+
+    private BlockCollisionShape getShape(IBlockAccess world, int x, int y, int z) {
+        GomokuPart part = GomokuPart.byOrdinal(world.getBlockMetadata(x, y, z));
+        TileEntity tile = world.getTileEntity(x - part.getPosX(), y, z - part.getPosY());
+        int axis = tile instanceof TileEntityGomoku board ? board.getFacing() & 1 : 0;
+        return SHAPES[axis][part.ordinal()];
+    }
+
+    @Override
+    public AxisAlignedBB getCollisionBoundingBoxFromPool(World world, int x, int y, int z) {
+        return getShape(world, x, y, z).bounds(x, y, z);
+    }
+
+    @Override
+    public void addCollisionBoxesToList(World world, int x, int y, int z, AxisAlignedBB mask,
+        List<AxisAlignedBB> result, Entity entity) {
+        getShape(world, x, y, z).addCollisionBoxes(x, y, z, mask, result);
+    }
+
+    @Override
+    public MovingObjectPosition collisionRayTrace(World world, int x, int y, int z, Vec3 start, Vec3 end) {
+        return getShape(world, x, y, z).rayTrace(x, y, z, start, end);
+    }
+
+    @Override
+    @SideOnly(Side.CLIENT)
+    public AxisAlignedBB getSelectedBoundingBoxFromPool(World world, int x, int y, int z) {
+        return getShape(world, x, y, z).bounds(x, y, z);
     }
 
     @Override

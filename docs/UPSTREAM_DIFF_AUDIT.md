@@ -1,7 +1,8 @@
 # 上游差异审计（2026-12-07 续查）
 
-最新第五轮以 `2be4ac2` 为基线：既有 AUD-01–25 已修复；新增 AUD-26–28 也均已修复，
-两个切片的完整构建、16 个野餐放置场景及 216 项妖精战斗检查通过。
+最新第六轮以 `4ecc4d0` 为初审基线，新增 AUD-29–33 五项差异，详见本文末节。
+AUD-29 已完成修复、完整构建和 584 项原生检查；AUD-30–33 待修复。
+既有 AUD-01–28 已修复，第五轮两个切片的完整构建、16 个野餐放置场景及 216 项妖精战斗检查通过。
 第三轮的 657 项专项证据保留在 `TESTING.md` 第 331–336 节，第四轮 532 项见第 337–339 节，
 第五轮见第 340–341 节；不据此声明全系统等价。
 
@@ -550,3 +551,103 @@ AUD-27 / 28 已完成，完整构建和 216 项原生专用服检查通过，见
 最后从 10 格外自行靠近进入射程并开火。配置列表同时进入 Cloth 杂项页，中英手册同步默认目标说明。
 夹具固定随机数覆盖瞄准支，没有把扇形或随机误差分布列为本次新验结果；
 精简 JDK 25、配置界面未新截图及 Java 17 完整包边界见对应测试记录。
+
+## 第六轮续查（2026-12-07，4ecc4d0）
+
+本端基线 `4ecc4d0b9f00769fb5e75fd1ba31c5138b28ceba`，工作区初始干净；
+只读 `ref/upstream-1.20` 的实际 HEAD 仍为 `8a3ac5e9eacf0c6d63adf8832949f3ce81484fe6`。
+本轮重点抽查实体 / AI、方块碰撞与落地、客户端渲染与位置同步，以及配置 / 网络入口。
+下表不重复 AUD-01–28，不重新纳入已经放弃或明确列为平台边界的功能。
+严重度与 P0–P6 移植阶段分列；本节行号对应检查时的源码。
+
+| 条目 | 差异 | 严重度 | 阶段 | 状态 |
+|---|---|---|---|---|
+| AUD-29 | 床、棋盘和稻草人碰撞形状沿用初始或上次查询的 bounds | 中 | P2 / P3 | 已修复；TESTING 第 343 节 |
+| AUD-30 | 女仆牵引绳状态同步正常，但没有绘制绳索 | 低 | P5 | 待修复 |
+| AUD-31 | 坐垫下落后客户端实际位置不更新 | 中 | P3 / P5 | 待修复 |
+| AUD-32 | 女仆床缺少减半落距和反弹 | 中 | P2 | 待修复 |
+| AUD-33 | 攀爬后缺少 30 tick 防摔窗口 | 中 | P3 | 待修复 |
+
+### AUD-29：多个方块的碰撞入口没有刷新形状
+
+- L `block/BlockMaidBed.java:73–74`、`BlockGomoku.java:70–71`、
+  `BlockCChess.java:61–62`、`BlockWChess.java:61–62` 和 `BlockScarecrow.java:113–123`
+  只有 `setBlockBoundsBasedOnState`，构造器及注册阶段没有设置初始 bounds，
+  也没有覆写原生碰撞入口按当前方块刷新。
+- 目标 `build/rfg/minecraft-src/java/net/minecraft/block/Block.java:449–455` 初始化为完整立方体；
+  `World.java:1590–1619` 的碰撞扫描直接调用 `Block.java:661–677`，
+  后者直接读取共享 `min/max`，不会自动调用上述状态 setter。
+- U 床 `block/BlockMaidBed.java:61,69–70` 的形状高度为 9/16；
+  `BlockCChess.java:60` / `BlockWChess.java:60` 为 2/16；
+  `BlockGomoku.java:69–81,420` 和 `BlockScarecrow.java:35–45,124` 按部件 / 半体与朝向返回形状。
+- 正常专用服首次放置 / 加载后的碰撞可以使用完整立方体，使床和棋盘过度阻挡生物；
+  后续射线等入口偶然刷新后结果又会变化。稻草人的共享 bounds 还可能来自先前查询的另一半。
+  AUD-09 已修复庭灯的同类问题，未覆盖本项五类；初审没有新跑碰撞专项。
+
+2026-12-08 修复：床和两种象棋返回独立的薄 AABB；五子棋按部件与朝向轴恢复上游边角及棋盒，
+稻草人恢复三层下半和四朝向偏心上半。复合形状用原生多盒列表和逐面射线适配，
+不将盒间内部接缝作为可选择表面，选择外框使用联合包围盒。完整构建和 584 项原生检查通过，
+包括真实 World 碰撞扫描、移动 / 站立、四朝向 / 两半交叉查询及世界射线，见 `TESTING.md` 第 343 节。
+
+### AUD-30：女仆牵引绳没有绘制
+
+- L `client/ClientProxy.java:384–385` 注册生产渲染器 `RenderMaid`；
+  `client/renderer/entity/RenderMaid.java:67,92–106` 继承 `RendererLivingEntity` 并自行绘制身体、名称和气泡，
+  没有画绳调用。目标原生画绳逻辑在 `RenderLiving.java:34–37,45–49`，该继承 / 调用链无法进入。
+- U `geckolib3/geo/GeoReplacedEntityRenderer.java:139–144` 在真实 Gecko 绘制入口检查
+  `getLeashHolder()` 并显式 `renderLeash`；传统模型的 `EntityMaidRenderer` 继承 `MobRenderer`。
+- 本端 `entity/passive/EntityMaid.java:2907–2910` 已允许已驯服女仆拴绳；目标
+  `EntityLiving.java:1130–1152,1232–1239` 完成主人检查、绑定、扣除及同步，
+  `NetHandlerPlayClient.java:945` 应用客户端绳索持有者。因此主人用绳牵引或绑到栅栏时，
+  牵引仍生效，但女仆至主人 / 绳结的绳索不显示。
+- 本项与 AUD-21 的野生女仆绑定权限不同；未新增客户端像素复现。
+
+### AUD-31：坐垫下落后客户端位置持续失步
+
+- L `entity/item/EntityChair.java:76–89` 的客户端 tick 在父类调用后提前返回，只有服务端施加重力、移动；
+  `:176–177` 将 `setPositionAndRotation2` 覆写为空实现。父类 `AbstractEntityFromItem.java:14`
+  仅继承原生 `Entity`，没有客户端移动 / 插值补偿。
+- `proxy/CommonProxy.java:270` 正常注册每 tick 位置更新、不发送速度；目标原生
+  `EntityTrackerEntry.java:170–210` 发送 S14 / S18，`NetHandlerPlayClient.java:546–560,580–594`
+  收包后更新 `serverPos` 并调用上述空方法。原生 `Entity.java:1937–1940` 本应应用坐标；
+  `RenderManager.java:263–265` 使用实际 `pos` 插值，不读取 `serverPos`。未找到额外客户端坐标补偿入口。
+- U `entity/item/EntityChair.java:40` → `AbstractEntityFromItem.java:19` → `LivingEntity`，
+  没有屏蔽原生移动 / 插值；`network/message/ChairModelMessage.java:67–70` 正常应用重力开关。
+- 正常移除有重力坐垫的支撑，或将空中无重力模型切换为有重力模型后，服务端坐垫下落，
+  客户端模型和射线碰撞箱仍留在旧位置，后续相对 / 绝对位置包均无法纠正。
+  重新追踪实体或重进世界会恢复；不表示服务端存档位置丢失。本轮未新跑双端游戏专项。
+
+### AUD-32：女仆床缺少软着陆与反弹
+
+- U `block/BlockMaidBed.java:155–156` 将 `fallDistance * 0.5` 交给父类；
+  `:160–167` 在没有抑制弹跳时，将下降 Y 速度反转为 `-vy * 0.66`，非生物额外乘 0.8。
+  已用本地官方 1.20.1 JAR / mappings 核对父类 `Block#fallOn` 字节码，确认是落距减半后结算，
+  不能表述为最终伤害直接减半。
+- L `block/BlockMaidBed.java:32–226` 没有落地处理，继承目标原生 `Block.java:1342` 的空
+  `onFallenUpon`。`EntityLivingBase.java:191–222` → `Entity.java:1010–1017` 继续按原落距结算，
+  `EntityLivingBase.java:1118–1130` 对超过 3 格的距离施加摔伤；`Entity.java:837–839` 将碰撞后的 Y 速度清零。
+- 普通生存玩家 / 生物从高处落在女仆床上，会完整摔伤且不反弹；这与 AUD-29 的碰撞形状问题独立。
+  目标 1.7.10 没有 `onLanded` / `updateEntityAfterFallOn`，反弹须专门适配原生移动时序。
+  现有文档未将此行为排除；本轮只确认调用链，没有新跑落床场景。
+
+### AUD-33：主动攀爬后没有延续防摔保护
+
+- U `entity/passive/EntityMaid.java:2559–2587` 在未完成路径邻近存在竖向节点、并实际位于梯子上时，
+  设置 `climbFallDelayTicks=30`；`:571–573` 每个基础 tick 递减并清零落距。
+  主动攀爬任务还受 `entity/ai/brain/task/MaidClimbTask.java:31–37` 的 `isActiveClimbing` 门槛控制。
+- L `entity/ai/navigation/MaidNavigate.java:153,358–396` 仅在配置开启且存在路径时尝试攀爬，
+  `:395` 只清空当前成功 tick 的落距；`EntityMaid.java:2534–2545` 的基础更新没有离梯倒计时，
+  未找到对应的 `LivingFallEvent` / `fall` 延续保护。
+- 目标原生 `EntityLivingBase.java:1641–1665` 只在当前仍处于梯子时清落距；离梯后
+  `Entity.java:1010–1022` 累计下降并在接地时调用 `fall`，`EntityLivingBase.java:1118–1130` 结算摔伤。
+  正常开启攀爬的女仆被击退或因路径切换离梯，在 30 tick 内落至下方硬地时，会受到上游窗口内免除的摔伤。
+- `util/MaidBaubleHelper.java:118–140,212–213` 的防摔饰品需要装备并消耗耐久，不能代替固有保护。
+  本项没有新跑真实攀爬 / 摔落专项，不扩大为全部攀爬失败。
+
+### 本轮验证范围
+
+Temurin JDK `25.0.5.1+2` 的标准 `gradlew.bat build` 通过（4m 42s，30 项任务，11 执行、19 up-to-date），
+Spotless / Checkstyle 通过并保存配置缓存；日志 `_work/upstream-audit-round6-20261207/build.log`，
+详见 `TESTING.md` 第 342 节。`test` 为 `NO-SOURCE`；API JAR 降级仍有既有实现类查找诊断。
+上述第 342 节为只修改文档时的初审基线，不作为后续修复验收；各项实现和专项结果另列。
+完整 GTNH / Java 17、客户端画面和实际联网的覆盖范围仍按对应测试记录说明。
