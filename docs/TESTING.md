@@ -9077,3 +9077,30 @@ Temurin JDK `25.0.5.1+2`，默认配置缓存：`BUILD SUCCESSFUL in 2m 42s`，3
 另外检查倒计时精确递减及 NBT 新实例不恢复。专项类只由显式 init script 编译，不进入生产 JAR。
 本项为 JDK 25 精简专用服验证，未新验 Java 17 完整 GTNH。`test`、API JAR 降级诊断及
 专项 source/target 8 opt-in 的边界同第 343 节。
+
+## 346. P3 / P5：坐垫原生位置同步
+
+AUD-31：客户端原生位置回调安排逐 tick 插值，每步调用 setPosition 更新真实坐标和射线碰撞箱。
+角度立即保存供后续无角度 S14 包复用；步数不大于零时立即定位并取消旧插值。
+不调用会按碰撞推高实体的基类回调，客户端没有独立重力。
+
+```powershell
+.\gradlew.bat -I scripts/chair-position-sync-smoke.gradle -I _work/garage-kit-creative-inventory-smoke/mesa26.gradle spotlessApply build runClient
+```
+
+Temurin JDK `25.0.5.1+2`、Mesa 26 llvmpipe、默认配置缓存：复跑
+`BUILD SUCCESSFUL in 2m 10s`，39 项任务（6 执行、33 up-to-date）。
+日志 `_work/upstream-round6-fixes/chair-recheck.log`，
+`_work/chair-position-sync-smoke/run-1796661100689/result.txt=PASS`，
+`CHAIR_POSITION_SYNC_PASS checks=29 worldTicks=267`。
+
+真实集成服拆除支撑后自然下落，客户端生产 EntityChair 的实际坐标和碰撞箱收敛到地面；
+再移动到空中开启无重力，验证原生绝对位置和跨 180 度角度同步，applyModelData 恢复重力后再次落地。
+独立生产实体探针验证三步 XYZ、即时网络角度、后续 position-only 角度保持、无客户端重力、
+0 / -1 步立即定位、取消旧插值及石块内定位不被推高。网络为真实本地集成连接，不声明远程延迟覆盖。
+
+首跑 29 项行为已 PASS，随后夹具在 tick 回调内调用 loadWorld(null)，导致原生 runTick
+继续访问空 thePlayer 而失败；日志 `_work/upstream-round6-fixes/chair-build-smoke.log`。
+夹具改为写结果并请求原生 shutdown，由游戏循环正常清理，复跑通过，生产补丁未因该失败改变。
+专项使用 Java 17 编译，运行时为 JDK 25 精简客户端，不代替 Java 17 完整 GTNH；专项类不进入生产 JAR。
+`test` 为 NO-SOURCE，API JAR 降级的既有实现类查找诊断不影响构建。

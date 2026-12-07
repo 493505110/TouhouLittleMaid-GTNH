@@ -46,6 +46,11 @@ public class EntityChair extends AbstractEntityFromItem {
     @SideOnly(Side.CLIENT)
     private ChairAnimatable animatable;
 
+    private int clientMoveTicks;
+    private double clientX;
+    private double clientY;
+    private double clientZ;
+
     public EntityChair(World world) {
         super(world);
         setSize(0.875F, 0.5F);
@@ -76,6 +81,13 @@ public class EntityChair extends AbstractEntityFromItem {
     public void onUpdate() {
         super.onUpdate();
         if (worldObj.isRemote) {
+            if (clientMoveTicks > 0) {
+                double fraction = 1.0D / clientMoveTicks--;
+                setPosition(
+                    posX + (clientX - posX) * fraction,
+                    posY + (clientY - posY) * fraction,
+                    posZ + (clientZ - posZ) * fraction);
+            }
             return;
         }
         if (!isNoGravity()) {
@@ -174,7 +186,20 @@ public class EntityChair extends AbstractEntityFromItem {
     public void applyEntityCollision(Entity entity) {}
 
     @Override
-    public void setPositionAndRotation2(double x, double y, double z, float yaw, float pitch, int rotation) {}
+    public void setPositionAndRotation2(double x, double y, double z, float yaw, float pitch, int ticks) {
+        // PORT: native LivingEntity interpolation — Entity's base callback pushes colliding chairs upward.
+        // Position-only S14 packets reuse these angles, so retain the last network rotation immediately.
+        setRotation(yaw, pitch);
+        if (!worldObj.isRemote || ticks <= 0) {
+            clientMoveTicks = 0;
+            setPosition(x, y, z);
+            return;
+        }
+        clientX = x;
+        clientY = y;
+        clientZ = z;
+        clientMoveTicks = ticks;
+    }
 
     @Override
     protected void readEntityFromNBT(NBTTagCompound tag) {
