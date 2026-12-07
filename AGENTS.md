@@ -46,8 +46,15 @@ Unofficial port of **Touhou Little Maid 1.5.3 (upstream branch `1.20`)** to
 
 ## Non-negotiable process
 
-1. **Compile after every meaningful change.** `gradlew.bat build` must pass.
-   A change that has not been compiled is not done.
+1. **Compile after every meaningful implementation change.** Changes to code,
+   runtime resources, dependencies, or build configuration require
+   `gradlew.bat build` to pass. An implementation change that has not been
+   compiled is not done.
+   **Documentation-only changes are exempt.** For edits limited to documentation
+   (such as Markdown, plans, and TODOs) that do not affect build inputs or runtime
+   behavior, check `git diff --check`, links, and consistency. Do not run Gradle
+   builds, Spotless, or smoke tests solely for these edits unless the user
+   explicitly requests them.
 2. **Do not invent APIs.** If a method is not in the 1.7.10 MCP mappings or the
    provided dependency jars, it does not exist. Check the decompiled sources in
    `.gradle/` or `ref/` before writing.
