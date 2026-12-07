@@ -3,6 +3,9 @@ package com.github.tartaricacid.touhoulittlemaid.network;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayerMP;
 
+import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityBroom;
+import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityBroomSeat;
+import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidSchedule;
 import com.github.tartaricacid.touhoulittlemaid.init.MaidAchievements;
@@ -34,6 +37,7 @@ public class MaidConfigMessageHandler implements IMessageHandler<MaidConfigMessa
             return;
         }
         if (message.setFlags) {
+            boolean wasRideable = maid.isRideable();
             if ((message.flags & 1) != 0 && !maid.isHomeMode()) {
                 String error = maid.getHomeModeError();
                 if (error != null) {
@@ -41,6 +45,10 @@ public class MaidConfigMessageHandler implements IMessageHandler<MaidConfigMessa
                 }
             }
             maid.setFlags(message.flags);
+            Entity vehicle = maid.ridingEntity;
+            if (wasRideable && !maid.isRideable() && vehicle != null && !isStopRideBlocklist(vehicle)) {
+                maid.dismountByOwner();
+            }
         }
         if (message.setSchedule) {
             MaidSchedule schedule = MaidSchedule.byOrdinal(message.schedule);
@@ -52,5 +60,15 @@ public class MaidConfigMessageHandler implements IMessageHandler<MaidConfigMessa
         if (message.setSubConfig) {
             maid.setSubConfig(message.subConfig);
         }
+    }
+
+    // PORT: upstream MaidConfigMessage#isStopRideBlocklist — the second broom passenger uses a separate mount.
+    private static boolean isStopRideBlocklist(Entity vehicle) {
+        if (vehicle instanceof EntitySit) {
+            return true;
+        }
+        EntityBroom broom = vehicle instanceof EntityBroom direct ? direct
+            : vehicle instanceof EntityBroomSeat seat ? seat.getBroom() : null;
+        return broom != null && !broom.onGround;
     }
 }

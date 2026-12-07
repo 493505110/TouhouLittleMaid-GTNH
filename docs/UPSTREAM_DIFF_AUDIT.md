@@ -426,7 +426,7 @@ Temurin JDK `25.0.5.1+2` 标准 `gradlew.bat build` 通过：`BUILD SUCCESSFUL i
 | 条目 | 差异 | 阶段 | 状态 |
 |---|---|---|---|
 | AUD-23 | 切换器全六侧统一前进，缺少右侧后退及女仆未加载时的索引推进 | P2 / P4 | 待修复 |
-| AUD-24 | GUI 关闭可骑乘没有立即下车 | P3 / P4 | 待修复 |
+| AUD-24 | GUI 关闭可骑乘没有立即下车 | P3 / P4 | 已修复；TESTING.md 第 338 节 |
 | AUD-25 | 缺少受伤后的被动随机回血 | P3 | 已修复；TESTING.md 第 337 节 |
 
 ### AUD-23：模型切换器丢失左右红石输入语义
@@ -458,6 +458,12 @@ Temurin JDK `25.0.5.1+2` 标准 `gradlew.bat build` 通过：`BUILD SUCCESSFUL i
 - 目标 `EntityMaid#dismountByOwner` 已适配下车的 60 tick 登乘冷却；
   本地官方 1.20.1 字节码确认 `Entity#removePassenger` 设置 `boardingCooldown=60`，
   本片复用该原生语义，不能仅清空乘骑字段。
+
+已在真实服务端消息处理的开关变更处调用现有下车 / 冷却入口，保留权限和距离校验。
+`EntitySit`、直接空中扫帚及空中扫帚的独立乘客座位均识别；
+重复关闭请求和客户端预测不额外下车，也不续期冷却。
+完整构建及真实消息队列的 9 场景 / 103 项专用服检查通过，见 `TESTING.md` 第 338 节。
+精简实例没有加载 Et Futurum，该可选第二座分支不计入通过范围。
 
 ### AUD-25：女仆没有受伤后的被动随机回血
 

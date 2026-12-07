@@ -164,7 +164,9 @@ public final class MaidPassiveHealingSmoke {
         dying.setHealth(0.0F);
         dying.onDeath(DamageSource.generic);
         for (int i = 0; i < 19; i++) dying.onEntityUpdate();
-        check(dying.getHealth() == 0.0F && !dying.isDead && dying.deathTime == 19, "dying maid does not recover before native removal");
+        check(
+            dying.getHealth() == 0.0F && !dying.isDead && dying.deathTime == 19,
+            "dying maid does not recover before native removal");
         dying.onEntityUpdate();
         check(dying.isDead && dying.getHealth() == 0.0F, "same base tick that removes the dying maid cannot revive it");
 
@@ -208,7 +210,9 @@ public final class MaidPassiveHealingSmoke {
         this.cancelledTick = paused;
         int age = paused.ticksExisted;
         paused.onUpdate();
-        check(paused.ticksExisted == age && paused.getHealth() == 10.0F, "MaidTickEvent cancellation suppresses base healing");
+        check(
+            paused.ticksExisted == age && paused.getHealth() == 10.0F,
+            "MaidTickEvent cancellation suppresses base healing");
         this.cancelledTick = null;
 
         ++this.cases;
@@ -268,10 +272,14 @@ public final class MaidPassiveHealingSmoke {
             "ordinary production maid receives exactly one native tick per server tick: expected=" + elapsed
                 + " actual="
                 + this.naturalHit.ticksExisted);
-        check(this.naturalHit.getHealth() == 5.0F + elapsed, "AI-enabled wild maid recovers one point per successful natural tick");
+        check(
+            this.naturalHit.getHealth() == 5.0F + elapsed,
+            "AI-enabled wild maid recovers one point per successful natural tick");
         check(this.naturalMiss.getHealth() == 5.0F, "missed rolls never recover health during natural ticking");
         check(this.naturalNoAi.getHealth() == 5.0F + elapsed, "NoAI does not disable passive recovery");
-        check(this.naturalSitting.getHealth() == 5.0F + elapsed, "sitting does not disable recovery during natural ticking");
+        check(
+            this.naturalSitting.getHealth() == 5.0F + elapsed,
+            "sitting does not disable recovery during natural ticking");
         check(
             this.naturalCancelled.ticksExisted == elapsed && this.naturalCancelled.getHealth() == 5.0F,
             "world advances age but cancelled production ticks never recover health");
@@ -282,7 +290,8 @@ public final class MaidPassiveHealingSmoke {
         maid.setPosition(36.5D, 80.0D, 36.5D);
         maid.setNoAi(true);
         maid.setPickupEnabled(false);
-        ObfuscationReflectionHelper.setPrivateValue(Entity.class, maid, new FixedFloatRandom(roll), "rand", "field_70146_Z");
+        ObfuscationReflectionHelper
+            .setPrivateValue(Entity.class, maid, new FixedFloatRandom(roll), "rand", "field_70146_Z");
         this.created.add(maid);
         return maid;
     }

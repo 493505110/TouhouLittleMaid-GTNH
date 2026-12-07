@@ -8855,3 +8855,35 @@ NoAI、坐下与 `MaidTickEvent` 取消；没有通过调用新私有方法代�
 
 本片没有新做客户端粒子截图；本端粒子分布沿用既有目标平台实现，不声明现代运动轨迹相同。
 精简 JDK 25 专项不代替 Java 17 或完整 GTNH 验收；API JAR 降级的既有实现类查找诊断仍保留。
+
+## 338. P3 / P4：关闭可骑乘立即下车（2026-12-07）
+
+AUD-24 对照上游 `network/message/MaidConfigMessage.java`，在服务端可骑乘开关
+由开变关时立即调用现有 `EntityMaid#dismountByOwner`，保留 60 tick 登乘冷却。
+`EntitySit` 与空中扫帚保留，本端 `EntityBroomSeat` 通过实际扫帚识别例外。
+直接 setter 与客户端 GUI 预测不主动下车，重复关闭请求不延长冷却。
+
+Temurin JDK `25.0.5.1+2`，默认配置缓存：
+
+```powershell
+.\gradlew.bat -I scripts/maid-rideable-config-smoke.gradle spotlessApply build runServer
+```
+
+最终 `BUILD SUCCESSFUL in 49s`，37 项任务（5 执行、32 up-to-date），
+9 场景 / 103 项检查，`MAID_RIDEABLE_CONFIG_PASS`；
+`_work/maid-rideable-config-smoke/run-1796637367041/result.txt=PASS`。
+日志 `_work/upstream-round4/rideable-verified.log`；首次日志 `rideable-build-smoke.log` 中
+完整 `build` 任务已通过，但后续场景准备失败，整体命令失败，不计为专项通过。
+
+夹具用真实 `EntityPlayerMP`、生产消息序列化 / 解码、`onMessage` 及 `ServerTasks` 队列执行：
+普通船、坐垫和落地扫帚立即释放，娱乐座位 / 空中扫帚保留；
+扫帚由生产登乘逻辑创建真实第二座位。验证乘客双向引用、重新开启登乘、
+冷却第 59 / 60 tick 和重复 false 不续期，拒绝外人、过远及死亡对象，
+并检查 home / pickup / schedule / subconfig 等其它状态。
+这不是实际 socket 发包或联网 GUI 验收；精简实例 `etFuturum=false`，
+夹具可选的真实 Et Futurum 双座船分支本次未运行。
+
+首次扫帚场景失败因所有用例同 tick 共用位置，已 `setDead` 的普通船尚留在原生区块实体列表，
+其 `getBoundingBox` 仍阻挡扫帚上方空间。修正夹具为两处独立登乘位置，
+新增实际候选、状态门和空间前置断言；不修改生产登乘条件，复跑全部通过。
+本专项在 JDK 25 上运行；夹具 release 17 不进入生产 JAR，也不据此宣称 Java 17 运行验收。

@@ -1321,7 +1321,7 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
         return worldObj.getTotalWorldTime() < this.nextBoardingTick;
     }
 
-    void dismountByOwner() {
+    public void dismountByOwner() {
         // 1.7.10 mountEntity has no 1.20 boarding cooldown.
         this.nextBoardingTick = worldObj.getTotalWorldTime() + 60L;
         mountEntity(null);
