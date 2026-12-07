@@ -8688,3 +8688,26 @@ Temurin JDK `25.0.5.1+2`：`BUILD SUCCESSFUL in 2m 3s`，34 项任务（16 执�
 配置缓存成功保存。日志 `_work/upstream-round3-fixes/tombstone-build.log`。
 本片为小范围文本 / 坐标修复，使用双端及原生源码核对和完整构建，没有新增镜像单元测试。
 客户端中英预览随第三轮妖精渲染专项补充记录；此处尚不据构建声明游戏内视觉验证通过。
+
+## 332. P3：女仆禁求爱及主人套绳（2026-12-07）
+
+AUD-20 / 21 对齐上游 `entity/passive/EntityMaid.java` 的 `isFood`、`getBreedOffspring` 和
+`canBeLeashed`。1.7.10 使用 `isBreedingItem=false`、`createChild=null`，以及仅驯服时放行
+`allowLeashing`；原生 final `interactFirst` 继续检查具体主人 UUID，并先处理现有绳的解除。
+
+~~~powershell
+.\gradlew.bat -I scripts/maid-animal-interaction-smoke.gradle -PanimalInteractionSmokeNativeJdk=true spotlessApply build runServer
+~~~
+
+Temurin JDK `25.0.5.1+2`：完整构建和原生专用服同次 `BUILD SUCCESSFUL in 2m 30s`，
+37 项任务（19 执行 / 18 up-to-date），配置缓存成功保存。
+日志 `_work/upstream-round3-fixes/interaction-build-smoke.log`，
+`_work/maid-animal-interaction-smoke/run-1796624873827/result.txt=PASS`，
+`MAID_ANIMAL_INTERACTION_PASS checks=134 cases=18 nativePlayerEntry=true`。
+
+18 场景从真实 `EntityPlayerMP#interactWith` 进入，覆盖生存 / 创造下野生、他人及主人小麦与套绳，
+小麦不扣且不求爱、归属不变、主人 GUI 仍分流；主人可拴 / 解绳，陌生人不能替换或解除，
+旧版已套绳的野生女仆仍能由当前持绳者解除，解除后不能重绑。蛋糕驯服、原生牛求爱和正常成本通过。
+GUI 使用覆写 `openGui` 计数，不代表真实联网 GUI 运输；旧绳直接设置，不代表跨 JVM 存档回归。
+专项 opt-in source/target 8 仅绕过本机 ct.sym 限制，不作为 Java 8 或完整 GTNH / Java 17 运行证明。
+API JAR 的既有降级诊断未导致完整构建失败，适用边界同第 330 节。

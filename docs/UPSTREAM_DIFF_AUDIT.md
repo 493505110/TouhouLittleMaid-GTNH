@@ -288,8 +288,8 @@ AUD-15：本端 `client/animation/MaidAnimatable.java` 初审把所有模型 par
 | AUD-17 | 零食柜没有比较器库存信号 | 中 | P2 | 待修复 |
 | AUD-18 | 妖精隐身后身体仍完整显示 | 中 | P5 | 待修复 |
 | AUD-19 | 妖精没有受击 / 死亡红色覆盖 | 低 | P5 | 待修复 |
-| AUD-20 | 非主人交互可消耗小麦并使女仆进入求爱状态 | 低 | P3 | 待修复 |
-| AUD-21 | 未驯服女仆可被玩家套绳 | 低 | P3 | 待修复 |
+| AUD-20 | 非主人交互可消耗小麦并使女仆进入求爱状态 | 低 | P3 | 已修复；TESTING 第 332 节 |
+| AUD-21 | 未驯服女仆可被玩家套绳 | 低 | P3 | 已修复；TESTING 第 332 节 |
 | AUD-22 | 墓碑缺少本地化“女仆之墓”标题行 | 低 | P5 | 已修复；TESTING 第 331 节 |
 
 ### AUD-16：河童罗盘没有上游的缺点回退
@@ -348,6 +348,9 @@ AUD-15：本端 `client/animation/MaidAnimatable.java` 初审把所有模型 par
 - 本端 `EntityMaid.java:2880–2881` 的 `createChild` 还返回新女仆，而上游 `:1828–1829` 返回 null；
   但本轮未发现注册配偶 AI，不能据此宣称能自然繁殖。确认范围是错误扣小麦及进入求爱状态。
 
+已覆写 `isBreedingItem=false` 与 `createChild=null`，不影响普通食物 / 驯服 / GUI 交互。
+真实玩家生存 / 创造、野生 / 他人 / 主人六组小麦和普通牛对照通过，见第 332 节。
+
 ### AUD-21：未驯服女仆可被玩家套绳
 
 - L `EntityMaid` 未覆写 `allowLeashing`；目标 `EntityLiving.java:1130–1158` 的 final `interactFirst`
@@ -357,6 +360,9 @@ AUD-15：本端 `client/animation/MaidAnimatable.java` 初审把所有模型 par
   本端正常玩家手持拴绳右击未驯服女仆即会绑定并消耗物品。
 - 已驯服女仆仍受目标原生 `EntityLiving.java:1150–1155` 的主人 UUID 校验保护；
   本项不表述为其他玩家可牵走已有主女仆。文档没有将野生女仆拴绳列为刻意保留的差异。
+
+已在 `allowLeashing` 增加 `isTamed()` 条件；目标 API 没有玩家参数，具体主人检查继续交给
+原生 final `interactFirst`，不改变前置解绳分支。完整构建、归属 / 创造 / 解绳及旧野生绳解除通过第 332 节。
 
 ### AUD-22：墓碑缺少标题行
 

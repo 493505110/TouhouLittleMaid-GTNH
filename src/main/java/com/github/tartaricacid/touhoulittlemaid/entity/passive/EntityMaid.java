@@ -2878,7 +2878,19 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
 
     @Override
     public EntityAgeable createChild(EntityAgeable ageable) {
-        return new EntityMaid(worldObj);
+        return null;
+    }
+
+    // PORT: upstream EntityMaid#isFood — do not inherit EntityAnimal's wheat/love interaction.
+    @Override
+    public boolean isBreedingItem(ItemStack stack) {
+        return false;
+    }
+
+    // PORT: upstream EntityMaid#canBeLeashed — 1.7.10 checks the actual tameable owner in interactFirst.
+    @Override
+    public boolean allowLeashing() {
+        return isTamed() && super.allowLeashing();
     }
 
     /**
