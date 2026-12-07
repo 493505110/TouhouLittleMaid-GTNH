@@ -7,6 +7,7 @@ import org.lwjgl.opengl.GL11;
 import com.github.tartaricacid.touhoulittlemaid.api.backpack.IMaidBackpack;
 import com.github.tartaricacid.touhoulittlemaid.client.model.bedrock.StaticGeoModelLoader;
 import com.github.tartaricacid.touhoulittlemaid.client.model.bedrock.StaticGeoModelRenderer;
+import com.github.tartaricacid.touhoulittlemaid.client.renderer.MaidHurtOverlay;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.geo.render.built.GeoModel;
 
@@ -33,7 +34,15 @@ public final class GeckoLayerMaidBackpack {
         try {
             GL11.glTranslatef(0.0F, 1.0F, 0.25F);
             GL11.glRotatef(180.0F, 0.0F, 0.0F, 1.0F);
-            StaticGeoModelRenderer.renderBedrock(model, texture);
+            // PORT: upstream GeckoLayerMaidBackpack uses the maid's hurt/death overlay too.
+            int overlay = MaidHurtOverlay.begin(maid);
+            try {
+                StaticGeoModelRenderer.renderBedrock(model, texture);
+            } finally {
+                if (overlay >= 0) {
+                    MaidHurtOverlay.end(overlay);
+                }
+            }
         } finally {
             GL11.glPopMatrix();
         }

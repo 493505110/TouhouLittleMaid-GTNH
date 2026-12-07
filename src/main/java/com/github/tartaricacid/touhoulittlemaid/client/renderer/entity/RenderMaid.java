@@ -39,6 +39,7 @@ import com.github.tartaricacid.touhoulittlemaid.api.event.client.RenderMaidEvent
 import com.github.tartaricacid.touhoulittlemaid.client.animation.MaidAnimatable;
 import com.github.tartaricacid.touhoulittlemaid.client.model.geo.MaidMeshVertices;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.BoneMatrixStack;
+import com.github.tartaricacid.touhoulittlemaid.client.renderer.MaidHurtOverlay;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.geckolayer.GeckoLayerMaidBackpack;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.geckolayer.GeckoLayerMaidBanner;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.item.HeldModelItemRenderer;
@@ -255,9 +256,9 @@ public class RenderMaid extends RendererLivingEntity {
             GL11.glRotatef((float) Math.toDegrees(bone.getRotationX()), 1.0F, 0.0F, 0.0F);
             GL11.glTranslatef(-px, -py, -pz);
             if (bodyAlpha == 1.0F) {
-                renderMesh(geo.cubes());
+                renderMesh(geo.cubes(), maid, bodyAlpha);
             } else if (bodyAlpha > 0.0F) {
-                renderTranslucentMesh(geo.cubes(), bodyAlpha);
+                renderTranslucentMesh(geo.cubes(), maid, bodyAlpha);
             }
             for (AnimatedGeoBone child : bone.children()) {
                 renderBone(child, maid, entry, matrices, bodyAlpha);
@@ -554,11 +555,7 @@ public class RenderMaid extends RendererLivingEntity {
         }
     }
 
-    private void renderMesh(GeoMesh mesh) {
-        renderMesh(mesh, 1.0F);
-    }
-
-    private void renderTranslucentMesh(GeoMesh mesh, float alpha) {
+    private void renderTranslucentMesh(GeoMesh mesh, EntityMaid maid, float alpha) {
         GL11.glPushAttrib(
             GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT | GL11.GL_CURRENT_BIT);
         try {
@@ -566,23 +563,30 @@ public class RenderMaid extends RendererLivingEntity {
             GL11.glEnable(GL11.GL_BLEND);
             GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
             GL11.glAlphaFunc(GL11.GL_GREATER, 0.003921569F);
-            renderMesh(mesh, alpha);
+            renderMesh(mesh, maid, alpha);
         } finally {
             GL11.glPopAttrib();
         }
     }
 
-    private void renderMesh(GeoMesh mesh, float alpha) {
+    private void renderMesh(GeoMesh mesh, EntityMaid maid, float alpha) {
         if (mesh == null || mesh.cubeCount() == 0) {
             return;
         }
-        Tessellator tessellator = Tessellator.instance;
-        tessellator.startDrawingQuads();
+        int overlay = MaidHurtOverlay.begin(maid);
         try {
-            MaidMeshVertices.get(mesh)
-                .appendTo(tessellator, alpha);
+            Tessellator tessellator = Tessellator.instance;
+            tessellator.startDrawingQuads();
+            try {
+                MaidMeshVertices.get(mesh)
+                    .appendTo(tessellator, alpha);
+            } finally {
+                tessellator.draw();
+            }
         } finally {
-            tessellator.draw();
+            if (overlay >= 0) {
+                MaidHurtOverlay.end(overlay);
+            }
         }
     }
 

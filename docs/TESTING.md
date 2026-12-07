@@ -8620,3 +8620,35 @@ Temurin JDK `25.0.5.1+2`：完整构建 `BUILD SUCCESSFUL in 6m 18s`，34 项任
 客户端使用默认 Angelica 2.2.43、Mesa 26.2.6 / llvmpipe，驱动预加载同第 321 节。
 音频设备不可用时回退静音；依赖 / 纹理告警及完整构建 API JAR 的既有降级诊断仍存在。
 不据此声明真人音频、完整 GTNH、Java 17 或三棋类所有自然对局通过。
+
+## 329. P5：女仆受击 / 死亡红色覆盖（2026-12-07）
+
+对齐上游 `geckolib3/geo/GeoReplacedEntityRenderer#getPackedOverlay` 和
+`client/renderer/entity/geckolayer/GeckoLayerMaidBackpack`：身体及功能背包在
+`hurtTime > 0 || deathTime > 0` 时变红，独立手持物、头饰和背部展示物保持自身渲染。
+从本地 1.20.1 客户端核对 `OverlayTexture` 的红色 texel 为 ABGR `0xB20000FF`，
+实体 cutout shader 在 lightmap 前执行原色 × 178/255 + 红色 × 77/255，保留原 alpha。
+1.7.10 使用临时 GL 纹理组合器适配，绘制后恢复纹理环境和活动纹理单元。
+
+~~~powershell
+.\gradlew.bat spotlessApply build
+.\gradlew.bat -I scripts/maid-hurt-overlay-smoke.gradle -I _work/garage-kit-creative-inventory-smoke/mesa26.gradle -PhurtOverlayDir=_work/maid-hurt-overlay-smoke/current spotlessApply runClient
+~~~
+
+Temurin JDK `25.0.5.1+2`：完整构建 `BUILD SUCCESSFUL in 2m`，34 项任务（16 执行 / 18 up-to-date）；
+原生客户端专项 `BUILD SUCCESSFUL in 2m 12s`，27 项任务（5 执行 / 22 up-to-date），均保存配置缓存。
+日志 `_work/maid-hurt-overlay-smoke/build.log`、`_work/maid-hurt-overlay-smoke/client.log`。
+`_work/maid-hurt-overlay-smoke/current/result.txt=PASS`，标记：
+`MAID_HURT_OVERLAY_PASS checks=142 hurt/death/recovery=true transparentHoles=true localInvisibleAlpha=true hiddenEquipment=true backpack=true glState=true`。
+
+专项通过生产资源加载器和 `RenderMaid#renderAppearance` 在真实 FBO 绘制带透明孔的青色模型，
+验证受击变色、死亡同色、清零后像素完全恢复、透明孔与轮廓不变；本地可见隐身保留 0.15 alpha，
+完全隐身身体不出现，隐藏身体的独立铁剑保持原色。隔离的 `BackpackLocator` 使用真实小背包验证
+受伤 / 死亡变红及纹理轮廓不变。逐次检查活动纹理单元、纹理环境模式 / 常量、矩阵栈、
+blend / depth-write 恢复和无 GL 错误。
+
+六张图片位于 `current/screenshots/`；已查看正常、受伤、本地可见隐身受伤和背包受伤四张。
+这些是定位像素夹具，直接设置原生受伤 / 死亡计时，不代表自然战斗网络运输或任意模型逐像素验收。
+默认 Angelica 2.2.43、OpenGL 4.6 Core / Mesa 26.2.6 / llvmpipe，驱动预加载同第 321 节。
+日志仍有既有依赖 / 纹理告警；完整构建 API JAR 的既有降级诊断未导致构建失败。
+不据此声明完整 GTNH、Java 17、外部光影包或硬件性能验收通过。
