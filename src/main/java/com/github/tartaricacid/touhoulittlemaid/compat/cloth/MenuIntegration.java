@@ -155,6 +155,7 @@ public final class MenuIntegration {
         var misc = builder.getOrCreateCategory(label("misc"));
         misc.addEntry(live(entries, "misc.maid_fairy_power_point", config.get("MaidFairyPowerPoint"), false));
         misc.addEntry(live(entries, "misc.maid_fairy_spawn_probability", config.get("fairySpawnWeight"), false));
+        misc.addEntry(live(entries, "misc.fairy_attack_targets", config.get("fairyAttackTargets"), false));
         misc.addEntry(
             live(entries, "misc.maid_fairy_blacklist_dimension", config.get("fairySpawnDimensionBlacklist"), false));
         misc.addEntry(
@@ -222,7 +223,7 @@ public final class MenuIntegration {
         if (property.isList()) {
             String adaptation = switch (property.getName()) {
                 case "fairySpawnDimensionBlacklist" -> "dimension_ids";
-                case "maidAttackIgnore", "maidRangedAttackIgnore" -> "legacy_entity_ids";
+                case "maidAttackIgnore", "maidRangedAttackIgnore", "fairyAttackTargets" -> "legacy_entity_ids";
                 case "maidBackpackBlacklist", "maidWorkMealsBlockList", "maidHomeMealsBlockList", "maidHealMealsBlockList" -> "legacy_item_ids";
                 default -> null;
             };

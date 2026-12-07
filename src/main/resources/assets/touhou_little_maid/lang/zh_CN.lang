@@ -744,6 +744,8 @@ config.touhou_little_maid.misc.maid_fairy_power_point=女仆妖精P点数
 config.touhou_little_maid.misc.maid_fairy_power_point.tooltip=设定女仆妖精的P点数
 config.touhou_little_maid.misc.maid_fairy_spawn_probability=女仆妖精生成权重
 config.touhou_little_maid.misc.maid_fairy_spawn_probability.tooltip=女仆妖精生成权重（僵尸是100，末影人为10）
+config.touhou_little_maid.misc.fairy_attack_targets=女仆妖精攻击目标
+config.touhou_little_maid.misc.fairy_attack_targets.tooltip=优先攻击玩家，其次攻击这些实体类型；默认包含铁傀儡
 config.touhou_little_maid.misc.maid_fairy_blacklist_dimension=女仆妖精黑名单维度
 config.touhou_little_maid.misc.maid_fairy_blacklist_dimension.tooltip=以下维度不会生成女仆妖精
 config.touhou_little_maid.misc.player_death_loss_power_point=玩家死亡后损失P点
@@ -991,7 +993,7 @@ patchouli.touhou_little_maid.book.entries.overview.what_is_touhou.pages.0.link_t
 patchouli.touhou_little_maid.book.entries.overview.what_is_touhou.pages.0.text=东方Project是日本同人社团上海爱丽丝幻乐团制作的一系列同人作品，系列以清版弹幕射击游戏为主。
 patchouli.touhou_little_maid.book.entries.overview.world_spawn.name=世界生成
 patchouli.touhou_little_maid.book.entries.overview.world_spawn.pages.0.text=这个模组添加了一种怪物。$(br2)怪物的掉落物是重要的合成材料。$(br2)本模组敌对性生物的生成几率均可在配置文件中进行修改，设置为0时可以禁止这些怪物生成。
-patchouli.touhou_little_maid.book.entries.overview.world_spawn.pages.1.text=在能够生成僵尸的群系的低光环境中自然生成，会飞行并用弹幕攻击玩家。$(br2)生成受到维度黑名单、生成权重和$(l:other/granite_inari_fox)麻石狐像$()保护范围的限制。
+patchouli.touhou_little_maid.book.entries.overview.world_spawn.pages.1.text=在能够生成僵尸的群系的低光环境中自然生成，会飞行并用弹幕攻击玩家和铁傀儡。$(br2)生成受到维度黑名单、生成权重和$(l:other/granite_inari_fox)麻石狐像$()保护范围的限制。
 patchouli.touhou_little_maid.book.landing_text=一个与女仆和东方Project有关的模组。$(br2)感谢雪尼在代码方面的帮助。$(br)感谢琥珀酸、帕金伊、天顶乌、天幂、Paulzzh、尤里的猫以及其他美工制作了如此优秀的模型和纹理。$(br)感谢Little Maid Mob的作者Verclene。
 patchouli.touhou_little_maid.book.name=记忆中的幻想乡
 gui.touhou_little_maid.guide.recipe.spawn_box=召唤女仆

@@ -28,6 +28,15 @@ public final class GeneralConfig {
     public static final List<String> DEFAULT_MEAL_BLACKLIST = List
         .of("minecraft:poisonous_potato", "minecraft:rotten_flesh", "minecraft:spider_eye");
     public static final List<String> DEFAULT_MAID_ATTACK_IGNORE = List.of("mekanism:robit");
+    // PORT: upstream TagEntity.MAID_FAIRY_ATTACK_GOAL; vanilla iron golems use this legacy entity ID.
+    public static final List<String> DEFAULT_FAIRY_ATTACK_TARGETS = List.of(
+        "VillagerGolem",
+        "guardvillagers:guard",
+        "earthtojavamobs:furnace_golem",
+        "earthmobsmod:furnace_golem",
+        "mutantmonsters:mutant_snow_golem",
+        "alexscaves:gingerbread_man",
+        "alexsmobs:bunfungus");
     public static final List<String> DEFAULT_MAID_MENDING_BLOCKLIST = List
         .of("touhou_little_maid:ultramarine_orb_elixir");
 
@@ -71,6 +80,7 @@ public final class GeneralConfig {
     public static Set<String> maidMendingBlocklist = Set.copyOf(DEFAULT_MAID_MENDING_BLOCKLIST);
     public static Set<String> maidAttackIgnore = Set.copyOf(DEFAULT_MAID_ATTACK_IGNORE);
     public static Set<String> maidRangedAttackIgnore = Set.of();
+    public static Set<String> fairyAttackTargets = Set.copyOf(DEFAULT_FAIRY_ATTACK_TARGETS);
     public static Set<String> maidWorkMealsBlockList = Set.copyOf(DEFAULT_MEAL_BLACKLIST);
     public static Set<String> maidHomeMealsBlockList = Set.copyOf(DEFAULT_MEAL_BLACKLIST);
     public static Set<String> maidHealMealsBlockList = Set.copyOf(DEFAULT_MEAL_BLACKLIST);
@@ -208,6 +218,10 @@ public final class GeneralConfig {
             "maidRangedAttackIgnore",
             "Entity IDs from the Entity ID Copy item to protect from maid danmaku impacts",
             List.of());
+        fairyAttackTargets = readList(
+            "fairyAttackTargets",
+            "Entity IDs attacked by maid fairies after players (1.7.10 equivalent of the upstream entity type tag)",
+            DEFAULT_FAIRY_ATTACK_TARGETS);
         maidWorkMealsBlockList = readList(
             "maidWorkMealsBlockList",
             "Item registry names skipped when the maid takes a work meal",
@@ -469,6 +483,10 @@ public final class GeneralConfig {
 
     public static boolean ignoresMaidRangedHit(Entity target) {
         return containsEntityId(maidRangedAttackIgnore, target);
+    }
+
+    public static boolean isFairyAttackTarget(Entity target) {
+        return containsEntityId(fairyAttackTargets, target);
     }
 
     private static boolean containsEntityId(Set<String> ids, Entity target) {

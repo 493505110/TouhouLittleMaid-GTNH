@@ -746,6 +746,8 @@ config.touhou_little_maid.misc.maid_fairy_power_point=Maid Fairy's Power Point
 config.touhou_little_maid.misc.maid_fairy_power_point.tooltip=Amount of power points dropped by Maid Fairies
 config.touhou_little_maid.misc.maid_fairy_spawn_probability=Maid Fairy's Spawn Probability
 config.touhou_little_maid.misc.maid_fairy_spawn_probability.tooltip=Maid fairy's spawn probability (zombie is 100, enderman is 10)
+config.touhou_little_maid.misc.fairy_attack_targets=Maid Fairy Attack Targets
+config.touhou_little_maid.misc.fairy_attack_targets.tooltip=Entity types attacked after players; includes iron golems by default
 config.touhou_little_maid.misc.maid_fairy_blacklist_dimension=Maid Fairy's Blacklist Dimension
 config.touhou_little_maid.misc.maid_fairy_blacklist_dimension.tooltip=The following dimensions do not spawn maid fairies
 config.touhou_little_maid.misc.player_death_loss_power_point=Player Death Loss Power Point
@@ -993,7 +995,7 @@ patchouli.touhou_little_maid.book.entries.overview.what_is_touhou.pages.0.link_t
 patchouli.touhou_little_maid.book.entries.overview.what_is_touhou.pages.0.text=The Touhou Project is a Japanese doujin game series by Sole Team Shanghai Alice member ZUN that specializes in Shoot 'em Ups.
 patchouli.touhou_little_maid.book.entries.overview.world_spawn.name=World Spawn
 patchouli.touhou_little_maid.book.entries.overview.world_spawn.pages.0.text=This mod adds one mob. $(br2)The loot dropped from of this mob are important crafting ingredients.$(br2)The chance of spawning hostile creatures in this mod can be modified in the configuration file. When set to 0, these monsters will be prohibited from spawning.
-patchouli.touhou_little_maid.book.entries.overview.world_spawn.pages.1.text=Naturally spawns in low light in biomes that can spawn zombies. It flies and shoots danmaku at players.$(br2)Spawning respects the dimension blocklist, configured spawn weight and the protected area of a $(l:other/granite_inari_fox)Granite Inari Fox$().
+patchouli.touhou_little_maid.book.entries.overview.world_spawn.pages.1.text=Naturally spawns in low light in biomes that can spawn zombies. It flies and shoots danmaku at players and iron golems.$(br2)Spawning respects the dimension blocklist, configured spawn weight and the protected area of a $(l:other/granite_inari_fox)Granite Inari Fox$().
 patchouli.touhou_little_maid.book.landing_text=A mod about the maid and the touhou project.$(br2)Thanks to Snownee for help in coding. $(br)Thanks to Succinum, Pajinyi, ZeniCrow, Tian_mi, Paulzzh, Yuriscat and other artists for producing excellent models and textures.$(br)Thanks to Verclene, the author of little maid mob mod.
 patchouli.touhou_little_maid.book.name=Memorizable Gensokyo
 gui.touhou_little_maid.guide.recipe.spawn_box=Summon a Maid

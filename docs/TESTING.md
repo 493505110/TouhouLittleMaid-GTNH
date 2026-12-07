@@ -8950,3 +8950,38 @@ Temurin JDK `25.0.5.1+2`，默认配置缓存：`BUILD SUCCESSFUL in 3m 2s`，
 本片为 JDK 25 精简原生专用服验证，不代替实际 socket、客户端预览或 Java 17 完整 GTNH 验收。
 专项 source/target 8 opt-in 仅绕过本机 ct.sym 限制，不证明 Java 8 运行可用。
 `test` 为 `NO-SOURCE`；API JAR 降级仍有既有项目实现类查找诊断，未导致完整构建失败。
+
+## 341. P3：妖精标签目标与六格弹幕蓄力（2026-12-07）
+
+AUD-27 / 28 对齐上游 `FairyNearestAttackableTargetGoal`、`TagEntity` 及 `FairyAttackGoal`。
+原生目标任务保留玩家优先级 1，新增优先级 3、1/5 检查的注册 ID 目标任务，默认铁傀儡
+映射为 `VillagerGolem`，保留上游六个可选 ID；不存在的模组实体不会匹配，不新增依赖。
+现代实体标签降为服务端 `general.fairyAttackTargets`，可通过既有 Cloth 杂项列表编辑。
+严格 `<6` 格累计 21 tick 发射，伤害 / 速度系数按 6 格计算，误差参数为 0.2；
+已选近距目标在遮挡后继续充能，飞行接近阈值同步到 6 格。
+
+```powershell
+.\gradlew.bat -I scripts/fairy-combat-smoke.gradle -PfairyCombatSmokeNativeJdk=true spotlessApply build runServer
+```
+
+Temurin JDK `25.0.5.1+2`，默认配置缓存：`BUILD SUCCESSFUL in 2m 42s`，
+37 项任务（19 执行、18 up-to-date），Spotless / Checkstyle 通过，配置缓存成功保存。
+日志 `_work/upstream-round5/fairy-build-smoke.log`，
+`_work/fairy-combat-smoke/run-1796639637238/result.txt=PASS`，
+`FAIRY_COMBAT_PASS checks=216 ... naturalWorldTicks=69`。
+
+原生选择器验证默认铁傀儡、忽略更近的非名单猪、空列表、自定义替换列表和注册 ID 大小写 / 空格处理，
+并验证新目标的视线过滤及搜索盒内、球形 follow-range 外的候选拒绝。
+精确距离探针仅用子类冻结物理移动，保留生产 `onLivingUpdate`、实际目标任务与弹幕生成，
+覆盖 3 / 5.999 / 6 / 8 格、首发 / 连发的 21 tick、离开射程清空充能、近距墙后继续充能，
+检查真实弹幕 NBT 伤害和初速度。夹具固定随机数选中瞄准支，未新验扇形或精确随机误差分布。
+
+自然阶段使用实际生产 `EntityFairy`，目标原生铁傀儡 / 猪仅清空自身 AI。
+逐 tick 年龄断言确认真实世界更新；先选铁傀儡，生存玩家进入后抢占，再将玩家变为创造后释放，
+接着确认第 20 tick 仍无弹幕、第 21 tick 正常首发。最后从 10 格外自行接近，30 个自然 tick 后
+实际进入 `<6` 格并开火，整个自然阶段 69 tick。测试没有通过新私有方法替代生命周期。
+
+新配置项和中英手册默认铁傀儡说明已编译打包，本片未新跑配置页或手册客户端截图。
+索敌仍使用目标原生可攻击性和视线语义，现代数据包重载及 FlyingPathNavigation 的轨迹不由本片证明等价。
+JDK 25 精简专用服、source/target 8 opt-in 和既有 API JAR 降级诊断的边界同第 340 节；
+不代替 Java 17 完整 GTNH、独立联网画面或真人听测。

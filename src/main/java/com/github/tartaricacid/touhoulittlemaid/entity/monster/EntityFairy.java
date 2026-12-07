@@ -5,6 +5,7 @@ import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.IEntityLivingData;
 import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.ai.EntityAILookIdle;
+import net.minecraft.entity.ai.EntityAINearestAttackableTarget;
 import net.minecraft.entity.ai.EntityAISwimming;
 import net.minecraft.entity.ai.EntityAIWander;
 import net.minecraft.entity.ai.EntityAIWatchClosest;
@@ -50,8 +51,20 @@ public class EntityFairy extends EntityMob {
         this.tasks.addTask(3, new EntityAIWander(this, 1.0D));
         this.tasks.addTask(4, new EntityAIWatchClosest(this, EntityPlayer.class, 8.0F));
         this.tasks.addTask(5, new EntityAILookIdle(this));
-        this.targetTasks
-            .addTask(1, new net.minecraft.entity.ai.EntityAINearestAttackableTarget(this, EntityPlayer.class, 0, true));
+        this.targetTasks.addTask(1, new EntityAINearestAttackableTarget(this, EntityPlayer.class, 0, true));
+        // PORT: upstream FairyNearestAttackableTargetGoal uses a server-side entity type tag.
+        this.targetTasks.addTask(
+            3,
+            new EntityAINearestAttackableTarget(
+                this,
+                EntityLivingBase.class,
+                5,
+                true,
+                false,
+                entity -> GeneralConfig.isFairyAttackTarget(entity) && entity instanceof EntityLivingBase living
+                    && !isOnSameTeam(living)
+                    && getDistanceSqToEntity(living)
+                        <= Math.pow(getEntityAttribute(SharedMonsterAttributes.followRange).getAttributeValue(), 2)));
     }
 
     @Override
@@ -72,10 +85,12 @@ public class EntityFairy extends EntityMob {
             setAttackTarget(null);
             return;
         }
-        if (getDistanceSqToEntity(target) <= 100 && getEntitySenses().canSee(target)) {
+        // PORT: upstream FairyAttackGoal charges inside six blocks, including an already occluded target.
+        if (getDistanceSqToEntity(target) < 36) {
             getNavigator().clearPathEntity();
-            if (++attackTicks >= 20) {
-                float factor = 1 - (float) Math.sqrt(getDistanceSqToEntity(target)) / 10;
+            this.motionY = 0.0D;
+            if (++attackTicks > 20) {
+                float factor = 1 - (float) Math.sqrt(getDistanceSqToEntity(target)) / 6;
                 float base = worldObj.difficultySetting == net.minecraft.world.EnumDifficulty.HARD ? 2
                     : worldObj.difficultySetting == net.minecraft.world.EnumDifficulty.NORMAL ? 1.5F : 1;
                 int count = rand.nextFloat() <= 0.9F ? 1 : 3;
@@ -85,7 +100,9 @@ public class EntityFairy extends EntityMob {
                     count,
                     Math.PI / 6,
                     0.2F * (factor + 1),
-                    base + factor + (count == 1 ? 0 : 0.5F));
+                    base + factor + (count == 1 ? 0 : 0.5F),
+                    0.2F,
+                    getHeldItem());
                 attackTicks = 0;
             }
         } else {
@@ -197,7 +214,7 @@ public class EntityFairy extends EntityMob {
             double dy = target.posY + target.getEyeHeight() - (this.posY + this.height * 0.5D);
             double dz = target.posZ - this.posZ;
             double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
-            if (distance < 40.0D && (distance > 8.0D || !canEntityBeSeen(target))) {
+            if (distance < 40.0D && (getDistanceSqToEntity(target) >= 36.0D || !canEntityBeSeen(target))) {
                 // PORT: upstream setBaby adds 0.2 MULTIPLY_BASE to FLYING_SPEED, absent in 1.7.10.
                 // Scale the steering acceleration so the legacy flyer's terminal speed also grows by 20%.
                 double acceleration = 0.06D * (isBabyFairy() ? 1.2D : 1.0D);
