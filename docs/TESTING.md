@@ -8711,3 +8711,23 @@ Temurin JDK `25.0.5.1+2`：完整构建和原生专用服同次 `BUILD SUCCESSFU
 GUI 使用覆写 `openGui` 计数，不代表真实联网 GUI 运输；旧绳直接设置，不代表跨 JVM 存档回归。
 专项 opt-in source/target 8 仅绕过本机 ct.sym 限制，不作为 Java 8 或完整 GTNH / Java 17 运行证明。
 API JAR 的既有降级诊断未导致完整构建失败，适用边界同第 330 节。
+
+## 333. P2 / P3：河童罗盘缺点回退（2026-12-07）
+
+AUD-16 对齐上游 `item/ItemKappaCompass.java`：按请求点 → IDLE → WORK 读取活动中心，
+记录计数只统计原始合法 int[] 键，避免单点回退被算作三点。部分记录重写会更新女仆三种点位。
+
+~~~powershell
+.\gradlew.bat -I scripts/maid-compass-comparator-smoke.gradle -PcompassComparatorSmokeNativeJdk=true -PcompassComparatorMode=compass -PcompassComparatorDir=_work/upstream-round3-fixes/compass spotlessApply build runServer
+~~~
+
+Temurin JDK `25.0.5.1+2`：完整构建及原生专用服 `BUILD SUCCESSFUL in 2m 17s`，
+37 项任务（20 执行 / 17 up-to-date），配置缓存成功保存。
+日志 `_work/upstream-round3-fixes/compass-build-smoke.log`，`compass/result.txt=PASS`（相对同目录），
+`MAID_COMPASS_COMPARATOR_PASS mode=compass checks=57 nativeOwner=true partialRewrite=true rawCount=true homeCenter=true`。
+
+真实 `ItemInWorldManager#activateBlockOrUseItem` 依次放点，实际 `EntityPlayerMP#interactWith`
+将单点 / 双点罗盘写给已有旧三点女仆；验证三点更新、计数不膨胀、物品 NBT 往返、第三点及满额拒绝，
+DAY 日程工作 / 待机 / 休息中心、创造真实栈和潜行清空。主人 GUI 以覆写计数确认未打开，
+不代表网络 GUI 运输或跨 JVM 存档回归。本模式不运行比较器部分；其验收单列第 334 节。
+本机 source/target opt-in、完整 GTNH / Java 17 和 API JAR 边界同第 332 节。

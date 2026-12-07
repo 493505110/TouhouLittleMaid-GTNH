@@ -44,9 +44,21 @@ public class ItemKappaCompass extends Item {
         getOrCreateData(stack).setIntArray(type, new int[] { x, y, z });
     }
 
+    /** Missing activity points use the idle point, then the work point, as upstream does. */
     public static int[] getPoint(String type, ItemStack stack) {
         NBTTagCompound data = getData(stack);
-        if (data == null || !data.hasKey(type)) {
+        if (data == null) {
+            return null;
+        }
+        int[] point = getRecordedPoint(type, data);
+        if (point == null) {
+            point = getRecordedPoint(IDLE, data);
+        }
+        return point != null ? point : getRecordedPoint(WORK, data);
+    }
+
+    private static int[] getRecordedPoint(String type, NBTTagCompound data) {
+        if (!data.hasKey(type, 11)) {
             return null;
         }
         int[] pos = data.getIntArray(type);
@@ -68,9 +80,13 @@ public class ItemKappaCompass extends Item {
     }
 
     public static int getRecordCount(ItemStack stack) {
+        NBTTagCompound data = getData(stack);
+        if (data == null) {
+            return 0;
+        }
         int count = 0;
         for (String type : new String[] { WORK, IDLE, REST }) {
-            if (getPoint(type, stack) != null) {
+            if (getRecordedPoint(type, data) != null) {
                 count++;
             }
         }

@@ -9,9 +9,11 @@
 双端行号、原生调用链及触发条件见 [UPSTREAM_DIFF_AUDIT.md](UPSTREAM_DIFF_AUDIT.md) 第三轮。
 既有 AUD-01–15 已修复，既定范围排除 / 放弃项不变；本轮标准构建通过见 `TESTING.md` 第 330 节。
 
-- [ ] P2 / P3（AUD-16，中）：河童罗盘读取日程点补齐请求点 → IDLE → WORK 回退。
+- [x] P2 / P3（AUD-16，中）：河童罗盘读取日程点补齐请求点 → IDLE → WORK 回退。
       用仅记录 WORK 或 WORK / IDLE 的罗盘重写女仆时，不应保留旧的缺项点位；REST 应优先使用新 IDLE。
       记录计数仍检查原始键，不能因回退把单点算成三点。已有 Activity 字符串 / 数字维度适配保留。
+      已按原始 int[] 键独立计数，读取再执行回退；真实放点 / 主人交互、部分重写、NBT、
+      三日程家园中心、创造 / 潜行及完整构建共 57 项检查通过，见 `TESTING.md` 第 333 节。
 - [ ] P2（AUD-17，中）：零食柜补齐比较器库存信号及原生库存变化刷新。
       1.7.10 已有 `hasComparatorInputOverride`、`getComparatorInputOverride` 和
       `Container.calcRedstoneFromInventory`；当前继承默认 false / 0，上游按 27 格填充程度输出。
