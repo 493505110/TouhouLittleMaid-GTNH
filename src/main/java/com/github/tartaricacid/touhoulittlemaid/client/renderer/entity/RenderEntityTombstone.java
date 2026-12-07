@@ -4,6 +4,7 @@ import net.minecraft.client.renderer.entity.Render;
 import net.minecraft.entity.Entity;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.ResourceLocation;
+import net.minecraft.util.StatCollector;
 
 import org.lwjgl.opengl.GL11;
 
@@ -67,7 +68,13 @@ public class RenderEntityTombstone extends Render {
         }
         String name = tombstone.getMaidName();
         if (name != null && !name.isEmpty()) {
-            this.func_147906_a(entity, EnumChatFormatting.GOLD + name, x, y + 1.6D, z, NAME_SHOW_DISTANCE);
+            // PORT: upstream EntityTombstoneRenderer#renderNameTag uses absolute offsets;
+            // Render#func_147906_a adds height + 0.5 before drawing the legacy label.
+            double labelY = y - tombstone.height - 0.5D;
+            String title = EnumChatFormatting.GOLD.toString() + EnumChatFormatting.UNDERLINE
+                + StatCollector.translateToLocal("entity.touhou_little_maid.tombstone.display");
+            this.func_147906_a(entity, title, x, labelY + 1.6D, z, NAME_SHOW_DISTANCE);
+            this.func_147906_a(entity, name, x, labelY + 1.85D, z, NAME_SHOW_DISTANCE);
         }
     }
 

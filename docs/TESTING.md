@@ -8672,3 +8672,19 @@ Temurin JDK `25.0.5.1+2`：`BUILD SUCCESSFUL in 2m 14s`，30 项任务（16 执�
 资源 / 源码清点为 `_work/upstream-status-20261207/inventory.json`，JSON 同路径规范化差异仍为 61 个。
 严格 `JSON.parse` 不接受两份带注释资源（棋谱与颜文字），这项工具输出不作为游戏 Gson 加载失败证据。
 本轮结论不扩展为全系统逐方法等价、当前新增功能完整 GTNH / Java 17 回归、系统 IME 或真人听测通过。
+
+## 331. P5：墓碑标题与名称高度（2026-12-07）
+
+AUD-22 对齐上游 `client/renderer/entity/EntityTombstoneRenderer.java`：显示金色带下划线的
+本地化“女仆之墓”标题及原色女仆名，两行相对实体脚底分别为 1.6 / 1.85 格。
+经实际目标 `Render.java:340–385` 核对，原生 `func_147906_a` 会增加 `height + 0.5`，
+调用前抵消该偏移，避免沿用原来过高的单行标签位置。空名称和距离门保持原生入口规则。
+
+~~~powershell
+.\gradlew.bat spotlessApply build
+~~~
+
+Temurin JDK `25.0.5.1+2`：`BUILD SUCCESSFUL in 2m 3s`，34 项任务（16 执行 / 18 up-to-date），
+配置缓存成功保存。日志 `_work/upstream-round3-fixes/tombstone-build.log`。
+本片为小范围文本 / 坐标修复，使用双端及原生源码核对和完整构建，没有新增镜像单元测试。
+客户端中英预览随第三轮妖精渲染专项补充记录；此处尚不据构建声明游戏内视觉验证通过。
