@@ -83,7 +83,12 @@ public final class StaticGeoModelRenderer {
     }
 
     public static void renderBoundWithCurrentColor(GeoModel model) {
-        renderBound(model, Collections.emptySet(), bone -> {}, Collections.emptyMap());
+        renderBoundWithCurrentColor(model, Collections.emptySet(), bone -> {});
+    }
+
+    public static void renderBoundWithCurrentColor(GeoModel model, Set<String> hiddenBones,
+        Consumer<GeoBone> transform) {
+        renderBound(model, hiddenBones, transform, Collections.emptyMap());
     }
 
     private static void renderBound(GeoModel model, Set<String> hiddenBones, Consumer<GeoBone> transform,

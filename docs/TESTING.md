@@ -8687,7 +8687,7 @@ AUD-22 对齐上游 `client/renderer/entity/EntityTombstoneRenderer.java`：显�
 Temurin JDK `25.0.5.1+2`：`BUILD SUCCESSFUL in 2m 3s`，34 项任务（16 执行 / 18 up-to-date），
 配置缓存成功保存。日志 `_work/upstream-round3-fixes/tombstone-build.log`。
 本片为小范围文本 / 坐标修复，使用双端及原生源码核对和完整构建，没有新增镜像单元测试。
-客户端中英预览随第三轮妖精渲染专项补充记录；此处尚不据构建声明游戏内视觉验证通过。
+客户端中英实际渲染和截图复核已随第三轮妖精渲染专项补充，见第 335 节。
 
 ## 332. P3：女仆禁求爱及主人套绳（2026-12-07）
 
@@ -8750,3 +8750,45 @@ Temurin JDK `25.0.5.1+2`：完整构建及原生专用服 `BUILD SUCCESSFUL in 2
 每次等待 10 个服务端 tick，依次检查空柜 0、单个石块 1、27 格各半组 8、原地改满后 markDirty 15，
 最后经 `decrStackSize` 全部取空回到 0。同时检查方块读取值、真实 `TileEntityComparator` 输出值及弱充能，
 没有在夹具中直接调用比较器更新或设置输出。此模式未重复罗盘专项，其他运行边界同第 332 节。
+
+## 335. P5：妖精隐身 / 红色覆盖与双语墓碑（2026-12-07）
+
+AUD-18 / 19 对齐上游 `client/renderer/entity/EntityFairyRenderer.java`、
+`NewEntityFairyRenderer.java`、`EntityBabyFairyRenderer.java` 继承的原生
+`LivingEntityRenderer` 身体可见性及受击覆盖路径。目标原生 `isInvisibleToPlayer` 控制身体隐藏，
+本地可见隐身用 0.15 alpha、混合及关闭深度写入；静态网格保留当前颜色。
+`hurtTime > 0 || deathTime > 0` 时复用 `MaidHurtOverlay`，纹理 × 178/255 + 红色 × 77/255，
+在 finally 恢复覆盖与 GL 状态。新增重载不改变旧 `renderBound` 的白色行为。
+
+~~~powershell
+.\gradlew.bat -I scripts/fairy-render-state-smoke.gradle -I _work/garage-kit-creative-inventory-smoke/mesa26.gradle -PfairyRenderDir=_work/upstream-round3-fixes/fairy spotlessApply build runClient
+.\gradlew.bat -I scripts/fairy-render-state-smoke.gradle -I _work/garage-kit-creative-inventory-smoke/mesa26.gradle -PfairyRenderDir=_work/upstream-round3-fixes/fairy-final spotlessApply runClient
+.\gradlew.bat -I scripts/fairy-render-state-smoke.gradle -I _work/garage-kit-creative-inventory-smoke/mesa26.gradle -PfairyRenderDir=_work/upstream-round3-fixes/fairy-verified spotlessApply runClient
+~~~
+
+Temurin JDK `25.0.5.1+2`，精简原生客户端，Angelica `2.2.43`，Mesa `26.2.6` / llvmpipe，
+OpenGL `4.6 Core`。本地 `mesa26.gradle` 仅选择已有驱动环境；配置缓存全程保留并成功保存。
+
+- 初轮完整构建及客户端 `BUILD SUCCESSFUL in 3m 15s`，39 项任务（19 执行 / 20 up-to-date），
+  日志 `_work/upstream-round3-fixes/fairy-build-smoke.log`。411 项妖精检查通过，
+  但墓碑夹具相机朝向使文字背面被原生剔除，初轮墓碑截图不算验收。
+- 修正夹具 `RenderManager.playerViewY=180`，增加空名称基线与文本区域像素比较，原生产代码未改。
+  `fairy-final-client.log` 中渲染断言通过，但夹具在 ClientTick END 手动 `loadWorld(null)` 后，
+  原生同 tick 继续访问玩家导致 NPE，`runClient` 非零退出；该次命令整体失败。
+- 仅修正夹具退出时序：写结果后调用 `mc.shutdown()`，由原生关闭流程卸载世界。
+  最终 `fairy-verified-client.log` 为 `BUILD SUCCESSFUL in 1m 31s`，
+  27 项任务（4 执行 / 23 up-to-date），客户端正常退出，
+  `_work/upstream-round3-fixes/fairy-verified/result.txt=PASS`，
+  `FAIRY_RENDER_STATE_PASS checks=415 realAppearances=4 visibility=true hurt/death/recovery=true alphaCutout=true glState=true tombstoneLanguages=2`。
+
+实际注册渲染器覆盖旧成年 / 旧幼年 / 新成年 / 新幼年四种外观的普通、受击、死亡及恢复，
+不可见状态下即使受击 / 死亡仍不绘制；受控本地可见子类检查 0.15 alpha。
+带透明孔的青色平面隔离验证红色混合权重、透明孔与本地可见隐身透明度，完成后恢复模型缓存和纹理。
+检查纹理单元、纹理环境及常量、混合 / 深度写入 / alpha 阈值、矩阵栈等 GL 状态恢复。
+夹具在原生客户端直接设置受击 / 死亡状态并调用实际渲染器，不代替自然战斗网络或第三方光影验收。
+
+同次 AUD-22 中英墓碑实际渲染与空名称基线相比，文本区域均有可见像素变化；
+已查看 `fairy-verified/screenshots/tombstone-zh_CN.png` 和 `tombstone-en_US.png`，
+原色“博丽灵梦” / “Hakurei Reimu” 在上，金色带下划线“女仆之墓” / “Maid's Grave” 在下。
+最终目录共 17 张截图，抽查妖精普通 / 红色覆盖和透明孔图像通过。
+fixture 仅位于 smoke source set；本轮 API JAR、完整 GTNH / Java 17、系统 IME 和人工听测边界同前。

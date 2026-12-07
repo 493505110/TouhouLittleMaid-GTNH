@@ -5,9 +5,9 @@
 
 ## 第三轮上游续查（2026-12-07，4f4685c）
 
-本端 `4f4685c` 对照锁定上游 `8a3ac5e9`；以下保留 7 项初审差异，修复与验证进度逐项更新。
+本端 `4f4685c` 对照锁定上游 `8a3ac5e9`；以下 7 项初审差异均已修复并完成本轮专项验证。
 双端行号、原生调用链及触发条件见 [UPSTREAM_DIFF_AUDIT.md](UPSTREAM_DIFF_AUDIT.md) 第三轮。
-既有 AUD-01–15 已修复，既定范围排除 / 放弃项不变；本轮标准构建通过见 `TESTING.md` 第 330 节。
+既有 AUD-01–15 已修复，既定范围排除 / 放弃项不变；初审构建见第 330 节，修复验证见第 331–335 节。
 
 - [x] P2 / P3（AUD-16，中）：河童罗盘读取日程点补齐请求点 → IDLE → WORK 回退。
       用仅记录 WORK 或 WORK / IDLE 的罗盘重写女仆时，不应保留旧的缺项点位；REST 应优先使用新 IDLE。
@@ -16,18 +16,20 @@
       三日程家园中心、创造 / 潜行及完整构建共 57 项检查通过，见 `TESTING.md` 第 333 节。
 - [x] P2（AUD-17，中）：零食柜补齐比较器库存信号及原生库存变化刷新。
       1.7.10 已有 `hasComparatorInputOverride`、`getComparatorInputOverride` 和
-      `Container.calcRedstoneFromInventory`；当前继承默认 false / 0，上游按 27 格填充程度输出。
+      `Container.calcRedstoneFromInventory`；初审时继承默认 false / 0，上游按 27 格填充程度输出。
       已接入目标原生接口，真实比较器调度、库存 setter / markDirty / 提取自动刷新，
       `0→1→8→15→0` 输出及完整构建共 51 项检查通过，见 `TESTING.md` 第 334 节。
-- [ ] P5（AUD-18，中）：妖精身体渲染遵守隐身状态。
-      当前 `RenderEntityFairy` 直接继承 `Render` 并无条件绘制，喷溅隐身药水生效后仍完整显形；
-      旧、新成年、新幼年外观共用此入口。女仆 AUD-14 的修复不覆盖妖精，不引入现代轮廓 API。
-- [ ] P5（AUD-19，低）：妖精受击 / 死亡补齐原生红色覆盖。
-      上游三个妖精渲染器继承 `MobRenderer`；本端静态网格路径未读取 `hurtTime` / `deathTime`。
-      `4f4685c` 女仆 / 背包覆盖的验证不代表妖精已经通过。
+- [x] P5（AUD-18，中）：妖精身体渲染遵守隐身状态。
+      初审时 `RenderEntityFairy` 直接继承 `Render` 并无条件绘制，隐身效果生效后仍完整显形。
+      已按原生观察者钩子隐藏身体，本地可见隐身保留 0.15 alpha；静态网格保留当前颜色与透明孔。
+      旧 / 新成年及幼年四种外观、不可见与本地可见分支和 GL 状态通过第 335 节，不引入现代轮廓 API。
+- [x] P5（AUD-19，低）：妖精受击 / 死亡补齐原生红色覆盖。
+      上游三个妖精渲染器继承 `MobRenderer`；初审时本端静态网格路径未读取 `hurtTime` / `deathTime`。
+      已复用 `MaidHurtOverlay`，按上游红色 texel 混色并保留透明度；四种外观受击 / 死亡 / 恢复、
+      像素权重及 GL 状态通过。妖精与墓碑客户端共 415 项检查，见 `TESTING.md` 第 335 节。
 - [x] P3（AUD-20，低）：禁止女仆继承普通动物的小麦求爱交互，对齐上游 `isFood=false`。
-      当前野生或非主人交互会走 `EntityAnimal.interact`，年龄 0、未求爱时扣生存玩家一份小麦并求爱 600 tick。
-      本端 `createChild` 与上游返回 null 也不同；未发现配偶 AI，不声称已能自然繁殖。
+      初审时野生或非主人交互会走 `EntityAnimal.interact`，年龄 0、未求爱时扣生存玩家一份小麦并求爱 600 tick。
+      初审时本端 `createChild` 与上游返回 null 也不同；未发现配偶 AI，不声称已能自然繁殖。
       已覆写 `isBreedingItem=false`、`createChild=null`；真实玩家交互及普通牛对照通过，见第 332 节。
 - [x] P3（AUD-21，低）：未驯服女仆应拒绝玩家套绳，对齐上游仅主人可牵引。
       1.7.10 final `EntityLiving.interactFirst` 在女仆回调前处理拴绳，需要按目标 API 适配；
@@ -35,9 +37,9 @@
       已在 `allowLeashing` 要求驯服状态，具体玩家仍由原生 UUID 分支判定；解绳、创造和旧野生绳
       解除均保留。完整构建及 18 场景 / 134 项专用服断言通过，见 `TESTING.md` 第 332 节。
 - [x] P5（AUD-22，低）：墓碑补齐金色、带下划线的本地化“女仆之墓”标题行。
-      当前只绘制女仆名；本端已有中英 `entity.touhou_little_maid.tombstone.display` 翻译。
+      初审时只绘制女仆名；本端已有中英 `entity.touhou_little_maid.tombstone.display` 翻译。
       已恢复两行文本与上游 1.6 / 1.85 格高度，名字保留自身颜色；抵消原生名称方法额外增加的
-      `entity.height + 0.5` 偏移。JDK 25 完整构建通过，见 `TESTING.md` 第 331 节。
+      `entity.height + 0.5` 偏移。完整构建见第 331 节，中英文实际渲染及截图复核通过第 335 节。
 
 ## P5 — 女仆受击红色覆盖（2026-12-07）
 
