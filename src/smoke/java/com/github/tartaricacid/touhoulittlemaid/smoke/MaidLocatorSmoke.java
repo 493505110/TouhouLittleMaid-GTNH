@@ -23,6 +23,7 @@ import org.joml.Vector3f;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
 
+import com.github.tartaricacid.touhoulittlemaid.client.renderer.BoneMatrixStack;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.HeadwearPlacement;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.RenderMaid;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.geckolayer.GeckoLayerMaidBackpack;
@@ -53,8 +54,13 @@ final class MaidLocatorSmoke {
     private MaidLocatorSmoke(EntityMaid source) throws Exception {
         maid = new EntityMaid(source.worldObj);
         renderer.setRenderManager(RenderManager.instance);
-        renderBone = RenderMaid.class
-            .getDeclaredMethod("renderBone", AnimatedGeoBone.class, EntityMaid.class, MaidModelEntry.class);
+        renderBone = RenderMaid.class.getDeclaredMethod(
+            "renderBone",
+            AnimatedGeoBone.class,
+            EntityMaid.class,
+            MaidModelEntry.class,
+            BoneMatrixStack.class,
+            float.class);
         renderBone.setAccessible(true);
     }
 
@@ -298,7 +304,7 @@ final class MaidLocatorSmoke {
         GL11.glTranslatef(3, -2, 5);
         float[] before = matrix();
         int depth = GL11.glGetInteger(GL11.GL_MODELVIEW_STACK_DEPTH);
-        renderBone.invoke(renderer, bone, maid, MaidModelPacks.defaultEntry());
+        renderBone.invoke(renderer, bone, maid, MaidModelPacks.defaultEntry(), new BoneMatrixStack(), 1.0F);
         require(captures.size() == count, "attachment render count " + captures.size() + " expected " + count);
         require(GL11.glGetInteger(GL11.GL_MODELVIEW_STACK_DEPTH) == depth, "balanced matrix stack");
         float[] after = matrix();

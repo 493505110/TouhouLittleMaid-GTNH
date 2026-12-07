@@ -5,10 +5,12 @@ import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
@@ -62,12 +64,14 @@ public final class MaidClientSmoke {
     private volatile boolean done;
     private volatile Throwable failure;
     private volatile int entityId = -1;
+    private volatile UUID maidUuid;
     private volatile long frameStart;
     private volatile long frames;
     private volatile long maidRenderCalls;
     private volatile long framesWithMaids;
     private volatile int clientMaidCount;
     private int syncTicks;
+    private volatile int visualSyncTicks;
     private EntityMaid camera;
     private boolean screenshotSaved;
     private int maidsThisFrame;
@@ -123,6 +127,7 @@ public final class MaidClientSmoke {
                     maids.add(next);
                 }
                 maid = maids.get(0);
+                maidUuid = maid.getUniqueID();
                 entityId = maid.getEntityId();
                 if (!performance) {
                     player.inventory.setInventorySlotContents(
@@ -149,6 +154,38 @@ public final class MaidClientSmoke {
                 return;
             }
             ++worldTicks;
+            if (!performance) {
+                require(
+                    maid.isEntityAlive() && world.getEntityByID(entityId) == maid
+                        && maidUuid.equals(maid.getUniqueID()),
+                    "server visual target remains alive with the original identity");
+                require(
+                    maid.dimension == player.dimension && maid.getDistanceSqToEntity(player) < 80 * 80,
+                    "server visual target remains within its registered tracking range");
+                if (visualSyncTicks > 0 && worldTicks % 100 == 0) {
+                    System.out.println(
+                        "MAID_VISUAL_SYNC_SERVER id=" + entityId
+                            + " uuid="
+                            + maidUuid
+                            + " dimension="
+                            + maid.dimension
+                            + " maid="
+                            + maid.posX
+                            + ","
+                            + maid.posY
+                            + ","
+                            + maid.posZ
+                            + " player="
+                            + player.posX
+                            + ","
+                            + player.posY
+                            + ","
+                            + player.posZ
+                            + " watching="
+                            + world.getPlayerManager()
+                                .isPlayerWatchingChunk((EntityPlayerMP) player, maid.chunkCoordX, maid.chunkCoordZ));
+                }
+            }
             if (performance) {
                 double angle = worldTicks * 0.012;
                 player.setPositionAndUpdate(8 * Math.cos(angle), 80, 8 * Math.sin(angle));
@@ -292,45 +329,67 @@ public final class MaidClientSmoke {
                     camera.prevRotationPitch = camera.rotationPitch;
                     mc.renderViewEntity = camera;
                     mc.gameSettings.thirdPersonView = 0;
-                } else if (worldTicks >= 50 && clientTicks % 20 == 0) {
-                    if (guiPhase > 0) ScreenShotHelper
-                        .saveScreenshot(mc.mcDataDir, mc.displayWidth, mc.displayHeight, mc.getFramebuffer());
-                    EntityMaid clientMaid = (EntityMaid) mc.theWorld.getEntityByID(entityId);
-                    require(clientMaid != null, "spawn reaches client");
-                    GuiScreen screen;
-                    switch (guiPhase++) {
-                        case 0:
-                            require(
-                                clientMaid.getHeldItem() != null && clientMaid.getHeldItem()
-                                    .getItem() == Items.iron_sword,
-                                "equipment reaches client");
-                            GeckoKeyframeSmoke.run(clientMaid);
-                            MaidLocatorSmoke.run(clientMaid);
-                            screen = new GuiMaid(mc.thePlayer.inventory, clientMaid);
-                            break;
-                        case 1:
-                            screen = new GuiMaidConfig(mc.thePlayer.inventory, clientMaid);
-                            break;
-                        case 2:
-                            screen = new GuiMaidSkin(clientMaid);
-                            break;
-                        case 3:
-                            screen = new GuiMaidSound(clientMaid);
-                            break;
-                        default:
-                            mc.displayGuiScreen(null);
-                            done = true;
-                            screen = null;
-                            break;
+                } else if (worldTicks >= 50 && guiPhase == 0
+                    && !(mc.theWorld.getEntityByID(entityId) instanceof EntityMaid)) {
+                        if (++visualSyncTicks % 100 == 0) {
+                            System.out.println(
+                                "MAID_VISUAL_SYNC_WAIT ticks=" + visualSyncTicks
+                                    + " id="
+                                    + entityId
+                                    + " uuid="
+                                    + maidUuid
+                                    + " clientEntity="
+                                    + mc.theWorld.getEntityByID(entityId)
+                                    + " dimension="
+                                    + mc.thePlayer.dimension
+                                    + " player="
+                                    + mc.thePlayer.posX
+                                    + ","
+                                    + mc.thePlayer.posY
+                                    + ","
+                                    + mc.thePlayer.posZ);
+                        }
+                        require(visualSyncTicks < 1200, "original visual target reaches the client before timeout");
+                    } else if (worldTicks >= 50 && clientTicks % 20 == 0) {
+                        if (guiPhase > 0) ScreenShotHelper
+                            .saveScreenshot(mc.mcDataDir, mc.displayWidth, mc.displayHeight, mc.getFramebuffer());
+                        EntityMaid clientMaid = (EntityMaid) mc.theWorld.getEntityByID(entityId);
+                        require(clientMaid != null, "spawn reaches client");
+                        require(maidUuid.equals(clientMaid.getUniqueID()), "original maid UUID reaches client");
+                        GuiScreen screen;
+                        switch (guiPhase++) {
+                            case 0:
+                                require(
+                                    clientMaid.getHeldItem() != null && clientMaid.getHeldItem()
+                                        .getItem() == Items.iron_sword,
+                                    "equipment reaches client");
+                                GeckoKeyframeSmoke.run(clientMaid);
+                                MaidLocatorSmoke.run(clientMaid);
+                                screen = new GuiMaid(mc.thePlayer.inventory, clientMaid);
+                                break;
+                            case 1:
+                                screen = new GuiMaidConfig(mc.thePlayer.inventory, clientMaid);
+                                break;
+                            case 2:
+                                screen = new GuiMaidSkin(clientMaid);
+                                break;
+                            case 3:
+                                screen = new GuiMaidSound(clientMaid);
+                                break;
+                            default:
+                                mc.displayGuiScreen(null);
+                                done = true;
+                                screen = null;
+                                break;
+                        }
+                        if (screen != null) {
+                            mc.displayGuiScreen(screen);
+                            require(mc.currentScreen == screen, "open native GUI");
+                            System.out.println(
+                                "MAID_GUI_PASS " + screen.getClass()
+                                    .getSimpleName());
+                        }
                     }
-                    if (screen != null) {
-                        mc.displayGuiScreen(screen);
-                        require(mc.currentScreen == screen, "open native GUI");
-                        System.out.println(
-                            "MAID_GUI_PASS " + screen.getClass()
-                                .getSimpleName());
-                    }
-                }
             }
             if (done) {
                 if (!screenshotSaved) {

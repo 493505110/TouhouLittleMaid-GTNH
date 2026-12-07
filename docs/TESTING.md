@@ -9436,3 +9436,162 @@ Temurin JDK `25.0.5.1+2`、默认配置缓存：`BUILD SUCCESSFUL in 2m 33s`，4
 日志 `_work/upstream-round8-fixes/acceptance-package-build.log`；独立附属 5 类、控制器 14 类均不高于
 Java 17 major 61，且生产类和附属发现夹具的包边界检查通过。runner PowerShell 语法及 diff 检查通过。
 此处仅为完整构建 / 打包证据，尚不声明本次正式 JAR 已在 Java 17 游戏中通过；运行结果后续追加。
+
+## 359. P6：第八轮最终干净构建与固定发布 JAR
+
+生产与验收输入提交 `ceb9d2f`，构建开始时工作区干净；锁定上游仍为 `8a3ac5e9`，未改动 ref。
+
+```powershell
+.\gradlew.bat -I scripts/maid-client-smoke.gradle -I scripts/maid-dedicated-acceptance.gradle build packageMaidClientSmoke verifyMaidDedicatedAcceptanceJars --console=plain
+```
+
+Temurin JDK `25.0.5.1+2`、默认配置缓存：`BUILD SUCCESSFUL in 2m 19s`，43 任务
+（25 执行、18 up-to-date），Spotless、主源码及三类验收源 Checkstyle 通过，配置缓存保存。
+独立附属 5 类 / 控制器 14 类 Java 17 打包校验再次通过；`test` 为 NO-SOURCE。
+日志 `_work/upstream-round8-fixes/final-release-build.log`，产物检查为同目录 `final-release-verification.json`。
+
+- 正式产物：`build/libs/touhou_little_maid-ceb9d2f.jar`，30,474,496 字节。
+- SHA-256：`BE64DEF0DD73DFD9EDC49C664EE216E7AE3063DB8C8DD77C8340609538981AF7`。
+- 基础层 3249 类均 major ≤52；Multi-Release 的 Java 9 / 11 / 21 / 25 层分别为 2 / 497 / 612 / 4 类，均不高于其层级。
+- 清单含 Multi-Release；新生产类、11 公共 / 3 客户端 Mixin 和箭 / 诱导五字段映射存在；无 smoke 类。
+- MIT、资产 CC、上游及 vendored 第三方许可 / NOTICE 文件在正式包内，未新增导入上游资产。
+
+后续整包验收固定上述路径和 SHA，测试控制器 / 附属独立放入隔离实例，源包及原世界不改。
+首次启动编排误用 PowerShell 脚本之后的旧 LASTEXITCODE，尽管产物 JSON 已 PASS，仍在启动专用服前退出；
+改用脚本异常传播后启动，没有重新构建或更换 JAR，也不把该次编排退出计为游戏失败。
+
+## 360. P6：第八轮固定发布包 Java 17 完整专用服双 JVM 回归
+
+使用第 359 节同一正式 JAR / SHA-256，没有重新构建；控制器与独立背包附属单独注入隔离副本。
+
+```powershell
+$taskRelease = (Resolve-Path 'build/libs/touhou_little_maid-ceb9d2f.jar').Path
+$taskJava17 = '_work/gradle-home/jdks/eclipse_adoptium-17-amd64-windows.2/bin/java.exe'
+.\scripts\run-maid-dedicated-acceptance.ps1 -JavaExecutable $taskJava17 -JavaMajor 17 -ReleaseJar $taskRelease -SourceServerDirectory '_work/full-pack-smoke/server-2.9.0' -SkipBuild
+```
+
+实际 Temurin `17.0.21+9`；隔离实例 `_work/maid-dedicated-acceptance/java17-20261208-024011-874`，
+219 个顶层 / 220 个全部 mods JAR。write / read 两个独立 JVM 均以 0 退出，
+`dedicated-result-write.txt` 与 `dedicated-result-read.txt` 均为 PASS，全部 runner 必需 marker 通过，
+根日志 `_work/upstream-round8-fixes/java17-dedicated.log` 为 `DEDICATED_ACCEPTANCE_RUNNER_PASS java=17`。
+runner 在两阶段后逐一核对输入 JAR 哈希，正式包仍为第 359 节 SHA；实际 JVM、输入和文件清单见实例 runtime / manifest。
+另逐一核对全部 220 个保留 / 注入的运行时 JAR 副本，均与 manifest 一致（`DEDICATED_RUNTIME_COPIES_SHA_PASS count=220`）。
+
+- write 新增 `DEDICATED_UPSTREAM_ROUND7_WIRING_PASS`：原生箭飞行 / 插地 NBT 进入生产拾取入口，
+  正常 world spawn 注入苦力怕避让优先级 1 / 牛诱导优先级 3，重复 join 不重复任务，生产类来自正式包。
+- `DEDICATED_UPSTREAM_ROUND8_WIRING_PASS`：熔炉换输入归零和断燃降温、生产女仆 tick 的水桶转换 / 容器归还、
+  实际火伤触发保护响应及后续抗火免疫；这些代表性接线不代替第 350–357 节完整专项。
+- 野餐、七色床染色、NoAI、活动范围、水下 / 食物导航、陆地 evaluator 与 15 例箭保护通过；
+  当前行为记录 `nativeEntityUpdates=304`，显式实体更新不冒充全部自然世界调度。
+- 独立背包附属发现 / 字段同步、备份轮换 / 损坏索引 / 重启恢复 / 未加载重复 UUID 防护通过；
+  read 验证 NoAI 跨 JVM NBT 和同一暮色小鸟 UUID `79bbcbab-2152-44b0-9081-74372132da1a` 的 Anvil 重载。
+
+完整包首次加载 3814 个 BetterQuesting 任务耗时较长；只读线程快照确认等待任务数据读取，
+没有因此重启或放松超时。两阶段 stderr 均保留 ForgeModContainer.onAvailable 的
+`SEVERE: Could not dispatch event`，未附详细异常堆栈；验收随后完成，不声明完整包零警告 / 零错误。
+本轮不验证真实 socket 双人 GUI、全部第三方容器 / 路径 hook、客户端像素或真人听感。
+
+## 361. P6：第八轮固定发布包完整客户端回归
+
+客户端使用第 359 节正式 JAR，Temurin `17.0.21+9`，隔离副本
+`_work/maid-full-pack-smoke/visual-1-20261208-025304-977`，manifest 含 243 个顶层 JAR。
+
+首次运行未设置 GALLIUM_DRIVER，实际为 Microsoft Corporation / D3D12 (Microsoft Basic Render Driver)、
+OpenGL 4.2 Core / Mesa `26.2.6 (git-a44c011e2d)`；完整加载后、进入验收世界前以 `-2147024809` 退出，
+没有 PASS、截图或 Java 崩溃报告，不计为通过，也不据此断定唯一根因。
+根日志 `_work/upstream-round8-fixes/java17-client-visual.log`，运行日志、参数、runtime / manifest 已复制到
+`_work/upstream-round8-fixes/client-first-failure/`。后续在同一隔离副本显式设置 GALLIUM_DRIVER=llvmpipe 重试，
+不重新构建或更换正式 JAR。
+
+llvmpipe 首次重试实际为 Mesa / llvmpipe (LLVM 23.1.4, 256 bits)、OpenGL 4.6 Core。
+成功进入世界并通过祭坛 / 背包检查，但 `worldTicks=157 guiPhase=0` 的客户端实体同步断言失败，
+没有 PASS；runner 正确拒绝该次退出码 0 的失败。日志及输入已另存
+`_work/upstream-round8-fixes/client-sync-failure/`，根日志为 `java17-client-visual-retry.log`。
+
+核对原生 EntityTrackerEntry：发送实体取决于玩家开始观看区块，服务端固定推进 50 tick 不证明客户端已收到实体。
+夹具新增最多 1200 个客户端 tick 的有界等待，记录双方位置、维度、区块观看状态及原 ID / UUID；
+服务端目标必须持续存活、保持身份且在注册的 80 格追踪范围内，客户端收到后核对相同 UUID。
+不重新生成或注入客户端女仆，原装备 / GUI 断言继续保留；等待后结果仍以实际重跑为准。
+
+```powershell
+.\gradlew.bat -I scripts/maid-client-smoke.gradle spotlessApply build packageMaidClientSmoke --console=plain
+```
+
+夹具变更后的 Temurin JDK `25.0.5.1+2` 完整构建 `BUILD SUCCESSFUL in 3m 40s`，
+38 任务（20 执行、18 up-to-date），主源码 / 客户端 Checkstyle 与 Spotless 通过，配置缓存保存。
+日志 `_work/upstream-round8-fixes/client-sync-build.log`，新客户端控制器 SHA-256
+`408CB420F4B15D36221EC41A4D9593D4FBA91D0215E47F63A782BFEC074C0A05`。
+本次构建产物没有替换固定生产输入，后续仍显式选择第 359 节 `ceb9d2f` JAR / SHA。
+
+同步等待后的实际运行中，区块观看状态由 false 变为 true，原女仆 UUID / 装备同步及
+`MAID_GECKO_KEYFRAME_PASS sounds=8 particles=4` 通过；随后在 `worldTicks=989 guiPhase=1`
+失败，根因为定位骨骼夹具仍反射旧三参数 `RenderMaid#renderBone`，抛出 NoSuchMethodException。
+该次仍无 PASS，日志 / runtime / manifest 另存 `_work/upstream-round8-fixes/client-locator-signature-failure/`，
+根日志 `java17-client-visual-sync.log`。不能把同步通过外推为整次客户端通过。
+
+夹具改为反射当前五参数入口，传入真实 `BoneMatrixStack` 与不透明 `bodyAlpha=1.0F`；
+保留原 GL 父矩阵、真实 Forge 物品渲染回调、父子位移、隐藏和矩阵恢复断言。
+没有改动生产渲染器或重算坐标替代实际渲染。再次执行上面完整构建 / 打包命令，
+`BUILD SUCCESSFUL in 20s`，38 任务（6 执行、32 up-to-date），Spotless / Checkstyle 通过，配置缓存保存。
+日志 `_work/upstream-round8-fixes/client-locator-build.log`；新控制器 SHA-256 为
+`DD07A4992A70D0AE1872994826E79ED05CB5A80C1BB1F411E8AD82799B51EE91`，生产输入继续固定不变。
+
+最终重跑保持同一隔离副本、Java 17、Mesa 原生目录及既有 mesa-only agent；调用时临时设置
+`GALLIUM_DRIVER=llvmpipe`，结束后恢复原环境值：
+
+```powershell
+.\scripts\run-maid-full-pack-smoke.ps1 -CachedArguments '_work/full-pack-smoke/launch-242.args' -SourceGameDirectory '_work/full-pack-smoke/game' -JavaExecutable '_work/gradle-home/jdks/eclipse_adoptium-17-amd64-windows.2/bin/java.exe' -ProductionJar 'build/libs/touhou_little_maid-ceb9d2f.jar' -Mode visual -MaidCount 1 -SkipBuild -ReuseDirectory '_work/maid-full-pack-smoke/visual-1-20261208-025304-977' -NativeLibraryDirectory 'D:/Projects/GTNH-Lite/work/toolchains/mesa26-mingw/x64' -JvmArgument @('-Djava.awt.headless=true','-javaagent:D:/Projects/TouhouLittleMaid-GTNH/_work/full-pack-smoke/mesa-only-agent-java17.jar=D:/Projects/GTNH-Lite/work/toolchains/mesa26-mingw/x64/opengl32.dll')
+```
+
+游戏及 runner 均以 0 退出，新 `result.txt=PASS`、`MAID_CLIENT_COMPLETE_PASS mode=visual` 与
+`MAID_FULL_PACK_RUNNER_PASS count=1` 齐全，无 `MAID_CLIENT_FAIL`。根日志
+`_work/upstream-round8-fixes/java17-client-visual-locator.log`；本次独立归档位于隔离实例
+`runs/20261208-033828-960/count-1/`，包含 stdout / stderr、参数、runtime、manifest、graphics 和截图。
+实际日志确认 Mesa / llvmpipe（LLVM 23.1.4, 256 bits）、OpenGL 4.6 Core / Mesa 26.2.6，
+Angelica 采用该验收配置的 DIRECT 模式；不把软件渲染结果外推到所有显卡 / 渲染配置。
+
+- 祭坛与背包装卸、原实体同 UUID / 装备同步、Gecko 关键帧（声音事件 8 / 粒子 4）通过。
+- 定位矩阵 15 例、7 种背包、背部物品平移 / 隐藏和真实 Et Futurum 旗帜两色 / 图案通过。
+- 此隔离实例实际加载的 254 个模型 ID、其中 252 个头部适配检查和 16 页附件图集通过；
+  此为运行时加载数量，不改写锁定上游的 234 个模型目录清点。
+- GuiMaid、GuiMaidConfig、GuiMaidSkin、GuiMaidSound 四页打开检查通过。
+- 已实际查看归档内全部 21 张截图：四种 GUI、音效页重复末帧，以及 `attachments-0.png` 至 `15.png`。
+  模型缩略图与附件可见；图集大尺寸模型 / 自带装饰会跨格，不据此宣称所有模型装饰与装备无相交。
+  末帧仍为音效页，没有把它当作额外的世界截图或真实音频试听。
+
+运行后逐一核对 manifest 内全部 243 个运行时 JAR 副本、241 个保留源 JAR、固定生产包和独立控制器 SHA，
+全部一致；核对结果 `_work/upstream-round8-fixes/client-final-verification.json=PASS`。
+正式包仍为第 359 节 SHA，控制器仍为上面的 DD07…EE91，源实例和原世界未改。
+
+最终运行仍记录 Forge loadComplete 的 `SEVERE: Could not dispatch event` 和 145 missing / 0 broken textures。
+早先首跑另有 AE2 导出中的 `wireFineLumiium` 缺项 / CircuitComponentFakeItem 异常；
+最终重跑的 AE2 使用既有 CSV 缓存并跳过导出，不能说该问题已修复。
+相关异常未见女仆调用栈，不能把本次通过描述为完整包零错误。
+OpenAL 不能打开默认输出设备，实际进入 Silent Mode；关键帧声音事件检查不等同真人听测。
+本轮未覆盖系统 IME、真实 socket 双人 GUI、全部第三方容器 / 路径 hook、大量同屏性能或全系统逐方法等价。
+
+## 362. P4 / P6：系统 IME 原生工具预检及本轮边界
+
+本轮早先的 Windows 原生工具 `list_apps` 成功返回应用清单，当时没有游戏窗口；仅证明该次 helper 可用，
+没有执行中文组合、候选选择或焦点切换。随后完整客户端加载期间重新检查，node 会话先因闲置重置；
+重新初始化后 `list_apps` 超时，按 computer-use skill 等待并重试一次仍超时，再显式重置、初始化后第三次仍返回
+`computer-use request timed out: list_apps`。没有取得唯一目标窗口，因此未发送任何游戏键盘 / 鼠标输入。
+
+该结果既不把历史工具失败永久外推到当前环境，也不把一次枚举成功标为 IME 通过。
+系统输入法组合 / 候选 / 焦点切换仍须单独验收；整段 Unicode / SDL 文本注入不能替代真实输入法操作。
+
+## 363. P6：第七、八轮对齐收尾核对
+
+锁定参考仍为 `8a3ac5e9eacf0c6d63adf8832949f3ce81484fe6`，只读参考工作区干净。
+本轮确认的 AUD-34–40 及接续 AUD-41–43 均已分片修复、完整构建并提交；
+第 350–357 节记录目标 API、正常调用链、原生专项及各自边界，未用最终包的代表检查替代这些专项。
+最终生产输入为干净 `ceb9d2f` 构建，发布结构 / 字节码 / 许可见第 359 节，
+同一 SHA 的 Java 17 完整 GTNH 专用服双 JVM 和客户端结果见第 360–361 节。
+后续夹具两次修正只改变独立 smoke JAR，均重新完整构建，生产代码和固定发布输入没有变化。
+
+`PLAN.md` / `PORTING_TODO.md` 当前条目按上述证据更新，历史专项的“当时未验完整包”范围保留。
+已确认的既定范围实现差距 AUD-01–43 均有完成记录；本次收尾表示所列范围与回归完成，
+不声明锁定上游与本端全系统等价，也不把缺失现代模组集成或用户放弃功能重新纳入。
+大量活动女仆性能仍为已知限制，系统 IME 和真人听测保留未完成状态；第 362 节记录本轮工具障碍。
+文档收尾的 `git diff --check` 通过，四份计划 / 审计 / 待办 / 验收文档共 11 个本地 Markdown 链接均存在；
+最后仅修改文档，按 `AGENTS.md` 不再为此重复运行 Gradle 或游戏。
