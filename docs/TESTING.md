@@ -18,6 +18,9 @@
 同目录的 `-dev`、`-sources`、`-api`、`-preshadow` 和
 `-predowngrade` 等辅助产物用于开发。
 
+2026-12-08 已修复 API JAR 降级时缺少本项目实现类的查找诊断，验证见第 349 节；
+下文更早章节保留当时的报错记录。
+
 ## 2. 精简开发实例（推荐日常使用）
 
 完整 GTNH 2.9.0 有 242 个 mod，启动 5–10 分钟，不适合迭代。建一个约 40 个
@@ -9154,3 +9157,35 @@ Temurin JDK `25.0.5.1+2`、默认配置缓存：`BUILD SUCCESSFUL in 2m 5s`，30
 
 本次未新运行 Java 17 完整 GTNH 客户端 / 专用服，也不扩展为全系统等价或性能达标声明。
 本节及其链接的纯文档收尾按 AGENTS 规则检查 diff、链接与一致性，不额外触发 Gradle。
+
+## 349. P0：API JAR 字节码降级类路径
+
+GTNHGradle 2.0.33 的 `downgradeApiJar` 未追加项目主类输出，JvmDowngrader 2.0.1
+默认只取 `main.compileClasspath`。API 中的实体、任务和 GUI 接口会调用非 API 实现类，
+因此缺少其类型元数据。已核对本地插件任务的真实 `classpath` getter / setter，
+在 `build.gradle.kts` 中将 `main.output.classesDirs` 追加到该任务类路径；
+文件集合保留编译依赖，不修改 API JAR 输入范围、降级目标或运行时依赖。
+
+Temurin JDK `25.0.5.1+2`、默认配置缓存，修复前后均运行：
+
+```powershell
+.\gradlew.bat build --console=plain
+```
+
+- 修复前：`baseline-build.log` 为 `BUILD SUCCESSFUL in 6m 24s`，但含 136 条
+  `ClassDowngrader ... ERROR: Could not find class`，涉及 8 个本项目实现类。
+- 修复后：`fixed-build.log` 为 `BUILD SUCCESSFUL in 3m 27s`，30 项任务
+  （14 执行、16 up-to-date）；`downgradeApiJar` 实际执行，日志 ERROR 为零，Spotless / Checkstyle 通过。
+- 增量复跑：`cached-build.log` 为 `BUILD SUCCESSFUL in 11s`，30 项任务均 up-to-date。
+  配置缓存保持开启并成功保存；本次因动态插件版本缓存过期重新配置，不声称已复用配置缓存。
+
+上述日志和 `artifact-verification.json` 位于 `_work/bytecode-downgrade-fix/`。
+产物检查通过：API JAR 的 160 个类与修复前清单完全一致，全部位于 `api/**`；
+101 个基础类均为 major 52，59 个 MR21 类均为 major 65，未混入解析所需的实现类。
+正式 JAR 的 3243 个基础类均不超过 major 52，608 个 MR21 类均为 major 65；
+依赖的 MR9 / MR11 / MR25 类版本符合目录。两包均保留 `Multi-Release: true`，
+无重复 ZIP 项，正式包无本项目 smoke 类。
+
+当前没有 `src/test`，`test` 为 NO-SOURCE；此前临近 `downgradeTestClasses` 的同类
+ERROR 是并行日志位置造成的归因偏差，实际来自 API JAR 降级。本次仅修复构建类路径，
+不额外启动 Minecraft，也不由字节码版本检查推断 Java 8 运行支持。

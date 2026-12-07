@@ -3,6 +3,16 @@
 规则：任何发现的 API 降级、依赖缺失、行为差异都记录在这里，并标注阶段。
 完成的条目不删除，改为 `[x]` 并备注验证方式。
 
+## P0 — API JAR 字节码降级（2026-12-08）
+
+- [x] 修复 GTNHGradle 2.0.33 / JvmDowngrader 2.0.1 的 `downgradeApiJar` 类路径缺项。
+      默认 `main.compileClasspath` 不含本项目编译输出，API 引用 `EntityMaid`、`AttackListData`
+      和 `AbstractMaidContainerGui` 等实现类时产生 136 条类查找 ERROR，但构建仍返回成功。
+      构建脚本为该任务追加 `main.output.classesDirs`，保留原依赖和编译任务依赖关系；
+      完整构建实跑降级后 ERROR 为零，API 类清单不变，基础 / MR21 字节码检查通过，见
+      [TESTING.md](TESTING.md) 第 349 节。当前无 `src/test`，历史上临近
+      `downgradeTestClasses` 的同类诊断实际来自并行的 API JAR 降级，无需修改测试任务。
+
 ## 第六轮上游续查（2026-12-07，4ecc4d0）
 
 对照只读锁定上游 `8a3ac5e9`，新增五项静态调用链确认的差异；详细双端证据见

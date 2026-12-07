@@ -1,5 +1,6 @@
 import org.gradle.api.plugins.quality.Checkstyle
 import com.gtnewhorizons.retrofuturagradle.minecraft.RunMinecraftTask
+import xyz.wagyourtail.jvmdg.gradle.task.DowngradeJar
 
 plugins {
     id("com.gtnewhorizons.gtnhconvention")
@@ -18,6 +19,12 @@ tasks.named<Jar>("sourcesJar") {
 }
 tasks.named<Jar>("jar") {
     manifest.attributes["MixinConfigs"] = "mixins.touhou_little_maid.json"
+}
+
+// API classes reference implementation types outside the API jar. Supply their
+// compiled definitions so JvmDowngrader can resolve the full type hierarchy.
+tasks.named<DowngradeJar>("downgradeApiJar") {
+    classpath = classpath.plus(sourceSets.main.get().output.classesDirs)
 }
 
 // Vendored third-party code: keep the upstream formatting and skip the
