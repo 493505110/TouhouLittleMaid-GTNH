@@ -207,6 +207,8 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
     private final MaidShield shield = new MaidShield(this);
     private MaidFishingHook fishingHook;
     private int workMealHeartDelay;
+    private boolean updatingPotionEffects;
+    private boolean clearProtectionPotionEffects;
     private int gomokuWinCount;
     public static final String FURNACE_BACKPACK_NBT = "MaidBackpackFurnace";
     public static final String TANK_BACKPACK_NBT = "MaidBackpackTank";
@@ -2487,6 +2489,29 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
                 float previousHealth = getHealth();
                 setHealth(previousHealth - event.getAmount());
                 func_110142_aN().func_94547_a(source, previousHealth, event.getAmount());
+            }
+        }
+    }
+
+    /** PORT: MagicProtectBauble#onInjured may run inside 1.7.10's mutable potion-map iterator. */
+    public void clearPotionEffectsFromProtection() {
+        if (this.updatingPotionEffects) {
+            this.clearProtectionPotionEffects = true;
+        } else {
+            clearActivePotions();
+        }
+    }
+
+    @Override
+    protected void updatePotionEffects() {
+        this.updatingPotionEffects = true;
+        try {
+            super.updatePotionEffects();
+        } finally {
+            this.updatingPotionEffects = false;
+            if (this.clearProtectionPotionEffects) {
+                this.clearProtectionPotionEffects = false;
+                clearActivePotions();
             }
         }
     }

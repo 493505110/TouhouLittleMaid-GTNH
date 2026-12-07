@@ -8,7 +8,10 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.item.EntityXPOrb;
 import net.minecraft.entity.projectile.EntityArrow;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.potion.Potion;
+import net.minecraft.potion.PotionEffect;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.DamageSource;
 import net.minecraft.util.MathHelper;
@@ -21,6 +24,7 @@ import com.github.tartaricacid.touhoulittlemaid.api.bauble.BaubleManager;
 import com.github.tartaricacid.touhoulittlemaid.api.bauble.IMaidBauble;
 import com.github.tartaricacid.touhoulittlemaid.api.task.IRangedAttackTask;
 import com.github.tartaricacid.touhoulittlemaid.api.task.meal.MaidMealType;
+import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityExtinguishingAgent;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityPowerPoint;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.init.MaidAchievements;
@@ -83,12 +87,31 @@ public final class MaidBaubleHelper {
     }
 
     public static float modifyInjury(EntityMaid maid, DamageSource source, float amount) {
-        if (!BaubleManager.hasBindings()) {
+        if (amount <= 0.0F) {
             return amount;
         }
         MutableFloat damage = new MutableFloat(amount);
-        boolean cancelled = anyEquipped(maid, (bauble, stack) -> bauble.onInjured(maid, stack, source, damage));
-        return cancelled ? 0.0F : damage.floatValue();
+        BaubleInventory inventory = maid.getBaubleInventory();
+        // PORT: upstream MaidLivingEntityEvent#onLivingDamage uses the unlocked inventory's slot order.
+        for (int slot = 0; slot < inventory.getUnlockedSlots(); slot++) {
+            ItemStack stack = inventory.getStackInSlot(slot);
+            if (stack == null || stack.stackSize <= 0) {
+                continue;
+            }
+            IMaidBauble bauble = BaubleManager.getBauble(stack);
+            if (bauble != null) {
+                if (bauble.onInjured(maid, stack, source, damage)) {
+                    return 0.0F;
+                }
+            } else if (protects(stack.getItem(), source)) {
+                Item item = stack.getItem();
+                damageBauble(maid, slot);
+                applyProtectionResponse(maid, item);
+                MaidAchievements.USE_PROTECT_BAUBLE.award(maid.getOwner());
+                return 0.0F;
+            }
+        }
+        return damage.floatValue();
     }
 
     public static boolean onDeath(EntityMaid maid, DamageSource source) {
@@ -131,13 +154,7 @@ public final class MaidBaubleHelper {
                 return true;
             }
         }
-        int slot = findProtectSlot(maid, source);
-        if (slot < 0) {
-            return false;
-        }
-        damageBauble(maid, slot);
-        MaidAchievements.USE_PROTECT_BAUBLE.award(maid.getOwner());
-        return true;
+        return false;
     }
 
     public static boolean canPreventDeath(EntityMaid maid, DamageSource source) {
@@ -195,27 +212,46 @@ public final class MaidBaubleHelper {
             .findEquipped(ModItems.MUTE_BAUBLE) >= 0;
     }
 
-    private static int findProtectSlot(EntityMaid maid, DamageSource source) {
-        BaubleInventory inventory = maid.getBaubleInventory();
-        if (source.isExplosion()) {
-            return inventory.findEquipped(ModItems.EXPLOSION_PROTECT_BAUBLE);
+    private static boolean protects(Item item, DamageSource source) {
+        return item == ModItems.EXPLOSION_PROTECT_BAUBLE && source.isExplosion()
+            || item == ModItems.FIRE_PROTECT_BAUBLE && source.isFireDamage()
+            || item == ModItems.PROJECTILE_PROTECT_BAUBLE && source.isProjectile()
+            || item == ModItems.MAGIC_PROTECT_BAUBLE && source.isMagicDamage()
+            || item == ModItems.FALL_PROTECT_BAUBLE && source == DamageSource.fall
+            || item == ModItems.DROWN_PROTECT_BAUBLE && source == DamageSource.drown;
+    }
+
+    // PORT: upstream FireProtectBauble, DrownProtectBauble and MagicProtectBauble injury responses.
+    private static void applyProtectionResponse(EntityMaid maid, Item item) {
+        if (item == ModItems.FIRE_PROTECT_BAUBLE) {
+            maid.addPotionEffect(new PotionEffect(Potion.fireResistance.id, 300));
+            maid.worldObj
+                .spawnEntityInWorld(new EntityExtinguishingAgent(maid.worldObj, maid.posX, maid.posY, maid.posZ));
+        } else if (item == ModItems.DROWN_PROTECT_BAUBLE) {
+            // EntityLivingBase resets native 1.7.10 air to 300; there is no maximum-air attribute.
+            maid.setAir(300);
+            spawnProtectionParticle(maid, "bubble");
+        } else if (item == ModItems.MAGIC_PROTECT_BAUBLE) {
+            maid.clearPotionEffectsFromProtection();
+            spawnProtectionParticle(maid, "cloud");
+        } else if (item == ModItems.FALL_PROTECT_BAUBLE || item == ModItems.PROJECTILE_PROTECT_BAUBLE) {
+            spawnProtectionParticle(maid, "cloud");
         }
-        if (source.isFireDamage()) {
-            return inventory.findEquipped(ModItems.FIRE_PROTECT_BAUBLE);
+    }
+
+    private static void spawnProtectionParticle(EntityMaid maid, String particle) {
+        if (maid.worldObj instanceof WorldServer server) {
+            server.func_147487_a(
+                particle,
+                maid.posX,
+                maid.posY + maid.height * 0.5D,
+                maid.posZ,
+                "bubble".equals(particle) ? 8 : 20,
+                maid.width * 0.5D,
+                maid.height * 0.5D,
+                maid.width * 0.5D,
+                0.02D);
         }
-        if (source.isProjectile()) {
-            return inventory.findEquipped(ModItems.PROJECTILE_PROTECT_BAUBLE);
-        }
-        if (source.isMagicDamage()) {
-            return inventory.findEquipped(ModItems.MAGIC_PROTECT_BAUBLE);
-        }
-        if (source == DamageSource.fall) {
-            return inventory.findEquipped(ModItems.FALL_PROTECT_BAUBLE);
-        }
-        if (source == DamageSource.drown) {
-            return inventory.findEquipped(ModItems.DROWN_PROTECT_BAUBLE);
-        }
-        return -1;
     }
 
     private static void damageBauble(EntityMaid maid, int slot) {

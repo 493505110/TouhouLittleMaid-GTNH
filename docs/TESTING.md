@@ -9390,3 +9390,32 @@ Temurin JDK `25.0.5.1+2`、默认配置缓存：`BUILD SUCCESSFUL in 2m 26s`，3
 现代 capability 使用目标 1.7.10 流体注册 / 容器接口映射。未新验实际 GTNH 第三方液体容器、
 客户端预测 / 画面或 Java 17 完整包；不保证任意第三方容器及库存事件 hook 的行为。
 专项不进生产 JAR，`test` 为 NO-SOURCE；未出现本片实现 API 类查找 ERROR。
+
+## 357. P3：保护饰品受伤阶段及附带响应
+
+AUD-43：六类内置保护与扩展 onInjured 在 Forge 受伤、护甲 / 药水减伤和吸收后按解锁槽顺序处理，
+仅正实际伤害进入；灵巧布保留攻击阶段，不死饰品保留死亡阶段。防火给予 300 tick 抗火并生成生产灭火实体，
+防溺水补回目标原生 300 空气，防魔法清除全部药效，溺水 / 魔法 / 跌落 / 投射物发送对应粒子。
+毒伤发生在原生药效迭代内时，延迟至该迭代 finally 后清除，避免修改遍历中的映射。
+已核实 EntityLivingBase 的 updatePotionEffects / clearActivePotions、WorldServer 粒子入口和 PacketBuffer。
+
+```powershell
+.\gradlew.bat -I scripts/maid-protection-response-smoke.gradle -PprotectionResponseSmokeNativeJdk=true spotlessApply build runServer --console=plain
+```
+
+Temurin JDK `25.0.5.1+2`、默认配置缓存：`BUILD SUCCESSFUL in 2m 57s`，37 任务
+（19 执行、18 up-to-date），Spotless / 主源码与专项 Checkstyle 通过，配置缓存保存。
+日志 `_work/upstream-round8-fixes/protection-build-smoke.log`；
+`_work/maid-protection-response-smoke/run-1796668262930/result.txt=PASS`，
+`MAID_PROTECTION_RESPONSE_PASS checks=124`。
+
+原生 attackEntityFrom 覆盖女仆 / Forge 两层攻击与受伤取消、既有抗火免疫、受击冷却、完全吸收、
+内置 / 扩展槽顺序和取消、混合火焰 / 爆炸来源的首匹配槽、最后一点耐久、灵巧布前置，以及其余三类保护。
+46 个真实世界 tick 验证自然燃烧触发一次、300 tick 抗火、生产灭火实体实际清除附近牛 / 女仆 / 火块；
+持续水下补气后不再每 20 tick 耗耐久，卸下饰品后原生溺水仍伤血；自然毒伤同时清除毒、缓慢和再生，
+无迭代失败或重复耗损。内存网络记录并序列化实际 S2APacketParticles，确认 bubble 8 / cloud 20 及取消分支无响应粒子。
+
+1.7.10 没有 LivingDamageEvent，沿用现有 damageEntity 晚期适配；没有最大空气属性，使用原生 300。
+原生粒子包向 16 格内玩家发送，分布和速度按目标包参数映射，不保证现代轨迹 / 可见范围完全一致。
+本片为 JDK 25 精简专用服；未新验实际 socket、客户端粒子画面或 Java 17 完整 GTNH，
+也不等同真人听测。专项不进生产 JAR，`test` 为 NO-SOURCE；未出现本片实现 API 类查找 ERROR。
