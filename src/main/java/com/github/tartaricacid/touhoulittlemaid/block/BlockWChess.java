@@ -151,7 +151,10 @@ public class BlockWChess extends Block {
             return false;
         }
         TileEntityWChess chess = (TileEntityWChess) tile;
-        if (!chess.isPlayerTurn() && !chess.isCheckmate()) {
+        if (!chess.isPlayerTurn() && !chess.isCheckmate()
+            && !chess.isStalemate()
+            && !chess.isMoveNumberLimit()
+            && !chess.isRepeat()) {
             return false;
         }
         ItemStack held = player.getHeldItem();
@@ -242,6 +245,10 @@ public class BlockWChess extends Block {
 
     public static void applyAiMove(TileEntityWChess chess, EntityPlayer player, BoardGameAiResponseMessage message) {
         if (chess.isInvalid() || chess.isPlayerTurn()
+            || chess.isCheckmate()
+            || chess.isStalemate()
+            || chess.isMoveNumberLimit()
+            || chess.isRepeat()
             || !chess.getChessData()
                 .toFen()
                 .equals(message.position)
@@ -255,6 +262,7 @@ public class BlockWChess extends Block {
             }
             if (position.inCheck()) {
                 chess.setCheckmate(true);
+                player.addChatComponentMessage(new ChatComponentTranslation("message.touhou_little_maid.cchess.win"));
                 EntitySit seat = EntitySit
                     .findSeat(chess.getWorldObj(), chess.xCoord, chess.yCoord, chess.zCoord, EntitySit.BOARD_GAME);
                 if (seat != null && seat.riddenByEntity instanceof EntityMaid maid && maid.isOwnedBy(player)) {
@@ -264,6 +272,7 @@ public class BlockWChess extends Block {
                 }
             } else {
                 chess.setStalemate(true);
+                player.addChatComponentMessage(new ChatComponentTranslation("message.touhou_little_maid.cchess.draw"));
             }
         } else {
             if (message.move == 0 || !position.legalMove(message.move) || !position.makeMove(message.move)) {
@@ -277,6 +286,8 @@ public class BlockWChess extends Block {
             if (position.isMate()) {
                 if (position.inCheck() && WChessUtil.isPlayer(position)) {
                     chess.setCheckmate(true);
+                    player.addChatComponentMessage(
+                        new ChatComponentTranslation("message.touhou_little_maid.cchess.lose"));
                     EntitySit seat = EntitySit
                         .findSeat(chess.getWorldObj(), chess.xCoord, chess.yCoord, chess.zCoord, EntitySit.BOARD_GAME);
                     if (seat != null && seat.riddenByEntity instanceof EntityMaid maid) {
@@ -285,10 +296,13 @@ public class BlockWChess extends Block {
                     }
                 } else {
                     chess.setStalemate(true);
+                    player.addChatComponentMessage(
+                        new ChatComponentTranslation("message.touhou_little_maid.cchess.draw"));
                 }
             } else if (WChessUtil.reachMoveLimit(position) || WChessUtil.isRepeat(position)) {
                 chess.setMoveNumberLimit(WChessUtil.reachMoveLimit(position));
                 chess.setRepeat(WChessUtil.isRepeat(position));
+                player.addChatComponentMessage(new ChatComponentTranslation("message.touhou_little_maid.cchess.draw"));
             }
             chess.playMoveSound();
         }

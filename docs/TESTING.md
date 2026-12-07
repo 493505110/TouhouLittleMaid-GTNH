@@ -8582,3 +8582,41 @@ Java 17 / 21 / 25 各选择 3,235 个逻辑 class，最高 major 分别为 55 / 
 
 本轮关闭六项新增行为缺陷；既定范围排除及当前产物的完整 GTNH / Java 17、性能、
 系统 IME、真实音频设备等验收缺口继续保留在 `PORTING_TODO.md`，不声明两端全系统完全等价。
+
+## 328. P4：三类棋盘的终局文字与国际象棋结算反馈（2026-12-07）
+
+对齐上游三个 `client/renderer/tileentity/TileEntity{Gomoku,CChess,WChess}Renderer#renderTipsText`。
+16 格内显示朝向相机的胜负 / 和局、回合数和重置说明；棋盘复位后不显示终局文字。
+通过已有 S35 棋局状态还原提示，不另加结果包。国际象棋补齐聊天结算与逼和后的实际重置入口，
+重复终局回包不重复提示；限着使用其自身五十回合翻译，并补独立逼和文案。
+
+~~~powershell
+.\gradlew.bat spotlessApply build
+.\gradlew.bat -I scripts/maid-board-result-smoke.gradle -I _work/garage-kit-creative-inventory-smoke/mesa26.gradle -PboardResultDir=_work/board-result-smoke/final3 spotlessApply runClient
+~~~
+
+Temurin JDK `25.0.5.1+2`：完整构建 `BUILD SUCCESSFUL in 6m 18s`，34 项任务（16 执行 / 18 up-to-date）；
+精简原生客户端专项 `BUILD SUCCESSFUL in 1m 39s`，27 项任务（4 执行 / 23 up-to-date），两次均保存配置缓存。
+日志 `_work/board-result-build.log`、`_work/board-result-smoke/client3.log`。
+`_work/board-result-smoke/final3/result.txt=PASS`，
+`MAID_BOARD_RESULT_PASS checks=447 cases=15 languages=2 screenshots=24 nativeTesr=true realS35=true chessChat=6`。
+
+专项在集成服创建真实棋盘，15 种终局 / 重置输入经真实 S35 到达客户端，包含同步回合计数。
+客户端使用生产 TESR 和真实 FBO 比较有 / 无终局文字的像素，验证中英翻译、重置隐藏及 GL 状态恢复。
+24 张图片位于 `final3/screenshots/`；已查看中英文五子棋获胜、中文五子棋失败、中国象棋获胜及国际象棋逼和图片。
+这些展示场景由夹具直接设置终局状态，不代表三种棋类完整自然对局验收。
+
+另以真实入座女仆、引擎 FEN / 合法走子执行生产 `BlockWChess.applyAiMove`，覆盖玩家胜 / 负、
+双方各一次无合法走法的逼和、100 半步限着和实际循环产生的重复局面；验证终局聊天各发送一次、
+重放不再发送，女仆回合逼和后可点击实际重置区域恢复。
+标记 `MAID_BOARD_RESULT_CHESS_CHAT_PASS cases=6 win=1 lose=1 stalemate=2 moveLimit=1 repeat=1`。
+这部分使用模拟玩家捕获聊天消息，不声明 AI 请求 / 回包的完整远程网络运输验收。
+
+首轮夹具在失败后重复初始化，覆盖最初异常为同位置放块返回 false；第二轮锁定首因后确认
+模拟主人未加入 `world.playerEntities`，1.7.10 女仆无法从世界解析主人而正常拒绝对局。
+修正夹具等待玩家初始化、保留首异常并在同 tick 验证段注册 / 清理模拟主人后通过；
+`client.log`、`client2.log` 失败日志保留，不作为通过证据，生产无需为夹具问题修改。
+
+客户端使用默认 Angelica 2.2.43、Mesa 26.2.6 / llvmpipe，驱动预加载同第 321 节。
+音频设备不可用时回退静音；依赖 / 纹理告警及完整构建 API JAR 的既有降级诊断仍存在。
+不据此声明真人音频、完整 GTNH、Java 17 或三棋类所有自然对局通过。

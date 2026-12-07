@@ -49,6 +49,7 @@ public class TileEntityCChessRenderer extends TileEntitySpecialRenderer {
         GeoModel pieces = StaticGeoModelLoader.get("cchess_pieces");
         if (board == null) {
             renderPlaceholder(chess, x, y, z);
+            BoardResultRenderer.render(chess, x, y, z);
             return;
         }
 
@@ -98,6 +99,7 @@ public class TileEntityCChessRenderer extends TileEntitySpecialRenderer {
         GL11.glEnable(GL11.GL_CULL_FACE);
         GL11.glEnable(GL11.GL_LIGHTING);
         GL11.glPopMatrix();
+        BoardResultRenderer.render(chess, x, y, z);
     }
 
     private void renderPlaceholder(TileEntityCChess chess, double x, double y, double z) {

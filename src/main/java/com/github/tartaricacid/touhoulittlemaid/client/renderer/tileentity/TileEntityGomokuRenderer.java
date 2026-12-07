@@ -34,6 +34,7 @@ public class TileEntityGomokuRenderer extends TileEntitySpecialRenderer {
         GeoModel piece = StaticGeoModelLoader.get("gomoku_piece");
         if (board == null) {
             renderPlaceholder(gomoku, x, y, z);
+            BoardResultRenderer.render(gomoku, x, y, z);
             return;
         }
 
@@ -75,6 +76,7 @@ public class TileEntityGomokuRenderer extends TileEntitySpecialRenderer {
         GL11.glEnable(GL11.GL_CULL_FACE);
         GL11.glEnable(GL11.GL_LIGHTING);
         GL11.glPopMatrix();
+        BoardResultRenderer.render(gomoku, x, y, z);
     }
 
     private void renderPlaceholder(TileEntityGomoku gomoku, double x, double y, double z) {
