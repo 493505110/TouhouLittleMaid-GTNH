@@ -304,6 +304,8 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
     /** Set only while {@link #attackEntityFrom} runs, so {@code getHurtSound} can see it. */
     private DamageSource lastDamageSource;
     private int playerHurtSoundCooldown;
+    /** PORT: upstream EntityMaid#onClimbable/baseTick; deliberately not persisted. */
+    private int climbFallDelayTicks;
     private int pickupsUntilVoice = 5;
     /** Client-side mirror of the equipment slots, pushed by MaidEquipmentMessage. */
     private ItemStack[] lastSyncedEquipment;
@@ -912,6 +914,11 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
 
     public void setActiveClimbing(boolean value) {
         setConfigBit(CONFIG_ACTIVE_CLIMBING, value);
+    }
+
+    /** Renews the upstream protection while the navigator verifies an active vertical ladder route. */
+    public void onClimbed() {
+        this.climbFallDelayTicks = 30;
     }
 
     public float getSoundFreq() {
@@ -2533,6 +2540,10 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
     @Override
     public void onEntityUpdate() {
         super.onEntityUpdate();
+        if (this.climbFallDelayTicks > 0) {
+            --this.climbFallDelayTicks;
+            this.fallDistance = 0.0F;
+        }
         // PORT: upstream EntityMaid#baseTick/randomRestoreHealth runs independently of the maid's AI.
         if (getHealth() < getMaxHealth() && this.rand.nextFloat() < 0.0025) {
             heal(1.0F);

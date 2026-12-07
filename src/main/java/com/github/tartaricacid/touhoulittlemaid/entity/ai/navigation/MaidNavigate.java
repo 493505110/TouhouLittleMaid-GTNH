@@ -113,6 +113,7 @@ public final class MaidNavigate extends PathNavigate {
 
     @Override
     public void onUpdateNavigation() {
+        refreshClimbFallProtection();
         if (!noPath()) {
             PathEntity path = getPath();
             PathPoint end = path.getFinalPathPoint();
@@ -353,6 +354,35 @@ public final class MaidNavigate extends PathNavigate {
             this.world.setBlockMetadataWithNotify(x, y, z, open ? metadata | 4 : metadata & ~4, 2);
             this.world.playAuxSFX(1003, x, y, z, 0);
         }
+    }
+
+    // PORT: upstream EntityMaid#onClimbable renews protection even while vertical movement is paused.
+    private void refreshClimbFallProtection() {
+        PathEntity path = getPath();
+        if (!this.maid.isActiveClimbing() || path == null || path.isFinished() || !hasVerticalClimbSegment(path)) {
+            return;
+        }
+        int x = MathHelper.floor_double(this.maid.posX);
+        int y = MathHelper.floor_double(this.maid.boundingBox.minY) - 1;
+        int z = MathHelper.floor_double(this.maid.posZ);
+        // Keep Forge's native current-box ladder hook and the upstream fallback to a ladder directly below.
+        if (this.maid.isOnLadder() || this.world.blockExists(x, y, z) && this.world.getBlock(x, y, z)
+            .isLadder(this.world, x, y, z, this.maid)) {
+            this.maid.onClimbed();
+        }
+    }
+
+    private static boolean hasVerticalClimbSegment(PathEntity path) {
+        int index = path.getCurrentPathIndex();
+        int end = Math.min(path.getCurrentPathLength(), index + 3) - 1;
+        for (int i = Math.max(0, index - 3); i < end; ++i) {
+            PathPoint first = path.getPathPointFromIndex(i);
+            PathPoint second = path.getPathPointFromIndex(i + 1);
+            if (first.xCoord == second.xCoord && first.zCoord == second.zCoord && first.yCoord != second.yCoord) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private boolean climb(PathEntity path) {

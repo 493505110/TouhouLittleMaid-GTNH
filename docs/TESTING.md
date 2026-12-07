@@ -9055,3 +9055,25 @@ MP 的原生 handleFalling 独立于 moveEntity，夹具显式调用真实入口
 中的 0.8 系数和连续上升，物品数量与存活保持。夹具显式推进原生物理，不等同全部场景自然世界调度。
 这项为 JDK 25 精简专用服；未新验 Java 17 完整 GTNH、联网玩家画面。生产 JAR 不含专项类。
 `test`、API JAR 降级诊断和专项 source/target 8 opt-in 的边界同第 343 节。
+
+## 345. P3：主动攀爬后的 30 tick 防摔窗口
+
+AUD-33：基础更新递减运行时倒计时并清落距，不写入 NBT。导航仅在主动攀爬开启、未完成路径
+邻近有同列竖向节点且当前或脚下真实为梯子时续期；暂停、零 rise 时仍续期，不依赖 climb 成功移动。
+
+```powershell
+.\gradlew.bat -I scripts/maid-climb-fall-smoke.gradle -PclimbFallSmokeNativeJdk=true spotlessApply build runServer
+```
+
+Temurin JDK `25.0.5.1+2`，默认配置缓存：`BUILD SUCCESSFUL in 2m 42s`，37 项任务
+（19 执行、18 up-to-date），Spotless / Checkstyle 通过。
+日志 `_work/upstream-round6-fixes/climb-build-smoke.log`，
+`_work/maid-climb-fall-smoke/run-1796660428510/result.txt=PASS`，
+`MAID_CLIMB_FALL_PASS checks=955 cases=6`。
+
+生产 EntityMaid 在自然世界 tick 中实际攀爬后拆梯，无饰品下 13 tick 落地无伤；
+等待窗口到期后落地受到 2 点伤害。关闭攀爬、水平路径、无路径对照均不启动保护且正常摔伤。
+在梯子停留 31 tick 无路径后，安装零 rise 且邻近竖向段的路径，真实导航 tick 续到 30，拆梯落地无伤。
+另外检查倒计时精确递减及 NBT 新实例不恢复。专项类只由显式 init script 编译，不进入生产 JAR。
+本项为 JDK 25 精简专用服验证，未新验 Java 17 完整 GTNH。`test`、API JAR 降级诊断及
+专项 source/target 8 opt-in 的边界同第 343 节。
