@@ -2,6 +2,7 @@ package com.github.tartaricacid.touhoulittlemaid.smoke;
 
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -11,9 +12,15 @@ import java.util.UUID;
 
 import net.minecraft.command.ICommandSender;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityCreature;
 import net.minecraft.entity.ai.EntityAIBase;
+import net.minecraft.entity.ai.EntityAITasks;
+import net.minecraft.entity.ai.EntityAITempt;
 import net.minecraft.entity.item.EntityItem;
+import net.minecraft.entity.monster.EntityCreeper;
+import net.minecraft.entity.passive.EntityCow;
 import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.entity.projectile.EntityArrow;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.item.Item;
@@ -25,15 +32,19 @@ import net.minecraft.network.NetworkManager;
 import net.minecraft.network.Packet;
 import net.minecraft.pathfinding.PathEntity;
 import net.minecraft.pathfinding.PathPoint;
+import net.minecraft.potion.Potion;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.management.ItemInWorldManager;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.ChunkCoordinates;
+import net.minecraft.util.DamageSource;
 import net.minecraft.util.IChatComponent;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
 import net.minecraft.world.WorldSettings;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.entity.EntityJoinWorldEvent;
 import net.minecraftforge.event.world.BlockEvent;
 
 import com.github.tartaricacid.touhoulittlemaid.block.ModBlocks;
@@ -45,8 +56,11 @@ import com.github.tartaricacid.touhoulittlemaid.entity.ai.edible.MaidEdibleBlock
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.navigation.MaidLandNodeEvaluatorProbe;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.navigation.MaidPathFindingBFS;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.navigation.MaidSwimPathFinder;
+import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackFurnace;
+import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackTank;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidSchedule;
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.PickType;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemMaidBed;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemPicnicBasket;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
@@ -92,6 +106,8 @@ public final class DedicatedBehaviorChecks {
             homeRanges();
             navigationAndFood();
             landEvaluator();
+            upstreamRound7Wiring();
+            upstreamRound8Wiring();
             System.out.println(
                 "DEDICATED_CURRENT_BEHAVIORS_WRITE_PASS nativeEntityUpdates=" + this.nativeUpdates
                     + " picnic=true bedDyes=true noAi=true homeRange=true swimRoute=true edibleGoal=true");
@@ -460,6 +476,126 @@ public final class DedicatedBehaviorChecks {
         System.out.println(
             "DEDICATED_LAND_EVALUATOR_PASS trapdoor=true sharedFoodGraph=true cornerStart=true safeFall=true"
                 + " fallReapproach=true");
+    }
+
+    private void upstreamRound7Wiring() throws Exception {
+        final int x = 616, z = 584;
+        floor(x - 2, x + 8, z - 2, z + 6);
+        EntityMaid collector = maid(x + 0.5D, z + 0.5D);
+        collector.setPickupEnabled(true);
+        collector.setPickupType(PickType.ALL);
+        EntityArrow arrow = new EntityArrow(this.world);
+        this.fixtures.add(arrow);
+        NBTTagCompound arrowState = new NBTTagCompound();
+        arrowState.setByte("pickup", (byte) 1);
+        arrowState.setByte("shake", (byte) 0);
+        arrowState.setByte("inGround", (byte) 0);
+        arrow.readEntityFromNBT(arrowState);
+        Method canPickup = EntityMaid.class.getMethod("canPickupArrow", EntityArrow.class);
+        require(!(Boolean) canPickup.invoke(collector, arrow), "release pickup entry rejects a native flying arrow");
+        arrowState.setByte("inGround", (byte) 1);
+        arrow.readEntityFromNBT(arrowState);
+        require((Boolean) canPickup.invoke(collector, arrow), "release pickup entry accepts a native embedded arrow");
+        arrowState.setByte("inGround", (byte) 0);
+        arrow.readEntityFromNBT(arrowState);
+        require(!(Boolean) canPickup.invoke(collector, arrow), "returning to flight clears native pickup eligibility");
+
+        ClassLoader loader = EntityMaid.class.getClassLoader();
+        Class<?> avoidType = Class.forName(
+            "com.github.tartaricacid.touhoulittlemaid.event.EntityJoinWorldEvent$MaidAvoidGoal",
+            false,
+            loader);
+        Class<?> temptType = Class
+            .forName("com.github.tartaricacid.touhoulittlemaid.entity.ai.goal.MaidTemptGoal", false, loader);
+        Path release = DedicatedAcceptanceSmoke.localJarSource(EntityMaid.class);
+        require(
+            release.equals(DedicatedAcceptanceSmoke.localJarSource(avoidType))
+                && release.equals(DedicatedAcceptanceSmoke.localJarSource(temptType)),
+            "both injected AI classes come from the actual release JAR");
+        EntityCreeper creeper = new EntityCreeper(this.world);
+        creeper.setPosition(x + 4.5D, Y, z + 0.5D);
+        EntityCow cow = new EntityCow(this.world);
+        cow.setPosition(x + 4.5D, Y, z + 3.5D);
+        this.fixtures.add(creeper);
+        this.fixtures.add(cow);
+        int temptPriority = -1;
+        for (EntityAITasks.EntityAITaskEntry entry : cow.tasks.taskEntries) {
+            if (entry.action instanceof EntityAITempt) {
+                temptPriority = entry.priority;
+                break;
+            }
+        }
+        require(temptPriority >= 0, "actual cow retains its native player temptation goal");
+        require(this.world.spawnEntityInWorld(creeper), "normal world spawn accepts the creeper");
+        require(this.world.spawnEntityInWorld(cow), "normal world spawn accepts the cow");
+        requireSingleGoal(creeper, avoidType, 1);
+        requireSingleGoal(cow, temptType, temptPriority);
+        MinecraftForge.EVENT_BUS.post(new EntityJoinWorldEvent(creeper, this.world));
+        MinecraftForge.EVENT_BUS.post(new EntityJoinWorldEvent(cow, this.world));
+        requireSingleGoal(creeper, avoidType, 1);
+        requireSingleGoal(cow, temptType, temptPriority);
+        System.out.println(
+            "DEDICATED_UPSTREAM_ROUND7_WIRING_PASS arrowStates=flying/embedded creeperAvoid=1 cowTempt=1"
+                + " avoidPriority=1 temptPriority="
+                + temptPriority
+                + " duplicateJoin=true releaseJar=true");
+    }
+
+    private void upstreamRound8Wiring() {
+        final int x = 628, z = 584;
+        floor(x - 2, x + 8, z - 2, z + 6);
+        EntityMaid furnaceMaid = maid(x + 0.5D, z + 0.5D);
+        furnaceMaid.setNoAi(true);
+        BackpackFurnace furnace = furnaceMaid.getBackpackFurnace();
+        furnace.setInventorySlotContents(0, new ItemStack(Blocks.sand));
+        furnace.furnaceCookTime = 199;
+        furnace.setInventorySlotContents(0, new ItemStack(Blocks.iron_ore));
+        require(furnace.furnaceCookTime == 0, "release furnace resets a changed input");
+        furnace.furnaceCookTime = 199;
+        furnace.furnaceBurnTime = 1;
+        furnace.updateEntity();
+        require(
+            furnace.furnaceCookTime == 197 && furnace.furnaceBurnTime == 0,
+            "release furnace executes downgraded cooldown on the actual JVM");
+
+        EntityMaid tankMaid = maid(x + 3.5D, z + 0.5D);
+        tankMaid.setNoAi(true);
+        tankMaid.setMaidBackpackId("tank_backpack");
+        BackpackTank tank = tankMaid.getBackpackTank();
+        tank.setInventorySlotContents(0, new ItemStack(Items.water_bucket));
+        advance(tankMaid, 1);
+        require(
+            tank.getFluid() != null && tank.getFluid().amount == 1000 && tank.getStackInSlot(0) == null,
+            "release production maid tick converts a water bucket");
+        require(count(tankMaid, Items.bucket) == 1, "release tank returns its result to ordinary available inventory");
+
+        EntityMaid guard = maid(x + 6.5D, z + 0.5D);
+        guard.setNoAi(true);
+        ItemStack fireProtection = new ItemStack(ModItems.FIRE_PROTECT_BAUBLE);
+        guard.getBaubleInventory()
+            .setInventorySlotContents(0, fireProtection);
+        float health = guard.getHealth();
+        guard.attackEntityFrom(DamageSource.inFire, 4.0F);
+        require(
+            guard.getHealth() == health && fireProtection.getItemDamage() == 1
+                && guard.isPotionActive(Potion.fireResistance),
+            "release accepted injury applies one complete fire response");
+        guard.attackEntityFrom(DamageSource.inFire, 4.0F);
+        require(fireProtection.getItemDamage() == 1, "release fire immunity avoids repeated protection consumption");
+        System.out.println(
+            "DEDICATED_UPSTREAM_ROUND8_WIRING_PASS furnaceInput=true furnaceCooldown=true"
+                + " tankNativeTick=true tankResult=true fireResponse=true immunity=true");
+    }
+
+    private static void requireSingleGoal(EntityCreature entity, Class<?> type, int priority) {
+        int count = 0;
+        for (EntityAITasks.EntityAITaskEntry entry : entity.tasks.taskEntries) {
+            if (type.isInstance(entry.action)) {
+                ++count;
+                require(entry.priority == priority, "release goal keeps the expected priority: " + type.getName());
+            }
+        }
+        require(count == 1, "exactly one release goal after world join: " + type.getName() + " count=" + count);
     }
 
     private boolean place(int x, int z) {

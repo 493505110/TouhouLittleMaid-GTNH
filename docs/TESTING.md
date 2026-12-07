@@ -9419,3 +9419,20 @@ Temurin JDK `25.0.5.1+2`、默认配置缓存：`BUILD SUCCESSFUL in 2m 57s`，3
 原生粒子包向 16 格内玩家发送，分布和速度按目标包参数映射，不保证现代轨迹 / 可见范围完全一致。
 本片为 JDK 25 精简专用服；未新验实际 socket、客户端粒子画面或 Java 17 完整 GTNH，
 也不等同真人听测。专项不进生产 JAR，`test` 为 NO-SOURCE；未出现本片实现 API 类查找 ERROR。
+
+## 358. P6：最终包验收控制器接线与 Java 17 打包
+
+专用服 write 阶段新增第七轮箭拾取 / 苦力怕避让 / 牛诱导接线，以及第八轮熔炉输入 / 降温、
+生产女仆 tick 水桶归还与实际火伤保护响应检查。前者走原生箭 NBT 和正常生物 world spawn，
+检查注入任务优先级、重复 join 去重、生产类来自同一正式 JAR；runner 要求两个新增 PASS marker。
+不把这些代表性接线检查替代第 350–357 节的完整专项。
+
+```powershell
+.\gradlew.bat -I scripts/maid-client-smoke.gradle -I scripts/maid-dedicated-acceptance.gradle spotlessApply build packageMaidClientSmoke verifyMaidDedicatedAcceptanceJars --console=plain
+```
+
+Temurin JDK `25.0.5.1+2`、默认配置缓存：`BUILD SUCCESSFUL in 2m 33s`，47 任务
+（28 执行、19 up-to-date），Spotless 及主源码 / 客户端 / 附属 / 控制器 Checkstyle 通过。
+日志 `_work/upstream-round8-fixes/acceptance-package-build.log`；独立附属 5 类、控制器 14 类均不高于
+Java 17 major 61，且生产类和附属发现夹具的包边界检查通过。runner PowerShell 语法及 diff 检查通过。
+此处仅为完整构建 / 打包证据，尚不声明本次正式 JAR 已在 Java 17 游戏中通过；运行结果后续追加。
