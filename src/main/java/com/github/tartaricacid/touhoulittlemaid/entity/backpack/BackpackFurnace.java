@@ -20,21 +20,43 @@ public class BackpackFurnace extends TileEntityFurnace {
         this.maid = maid;
     }
 
+    // PORT: upstream FurnaceBackpackData#setItem resets progress only when the input identity changes.
+    @Override
+    public void setInventorySlotContents(int index, ItemStack stack) {
+        ItemStack previous = getStackInSlot(index);
+        boolean sameItem = stack != null && stack.stackSize > 0
+            && previous != null
+            && stack.isItemEqual(previous)
+            && ItemStack.areItemStackTagsEqual(previous, stack);
+        super.setInventorySlotContents(index, stack);
+        if (index == 0 && !sameItem) {
+            furnaceCookTime = 0;
+        }
+    }
+
     @Override
     public void updateEntity() {
         if (furnaceBurnTime > 0) {
             furnaceBurnTime--;
         }
         ItemStack input = getStackInSlot(0);
+        ItemStack fuel = getStackInSlot(1);
+        boolean readyForLit = input != null && input.stackSize > 0 && fuel != null && fuel.stackSize > 0;
+        // PORT: upstream FurnaceBackpackData#serverTick only cools gradually outside the lit/ready branch.
+        if (!isBurning() && !readyForLit) {
+            if (furnaceCookTime > 0) {
+                furnaceCookTime = Math.clamp(furnaceCookTime - 2, 0, 200);
+            }
+            return;
+        }
         ItemStack output = getStackInSlot(2);
-        ItemStack result = input == null ? null
+        ItemStack result = input == null || input.stackSize <= 0 ? null
             : FurnaceRecipes.smelting()
                 .getSmeltingResult(input);
         boolean canSmelt = result != null
             && (output == null || output.isItemEqual(result) && ItemStack.areItemStackTagsEqual(output, result)
                 && output.stackSize + result.stackSize <= Math.min(output.getMaxStackSize(), getInventoryStackLimit()));
         if (canSmelt && !isBurning()) {
-            ItemStack fuel = getStackInSlot(1);
             currentItemBurnTime = furnaceBurnTime = getItemBurnTime(fuel);
             if (furnaceBurnTime > 0) {
                 ItemStack remainder = fuel.getItem()

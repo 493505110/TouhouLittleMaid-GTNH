@@ -9334,3 +9334,33 @@ Temurin JDK `25.0.5.1+2`、默认配置缓存：`BUILD SUCCESSFUL in 2m 35s`，3
 未新验客户端预测、画面或 Java 17 完整 GTNH。专项类不进入生产 JAR，`test` 为 NO-SOURCE；
 API 降级未出现实现类查找 ERROR。第七轮 AUD-34–40 七项至此均有逐片完整构建和对应专项记录，
 验证范围仍分别遵守第 350–354 节，不外推为完整包或跨运行时全等价。
+
+## 355. P3：熔炉输入身份与断燃进度
+
+AUD-41：输入 item / metadata / NBT 改变时归零，同身份仅改变数量时保留。扣减燃烧时间后，
+仅未燃烧且不具备非空输入和燃料时每 tick 衰退 2 点并夹到 0；燃烧或 ready 分支无法烧成仍立即清零。
+熔炼、燃料、固定 200 tick 及 AUD-11 经验适配保持既有目标规则。
+
+```powershell
+.\gradlew.bat -I scripts/maid-furnace-input-smoke.gradle -PfurnaceInputSmokeNativeJdk=true spotlessApply build runServer --console=plain
+```
+
+Temurin JDK `25.0.5.1+2`、默认配置缓存：最终 `BUILD SUCCESSFUL in 2m 19s`，37 任务
+（14 执行、23 up-to-date），Spotless / 主源码和专项 Checkstyle 通过，配置缓存保存。
+日志 `_work/upstream-round8-fixes/furnace-build-smoke-final.log`；
+`_work/maid-furnace-input-smoke/run-1796667727635/result.txt=PASS`，
+`MAID_FURNACE_INPUT_PASS scenarios=9 checks=38`。
+
+原生菜单 swap / click / Slot.putStack 覆盖 199 进度换物、新输入完整 200 周期、NBT 改名、同物数量合并、
+其它槽、末件取空；生产女仆 onLivingUpdate 及直接背包更新覆盖断燃衰退、原生添煤续烧、
+NBT 重载及 invalid input / fuel、堵输出在不同燃烧 / ready 分支的区别。
+夹具在同一真实服务端 tick 内驱动这些操作，不把显式女仆调用称为自然世界调度或真实 socket。
+
+失败记录：`furnace-build-smoke.log` 首次完整构建后，夹具主人未加入世界，原生所有权解析令菜单拒绝；
+已用真实 world spawn 和 EmbeddedChannel 接线。`furnace-build-smoke-retry.log` 则发现目标 Slot 末件移除
+不调用空栈 setter。已核对目标 Container / TileEntityFurnace，以及缓存官方 1.20.1 Slot 字节码的
+tryRemove→setByPlayer(EMPTY) 路径，熔炉输入槽在实际移空后显式 putStack(null)，部分取出保留进度。
+没有通过放松末件断言绕过生产差异。
+
+本片为 JDK 25 精简专用服；客户端同步 / 画面、Java 17 完整 GTNH 未在此新验。
+专项不进入生产 JAR，`test` 为 NO-SOURCE；未出现本片实现 API 类查找 ERROR。

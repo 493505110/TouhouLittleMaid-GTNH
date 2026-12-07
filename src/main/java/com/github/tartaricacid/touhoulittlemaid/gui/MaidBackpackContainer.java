@@ -75,7 +75,7 @@ public class MaidBackpackContainer extends MaidContainer {
 
         furnace = "furnace_backpack".equals(backpackId) ? maid.getBackpackFurnace() : null;
         if (furnace != null) {
-            addSlotToContainer(new MaidSlot(furnace, 0, 161, 101));
+            addSlotToContainer(new FurnaceInputSlot(furnace));
             addSlotToContainer(new MaidSlot(furnace, 1, 161, 142));
             addSlotToContainer(new MaidFurnaceResultSlot(player.player, furnace, 2, 221, 121));
         }
@@ -88,6 +88,23 @@ public class MaidBackpackContainer extends MaidContainer {
 
     public String getBackpackId() {
         return backpackId;
+    }
+
+    // PORT: upstream Slot#tryRemove calls setByPlayer(EMPTY) after removing the last input.
+    private static final class FurnaceInputSlot extends MaidSlot {
+
+        private FurnaceInputSlot(BackpackFurnace furnace) {
+            super(furnace, 0, 161, 101);
+        }
+
+        @Override
+        public ItemStack decrStackSize(int amount) {
+            ItemStack taken = super.decrStackSize(amount);
+            if (taken != null && getStack() == null) {
+                putStack(null);
+            }
+            return taken;
+        }
     }
 
     @Override
