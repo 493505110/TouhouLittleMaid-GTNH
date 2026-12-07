@@ -8731,3 +8731,22 @@ Temurin JDK `25.0.5.1+2`：完整构建及原生专用服 `BUILD SUCCESSFUL in 2
 DAY 日程工作 / 待机 / 休息中心、创造真实栈和潜行清空。主人 GUI 以覆写计数确认未打开，
 不代表网络 GUI 运输或跨 JVM 存档回归。本模式不运行比较器部分；其验收单列第 334 节。
 本机 source/target opt-in、完整 GTNH / Java 17 和 API JAR 边界同第 332 节。
+
+## 334. P2：零食柜比较器库存信号（2026-12-07）
+
+AUD-17 对齐上游 `block/BlockSnackCabinet.java`：目标原生比较器接口返回库存填充强度。
+库存变化继续使用已有 `TileEntity#markDirty` 通知，不新增定时轮询或伪造比较器状态。
+
+~~~powershell
+.\gradlew.bat -I scripts/maid-compass-comparator-smoke.gradle -PcompassComparatorSmokeNativeJdk=true -PcompassComparatorMode=comparator -PcompassComparatorDir=_work/upstream-round3-fixes/comparator spotlessApply build runServer
+~~~
+
+Temurin JDK `25.0.5.1+2`：完整构建及原生专用服 `BUILD SUCCESSFUL in 2m 18s`，
+37 项任务（19 执行 / 18 up-to-date），配置缓存成功保存。
+日志 `_work/upstream-round3-fixes/comparator-build-smoke.log`，`comparator/result.txt=PASS`（相对同目录），
+`MAID_COMPASS_COMPARATOR_PASS mode=comparator checks=51 scheduledComparator=true`。
+
+实际放置零食柜和原生比较器，metadata 0 的后方输入为 +Z、输出为 side 3，已核对原生方向表。
+每次等待 10 个服务端 tick，依次检查空柜 0、单个石块 1、27 格各半组 8、原地改满后 markDirty 15，
+最后经 `decrStackSize` 全部取空回到 0。同时检查方块读取值、真实 `TileEntityComparator` 输出值及弱充能，
+没有在夹具中直接调用比较器更新或设置输出。此模式未重复罗盘专项，其他运行边界同第 332 节。

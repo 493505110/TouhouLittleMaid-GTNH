@@ -285,7 +285,7 @@ AUD-15：本端 `client/animation/MaidAnimatable.java` 初审把所有模型 par
 | 条目 | 差异 | 严重度 | 阶段 | 状态 |
 |---|---|---|---|---|
 | AUD-16 | 河童罗盘缺少日程点回退，部分记录重写时保留旧点 | 中 | P2 / P3 | 已修复；TESTING 第 333 节 |
-| AUD-17 | 零食柜没有比较器库存信号 | 中 | P2 | 待修复 |
+| AUD-17 | 零食柜没有比较器库存信号 | 中 | P2 | 已修复；TESTING 第 334 节 |
 | AUD-18 | 妖精隐身后身体仍完整显示 | 中 | P5 | 待修复 |
 | AUD-19 | 妖精没有受击 / 死亡红色覆盖 | 低 | P5 | 待修复 |
 | AUD-20 | 非主人交互可消耗小麦并使女仆进入求爱状态 | 低 | P3 | 已修复；TESTING 第 332 节 |
@@ -316,6 +316,9 @@ AUD-15：本端 `client/animation/MaidAnimatable.java` 初审把所有模型 par
 - 目标已有等价 API：`build/rfg/minecraft-src/java/net/minecraft/block/BlockChest.java:551–562`
   使用 `hasComparatorInputOverride`、`getComparatorInputOverride` 和 `Container.calcRedstoneFromInventory`；
   `Block.java:1437–1448` 默认返回 false / 0。不是目标平台缺少比较器功能。
+
+已使用上述原生覆写和 `Container.calcRedstoneFromInventory`，缺失库存安全返回 0。
+真实原生比较器在 setter、原地修改 + markDirty、提取后自动刷新，51 项断言及完整构建通过第 334 节。
 
 ### AUD-18：妖精隐身后仍绘制身体
 

@@ -14,9 +14,11 @@
       记录计数仍检查原始键，不能因回退把单点算成三点。已有 Activity 字符串 / 数字维度适配保留。
       已按原始 int[] 键独立计数，读取再执行回退；真实放点 / 主人交互、部分重写、NBT、
       三日程家园中心、创造 / 潜行及完整构建共 57 项检查通过，见 `TESTING.md` 第 333 节。
-- [ ] P2（AUD-17，中）：零食柜补齐比较器库存信号及原生库存变化刷新。
+- [x] P2（AUD-17，中）：零食柜补齐比较器库存信号及原生库存变化刷新。
       1.7.10 已有 `hasComparatorInputOverride`、`getComparatorInputOverride` 和
       `Container.calcRedstoneFromInventory`；当前继承默认 false / 0，上游按 27 格填充程度输出。
+      已接入目标原生接口，真实比较器调度、库存 setter / markDirty / 提取自动刷新，
+      `0→1→8→15→0` 输出及完整构建共 51 项检查通过，见 `TESTING.md` 第 334 节。
 - [ ] P5（AUD-18，中）：妖精身体渲染遵守隐身状态。
       当前 `RenderEntityFairy` 直接继承 `Render` 并无条件绘制，喷溅隐身药水生效后仍完整显形；
       旧、新成年、新幼年外观共用此入口。女仆 AUD-14 的修复不覆盖妖精，不引入现代轮廓 API。
