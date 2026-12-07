@@ -8887,3 +8887,37 @@ Temurin JDK `25.0.5.1+2`，默认配置缓存：
 其 `getBoundingBox` 仍阻挡扫帚上方空间。修正夹具为两处独立登乘位置，
 新增实际候选、状态门和空间前置断言；不修改生产登乘条件，复跑全部通过。
 本专项在 JDK 25 上运行；夹具 release 17 不进入生产 JAR，也不据此宣称 Java 17 运行验收。
+
+## 339. P2 / P4：模型切换器左右红石输入（2026-12-07）
+
+AUD-23 对照上游 `BlockModelSwitcher#neighborChanged/calculateIndex`，按现有放置 metadata
+映射 `0=N,1=E,2=S,3=W`，只取左右两面信号。左前进、右后退，双侧同时输入左优先，
+共享 `powered` 状态只接受上升沿；绑定实体暂未加载时仍推进索引。
+`canConnectRedstone` 使用 Forge hook 的独立水平 side 序号，不与六侧取信号参数混用。
+索引变动经现有 `setIndex` 更新同步及 `editRevision`，继续保护过时 GUI 草稿。
+普通右键直接切换 / 潜行编辑的既有本端交互保留。
+
+Temurin JDK `25.0.5.1+2`，默认配置缓存：
+
+```powershell
+.\gradlew.bat -I scripts/maid-switcher-redstone-smoke.gradle -PswitcherRedstoneSmokeNativeJdk=true -PswitcherRedstoneDir=_work/upstream-round4/switcher spotlessApply build runServer
+```
+
+`BUILD SUCCESSFUL in 2m 33s`，37 项任务（19 执行、18 up-to-date），
+`MAID_SWITCHER_REDSTONE_PASS checks=318 facings=4`；
+`_work/upstream-round4/switcher/result.txt=PASS`，日志 `switcher-build-smoke.log`（同父目录）。
+
+四次实际主人绑定、`ItemInWorldManager` 放置与 metadata 检查后，使用真实红石块和
+原生邻居通知触发切换；检查前进 / 后退及两端环回、持续供电不重复、
+同时输入左优先、左右换源不重触发、前后上下四个面忽略。
+另通过 `BlockRedstoneWire.isPowerProviderOrWire` 验证实际连接判断，
+不存在的绑定 UUID 仍能双向推进 / 环回，并核对实际女仆的模型、姓名及朝向。
+预设使用随附清单存在的灵梦、魔理沙及咲夜 ID，没有引入新模型或资产。
+
+第四轮 AUD-23–25 三项均已逐片构建、修复与验证，三个原生专用服专项共
+`111 + 103 + 318 = 532` 项检查。本轮未修改或更新锁定上游，未新增生产依赖或资产。
+精简 JDK 25 专项不代替新增功能的完整 GTNH / Java 17 验收；
+第 337 节粒子画面及第 338 节 Et Futurum 可选分支的未覆盖范围继续保留。
+最后一次构建产物的 6,793 个归档项中没有 `smoke`、`_work` 或 `ref` 路径，
+检查报告 `_work/upstream-round4/fixture-exclusion-check.json=PASS`。
+该检查针对本轮工作树构建产物，不将带 dirty 版本的验证包重新命名为干净提交发布包。

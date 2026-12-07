@@ -128,6 +128,15 @@ public class TileEntityModelSwitcher extends TileEntity {
         }
     }
 
+    // PORT: upstream BlockModelSwitcher#neighborChanged advances the index before looking up the bound maid.
+    public void cyclePreset(boolean forward) {
+        if (getUuid() == null || presets.isEmpty()) {
+            return;
+        }
+        setIndex(Math.floorMod(index + (forward ? 1 : -1), presets.size()));
+        applyPreset(false);
+    }
+
     public void applyPreset(boolean next) {
         var maid = findMaid();
         if (maid == null) {

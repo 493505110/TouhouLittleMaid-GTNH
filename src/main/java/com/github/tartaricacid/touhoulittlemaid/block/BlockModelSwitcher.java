@@ -9,7 +9,9 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.MathHelper;
+import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
+import net.minecraftforge.common.util.ForgeDirection;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemModelSwitcher;
@@ -25,6 +27,9 @@ import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityModelSwitch
 public class BlockModelSwitcher extends Block {
 
     private static final int META_FACING_MASK = 3;
+    // Placement yaw is the opposite of the block's upstream facing.
+    private static final ForgeDirection[] HORIZONTAL_FACING = { ForgeDirection.NORTH, ForgeDirection.EAST,
+        ForgeDirection.SOUTH, ForgeDirection.WEST };
 
     public BlockModelSwitcher() {
         super(Material.rock);
@@ -104,6 +109,13 @@ public class BlockModelSwitcher extends Block {
     }
 
     @Override
+    public boolean canConnectRedstone(IBlockAccess world, int x, int y, int z, int side) {
+        // Forge's wire hook uses 0=N, 1=E, 2=S, 3=W, -1=UP, unlike ForgeDirection.
+        int facing = world.getBlockMetadata(x, y, z) & META_FACING_MASK;
+        return side >= 0 && side < 4 && (side == ((facing + 3) & 3) || side == ((facing + 1) & 3));
+    }
+
+    @Override
     public void onNeighborBlockChange(World world, int x, int y, int z, Block block) {
         if (world.isRemote) {
             return;
@@ -113,11 +125,17 @@ public class BlockModelSwitcher extends Block {
             return;
         }
         TileEntityModelSwitcher switcher = (TileEntityModelSwitcher) tile;
-        boolean hasSignal = world.isBlockIndirectlyGettingPowered(x, y, z);
+        int facing = world.getBlockMetadata(x, y, z) & META_FACING_MASK;
+        ForgeDirection left = HORIZONTAL_FACING[(facing + 3) & 3];
+        ForgeDirection right = HORIZONTAL_FACING[(facing + 1) & 3];
+        boolean leftSignal = world.getIndirectPowerLevelTo(x + left.offsetX, y, z + left.offsetZ, left.ordinal()) > 0;
+        boolean rightSignal = world.getIndirectPowerLevelTo(x + right.offsetX, y, z + right.offsetZ, right.ordinal())
+            > 0;
+        boolean hasSignal = leftSignal || rightSignal;
         if (switcher.isPowered() != hasSignal) {
             switcher.setPowered(hasSignal);
             if (hasSignal) {
-                cycleSkin(world, switcher, null);
+                switcher.cyclePreset(leftSignal);
             }
         }
     }
