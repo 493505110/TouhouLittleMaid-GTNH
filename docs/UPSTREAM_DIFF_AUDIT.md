@@ -416,3 +416,58 @@ Temurin JDK `25.0.5.1+2` 标准 `gradlew.bat build` 通过：`BUILD SUCCESSFUL i
 正式产物 `build/libs/touhou_little_maid-33811f4.jar` 的归档、测试文件排除及多版本字节码检查通过。
 最终四个专项共 657 项检查通过，产物校验值与具体证据见 `TESTING.md` 第 336 节。
 既有独立验收缺口与范围排除继续保留，不扩展为整个移植项目完成证明。
+
+## 第四轮续查（2026-12-07，fbf4d73）
+
+基线为干净本端 `fbf4d73`，只读上游仍为
+`8a3ac5e9eacf0c6d63adf8832949f3ce81484fe6`；本轮没有更新 `ref/`。
+重点检查模型切换器红石、GUI 骑乘开关及女仆基础 tick，不重复计入 AUD-01–22。
+
+| 条目 | 差异 | 阶段 | 状态 |
+|---|---|---|---|
+| AUD-23 | 切换器全六侧统一前进，缺少右侧后退及女仆未加载时的索引推进 | P2 / P4 | 待修复 |
+| AUD-24 | GUI 关闭可骑乘没有立即下车 | P3 / P4 | 待修复 |
+| AUD-25 | 缺少受伤后的被动随机回血 | P3 | 已修复；TESTING.md 第 337 节 |
+
+### AUD-23：模型切换器丢失左右红石输入语义
+
+- U `block/BlockModelSwitcher.java:73–102,127–145` 只接收朝向的左右两侧；
+  左侧输入前进一项，右侧后退一项，同时输入时左侧优先。持续通电只在上升沿切换。
+  先更新索引，再查找绑定女仆；绑定实体暂未加载不阻止索引推进。
+- L 同类 `:117–135` 使用 `World.isBlockIndirectlyGettingPowered` 接收全部六侧，
+  并统一调用 `cycleSkin`；`tileentity/TileEntityModelSwitcher.java:132–164`
+  的 `applyPreset(true)` 只前进，且先查找女仆，找不到就不更新索引。
+- 三个预设当前索引为 1 时，右侧脉冲应选 0，本端却选 2；前后和上下输入也会意外切换。
+  本端 `Block.canConnectRedstone` 没有覆写，红石线也没有上游的左右连接端口。
+- 目标 `World.java:3765–3777` 提供逐侧 `getIndirectPowerLevelTo`；
+  `Block.java:2060–2078` 的红石连接 hook 使用水平序号 `0=N,1=E,2=S,3=W,-1=UP`，
+  与 `ForgeDirection` 的六侧序号不同，须分别转换。
+- 普通右键直接切换、潜行空手编辑已在 `PLAN.md` / `PORTING_TODO.md` 记录，
+  本片保留这项既有交互，不将其另计为新缺陷。
+
+### AUD-24：关闭可骑乘后已有乘骑仍然保留
+
+- U `network/message/MaidConfigMessage.java:66–71,89–94` 在可骑乘由开变关时立即
+  `stopRiding`，仅保留娱乐用 `EntitySit` 与空中扫帚。
+- L `gui/AbstractMaidContainerGui.java:259–270,483–484` 正常按钮可发送该设置，
+  `network/MaidConfigMessageHandler.java:36–43` 只调用 `setFlags`；
+  L `EntityMaid.java:959–967` 只更新位，没有下车处理。
+  `EntityAIMaidFollowOwnerVehicle` 又以 `isRideable` 为入口条件，不能补偿这次关闭。
+- 因此女仆已经乘船、坐垫或落地扫帚时关闭开关，仍留在原载具。
+  本端扫帚通过 `EntityBroomSeat` 承载女仆，空中例外需要查询其 `getBroom().onGround`。
+- 目标 `EntityMaid#dismountByOwner` 已适配下车的 60 tick 登乘冷却；
+  本地官方 1.20.1 字节码确认 `Entity#removePassenger` 设置 `boardingCooldown=60`，
+  本片复用该原生语义，不能仅清空乘骑字段。
+
+### AUD-25：女仆没有受伤后的被动随机回血
+
+- U `entity/passive/EntityMaid.java:563–580,1250–1254` 每次基础 tick 检查受伤状态，
+  当 `random.nextFloat() < 0.0025` 时回复 1 点，并抽取 7–9 个回复粒子；粒子 helper 仅在客户端绘制。
+- L `EntityMaid` 此前只有食物、药水和睡床等主动回血来源；没有该基础 tick 回调，
+  原生 `EntityAnimal` / `EntityTameable` 继承链也不提供通用随机回血。
+- 已在原生 `onEntityUpdate` 的父类调用后补齐，保留双端随机判定、严格 double 阈值，
+  不增加驯服、NoAI、坐睡、日程或 `naturalRegeneration` 限制。
+  治疗复用目标 `EntityLivingBase.java:795–805` 的 `heal`，保留 Forge 治疗事件、生命上限及死亡不复活。
+  7–9 个粒子复用既有客户端 helper，不新增服务端粒子包。
+  完整构建及 19 场景 / 111 项专用服检查通过，见 `TESTING.md` 第 337 节。
+  本片未新跑客户端画面，沿用本端 `mobSpell` 分布，不声明现代粒子运动轨迹等价。

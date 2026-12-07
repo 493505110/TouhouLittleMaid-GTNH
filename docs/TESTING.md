@@ -8823,3 +8823,35 @@ Java 17 / 21 / 25 各选择 3,238 个逻辑 class，最高 major 分别为 55 / 
 本轮关闭七项新增差异；既定范围排除及性能、当前新增功能完整 GTNH / Java 17、系统 IME、
 真人听测等独立验收缺口继续按 `PORTING_TODO.md` 跟踪，不声明两端全系统完全等价。
 此后归档提交仅更新文档，正式 JAR 对应上述已验证生产提交。
+
+## 337. P3：女仆基础 tick 随机回血（2026-12-07）
+
+AUD-25 对照锁定上游 `EntityMaid#baseTick/randomRestoreHealth`，将受伤后每 tick
+`nextFloat() < 0.0025` 的 1 点治疗接入目标原生 `onEntityUpdate`。
+双端保留概率及 7–9 数量抽样，客户端复用 `mobSpell`；服务端不发送额外粒子包。
+原生 `heal` 保留 Forge 事件、生命上限和零血不复活，不以 NoAI、坐睡、日程或驯服状态过滤。
+
+Temurin JDK `25.0.5.1+2`，配置缓存保持开启：
+
+```powershell
+.\gradlew.bat spotlessApply build
+.\gradlew.bat -I scripts/maid-passive-healing-smoke.gradle -PpassiveHealingSmokeNativeJdk=true runServer
+```
+
+完整构建 `BUILD SUCCESSFUL in 3m 15s`，34 项任务（17 执行、17 up-to-date）；
+最终专用服 `BUILD SUCCESSFUL in 44s`，19 场景 / 111 项检查，
+`MAID_PASSIVE_HEALING_PASS`，`_work/maid-passive-healing-smoke/run-1796636827222/result.txt=PASS`。
+日志 `_work/upstream-round4/healing-build.log`、`healing-smoke-verified.log`。
+
+用公开原生基础 tick 检查零值、紧邻 double 阈值的 float 边界、普通未命中、封顶、
+零血及死亡第 19 / 20 tick、Forge 取消 / 改量、野生 / NoAI / 坐睡 / 三种日程。
+另将实际生产实体加入 `WorldServer`，让世界自然运行 5 tick，逐 tick 检查命中、未命中、
+NoAI、坐下与 `MaidTickEvent` 取消；没有通过调用新私有方法代替真实生命周期。
+
+首次专项因夹具仅加载中心区块，未满足原生 `World#updateEntityWithOptionalForce` 的周围
+32 格完整加载条件，实体未 tick，整次专项失败；日志 `healing-smoke.log`。
+夹具改为每 tick 开始加载周边区块，并验证邻域、实体存活及世界 / 区块准入；
+严格的逐 tick 年龄和回复断言不变，复跑通过，没有为夹具改动生产行为。
+
+本片没有新做客户端粒子截图；本端粒子分布沿用既有目标平台实现，不声明现代运动轨迹相同。
+精简 JDK 25 专项不代替 Java 17 或完整 GTNH 验收；API JAR 降级的既有实现类查找诊断仍保留。

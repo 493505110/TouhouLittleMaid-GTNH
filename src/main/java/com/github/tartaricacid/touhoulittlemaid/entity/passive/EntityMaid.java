@@ -1680,7 +1680,11 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
 
     @SideOnly(Side.CLIENT)
     public void spawnHealParticles() {
-        int count = 7 + this.rand.nextInt(3);
+        spawnHealParticles(7 + this.rand.nextInt(3));
+    }
+
+    @SideOnly(Side.CLIENT)
+    private void spawnHealParticles(int count) {
         for (int i = 0; i < count; i++) {
             double x = this.posX + (this.rand.nextDouble() * 2.0D - 1.0D) * this.width;
             double y = this.posY + this.rand.nextDouble() * this.height;
@@ -2522,6 +2526,19 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
                     .hashCode(),
                 intervalTicks)) {
                 com.github.tartaricacid.touhoulittlemaid.world.backups.MaidBackupsManager.save(this);
+            }
+        }
+    }
+
+    @Override
+    public void onEntityUpdate() {
+        super.onEntityUpdate();
+        // PORT: upstream EntityMaid#baseTick/randomRestoreHealth runs independently of the maid's AI.
+        if (getHealth() < getMaxHealth() && this.rand.nextFloat() < 0.0025) {
+            heal(1.0F);
+            int count = 7 + this.rand.nextInt(3);
+            if (this.worldObj.isRemote) {
+                spawnHealParticles(count);
             }
         }
     }
