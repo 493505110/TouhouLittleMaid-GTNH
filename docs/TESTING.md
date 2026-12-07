@@ -9275,3 +9275,33 @@ setBlock 可返回 true 却丢弃方块，夹具改为等待真实 loaded chunk 
 
 本片为 JDK 25 精简客户端，不替代 Java 17 完整 GTNH、真实网络或现代透明批处理排序验收；
 不声明跨运行时逐像素等价。专项类不进生产 JAR，`test` 为 NO-SOURCE。
+
+## 353. P3：原版生物避让与动物诱导
+
+AUD-35 / 36：服务端加入世界时为苦力怕添加原生 EntityAIAvoidEntity，优先级 1、距离 6、
+速度 1 / 1.2；为已有 EntityAITempt 的动物复制首个任务的参数与优先级，添加双手女仆诱导。
+两任务防止同实例重复注册，新 NBT 实例正常重建，不替换原玩家任务。
+
+```powershell
+.\gradlew.bat -I scripts/maid-vanilla-ai-smoke.gradle -PvanillaAiSmokeNativeJdk=true spotlessApply build runServer --console=plain
+```
+
+Temurin JDK `25.0.5.1+2`、默认配置缓存：`BUILD SUCCESSFUL in 3m 3s`，37 项任务
+（19 执行、18 up-to-date），Spotless / Checkstyle 通过并保存配置缓存。日志
+`_work/upstream-round7-fixes/vanilla-ai-build-smoke.log`；
+`_work/maid-vanilla-ai-smoke/run-1796666373810/result.txt=PASS`，`MAID_VANILLA_AI_PASS checks=342`。
+
+原生世界 tick 观察苦力怕第 20 tick 逃离且未点燃，牛主 / 副手各 38 tick 靠近至 2.5 格内，
+撤食后停止。豹猫转头不惊吓、附近位移触发停止并在第 101 tick 重新开始。
+另外验证重复 join、原生 NBT 新实例、牛 / 羊同优先级、无诱导任务的马不注入，
+以及自定义首个原生任务的胡萝卜条件、速度 1.7、优先级 7 和惊吓设置。
+自然移动不手动调用生产 AI；参数复制检查有独立直接任务调用，不冒充自然 tick。
+
+已核对原生 EntityAITempt 四私有字段，生成 refmap 为 `temptedEntity→field_75284_a`、
+`scaredByPlayerMovement→field_75285_l`，另两字段保持 SRG `field_75282_b` / `field_151484_k`。
+1.7.10 原生诱导条件只有单 Item，普通动物头部角度用 75+20 度映射；现代 reducedTickDelay
+及调度频率按约 100 个已加载实体 tick 的截止值适配，目标原生调度允许至多 2 tick 量化。
+视距保留蹲伏 / 隐身与四护甲槽可见度映射，不引入现代 TargetingConditions / Ingredient。
+
+本片为 JDK 25 精简专用服，内存网络假主人不代表真实 socket；未单独新验玩家竞争、
+客户端或 Java 17 完整包。专项不进入生产 JAR，`test` 为 NO-SOURCE，API 降级无类查找 ERROR。

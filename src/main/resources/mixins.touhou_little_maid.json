@@ -15,7 +15,8 @@
     "PathNavigateMixin",
     "StructureChestMixin",
     "WeightedChestLootMixin",
-    "accessor.ArrowAccessor"
+    "accessor.ArrowAccessor",
+    "accessor.EntityAITemptAccessor"
   ],
   "client": [
     "client.HumanoidModelMixin",

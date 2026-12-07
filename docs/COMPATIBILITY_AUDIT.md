@@ -88,9 +88,11 @@ EnderStorage 1.8.9 共享频率库存适配，均通过实际 JAR 的隔离专�
 | `accessor/FenceGateBlockAccessor` | 不需要 mixin：门状态与寻路通过 1.7.10 方块 API 处理。 |
 | `accessor/LivingEntityAccessor` | 不需要 mixin：目标版本移动和跳跃状态通过本端实体 API 读取。 |
 
-本端保留 5 个共同 mixin：4 个战利品 mixin 覆盖普通箱 / 发射器、出生奖励箱、下界要塞走廊和钓鱼，
-另一个用于 Et Futurum 霜冰甘蔗兼容；另有 2 个仅客户端 mixin，分别处理背负姿势和酒狐挂画纹理。
-它们按目标版本 API 适配；1.20 的战利品修饰器已按 Forge 1.7.10 入口重写。
+本端当前注册 11 个共同 mixin：4 个战利品、霜冰甘蔗、箭命中、2 个床落地、导航，
+以及箭嵌入状态 / 动物诱导参数的 2 个 accessor；3 个客户端 mixin 处理背负姿势、酒狐挂画与书籍统计。
+新增 `EntityAITemptAccessor` 是本端降级补偿，读取原生任务的实体、速度、单 Item 及惊吓参数，
+不是锁定上游的额外 Mixin 目标。字段 / refmap 及原生行为验证见 `TESTING.md` 第 353 节。
+这些注入按目标 API 适配；1.20 战利品修饰器已按 Forge 1.7.10 入口重写。
 
 ## JSON 资源清点
 

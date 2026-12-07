@@ -31,6 +31,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.projectile.EntityMaidArro
 import com.github.tartaricacid.touhoulittlemaid.entity.projectile.EntityMaidSnowball;
 import com.github.tartaricacid.touhoulittlemaid.entity.projectile.EntityThrowPowerPoint;
 import com.github.tartaricacid.touhoulittlemaid.event.AltarStepSoundHandler;
+import com.github.tartaricacid.touhoulittlemaid.event.EntityJoinWorldEvent;
 import com.github.tartaricacid.touhoulittlemaid.event.GarageKitPickupEvent;
 import com.github.tartaricacid.touhoulittlemaid.event.GiveGuideBookEvent;
 import com.github.tartaricacid.touhoulittlemaid.event.MaidFollowChunkEvent;
@@ -133,6 +134,7 @@ public class CommonProxy {
             .register(new com.github.tartaricacid.touhoulittlemaid.network.ServerTasks());
         net.minecraftforge.common.MinecraftForge.EVENT_BUS
             .register(new com.github.tartaricacid.touhoulittlemaid.world.data.MaidWorldData.Tracker());
+        MinecraftForge.EVENT_BUS.register(new EntityJoinWorldEvent());
         MinecraftForge.EVENT_BUS.register(new MaidFollowChunkEvent());
         MinecraftForge.EVENT_BUS.register(new MaidShield.AttackListener());
         MinecraftForge.EVENT_BUS.register(new MaidLivingEntityEvent());
