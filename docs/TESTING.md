@@ -8792,3 +8792,34 @@ OpenGL `4.6 Core`。本地 `mesa26.gradle` 仅选择已有驱动环境；配置�
 原色“博丽灵梦” / “Hakurei Reimu” 在上，金色带下划线“女仆之墓” / “Maid's Grave” 在下。
 最终目录共 17 张截图，抽查妖精普通 / 红色覆盖和透明孔图像通过。
 fixture 仅位于 smoke source set；本轮 API JAR、完整 GTNH / Java 17、系统 IME 和人工听测边界同前。
+
+## 336. 第三轮七项上游差异收尾与产物归档（2026-12-07）
+
+AUD-16–22 全部逐片修复并验证，生产提交依次为墓碑 `b9da56d`、女仆交互 `7713f48`、
+河童罗盘 `15099a5`、零食柜 `b852b3c`、妖精渲染 `33811f4`。
+第 332–335 节四个最终专项结果文件已复核为 PASS，专用服 134 + 57 + 51 = 242 项，
+客户端 415 项，共 657 项检查；中英墓碑最终截图已查看。
+只读上游仍为 `8a3ac5e9eacf0c6d63adf8832949f3ce81484fe6`，参考工作区无改动。
+
+~~~powershell
+.\gradlew.bat build
+~~~
+
+在干净生产提交 `33811f46418d0a960e4277332ecc98d398243a60` 上使用 Temurin JDK `25.0.5.1+2`：
+`BUILD SUCCESSFUL in 2m 2s`，30 项任务（14 执行 / 16 up-to-date），配置缓存成功保存，
+Spotless / Checkstyle 通过。日志 `_work/upstream-round3-fixes/final-build.log`。
+`test` 为 `NO-SOURCE`；API JAR 降级仍输出既有项目实现类查找 ERROR，未导致构建失败，
+不据此证明 API JAR 外部消费可用。
+
+正式产物 `build/libs/touhou_little_maid-33811f4.jar`，30,434,384 字节，SHA-256：
+`A0DE14814718F0458D0FCD7A0196188AF740B5194330E85F96958ABD8D27EE9E`。
+本地只读检查脚本 `_work/upstream-round3-fixes/verify-final-jar.ps1`，
+报告 `final-jar-check.json=PASS`（同目录）：6,793 个归档项目全部可读、无重复，
+无 smoke / `_work` / `ref` 内容，14 个指定入口、混入配置及许可证齐全。
+4,347 个 class 中基础目录 major 不超过 52、无预览字节码，多版本目录与 `Multi-Release: true` 一致。
+Java 17 / 21 / 25 各选择 3,238 个逻辑 class，最高 major 分别为 55 / 65 / 69，均不超对应运行时。
+本检查限定归档内容与字节码版本选择，不替代类链接、Java 17 游戏运行或完整 GTNH 验收。
+
+本轮关闭七项新增差异；既定范围排除及性能、当前新增功能完整 GTNH / Java 17、系统 IME、
+真人听测等独立验收缺口继续按 `PORTING_TODO.md` 跟踪，不声明两端全系统完全等价。
+此后归档提交仅更新文档，正式 JAR 对应上述已验证生产提交。
