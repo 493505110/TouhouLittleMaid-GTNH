@@ -10,6 +10,8 @@
     "BlockReedMixin",
     "BonusChestMixin",
     "FishHookLootMixin",
+    "MaidBedItemBounceMixin",
+    "MaidBedLandingMixin",
     "PathNavigateMixin",
     "StructureChestMixin",
     "WeightedChestLootMixin"

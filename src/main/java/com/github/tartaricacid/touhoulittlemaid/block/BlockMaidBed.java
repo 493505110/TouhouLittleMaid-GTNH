@@ -4,6 +4,7 @@ import java.util.ArrayList;
 
 import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemDye;
@@ -84,6 +85,13 @@ public class BlockMaidBed extends Block {
     @Override
     public boolean hasTileEntity(int metadata) {
         return (metadata & HEAD_BIT) != 0;
+    }
+
+    // PORT: upstream BlockMaidBed#fallOn — the native living fall calculation follows this callback.
+    @Override
+    public void onFallenUpon(World world, int x, int y, int z, Entity entity, float fallDistance) {
+        entity.fallDistance *= 0.5F;
+        super.onFallenUpon(world, x, y, z, entity, fallDistance * 0.5F);
     }
 
     @Override

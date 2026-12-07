@@ -9029,3 +9029,29 @@ Temurin JDK `25.0.5.1+2`，默认配置缓存：`BUILD SUCCESSFUL in 1m 22s`，3
 生产修复未因该失败修改；首跑日志 `_work/upstream-round6-fixes/collision-build-smoke.log`。
 这项为 JDK 25 精简专用服验证，没有新验客户端选择外框画面或 Java 17 完整 GTNH。
 `test` 仍为 `NO-SOURCE`，API JAR 降级保留既有实现类查找诊断；专项 source/target 8 opt-in 不证明 Java 8 运行支持。
+
+## 344. P2：女仆床软着陆与反弹（2026-12-08）
+
+AUD-32：床的原生 `onFallenUpon` 在伤害结算前减半 fallDistance；`Entity.moveEntity` 的
+updateFallState 至 canTriggerWalking 切片内，仅对床面向下、非潜行的落地速度应用 0.66 系数，
+非生物额外乘 0.8。目标没有现代落地回调，使用局部字段写入 Mixin，不改变其它方块的速度写入。
+官方现代 ItemEntity 字节码另有向下速度条件，1.7.10 没有；第二个局部 Mixin 对床面向上物品
+跳过旧反射，保留摩擦。refmap 已核到 onGround / motionY 及方法切片的正确 SRG 映射。
+
+```powershell
+.\gradlew.bat -I scripts/maid-bed-landing-smoke.gradle -PbedLandingSmokeNativeJdk=true spotlessApply build runServer
+```
+
+Temurin JDK `25.0.5.1+2`，默认配置缓存：`BUILD SUCCESSFUL in 2m 29s`，37 项任务
+（19 执行、18 up-to-date），Spotless / Checkstyle 通过。
+日志 `_work/upstream-round6-fixes/bed-build-smoke.log`，
+`_work/maid-bed-landing-smoke/run-1796660063315/result.txt=PASS`，
+`MAID_BED_LANDING_PASS cases=35 checks=150`。
+
+真实 Cow、EntityMaid 和 EntityPlayerMP 使用原生 moveEntityWithHeading 下落，验证床两半、
+高 / 低落距、半距 LivingFallEvent 与实际生命变化、潜行不反弹及下一步真正上升；普通石块为对照。
+MP 的原生 handleFalling 独立于 moveEntity，夹具显式调用真实入口，没有声明 socket 验证。
+另外覆盖原生 Entity 直接碰撞、noClip、不具生命值的普通 mover，以及真实 EntityItem 完整 onUpdate
+中的 0.8 系数和连续上升，物品数量与存活保持。夹具显式推进原生物理，不等同全部场景自然世界调度。
+这项为 JDK 25 精简专用服；未新验 Java 17 完整 GTNH、联网玩家画面。生产 JAR 不含专项类。
+`test`、API JAR 降级诊断和专项 source/target 8 opt-in 的边界同第 343 节。
