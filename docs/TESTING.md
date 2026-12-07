@@ -8921,3 +8921,32 @@ Temurin JDK `25.0.5.1+2`，默认配置缓存：
 最后一次构建产物的 6,793 个归档项中没有 `smoke`、`_work` 或 `ref` 路径，
 检查报告 `_work/upstream-round4/fixture-exclusion-check.json=PASS`。
 该检查针对本轮工作树构建产物，不将带 dirty 版本的验证包重新命名为干净提交发布包。
+
+## 340. P2：野餐篮点击面与放置支撑（2026-12-07）
+
+AUD-26 对齐上游 `ItemPicnicBasket` 继承的 `BlockItem` 放置链和
+`BlockPicnicMat#getStateForPlacement/canSurvive`：不可替换格按点击面偏移，可替换格保持原位；
+中心下方要求坚固顶面。通过目标原生 `canPlayerEdit`、`World#canPlaceEntityOnSide` 和
+`Block#canPlaceBlockAt` 完成权限、中心实体碰撞及 5×5 足迹检查。
+Forge 多格快照负责取消回滚，创造数量仍由 `ItemInWorldManager` 恢复。
+
+```powershell
+.\gradlew.bat -I scripts/maid-picnic-placement-smoke.gradle -PpicnicPlacementSmokeNativeJdk=true spotlessApply build runServer
+```
+
+Temurin JDK `25.0.5.1+2`，默认配置缓存：`BUILD SUCCESSFUL in 3m 2s`，
+37 项任务（19 执行、18 up-to-date），Spotless / Checkstyle 通过，配置缓存成功保存。
+日志 `_work/upstream-round5/picnic-build-smoke.log`，
+`_work/maid-picnic-placement-smoke/fixed-1796639264573/result.txt=PASS`，
+`MAID_PICNIC_PLACEMENT_PASS cases=16`。
+
+16 场景全部走真实 `EntityPlayerMP` 的 `ItemInWorldManager#activateBlockOrUseItem`。
+保留原有生存单个 / 非标准两叠篮子的九槽食物守恒、中心 / 边缘拆除、创造保留及
+生存 / 创造 Forge 多格放置取消；新增底面正确落点、四个水平面拒绝占用足迹、
+高草原位替换、无支撑拒绝、上下半砖、玩家编辑 hook 拒绝和真实牛的中心碰撞拒绝。
+水平面偏移后的 5×5 足迹包含被点击的实心块，故正确结果为拒绝，不能放到该块上方。
+不额外要求边缘各格都有支撑，也不以直接物品回调替代创造 / Forge 消费链。
+
+本片为 JDK 25 精简原生专用服验证，不代替实际 socket、客户端预览或 Java 17 完整 GTNH 验收。
+专项 source/target 8 opt-in 仅绕过本机 ct.sym 限制，不证明 Java 8 运行可用。
+`test` 为 `NO-SOURCE`；API JAR 降级仍有既有项目实现类查找诊断，未导致完整构建失败。

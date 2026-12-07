@@ -487,3 +487,32 @@ Temurin JDK `25.0.5.1+2` 标准 `gradlew.bat build` 通过：`BUILD SUCCESSFUL i
 本轮三项均已完成，逐片完整构建和三个专项合计 532 项原生检查通过。
 未新增依赖或导入资产；锁定上游保持只读。全量 GTNH / Java 17、新客户端粒子画面、
 Et Futurum 可选双座分支及原有独立验收缺口不由上述精简专项覆盖。
+
+## 第五轮续查（2026-12-07，2be4ac2）
+
+基线为干净本端 `2be4ac2`，只读上游仍为 `8a3ac5e9`，没有更新参考代码。
+并行复核实体核心行为、物品 / 方块放置和 GUI / 网络正常调用链；既有 AUD-01–25 不重复计数。
+配置、模型 / 音效选择、命名牌、仆人铃、无线 IO 草稿、切换器版本保护、狐卷轴、
+庭灯、任务配置和扫帚入口没有确认新增缺陷。本端家园日程由 `updateHomeRestriction`、
+`MaidBrain#updateHomeScheduleWalk` 和 `EntityAIMaidReturnHome` 完成导航，
+不能仅因消息 handler 没有现代 Brain 调用就推断缺失。
+这部分为重点静态复核，未新验实际 socket / GUI 运输，也未穷尽全部消息。
+
+### AUD-26：野餐篮忽略点击面和中心支撑
+
+- P2。U `item/ItemPicnicBasket.java:34` 继承原生 `BlockItem`，沿原生 `BlockPlaceContext`
+  在点击格不可替换时按点击面偏移；U `block/BlockPicnicMat.java:172–181` 检查 5×5 足迹，
+  `:212–214` 要求中心下方为坚固上表面。现代原生入口同时检查中心放置碰撞。
+- L `item/ItemPicnicBasket.java:108–115` 原本在不可替换格上固定 `y++`，
+  `block/BlockPicnicMat.java:202–216` 只检查足迹可替换，没有中心支撑、编辑权限或实体碰撞检查。
+  正常点击墙侧会错放到墙顶，点击底面会放到上方，直接点击无支撑可替换格也能放置。
+  第 273 节既有专项只覆盖顶面、食物守恒及放置取消，没有验证上述语义。
+- 目标 `build/rfg/minecraft-src/java/net/minecraft/item/ItemBlock.java:57–134`、
+  `World.java:3645–3650`、`Block.java:1021–1048` 和 `EntityPlayer.java:2223–2225`
+  提供逐侧解析、编辑、中心碰撞与 `canPlaceBlockAt` 入口。
+  Forge `ForgeHooks#onPlaceItemIntoWorld` 继续负责 25 格快照 / 取消回滚，
+  `ItemInWorldManager` 负责创造模式数量恢复，无需替换正常玩家放置链。
+
+已改用点击面偏移、原位替换和目标原生放置检查；中心支撑使用 `World#isSideSolid(UP)`，
+不额外要求边缘 24 格全部有支撑。真实玩家入口的 16 场景和完整构建通过，
+六面、替换格、上下半砖、编辑 / 碰撞及既有食物守恒和取消回归见 `TESTING.md` 第 340 节。

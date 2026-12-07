@@ -12,6 +12,7 @@ import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
+import net.minecraftforge.common.util.ForgeDirection;
 
 import com.github.tartaricacid.touhoulittlemaid.item.ItemPicnicBasket;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
@@ -198,8 +199,16 @@ public class BlockPicnicMat extends Block {
         }
     }
 
-    /** True when the 5x5 footprint around {@code (x, y, z)} can be replaced. */
+    @Override
+    public boolean canPlaceBlockAt(World world, int x, int y, int z) {
+        return canPlaceAt(world, x, y, z);
+    }
+
+    /** PORT: upstream placement needs a sturdy centre support and a replaceable 5x5 footprint. */
     public static boolean canPlaceAt(World world, int x, int y, int z) {
+        if (y <= 0 || y >= world.getHeight() || !world.isSideSolid(x, y - 1, z, ForgeDirection.UP)) {
+            return false;
+        }
         for (int dx = -RADIUS; dx <= RADIUS; dx++) {
             for (int dz = -RADIUS; dz <= RADIUS; dz++) {
                 int px = x + dx;

@@ -12,6 +12,7 @@ import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.MathHelper;
 import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
+import net.minecraftforge.common.util.ForgeDirection;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.block.BlockPicnicMat;
@@ -100,15 +101,20 @@ public class ItemPicnicBasket extends ItemBlock {
         if (stack.stackSize <= 0) {
             return false;
         }
-        if (world.isRemote) {
-            return true;
-        }
         Block clicked = world.getBlock(x, y, z);
         if (!clicked.isReplaceable(world, x, y, z)) {
-            y++;
+            ForgeDirection direction = ForgeDirection.getOrientation(side);
+            x += direction.offsetX;
+            y += direction.offsetY;
+            z += direction.offsetZ;
         }
-        if (!BlockPicnicMat.canPlaceAt(world, x, y, z)) {
+        // PORT: retain BlockItem's edit, survival and centre collision checks before placing the footprint.
+        if (!player.canPlayerEdit(x, y, z, side, stack)
+            || !world.canPlaceEntityOnSide(ModBlocks.PICNIC_MAT, x, y, z, false, side, player, stack)) {
             return false;
+        }
+        if (world.isRemote) {
+            return true;
         }
         int facing = facingFromPlayer(player);
         int centerMeta = BlockPicnicMat.centerMeta(facing);
@@ -138,7 +144,7 @@ public class ItemPicnicBasket extends ItemBlock {
             }
         }
         world.playSoundEffect(x + 0.5D, y + 0.5D, z + 0.5D, "dig.cloth", 1.0F, 0.8F);
-        // Match ItemBlock: Forge rolls this back on cancellation and restores creative stacks.
+        // Match ItemBlock: Forge rolls back cancellation; ItemInWorldManager restores creative stack counts.
         --stack.stackSize;
         return true;
     }

@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.UUID;
 
 import net.minecraft.entity.item.EntityItem;
+import net.minecraft.entity.passive.EntityCow;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
@@ -22,6 +23,7 @@ import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.world.WorldServer;
 import net.minecraft.world.WorldSettings;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.event.world.BlockEvent;
 
 import com.github.tartaricacid.touhoulittlemaid.block.ModBlocks;
@@ -51,7 +53,7 @@ public final class MaidPicnicPlacementSmoke {
     private EntityPlayerMP player;
     private ItemStack source;
     private int ticks, cases, placeEvents;
-    private boolean cancelPlacement, done;
+    private boolean cancelPlacement, done, allowEdit = true;
 
     @Mod.EventHandler
     public void init(FMLInitializationEvent event) {
@@ -77,10 +79,23 @@ public final class MaidPicnicPlacementSmoke {
             runCase("creative_retains_source", () -> placement(true, 1, false));
             runCase("survival_multi_place_cancel", () -> cancellation(false));
             runCase("creative_multi_place_cancel", () -> cancellation(true));
+            runCase("bottom_face_uses_lower_target", () -> bottomPlacement());
+            for (int side = 2; side <= 5; side++) {
+                final int clickedSide = side;
+                runCase(
+                    "horizontal_face_" + side + "_rejects_occupied_footprint",
+                    () -> horizontalPlacement(clickedSide));
+            }
+            runCase("replaceable_clicked_cell_keeps_target", () -> replaceablePlacement());
+            runCase("unsupported_replaceable_target_rejected", () -> unsupportedPlacement());
+            runCase("lower_slab_support_rejected", () -> slabPlacement(false));
+            runCase("upper_slab_support_accepted", () -> slabPlacement(true));
+            runCase("edit_hook_denial_preserves_source", () -> deniedEdit());
+            runCase("native_entity_collision_preserves_source", () -> collision());
             record("SUMMARY cases=" + this.cases + " failures=" + this.failures.size());
-            require(this.cases == 5 && this.failures.isEmpty(), "complete picnic placement matrix: " + this.failures);
+            require(this.cases == 16 && this.failures.isEmpty(), "complete picnic placement matrix: " + this.failures);
             System.out.println(
-                "MAID_PICNIC_PLACEMENT_PASS cases=5 nativePlayerEntry=true nineFoodSlots=true forgeRollback=true");
+                "MAID_PICNIC_PLACEMENT_PASS cases=16 nativePlayerEntry=true nineFoodSlots=true forgeRollback=true sixFaces=true support=true editHook=true collision=true");
             finish(null);
         } catch (Throwable failure) {
             finish(failure);
@@ -176,8 +191,126 @@ public final class MaidPicnicPlacementSmoke {
     }
 
     private boolean place() {
+        return place(X, Y - 1, Z, 1);
+    }
+
+    private boolean place(int x, int y, int z, int side) {
         return this.player.theItemInWorldManager
-            .activateBlockOrUseItem(this.player, this.world, this.source, X, Y - 1, Z, 1, 0.5F, 1.0F, 0.5F);
+            .activateBlockOrUseItem(this.player, this.world, this.source, x, y, z, side, 0.5F, 0.5F, 0.5F);
+    }
+
+    private ItemStack prepareSource() {
+        this.player.theItemInWorldManager.setGameType(WorldSettings.GameType.SURVIVAL);
+        this.source = basket(1);
+        this.player.inventory.setInventorySlotContents(0, this.source);
+        return this.source.copy();
+    }
+
+    private void assertPlaced(ItemStack original) {
+        require(this.placeEvents == 1, "one native multi-place event");
+        require(this.source.stackSize == 0, "successful placement consumes exactly one basket");
+        require(ItemStack.areItemStackTagsEqual(original, this.source), "successful placement retains source NBT");
+        require(matCount() == 25, "all cells use expected target height");
+        require(allMatCount() == 25, "no mat cells appear at an unintended height");
+        TileEntityPicnicMat center = (TileEntityPicnicMat) this.world.getTileEntity(X, Y, Z);
+        require(center != null && center.isCenter(), "centre uses actual resolved target");
+        ItemStack[] expected = ItemPicnicBasket.readContainer(original);
+        for (int slot = 0; slot < expected.length; slot++) {
+            require(
+                ItemStack.areItemStacksEqual(expected[slot], center.getStackInSlot(slot)),
+                "resolved target food " + slot);
+        }
+        require(basketDrops().isEmpty(), "successful placement does not drop a basket");
+    }
+
+    private void assertRejected(ItemStack original) {
+        require(this.placeEvents == 0, "rejection happens before native multi-place event");
+        require(
+            ItemStack.areItemStacksEqual(original, this.source),
+            "rejection preserves complete basket and food NBT");
+        require(allMatCount() == 0, "rejection leaves no mat cells at any candidate height");
+        require(basketDrops().isEmpty(), "rejection does not drop a basket");
+        for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
+            require(this.world.getTileEntity(X + dx, Y, Z + dz) == null, "rejection leaves no tile " + dx + "," + dz);
+        }
+    }
+
+    private void bottomPlacement() {
+        ItemStack original = prepareSource();
+        this.world.setBlock(X, Y + 1, Z, Blocks.stone);
+        require(place(X, Y + 1, Z, 0), "bottom face places below the clicked block");
+        assertPlaced(original);
+        require(this.world.getBlock(X, Y + 1, Z) == Blocks.stone, "bottom placement preserves clicked block");
+    }
+
+    private void horizontalPlacement(int side) {
+        ItemStack original = prepareSource();
+        this.world.setBlock(X, Y, Z, Blocks.stone);
+        require(!place(X, Y, Z, side), "side target footprint includes occupied clicked block");
+        assertRejected(original);
+        require(this.world.getBlock(X, Y, Z) == Blocks.stone, "side rejection preserves clicked block");
+    }
+
+    private void replaceablePlacement() {
+        ItemStack original = prepareSource();
+        this.world.setBlock(X, Y, Z, Blocks.tallgrass, 1, 3);
+        require(Blocks.tallgrass.isReplaceable(this.world, X, Y, Z), "clicked plant is replaceable");
+        require(place(X, Y, Z, 3), "replaceable clicked cell does not offset toward clicked side");
+        assertPlaced(original);
+    }
+
+    private void unsupportedPlacement() {
+        ItemStack original = prepareSource();
+        this.world.setBlockToAir(X, Y - 1, Z);
+        require(!this.world.isSideSolid(X, Y - 1, Z, ForgeDirection.UP), "centre has no sturdy support");
+        require(!place(X, Y, Z, 1), "unsupported replaceable centre is rejected");
+        assertRejected(original);
+    }
+
+    private void slabPlacement(boolean upper) {
+        ItemStack original = prepareSource();
+        this.world.setBlock(X, Y - 1, Z, Blocks.stone_slab, upper ? 8 : 0, 3);
+        require(this.world.isSideSolid(X, Y - 1, Z, ForgeDirection.UP) == upper, "native slab top-face solidity");
+        require(place() == upper, "placement follows native sturdy-face support");
+        if (upper) assertPlaced(original);
+        else assertRejected(original);
+    }
+
+    private void deniedEdit() {
+        ItemStack original = prepareSource();
+        this.allowEdit = false;
+        try {
+            require(!place(), "native player edit hook can deny the resolved target");
+            assertRejected(original);
+        } finally {
+            this.allowEdit = true;
+        }
+    }
+
+    private void collision() {
+        ItemStack original = prepareSource();
+        EntityCow cow = new EntityCow(this.world);
+        cow.setPosition(X + 0.5D, Y, Z + 0.5D);
+        require(this.world.spawnEntityInWorld(cow), "native cow enters world for collision test");
+        try {
+            require(
+                !this.world.checkNoEntityCollision(
+                    ModBlocks.PICNIC_MAT.getCollisionBoundingBoxFromPool(this.world, X, Y, Z),
+                    this.player),
+                "native entity collision blocks centre");
+            require(!place(), "native centre collision denies placement");
+            assertRejected(original);
+        } finally {
+            cow.setDead();
+        }
+    }
+
+    private int allMatCount() {
+        int count = 0;
+        for (int x = X - 3; x <= X + 3; x++) for (int y = Y; y <= Y + 3; y++) for (int z = Z - 3; z <= Z + 3; z++) {
+            if (this.world.getBlock(x, y, z) == ModBlocks.PICNIC_MAT) ++count;
+        }
+        return count;
     }
 
     private static ItemStack basket(int count) {
@@ -214,22 +347,30 @@ public final class MaidPicnicPlacementSmoke {
 
     private void reset() {
         this.cancelPlacement = false;
+        this.allowEdit = true;
         this.placeEvents = 0;
         for (int x = X - 3; x <= X + 3; x++) for (int z = Z - 3; z <= Z + 3; z++) {
             this.world.setBlock(x, Y - 1, z, Blocks.stone);
-            for (int y = Y; y <= Y + 2; y++) this.world.setBlockToAir(x, y, z);
+            for (int y = Y; y <= Y + 3; y++) this.world.setBlockToAir(x, y, z);
         }
         for (EntityItem entity : basketDrops()) entity.setDead();
         this.player.inventory.setInventorySlotContents(0, null);
     }
 
-    private static EntityPlayerMP player(WorldServer world) {
+    private EntityPlayerMP player(WorldServer world) {
         MinecraftServer server = MinecraftServer.getServer();
         EntityPlayerMP player = new EntityPlayerMP(
             server,
             world,
             new GameProfile(UUID.randomUUID(), "PicnicPlacement"),
-            new ItemInWorldManager(world));
+            new ItemInWorldManager(world)) {
+
+            @Override
+            public boolean canPlayerEdit(int x, int y, int z, int side, ItemStack stack) {
+                require(x == X && y == Y && z == Z || side >= 2 && side <= 5, "edit hook receives resolved target");
+                return MaidPicnicPlacementSmoke.this.allowEdit && super.canPlayerEdit(x, y, z, side, stack);
+            }
+        };
         player.setPosition(X + 0.5D, Y, Z - 4.0D);
         player.inventory.currentItem = 0;
         player.playerNetServerHandler = new NetHandlerPlayServer(server, new NetworkManager(false), player) {
