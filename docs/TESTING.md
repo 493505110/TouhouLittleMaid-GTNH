@@ -8652,3 +8652,23 @@ blend / depth-write 恢复和无 GL 错误。
 默认 Angelica 2.2.43、OpenGL 4.6 Core / Mesa 26.2.6 / llvmpipe，驱动预加载同第 321 节。
 日志仍有既有依赖 / 纹理告警；完整构建 API JAR 的既有降级诊断未导致构建失败。
 不据此声明完整 GTNH、Java 17、外部光影包或硬件性能验收通过。
+
+## 330. 第三轮上游状态审计构建（2026-12-07）
+
+以干净生产提交 `4f4685c` 对照只读锁定上游 `8a3ac5e9eacf0c6d63adf8832949f3ce81484fe6`。
+本轮核对注册清单和部分真实生产调用链，确认 AUD-16–22 七项差异，记录于
+`UPSTREAM_DIFF_AUDIT.md` 与 `PORTING_TODO.md`；没有修改生产代码，也没有新增游戏内行为复现。
+
+~~~powershell
+.\gradlew.bat build
+~~~
+
+Temurin JDK `25.0.5.1+2`：`BUILD SUCCESSFUL in 2m 14s`，30 项任务（16 执行、14 up-to-date），
+配置缓存成功保存，Spotless / Checkstyle 通过。日志 `_work/upstream-status-20261207/build.log`。
+`test` 为 `NO-SOURCE`；API JAR 降级仍输出既有项目实现类查找 ERROR，未导致构建失败，
+不能据此确认 API JAR 的第三方消费可用。
+
+静态清点确认上游 73 个物品 ID 和 16 个方块 ID 均有本端注册对应项；不将注册覆盖率当作行为完成率。
+资源 / 源码清点为 `_work/upstream-status-20261207/inventory.json`，JSON 同路径规范化差异仍为 61 个。
+严格 `JSON.parse` 不接受两份带注释资源（棋谱与颜文字），这项工具输出不作为游戏 Gson 加载失败证据。
+本轮结论不扩展为全系统逐方法等价、当前新增功能完整 GTNH / Java 17 回归、系统 IME 或真人听测通过。

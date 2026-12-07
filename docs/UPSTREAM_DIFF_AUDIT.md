@@ -1,4 +1,7 @@
-# 上游差异审计（2026-12-06）
+# 上游差异审计（2026-12-07 续查）
+
+最新复核以 `4f4685c` 为基线：既有 AUD-01–15 已修复；第三轮确认 7 项新增静态源码差异，
+尚未修复或运行游戏内复现，详见本文末节 AUD-16–22。当前标准构建通过，不能据此声明全系统等价。
 
 本轮对照本端 `ed3e33b` 与 `ref/upstream-1.20` 的锁定上游
 `8a3ac5e9eacf0c6d63adf8832949f3ce81484fe6`（1.5.3，`1.20` 分支）。
@@ -264,3 +267,119 @@ AUD-15：本端 `client/animation/MaidAnimatable.java` 初审把所有模型 par
 第二轮六项均已完成，生产提交依次为 `cfb432c`、`93fec55`、`c8c370d`、`8c76f14`。
 干净生产提交上的标准完整构建和最终 JAR 检查通过，五个原生专项 PASS；
 收尾产物、校验值及适用边界见 `TESTING.md` 第 327 节。
+
+## 第三轮续查（2026-12-07，4f4685c）
+
+本轮从干净本端 `4f4685c` 对照只读上游 `8a3ac5e9eacf0c6d63adf8832949f3ce81484fe6`，
+本地参考 HEAD 与锁定值一致。复核注册清单，以及物品 / 方块、实体交互和客户端渲染的部分生产调用链。
+没有更新 `ref/`、修改生产代码或重跑既有游戏专项；以下是源码确认的问题，不是游戏内复现记录。
+前两轮修复、`0b98ae5` 棋盘终局提示和 `4f4685c` 女仆红色覆盖仍保留各自原有验证边界。
+
+### 当前状态
+
+- 静态注册清单覆盖上游 73 个物品 ID、16 个方块 ID；这些数量只说明注册覆盖，不代表行为等价。
+- 新增确认 7 项：3 项中严重度、4 项低严重度。P 编号表示移植阶段，与严重度分开。
+- 既定在线下载、游泳碰撞箱、LLM / TTS / STT、将棋、现代专用任务及模组集成排除不变。
+- 性能、当前产物的新增功能完整 GTNH / Java 17 回归、系统 IME 和真人听测仍按 canonical backlog 跟踪。
+
+| 条目 | 差异 | 严重度 | 阶段 | 状态 |
+|---|---|---|---|---|
+| AUD-16 | 河童罗盘缺少日程点回退，部分记录重写时保留旧点 | 中 | P2 / P3 | 待修复 |
+| AUD-17 | 零食柜没有比较器库存信号 | 中 | P2 | 待修复 |
+| AUD-18 | 妖精隐身后身体仍完整显示 | 中 | P5 | 待修复 |
+| AUD-19 | 妖精没有受击 / 死亡红色覆盖 | 低 | P5 | 待修复 |
+| AUD-20 | 非主人交互可消耗小麦并使女仆进入求爱状态 | 低 | P3 | 待修复 |
+| AUD-21 | 未驯服女仆可被玩家套绳 | 低 | P3 | 待修复 |
+| AUD-22 | 墓碑缺少本地化“女仆之墓”标题行 | 低 | P5 | 待修复 |
+
+### AUD-16：河童罗盘没有上游的缺点回退
+
+- L `item/ItemKappaCompass.java:47–54` 只取精确键，`:185–191` 只向女仆写入存在的点。
+  U 同类 `:43–59` 按请求点 → IDLE → WORK 回退，`:109–122` 将回退结果写入三种日程点。
+- 实际入口为 L `entity/passive/MaidInteraction.java:28–45` 的主人手持物回调。
+  用仅记录新 WORK / IDLE 的罗盘重写已有三点女仆时，本端保留旧 REST；上游 REST 更新到新 IDLE。
+  仅记录新 WORK 时，本端也会保留旧 IDLE。没有 REST 的存档在
+  L `entity/passive/EntityMaid.java:1028–1035` 又直接回退 WORK，不能补偿上游的 IDLE 优先级。
+- 这是活动中心选择差异，不属于已声明的 Activity 字符串 / 数字维度降级。
+  后续修复需保留原始记录计数：L `getRecordCount:70–77` 复用 `getPoint`，
+  不能直接增加回退后把单点罗盘算作已记录三点。
+
+### AUD-17：零食柜没有比较器库存输出
+
+- U `block/BlockSnackCabinet.java:123–129` 启用模拟输出，并按容器填充程度计算强度。
+  L 同类 `:32` 直接继承 `BlockContainer`，全类没有对应覆写，也没有其它生产代码接管比较器。
+  实际注册在 L `block/ModBlocks.java:64,81,105`，正常 GUI 库存为 27 格。
+- 触发：在柜后放置比较器，向柜内放入 / 取出物品。本端不提供随库存变化的信号；上游非空库存输出 1–15。
+- 目标已有等价 API：`build/rfg/minecraft-src/java/net/minecraft/block/BlockChest.java:551–562`
+  使用 `hasComparatorInputOverride`、`getComparatorInputOverride` 和 `Container.calcRedstoneFromInventory`；
+  `Block.java:1437–1448` 默认返回 false / 0。不是目标平台缺少比较器功能。
+
+### AUD-18：妖精隐身后仍绘制身体
+
+- L `client/renderer/entity/RenderEntityFairy.java:23–76` 直接继承 `Render`，没有隐身判断；
+  `:64` 无条件绘制，`client/model/bedrock/StaticGeoModelRenderer.java:80–82` 将颜色设为白色、不透明。
+  L `client/ClientProxy.java:408` 确认这是妖精的实际注册渲染器。
+- U `client/renderer/entity/EntityFairyRenderer.java:17`、`NewEntityFairyRenderer.java:16`、
+  `EntityBabyFairyRenderer.java:16` 都继承 `MobRenderer`，由原生 `LivingEntityRenderer`
+  根据隐身 / 本地可见性选择身体渲染类型。已核对本地官方 1.20.1 客户端 JAR 和 mappings 的
+  `isBodyVisible` / `getRenderType` 路径。
+- 正常触发可用喷溅隐身药水命中妖精；目标 `EntityPotion.java:141` 添加效果，
+  `EntityLivingBase.java:619` 将隐身药水写为原生隐身标志。本端妖精没有豁免此效果。
+  影响旧、新成年及新幼年三种外观；本项只确认身体显现，不扩大到名称、影子或现代轮廓功能。
+  AUD-14 的女仆修复不经过这个独立渲染器。
+
+### AUD-19：妖精缺少受击和死亡红色覆盖
+
+- L `client/renderer/entity/RenderEntityFairy.java:41–72` 不读取 `hurtTime` / `deathTime`，
+  直接绘制静态网格，也没有使用女仆的 `MaidHurtOverlay` 或其它覆盖层。
+- U 上述三类共用原生 `LivingEntityRenderer#getOverlayCoords`；本地官方字节码确认
+  `hurtTime > 0 || deathTime > 0` 会选用红色覆盖。正常攻击 / 杀死妖精即可进入该状态。
+- `4f4685c` 仅补齐女仆身体及功能背包，AUD-12 / 13 仅处理妖精属性和尺寸，均未覆盖此项。
+  本项和 AUD-18 共用渲染器，但触发与验收独立；未据静态审查声明具体像素已实测。
+
+### AUD-20：女仆继承了普通动物的小麦求爱交互
+
+- L `entity/passive/EntityMaid.java:145` 继承 `EntityTameable`，`:2842–2843` 将默认交互交给
+  `MaidInteraction`，其 `:117` 对未被驯服分支处理的非主人交互调用 `super.interact`。
+  本端没有覆写 `isBreedingItem`；U `entity/passive/EntityMaid.java:1833–1834` 明确 `isFood=false`。
+- 目标 `EntityAnimal.java:358–393` 默认接受小麦，年龄为 0 且未在求爱时减去生存玩家的一份物品，
+  然后设置 `inLove=600`。因此默认配置下，真人玩家可对野生或其他玩家的成年女仆触发该原生分支。
+  正常主人交互先进入女仆 GUI，不使用这个回退分支。
+- 本端 `EntityMaid.java:2880–2881` 的 `createChild` 还返回新女仆，而上游 `:1828–1829` 返回 null；
+  但本轮未发现注册配偶 AI，不能据此宣称能自然繁殖。确认范围是错误扣小麦及进入求爱状态。
+
+### AUD-21：未驯服女仆可被玩家套绳
+
+- L `EntityMaid` 未覆写 `allowLeashing`；目标 `EntityLiving.java:1130–1158` 的 final `interactFirst`
+  先处理拴绳，再进入女仆自定义交互。`:1141–1147` 允许未驯服 `EntityTameable` 被套绳，
+  `:1211–1213` 默认只排除已拴绳和 `IMob`。
+- U `entity/passive/EntityMaid.java:1838–1839` 要求 `isOwnedBy(player)`，未驯服女仆不满足此条件。
+  本端正常玩家手持拴绳右击未驯服女仆即会绑定并消耗物品。
+- 已驯服女仆仍受目标原生 `EntityLiving.java:1150–1155` 的主人 UUID 校验保护；
+  本项不表述为其他玩家可牵走已有主女仆。文档没有将野生女仆拴绳列为刻意保留的差异。
+
+### AUD-22：墓碑缺少标题行
+
+- L `client/renderer/entity/RenderEntityTombstone.java:68–70` 只绘制一行金色女仆名。
+  U `client/renderer/entity/EntityTombstoneRenderer.java:53–55` 在女仆名之外另绘制
+  金色带下划线的本地化 `entity.touhou_little_maid.tombstone.display` 标题。
+- 本端中英语言表已有该键，分别为“女仆之墓” / “Maid's Grave”，没有其它渲染入口补齐。
+  显示有名墓碑即可触发，属于低优先级信息 / 样式差异，不影响墓碑库存或取回。
+
+### 本轮清点与验证
+
+同第一个审计的统计口径（Java / JSON 去 BOM、统一 CRLF / LF）：
+
+| 类型 | 上游 | 本端 | 同路径 | 同路径一致 | 同路径有差异 | 仅上游路径 | 仅本端路径 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Java | 1488 | 801 | 276 | 1 | 275 | 1212 | 525 |
+| JSON | 848 | 624 | 581 | 520 | 61 | 267 | 43 |
+
+清点产物 `_work/upstream-status-20261207/inventory.json`。路径差异不等于功能缺失，仍按改写 / 合并的
+Brain、GUI、Gecko、语言及配方处理；不计算未经定义的“功能完成百分比”。
+
+Temurin JDK `25.0.5.1+2` 标准 `gradlew.bat build` 通过：`BUILD SUCCESSFUL in 2m 14s`，
+30 项任务（16 执行、14 up-to-date），配置缓存成功保存，Spotless / Checkstyle 通过。
+日志 `_work/upstream-status-20261207/build.log`，详见 `TESTING.md` 第 330 节。
+`test` 为 `NO-SOURCE`；API JAR 降级仍有既有项目实现类查找 ERROR，未导致构建失败。
+本轮未验证 API JAR 的外部消费，也未新增游戏内复现、完整 GTNH / Java 17、系统 IME 或真人听测证据。

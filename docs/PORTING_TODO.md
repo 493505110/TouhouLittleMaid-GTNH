@@ -3,6 +3,33 @@
 规则：任何发现的 API 降级、依赖缺失、行为差异都记录在这里，并标注阶段。
 完成的条目不删除，改为 `[x]` 并备注验证方式。
 
+## 第三轮上游续查（2026-12-07，4f4685c）
+
+本端 `4f4685c` 对照锁定上游 `8a3ac5e9`；以下 7 项为源码确认，尚未修复或新增游戏内复现。
+双端行号、原生调用链及触发条件见 [UPSTREAM_DIFF_AUDIT.md](UPSTREAM_DIFF_AUDIT.md) 第三轮。
+既有 AUD-01–15 已修复，既定范围排除 / 放弃项不变；本轮标准构建通过见 `TESTING.md` 第 330 节。
+
+- [ ] P2 / P3（AUD-16，中）：河童罗盘读取日程点补齐请求点 → IDLE → WORK 回退。
+      用仅记录 WORK 或 WORK / IDLE 的罗盘重写女仆时，不应保留旧的缺项点位；REST 应优先使用新 IDLE。
+      记录计数仍检查原始键，不能因回退把单点算成三点。已有 Activity 字符串 / 数字维度适配保留。
+- [ ] P2（AUD-17，中）：零食柜补齐比较器库存信号及原生库存变化刷新。
+      1.7.10 已有 `hasComparatorInputOverride`、`getComparatorInputOverride` 和
+      `Container.calcRedstoneFromInventory`；当前继承默认 false / 0，上游按 27 格填充程度输出。
+- [ ] P5（AUD-18，中）：妖精身体渲染遵守隐身状态。
+      当前 `RenderEntityFairy` 直接继承 `Render` 并无条件绘制，喷溅隐身药水生效后仍完整显形；
+      旧、新成年、新幼年外观共用此入口。女仆 AUD-14 的修复不覆盖妖精，不引入现代轮廓 API。
+- [ ] P5（AUD-19，低）：妖精受击 / 死亡补齐原生红色覆盖。
+      上游三个妖精渲染器继承 `MobRenderer`；本端静态网格路径未读取 `hurtTime` / `deathTime`。
+      `4f4685c` 女仆 / 背包覆盖的验证不代表妖精已经通过。
+- [ ] P3（AUD-20，低）：禁止女仆继承普通动物的小麦求爱交互，对齐上游 `isFood=false`。
+      当前野生或非主人交互会走 `EntityAnimal.interact`，年龄 0、未求爱时扣生存玩家一份小麦并求爱 600 tick。
+      本端 `createChild` 与上游返回 null 也不同；未发现配偶 AI，不声称已能自然繁殖。
+- [ ] P3（AUD-21，低）：未驯服女仆应拒绝玩家套绳，对齐上游仅主人可牵引。
+      1.7.10 final `EntityLiving.interactFirst` 在女仆回调前处理拴绳，需要按目标 API 适配；
+      已驯服女仆已有原生主人 UUID 保护，不把本项扩大为他人可牵走已有主女仆。
+- [ ] P5（AUD-22，低）：墓碑补齐金色、带下划线的本地化“女仆之墓”标题行。
+      当前只绘制女仆名；本端已有中英 `entity.touhou_little_maid.tombstone.display` 翻译。
+
 ## P5 — 女仆受击红色覆盖（2026-12-07）
 
 - [x] 对齐上游 `GeoReplacedEntityRenderer#getPackedOverlay` 和 `GeckoLayerMaidBackpack`：
