@@ -2,6 +2,7 @@ package com.github.tartaricacid.touhoulittlemaid.entity.backpack;
 
 import java.util.function.Consumer;
 
+import net.minecraft.inventory.IInventory;
 import net.minecraft.inventory.InventoryBasic;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
@@ -10,6 +11,9 @@ import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.fluids.FluidTank;
 import net.minecraftforge.fluids.IFluidContainerItem;
 
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.inventory.handler.WirelessMaidInventory;
+
 // PORT: upstream entity/backpack/data/TankBackpackData — use 1.7.10 fluid containers and registry.
 public class BackpackTank extends InventoryBasic {
 
@@ -17,9 +21,11 @@ public class BackpackTank extends InventoryBasic {
     private static final String FLUID_TAG = "BackpackFluid";
 
     private final FluidTank tank = new FluidTank(CAPACITY);
+    private final EntityMaid maid;
 
-    public BackpackTank() {
+    public BackpackTank(EntityMaid maid) {
         super("gui.touhou_little_maid.backpack.title", false, 2);
+        this.maid = maid;
     }
 
     public FluidStack getFluid() {
@@ -56,17 +62,23 @@ public class BackpackTank extends InventoryBasic {
                 return;
             }
             FluidStack drained = container.drain(converted, space, true);
-            if (drained != null && drained.amount > 0 && tank.fill(drained, false) == drained.amount) {
+            if (drained != null && drained.amount > 0
+                && tank.fill(drained, false) == drained.amount
+                && storeContainer(converted, true)) {
                 tank.fill(drained, true);
-                setInventorySlotContents(0, converted);
+                storeContainer(converted, false);
+                setInventorySlotContents(0, null);
             }
             return;
         }
         FluidStack fluid = FluidContainerRegistry.getFluidForFilledItem(item);
         if (fluid != null && fluid.amount > 0 && tank.fill(fluid, false) == fluid.amount) {
             ItemStack converted = FluidContainerRegistry.drainFluidContainer(item);
-            tank.fill(fluid, true);
-            setInventorySlotContents(0, converted);
+            if (storeContainer(converted, true)) {
+                tank.fill(fluid, true);
+                storeContainer(converted, false);
+                setInventorySlotContents(0, null);
+            }
         }
     }
 
@@ -79,20 +91,52 @@ public class BackpackTank extends InventoryBasic {
         if (item.getItem() instanceof IFluidContainerItem container) {
             ItemStack converted = item.copy();
             int amount = container.fill(converted, available.copy(), true);
-            if (amount > 0 && amount <= available.amount) {
+            if (amount > 0 && amount <= available.amount && storeContainer(converted, true)) {
                 tank.drain(amount, true);
-                setInventorySlotContents(1, converted);
+                storeContainer(converted, false);
+                setInventorySlotContents(1, null);
             }
             return;
         }
         ItemStack filled = FluidContainerRegistry.fillFluidContainer(available, item);
         if (filled != null) {
             FluidStack fluid = FluidContainerRegistry.getFluidForFilledItem(filled);
-            if (fluid != null && fluid.amount > 0 && fluid.amount <= available.amount) {
+            if (fluid != null && fluid.amount > 0 && fluid.amount <= available.amount && storeContainer(filled, true)) {
                 tank.drain(fluid.amount, true);
-                setInventorySlotContents(1, filled);
+                storeContainer(filled, false);
+                setInventorySlotContents(1, null);
             }
         }
+    }
+
+    // PORT: upstream MaidFluidUtil simulates complete insertion into getAvailableInv(false) before transfer.
+    private boolean storeContainer(ItemStack result, boolean simulate) {
+        if (result == null || result.stackSize <= 0) {
+            return true;
+        }
+        IInventory inventory = new WirelessMaidInventory(this.maid.getMaidInventory());
+        int remaining = result.stackSize;
+        for (int pass = 0; pass < 2 && remaining > 0; pass++) {
+            for (int slot = 0; slot < inventory.getSizeInventory() && remaining > 0; slot++) {
+                ItemStack existing = inventory.getStackInSlot(slot);
+                if (!inventory.isItemValidForSlot(slot, result) || (pass == 0) != (existing != null)
+                    || existing != null
+                        && (!existing.isItemEqual(result) || !ItemStack.areItemStackTagsEqual(existing, result))) {
+                    continue;
+                }
+                int limit = Math.min(inventory.getInventoryStackLimit(), result.getMaxStackSize());
+                int moved = Math.min(remaining, Math.max(0, limit - (existing == null ? 0 : existing.stackSize)));
+                if (moved > 0) {
+                    if (!simulate) {
+                        ItemStack placed = existing == null ? result.copy() : existing.copy();
+                        placed.stackSize = (existing == null ? 0 : existing.stackSize) + moved;
+                        inventory.setInventorySlotContents(slot, placed);
+                    }
+                    remaining -= moved;
+                }
+            }
+        }
+        return remaining == 0;
     }
 
     public void drainItems(Consumer<ItemStack> consumer) {

@@ -211,7 +211,7 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
     public static final String FURNACE_BACKPACK_NBT = "MaidBackpackFurnace";
     public static final String TANK_BACKPACK_NBT = "MaidBackpackTank";
     private final BackpackFurnace backpackFurnace = new BackpackFurnace(this);
-    private final BackpackTank backpackTank = new BackpackTank();
+    private final BackpackTank backpackTank = new BackpackTank(this);
     private String backpackDataId;
     private IBackpackData backpackData;
     public static final String BACKPACK_DATA_NBT = "MaidBackpackData";

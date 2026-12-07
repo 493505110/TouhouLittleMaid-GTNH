@@ -9364,3 +9364,29 @@ tryRemove→setByPlayer(EMPTY) 路径，熔炉输入槽在实际移空后显式 
 
 本片为 JDK 25 精简专用服；客户端同步 / 画面、Java 17 完整 GTNH 未在此新验。
 专项不进入生产 JAR，`test` 为 NO-SOURCE；未出现本片实现 API 类查找 ERROR。
+
+## 356. P3：水箱转换容器归还与容量预检
+
+AUD-42：转换先在单件容器副本上计算，完整模拟结果进入女仆可用库存后才改变罐量、插入结果并清专槽。
+复用 WirelessMaidInventory 的可用储物格→主手→副手身份，先合并后空槽，排除护甲 / 锁定格并检查黑名单。
+已核对目标 FluidContainerRegistry / IFluidContainerItem / ItemFluidContainer 及生产库存 setter。
+
+```powershell
+.\gradlew.bat -I scripts/maid-tank-container-smoke.gradle -PtankContainerSmokeNativeJdk=true spotlessApply build runServer --console=plain
+```
+
+Temurin JDK `25.0.5.1+2`、默认配置缓存：`BUILD SUCCESSFUL in 2m 26s`，37 任务
+（19 执行、18 up-to-date），Spotless / 主源码与专项 Checkstyle 通过并保存配置缓存。
+日志 `_work/upstream-round8-fixes/tank-build-smoke.log`；
+`_work/maid-tank-container-smoke/run-1796667928235/result.txt=PASS`，
+`MAID_TANK_CONTAINER_PASS scenarios=13 checks=282`。
+
+原生菜单点击及生产女仆 onLivingUpdate 覆盖注册式水桶双向、注册 / 接口容器满包双向守恒、
+主 / 副手各自回退、15→16 空桶堆合并、原生 ItemFluidContainer 部分排空 / 填充及名称 NBT、
+结果黑名单、待处理容器 NBT 重载和容量恢复后的重试；满包时逐槽比对全部库存，包含空护甲和锁定格。
+主人通过真实 world spawn 可被原生菜单解析，网络为内存通道；显式女仆更新不冒充自然世界调度。
+
+本片保留已有生产 tick 转换 / 失败重试，上游 setter 同步触发不完全相同；
+现代 capability 使用目标 1.7.10 流体注册 / 容器接口映射。未新验实际 GTNH 第三方液体容器、
+客户端预测 / 画面或 Java 17 完整包；不保证任意第三方容器及库存事件 hook 的行为。
+专项不进生产 JAR，`test` 为 NO-SOURCE；未出现本片实现 API 类查找 ERROR。
