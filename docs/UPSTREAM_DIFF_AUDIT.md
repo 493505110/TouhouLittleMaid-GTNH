@@ -1,6 +1,9 @@
-# 上游差异审计（2026-12-07 续查）
+# 上游差异审计（2026-12-08 续查）
 
-最新第六轮以 `4ecc4d0` 为初审基线，新增 AUD-29–33 五项差异，详见本文末节。
+最新第七轮以 `4da67bc` 为记录基线，确认 AUD-34–40 七项待修复差异，详见本文末节。
+其中箭矢拾取会接受飞行中的普通箭，并可能在女仆射击当 tick 回收自己的箭，应优先处理。
+本轮为静态源码 / 原生调用链审计，仅更新文档，没有新跑构建、游戏或像素专项。
+第六轮以 `4ecc4d0` 为初审基线，新增 AUD-29–33 五项差异。
 AUD-29–33 已全部修复、逐片通过完整构建及各自原生专项，见 `TESTING.md` 第 343–347 节。
 生产提交 `c222058` 的干净标准构建与发布 JAR 归档检查通过，产物和 SHA-256 见第 348 节。
 既有 AUD-01–28 已修复，第五轮两个切片的完整构建、16 个野餐放置场景及 216 项妖精战斗检查通过。
@@ -672,3 +675,140 @@ Spotless / Checkstyle 通过并保存配置缓存；日志 `_work/upstream-audit
 详见 `TESTING.md` 第 342 节。`test` 为 `NO-SOURCE`；API JAR 降级仍有既有实现类查找诊断。
 上述第 342 节为只修改文档时的初审基线，不作为后续修复验收；各项实现和专项结果另列。
 完整 GTNH / Java 17、客户端画面和实际联网的覆盖范围仍按对应测试记录说明。
+
+## 第七轮续查（2026-12-08，4da67bc）
+
+记录时本端 HEAD 为 `4da67bcb600dae5f5fe5d02d7a4c1475c0008137`，本轮对照的生产 Java 源码
+与起始提交 `3aa6771` 一致；其间的 API JAR 类路径修复和构建记录见 `TESTING.md` 第 349 节。
+只读参考 HEAD 核实为 `8a3ac5e9eacf0c6d63adf8832949f3ce81484fe6`，与 `UPSTREAM.md` 一致，未更新参考代码。
+重点复核原版生物加入世界后的 AI、箭矢拾取 / 发射时序、物品实体交互、复合方块形状和床 TESR。
+不重复 AUD-01–33，不重新纳入已经放弃的系统或既定兼容边界。网络配置、模型 / 坐垫设置、
+命名牌和攻击名单的重点抽查没有确认新增缺陷，不代表全部消息或真实联网界面已通过验收。
+以下行号对应检查时的源码。
+
+| 条目 | 差异 | 严重度 | 阶段 | 状态 |
+|---|---|---|---|---|
+| AUD-34 | 箭矢拾取不检查嵌入状态，可能当 tick 回收自己刚射出的普通箭 | 高 | P3 | 待修复；静态调用链确认 |
+| AUD-35 | 苦力怕没有上游主动避让女仆的 AI | 中 | P3 | 待修复；静态调用链确认 |
+| AUD-36 | 动物不会被女仆双手中的诱导食物吸引 | 中 | P3 | 待修复；静态调用链确认 |
+| AUD-37 | 神龛与电脑缺少上游收窄的复合形状 | 中 | P2 | 待修复；静态调用链确认 |
+| AUD-38 | 妖精刷怪蛋右击现存妖精不能生成幼体 | 低 | P2 / P3 | 待修复；双端原生交互链确认 |
+| AUD-39 | 蓝色女仆床没有显式启用半透明混色 | 低 | P5 | 待修复；源码及纹理确认 |
+| AUD-40 | 床 TESR 按床头单格薄碰撞盒做视锥剔除 | 低 | P5 | 待修复；源码及模型确认 |
+
+### AUD-34：飞行中的箭会被拾取，普通弓箭可能刚发射就被回收
+
+- U `entity/passive/EntityMaid.java:857–884` 的 `pickupArrow` 调用 `getArrowFromEntity`；
+  后者 `:897–903` 只在箭已嵌入或 `isNoPhysics()` 时返回物品，普通飞行箭返回空。
+- L 同类 `:1169–1177` 只检查 `arrowShake <= 0`、`canBePickedUp == 1`、拾取开关 / 类型和库存空间，
+  没有嵌入状态检查；`:1180–1196` 随即插入箭物品并删除实体。
+  新箭的抖动计时默认就是 0，不能用它代替是否已落地的判断。
+- 正常发射链为 `EntityAIMaidBowAttack.java:86` → `MaidRangedShot.java:37` →
+  `EntityMaid.java:1897–1900` → `task/TaskBowAttack.java:64–67,95–104`。
+  普通箭出生在女仆眼部并设置 `canBePickedUp=1`，成功生成后消耗一支弹药和弓耐久。
+  L `EntityMaid.java:2570,2597–2598` 在父类 AI 结束后调用 `pickupNearbyItems`，
+  `:1273–1299` 扫描包含新箭位置的拾取盒并回收箭。
+- 原生依据：`build/rfg/minecraft-src/java/net/minecraft/entity/EntityLivingBase.java:1980–1983`
+  与 `EntityLiving.java:600–613` 执行 AI；`World.java:1505–1508` 在生成时立即将实体加入区块和列表，
+  邻近查询因此可在箭首次移动前发现它。`EntityArrow.java:33,514–530` 的原生玩家拾取明确要求私有 `inGround`。
+- 触发：开启物品拾取、拾取类型允许物品且库存能容纳箭的女仆使用无无限附魔的普通弓。
+  静态顺序可使她在射击当 tick 回收自己的新箭，目标没有机会被该箭命中，弓耐久仍被消耗。
+  附近飞过的可回收玩家箭，以及复用同一入口的磁铁 / 拾物传感器也受影响。
+  无限附魔箭的 `canBePickedUp=0` 不走这个分支。
+- 未新跑自然射击专项。修复应核实原生嵌入状态访问方式，并覆盖普通 / 无限箭、飞行 / 嵌入、
+  磁铁和成功命中，不能仅给新箭增加短暂年龄门槛。
+
+### AUD-35：苦力怕没有主动避让女仆
+
+- U `event/EntityJoinWorldEvent.java:18–20` 在苦力怕加入世界时，注册优先级 1、
+  距离 6、普通 / 近距离速度 1 / 1.2 的 `AvoidEntityGoal<EntityMaid>`。
+- L `proxy/CommonProxy.java:117–159` 没有对应生物 AI 注入监听器；全生产源码和 Mixin 注册表没有
+  `EntityAIAvoidEntity` 或其它针对苦力怕的避让补偿。
+  `world/data/MaidWorldData.java:235–239` 的加入世界事件只更新索引。
+- 原生 `EntityCreeper.java:43–49` 只注册避让 `EntityOcelot` 的任务，不会自动将女仆视为猫。
+  `EntityAIAvoidEntity.java:40–48,72–95` 已有按实体类筛选、远离寻路及两档速度入口，
+  该行为不需要现代 Brain 或缺失模组。
+- 触发：未点燃苦力怕附近 6 格有可见女仆且存在逃离路线。上游会主动逃离，本端继续原本的游走 / 追玩家任务。
+  L `EntityAIMaidPanic.java:32–38,70–72` 是女仆逃离危险的逻辑，改变的是另一实体，不能补偿本项。
+  未新验自然世界移动，不扩大为女仆全部防爆行为缺失。
+
+### AUD-36：女仆持食物不能诱导动物跟随
+
+- U `event/EntityJoinWorldEvent.java:25–32` 为具有 `TemptGoal` 的动物添加同优先级、
+  同速度 / 食物条件 / 惊吓设置的 `MaidTemptGoal`。
+  U `entity/ai/goal/MaidTemptGoal.java:14,37–48,85–90` 在 10 格内搜索双手持匹配食物的女仆，
+  让动物朝她看并靠近，距离小于 2.5 格时停止导航。
+- L 没有该动物侧任务或世界加入注入。目标 `EntityAITempt.java:57–66` 仅查找最近玩家并读取玩家手持物，
+  不会识别 `EntityMaid`；原生牛 `EntityCow.java:32`、羊 `EntitySheep.java:63` 继续只注册该任务。
+- 触发：玩家没有持小麦，牛 / 羊在可达的 10 格内，女仆主手或副手持小麦。
+  上游动物会被女仆诱导，本端没有这种跟随目标。
+  L `EntityAIMaidFeedAnimal.java:155–180` 是女仆主动寻路接近动物，
+  `EntityAIMaidBeg` 是女仆被主人诱导，均不能替代动物侧跟随。
+- 上游复用的是动物已有诱导条件，不应将任意 `isBreedingItem` 或仅原版小麦硬编码视为完整契约。
+  1.7.10 的任务参数为私有字段，后续应核实读取 / 适配方式；本轮未新增访问器或执行动物移动专项。
+
+### AUD-37：神龛和电脑的复合形状仍被整盒替代
+
+- U `block/BlockShrine.java:37–39,127–128` 返回三层形状，按 1/16 格坐标为
+  `(0,0,0)–(16,5,16)`、`(2,5,2)–(14,10,14)`、`(4,10,4)–(12,16,12)`。
+  L 同类 `:24–35` 直接继承 `Block`，全类没有碰撞 / bounds / 射线覆写，保留完整立方体。
+- U `block/BlockComputer.java:18–21` 返回四层形状，分别为
+  `(0,0,0)–(16,3,16)`、`(6,3,6)–(10,9,10)`、`(1,9,1)–(15,12,15)`、`(0,12,0)–(16,14,16)`。
+  L 同类 `:8–17` 将它明确压成高 14/16、整格 X/Z 的单盒；`BlockJoy` 不提供复合碰撞或射线补偿。
+- 原生 `Block.java:449–455,661–677,876–886` 按共享 bounds 生成碰撞与射线面，TESR 不会改变它们。
+  例如神龛局部 `x=1/16,y=12/16` 沿 Z 穿过外围的射线，上游可穿过收窄部分，本端仍会击中整盒；
+  电脑中间支柱外围空隙也会阻挡实体和点击。
+- 电脑源码已有“1.7.10 只能单 AABB”的近似说明，但 canonical backlog 未记录这一差距；
+  原生 `addCollisionBoxesToList` 和本端已有 `block/BlockCollisionShape` 可提供多盒碰撞及逐面射线，
+  因而不将该早期理由升级为新的平台排除。两方块可复用现有形状适配。
+  本项是形状本身未移植，区别于 AUD-29 已修复的按状态刷新问题；未新跑碰撞 / 射线专项。
+
+### AUD-38：妖精刷怪蛋缺少对已有妖精的生成幼体交互
+
+- U `item/ItemFairySpawnEgg.java:22–46` 覆写 `spawnOffspringFromSpawnEgg`，
+  对已有妖精正常初始化一个新妖精并强制设为幼年，放到父实体位置；继承蛋名称，生存模式消耗一枚。
+- 已核对本地官方 1.20.1 JAR / mappings：`Mob#interact` 在 `mobInteract` 前调用
+  `checkAndHandleImportantInteractions`，识别 `SpawnEggItem` 并分派上述 offspring 方法。
+  对照为 `_work/placement-1.20.1/client.jar` 的 `bgb.c(byo,bdw)` 字节码偏移 76–125，
+  与 `client-mappings.txt` 中 `Mob` 的 1139–1192 行映射相符。这是普通玩家实体右击可达入口。
+- L `item/ItemFairySpawnEgg.java:17–60` 只继承 `Item` 并实现方块 `onItemUse`；
+  `entity/monster/EntityFairy.java:31` 继承 `EntityMob`，没有对应实体交互覆写或事件补偿。
+  原生 `EntityLiving.java:1130–1167` 仅处理牵引绳及默认实体交互，
+  `EntityPlayer.java:1261–1288` 后续尝试物品实体交互，但 `Item.java:559–561` 的默认实现仍返回 false。
+- 触发：手持妖精刷怪蛋对准成年或幼年妖精右击。本端不在目标位置生成必定幼年的妖精，
+  方块表面使用蛋时的随机幼年概率不等价于此入口。未新跑玩家交互专项。
+
+### AUD-39：蓝色床的半透明纹理没有启用混色
+
+- U `client/renderer/tileentity/TileEntityMaidBedRenderer.java:47–50` 单独为蓝床选择
+  `RenderType.entityTranslucent`，其它颜色使用 cutout。
+  L 同类 `:43–47` 只开启 `GL_ALPHA_TEST` 并设阈值 0.1，没有开启 `GL_BLEND` 或设置混色函数。
+  `client/model/bedrock/StaticGeoModelRenderer.java:61–84` 与原生
+  `TileEntityRendererDispatcher.java:117–141` 均不补齐这个状态。
+- 两端 `textures/bedrock/block/maid_bed/blue.png` 的 SHA-256 均为
+  `D4F683B7C451E6F144995B78218820625CA46EB64482128A6B9F5A8C63F9DFC4`。
+  按 `models/bedrock/block/maid_bed/blue.json` 各模型面的 UV 范围核对，实际使用像素中
+  1544 个 alpha=133、576 个 alpha=197，并非只存在未引用的半透明像素。
+- 触发：混色关闭时渲染蓝床。这些像素通过 alpha test 后仍以实色绘制，
+  与上游半透明效果不同，且本端结果依赖进入 TESR 时的遗留 GL 状态。
+  后续应显式设置蓝床混色及恢复状态；本轮没有新的帧缓冲或游戏画面证据。
+
+### AUD-40：床头离开视锥时，仍在屏内的床尾 / 上部也被剔除
+
+- U `client/renderer/tileentity/TileEntityMaidBedRenderer.java:57–58` 明确返回
+  `shouldRenderOffScreen=true`。L `tileentity/TileEntityMaidBed.java:14–58` 没有覆写渲染包围盒。
+- 目标原生 `TileEntity.java:399–419` 对此类方块采用碰撞盒；
+  L `block/BlockMaidBed.java:80–87` 的碰撞盒是床头单格、高 9/16，且仅床头有 TE。
+  原生 `RenderGlobal.java:534–539` 在进入 TESR 前用该盒做视锥检查，失败就跳过整床绘制。
+- 实际 TESR 一次绘制整张跨格床。模型 `models/bedrock/block/maid_bed/blue.json:461–464`
+  的一块几何为 y=10..18、z=23，整体原始 z 范围为 -18..34，超出床头薄碰撞盒。
+  在床尾 / 上部仍位于屏内而床头薄盒已离开视锥的相机位置，会提前剔除整床。
+- 后续可用覆盖四朝向完整模型的渲染 AABB 或等价离屏策略适配；
+  不应扩大碰撞盒来修视觉问题。未新跑边缘相机或截图专项。
+
+### 本轮验证范围
+
+七项结论来自双端生产源码、Forge 1.7.10 原生源码与必要的官方 1.20.1 字节码 / 模型纹理核对。
+尚未实施修复，也未新增游戏内复现、网络运输、客户端像素或 Java 17 整包验收。
+本轮仅修改审计、待办和计划文档，按 `AGENTS.md` 的文档豁免检查差异空白、链接与一致性，
+不为本轮文档运行 Gradle / Spotless 或冒烟测试；已有第 348–349 节构建记录保留为独立产物证据。
