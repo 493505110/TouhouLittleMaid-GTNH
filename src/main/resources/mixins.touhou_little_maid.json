@@ -14,7 +14,8 @@
     "MaidBedLandingMixin",
     "PathNavigateMixin",
     "StructureChestMixin",
-    "WeightedChestLootMixin"
+    "WeightedChestLootMixin",
+    "accessor.ArrowAccessor"
   ],
   "client": [
     "client.HumanoidModelMixin",

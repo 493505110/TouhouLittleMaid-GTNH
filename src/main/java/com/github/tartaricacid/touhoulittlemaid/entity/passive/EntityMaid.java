@@ -111,6 +111,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.task.meal.MaidMealManager
 import com.github.tartaricacid.touhoulittlemaid.gui.MaidGuiHandler;
 import com.github.tartaricacid.touhoulittlemaid.init.MaidAchievements;
 import com.github.tartaricacid.touhoulittlemaid.inventory.handler.BaubleInventory;
+import com.github.tartaricacid.touhoulittlemaid.mixin.accessor.ArrowAccessor;
 import com.github.tartaricacid.touhoulittlemaid.model.MaidSkins;
 import com.github.tartaricacid.touhoulittlemaid.model.MaidSoundPacks;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidEquipmentMessage;
@@ -1172,6 +1173,7 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
             && getPickupType().canPickItem()
             && arrow != null
             && !arrow.isDead
+            && ((ArrowAccessor) arrow).tlmInGround()
             && arrow.arrowShake <= 0
             && arrow.canBePickedUp == 1
             && this.maidInventory.canInsert(new ItemStack(Items.arrow));

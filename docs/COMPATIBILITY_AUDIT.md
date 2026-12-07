@@ -82,7 +82,7 @@ EnderStorage 1.8.9 共享频率库存适配，均通过实际 JAR 的隔离专�
 | `client/ItemPropertiesMixin` | 已改写为女仆的 `getItemIcon`：主手原版鱼竿有存活鱼钩时使用原版 cast 图标，副手与展示副本保持原样；不引入 1.20 物品属性 API。 |
 | `client/LanguageMixin` | 改写为 Forge `.lang` 资源与本端语言回退。 |
 | `client/LivingEntityRendererMixin` | 改写为本端 GL11 / Tessellator 女仆渲染与名称标签路径。 |
-| `accessor/ArrowAccessor` | 不需要 mixin：1.7.10 箭实体公开字段和方法由本端箭任务直接读取。 |
+| `accessor/ArrowAccessor` | 已适配：1.7.10 的 `inGround` 同样为私有字段，以 accessor 读取，普通飞行箭不能被女仆回收；公开的抖动 / 拾取权限不足以判断，见 AUD-34 / TESTING 第 350 节。 |
 | `accessor/CropBlockAccessor` | 不需要 mixin：1.7.10 作物以方块与 metadata 读取 / 更新。 |
 | `accessor/EntityAccessor` | 不需要 mixin：1.7.10 单乘客关系由实体骑乘字段和专用座位实体处理。 |
 | `accessor/FenceGateBlockAccessor` | 不需要 mixin：门状态与寻路通过 1.7.10 方块 API 处理。 |

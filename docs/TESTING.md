@@ -9189,3 +9189,31 @@ Temurin JDK `25.0.5.1+2`、默认配置缓存，修复前后均运行：
 当前没有 `src/test`，`test` 为 NO-SOURCE；此前临近 `downgradeTestClasses` 的同类
 ERROR 是并行日志位置造成的归因偏差，实际来自 API JAR 降级。本次仅修复构建类路径，
 不额外启动 Minecraft，也不由字节码版本检查推断 Java 8 运行支持。
+
+## 350. P3：飞行箭拒绝拾取与自然弓箭命中
+
+AUD-34：`EntityMaid#canPickupArrow` 增加原生嵌入状态要求，所有拾取入口共用。
+新增 `mixin/accessor/ArrowAccessor` 读取私有 `inGround`；已核对 MCP / SRG 映射为
+`field_70254_i:Z`，发布 refmap 含该映射。1.7.10 没有现代无物理箭 flag，沿用目标原生嵌入语义。
+
+Temurin JDK `25.0.5.1+2`，默认配置缓存：
+
+```powershell
+.\gradlew.bat spotlessApply build --console=plain
+.\gradlew.bat -I scripts/maid-arrow-pickup-smoke.gradle -ParrowPickupSmokeNativeJdk=true runServer --console=plain
+```
+
+完整构建 `BUILD SUCCESSFUL in 2m 16s`，34 项任务（17 执行、17 up-to-date），
+Spotless / Checkstyle 通过，API 降级无类查找 ERROR，日志 `_work/upstream-round7-fixes/arrow-build.log`。
+专项 `BUILD SUCCESSFUL in 48s`，16 项任务（2 执行、14 up-to-date），均保存配置缓存；
+日志 `_work/upstream-round7-fixes/arrow-smoke.log`，结果
+`_work/maid-arrow-pickup-smoke/run-1796664028425/result.txt=PASS`，`MAID_ARROW_PICKUP_PASS checks=101`。
+
+覆盖直接拾取、传感器和磁铁拒绝飞行箭；箭由原生更新撞石墙并走完抖动后，直接 / 磁铁可回收，
+不可拾取权限仍生效。两轮自然射击不手动调用生产女仆的 AI、tick 或发射入口：
+普通弓和无限弓均在生产世界 tick 中蓄力、发射并实际命中原生骷髅（各第 24 tick，生命 100→96）。
+新箭在发射当 tick 存活，普通弹药 8→7、无限弹药保持 8，两轮弓耐久各消耗 1。
+测试靶移除自身 AI，女仆 AI 保持完整；`spawn-monsters=true` 与 `doMobSpawning=false` 防止原生删除靶子。
+
+本片为 JDK 25 精简专用服，假主人用内存网络通道支持原生服务端逻辑，不冒充实际 socket 联网。
+未新跑客户端或 Java 17 完整 GTNH；独立 smoke 类不进入生产 JAR，`test` 仍为 NO-SOURCE。
