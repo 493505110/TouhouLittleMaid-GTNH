@@ -9801,3 +9801,38 @@ Hodgepodge 默认禁用原生创造搜索，前两次 `names-client.log` / `name
 `BUILD SUCCESSFUL in 2m 59s`，36 任务（18 执行、18 up-to-date），
 日志 `_work/upstream-round10-fixes/chair-name-merged-build.log`；包含最终诊断输出的 Spotless 重排。
 Java 17 完整 GTNH 专用服名称回退另由最终整包验收记录。
+
+## 370. P5：坐垫显示器真实碰撞箱（AUD-52）
+
+对应上游 `client/renderer/entity/EntityChairRenderer#renderHitBox`，合入生产提交 `11e49e4`。
+潜行且主手持坐垫显示器时隐藏模型，以目标原生 `RenderGlobal.drawOutlinedBoundingBox` 绘制真实红色 AABB；
+独立预览保持模型，框不乘坐高、模型缩放或实体 yaw，GL 状态在 finally 恢复。
+第 369 节独立椅子工作树使用 Temurin JDK `25.0.5.1+2`，所有命令保留配置缓存：
+
+```powershell
+.\gradlew.bat -I scripts/maid-chair-alignment-smoke.gradle spotlessApply build compileMaidChairAlignmentRegressionJava
+.\gradlew.bat -I scripts/maid-chair-alignment-smoke.gradle -I D:/Projects/TouhouLittleMaid-GTNH/_work/garage-kit-creative-inventory-smoke/mesa26.gradle -PwithAngelica=false -PchairAlignmentMode=hitbox -PchairAlignmentDir=_work/chair-alignment/hitbox-native-final runClient
+.\gradlew.bat -I scripts/maid-chair-alignment-smoke.gradle -I D:/Projects/TouhouLittleMaid-GTNH/_work/garage-kit-creative-inventory-smoke/mesa26.gradle -PchairAlignmentMode=hitbox -PchairAlignmentDir=_work/chair-alignment/hitbox-angelica runClient
+```
+
+生产实现首次完整构建通过（1m 32s，36 任务）；最终夹具修正后完整构建
+`BUILD SUCCESSFUL in 23s`，36 任务（5 执行、31 up-to-date），主源码及专项 Checkstyle / Spotless 通过。
+日志 `_work/chair-alignment/hitbox-build-final.log`、`hitbox-build-occlusion-fix.log`。
+原生客户端 `BUILD SUCCESSFUL in 1m 58s`，Angelica `BUILD SUCCESSFUL in 2m 2s`，
+各 19 任务（1 执行、18 up-to-date），各有 `MAID_CHAIR_ALIGNMENT_PASS checks=125 mode=hitbox`。
+对应目录 `hitbox-native-final` / `hitbox-angelica` 的 `result.txt=PASS`，同名日志均保留。
+
+检查通过实际注册渲染器覆盖 legacy 坐垫、真实 Gecko 模型及缺失模型回退，
+普通 / 仅持显示器 / 潜行普通物品 / 潜行持显示器的分支、独立预览、非零世界坐标、
+非对称实际 AABB 的 X / Y / Z 范围、座高与 yaw 独立性、前景深度遮挡以及 GL 状态恢复。
+两后端各八张截图已逐格查看，`screenshots/` 及 `montage.png` 保留于各运行目录；
+真实 Gecko 模型在固定测试窗口内顶部被裁，不将该截图作为完整模型取景验收。
+两条图形路径均为 Mesa llvmpipe，Angelica `2.2.43` 使用 DIRECT，不外推到其它驱动 / 设置。
+
+失败历史：`hitbox-build.log` 的夹具曾直接赋值原生 final `boundingBox`，改用原生 `setBounds`；
+首跑 `hitbox-native.log`（1m 57s）中深度遮挡 quad 继承了状态检查的高 alpha 门槛，未写入深度。
+只为遮挡 quad 显式关闭纹理 / alpha 测试后重跑通过，生产代码未因该失败修改。
+历史“座位高度标记”仍是当时的验收记录，不等同于本次真实碰撞箱实现。
+
+合入主目录后以相同完整构建 / 专项编译命令再次通过：2m 15s，36 任务（19 执行、17 up-to-date），
+日志 `_work/upstream-round10-fixes/chair-hitbox-merged-build.log`；主源码、专项 Checkstyle 和 Spotless 通过。
