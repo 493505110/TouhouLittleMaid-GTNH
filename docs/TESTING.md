@@ -9738,3 +9738,31 @@ Temurin `25.0.5.1+2`：完整构建 `BUILD SUCCESSFUL in 2m 22s`，36 任务（1
 取消与确认逻辑，不替代游戏内渲染、鼠标键盘或输入法验收。基础列表 / 装箱数组编辑器要求非空元素；
 不可构造的自定义列表会显式保存失败。YAML 类型策略仅信任默认配置中的子类型，任意运行子类型
 需显式配置自定义 `Yaml`。自定义扩展条目的保存副作用由其 `rollbackSave()` 负责恢复。
+
+## 368. P3 / P4：睡眠开页限制与开页清导航（AUD-49 / AUD-50）
+
+基线 `b69fb46`，Temurin JDK `25.0.5.1+2`。`EntityMaid#openMaidGui` 的两个重载共用睡眠判断、
+当前背包 / 饰品槽参数和开页前清路；翻页及任务页重建调用该入口，避免其它页面绕过限制。
+对应上游 `entity/passive/EntityMaid#openMaidGui`、`network/message/OpenMaidGuiMessage`
+与 `network/message/MaidTaskMessage`，沿用原有归属 / 距离检查和已打开任务页才重建的条件。
+
+```powershell
+.\gradlew.bat -I scripts/maid-task-page-smoke.gradle -PtaskPageSmokeNativeJdk=true spotlessApply build compileMaidTaskPageRegressionJava --console=plain
+.\gradlew.bat -I scripts/maid-task-page-smoke.gradle -PtaskPageSmokeNativeJdk=true runServer --console=plain
+```
+
+初次完整构建通过（3m 26s）；静态复核发现夹具 `setPath` 对同坐标路径保留旧实例时返回新实例会误判，
+已返回原生导航器实际路径，并补充睡眠中的任务页重建分支。最终完整构建
+`BUILD SUCCESSFUL in 1m 37s`，36 任务（6 执行、30 up-to-date）；Spotless、主源码和专项 Checkstyle 通过。
+专用服 `BUILD SUCCESSFUL in 1m 7s`，`_work/maid-task-page-smoke/run-1796724519204/result.txt=PASS`，
+标记 `MAID_TASK_PAGE_PASS checks=69 nativeContainers=true decodedPacket=true directServerApply=true sleepGate=true openStopsPath=true`。
+日志为 `_work/upstream-round10-fixes/gui-build.log` / `gui-server.log`，全部调用保留配置缓存。
+
+原生 `EntityPlayerMP#interactWith` 到生产女仆入口验证清醒主界面、已装备炉背包的 MAIN / BACKPACK、
+饰品 / 任务 / 配置页；开页前即 `noPath`，非法页签保留路径。实际 `EntitySit.MAID_BED` 骑乘报告睡眠，
+此时主人空手交互、各翻页、直接开页及已有任务页重建均不开新页；原库存、容器和导航保留。
+任务修改本身继续有效，潜行交互仍可离床，随后正常打开炉背包。既有任务切换页保留 / 重建断言继续通过。
+
+测试玩家的 `openGui` 覆写调用真实 `MaidGuiHandler` 创建容器，未发送实际 GUI socket 包；
+床座由夹具建立，未以此声明自然 AI 寻床过程或客户端画面新验。只检查开页瞬间清路，不要求后续 AI 冻结。
+本片为 JDK 25 精简专用服；Java 17 完整 GTNH 结果另行记录。

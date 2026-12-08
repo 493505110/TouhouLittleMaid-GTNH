@@ -1344,11 +1344,42 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
     }
 
     public void openMaidGui(EntityPlayer player) {
+        openMaidGui(player, MaidGuiHandler.MAIN);
+    }
+
+    // PORT: upstream EntityMaid#openMaidGui — all tabs share the sleep gate and navigation stop.
+    public void openMaidGui(EntityPlayer player, int guiId) {
+        if (!(player instanceof EntityPlayerMP) || this.worldObj.isRemote || isSleeping()) {
+            return;
+        }
         // PORT: upstream EntityMaid#getGuiProvider — MAIN uses the currently equipped backpack's provider.
         IMaidBackpack backpack = getMaidBackpackType();
         Item item = backpack == null ? null : backpack.getItem();
-        int guiId = item == null ? MaidGuiHandler.MAIN : MaidGuiHandler.BACKPACK;
-        int type = item == null ? 0 : Item.getIdFromItem(item);
+        int type = 0;
+        switch (guiId) {
+            case MaidGuiHandler.MAIN:
+                guiId = item == null ? MaidGuiHandler.MAIN : MaidGuiHandler.BACKPACK;
+                type = item == null ? 0 : Item.getIdFromItem(item);
+                break;
+            case MaidGuiHandler.BACKPACK:
+                if (item == null) {
+                    return;
+                }
+                type = Item.getIdFromItem(item);
+                break;
+            case MaidGuiHandler.BAUBLE:
+                type = this.baubleInventory.getUnlockedSlots();
+                break;
+            case MaidGuiHandler.TASK_CONFIG:
+                guiId = MaidGuiHandler.taskConfigId(this);
+                break;
+            case MaidGuiHandler.MAID_CONFIG:
+            case MaidGuiHandler.ATTACK_CONFIG:
+                break;
+            default:
+                return;
+        }
+        getNavigator().clearPathEntity();
         player.openGui(TouhouLittleMaid.INSTANCE, guiId, worldObj, getEntityId(), type, 0);
     }
 

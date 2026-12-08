@@ -7,23 +7,33 @@ import java.nio.file.Paths;
 import java.util.UUID;
 
 import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.init.Items;
 import net.minecraft.inventory.Container;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
 import net.minecraft.network.NetHandlerPlayServer;
 import net.minecraft.network.NetworkManager;
 import net.minecraft.network.Packet;
+import net.minecraft.pathfinding.PathEntity;
+import net.minecraft.pathfinding.PathPoint;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.management.ItemInWorldManager;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
 
+import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 import com.github.tartaricacid.touhoulittlemaid.gui.AttackTaskConfigContainer;
 import com.github.tartaricacid.touhoulittlemaid.gui.MaidConfigContainer;
 import com.github.tartaricacid.touhoulittlemaid.gui.MaidContainer;
 import com.github.tartaricacid.touhoulittlemaid.gui.MaidGuiHandler;
 import com.github.tartaricacid.touhoulittlemaid.gui.MaidTaskConfigContainer;
+import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidTaskMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidTaskMessageHandler;
+import com.github.tartaricacid.touhoulittlemaid.network.MaidToggleTabMessage;
+import com.github.tartaricacid.touhoulittlemaid.network.MaidToggleTabMessageHandler;
 import com.github.tartaricacid.touhoulittlemaid.task.TaskAttack;
 import com.github.tartaricacid.touhoulittlemaid.task.TaskIdle;
 import com.mojang.authlib.GameProfile;
@@ -64,7 +74,7 @@ public final class MaidTaskPageSmoke {
             result = "PASS";
             System.out.println(
                 "MAID_TASK_PAGE_PASS checks=" + checks
-                    + " nativeContainers=true decodedPacket=true directServerApply=true");
+                    + " nativeContainers=true decodedPacket=true directServerApply=true sleepGate=true openStopsPath=true");
         } catch (Throwable failure) {
             failure.printStackTrace();
         } finally {
@@ -96,6 +106,8 @@ public final class MaidTaskPageSmoke {
         maid.setMaidOwner(player);
         maid.setSitting(true);
         check(world.spawnEntityInWorld(maid), "spawn maid");
+
+        verifyOpenLifecycle(world, player, maid);
 
         Container main = new MaidContainer(player.inventory, maid);
         player.openContainer = main;
@@ -136,6 +148,128 @@ public final class MaidTaskPageSmoke {
             "out-of-range request rejected");
     }
 
+    private void verifyOpenLifecycle(WorldServer world, TrackingPlayer player, EntityMaid maid) throws Exception {
+        player.inventory.setInventorySlotContents(0, null);
+        setPath(maid);
+        check(player.interactWith(maid), "awake owner interaction handled");
+        check(player.openContainer.getClass() == MaidContainer.class, "awake owner opens main page");
+        check(
+            maid.getNavigator()
+                .noPath(),
+            "owner interaction clears old path");
+        check(player.pathWasClearOnOpen, "navigation stopped before opening the container");
+
+        maid.setMaidBackpackId("furnace_backpack");
+        int[] tabs = { MaidGuiHandler.MAIN, MaidGuiHandler.BACKPACK, MaidGuiHandler.BAUBLE, MaidGuiHandler.TASK_CONFIG,
+            MaidGuiHandler.MAID_CONFIG };
+        for (int tab : tabs) {
+            int opens = player.opens;
+            setPath(maid);
+            openTab(player, maid, tab);
+            check(player.opens == opens + 1, "awake tab opens: " + tab);
+            check(
+                maid.getNavigator()
+                    .noPath(),
+                "awake tab clears path: " + tab);
+            if (tab == MaidGuiHandler.MAIN || tab == MaidGuiHandler.BACKPACK) {
+                check(player.lastGuiId == MaidGuiHandler.BACKPACK, "main resolves equipped furnace provider");
+                check(player.lastGuiType == Item.getIdFromItem(ModItems.FURNACE_BACKPACK), "backpack item id retained");
+            }
+        }
+        check(player.pathWasClearOnOpen, "all tab containers open after clearing navigation");
+
+        PathEntity rejectedPath = setPath(maid);
+        int opens = player.opens;
+        openTab(player, maid, 99);
+        check(
+            player.opens == opens && maid.getNavigator()
+                .getPath() == rejectedPath,
+            "invalid tab leaves navigation");
+
+        EntitySit bed = new EntitySit(world);
+        bed.setPosition(maid.posX, maid.posY, maid.posZ);
+        bed.setJoyType(EntitySit.MAID_BED);
+        check(world.spawnEntityInWorld(bed), "spawn native bed seat");
+        maid.mountEntity(bed);
+        check(maid.isSleeping(), "production bed seat reports sleeping");
+        ItemStack stored = new ItemStack(Items.diamond, 3);
+        maid.getMaidInventory()
+            .setInventorySlotContents(MaidInventory.EQUIPMENT_SLOTS, stored);
+        Container before = player.openContainer;
+        PathEntity sleepingPath = setPath(maid);
+        check(player.interactWith(maid), "sleeping owner interaction consumed");
+        check(player.opens == opens && player.openContainer == before, "sleeping owner does not open a page");
+        for (int tab : tabs) {
+            openTab(player, maid, tab);
+            check(player.opens == opens && player.openContainer == before, "sleeping tab does not open: " + tab);
+        }
+        maid.openMaidGui(player);
+        check(player.opens == opens && player.openContainer == before, "direct sleeping entry does not open");
+        Container sleepingTaskPage = new MaidTaskConfigContainer(player.inventory, maid);
+        player.openContainer = sleepingTaskPage;
+        apply(player, maid, TaskAttack.ID);
+        check(TaskAttack.ID.equals(maid.getTaskId()), "sleeping task change still applies");
+        check(
+            player.opens == opens && player.openContainer == sleepingTaskPage,
+            "sleeping task change does not rebuild its existing page");
+        check(
+            maid.getNavigator()
+                .getPath() == sleepingPath,
+            "rejected sleeping open leaves path intact");
+        check(
+            maid.getMaidInventory()
+                .getStackInSlot(MaidInventory.EQUIPMENT_SLOTS) == stored && stored.stackSize == 3,
+            "sleeping rejected interaction preserves inventory");
+
+        player.setSneaking(true);
+        check(player.interactWith(maid), "sleeping sneak interaction still handled");
+        check(!maid.isSleeping() && maid.ridingEntity == null, "sneaking still dismounts the bed seat");
+        player.setSneaking(false);
+        setPath(maid);
+        check(player.interactWith(maid), "awake again interaction handled");
+        check(player.opens == opens + 1 && player.lastGuiId == MaidGuiHandler.BACKPACK, "awake backpack reopens");
+        check(
+            maid.getNavigator()
+                .noPath(),
+            "awake again opening stops path");
+        bed.setDead();
+        maid.setTask(TaskIdle.ID);
+        maid.setMaidBackpackId("empty");
+        maid.getMaidInventory()
+            .setInventorySlotContents(MaidInventory.EQUIPMENT_SLOTS, null);
+        player.openContainer = player.inventoryContainer;
+        player.opens = 0;
+    }
+
+    private PathEntity setPath(EntityMaid maid) {
+        PathEntity path = new PathEntity(new PathPoint[] { new PathPoint(35, 80, 33), new PathPoint(38, 80, 33) });
+        check(
+            maid.getNavigator()
+                .setPath(path, 0.7D),
+            "set unfinished native path");
+        check(
+            !maid.getNavigator()
+                .noPath(),
+            "path is active before interaction");
+        return maid.getNavigator()
+            .getPath();
+    }
+
+    private static void openTab(TrackingPlayer player, EntityMaid maid, int tab) throws Exception {
+        ByteBuf buffer = Unpooled.buffer();
+        try {
+            new MaidToggleTabMessage(maid.getEntityId(), tab).toBytes(buffer);
+            MaidToggleTabMessage decoded = new MaidToggleTabMessage();
+            decoded.fromBytes(buffer);
+            Method open = MaidToggleTabMessageHandler.class
+                .getDeclaredMethod("openTab", MaidToggleTabMessage.class, EntityPlayerMP.class);
+            open.setAccessible(true);
+            open.invoke(null, decoded, player);
+        } finally {
+            buffer.release();
+        }
+    }
+
     private static void apply(TrackingPlayer player, EntityMaid maid, String task) throws Exception {
         ByteBuf buffer = Unpooled.buffer();
         try {
@@ -159,6 +293,9 @@ public final class MaidTaskPageSmoke {
     private static final class TrackingPlayer extends EntityPlayerMP {
 
         private int opens;
+        private int lastGuiId;
+        private int lastGuiType;
+        private boolean pathWasClearOnOpen = true;
 
         private TrackingPlayer(MinecraftServer server, WorldServer world) {
             super(server, world, new GameProfile(UUID.randomUUID(), "TaskPageOwner"), new ItemInWorldManager(world));
@@ -167,6 +304,11 @@ public final class MaidTaskPageSmoke {
         @Override
         public void openGui(Object mod, int id, World world, int x, int y, int z) {
             ++opens;
+            lastGuiId = id;
+            lastGuiType = y;
+            EntityMaid maid = (EntityMaid) world.getEntityByID(x);
+            pathWasClearOnOpen &= maid.getNavigator()
+                .noPath();
             openContainer = (Container) new MaidGuiHandler().getServerGuiElement(id, this, world, x, y, z);
             if (openContainer == null) throw new AssertionError("target page unavailable");
         }

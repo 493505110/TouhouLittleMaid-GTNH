@@ -3,7 +3,6 @@ package com.github.tartaricacid.touhoulittlemaid.network;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayerMP;
 
-import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.api.task.IMaidTask;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.gui.MaidGuiHandler;
@@ -46,13 +45,7 @@ public class MaidTaskMessageHandler implements IMessageHandler<MaidTaskMessage, 
             }
             // PORT: upstream MaidTaskMessage — only rebuild an already open task config page.
             if (player.openContainer instanceof MaidTaskConfigContainer) {
-                player.openGui(
-                    TouhouLittleMaid.INSTANCE,
-                    MaidGuiHandler.taskConfigId(maid),
-                    player.worldObj,
-                    maid.getEntityId(),
-                    0,
-                    0);
+                maid.openMaidGui(player, MaidGuiHandler.TASK_CONFIG);
             }
         }
     }
