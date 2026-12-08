@@ -102,7 +102,7 @@ public class ConfigScreenProvider<T extends ConfigData> implements Supplier<GuiS
         ConfigBuilder builder = ConfigBuilder.create()
             .setParentScreen(parent)
             .setTitle(new ChatComponentTranslation(String.format("%s.title", i18n)))
-            .setSavingRunnable(manager::save);
+            .setSavingRunnable(manager::saveOrThrow);
 
         Class<T> configClass = manager.getConfigClass();
 

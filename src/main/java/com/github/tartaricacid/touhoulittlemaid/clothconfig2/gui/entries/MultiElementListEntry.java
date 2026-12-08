@@ -82,4 +82,13 @@ public class MultiElementListEntry<T> extends AbstractConfigListEntry<T> {
     public void save() {
         entries.forEach(AbstractConfigListEntry::save);
     }
+
+    @Override
+    public void rollbackSave() {
+        RuntimeException failure = new IllegalStateException("Failed to restore configuration group");
+        rollbackSaves(entries, failure);
+        if (failure.getSuppressed().length > 0) {
+            throw failure;
+        }
+    }
 }

@@ -71,9 +71,22 @@ public class ConfigManager<T extends ConfigData> implements ConfigHolder<T> {
 
     @Override
     public void save() {
+        save(false);
+    }
+
+    /** Saves for an interactive caller, reporting write failures and listener cancellation. */
+    public void saveOrThrow() {
+        save(true);
+    }
+
+    private void save(boolean reportFailure) {
         for (ConfigSerializeEvent.Save<T> save : saveEvent) {
             Result result = save.onSave(this, config);
             if (result == Result.FAIL) {
+                if (reportFailure) {
+                    throw new IllegalStateException(
+                        "Saving config was cancelled by a listener: " + configClass.getName());
+                }
                 return;
             } else if (result != Result.PASS) {
                 break;
@@ -82,6 +95,9 @@ public class ConfigManager<T extends ConfigData> implements ConfigHolder<T> {
         try {
             serializer.serialize(config);
         } catch (ConfigSerializer.SerializationException e) {
+            if (reportFailure) {
+                throw new IllegalStateException("Failed to save config " + configClass.getName(), e);
+            }
             logger.error("Failed to save config '{}'", configClass, e);
         }
     }

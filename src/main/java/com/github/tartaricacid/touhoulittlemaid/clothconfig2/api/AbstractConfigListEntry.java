@@ -78,4 +78,23 @@ public abstract class AbstractConfigListEntry<T> {
     }
 
     public abstract void save();
+
+    /**
+     * Restores backing values after a failed save while retaining the draft.
+     * Custom entries that apply values in save() should override this method.
+     */
+    public void rollbackSave() {}
+
+    public static void rollbackSaves(List<? extends AbstractConfigListEntry<?>> entries, RuntimeException failure) {
+        for (int index = entries.size() - 1; index >= 0; index--) {
+            try {
+                entries.get(index)
+                    .rollbackSave();
+            } catch (RuntimeException rollbackFailure) {
+                if (rollbackFailure != failure) {
+                    failure.addSuppressed(rollbackFailure);
+                }
+            }
+        }
+    }
 }

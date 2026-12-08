@@ -18,12 +18,19 @@
 package com.github.tartaricacid.touhoulittlemaid.clothconfig2.autoconfig.gui;
 
 import java.lang.reflect.Array;
+import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
+import java.lang.reflect.TypeVariable;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.LinkedList;
 import java.util.List;
+import java.util.Map;
 import java.util.function.BiFunction;
 import java.util.function.Predicate;
 import java.util.stream.IntStream;
@@ -168,8 +175,9 @@ public final class DefaultGuiProviders {
         Class<T> type, Class<?> arrayType) {
         Predicate<Field> matches = field -> field.getType()
             .getComponentType() == arrayType
-            || (field.getType() == List.class && field.getGenericType() instanceof ParameterizedType generic
-                && Arrays.equals(generic.getActualTypeArguments(), new Type[] { type }));
+            || field.getType()
+                .getComponentType() == type
+            || type.equals(listElementType(field.getGenericType(), Map.of()));
         registry.registerPredicateProvider((key, field, config, defaults, access) -> {
             List<T> values = asList(Utils.getUnsafely(field, config), type);
             return List.of(
@@ -178,17 +186,89 @@ public final class DefaultGuiProviders {
                     .setSaveConsumer(items -> {
                         if (field.getType()
                             .isArray()) {
-                            Object array = Array.newInstance(arrayType, items.size());
+                            Object array = Array.newInstance(
+                                field.getType()
+                                    .getComponentType(),
+                                items.size());
                             for (int i = 0; i < items.size(); i++) {
                                 Array.set(array, i, items.get(i));
                             }
                             Utils.setUnsafely(field, config, array);
                         } else {
-                            Utils.setUnsafely(field, config, items);
+                            Utils.setUnsafely(field, config, copyList(field, config, defaults, items));
                         }
                     })
                     .build());
         }, matches);
+    }
+
+    private static Type listElementType(Type declaration, Map<TypeVariable<?>, Type> inherited) {
+        Class<?> raw;
+        Map<TypeVariable<?>, Type> arguments = new HashMap<>(inherited);
+        if (declaration instanceof ParameterizedType generic && generic.getRawType() instanceof Class<?>type) {
+            raw = type;
+            TypeVariable<?>[] variables = raw.getTypeParameters();
+            Type[] values = generic.getActualTypeArguments();
+            for (int index = 0; index < variables.length; index++) {
+                arguments.put(variables[index], inherited.getOrDefault(values[index], values[index]));
+            }
+        } else if (declaration instanceof Class<?>type) {
+            raw = type;
+        } else {
+            return null;
+        }
+        if (!List.class.isAssignableFrom(raw)) {
+            return null;
+        }
+        if (raw == List.class) {
+            return arguments.get(raw.getTypeParameters()[0]);
+        }
+        for (Type implemented : raw.getGenericInterfaces()) {
+            Type elementType = listElementType(implemented, arguments);
+            if (elementType != null) {
+                return elementType;
+            }
+        }
+        return listElementType(raw.getGenericSuperclass(), arguments);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T> List<T> copyList(Field field, Object config, Object defaults, List<T> items) {
+        Class<?> listType = field.getType();
+        if (listType.isAssignableFrom(ArrayList.class)) {
+            return new ArrayList<>(items);
+        }
+        if (listType.isAssignableFrom(LinkedList.class)) {
+            return new LinkedList<>(items);
+        }
+        if (listType.isInterface() || Modifier.isAbstract(listType.getModifiers())) {
+            Object current = Utils.getUnsafely(field, config, Utils.getUnsafely(field, defaults));
+            if (current == null) {
+                throw new IllegalArgumentException("No list implementation for config field " + field);
+            }
+            listType = current.getClass();
+        }
+        try {
+            Constructor<?> constructor;
+            boolean acceptsItems;
+            try {
+                constructor = listType.getDeclaredConstructor(Collection.class);
+                acceptsItems = true;
+            } catch (NoSuchMethodException ignored) {
+                constructor = listType.getDeclaredConstructor();
+                acceptsItems = false;
+            }
+            constructor.setAccessible(true);
+            List<T> result = (List<T>) (acceptsItems ? constructor.newInstance(new ArrayList<>(items))
+                : constructor.newInstance());
+            if (!acceptsItems) {
+                result.clear();
+                result.addAll(items);
+            }
+            return result;
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalArgumentException("Cannot create list for config field " + field, e);
+        }
     }
 
     private static <T> List<T> asList(Object value, Class<T> type) {

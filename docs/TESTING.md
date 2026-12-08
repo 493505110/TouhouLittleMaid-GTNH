@@ -9702,3 +9702,39 @@ Temurin `25.0.5.1+2`：完整构建 `BUILD SUCCESSFUL in 2m 22s`，36 任务（1
 30,476,482 字节，SHA-256 `A0AB35BC918C350301CF1489F25CAC5810F874548BA1593DAC125D89E7450D6A`。
 归档检查确认 smoke 类为零、许可目录含 16 项；结果存于 `jar-verification.json`。
 文件名保留构建时 HEAD / dirty 状态，没有把历史固定发布包的整包验收沿用到此 SHA。
+
+## 367. P4：Cloth Config 保存失败、列表类型与 YAML 往返
+
+2026-12-08 使用 JDK 25 分片修复并完整构建。可复验的纯 JVM 回归源码位于
+`src/smoke/java/com/github/tartaricacid/touhoulittlemaid/smoke/`，由独立 source set 编译，
+不进入生产 JAR。最终命令：
+
+```powershell
+.\gradlew.bat -I scripts/cloth-config-smoke.gradle spotlessApply build clothConfigSmoke
+```
+
+命令成功，保持 configuration cache 启用并保存缓存；未使用 `--no-configuration-cache`。
+日志为 `_work/cloth-audit/final-build-smoke-retry.log`。此前首轮新增测试缺少 `ConfigBuilder`
+导入而未通过编译，补齐后重跑最终命令，通过以下四组回归：
+
+- `ForgeConfigSaverSmoke`：普通 `.cfg` 的 UTF-8 / UTF-16LE 输出与原 Forge 逐字节一致；
+  版本、注释、显式属性顺序及嵌套分类保留。两个 `global.cfg` 分区中只改一个，另一分区值不丢失。
+  写入中途异常、DOS 只读文件及符号链接目标的失败 / 恢复 / 重试均通过；本机实际创建了符号链接，
+  通过标记包含 `FORGE_CONFIG_SYMLINK_PASS` 和 `FORGE_CONFIG_SAVER_PASS`。
+- `ClothSaveGuiSmoke`：通过真实 `AutoConfig.getConfigScreen()` 和默认 provider 生成页面，
+  调用实际 `ClothConfigScreen.save()`。故障保存保持页面、错误提示与编辑草稿，恢复实际配置原值；
+  实际确认放弃后重开读取原值。确认页保存失败返回编辑页，恢复后重试成功返回父界面。
+  子分类内先写值再抛错的回调可回滚，未执行的回调不被调用。另验证启动 / 普通保存容错与
+  严格保存的异常 / 监听器取消反馈，标记 `CLOTH_SAVE_GUI_PASS`。
+- `ClothAutoConfigListSmoke`：20 种具体 / 抽象 / 接口 / 自定义列表及基本 / 装箱数组字段，
+  覆盖继承泛型、私有构造器、草稿隔离、编辑、增删、重排、无效输入、重置及真实回调保存类型。
+  通过标记 `CLOTH_AUTOCONFIG_LIST_PASS fields=20 checks=306`。
+- `ClothYamlSmoke`：使用真实 FML 配置目录访问和生产序列化器，验证明确嵌套对象、
+  `Object` / 接口默认子类型及列表 / 映射中的对象往返，兼容旧根标签；未知应用类和 JDK 类标签
+  被拒绝，未知类构造器未执行。未知运行子类型保存失败时保留旧文件并清理临时文件，
+  测试结束恢复 FML 单例。通过标记 `CLOTH_YAML_SMOKE_PASS`。
+
+这些检查不创建游戏窗口。GUI 测试以隔离的 Minecraft 替身提供切屏行为，执行真实页面的保存、
+取消与确认逻辑，不替代游戏内渲染、鼠标键盘或输入法验收。基础列表 / 装箱数组编辑器要求非空元素；
+不可构造的自定义列表会显式保存失败。YAML 类型策略仅信任默认配置中的子类型，任意运行子类型
+需显式配置自定义 `Yaml`。自定义扩展条目的保存副作用由其 `rollbackSave()` 负责恢复。

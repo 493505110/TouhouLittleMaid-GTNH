@@ -40,6 +40,7 @@ public abstract class AbstractListEntry<T, E extends AbstractConfigListEntry<T>>
     private final Consumer<List<T>> saveConsumer;
     private final IChatComponent resetButtonKey;
     private boolean expanded;
+    private boolean saveAttempted;
 
     protected AbstractListEntry(IChatComponent name, IChatComponent resetButtonKey, List<T> initial,
         Supplier<List<T>> defaultValue, Supplier<T> insertValue, Function<T, E> elementFactory,
@@ -148,7 +149,16 @@ public abstract class AbstractListEntry<T, E extends AbstractConfigListEntry<T>>
     @Override
     public void save() {
         if (isEdited() && saveConsumer != null) {
+            saveAttempted = true;
             saveConsumer.accept(new ArrayList<>(getValue()));
+        }
+    }
+
+    @Override
+    public void rollbackSave() {
+        if (saveAttempted) {
+            saveAttempted = false;
+            saveConsumer.accept(new ArrayList<>(original));
         }
     }
 }

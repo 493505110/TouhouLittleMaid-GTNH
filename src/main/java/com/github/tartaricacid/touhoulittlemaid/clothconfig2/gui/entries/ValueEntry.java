@@ -59,6 +59,7 @@ public final class ValueEntry<T> extends AbstractConfigListEntry<T> {
     private T value;
     private String text;
     private boolean parsed = true;
+    private boolean saveAttempted;
 
     public ValueEntry(IChatComponent name, IChatComponent resetButtonKey, T value, Supplier<T> defaultValue,
         Consumer<T> saveConsumer, Function<T, List<IChatComponent>> tooltip,
@@ -187,7 +188,16 @@ public final class ValueEntry<T> extends AbstractConfigListEntry<T> {
     @Override
     public void save() {
         if (isEdited() && saveConsumer != null) {
+            saveAttempted = true;
             saveConsumer.accept(value);
+        }
+    }
+
+    @Override
+    public void rollbackSave() {
+        if (saveAttempted) {
+            saveAttempted = false;
+            saveConsumer.accept(original);
         }
     }
 }

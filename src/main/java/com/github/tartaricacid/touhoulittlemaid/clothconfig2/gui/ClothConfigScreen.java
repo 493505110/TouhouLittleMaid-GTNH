@@ -1339,6 +1339,7 @@ public class ClothConfigScreen extends GuiScreen {
                 savingRunnable.run();
             }
         } catch (RuntimeException e) {
+            AbstractConfigListEntry.rollbackSaves(entries, e);
             TouhouLittleMaid.LOGGER.error("Failed to save Cloth Config settings", e);
             saveError = tr("text.cloth-config.error_cannot_save");
             if (mc.currentScreen != this) {

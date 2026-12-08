@@ -22,6 +22,7 @@ import com.github.tartaricacid.touhoulittlemaid.api.event.client.AddClothConfigE
 import com.github.tartaricacid.touhoulittlemaid.clothconfig2.api.AbstractConfigListEntry;
 import com.github.tartaricacid.touhoulittlemaid.clothconfig2.api.ConfigBuilder;
 import com.github.tartaricacid.touhoulittlemaid.clothconfig2.api.ConfigEntryBuilder;
+import com.github.tartaricacid.touhoulittlemaid.config.ForgeConfigSaver;
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.config.MaidTipConfig;
 
@@ -43,7 +44,7 @@ public final class MenuIntegration {
             .setParentScreen(parent)
             .setTitle(new ChatComponentText(TouhouLittleMaid.MOD_NAME))
             .setEditable(minecraft.theWorld == null || minecraft.isIntegratedServerRunning())
-            .setSavingRunnable(configuration::save);
+            .setSavingRunnable(() -> ForgeConfigSaver.save(configuration));
         builder.setGlobalized(true);
         builder.setGlobalizedExpanded(true);
         ConfigEntryBuilder entries = builder.entryBuilder();
