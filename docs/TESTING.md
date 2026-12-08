@@ -9655,3 +9655,50 @@ Dinnerbone、带格式 Grumm、死亡优先、名称大小写、跨 180 度 body
 Angelica DIRECT；不外推到所有显卡、全部模型或 Java 17 整包。日志仍有 NEI untranslator、
 三张缺失纹理及 CTM 配置诊断，未声明客户端零错误。OpenAL 默认设备不可用并进入 Silent Mode，
 本片不涉及听测。
+
+## 366. P2 / P5：零食柜遮挡与首末开关音效（AUD-46 / AUD-47）
+
+`BlockSnackCabinet` 覆写 `isOpaqueCube` / `renderAsNormalBlock` 返回 false；
+原生 `Block` 构造动态调用前者，因此内部 opaque / lightOpacity 从构造起为 false / 0。
+`TileEntitySnackCabinet` 在服务端首个 `openInventory`、末个 `closeInventory` 播声，
+每 5 tick 按附近玩家当前真实 `ContainerChest` 的下层库存身份校正计数，额外关闭不会计为负数。
+IInventory 没有玩家参数，保留原生容器构造先 open、随后赋 `player.openContainer` 的顺序。
+
+现代原版木桶音频不在锁定上游随附资源内。沿用 1.7.10 原版 `random.chestopen` /
+`random.chestclosed` 作为音色适配，保留朝向前侧半格声源、音量 0.5、音高 0.8–0.9；
+不复制现代 Minecraft 音频，不依赖 Et Futurum 的外部 AssetDirector 下载器。
+目标 metadata 仍按既有放置 / 存档映射，没有改动方块朝向或库存格式。
+
+```powershell
+.\gradlew.bat -I scripts/maid-snack-cabinet-smoke.gradle spotlessApply build compileMaidSnackCabinetRegressionJava --console=plain
+.\gradlew.bat -I scripts/maid-snack-cabinet-smoke.gradle -PsnackCabinetDir=_work/upstream-round9-fixes/cabinet-server runServer --console=plain
+.\gradlew.bat -I scripts/maid-snack-cabinet-client-smoke.gradle spotlessApply build compileMaidSnackCabinetClientRegressionJava --console=plain
+.\gradlew.bat -I scripts/maid-snack-cabinet-client-smoke.gradle -I D:/Projects/TouhouLittleMaid-GTNH/_work/garage-kit-creative-inventory-smoke/mesa26.gradle -PsnackCabinetClientDir=_work/upstream-round9-fixes/cabinet-client runClient --console=plain
+```
+
+Temurin `25.0.5.1+2`：完整构建 `BUILD SUCCESSFUL in 2m 22s`，36 任务（18 执行、18 up-to-date）；
+服务端专项 `BUILD SUCCESSFUL in 1m 26s`，`cabinet-server/result.txt=PASS`、
+`MAID_SNACK_CABINET_PASS checks=120`。加入客户端夹具后再次完整构建 `BUILD SUCCESSFUL in 15s`，
+客户端 `BUILD SUCCESSFUL in 1m 37s`，`cabinet-client/result.txt=PASS`、
+`MAID_SNACK_CABINET_CLIENT_PASS checks=112`。Spotless / 主源码及对应专项 Checkstyle 通过，
+所有调用均保存配置缓存。工作树 `_work/upstream-round9-fixes/` 内保存
+`cabinet-build.log`、`cabinet-server.log`、`cabinet-client-build.log`、`cabinet-client.log`。
+
+- 服务端通过生产方块交互、生产 `MaidGuiHandler` 和真实 `ContainerChest` 打开容器；
+  测试玩家覆写 `openGui` 接入同一服务端 handler，没有发送真实 GUI 网络包。
+  IWorldAccess 捕获四放置朝向的声音坐标 / 音量 / 音高、多查看者首末转换、
+  异常丢失关闭回调、世界移除后的自然 tile tick 校正，以及 NBT / 无效 TE 行为。
+- 客户端在真实 WorldClient 等待玩家所在 Chunk 完成加载后放置临时探针。
+  四 metadata × 六邻面均由 `Blocks.stone#shouldSideBeRendered` 返回 true，
+  将邻接目标换为不透明石块后 24 项负对照均返回 false；最后恢复七格。
+  这验证原生面剔除决策，不声称本片完成像素截图比较。
+
+图形为 Mesa / llvmpipe、OpenGL 4.6 Core / Mesa 26.2.6，Angelica DIRECT。
+客户端仍记录 NEI / CTM / 缺失纹理诊断、OpenAL Silent Mode，退出日志末尾另有
+`Exception in thread "Client Shutdown Thread"` 无后续堆栈；游戏及 runner 退出码均为 0，PASS 文件已核对，
+不据此声明客户端零异常。服务端声音事件不是实际 socket 投递或真人听测，未重跑 Java 17 完整 GTNH。
+
+本片生产产物为 `build/libs/touhou_little_maid-e80f681-codex-upstream-round9+e80f681a58-dirty.jar`，
+30,476,482 字节，SHA-256 `A0AB35BC918C350301CF1489F25CAC5810F874548BA1593DAC125D89E7450D6A`。
+归档检查确认 smoke 类为零、许可目录含 16 项；结果存于 `jar-verification.json`。
+文件名保留构建时 HEAD / dirty 状态，没有把历史固定发布包的整包验收沿用到此 SHA。

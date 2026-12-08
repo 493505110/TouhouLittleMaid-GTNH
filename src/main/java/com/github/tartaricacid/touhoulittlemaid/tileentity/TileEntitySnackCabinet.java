@@ -1,11 +1,13 @@
 package com.github.tartaricacid.touhoulittlemaid.tileentity;
 
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.inventory.ContainerChest;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.AxisAlignedBB;
 
 /**
  * PORT: upstream {@code TileEntitySnackCabinet}. 1.20 extends
@@ -16,9 +18,14 @@ public class TileEntitySnackCabinet extends TileEntity implements IInventory {
 
     private static final int SLOT_COUNT = 27;
     private static final String ITEMS_TAG = "Items";
+    // Metadata follows BlockSnackCabinet's placement mapping: south, north, east, west.
+    private static final int[] FACING_X = { 0, 0, 1, -1 };
+    private static final int[] FACING_Z = { 1, -1, 0, 0 };
 
     private final ItemStack[] items = new ItemStack[SLOT_COUNT];
     private String customName;
+    private int openers;
+    private int ticksUntilRecheck;
 
     @Override
     public int getSizeInventory() {
@@ -91,10 +98,71 @@ public class TileEntitySnackCabinet extends TileEntity implements IInventory {
     }
 
     @Override
-    public void openInventory() {}
+    public void openInventory() {
+        if (this.worldObj == null || this.worldObj.isRemote || isInvalid()) {
+            return;
+        }
+        if (this.openers == 0) {
+            this.ticksUntilRecheck = 5;
+        }
+        setOpeners(this.openers + 1);
+    }
 
     @Override
-    public void closeInventory() {}
+    public void closeInventory() {
+        if (this.worldObj == null || this.worldObj.isRemote || isInvalid() || this.openers == 0) {
+            return;
+        }
+        setOpeners(this.openers - 1);
+    }
+
+    @Override
+    public void updateEntity() {
+        if (this.worldObj == null || this.worldObj.isRemote
+            || isInvalid()
+            || this.openers == 0
+            || --this.ticksUntilRecheck > 0) {
+            return;
+        }
+        this.ticksUntilRecheck = 5;
+        int actualOpeners = 0;
+        AxisAlignedBB range = AxisAlignedBB.getBoundingBox(
+            this.xCoord - 5,
+            this.yCoord - 5,
+            this.zCoord - 5,
+            this.xCoord + 6,
+            this.yCoord + 6,
+            this.zCoord + 6);
+        for (Object entity : this.worldObj.getEntitiesWithinAABB(EntityPlayer.class, range)) {
+            EntityPlayer player = (EntityPlayer) entity;
+            if (player.openContainer instanceof ContainerChest chest && chest.getLowerChestInventory() == this) {
+                actualOpeners++;
+            }
+        }
+        setOpeners(actualOpeners);
+    }
+
+    private void setOpeners(int count) {
+        if (this.openers == 0 && count > 0) {
+            playCabinetSound("random.chestopen");
+        } else if (this.openers > 0 && count == 0) {
+            playCabinetSound("random.chestclosed");
+        }
+        this.openers = count;
+    }
+
+    private void playCabinetSound(String sound) {
+        // PORT: upstream TileEntitySnackCabinet#playSound uses modern vanilla barrel sounds.
+        // Reuse 1.7.10's built-in container sounds; no modern Minecraft audio is redistributed.
+        int facing = getBlockMetadata() & 3;
+        this.worldObj.playSoundEffect(
+            this.xCoord + 0.5D + FACING_X[facing] * 0.5D,
+            this.yCoord + 0.5D,
+            this.zCoord + 0.5D + FACING_Z[facing] * 0.5D,
+            sound,
+            0.5F,
+            this.worldObj.rand.nextFloat() * 0.1F + 0.8F);
+    }
 
     @Override
     public boolean isItemValidForSlot(int index, ItemStack stack) {

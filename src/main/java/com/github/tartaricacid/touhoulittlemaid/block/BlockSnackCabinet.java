@@ -67,6 +67,16 @@ public class BlockSnackCabinet extends BlockContainer {
     }
 
     @Override
+    public boolean isOpaqueCube() {
+        return false;
+    }
+
+    @Override
+    public boolean renderAsNormalBlock() {
+        return false;
+    }
+
+    @Override
     public TileEntity createNewTileEntity(World world, int metadata) {
         return new TileEntitySnackCabinet();
     }

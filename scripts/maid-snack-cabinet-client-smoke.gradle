@@ -1,0 +1,38 @@
+// MIT. Focused native WorldClient neighbour-face checks; no other rendering tests.
+// Run: gradlew.bat -I scripts/maid-snack-cabinet-client-smoke.gradle runClient
+gradle.beforeProject { p ->
+    p.afterEvaluate {
+        if (p == p.rootProject) {
+            def runDir = p.file(p.findProperty('snackCabinetClientDir') ?: "_work/maid-snack-cabinet-client-smoke/run-${System.currentTimeMillis()}")
+            def smoke = p.sourceSets.create('maidSnackCabinetClientRegression')
+            smoke.java.srcDir(p.file('src/smoke/java'))
+            smoke.java.include('**/MaidSnackCabinetClientSmoke.java')
+            smoke.compileClasspath += p.sourceSets.main.output + p.sourceSets.main.compileClasspath
+            p.tasks.named(smoke.compileJavaTaskName, JavaCompile).configure {
+                dependsOn(p.tasks.named('classes'))
+                options.release.set(17)
+            }
+            p.tasks.named('runClient', JavaExec).configure {
+                dependsOn(p.tasks.named(smoke.classesTaskName))
+                classpath(smoke.output)
+                workingDir(runDir)
+                args('--width', '854', '--height', '480')
+                doFirst {
+                    runDir.mkdirs()
+                    def result = new File(runDir, 'result.txt')
+                    if (result.exists() && !result.delete()) throw new GradleException('Cannot clear stale cabinet client result')
+                    def config = new File(runDir, 'config/angelica-options.json')
+                    config.parentFile.mkdirs()
+                    config.text = '{"advanced":{"multi_draw_mode":"DIRECT"}}\n'
+                    logger.lifecycle('MAID_SNACK_CABINET_CLIENT_DIRECTORY ' + runDir)
+                }
+                doLast {
+                    def result = new File(runDir, 'result.txt')
+                    if (!result.isFile() || result.text.trim() != 'PASS') {
+                        throw new GradleException('Cabinet native neighbour-face smoke did not report PASS: ' + runDir)
+                    }
+                }
+            }
+        }
+    }
+}
