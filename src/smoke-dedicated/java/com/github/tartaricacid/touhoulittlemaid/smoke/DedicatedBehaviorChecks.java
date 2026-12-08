@@ -23,6 +23,7 @@ import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.entity.projectile.EntityArrow;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
+import net.minecraft.inventory.Container;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.CompressedStreamTools;
@@ -40,6 +41,7 @@ import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.ChunkCoordinates;
 import net.minecraft.util.DamageSource;
 import net.minecraft.util.IChatComponent;
+import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
 import net.minecraft.world.WorldSettings;
@@ -58,9 +60,15 @@ import com.github.tartaricacid.touhoulittlemaid.entity.ai.navigation.MaidPathFin
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.navigation.MaidSwimPathFinder;
 import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackFurnace;
 import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackTank;
+import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidSchedule;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.PickType;
+import com.github.tartaricacid.touhoulittlemaid.gui.MaidBackpackContainer;
+import com.github.tartaricacid.touhoulittlemaid.gui.MaidContainer;
+import com.github.tartaricacid.touhoulittlemaid.gui.MaidGuiHandler;
+import com.github.tartaricacid.touhoulittlemaid.item.ItemChair;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemMaidBed;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemPicnicBasket;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
@@ -70,6 +78,7 @@ import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityPicnicMat;
 import com.mojang.authlib.GameProfile;
 
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+import io.netty.channel.embedded.EmbeddedChannel;
 
 /** MIT. Current release behavior through native player, command and navigation entry points. */
 public final class DedicatedBehaviorChecks {
@@ -108,6 +117,7 @@ public final class DedicatedBehaviorChecks {
             landEvaluator();
             upstreamRound7Wiring();
             upstreamRound8Wiring();
+            upstreamRound10Wiring();
             System.out.println(
                 "DEDICATED_CURRENT_BEHAVIORS_WRITE_PASS nativeEntityUpdates=" + this.nativeUpdates
                     + " picnic=true bedDyes=true noAi=true homeRange=true swimRoute=true edibleGoal=true");
@@ -585,6 +595,132 @@ public final class DedicatedBehaviorChecks {
         System.out.println(
             "DEDICATED_UPSTREAM_ROUND8_WIRING_PASS furnaceInput=true furnaceCooldown=true"
                 + " tankNativeTick=true tankResult=true fireResponse=true immunity=true");
+    }
+
+    private void upstreamRound10Wiring() {
+        final int x = 644, z = 584;
+        floor(x - 2, x + 6, z - 2, z + 2);
+        EntityPlayerMP owner = player(this.world);
+        owner.setPosition(x - 0.5D, Y, z + 0.5D);
+        // Keep EntityPlayerMP#openGui intact: FML resolves the registered handler and installs the native container.
+        // The local channel gives FML a valid connection object; this is not an actual socket/client assertion.
+        EmbeddedChannel channel = new EmbeddedChannel(owner.playerNetServerHandler.netManager);
+        this.fixtures.add(owner);
+        try {
+            require(owner.getClass() == EntityPlayerMP.class, "round 10 uses the actual server player GUI entry");
+            require(this.world.spawnEntityInWorld(owner), "spawn release GUI owner in the dedicated world");
+            EntityMaid maid = maid(x + 0.5D, z + 0.5D);
+            maid.setMaidOwner(owner);
+            maid.setNoAi(true);
+            owner.inventory.setInventorySlotContents(0, null);
+            setOpenPath(maid, x, z);
+            require(owner.interactWith(maid), "release awake owner interaction is handled");
+            require(
+                owner.openContainer.getClass() == MaidContainer.class
+                    && ((MaidContainer) owner.openContainer).getMaid() == maid
+                    && owner.openContainer.canInteractWith(owner),
+                "registered FML GUI handler creates the actual maid main container");
+            require(
+                maid.getNavigator()
+                    .noPath(),
+                "release main opening clears the pre-existing native path");
+            require(owner.openContainer.windowId > 0, "FML assigns a real container window id");
+            Container main = owner.openContainer;
+            owner.closeContainer();
+
+            maid.setMaidBackpackId("furnace_backpack");
+            setOpenPath(maid, x, z);
+            require(owner.interactWith(maid), "release equipped-backpack interaction is handled");
+            require(
+                owner.openContainer instanceof MaidBackpackContainer backpack && backpack.getMaid() == maid
+                    && "furnace_backpack".equals(backpack.getBackpackId())
+                    && backpack.canInteractWith(owner),
+                "registered FML GUI handler selects the equipped furnace backpack");
+            require(
+                owner.openContainer != main && owner.openContainer.windowId != main.windowId
+                    && maid.getNavigator()
+                        .noPath(),
+                "FML furnace opening installs a new window and clears its old path");
+            owner.closeContainer();
+
+            EntitySit bed = new EntitySit(this.world, x + 0.5D, Y + 0.82D, z + 0.5D, EntitySit.MAID_BED, x, Y, z);
+            this.fixtures.add(bed);
+            require(this.world.spawnEntityInWorld(bed), "spawn actual release bed-seat entity");
+            maid.mountEntity(bed);
+            require(maid.isSleeping(), "production bed-seat state activates sleeping gate");
+            ItemStack stored = new ItemStack(Items.diamond, 3);
+            stored.setTagCompound(new NBTTagCompound());
+            stored.getTagCompound()
+                .setString("DedicatedRound10", "sleep-preserves-nbt");
+            maid.getMaidInventory()
+                .setInventorySlotContents(MaidInventory.EQUIPMENT_SLOTS, stored);
+            ItemStack expected = stored.copy();
+            Container before = owner.openContainer;
+            PathEntity sleepingPath = setOpenPath(maid, x, z);
+            require(owner.interactWith(maid), "release sleeping interaction is consumed");
+            require(owner.openContainer == before, "sleeping owner interaction does not replace the native container");
+            for (int tab : new int[] { MaidGuiHandler.MAIN, MaidGuiHandler.BACKPACK, MaidGuiHandler.BAUBLE,
+                MaidGuiHandler.TASK_CONFIG, MaidGuiHandler.MAID_CONFIG }) {
+                maid.openMaidGui(owner, tab);
+                require(owner.openContainer == before, "release sleeping gate rejects GUI tab " + tab);
+            }
+            require(
+                maid.getNavigator()
+                    .getPath() == sleepingPath,
+                "release sleeping rejection does not clear navigation");
+            require(
+                ItemStack.areItemStacksEqual(
+                    expected,
+                    maid.getMaidInventory()
+                        .getStackInSlot(MaidInventory.EQUIPMENT_SLOTS)),
+                "sleeping rejection preserves inventory count and exact NBT");
+            owner.setSneaking(true);
+            require(owner.interactWith(maid), "release sleeping sneak interaction is handled");
+            require(!maid.isSleeping() && maid.ridingEntity == null, "sneaking still leaves the production bed seat");
+            owner.setSneaking(false);
+            setOpenPath(maid, x, z);
+            require(owner.interactWith(maid), "release owner can open after leaving bed");
+            require(
+                owner.openContainer instanceof MaidBackpackContainer backpack
+                    && "furnace_backpack".equals(backpack.getBackpackId())
+                    && maid.getNavigator()
+                        .noPath(),
+                "FML reopens the furnace provider and stops navigation after waking");
+            owner.closeContainer();
+
+            String ordinaryName = StatCollector.translateToLocal("item.touhou_little_maid.chair.name")
+                .trim();
+            require(!ordinaryName.isEmpty(), "dedicated ordinary chair name is nonempty");
+            for (String model : new String[] { ItemChair.DEFAULT_MODEL_ID, "dedicated_round10:missing" }) {
+                ItemStack chair = ItemChair
+                    .setData(new ItemStack(ModItems.CHAIR), new ItemChair.Data(model, 0.0F, true, false));
+                String name = ModItems.CHAIR.getItemStackDisplayName(chair);
+                require(
+                    name != null && name.equals(ordinaryName),
+                    "actual dedicated item naming keeps the common fallback without client model classes: " + model);
+            }
+            System.out.println(
+                "DEDICATED_UPSTREAM_ROUND10_WIRING_PASS nativePlayer=true registeredFmlGui=true main/furnace=true"
+                    + " openStopsPath=true sleepGate=true inventoryNbt=true sneakWake=true chairCommonName=true"
+                    + " actualSocket=false");
+        } finally {
+            owner.setSneaking(false);
+            owner.closeContainer();
+            channel.finish();
+        }
+    }
+
+    private static PathEntity setOpenPath(EntityMaid maid, int x, int z) {
+        PathEntity path = new PathEntity(new PathPoint[] { new PathPoint(x + 1, Y, z), new PathPoint(x + 4, Y, z) });
+        require(
+            maid.getNavigator()
+                .setPath(path, EntityMaid.TASK_SPEED)
+                && !maid.getNavigator()
+                    .noPath(),
+            "native unfinished path exists before release GUI entry");
+        // Native setPath may retain the old instance when both paths have identical points.
+        return maid.getNavigator()
+            .getPath();
     }
 
     private static void requireSingleGoal(EntityCreature entity, Class<?> type, int priority) {
