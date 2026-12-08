@@ -1,4 +1,9 @@
-# 上游差异审计（2026-12-08 续查）
+# 上游差异审计（2026-12-09 续查）
+
+第十一轮以 `60f0f52` 为本端基线，对照同一锁定上游，新增 AUD-54–58 五项源码确认的差异：
+GUI 持续期 Brain 未暂停、庭灯降容量后拆放截断储量、雕像中心偏移、雕像相对四向旋转及扫帚名称显示。
+五项尚未修复或运行专项；双端源码、正常触发入口及验证边界见本文第十一轮和 `PORTING_TODO.md`。
+此前 AUD-01–53 的修复及验收记录继续有效，不代表本轮新发现已完成。
 
 第十轮以 `a17487c` 为本端基线，继续对照同一锁定上游，确认 AUD-48–52 五项未对齐行为：
 物品多层渲染 / 染色、睡眠开页限制、开页清路径、坐垫物品名称及坐垫显示器。
@@ -1054,8 +1059,8 @@ AUD-34–40 与接续 AUD-41–43 均已逐片修复、通过 JDK 25 完整构�
   创建容器并发包，不操作女仆路径；`net/minecraft/pathfinding/PathNavigate.java:283`
   已有 `clearPathEntity()` 可用于目标适配。
 - 触发：女仆持有尚未完成的工作 / 跟随路径时，主人在近处空手右击打开界面。
-  本端保留旧路径，上游在开页瞬间清除。这不等于上游会冻结 AI 至界面关闭；
-  后续任务仍可能重新求路，本轮也没有运行持续移动场景。
+  本端保留旧路径，上游在开页瞬间清除。该切片只检查瞬间清路；
+  当时未检查 GUI 持续期 Brain 暂停，也没有运行持续移动场景；该遗漏现记为 AUD-54。
 
 ### AUD-51：坐垫物品没有按模型显示名称
 
@@ -1094,7 +1099,8 @@ AUD-34–40 与接续 AUD-41–43 均已逐片修复、通过 JDK 25 完整构�
 
 AUD-49 / 50 已用共享 `EntityMaid#openMaidGui(player, guiId)` 补齐睡眠拒绝和开页清路，
 主界面、功能背包、翻页及任务页重建均接入。第 368 节完整构建和 69 项原生专用服检查通过；
-拒绝不改变导航 / 库存，原容器保留，潜行离床交互继续有效，不要求 AI 在界面期间持续冻结。
+拒绝不改变导航 / 库存，原容器保留，潜行离床交互继续有效。该专项只验证新开页与瞬间清路，
+没有覆盖 GUI 持续期 Brain 暂停和已开容器的睡眠失效；这两点见 AUD-54。
 
 AUD-51 已通过客户端代理查询已加载坐垫模型名称；公共端不引用客户端类，缺失模型回退普通名称。
 原生铁砧自定义名优先级保留，中英文前缀、内置 / 外部模型名及真实创造搜索通过 103 项检查，
@@ -1128,3 +1134,107 @@ AUD-48 已由共享物品绘制入口补齐逐 pass 染色和绘制，Forge 自�
   打印 `DEDICATED_UPSTREAM_ROUND10_WIRING_PASS`，其中 `furnaceProgress=true zeroFuelFallback=true`；
   燃烧 80 / 总时长 160、烹饪 50、零总时长回退和清零断言均通过，write / read 各自打印
   `DEDICATED_ACCEPTANCE_COMPLETE_PASS`。源清单 221 条、运行目录 220 个模组 JAR，见 `TESTING.md` 第 375 节。
+
+## 第十一轮续查（2026-12-09，60f0f52）
+
+本端初始工作区干净，锁定上游 HEAD 再次核对为 `8a3ac5e9eacf0c6d63adf8832949f3ce81484fe6`。
+本轮并行检查实体 / AI、物品 / 方块、客户端，以及网络 / 库存生产入口；未更新 `ref/`。
+下文 L / U 根目录沿用本文定义，L 行号对应本轮基线。既有 AUD-01–53、明确放弃项及平台边界不重复计入。
+
+| 条目 | 本端与上游的差异 | 严重度 | 阶段 | 状态 |
+|---|---|---|---|---|
+| AUD-54 | 女仆 GUI 打开期间没有暂停 Brain 行为 | 中 | P3 / P4 | 源码确认，待修复 / 专项 |
+| AUD-55 | 庭灯降低容量后拆下重放会截断旧储量 | 中 | P2 / P4 | 源码确认，待修复 / 专项 |
+| AUD-56 | 中 / 大型雕像模型及底座没有按占用体积居中 | 中 | P5 | 源码确认，待修复 / 专项 |
+| AUD-57 | 雕像相对四向旋转顺序与上游相反 | 低 | P5 | 源码确认，待修复 / 专项 |
+| AUD-58 | 已命名扫帚缺少准星悬停名称显示 | 低 | P5 | 源码确认，待修复 / 专项 |
+
+### AUD-54：GUI 持续期没有暂停 Brain 行为
+
+- U `inventory/container/AbstractMaidContainer.java:15–21` 构造时设置 `maid.guiOpening=true`，
+  `:40–44` 在关闭时清零；U `entity/passive/EntityMaid.java:510–515` 据此跳过 `brain.tick`。
+- L `gui/AbstractMaidContainer.java:28–31` 仅保存女仆并添加玩家槽，没有对应状态或关闭处理。
+  L `entity/passive/EntityMaid.java:395–408,2620–2628` 的原生任务调度及 Brain tick 只检查 NoAI；
+  `entity/ai/brain/MaidBrain.java:133–138` 也没有容器条件。
+- 真实 `gui/MaidGuiHandler.java:105–138` 创建的主界面、功能背包、饰品、女仆配置及任务配置
+  容器均继承该基类。主人打开正在 WORK 的火把任务女仆界面并持续停留时，L
+  `entity/ai/EntityAIMaidPlaceTorch.java:45–66,77–103` 仍能重新寻路、放置并消费火把；
+  U 的对应 Brain 行为在此期间不继续 tick。开页瞬间清路不能替代持续期控制。
+- 目标 `build/rfg/minecraft-src/java/net/minecraft/entity/EntityLiving.java:610–627` 已有原生
+  tasks / navigation / control 调度入口，属于运行状态适配遗漏，不要求现代 API。
+- 同一容器生命周期另缺睡眠有效性：U `AbstractMaidContainer.java:55` 在睡眠时返回 false，
+  L `gui/AbstractMaidContainer.java:95–98` 只核对存活、归属与距离。
+  目标 `EntityPlayerMP.java:247–252,888–891` 已会每 tick 校验并关闭失效容器。
+  此项暂并入生命周期修复边界，不将与 Brain 缺口相关的自动入睡另计为独立中等缺陷。
+- **限定范围：暂停 Brain 行为，不冻结整个实体。** U `EntityMaid.java:617–638` 的导航管理器、
+  背包、好感冷却、日程位置和物品冷却在该 guard 外，应分别保留。AUD-49 / 50 的历史专项
+  只覆盖新开页睡眠门和瞬间清路；旧说明不能作为上游允许 GUI 期间继续工作的依据。
+
+### AUD-55：庭灯降低容量后拆放丢失旧储量
+
+- 正常场景：容量为 100 时存入 80 P 点，配置容量改成 10；存档重载仍有 80，挖下物品仍有 80，
+  但正常重新放置后只剩 10。`config/GeneralConfig.java:308–312` 允许上述非负容量值。
+- L `tileentity/TileEntityMaidBeacon.java:105–110` 读档直接保留有限非负旧储量。
+  `block/BlockMaidBeacon.java:195–198` → `item/ItemMaidBeacon.java:50–55` 完整写入掉落物。
+  重放 `BlockMaidBeacon.java:135–151` 创建新 tile 后调用 `ItemMaidBeacon.loadSettings`，
+  `ItemMaidBeacon.java:58–59` 却把旧储量交给普通 setter。
+- L `TileEntityMaidBeacon.java:126–129` 用 `max(当前储量, 配置容量)` 作为上限；
+  新实例当前储量为 0，因此导入 80 被截成 10。旧存档保护没有覆盖物品导入入口。
+- U `item/ItemMaidBeacon.java:49–52` 调用 `loadData`，
+  U `tileentity/TileEntityMaidBeacon.java:92–95` 直接恢复旧值，不按当前容量截断。
+- 已核对目标 `net/minecraft/item/ItemBlock.java:229–240`：放块后直接调用 `onBlockPlacedBy`，
+  不会预先把物品顶层 `StoragePower` 写入 tile；`world/chunk/Chunk.java:912–934`
+  缺 tile 时调用 `createTileEntity` 创建新实例。
+- 现有 `PORTING_TODO.md` 已明确“降容量时保留存档中的余量”；此为普通拆放的数据损失，
+  不是配置容量本身或 1.7.10 的平台排除。
+
+### AUD-56：中 / 大型雕像没有居中于转换体积
+
+- L `client/renderer/tileentity/TileEntityStatueRenderer.java:59–69` 的底座矩阵为
+  `Scale(s) × Translate(0.5/s,1.5,0.5/s)`，XZ 原点恒为核心块内 `(0.5,0.5)`；
+  `:82–83` 的女仆也固定从该点缩放，没有按尺寸 / 朝向平移。
+- U 同名 `:126–152` 对中型设置 offset `1/4`、大型 `1/3`，按四向平移 `±offset×size`；
+  `:92–120` 的实体绘制也补上相同 offset。
+- L `item/ItemChisel.java:118–151` 的真实占用坐标与 U 的四向规则一致。
+  北向中型 `x=[-1,0], z=[0,1]` 的格体中心相对核心应为 `(0,1)`，L 偏 `(+0.5,-0.5)`；
+  北向大型 `x=[-2,0], z=[0,2]` 应为 `(-0.5,1.5)`，L 偏 `(+1,-1)`。
+  其它朝向有相应偏移，普通凿制 2×4×2 / 3×6×3 雕像即可到达该 TESR。
+- 此项只针对几何放置；雕像静态姿态、不运行完整实体动画的既定适配边界不扩大为新缺陷。
+
+### AUD-57：雕像相对四向旋转顺序相反
+
+- L `client/renderer/tileentity/TileEntityStatueRenderer.java:84–85` 使用
+  `180 + facing×90`，而保存方向 `0=N/1=E/2=S/3=W`，东 / 西分别为 270° / 90°。
+- U 同名 `:103–115` 使用东 90°、西 270°、北 180°、南 0°。
+  外层北向到东向的相对变化为 -90°，L 却是 +90°，相对四向旋转顺序反向。
+- 普通从黏土东 / 西面凿制有明显正背面的 SMALL 1×2×1 雕像即可隔离此项，
+  使用同一照片比较四向，不依赖 AUD-56 的中 / 大型偏移。
+  L `item/ItemChisel.java:105–112` 保存点击面的对应方向。
+- 绝对画面朝向仍受模型及实体基准影响：U `client/renderer/entity/EntityMaidRenderer.java:180–181`
+  调用父类 `setupRotations`；Gecko 的 `geckolib3/geo/GeoReplacedEntityRenderer.java:151,178,238–239`
+  也读取 bodyYaw 并继续旋转。U `util/EntityCacheUtil.java:40–54` 不归零该角度；
+  L `client/renderer/MaidPreviewRenderer.java:62–82` 没有相同实体基准层。
+  固定基准无法消除相对四向顺序的反向，但本轮不据此声称东西绝对姿态均已复现 180° 错误。
+- L `client/renderer/tileentity/TileEntityGarageKitRenderer.java:76–77` 已使用
+  `180 - facing×90`；现有手办朝向修复记录没有覆盖雕像入口。此项不改变存档方向含义。
+
+### AUD-58：命名扫帚没有准星悬停名称
+
+- 正常入口：铁砧命名扫帚后放置，再近距离将准星指向它。
+  L `item/ItemBroom.java:54` 已复制名称；
+  `entity/item/AbstractEntityFromItem.java:21–38,84–93` 通过 DataWatcher / NBT 保存和同步。
+- L `client/renderer/entity/RenderEntityBroom.java:21,31–56` 继承裸 `Render`，只绘制模型，
+  没有任何名称绘制；`client/ClientProxy.java:404` 正常注册该 renderer。
+- U `client/renderer/entity/EntityBroomRender.java:13,20–23` 继承 `LivingEntityRenderer`，
+  明确允许准星指向的已命名扫帚显示名称；本端数据完整但缺显示调用。
+- 目标 `net/minecraft/client/renderer/entity/Render.java:340–359` 已提供
+  `func_147906_a(Entity,String,double,double,double,int)` 名称绘制，
+  `RenderManager.java:114` 的 `field_147941_i` 提供准星目标；本端女仆也已使用该字段。
+  无需引入现代文本或实体渲染 API，不属于声音 / 输入法 / 驱动验收边界。
+
+### 本轮检查与验证边界
+
+五项均经过双端源码及真实注册 / 调用入口核对；尚未修改生产实现，也未运行新的游戏复现、
+行为专项或构建，不将推导场景描述为游戏内已复现。祭坛半透明等证据不足的候选未计入确认项。
+按 `AGENTS.md` 进行纯文档差异、链接与一致性检查；不为本轮文档单独启动 Gradle 或游戏。
+性能、系统 IME、真人听测、既定放弃项和第三方兼容边界继续保留。
