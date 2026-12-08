@@ -9836,3 +9836,70 @@ Java 17 完整 GTNH 专用服名称回退另由最终整包验收记录。
 
 合入主目录后以相同完整构建 / 专项编译命令再次通过：2m 15s，36 任务（19 执行、17 up-to-date），
 日志 `_work/upstream-round10-fixes/chair-hitbox-merged-build.log`；主源码、专项 Checkstyle 和 Spotless 通过。
+
+## 371. P5：女仆持物与背部物品分层染色（AUD-48）
+
+对应上游 `client/renderer/entity/geckolayer/GeckoLayerMaidHeld` / `GeckoLayerMaidBackItem`。
+目标 1.7.10 `ItemRenderer` 每次只绘制传入 pass，调用者需按原生 `RenderBiped` 契约循环并设置颜色。
+`RenderMaid#renderEquippedItem` 共用该流程；Forge 自定义完整模型只调用一次，
+既有 `HeldModelItemRenderer#renderInMaidHand` 专用入口保留，并在 finally 恢复 GL 属性。
+分片提交 `85a5f1f`，合入主目录为 `8da61f9`；独立工作树
+`C:/Users/zhou2008/.codex/worktrees/upstream-round10-render/TouhouLittleMaid-GTNH`，JDK `25.0.5.1+2`：
+
+```powershell
+.\gradlew.bat -I scripts/maid-item-pass-smoke.gradle spotlessApply build compileMaidItemPassRegressionJava --console=plain
+.\gradlew.bat -I scripts/maid-item-pass-smoke.gradle -I D:/Projects/TouhouLittleMaid-GTNH/_work/garage-kit-creative-inventory-smoke/mesa26.gradle -PwithAngelica=false -PmaidItemPassDir=_work/item-pass-evidence/native-settled runClient --console=plain
+.\gradlew.bat -I scripts/maid-item-pass-smoke.gradle -I D:/Projects/TouhouLittleMaid-GTNH/_work/garage-kit-creative-inventory-smoke/mesa26.gradle -PmaidItemPassDir=_work/item-pass-evidence/angelica-final runClient --console=plain
+```
+
+最终分片完整构建 `BUILD SUCCESSFUL in 14s`，36 任务（4 执行、32 up-to-date）；
+主源码 / 专项 Checkstyle 和 Spotless 通过，日志 `_work/item-pass-evidence/build-settled.log`。
+原生客户端成功 1m 53s，19 任务（2 执行、17 up-to-date）；Angelica 成功 1m 52s，
+19 任务（1 执行、18 up-to-date）。
+两目录 `native-settled` / `angelica-final` 的 `result.txt=PASS`，同名日志标记分别为
+`MAID_ITEM_PASS_PASS checks=933` / `checks=931`，并带有
+`productionRegistration=true potion/leather/threePass=true main/off/back=true nativePixels=true customOnce=true heldModelPath=true glState=true`。
+检查数包含启动 tick 和每帧检查，差异来自启动时序，不代表独立场景数量不同；所有调用保留配置缓存。
+
+真实客户端使用注册的生产 `RenderMaid`，原生 `ItemRenderer` 记录器仍实际绘制每层：
+水瓶、染色皮甲和三层图标覆盖主 / 副手，皮甲和三层图标另覆盖背部展示，共八组；
+逐层调用次数、顺序和 RGB 符合原生 API，最终帧缓冲与原生 `RenderBiped` 调用契约逐字节相同。
+背部药水仍受既有耐久物品展示条件限制，没有为测试放宽生产条件。
+三层声明的 Forge 完整 renderer 在三槽各执行一次；真实 Winefox 和孤立定位点模型均验证两手御币专用绘制。
+颜色、blend / lighting / cull 开关、混合函数、深度、alpha 测试及纹理绑定恢复断言通过，矩阵栈平衡且无 GL 错误。
+两轮 `screenshots/` 各 14 张图片均已逐张查看，包括八张普通物品和两手空模型 / 御币 / 孤立御币。
+
+图形均为 Mesa `26.2.6` / llvmpipe；原生 OpenGL 4.6 Compatibility，Angelica `2.2.43` 为 4.6 Core / DIRECT。
+早期夹具使用带时间变化 glint 的药水，严格像素比较不稳定，后改原生水瓶；
+御币继承 bow use action，默认持弓动画先隐藏主手定位点，再于 1.0–1.25 秒逐渐展开；
+原先只推进 20 tick 恰停在 1.0 秒零缩放边界。
+夹具改为独立实体、自然推进至 40 tick，并断言定位点已显示后保留原像素门槛，未改动生产御币模型入口。
+早期 `native5.log` 未预载 Mesa 26，实际为 Mesa 24.1.0 / OpenGL 4.5，发生 FFP shader 链接失败；
+与最终环境有多项差别，没有单独确认 DIRECT 为失败根因。失败和诊断日志仍保留于该工作树 `_work/item-pass-evidence/`。
+两后端日志均有 OpenAL 设备初始化失败和 Silent Mode，真人听测仍未完成；
+Angelica 日志在 PASS / Gradle 成功后另有一行 `Exception in thread "Client Shutdown Thread"`，
+没有异常类型 / 堆栈，保留为退出阶段日志限制，不将其描述为无警告运行或已定位根因。
+这些专项通过构造库存和模型状态验证实际绘制，不替代所有第三方物品 / 驱动或真实 GUI 配装流程验收。
+
+## 372. P6：第十轮最终干净构建与固定发布 JAR
+
+生产输入为干净提交 `8da61f9f6699c8e4b82010f638c298c58208e040`，锁定上游仍为 `8a3ac5e9`。
+合入 AUD-48 后以 Temurin JDK `25.0.5.1+2` 执行：
+
+```powershell
+.\gradlew.bat -I scripts/maid-dedicated-acceptance.gradle -I scripts/maid-client-smoke.gradle -I scripts/maid-item-pass-smoke.gradle -PdedicatedNativeJdk=true -PclientSmokeNativeJdk=true spotlessApply build verifyMaidDedicatedAcceptanceJars packageMaidClientSmoke compileMaidItemPassRegressionJava --console=plain
+```
+
+`BUILD SUCCESSFUL in 3m 9s`，49 任务（30 执行、19 up-to-date），配置缓存保存；
+主源码、物品专项、客户端控制器及专用服控制器 / 附属的 Checkstyle 和 Spotless 全部通过，构建后工作区干净。
+日志 `_work/upstream-round10-fixes/final-build.log`。专用服控制器 14 类、独立附属 5 类均通过 major ≤61 检查。
+`NativeJdk` 两参数只调整测试控制器的编译方式，不代表 Java 17 API 静态验证，正式包实际运行另记。
+
+固定正式包 `build/libs/touhou_little_maid-8da61f9.jar`，30,497,511 字节，SHA-256：
+`959C7266708CA2E816A4CF7701524AE8D3A0D036AA54E0354BE2F8C11E88426F`。
+本地 `_work/upstream-round10-fixes/verify-final-jar.ps1` 完整读取全部 6,817 个 ZIP 条目、
+70,115,639 字节展开内容，确认无重名、无 smoke / `_work` / `ref` 内容，17 个关键类 / 元数据 / 许可条目存在。
+4,368 个 class 均有正确文件头，无 preview 字节码；基线不超过 Java 8，`Multi-Release: true`。
+按 Java 17 / 21 / 25 选择各 3,250 类后的最高 major 分别为 55 / 65 / 69，均不超过对应运行时；
+其中包含 Java 9、11、21 和 25 的合法覆盖。结果 `_work/upstream-round10-fixes/final-jar-check.json=PASS`。
+此为归档结构 / 字节码选择检查，Java 21 / 25 不据此视为完整整包新验。
