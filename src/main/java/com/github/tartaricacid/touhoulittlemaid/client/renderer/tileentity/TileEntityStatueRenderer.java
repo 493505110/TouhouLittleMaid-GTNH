@@ -41,6 +41,12 @@ public class TileEntityStatueRenderer extends TileEntitySpecialRenderer {
         GL11.glPushMatrix();
         try {
             GL11.glTranslated(x, y, z);
+            // PORT: upstream setTranslateAndPose/renderEntity center both parts in the carved volume.
+            float offset = (statue.getSize()
+                .getSizeX() - 1) * 0.5F;
+            float centerX = 0.5F + (statue.getFacing() < 2 ? -offset : offset);
+            float centerZ = 0.5F + (statue.getFacing() == 0 || statue.getFacing() == 3 ? offset : -offset);
+            GL11.glTranslatef(centerX, 0, centerZ);
             GL11.glDisable(GL11.GL_LIGHTING);
             GL11.glEnable(GL11.GL_ALPHA_TEST);
             GL11.glAlphaFunc(GL11.GL_GREATER, 0.1F);
@@ -64,7 +70,7 @@ public class TileEntityStatueRenderer extends TileEntitySpecialRenderer {
         GL11.glPushMatrix();
         try {
             GL11.glScalef(size, size, size);
-            GL11.glTranslatef(0.5F / size, 1.5F, 0.5F / size);
+            GL11.glTranslatef(0, 1.5F, 0);
             GL11.glRotatef(180.0F, 0.0F, 0.0F, 1.0F);
             StaticGeoModelRenderer.renderBedrock(base, StaticGeoModelLoader.texture(BASE_MODEL));
         } finally {
@@ -79,10 +85,10 @@ public class TileEntityStatueRenderer extends TileEntitySpecialRenderer {
         }
         GL11.glPushMatrix();
         try {
-            GL11.glTranslatef(0.5F, size * 0.21328125F, 0.5F);
+            GL11.glTranslatef(0, size * 0.21328125F, 0);
             GL11.glScalef(size, size, size);
             // 0 = north, 1 = east, 2 = south, 3 = west.
-            GL11.glRotatef(180.0F + statue.getFacing() * 90.0F, 0.0F, 1.0F, 0.0F);
+            GL11.glRotatef(180.0F - statue.getFacing() * 90.0F, 0.0F, 1.0F, 0.0F);
             com.github.tartaricacid.touhoulittlemaid.client.renderer.MaidPreviewRenderer
                 .render(data.getString("MaidSkin"));
         } finally {
