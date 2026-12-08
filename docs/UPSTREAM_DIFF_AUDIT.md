@@ -3,6 +3,7 @@
 第十轮以 `a17487c` 为本端基线，继续对照同一锁定上游，确认 AUD-48–52 五项未对齐行为：
 物品多层渲染 / 染色、睡眠开页限制、开页清路径、坐垫物品名称及坐垫显示器。
 AUD-48–52 已全部实现并通过对应专项和完整构建，详见本文末节及 `TESTING.md` 第 368–372 节。
+固定包专用服验收另发现 AUD-53：炉背包同步调用客户端专用原版方法，修复及发布包重验进行中。
 
 第九轮接续 `133a1ea` 的检查结果，处理 AUD-44–47：御币 / 女仆信标攻速、女仆基础旋转、
 零食柜遮挡及容器声音。四项均已修复，构建和原生专项见 `TESTING.md` 第 364–366 节。
@@ -1009,6 +1010,7 @@ AUD-34–40 与接续 AUD-41–43 均已逐片修复、通过 JDK 25 完整构�
 | AUD-50 | 打开女仆界面时不清除已有导航路径 | 低 | P3 / P4 | 已修复；TESTING 第 368 节 |
 | AUD-51 | 各坐垫物品统一显示“椅子”，没有模型名称和坐垫前缀 | 低 | P2 / P5 | 已修复；TESTING 第 369 节 |
 | AUD-52 | 坐垫显示器绘制座高标记，未按潜行条件显示实际碰撞箱 | 低 | P5 | 已修复；TESTING 第 370 节 |
+| AUD-53 | 炉背包同步调用客户端专用原版方法，专用服开页崩溃 | 高 | P2 / P4 | 修复 / 发布包重验中 |
 
 下文 L / U 的根目录沿用本文定义，行号对应 `a17487c` 与锁定上游。
 
@@ -1106,3 +1108,18 @@ AUD-48 已由共享物品绘制入口补齐逐 pass 染色和绘制，Forge 自�
 既有御币专用模型分支保留。原生 933 / Angelica 931 项检查及各 14 张截图通过，
 覆盖八组普通物品 / 槽位、两手御币、完整模型调用次数与 GL 状态恢复，见第 371 节。
 合入后干净源码 `8da61f9` 的完整构建、两端控制器打包及固定发布包结构检查见第 372 节。
+
+### AUD-53：炉背包容器在专用服调用客户端方法
+
+- 发现阶段：第十轮 Java 17 完整包验收，正式包 `8da61f9`；初始静态审计未发现。
+- L `gui/MaidBackpackContainer.java:192–193` 在服务端 `detectAndSendChanges` 调用
+  `BackpackFurnace` 继承的 `getBurnTimeRemainingScaled` 和 `getCookProgressScaled`。
+- 原生 `build/rfg/minecraft-src/java/net/minecraft/tileentity/TileEntityFurnace.java:206–224`
+  将两方法标为 `@SideOnly(Side.CLIENT)`；专用服发布运行时没有对应方法。
+  已反编译的正式调用分别为 `func_145955_e` / `func_145953_d`，不是自定义字段 API 的名称冲突。
+- 实际普通 `EntityPlayerMP#interactWith` → 女仆共享开页 → 原生 FML 注册 handler →
+  容器 listener 注册触发 `detectAndSendChanges`，抛出 `NoSuchMethodError`。
+  不燃烧时先在烹饪进度调用处失败；燃烧进度调用也必须一并移除。
+- 目标 `ContainerFurnace` 同步使用公共的 `furnaceCookTime`、`furnaceBurnTime` 和 `currentItemBurnTime`。
+  本端保留既有缩放后同步协议，从这些字段计算，并保留总时长为零时的 200 tick 分母。
+- 首次专服 write 未完成、read 未启动，不计为 Java 17 专服验收通过；失败日志见后续测试记录。

@@ -189,8 +189,11 @@ public class MaidBackpackContainer extends MaidContainer {
             }
         }
         if (furnace == null) return;
-        int nextFlame = furnace.isBurning() ? 1 + furnace.getBurnTimeRemainingScaled(13) : 0;
-        int nextCooking = furnace.getCookProgressScaled(24);
+        // PORT: vanilla's scaled progress methods are client-only and absent from a dedicated server.
+        // Synchronize from its common fields, keeping the native 200-tick fallback without changing fuel state.
+        int fuelDuration = furnace.currentItemBurnTime == 0 ? 200 : furnace.currentItemBurnTime;
+        int nextFlame = furnace.isBurning() ? 1 + furnace.furnaceBurnTime * 13 / fuelDuration : 0;
+        int nextCooking = furnace.furnaceCookTime * 24 / 200;
         for (Object entry : crafters) {
             ICrafting listener = (ICrafting) entry;
             if (flame != nextFlame) {

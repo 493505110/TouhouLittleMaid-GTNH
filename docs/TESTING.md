@@ -9903,3 +9903,31 @@ Angelica 日志在 PASS / Gradle 成功后另有一行 `Exception in thread "Cli
 按 Java 17 / 21 / 25 选择各 3,250 类后的最高 major 分别为 55 / 65 / 69，均不超过对应运行时；
 其中包含 Java 9、11、21 和 25 的合法覆盖。结果 `_work/upstream-round10-fixes/final-jar-check.json=PASS`。
 此为归档结构 / 字节码选择检查，Java 21 / 25 不据此视为完整整包新验。
+
+## 373. P2 / P4：完整专用服发现炉背包客户端 API 调用（AUD-53）
+
+第 372 节固定 JAR 首次 Java 17 完整专用服执行：
+
+```powershell
+.\scripts\run-maid-dedicated-acceptance.ps1 -JavaExecutable '_work/gradle-home/jdks/eclipse_adoptium-17-amd64-windows.2/bin/java.exe' -JavaMajor 17 -ReleaseJar 'build/libs/touhou_little_maid-8da61f9.jar' -SourceServerDirectory '_work/full-pack-smoke/server-2.9.0' -SkipBuild
+```
+
+运行目录 `_work/maid-dedicated-acceptance/java17-20261208-193126-670`，Temurin `17.0.21+9`，
+219 顶层 / 220 递归模组目录 JAR；根日志 `_work/upstream-round10-fixes/java17-dedicated-final.log`。
+write 已通过原有存档 / 备份和 ROUND7 / ROUND8 生产接线检查，但 ROUND10 的普通主人交互打开炉背包时失败：
+`NoSuchMethodError: int BackpackFurnace.func_145953_d(int)`，调用点为 `MaidBackpackContainer.java:193`。
+控制器打印 `DEDICATED_ACCEPTANCE_FAIL phase=write stage=2`；runner 退出 1，write 没有 PASS，read 未启动。
+失败前后 221 个源输入 / 220 个运行副本 SHA 均一致；失败摘要
+`_work/upstream-round10-fixes/java17-dedicated-failed-summary.json`。
+
+核对原生源码及最终字节码后确认：两个缩放方法都标为 `@SideOnly(Side.CLIENT)`，
+专用服原生类没有 `func_145953_d` / `func_145955_e`，不属于自定义 `IBackpackData#getField` 名称冲突。
+未燃烧使第一处分支被绕过，烹饪进度先失败；燃烧进度调用也一并修复。
+公共容器现直接读取原版公共炉状态字段计算缩放值，总燃烧时长为零时使用局部 200 tick 分母，
+保留原同步协议且不改变燃料状态。没有使用客户端方法覆写或客户端类补丁掩盖服务端缺失。
+专用服夹具仍走真实普通玩家和原生 FML 开页，新增燃烧 80 / 总时长 160 / 烹饪 50 → 7 / 6，
+零总时长 → 火焰 6 且总时长仍为零，以及清零 → 0 / 0 的同步断言；发布包重验另记。
+
+同一旧包的完整客户端回归已成功，归档
+`_work/maid-full-pack-smoke/visual-1-20261208-025304-977/runs/20261208-193223-195/count-1`。
+客户端结果只说明该包的对应客户端范围通过，不弥补专用服失败，也不作为修复后新 JAR 的验收。

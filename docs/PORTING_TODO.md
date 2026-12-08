@@ -30,6 +30,10 @@
 - [x] P5 / AUD-52（低）：坐垫显示器按潜行条件显示实际实体碰撞箱，并隐藏普通模型。
       真实 AABB 红框不随座高、yaw 或模型缩放变化；非显示器及独立预览保留模型。
       第 370 节完整构建、原生 / Angelica 各 125 项检查与各八张截图复核通过。
+- [ ] P2 / P4 / AUD-53（高，完整包验收发现）：炉背包公共容器调用了仅客户端存在的
+      `TileEntityFurnace#getCookProgressScaled` / `getBurnTimeRemainingScaled`，专用服开页抛出
+      `NoSuchMethodError`。改用公共炉状态字段计算两项同步进度；燃烧、零燃料总时长回退及清零
+      应通过实际 Java 17 发布包 / 原生 FML 开页入口验证，不能以开发环境构建代替。
 
 ## 第九轮上游续查（2026-12-08，133a1ea）
 

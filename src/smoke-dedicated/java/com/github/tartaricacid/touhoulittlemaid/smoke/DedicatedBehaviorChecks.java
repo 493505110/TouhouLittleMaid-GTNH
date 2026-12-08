@@ -629,6 +629,10 @@ public final class DedicatedBehaviorChecks {
             owner.closeContainer();
 
             maid.setMaidBackpackId("furnace_backpack");
+            var furnace = maid.getBackpackFurnace();
+            furnace.furnaceBurnTime = 80;
+            furnace.currentItemBurnTime = 160;
+            furnace.furnaceCookTime = 50;
             setOpenPath(maid, x, z);
             require(owner.interactWith(maid), "release equipped-backpack interaction is handled");
             require(
@@ -636,6 +640,21 @@ public final class DedicatedBehaviorChecks {
                     && "furnace_backpack".equals(backpack.getBackpackId())
                     && backpack.canInteractWith(owner),
                 "registered FML GUI handler selects the equipped furnace backpack");
+            MaidBackpackContainer furnaceContainer = (MaidBackpackContainer) owner.openContainer;
+            require(
+                furnaceContainer.getFlame() == 7 && furnaceContainer.getCooking() == 6,
+                "dedicated FML opening synchronizes lit furnace progress without client-only native methods");
+            furnace.currentItemBurnTime = 0;
+            furnaceContainer.detectAndSendChanges();
+            require(
+                furnaceContainer.getFlame() == 6 && furnace.currentItemBurnTime == 0,
+                "dedicated flame uses the native 200-tick zero-duration fallback without mutating fuel");
+            furnace.furnaceBurnTime = 0;
+            furnace.furnaceCookTime = 0;
+            furnaceContainer.detectAndSendChanges();
+            require(
+                furnaceContainer.getFlame() == 0 && furnaceContainer.getCooking() == 0,
+                "dedicated furnace progress clears when no longer burning or cooking");
             require(
                 owner.openContainer != main && owner.openContainer.windowId != main.windowId
                     && maid.getNavigator()
@@ -702,7 +721,7 @@ public final class DedicatedBehaviorChecks {
             System.out.println(
                 "DEDICATED_UPSTREAM_ROUND10_WIRING_PASS nativePlayer=true registeredFmlGui=true main/furnace=true"
                     + " openStopsPath=true sleepGate=true inventoryNbt=true sneakWake=true chairCommonName=true"
-                    + " actualSocket=false");
+                    + " furnaceProgress=true zeroFuelFallback=true actualSocket=false");
         } finally {
             owner.setSneaking(false);
             owner.closeContainer();
