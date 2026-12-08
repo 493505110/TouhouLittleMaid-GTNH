@@ -1,5 +1,9 @@
 # 上游差异审计（2026-12-08 续查）
 
+第十轮以 `a17487c` 为本端基线，继续对照同一锁定上游，确认 AUD-48–52 五项未对齐行为：
+物品多层渲染 / 染色、睡眠开页限制、开页清路径、坐垫物品名称及坐垫显示器。
+本轮仅完成静态源码和目标原生调用链检查，尚未修复或运行新的游戏专项；详见本文末节。
+
 第九轮接续 `133a1ea` 的检查结果，处理 AUD-44–47：御币 / 女仆信标攻速、女仆基础旋转、
 零食柜遮挡及容器声音。四项均已修复，构建和原生专项见 `TESTING.md` 第 364–366 节。
 当前状态与双端依据见本文末节；不将检查结论当作实现验证。
@@ -990,3 +994,98 @@ AUD-34–40 与接续 AUD-41–43 均已逐片修复、通过 JDK 25 完整构�
 零食柜服务端 120 项、客户端 112 项，包含四朝向的 24 个原生邻面及石块遮挡对照。
 专项边界及发布 JAR 检查见 `TESTING.md` 第 364–366 节；本轮未重跑 Java 17 完整 GTNH，
 也没有将箱子音色称为现代木桶音色等价，历史固定包结果不能直接用于此新产物。
+
+## 第十轮续查（2026-12-08，a17487c）
+
+本端初始工作区干净；只读参考仍为 `8a3ac5e9eacf0c6d63adf8832949f3ce81484fe6`，
+与 `UPSTREAM.md` 一致，没有更新 `ref/` 或以远端最新代码替换移植基线。
+本轮并行复核实体 / AI、物品 / 方块、客户端和网络 / 库存的重点生产入口；
+既有 AUD-01–47 不重复计入，在线下载等范围排除及已声明的平台边界保持原口径。
+
+| 条目 | 本端与上游的差异 | 严重度 | 阶段 | 状态 |
+|---|---|---|---|---|
+| AUD-48 | 女仆持物 / 背部展示只绘制 pass 0，且未应用物品染色 | 中 | P5 | 待修复 / 专项验证 |
+| AUD-49 | 睡眠中的女仆仍可通过正常主人交互打开库存界面 | 低 | P4 | 待修复 / 专项验证 |
+| AUD-50 | 打开女仆界面时不清除已有导航路径 | 低 | P3 / P4 | 待修复 / 专项验证 |
+| AUD-51 | 各坐垫物品统一显示“椅子”，没有模型名称和坐垫前缀 | 低 | P2 / P5 | 待修复 / 专项验证 |
+| AUD-52 | 坐垫显示器绘制座高标记，未按潜行条件显示实际碰撞箱 | 低 | P5 | 待修复 / 专项验证 |
+
+下文 L / U 的根目录沿用本文定义，行号对应 `a17487c` 与锁定上游。
+
+### AUD-48：持物与背部展示缺少物品多层渲染及染色
+
+- L `client/renderer/entity/RenderMaid.java:355–387` 的主 / 副手最终固定调用
+  `ItemRenderer#renderItem(maid, stack, 0, EQUIPPED)`，没有逐层读取物品颜色。
+  `:395–420` 的背部展示也固定 pass 0，且在 `:418` 明确设置白色。
+- U `client/renderer/entity/geckolayer/GeckoLayerMaidHeld.java:63–74`
+  交给原生 `ItemInHandRenderer#renderItem`；同目录
+  `GeckoLayerMaidBackItem.java:50–68` 交给原生 `ItemRenderer#renderStatic`，由完整物品渲染流程处理模型与颜色。
+- 目标原生 `build/rfg/minecraft-src/java/net/minecraft/client/renderer/ItemRenderer.java:69–130`
+  在普通图标分支只绘制传入的 pass，不自动循环或设置物品颜色。
+  同根 `client/renderer/entity/RenderBiped.java:316–335` 明确由调用者负责
+  `requiresMultipleRenderPasses` / `getRenderPasses`、逐层 `getColorFromItemStack` 和颜色设置。
+- 正常触发：在女仆 GUI 的主手或副手放入药水。本端只绘制未染色的液体层，缺少瓶身层；
+  `net/minecraft/item/ItemPotion.java:211–237,473` 可核对图标、染色与多层声明。
+  在背部展示格放染色皮革护甲时也缺少染色及 overlay，依据 `ItemArmor.java:97–117,175–177`。
+  自带 `HeldModelItemRenderer` 的专用分支独立，不把问题扩大为所有物品渲染器必然失效。
+- 目标已有逐层渲染和染色 API，属于调用契约遗漏；现有文档没有将此项排除。
+  本轮未运行客户端帧缓冲或截图复现，后续应使用普通原版物品验证颜色、各层及绘制后状态。
+
+### AUD-49：睡眠女仆缺少开页限制
+
+- L `entity/passive/MaidInteraction.java:82–84` 在主人非潜行交互后调用
+  `EntityMaid#openMaidGui`；`EntityMaid.java:1346–1353` 直接选择当前背包 GUI 并打开，没有睡眠判断。
+- U `entity/passive/EntityMaid.java:1510–1517` 仅在服务端玩家且 `!isSleeping()` 时打开界面，
+  睡眠时仍消费交互但不开页。
+- L `EntityMaid.java:1766` 已有床座睡眠状态；`gui/MaidGuiHandler.java:105–125`
+  和 `gui/AbstractMaidContainer.java:95–99` 只核对常规容器条件，没有补上睡眠限制。
+- 触发：主人空手、非潜行右击正在女仆床睡觉的女仆。本端可以打开并操作库存，上游不开页。
+  本项仅针对正常新开页入口，不推导为女仆后来入睡时必须强制关闭已有容器。
+
+### AUD-50：开页没有清除已有导航路径
+
+- L `entity/passive/EntityMaid.java:1346–1353` 缺少清路径操作；
+  U 同类 `:1512` 在开页前调用 `navigation.stop()`。
+- 已核对 L `gui/MaidGuiHandler`、`MaidContainer` 和 `AbstractMaidContainer` 的创建 / 同步入口，
+  没有隐式清理导航。目标原生 `net/minecraft/entity/player/EntityPlayer.java:2499`
+  转交 FML，`cpw/mods/fml/common/network/internal/FMLNetworkHandler.java:69` 的开页流程
+  创建容器并发包，不操作女仆路径；`net/minecraft/pathfinding/PathNavigate.java:283`
+  已有 `clearPathEntity()` 可用于目标适配。
+- 触发：女仆持有尚未完成的工作 / 跟随路径时，主人在近处空手右击打开界面。
+  本端保留旧路径，上游在开页瞬间清除。这不等于上游会冻结 AI 至界面关闭；
+  后续任务仍可能重新求路，本轮也没有运行持续移动场景。
+
+### AUD-51：坐垫物品没有按模型显示名称
+
+- L `item/ItemChair.java:27–32` 统一使用 `touhou_little_maid.chair`，
+  未覆写 `getItemStackDisplayName`；`:36–44` 创造栏的不同模型只写入 `ModelId` 等设置。
+  `:110–116` 的普通 tooltip 不显示模型名，仅高级 tooltip 显示模型 ID。
+  本端未发现其它按坐垫模型重写名称的事件入口。
+- U `item/ItemChair.java:141–154` 的 `getName` 在客户端读取模型信息，返回
+  本地化的坐垫前缀与 `ParseI18n.parse(info.getName())`，缺少模型信息才回退普通物品名。
+- 触发：在创造栏或物品栏查看不同坐垫模型。未自定义名称的本端物品均显示“椅子”，
+  无法像上游按模型名称辨识 / 搜索。目标原生 `net/minecraft/item/Item.java:742–744`
+  和 `ItemStack.java:520–522,590` 使用物品显示名，
+  `client/gui/inventory/GuiContainerCreative.java:387–410` 根据 tooltip 文本筛选。
+  单独坐垫模型选择页的搜索不受本项影响。
+  本端已加载模型名称信息，属于显示入口遗漏，不要求引入现代文本 API。
+
+### AUD-52：坐垫显示器没有显示真实碰撞箱
+
+- L `client/renderer/entity/RenderEntityChair.java:43–49` 在手持显示器时直接绘制标记，
+  不检查潜行，随后仍绘制模型；`:94–119` 绘制的是 `mountedHeight + 0.25` 高度的
+  `0.7 × 0.7` 绿色平面及十字，并关闭深度测试。
+- U `client/renderer/entity/EntityChairRenderer.java:42–59` 仅在潜行手持显示器时
+  隐藏坐垫模型，改为绘制 `chair.getBoundingBox()` 的完整红色线框。
+- L `entity/item/EntityChair.java:56` 的实际实体尺寸为 `0.875 × 0.5`，
+  座高标记的范围和高度不能代表实际点击 / 碰撞范围。普通 tooltip 和手册
+  `assets/touhou_little_maid/lang/zh_CN.lang:250,932` 仍说明潜行查看碰撞箱。
+- `PORTING_TODO.md` 的历史坐垫条目已描述“座位高度标记”，本轮明确其与上游真实碰撞箱的差异；
+  该记录没有把碰撞箱显示声明为放弃或平台排除，不将现有标记功能当作上游功能已完成。
+
+### 本轮验证范围
+
+五项均由双端源码和生产调用入口确认，涉及目标 API 时另核对本地 1.7.10 原生来源。
+网络 / 库存及其它本轮抽查路径没有确认额外新缺陷，不据此声明其全量等价。
+本次仅更新审计和移植待办，按 `AGENTS.md` 执行纯文档检查；未修改实现、资源、构建配置或 `ref/`，
+未运行 Gradle / Spotless / 游戏专项，历史构建和验收不作为上述五项的修复证据。
