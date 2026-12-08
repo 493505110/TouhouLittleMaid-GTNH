@@ -9766,3 +9766,38 @@ Temurin `25.0.5.1+2`：完整构建 `BUILD SUCCESSFUL in 2m 22s`，36 任务（1
 测试玩家的 `openGui` 覆写调用真实 `MaidGuiHandler` 创建容器，未发送实际 GUI socket 包；
 床座由夹具建立，未以此声明自然 AI 寻床过程或客户端画面新验。只检查开页瞬间清路，不要求后续 AI 冻结。
 本片为 JDK 25 精简专用服；Java 17 完整 GTNH 结果另行记录。
+
+## 369. P2 / P5：坐垫物品模型名称（AUD-51）
+
+对应上游 `item/ItemChair#getName`。生产提交 `472d600` 通过公共代理隔离客户端模型元数据，
+客户端按模型显示本地化前缀及名称，专用服 / 未知模型回退原物品名；原生自定义名称仍优先。
+独立工作树 `C:/Users/zhou2008/.codex/worktrees/upstream-round10-chair/TouhouLittleMaid-GTNH`，
+Temurin JDK `25.0.5.1+2`：
+
+```powershell
+.\gradlew.bat -I scripts/maid-chair-alignment-smoke.gradle spotlessApply build compileMaidChairAlignmentRegressionJava
+.\gradlew.bat -I scripts/maid-chair-alignment-smoke.gradle -I D:/Projects/TouhouLittleMaid-GTNH/_work/garage-kit-creative-inventory-smoke/mesa26.gradle -PchairAlignmentDir=_work/chair-alignment/names-client-final runClient
+```
+
+分片完整构建 `BUILD SUCCESSFUL in 9m 48s`，43 任务（42 执行、1 up-to-date），
+Spotless / 主源码及专项 Checkstyle 通过。客户端 `BUILD SUCCESSFUL in 3m 59s`，
+`MAID_CHAIR_ALIGNMENT_PASS checks=103 names=true creativeSearch=true`，
+`_work/chair-alignment/names-client-final/result.txt=PASS`；日志 `names-build.log`、
+`names-client-final.log` 位于该工作树 `_work/chair-alignment/`。所有调用保留配置缓存。
+
+在真实 Minecraft 客户端检查 en_US / zh_CN、三个内置模型、本地扩展模型的字面名称、
+缺失模型回退、铁砧自定义名和 NBT 不变；通过真实创造搜索页面读取物品 tooltip 并筛选。
+103 包括夹具引导检查，不等同于 103 个独立名称场景；没有名称像素截图。
+Hodgepodge 默认禁用原生创造搜索，前两次 `names-client.log` / `names-client-retry.log` 因此失败；
+专项脚本仅在隔离目录设置 `removeCreativeSearchTab=false` 后通过，未修改用户配置。
+图形为 Angelica DIRECT / Mesa llvmpipe；不将名称查询检查扩展为原生无 Angelica 的画面验收。
+
+合入主目录后再次执行：
+
+```powershell
+.\gradlew.bat -I scripts/maid-chair-alignment-smoke.gradle spotlessApply build compileMaidChairAlignmentRegressionJava --console=plain
+```
+
+`BUILD SUCCESSFUL in 2m 59s`，36 任务（18 执行、18 up-to-date），
+日志 `_work/upstream-round10-fixes/chair-name-merged-build.log`；包含最终诊断输出的 Spotless 重排。
+Java 17 完整 GTNH 专用服名称回退另由最终整包验收记录。

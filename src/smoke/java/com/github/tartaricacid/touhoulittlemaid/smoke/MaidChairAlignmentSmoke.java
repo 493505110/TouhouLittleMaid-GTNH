@@ -169,9 +169,18 @@ public final class MaidChairAlignmentSmoke {
             .getDeclaredField("itemList");
         items.setAccessible(true);
         List<?> results = (List<?>) items.get(screen.inventorySlots);
-        System.out.println("MAID_CHAIR_SEARCH_DIAGNOSTIC term=" + term + " results=" + results.size()
-            + " creative=" + mc.playerController.isInCreativeMode() + " tooltip=" + chair(id).getTooltip(mc.thePlayer, false)
-            + " chairs=" + results.stream().filter(value -> value instanceof ItemStack stack && stack.getItem() == ModItems.CHAIR).toList());
+        System.out.println(
+            "MAID_CHAIR_SEARCH_DIAGNOSTIC term=" + term
+                + " results="
+                + results.size()
+                + " creative="
+                + mc.playerController.isInCreativeMode()
+                + " tooltip="
+                + chair(id).getTooltip(mc.thePlayer, false)
+                + " chairs="
+                + results.stream()
+                    .filter(value -> value instanceof ItemStack stack && stack.getItem() == ModItems.CHAIR)
+                    .toList());
         require(
             results.stream()
                 .anyMatch(
