@@ -383,8 +383,7 @@ public class RenderMaid extends RendererLivingEntity {
                 }
             }
             GL11.glScalef(scale, scale, scale);
-            Minecraft.getMinecraft().entityRenderer.itemRenderer
-                .renderItem(maid, stack, 0, IItemRenderer.ItemRenderType.EQUIPPED);
+            renderEquippedItem(maid, stack);
         } finally {
             GL11.glPopMatrix();
         }
@@ -415,11 +414,38 @@ public class RenderMaid extends RendererLivingEntity {
             GL11.glRotatef(-28.0F, 0.0F, 0.0F, 1.0F);
             GL11.glRotatef(180.0F, 0.0F, 1.0F, 0.0F);
             GL11.glScalef(0.7F, 0.7F, 0.7F);
-            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-            Minecraft.getMinecraft().entityRenderer.itemRenderer
-                .renderItem(maid, stack, 0, IItemRenderer.ItemRenderType.EQUIPPED);
+            renderEquippedItem(maid, stack);
         } finally {
             GL11.glPopMatrix();
+        }
+    }
+
+    // PORT: upstream GeckoLayerMaidHeld / GeckoLayerMaidBackItem use the complete native item renderer.
+    // 1.7.10 ItemRenderer draws one pass; its caller owns the pass loop and each pass's item tint.
+    private static void renderEquippedItem(EntityMaid maid, ItemStack stack) {
+        GL11.glPushAttrib(
+            GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT
+                | GL11.GL_COLOR_BUFFER_BIT
+                | GL11.GL_DEPTH_BUFFER_BIT
+                | GL11.GL_LIGHTING_BIT
+                | GL11.GL_TEXTURE_BIT);
+        try {
+            var renderer = Minecraft.getMinecraft().entityRenderer.itemRenderer;
+            if (MinecraftForgeClient.getItemRenderer(stack, IItemRenderer.ItemRenderType.EQUIPPED) != null) {
+                // Forge renderers own their complete model, even when the item advertises multiple icon passes.
+                GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+                renderer.renderItem(maid, stack, 0, IItemRenderer.ItemRenderType.EQUIPPED);
+                return;
+            }
+            Item item = stack.getItem();
+            int passes = item.requiresMultipleRenderPasses() ? item.getRenderPasses(stack.getItemDamage()) : 1;
+            for (int pass = 0; pass < passes; pass++) {
+                int color = item.getColorFromItemStack(stack, pass);
+                GL11.glColor4f((color >> 16 & 255) / 255.0F, (color >> 8 & 255) / 255.0F, (color & 255) / 255.0F, 1.0F);
+                renderer.renderItem(maid, stack, pass, IItemRenderer.ItemRenderType.EQUIPPED);
+            }
+        } finally {
+            GL11.glPopAttrib();
         }
     }
 
