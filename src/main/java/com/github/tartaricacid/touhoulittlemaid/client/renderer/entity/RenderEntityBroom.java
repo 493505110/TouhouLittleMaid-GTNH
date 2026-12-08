@@ -1,5 +1,6 @@
 package com.github.tartaricacid.touhoulittlemaid.client.renderer.entity;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.entity.Render;
 import net.minecraft.entity.Entity;
 import net.minecraft.util.ResourceLocation;
@@ -52,6 +53,17 @@ public class RenderEntityBroom extends Render {
             GL11.glEnable(GL11.GL_LIGHTING);
         } finally {
             GL11.glPopMatrix();
+        }
+        // PORT: upstream EntityBroomRender.shouldShowName; vanilla pointedEntity excludes non-living vehicles.
+        Minecraft mc = Minecraft.getMinecraft();
+        if (Minecraft.isGuiEnabled() && !broom.isInvisibleToPlayer(mc.thePlayer)
+            && broom.riddenByEntity == null
+            && broom.getMaidPassenger() == null
+            && !broom.getCustomName()
+                .isEmpty()
+            && mc.objectMouseOver != null
+            && mc.objectMouseOver.entityHit == broom) {
+            func_147906_a(broom, broom.getCustomName(), x, y, z, 64);
         }
     }
 
