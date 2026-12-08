@@ -168,7 +168,8 @@ public class RenderMaid extends RendererLivingEntity {
         GL11.glPushMatrix();
         try {
             GL11.glTranslated(x, y, z);
-            GL11.glRotatef(180.0F - bodyYaw, 0.0F, 1.0F, 0.0F);
+            // PORT: upstream EntityMaidRenderer and GeoReplacedEntityRenderer call the native base rotations.
+            rotateCorpse(maid, maid.ticksExisted + partialTicks, bodyYaw, partialTicks);
             // PORT: upstream EntityMaidRenderer#setupRotations, applied to legacy models including JSON-only packs.
             if (entry.legacyModel() && carrier != null) {
                 GL11.glTranslatef(-0.375F, 0.8325F, 0.375F);

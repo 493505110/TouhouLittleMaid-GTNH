@@ -9626,3 +9626,32 @@ NativeJdk 选项沿用历史 source / target 8 适配，不作为 Java 8 运行�
 当时存在另一会话并发修改和构建 Cloth Config，因此隔离工作树后串行执行上面两条命令。
 共享目录失败日志保留在 `D:/Projects/TouhouLittleMaid-GTNH/_work/upstream-round9-fixes/`；
 没有禁用配置缓存，也没有将失败计为通过。
+
+## 365. P5：女仆死亡翻转与名称倒置（AUD-45）
+
+`RenderMaid#renderAppearance` 用 1.7.10 已有的 `RendererLivingEntity#rotateCorpse`
+替换单独 Y 旋转；父类仍只消费已插值一次的 bodyYaw，随后继续执行原有抱起 / 游泳 / 模型缩放。
+对应上游 legacy `EntityMaidRenderer#setupRotations` 和 Gecko `GeoReplacedEntityRenderer#setupRotations`
+的先调用父类规则。未改 vendored Gecko、模型、动画或资源。
+
+```powershell
+.\gradlew.bat -I scripts/maid-rotation-smoke.gradle spotlessApply build compileMaidRotationRegressionJava --console=plain
+.\gradlew.bat -I scripts/maid-rotation-smoke.gradle -I D:/Projects/TouhouLittleMaid-GTNH/_work/garage-kit-creative-inventory-smoke/mesa26.gradle -PmaidRotationDir=_work/upstream-round9-fixes/rotation-client runClient --console=plain
+```
+
+Temurin JDK `25.0.5.1+2`，完整构建 `BUILD SUCCESSFUL in 2m 23s`，
+36 任务（18 执行、18 up-to-date）；主源码和专项 Checkstyle、Spotless 通过。
+客户端 `BUILD SUCCESSFUL in 2m 5s`，配置缓存均保存，独立目录 `rotation-client/result.txt=PASS`。
+日志为工作树 `_work/upstream-round9-fixes/rotation-build.log` / `rotation-client.log`。
+
+`MAID_ROTATION_PASS checks=782 models=legacy/gecko productionBridge=true`：
+使用真实注册渲染器的 Entity bridge，分别对 `geckolib:winefox` 和
+`touhou_little_maid:hakurei_reimu` 验证正常姿态、死亡初段 / partial tick / 90 度封顶、
+Dinnerbone、带格式 Grumm、死亡优先、名称大小写、跨 180 度 bodyYaw 插值及调用者矩阵恢复。
+每模型十次模型空间探针，实际 FBO 有非空像素，死亡 / 倒置与正常图像不同，未以计算矩阵替代生产渲染。
+已逐一查看 `rotation-client/screenshots/` 的六张正常 / 横倒 / 倒置图，两条模型管线均符合预期。
+
+图形实际为 Mesa / llvmpipe（LLVM 23.1.4，256 bits）、OpenGL 4.6 Core / Mesa 26.2.6，
+Angelica DIRECT；不外推到所有显卡、全部模型或 Java 17 整包。日志仍有 NEI untranslator、
+三张缺失纹理及 CTM 配置诊断，未声明客户端零错误。OpenAL 默认设备不可用并进入 Silent Mode，
+本片不涉及听测。
