@@ -108,6 +108,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
 import com.github.tartaricacid.touhoulittlemaid.entity.projectile.MaidFishingHook;
 import com.github.tartaricacid.touhoulittlemaid.entity.task.meal.MaidFoodEffects;
 import com.github.tartaricacid.touhoulittlemaid.entity.task.meal.MaidMealManager;
+import com.github.tartaricacid.touhoulittlemaid.gui.AbstractMaidContainer;
 import com.github.tartaricacid.touhoulittlemaid.gui.MaidGuiHandler;
 import com.github.tartaricacid.touhoulittlemaid.init.MaidAchievements;
 import com.github.tartaricacid.touhoulittlemaid.inventory.handler.BaubleInventory;
@@ -348,6 +349,13 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
         return hasFlag(FLAG_NO_AI);
     }
 
+    /** PORT: upstream guiOpening; derive it from the active window so tab replacement cannot clear a new menu. */
+    public boolean isMaidGuiOpen() {
+        return getOwner() instanceof EntityPlayer player
+            && player.openContainer instanceof AbstractMaidContainer container
+            && container.getMaid() == this;
+    }
+
     public void setNoAi(boolean noAi) {
         if (isNoAi() == noAi) {
             return;
@@ -396,6 +404,19 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
         // Keep isAIEnabled true: false would enable 1.7.10's legacy wandering/swimming AI instead.
         if (isNoAi()) {
             stopAiMovement();
+            return;
+        }
+        if (isMaidGuiOpen()) {
+            // PORT: EntityLiving#updateAITasks, excluding the selectors that implement upstream Brain behaviors.
+            // Navigation and movement/look/jump controls still tick outside the upstream guiOpening guard.
+            ++this.entityAge;
+            despawnEntity();
+            getEntitySenses().clearSensingCache();
+            getNavigator().onUpdateNavigation();
+            updateAITick();
+            getMoveHelper().onUpdateMoveHelper();
+            getLookHelper().onUpdateLook();
+            getJumpHelper().doJump();
             return;
         }
         if (!GeneralConfig.maidAiTimeDebug || this.worldObj.isRemote) {
@@ -2621,7 +2642,7 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
         try {
             if (aiEnabled) {
                 this.brain.tick();
-                if (!this.worldObj.isRemote && isEntityAlive()) {
+                if (!this.worldObj.isRemote && isEntityAlive() && !isMaidGuiOpen()) {
                     this.edibleBlockAI.tickSearchCooldown();
                 }
             }

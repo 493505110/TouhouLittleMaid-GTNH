@@ -10012,3 +10012,39 @@ Temurin `17.0.21+9`，Mesa `26.2.6` / llvmpipe，Angelica 使用 OpenGL 4.6 Core
 
 本次收尾另对第 375 节专用服清单逐条重新计算 SHA-256：221 个源输入与 220 个运行副本全部相符，
 运行目录没有清单外的模组 JAR；未为文档补录重新运行 Gradle 或游戏。
+
+## 377. P3 / P4：GUI 持续期 Brain 暂停（AUD-54）
+
+对照上游 `AbstractMaidContainer#guiOpening` 和 `EntityMaid#customServerAiStep`，本端从主人当前
+原生窗口及目标女仆 identity 派生开启状态，暂停 Brain 与原生目标 / 行为 selectors。
+保留 1.7.10 原生导航、移动 / 看向 / 跳跃控制、mob tick 以及外层背包 / 日程 / 冷却更新。
+容器有效性补上睡眠拒绝。未持久化 GUI 标记，也没有在构造临时容器时设置全局状态。
+
+JDK `25.0.5.1+2` 执行（全部保留配置缓存）：
+
+```powershell
+.\gradlew.bat -I scripts/maid-task-page-smoke.gradle spotlessApply build compileMaidTaskPageRegressionJava --console=plain
+.\gradlew.bat -I scripts/maid-gui-pause-smoke.gradle spotlessApply build compileMaidGuiPauseRegressionJava --console=plain
+.\gradlew.bat -I scripts/maid-gui-pause-smoke.gradle spotlessApply build runServer --console=plain
+.\gradlew.bat -I scripts/maid-task-page-smoke.gradle runServer --console=plain
+```
+
+首次生产完整构建成功 4m52s，36 任务（19 执行、17 up-to-date），日志
+`_work/upstream-round11-fixes/gui-build.log`；新增夹具编译完整构建成功 29s。
+最终新专项及完整构建成功 1m35s，37 任务（6 执行、31 up-to-date），
+`_work/upstream-round11-fixes/gui-pause-final.log` 打印 `MAID_GUI_PAUSE_PASS checks=42`；
+目录 `_work/maid-gui-pause-smoke/run-1796747895258/result.txt=PASS`。
+原任务页专项成功 1m24s，69 项通过，日志 `gui-task-page-regression.log`，目录
+`_work/maid-task-page-smoke/run-1796748067330/result.txt=PASS`。Checkstyle / Spotless 均通过。
+
+夹具使用普通 `EntityPlayerMP`、本地 EmbeddedChannel 及已注册 FML handler，真实主人交互打开
+炉背包，随后五类页签替换、任务配置页重建均保持暂停；构造未挂载容器不暂停。
+Brain 扩展 sensor 不运行，生产火把任务在停留期间不放置 / 不消耗，炉 cook / burn 继续推进；
+原生关闭后 sensor 恢复，生产任务经实际 selectors 自行放置并消费火把。
+真实床座使已开容器失效，原生玩家 tick 自动关闭；离开距离范围也自动关闭并释放暂停。
+源码另核对 FML 的“构造新页 → 关闭旧页 → 安装新页”顺序，派生状态不会被旧页关闭覆盖。
+
+首轮新夹具在“关闭后 sensor 恢复”失败，因为直接调用实体 `onUpdate` 未推进由 World 管理的
+`ticksExisted`；前面的炉 / GUI 断言已通过。对照原生 `World#updateEntity` 后，夹具每次更新前
+推进该计数再重跑，未放宽行为断言；旧日志 `gui-pause-server.log` 保留。
+这是 JDK 25 精简专服实际 FML / 原生实体行为验证，不声称实际 socket、GUI 画面或 Java 17 完整包已新验。

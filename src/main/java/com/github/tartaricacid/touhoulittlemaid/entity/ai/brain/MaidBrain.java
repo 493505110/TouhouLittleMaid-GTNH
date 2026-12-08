@@ -131,7 +131,7 @@ public final class MaidBrain {
 
     /** Server-side only; called once per living tick. */
     public void tick() {
-        if (this.maid.worldObj.isRemote || this.maid.isNoAi()) {
+        if (this.maid.worldObj.isRemote || this.maid.isNoAi() || this.maid.isMaidGuiOpen()) {
             return;
         }
         if (!GeneralConfig.maidAiTimeDebug) {

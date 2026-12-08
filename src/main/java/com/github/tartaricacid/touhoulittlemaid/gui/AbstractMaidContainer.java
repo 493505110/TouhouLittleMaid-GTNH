@@ -94,6 +94,7 @@ public abstract class AbstractMaidContainer extends Container {
     @Override
     public boolean canInteractWith(EntityPlayer player) {
         return this.maid != null && this.maid.isEntityAlive()
+            && !this.maid.isSleeping()
             && this.maid.isOwnedBy(player)
             && player.getDistanceSqToEntity(this.maid) <= 64.0D;
     }
