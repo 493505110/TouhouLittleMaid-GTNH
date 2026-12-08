@@ -75,10 +75,14 @@ public class ItemFairySpawnEgg extends Item {
                 .isEmpty()) {
             return false;
         }
+        fairy.onSpawnWithEgg(null);
+        // PORT: upstream EntityType applies the egg name after finalizeSpawn, including the Rick easter egg.
+        if (stack.hasDisplayName()) {
+            fairy.setCustomNameTag(stack.getDisplayName());
+        }
         if (!world.spawnEntityInWorld(fairy)) {
             return false;
         }
-        fairy.onSpawnWithEgg(null);
         if (!player.capabilities.isCreativeMode) {
             --stack.stackSize;
         }

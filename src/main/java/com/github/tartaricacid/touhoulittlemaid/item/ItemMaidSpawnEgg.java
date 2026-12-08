@@ -49,6 +49,10 @@ public class ItemMaidSpawnEgg extends Item {
             .isEmpty()) {
             return false;
         }
+        // PORT: upstream SpawnEggItem -> EntityType#appendCustomNameConfig copies the anvil name before joining.
+        if (stack.hasDisplayName()) {
+            maid.setCustomNameTag(stack.getDisplayName());
+        }
         if (!world.spawnEntityInWorld(maid)) {
             return false;
         }
