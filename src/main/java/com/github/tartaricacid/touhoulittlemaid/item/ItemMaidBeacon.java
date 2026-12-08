@@ -56,7 +56,7 @@ public class ItemMaidBeacon extends ItemBlock {
     }
 
     public static void loadSettings(ItemStack stack, TileEntityMaidBeacon beacon) {
-        beacon.setStoragePower(getStoragePower(stack));
+        beacon.restoreStoragePower(getStoragePower(stack));
         if (stack.hasTagCompound()) {
             NBTTagCompound tag = stack.getTagCompound();
             beacon.setPotionIndex(

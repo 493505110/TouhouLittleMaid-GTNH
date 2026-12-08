@@ -4,18 +4,33 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.List;
+import java.util.UUID;
 
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.item.EntityItem;
+import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.init.Blocks;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.network.NetHandlerPlayServer;
+import net.minecraft.network.NetworkManager;
+import net.minecraft.network.Packet;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.management.ItemInWorldManager;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
+import net.minecraft.world.WorldSettings;
 
 import com.github.tartaricacid.touhoulittlemaid.block.BlockMaidBeacon;
 import com.github.tartaricacid.touhoulittlemaid.block.ModBlocks;
+import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
+import com.github.tartaricacid.touhoulittlemaid.item.ItemMaidBeacon;
+import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityMaidBeacon;
+import com.mojang.authlib.GameProfile;
 
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.Mod;
@@ -206,6 +221,7 @@ public final class MaidBeaconCollisionSmoke {
                 Vec3.createVectorHelper(X + 1.8D, Y + 1.02D, Z + 0.5D),
                 Vec3.createVectorHelper(X + 3.2D, Y + 1.02D, Z + 0.5D));
             require(orphan == null, "orphan upper half does not contribute an absent pole");
+            checkStoredPower(world);
             System.out.println(
                 "MAID_BEACON_COLLISION_PASS checks=" + checks
                     + " query=initial/upper/lower/stale-box world=empty/pole/gap/shade movement=native ray=world/pole/gap/shade cross-cell=26/16 metadata=8/12");
@@ -215,6 +231,111 @@ public final class MaidBeaconCollisionSmoke {
             System.err.println("MAID_BEACON_COLLISION_FAIL " + failure);
             complete("FAIL");
         }
+    }
+
+    private void checkStoredPower(WorldServer world) {
+        float oldCapacity = GeneralConfig.shrineLampMaxStorage;
+        EntityPlayerMP player = createPlayer(world);
+        int x = X + 8;
+        try {
+            for (float capacity : new float[] { 10, 0 }) for (boolean upper : new boolean[] { false, true }) {
+                GeneralConfig.shrineLampMaxStorage = 100;
+                world.setBlock(x, Y - 1, Z, Blocks.stone);
+                ItemStack stack = new ItemStack(ModBlocks.MAID_BEACON);
+                place(world, player, x, stack);
+                TileEntityMaidBeacon original = (TileEntityMaidBeacon) world.getTileEntity(x, Y + 1, Z);
+                original.setStoragePower(80);
+                original.setPotionIndex(3);
+                original.setOverflowDelete(true);
+                GeneralConfig.shrineLampMaxStorage = capacity;
+                NBTTagCompound saved = new NBTTagCompound();
+                original.writeToNBT(saved);
+                TileEntityMaidBeacon loaded = new TileEntityMaidBeacon();
+                loaded.readFromNBT(saved);
+                world.setTileEntity(x, Y + 1, Z, loaded);
+                require(close(loaded.getStoragePower(), 80), "reloaded over-capacity lamp retains 80");
+                player.inventory.setInventorySlotContents(0, null);
+                require(
+                    player.theItemInWorldManager.tryHarvestBlock(x, Y + (upper ? 1 : 0), Z),
+                    "native harvest succeeds for upper=" + upper);
+                require(world.isAirBlock(x, Y, Z) && world.isAirBlock(x, Y + 1, Z), "harvest removes both halves");
+                List<EntityItem> drops = world.getEntitiesWithinAABB(
+                    EntityItem.class,
+                    AxisAlignedBB.getBoundingBox(x - 1, Y - 1, Z - 1, x + 2, Y + 3, Z + 2));
+                ItemStack recovered = null;
+                int count = 0;
+                for (EntityItem drop : drops) {
+                    if (drop.isDead || drop.getEntityItem()
+                        .getItem() != Item.getItemFromBlock(ModBlocks.MAID_BEACON)) {
+                        continue;
+                    }
+                    recovered = drop.getEntityItem()
+                        .copy();
+                    count += recovered.stackSize;
+                    drop.setDead();
+                }
+                require(count == 1 && recovered != null, "harvest emits exactly one lamp item");
+                require(close(ItemMaidBeacon.getStoragePower(recovered), 80), "dropped item retains 80");
+                place(world, player, x, recovered);
+                TileEntityMaidBeacon replaced = (TileEntityMaidBeacon) world.getTileEntity(x, Y + 1, Z);
+                require(close(replaced.getStoragePower(), 80), "native replacement retains 80 at capacity=" + capacity);
+                require(replaced.getPotionIndex() == 3 && replaced.isOverflowDelete(), "replacement retains settings");
+                replaced.setStoragePower(81);
+                require(close(replaced.getStoragePower(), 80), "future deposit cannot increase existing excess");
+                replaced.setStoragePower(79);
+                require(close(replaced.getStoragePower(), 79), "existing excess remains available for withdrawal");
+                require(player.theItemInWorldManager.tryHarvestBlock(x, Y, Z), "cleanup harvest succeeds");
+                for (EntityItem drop : world.getEntitiesWithinAABB(
+                    EntityItem.class,
+                    AxisAlignedBB.getBoundingBox(x - 1, Y - 1, Z - 1, x + 2, Y + 3, Z + 2))) drop.setDead();
+            }
+            for (float invalid : new float[] { -1, Float.NaN, Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY }) {
+                ItemStack corrupt = new ItemStack(ModBlocks.MAID_BEACON);
+                ItemMaidBeacon.setStoragePower(corrupt, invalid);
+                place(world, player, x, corrupt);
+                TileEntityMaidBeacon loaded = (TileEntityMaidBeacon) world.getTileEntity(x, Y + 1, Z);
+                require(close(loaded.getStoragePower(), 0), "invalid item power is sanitized: " + invalid);
+                require(
+                    loaded.getPotionIndex() == -1 && !loaded.isOverflowDelete(),
+                    "missing settings retain defaults");
+                require(player.theItemInWorldManager.tryHarvestBlock(x, Y, Z), "invalid lamp cleanup succeeds");
+            }
+            System.out.println(
+                "MAID_BEACON_STORAGE_PASS capacities=10/0 lower/upper=true nativePlace=true nativeHarvest=true nbtReload=true invalidValues=4 checks="
+                    + checks);
+        } finally {
+            GeneralConfig.shrineLampMaxStorage = oldCapacity;
+        }
+    }
+
+    private void place(WorldServer world, EntityPlayerMP player, int x, ItemStack stack) {
+        player.inventory.setInventorySlotContents(0, stack);
+        require(
+            player.theItemInWorldManager.activateBlockOrUseItem(player, world, stack, x, Y - 1, Z, 1, 0.5F, 1, 0.5F),
+            "native placement succeeds");
+        require(world.getBlock(x, Y, Z) == ModBlocks.MAID_BEACON, "native placement creates lower half");
+        require(
+            world.getTileEntity(x, Y + 1, Z) instanceof TileEntityMaidBeacon,
+            "native placement creates upper tile");
+        require(stack.stackSize == 0, "survival placement consumes exactly one item");
+    }
+
+    private EntityPlayerMP createPlayer(WorldServer world) {
+        MinecraftServer server = MinecraftServer.getServer();
+        EntityPlayerMP player = new EntityPlayerMP(
+            server,
+            world,
+            new GameProfile(UUID.randomUUID(), "BeaconStorage"),
+            new ItemInWorldManager(world));
+        player.setPosition(X + 8.5D, Y, Z - 2);
+        player.inventory.currentItem = 0;
+        player.playerNetServerHandler = new NetHandlerPlayServer(server, new NetworkManager(false), player) {
+
+            @Override
+            public void sendPacket(Packet packet) {}
+        };
+        player.theItemInWorldManager.setGameType(WorldSettings.GameType.SURVIVAL);
+        return player;
     }
 
     private void assertMask(WorldServer world, double minX, double minY, double minZ, double maxX, double maxY,
