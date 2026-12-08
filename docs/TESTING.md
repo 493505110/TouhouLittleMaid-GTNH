@@ -9933,6 +9933,27 @@ write 已通过原有存档 / 备份和 ROUND7 / ROUND8 生产接线检查，但
 `_work/maid-full-pack-smoke/visual-1-20261208-025304-977/runs/20261208-193223-195/count-1`。
 客户端结果只说明该包的对应客户端范围通过，不弥补专用服失败，也不作为修复后新 JAR 的验收。
 
+## 374. P6：炉背包修复后的干净构建与固定发布 JAR
+
+AUD-53 修复和夹具加强后的首次完整构建成功 3m 51s，49 任务（29 执行、20 up-to-date），
+日志 `_work/upstream-round10-fixes/furnace-progress-build.log`；随后提交为
+`91ac537606045508508631044b10ae554eeab3c5`。在该干净提交上重复第 372 节的完整构建 / 三组专项编译 / 两端控制器打包命令，
+`BUILD SUCCESSFUL in 2m 17s`，49 任务（24 执行、25 up-to-date），构建后工作区干净；
+日志 `_work/upstream-round10-fixes/final-fixed-build.log`。两次均使用 JDK `25.0.5.1+2` 并保存配置缓存，
+主源码和专项 Checkstyle / Spotless 通过，未使用 `--no-configuration-cache`。
+
+新固定正式包 `build/libs/touhou_little_maid-91ac537.jar`，30,497,654 字节，SHA-256：
+`D6E21BDCB5DBE7B37D9D8BC3C03378BF28F90F530EC6A2F4DFE38B8569AE0911`。
+同一归档检查重新读取 6,817 条目、70,115,837 展开字节，4,368 个合法 class，17 个关键条目存在；
+无重名、测试夹具 / 本地目录混入或 preview 字节码，Multi-Release / Java 17、21、25 选择检查均 PASS。
+最终字节码 `javap -c MaidBackpackContainer` 不再包含 `func_145953_d` / `func_145955_e` 调用，
+留档 `_work/upstream-round10-fixes/furnace-fixed-javap.txt`；归档结果 `final-jar-check.json=PASS`。
+
+新专用服控制器 SHA-256 `18B44BDC274C722B7F151EFC99DE95ACD22781C45ACB11ACE16C759F80F3513E`，
+独立附属 `6281E93EA44FF1D4A3DB07087E679B6220A15F6008DE582A7374A07CC560395D`，
+客户端控制器 `B1D3B3F53E4CC180089697658A076A1C0999DE994AAFF4D25B2085BABDB38454`。
+控制器和附属仍单独打包，不进入正式 JAR；Java 17 双端实际结果另记，不将旧包结果外推至此 SHA。
+
 ## 375. P6：修复固定包的 Java 17 完整专用服双阶段验收（AUD-53）
 
 使用第 374 节生成的固定发布包重新创建隔离运行目录，未复用第 373 节的失败运行：
@@ -9966,23 +9987,28 @@ read: DEDICATED_ACCEPTANCE_COMPLETE_PASS phase=read java=17.0.21
 `D6E21BDCB5DBE7B37D9D8BC3C03378BF28F90F530EC6A2F4DFE38B8569AE0911`。
 这次结果补齐 AUD-53 的固定包专用服证据；第 373 节的旧包失败仍保留为发现记录。
 
-## 374. P6：炉背包修复后的干净构建与固定发布 JAR
+## 376. P6：修复固定包的 Java 17 完整客户端回归
 
-AUD-53 修复和夹具加强后的首次完整构建成功 3m 51s，49 任务（29 执行、20 up-to-date），
-日志 `_work/upstream-round10-fixes/furnace-progress-build.log`；随后提交为
-`91ac537606045508508631044b10ae554eeab3c5`。在该干净提交上重复第 372 节的完整构建 / 三组专项编译 / 两端控制器打包命令，
-`BUILD SUCCESSFUL in 2m 17s`，49 任务（24 执行、25 up-to-date），构建后工作区干净；
-日志 `_work/upstream-round10-fixes/final-fixed-build.log`。两次均使用 JDK `25.0.5.1+2` 并保存配置缓存，
-主源码和专项 Checkstyle / Spotless 通过，未使用 `--no-configuration-cache`。
-
-新固定正式包 `build/libs/touhou_little_maid-91ac537.jar`，30,497,654 字节，SHA-256：
+第 374 节同一正式包 `touhou_little_maid-91ac537.jar` 已完成完整 GTNH 客户端回归，源提交为
+`91ac537606045508508631044b10ae554eeab3c5`，SHA-256 为
 `D6E21BDCB5DBE7B37D9D8BC3C03378BF28F90F530EC6A2F4DFE38B8569AE0911`。
-同一归档检查重新读取 6,817 条目、70,115,837 展开字节，4,368 个合法 class，17 个关键条目存在；
-无重名、测试夹具 / 本地目录混入或 preview 字节码，Multi-Release / Java 17、21、25 选择检查均 PASS。
-最终字节码 `javap -c MaidBackpackContainer` 不再包含 `func_145953_d` / `func_145955_e` 调用，
-留档 `_work/upstream-round10-fixes/furnace-fixed-javap.txt`；归档结果 `final-jar-check.json=PASS`。
+先前结果已生成但漏记在文档，本节补录既有运行，不重复启动客户端。
 
-新专用服控制器 SHA-256 `18B44BDC274C722B7F151EFC99DE95ACD22781C45ACB11ACE16C759F80F3513E`，
-独立附属 `6281E93EA44FF1D4A3DB07087E679B6220A15F6008DE582A7374A07CC560395D`，
-客户端控制器 `B1D3B3F53E4CC180089697658A076A1C0999DE994AAFF4D25B2085BABDB38454`。
-控制器和附属仍单独打包，不进入正式 JAR；Java 17 双端实际结果另记，不将旧包结果外推至此 SHA。
+```powershell
+.\_work\upstream-round10-fixes\run-final-client.ps1 -Jar 'build/libs/touhou_little_maid-91ac537.jar'
+.\_work\upstream-round10-fixes\verify-final-client.ps1 -Jar 'build/libs/touhou_little_maid-91ac537.jar' -SourceCommit '91ac537606045508508631044b10ae554eeab3c5'
+```
+
+根日志 `_work/upstream-round10-fixes/java17-client-fixed-final.log` 为 `MAID_FULL_PACK_RUNNER_PASS`，
+归档目录 `_work/maid-full-pack-smoke/visual-1-20261208-025304-977/runs/20261208-200658-407/count-1`。
+Temurin `17.0.21+9`，Mesa `26.2.6` / llvmpipe，Angelica 使用 OpenGL 4.6 Core。
+复核脚本核对 243 个运行副本、241 个保留源 JAR、正式包 / 控制器哈希及 13 个必需标记，结果均 PASS；
+报告 `_work/upstream-round10-fixes/client-final-verification.json`。归档含 21 张截图，
+此前已查看主界面、配置页、模型选择和音效页等代表性截图，不据此声明 21 张均已逐张人工复核。
+
+必需标记覆盖祭坛、背包、Gecko、15 例定位矩阵、七种背包附件、254 个模型 / 252 个头部适配、
+旗帜、16 页附件图集及主界面 / 配置 / 模型 / 音效四页 GUI。它们不代替所有功能与真实双客户端联机验收。
+声音仍有 OpenAL 初始化失败 / Silent Mode，系统 IME 和真人听测待办不关闭。
+
+本次收尾另对第 375 节专用服清单逐条重新计算 SHA-256：221 个源输入与 220 个运行副本全部相符，
+运行目录没有清单外的模组 JAR；未为文档补录重新运行 Gradle 或游戏。
