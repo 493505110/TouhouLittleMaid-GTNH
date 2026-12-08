@@ -147,6 +147,11 @@ public class ClientProxy extends CommonProxy {
     }
 
     @Override
+    public String chairModelName(String modelId) {
+        return ChairModelLoader.getDisplayName(modelId);
+    }
+
+    @Override
     public List<String> garageKitModelIds() {
         return List.copyOf(MaidModelPacks.ids());
     }

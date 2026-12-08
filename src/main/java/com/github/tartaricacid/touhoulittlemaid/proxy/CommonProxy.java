@@ -253,6 +253,11 @@ public class CommonProxy {
         return List.of();
     }
 
+    /** PORT: upstream ItemChair#getName falls back when client model metadata is unavailable. */
+    public String chairModelName(String modelId) {
+        return "";
+    }
+
     public List<String> garageKitModelIds() {
         return List.of(MaidSkins.DEFAULT);
     }

@@ -1,0 +1,42 @@
+// MIT. Native chair names, creative filtering and renderer framebuffer acceptance.
+gradle.beforeProject { p ->
+    p.afterEvaluate {
+        if (p == p.rootProject) {
+            def runDir = p.file(p.findProperty('chairAlignmentDir') ?: "_work/maid-chair-alignment-smoke/run-${System.currentTimeMillis()}")
+            def smoke = p.sourceSets.create('maidChairAlignmentRegression')
+            smoke.java.srcDir(p.file('src/smoke/java'))
+            smoke.java.include('**/MaidChairAlignmentSmoke.java')
+            smoke.compileClasspath += p.sourceSets.main.output + p.sourceSets.main.compileClasspath
+            p.tasks.named(smoke.compileJavaTaskName, JavaCompile).configure {
+                dependsOn(p.tasks.named('classes'))
+                options.release.set(17)
+            }
+            p.tasks.named('runClient', JavaExec).configure {
+                dependsOn(p.tasks.named(smoke.classesTaskName))
+                classpath(smoke.output)
+                systemProperty('tlm.chair.mode', p.findProperty('chairAlignmentMode') ?: 'names')
+                workingDir(runDir)
+                args('--width', '854', '--height', '480')
+                doFirst {
+                    runDir.mkdirs()
+                    new File(runDir, 'result.txt').delete()
+                    def config = new File(runDir, 'config/angelica-options.json')
+                    config.parentFile.mkdirs()
+                    config.text = '{"advanced":{"multi_draw_mode":"DIRECT"}}\n'
+                    // Hodgepodge disables this native UI by default; enable it only in the fixture.
+                    def hodgepodge = new File(runDir, 'config/hodgepodge.cfg')
+                    hodgepodge.text = hodgepodge.isFile()
+                        ? hodgepodge.text.replace('B:removeCreativeSearchTab=true', 'B:removeCreativeSearchTab=false')
+                        : 'fixes {\n    B:removeCreativeSearchTab=false\n}\n'
+                    logger.lifecycle('MAID_CHAIR_ALIGNMENT_DIRECTORY ' + runDir)
+                }
+                doLast {
+                    def result = new File(runDir, 'result.txt')
+                    if (!result.isFile() || result.text.trim() != 'PASS') {
+                        throw new GradleException('Chair alignment smoke did not report PASS: ' + runDir)
+                    }
+                }
+            }
+        }
+    }
+}

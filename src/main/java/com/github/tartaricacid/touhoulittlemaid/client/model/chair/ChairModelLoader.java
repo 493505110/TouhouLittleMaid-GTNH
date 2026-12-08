@@ -413,6 +413,13 @@ public final class ChairModelLoader {
         return List.copyOf(actions);
     }
 
+    /** Exact metadata lookup for item names; missing models must keep the ordinary item name. */
+    public static String getDisplayName(String modelId) {
+        ensureLoaded();
+        Info info = INFOS.get(modelId);
+        return info == null ? "" : info.displayName();
+    }
+
     public static Info getInfo(String modelId) {
         ensureLoaded();
         Info info = INFOS.get(modelId);

@@ -32,6 +32,14 @@ public class ItemChair extends Item {
     }
 
     @Override
+    public String getItemStackDisplayName(ItemStack stack) {
+        // PORT: upstream item/ItemChair#getName — model metadata is client-only.
+        String modelName = TouhouLittleMaid.PROXY.chairModelName(getData(stack).getModelId());
+        return modelName.isEmpty() ? super.getItemStackDisplayName(stack)
+            : StatCollector.translateToLocalFormatted("item.touhou_little_maid.chair.prefix", modelName);
+    }
+
+    @Override
     @SuppressWarnings("unchecked")
     public void getSubItems(Item item, CreativeTabs tab, List list) {
         List<Data> models = TouhouLittleMaid.PROXY.customChairItems();

@@ -272,6 +272,7 @@ tile.touhou_little_maid.snack_cabinet.name=零食柜
 container.touhou_little_maid.snack_cabinet=零食柜
 tooltips.touhou_little_maid.snack_cabinet.desc=可以存储物品。女仆会食用放在顶部的食物方块，还会把其物品栏中的食物方块放置到上方。
 item.touhou_little_maid.chair.name=椅子
+item.touhou_little_maid.chair.prefix=椅子：%s
 tooltips.touhou_little_maid.chair.place.desc=右击方块顶部进行放置。
 tooltips.touhou_little_maid.chair.destroy.desc=Shift左击破坏它。
 tooltips.touhou_little_maid.chair.remove.desc=Shift右击打开模型界面。

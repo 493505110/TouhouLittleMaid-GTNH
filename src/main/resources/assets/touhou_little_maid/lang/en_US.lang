@@ -272,6 +272,7 @@ tile.touhou_little_maid.snack_cabinet.name=Snack Cabinet
 container.touhou_little_maid.snack_cabinet=Snack Cabinet
 tooltips.touhou_little_maid.snack_cabinet.desc=Storage container for items. Maids will eat block food placed on top and place block food from their inventory.
 item.touhou_little_maid.chair.name=Chair
+item.touhou_little_maid.chair.prefix=Chair: %s
 tooltips.touhou_little_maid.chair.place.desc=Right click the top of a block to place it.
 tooltips.touhou_little_maid.chair.destroy.desc=Shift left click to destroy it.
 tooltips.touhou_little_maid.chair.remove.desc=Shift right click to change the chair model.
