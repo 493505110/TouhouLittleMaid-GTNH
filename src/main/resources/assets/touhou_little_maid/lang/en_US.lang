@@ -1,3 +1,4 @@
+attribute.name.generic.attackSpeed=Attack Speed
 gui.touhou_little_maid.skin.text.version=Version: %s
 gui.touhou_little_maid.skin.tooltips.maid_use_sound_pack_id=Use Sound Pack: %s
 gui.touhou_little_maid.skin.enable_cache=Icon Cache

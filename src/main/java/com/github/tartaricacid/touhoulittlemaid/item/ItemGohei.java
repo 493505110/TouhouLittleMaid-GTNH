@@ -1,6 +1,7 @@
 package com.github.tartaricacid.touhoulittlemaid.item;
 
 import java.util.List;
+import java.util.UUID;
 
 import net.minecraft.block.Block;
 import net.minecraft.entity.EntityLivingBase;
@@ -39,9 +40,13 @@ public class ItemGohei extends Item {
 
     private static final ForgeDirection[] HORIZONTAL = { ForgeDirection.NORTH, ForgeDirection.EAST,
         ForgeDirection.SOUTH, ForgeDirection.WEST };
+    // PORT: 1.7.10 has no attack-speed attribute; EntityMaid reads the modern key from item modifiers.
+    private static final UUID ATTACK_SPEED_UUID = UUID.fromString("fa233e1c-4180-4865-b01b-bcce9785aca3");
     private static final Multimap<String, AttributeModifier> ATTRIBUTES = ImmutableMultimap.of(
         SharedMonsterAttributes.attackDamage.getAttributeUnlocalizedName(),
-        new AttributeModifier(field_111210_e, "Weapon modifier", 4.0D, 0));
+        new AttributeModifier(field_111210_e, "Weapon modifier", 4.0D, 0),
+        "generic.attackSpeed",
+        new AttributeModifier(ATTACK_SPEED_UUID, "Tool modifier", -2.0D, 0));
 
     public ItemGohei(String name) {
         setMaxStackSize(1);

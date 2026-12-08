@@ -3,8 +3,10 @@ package com.github.tartaricacid.touhoulittlemaid.smoke;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
+import java.util.Collection;
 import java.util.UUID;
 
+import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.ai.attributes.AttributeModifier;
 import net.minecraft.entity.ai.attributes.IAttributeInstance;
 import net.minecraft.entity.ai.attributes.RangedAttribute;
@@ -12,11 +14,14 @@ import net.minecraft.entity.ai.attributes.ServersideAttributeMap;
 import net.minecraft.init.Items;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.WorldServer;
 
+import com.github.tartaricacid.touhoulittlemaid.block.ModBlocks;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
+import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 import com.google.common.collect.HashMultimap;
 import com.google.common.collect.Multimap;
 
@@ -82,6 +87,9 @@ public final class MaidAttackSpeedSmoke {
                 .setInventorySlotContents(MaidInventory.MAIN_HAND, null);
             require(maid.getMeleeAttackCooldownTicks() == 5, "empty hand retains native base speed");
             ++this.cases;
+            checkBuiltInWeapon(maid, "hakurei_gohei", new ItemStack(ModItems.HAKUREI_GOHEI), -2.0D, 4.0D, 10);
+            checkBuiltInWeapon(maid, "sanae_gohei", new ItemStack(ModItems.SANAE_GOHEI), -2.0D, 4.0D, 10);
+            checkBuiltInWeapon(maid, "maid_beacon", new ItemStack(ModBlocks.MAID_BEACON), -3.2F, 3.0D, 25);
             System.out.println(
                 "MAID_ATTACK_SPEED_PASS cases=" + this.cases
                     + " nativeAttributeOracle=true registeredExtensionItem=true productionCooldown=true");
@@ -91,6 +99,50 @@ public final class MaidAttackSpeedSmoke {
             System.err.println("MAID_ATTACK_SPEED_FAIL " + failure);
             finish("FAIL");
         }
+    }
+
+    private void checkBuiltInWeapon(EntityMaid maid, String label, ItemStack stack, double speedPenalty,
+        double damageBonus, int cooldown) {
+        Collection<AttributeModifier> speed = stack.getAttributeModifiers()
+            .get("generic.attackSpeed");
+        require(speed.size() == 1, label + " has exactly one default attack-speed modifier");
+        AttributeModifier modifier = speed.iterator()
+            .next();
+        require(modifier.getOperation() == 0 && modifier.getAmount() == speedPenalty, label + " upstream penalty");
+        require(
+            modifier.getID()
+                .equals(UUID.fromString("fa233e1c-4180-4865-b01b-bcce9785aca3")),
+            label + " shares vanilla modern weapon speed UUID");
+        Collection<AttributeModifier> damage = stack.getAttributeModifiers()
+            .get(SharedMonsterAttributes.attackDamage.getAttributeUnlocalizedName());
+        require(
+            damage.size() == 1 && damage.iterator()
+                .next()
+                .getAmount() == damageBonus,
+            label + " damage retained");
+        maid.getMaidInventory()
+            .setInventorySlotContents(MaidInventory.MAIN_HAND, stack);
+        require(maid.getMeleeAttackCooldownTicks() == cooldown, label + " main-hand cooldown=" + cooldown);
+        ++this.cases;
+        NBTTagCompound tag = new NBTTagCompound();
+        stack.writeToNBT(tag);
+        maid.getMaidInventory()
+            .setInventorySlotContents(MaidInventory.MAIN_HAND, ItemStack.loadItemStackFromNBT(tag));
+        require(maid.getMeleeAttackCooldownTicks() == cooldown, label + " item NBT round trip");
+        ++this.cases;
+        maid.getMaidInventory()
+            .setInventorySlotContents(MaidInventory.MAIN_HAND, null);
+        maid.getMaidInventory()
+            .setInventorySlotContents(MaidInventory.OFF_HAND, stack);
+        require(maid.getMeleeAttackCooldownTicks() == 5, label + " offhand does not slow empty main hand");
+        ++this.cases;
+        maid.getMaidInventory()
+            .setInventorySlotContents(MaidInventory.MAIN_HAND, new ItemStack(Items.iron_sword));
+        require(maid.getMeleeAttackCooldownTicks() == 12, label + " switching back to sword clears penalty");
+        ++this.cases;
+        maid.getMaidInventory()
+            .setInventorySlotContents(MaidInventory.OFF_HAND, null);
+        System.out.println("MAID_ATTACK_SPEED_BUILTIN_PASS item=" + label + " cooldown=" + cooldown);
     }
 
     private void check(EntityMaid maid, String label, double[] values, int[] operations) {

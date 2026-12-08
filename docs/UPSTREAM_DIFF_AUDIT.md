@@ -1,5 +1,8 @@
 # 上游差异审计（2026-12-08 续查）
 
+第九轮接续 `133a1ea` 的检查结果，处理 AUD-44–47：御币 / 女仆信标攻速、女仆基础旋转、
+零食柜遮挡及容器声音。当前状态与双端依据见本文末节；不将检查结论当作实现验证。
+
 最新第八轮以 `604ce97` 为源码基线，新增 AUD-41–43 三项差异；三项均已修复并通过第 355–357 节构建及原生专项，见本文末节。
 第七轮的既有修复及验收进度继续保留于对应章节；本轮条目不替代其状态。
 
@@ -937,3 +940,47 @@ AUD-34–40 与接续 AUD-41–43 均已逐片修复、通过 JDK 25 完整构�
 当前已确认的 AUD-01–43 差距均有完成记录，收尾核对见第 363 节；
 该结论不代表全系统逐方法等价或所有第三方兼容已验证。
 大量同屏性能仍为已知限制，系统 IME / 真人听测未完成，平台边界及用户放弃项按 PLAN / PORTING_TODO 保留。
+
+## 第九轮续查（2026-12-08，133a1ea）
+
+接续“检查与上游差异”会话及“全部对齐”的实现范围，锁定参考仍为
+`8a3ac5e9eacf0c6d63adf8832949f3ce81484fe6`。`ref/` 未改动。
+本轮在独立 `codex/upstream-round9` 工作树构建，避免与主目录的 Cloth Config 工作争用输出。
+
+| 条目 | 修复前差异 | 阶段 | 状态 |
+|---|---|---|---|
+| AUD-44 | 两种御币和女仆信标缺少攻速惩罚，近战回退为 5 tick | P3 | 已修复；TESTING 第 364 节 |
+| AUD-45 | 女仆渲染绕过父类死亡翻转和 Dinnerbone / Grumm 倒置 | P5 | 待修复 |
+| AUD-46 | 零食柜仍按不透明普通方块遮挡邻面 | P2 / P5 | 待修复 |
+| AUD-47 | 零食柜打开 / 关闭没有首开、末关音效 | P2 | 待修复 |
+
+### AUD-44：御币与女仆信标缺少默认攻速
+
+- U `item/ItemHakureiGohei.java` 构造器定义伤害 `+4`、攻速 `-2`；
+  U `item/ItemMaidBeacon.java` 定义伤害 `+3`、攻速 `-3.2F`，均只作用于主手。
+- L 对应物品只提供攻击伤害；`EntityMaid#getMeleeAttackCooldownTicks` 在没有攻速修饰符时
+  将这两种物品回退到每秒 4 次。生产近战 AI 在命中后用该入口重置攻击间隔。
+- Forge 1.7.10 的 `Item#getAttributeModifiers(ItemStack)` / `ItemStack#getAttributeModifiers`
+  支持字符串属性；现有女仆入口已消费 `generic.attackSpeed`。原生属性映射忽略未注册键，
+  因此不会向玩家或原生实体强行注册现代属性。原版玩家仍保留 1.7.10 的攻击机制。
+- 修复保留伤害与上游浮点精度，通过真实注册物品主手、NBT 往返、副手和换回铁剑验证。
+  目标端物品提示新增中英文攻速翻译；专项结果另记于 `TESTING.md`。
+
+### AUD-45：女仆基础旋转未经过原生父类
+
+- U legacy `EntityMaidRenderer#setupRotations` 及 Gecko 的
+  `GeoReplacedEntityRenderer#setupRotations` 均先调用父类。
+- L `RenderMaid#renderAppearance` 只有 `180 - bodyYaw` 的 Y 旋转，绕过死亡与名称倒置。
+- 1.7.10 `RendererLivingEntity#rotateCorpse` 已实现死亡随 partial tick 翻转至 90 度，
+  并去除名字格式后识别 `Dinnerbone` / `Grumm`，可复用目标原生实现。
+
+### AUD-46 / AUD-47：零食柜遮挡与容器声音
+
+- U `BlockSnackCabinet` 明确 `noOcclusion()`；L 只设置特殊渲染类型。
+  1.7.10 `BlockContainer` 未覆写 `Block` 的不透明 / 普通方块默认值，
+  `Block#shouldSideBeRendered` 因邻接零食柜的不透明状态拒绝绘制邻面。
+- U `TileEntitySnackCabinet` 由 `ContainerOpenersCounter` 管理首次打开、最后关闭及 5 tick 重检；
+  L 的 `IInventory#openInventory/closeInventory` 均为空。
+- 现代原版 barrel 音频没有随锁定上游分发。目标适配使用 1.7.10 原版
+  `random.chestopen` / `random.chestclosed`，保留首末转换、朝向声源、音量及音高范围；
+  音色是已记录的平台差异，不增加现代资源下载依赖。

@@ -9595,3 +9595,34 @@ OpenAL 不能打开默认输出设备，实际进入 Silent Mode；关键帧声�
 大量活动女仆性能仍为已知限制，系统 IME 和真人听测保留未完成状态；第 362 节记录本轮工具障碍。
 文档收尾的 `git diff --check` 通过，四份计划 / 审计 / 待办 / 验收文档共 11 个本地 Markdown 链接均存在；
 最后仅修改文档，按 `AGENTS.md` 不再为此重复运行 Gradle 或游戏。
+
+## 364. P3：御币与女仆信标的默认攻速（AUD-44）
+
+基线 `133a1ea`，独立分支 `codex/upstream-round9`；JDK 为 Temurin `25.0.5.1+2`。
+上游 `ItemHakureiGohei` / `ItemMaidBeacon` 的主手攻速修饰符分别为 `-2` / `-3.2F`，
+目标继续由生产 `EntityMaid#getMeleeAttackCooldownTicks` 消费字符串属性。
+1.7.10 原生 `BaseAttributeMap` 跳过未注册属性，不强行添加现代玩家攻击机制。
+
+```powershell
+.\gradlew.bat spotlessApply build --console=plain
+.\gradlew.bat -I scripts/maid-attack-speed-smoke.gradle -PattackSpeedSmokeNativeJdk=true runServer --console=plain
+```
+
+独立工作树首次完整构建 `BUILD SUCCESSFUL in 8m 22s`，41 任务全部执行，
+Spotless / Checkstyle 通过、配置缓存保存。专项 `BUILD SUCCESSFUL in 1m 3s`，
+`_work/maid-attack-speed-smoke/run-1796710728557/result.txt=PASS`，
+`MAID_ATTACK_SPEED_PASS cases=24 nativeAttributeOracle=true registeredExtensionItem=true productionCooldown=true`。
+日志为工作树 `_work/upstream-round9-fixes/attack-speed-build.log` / `attack-speed-smoke.log`。
+
+原有 12 例属性运算保留；两种御币及女仆信标各覆盖真实注册物品主手、NBT 往返、副手隔离和换回铁剑，
+生产入口返回 10 / 10 / 25 tick，攻击伤害修饰符保持 `+4` / `+4` / `+3`。
+补中英文原生属性提示，避免显示未翻译的 `attribute.name.generic.attackSpeed`。
+专项覆盖原生物品回调到生产冷却计算，不把它称为本轮自然战斗 AI 或 Java 17 整包验收。
+NativeJdk 选项沿用历史 source / target 8 适配，不作为 Java 8 运行证明。
+
+共享主目录早先尝试 `spotlessApply build runServer` 时，构建任务完成，但启动读取开发 JAR
+报 `ZipException: zip END header not found` / `MissingModsException`，没有 PASS；
+第二次构建遇到 `compileJava` 输出目录 `client/resource` 的 `NoSuchFileException`。
+当时存在另一会话并发修改和构建 Cloth Config，因此隔离工作树后串行执行上面两条命令。
+共享目录失败日志保留在 `D:/Projects/TouhouLittleMaid-GTNH/_work/upstream-round9-fixes/`；
+没有禁用配置缓存，也没有将失败计为通过。
