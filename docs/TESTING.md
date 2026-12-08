@@ -10048,3 +10048,147 @@ Brain 扩展 sensor 不运行，生产火把任务在停留期间不放置 / 不
 `ticksExisted`；前面的炉 / GUI 断言已通过。对照原生 `World#updateEntity` 后，夹具每次更新前
 推进该计数再重跑，未放宽行为断言；旧日志 `gui-pause-server.log` 保留。
 这是 JDK 25 精简专服实际 FML / 原生实体行为验证，不声称实际 socket、GUI 画面或 Java 17 完整包已新验。
+
+## 378. P2 / P4：庭灯降容量后的旧储量恢复（AUD-55）
+
+普通充值仍按容量限制，NBT / 掉落物导入改走 `restoreStoragePower`：保留有限非负旧储量，
+负值、NaN 和正负无穷值归零。上游对应 `ItemMaidBeacon#loadData` 的恢复契约。
+
+独立工作树 `codex/upstream-round11-beacon` 先用未修复基线复现：容量 100 存 80，容量降到 10，
+原生挖下仍为 80，但真实重新放置后只剩 10；基线日志 `_work/beacon-storage-evidence/baseline.log` 保留。
+修复后 JDK `25.0.5.1+2` 执行（配置缓存启用）：
+
+```powershell
+.\gradlew.bat -I scripts/maid-beacon-collision-smoke.gradle -PbeaconCollisionSmokeNativeJdk=true spotlessApply build runServer --console=plain
+```
+
+独立片完整构建 / 专项成功 3m2s，37 任务（16 执行、21 up-to-date），日志
+`_work/beacon-storage-evidence/fixed.log`；目录 `_work/maid-beacon-collision-smoke/run-1796747687445/result.txt=PASS`。
+主分支合入 `59fc94a` 后以同命令再次通过：3m54s，37 任务（20 执行、17 up-to-date），
+日志 `_work/upstream-round11-fixes/beacon-merged.log`，目录
+`_work/maid-beacon-collision-smoke/run-1796748222627/result.txt=PASS`。Checkstyle / Spotless 通过。
+
+两次均打印 `MAID_BEACON_STORAGE_PASS ... checks=196` 与 `MAID_BEACON_COLLISION_PASS checks=196`。
+覆盖容量 10 / 0、上下半原生挖掘、单次掉落、真实物品重放、NBT 重载、设置和储量守恒、
+充值 / 取用边界与四种无效值；原庭灯碰撞、跨格查询和射线检查继续通过。
+这验证开发专服的实际生产入口，不替代本轮固定发布包的 Java 17 完整包验收。
+
+## 379. P4：双手及炉输入的黑名单（AUD-59）
+
+上游 `MaidHandsInvWrapper` 和 `FurnaceBackpackContainer` 都使用女仆的插入黑名单。
+本端主副手与炉输入已补同一校验；护甲保持独立装备规则，旧物取出 / 存档不受新插入限制。
+
+独立工作树 `codex/upstream-round12-inventory`，JDK `25.0.5.1+2` 执行：
+
+```powershell
+.\gradlew.bat -g D:/Projects/TouhouLittleMaid-GTNH/_work/gradle-home -I scripts/maid-inventory-blacklist-smoke.gradle -PinventoryBlacklistSmokeNativeJdk=true spotlessApply build compileMaidInventoryBlacklistRegressionJava --console=plain
+.\gradlew.bat -g D:/Projects/TouhouLittleMaid-GTNH/_work/gradle-home -I scripts/maid-inventory-blacklist-smoke.gradle -PinventoryBlacklistSmokeNativeJdk=true runServer --console=plain
+```
+
+完整构建成功 8m51s，43 任务（42 执行、1 up-to-date）；服务端成功 1m2s，16 任务，
+`MAID_INVENTORY_BLACKLIST_PASS scenarios=6 checks=46`。Checkstyle / Spotless 通过，配置缓存保存。
+日志为该工作树 `_work/inventory-blacklist-evidence/{build,server}.log`，目录
+`_work/maid-inventory-blacklist-smoke/run-1796748140527/result.txt=PASS`。
+
+夹具走真实 `slotClick` 和 Shift 转移，覆盖主手 / 副手 / 炉输入的黑名单拒绝、白名单正常插入并实际开烧、
+配置变化前已存物品的取出及 NBT，以及护甲不受背包黑名单影响的独立规则。
+生产提交 `4a8db8b` 已合入主分支为 `70a2704`；这是开发专服专项，不外推为所有容器和完整包穷尽检查。
+
+主分支合并后，将同一黑名单 init 与 `maid-dedicated-acceptance.gradle` 组合，开启
+`inventoryBlacklistSmokeNativeJdk` / `dedicatedNativeJdk`，执行 `spotlessApply build verifyMaidDedicatedAcceptanceJars runServer`。
+成功 2m54s，46 任务（27 执行、19 up-to-date），46 项再次通过；日志
+`_work/upstream-round11-fixes/inventory-merged-controller-build.log`，目录
+`_work/maid-inventory-blacklist-smoke/run-1796748821950/result.txt=PASS`。Java 17 控制器字节码与独立 addon 边界检查通过。
+
+## 380. P4：护甲装备 hook 与单件限制（AUD-60）
+
+上游 `MaidMainContainer` 护甲槽使用 `canEquip` 并限制单件；目标 Forge 1.7.10 的
+`Item#isValidArmor(stack, armorType, entity)` 同时支持普通护甲、默认头槽南瓜 / 头颅及模组 hook。
+本端以实际女仆和 stack 调用该 hook，四个护甲槽使用 `MaidArmorSlot#getSlotStackLimit()=1`。
+已有 Shift 转移逻辑尊重目标槽限制，无须另写转移分支。
+
+同一库存独立工作树以 JDK `25.0.5.1+2` 执行（配置缓存启用）：
+
+```powershell
+.\gradlew.bat -g D:/Projects/TouhouLittleMaid-GTNH/_work/gradle-home -I scripts/maid-armor-insertion-smoke.gradle -ParmorInsertionSmokeNativeJdk=true spotlessApply build compileMaidArmorInsertionRegressionJava --console=plain
+.\gradlew.bat -g D:/Projects/TouhouLittleMaid-GTNH/_work/gradle-home -I scripts/maid-armor-insertion-smoke.gradle -ParmorInsertionSmokeNativeJdk=true runServer --console=plain
+```
+
+完整构建成功 3m28s，36 任务（18 执行、18 up-to-date）；服务端成功 2m14s，16 任务
+（2 执行、14 up-to-date），打印 `MAID_ARMOR_INSERTION_PASS scenarios=5 checks=67`。
+Checkstyle / Spotless 通过，日志 `_work/armor-insertion-evidence/{build,server}.log`，目录
+`_work/maid-armor-insertion-smoke/run-1796748716054/result.txt=PASS`，独立提交 `e948bfd`。
+
+真实原生 `slotClick` / Shift 覆盖南瓜、玩家头颅 metadata / NBT、Forge 自定义 hook 的
+实体及 NBT 参数、四种普通护甲正确 / 错误槽、单件上限、剩余和提取数量守恒，
+以及背包黑名单与护甲装备规则相互独立。尚不据该专项声明本轮新发布包的完整客户端 / 专服验收完成。
+
+后续独立复核发现目标原生 `Container#slotClick` 的 mode=2 热键交换不检查槽上限：
+空护甲格可直接放入整栈南瓜。上述 67 项未覆盖该模式，故仅凭单件槽并未闭合全部原生插入入口；
+该问题继续作为 AUD-60 后续片修复和专项，未将本节结果改写为热键已通过。
+
+首片合入 `fc8a56b` 后，同一护甲 init 与 dedicated init 组合、开启两项 nativeJdk 属性，
+执行 `spotlessApply build verifyMaidDedicatedAcceptanceJars runServer`：成功 3m，46 任务
+（27 执行、19 up-to-date），67 项再次通过。日志
+`_work/upstream-round11-fixes/armor-merged-controller-build.log`，目录
+`_work/maid-armor-insertion-smoke/run-1796749033098/result.txt=PASS`。该次仍未包含后续热键片。
+
+热键后续片先在未修复生产上运行扩展专项，原有 67 项通过后，空护甲格插入三枚带名南瓜的
+真实 mode=2 断言失败；保留 `_work/armor-insertion-evidence/hotkey-baseline.log`、
+目录 `_work/maid-armor-insertion-smoke/run-1796749600485/result.txt=FAIL`。
+最小适配只拦截 `MaidArmorSlot` 的 mode=2，保留余量、旧装备与原生 drag 中断；
+满背包置换旧装备只掉落一次。其它输入模式按实际源码核对及专项保留原生行为。
+
+同一独立工作树，以本节护甲 init 和 `armorInsertionSmokeNativeJdk=true` 执行
+`spotlessApply build runServer --console=plain`，成功 1m44s，37 任务（9 执行、28 up-to-date），
+`MAID_ARMOR_INSERTION_PASS scenarios=8 checks=95`；日志
+`_work/armor-insertion-evidence/hotkey-final.log`，目录
+`_work/maid-armor-insertion-smoke/run-1796750132724/result.txt=PASS`。提交 `06b4c12` 已合入为 `470301f`。
+新增热键覆盖空 / 有装备、单件 / 整栈、NBT、满包掉落、非法物品、拖动中断；
+左右拖动、双击取出、手部 / 玩家槽快捷键以及继承布局的炉背包均有回归对照。
+中间夹具误引用 `BackpackManager` 包路径导致的专项编译错误保留在 `hotkey-fixed.log`，
+已改为实际 `entity.backpack` 路径，未降低行为断言；配置缓存、Checkstyle / Spotless 均通过。
+
+热键片合入主分支后，同一护甲 init 与 dedicated init 组合，开启各自 nativeJdk 属性，
+执行 `spotlessApply build verifyMaidDedicatedAcceptanceJars runServer`，成功 5m28s，46 任务
+（27 执行、19 up-to-date），95 项再次通过；日志 `_work/upstream-round11-fixes/armor-hotkey-merged.log`，
+目录 `_work/maid-armor-insertion-smoke/run-1796750345908/result.txt=PASS`。
+同时扩展 Java 17 专服控制器：真实 FML 开页期间检查 Brain sensor / 原生 selectors 暂停、关闭恢复、
+炉 cook / burn 继续与睡眠前有效 → 睡眠后原生关闭，并通过真实主容器 mode=2 验证带名南瓜 3 → 头槽 1 / 余量 2 及精确提取。
+该次已编译和打包控制器，Java 17 字节码 / 独立 addon 边界通过；新断言实际执行结果留待固定发布包整包验收。
+
+## 381. P5：雕像占用中心与相对四向旋转（AUD-56 / 57）
+
+底座和女仆共用按尺寸 / 朝向计算的父层中心平移，相对旋转改为 `180 - facing×90`，
+保持已有 facing 存档含义。专项真实凿子生成四尺寸 × 四方向 16 组，以实际占用格平均中心
+作为独立参考，再调用已注册生产 TESR，对 framebuffer 逐字节比较。
+
+独立工作树 `codex/upstream-round11-visual`，JDK `25.0.5.1+2`：
+
+```powershell
+.\gradlew.bat -g D:/Projects/TouhouLittleMaid-GTNH/_work/gradle-home -I scripts/maid-statue-transform-smoke.gradle -I D:/Projects/TouhouLittleMaid-GTNH/_work/garage-kit-creative-inventory-smoke/mesa26.gradle -PstatueTransformDir=_work/visual11/statue-native-final spotlessApply build runClient --console=plain
+.\gradlew.bat -g D:/Projects/TouhouLittleMaid-GTNH/_work/gradle-home -I scripts/maid-statue-transform-smoke.gradle -I D:/Projects/TouhouLittleMaid-GTNH/_work/garage-kit-creative-inventory-smoke/mesa26.gradle -PwithAngelica=false -PstatueTransformDir=_work/visual11/statue-vanilla-final runClient --console=plain
+```
+
+第一条未显式传 `withAngelica`，构建默认值为 true，日志确实加载 Angelica；
+虽历史目录 / 日志命名为 `statue-native-final`，本节按真实加载后端记录，不称其为原生。
+该次完整构建及客户端成功 2m18s，39 任务（6 执行、33 up-to-date），147 项检查；
+第二次明确禁用 Angelica，原生成功 2m7s，19 任务（1 执行、18 up-to-date），145 项检查。
+两者均为 `MAID_STATUE_TRANSFORM_PASS ... nativeChisel=16 actualRegisteredTesr=true nativeVolumeCenter=true fourWayPose=true pixelEquality=true`。
+计数差异来自加载期间 bootstrap tick，16 组像素断言完全相同。Checkstyle / Spotless 通过，配置缓存保存。
+
+两套证据在该工作树 `_work/visual11/statue-native-final.log`、`statue-vanilla-final.log`，
+对应同名目录 `result.txt=PASS` 及各 16 张截图。两张完整 contact 图
+`statue-angelica-contact.png` / `statue-vanilla-contact.png` 和大型第四向原图已查看，
+主代理也复核两张完整 contact 图。Mesa `26.2.6` / llvmpipe 由上述 init 提供，使用既有 Java agent 重定向 OpenGL。
+
+首轮中型第零向有 11 个差异像素，图像几何一致；原因是独立参考拆成两次等价平移，
+与生产单次父层平移的浮点计算顺序不同。参考已整理为单次父层平移，中心仍来自真实占用格，
+没有降低逐字节比较断言；原始失败及差异图保留。生产提交 `3b49a3b` 已合入为 `d140c15`。
+该专项验证几何中心及相对四向顺序，不扩大雕像静态姿态适配边界。
+
+主分支合入后，组合 dedicated / client 控制器 init 并启用各自 nativeJdk 属性，
+执行 `spotlessApply build verifyMaidDedicatedAcceptanceJars packageMaidClientSmoke`，
+成功 4m3s，47 任务（26 执行、21 up-to-date）；日志
+`_work/upstream-round11-fixes/statue-merged-package-build.log`。两端控制器打包及专服 Java 17 字节码边界通过；
+当时工作树仍有验收源 / 文档改动，生成的是 `d140c15` dirty 包，未将它当作最终干净发布产物。

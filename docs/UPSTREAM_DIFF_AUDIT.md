@@ -1,7 +1,11 @@
 # 上游差异审计（2026-12-09 续查）
 
-第十二轮在第十一轮修复期间续查网络 / 库存，新增 AUD-59：黑名单遗漏手部和炉背包输入槽。
-该项正在实施，尚不以旧专项作为修复完成证据。
+第十三轮续查方块用物及实体持久化，确认 AUD-61–64：两类刷怪蛋遗漏方块生成名称、发射器、液体右键及刷怪笼入口。
+已核对上游原生继承链和目标 API，正在逐片修复与原生入口验证。
+
+第十二轮在第十一轮修复期间续查网络 / 库存，新增 AUD-59–60：黑名单遗漏手部 / 炉输入，
+以及护甲槽拒绝原生头部装备和 Forge hook。两项已修复；AUD-60 也已补齐后续发现的原生热键入口。
+完整构建与已测边界见 `TESTING.md` 第 379–380 节。
 
 第十一轮以 `60f0f52` 为本端基线，对照同一锁定上游，新增 AUD-54–58 五项源码确认的差异：
 GUI 持续期 Brain 未暂停、庭灯降容量后拆放截断储量、雕像中心偏移、雕像相对四向旋转及扫帚名称显示。
@@ -1147,9 +1151,9 @@ AUD-48 已由共享物品绘制入口补齐逐 pass 染色和绘制，Forge 自�
 | 条目 | 本端与上游的差异 | 严重度 | 阶段 | 状态 |
 |---|---|---|---|---|
 | AUD-54 | 女仆 GUI 打开期间没有暂停 Brain 行为 | 中 | P3 / P4 | 已修复；TESTING 第 377 节 |
-| AUD-55 | 庭灯降低容量后拆下重放会截断旧储量 | 中 | P2 / P4 | 源码确认，待修复 / 专项 |
-| AUD-56 | 中 / 大型雕像模型及底座没有按占用体积居中 | 中 | P5 | 源码确认，待修复 / 专项 |
-| AUD-57 | 雕像相对四向旋转顺序与上游相反 | 低 | P5 | 源码确认，待修复 / 专项 |
+| AUD-55 | 庭灯降低容量后拆下重放会截断旧储量 | 中 | P2 / P4 | 已修复；TESTING 第 378 节 |
+| AUD-56 | 中 / 大型雕像模型及底座没有按占用体积居中 | 中 | P5 | 已修复；TESTING 第 381 节 |
+| AUD-57 | 雕像相对四向旋转顺序与上游相反 | 低 | P5 | 已修复；TESTING 第 381 节 |
 | AUD-58 | 已命名扫帚缺少准星悬停名称显示 | 低 | P5 | 源码确认，待修复 / 专项 |
 
 ### AUD-54：GUI 持续期没有暂停 Brain 行为
@@ -1197,6 +1201,11 @@ Brain / extra sensors 及原生 behavior selectors 暂停，导航、移动 / �
 - 现有 `PORTING_TODO.md` 已明确“降容量时保留存档中的余量”；此为普通拆放的数据损失，
   不是配置容量本身或 1.7.10 的平台排除。
 
+已新增 `restoreStoragePower`，用于 NBT / 物品导入时保留有限非负旧储量；负值、NaN 和无穷值归零。
+普通充值仍走容量限制。未修复基线已在真实重放断言失败，修复后容量 10 / 0、上下半原生挖掘、
+真实重放、NBT、单次掉落及储量守恒等 196 项通过；主分支合并后完整构建 / 同专项再次通过，
+证据与边界见 `TESTING.md` 第 378 节。
+
 ### AUD-56：中 / 大型雕像没有居中于转换体积
 
 - L `client/renderer/tileentity/TileEntityStatueRenderer.java:59–69` 的底座矩阵为
@@ -1209,6 +1218,10 @@ Brain / extra sensors 及原生 behavior selectors 暂停，导航、移动 / �
   北向大型 `x=[-2,0], z=[0,2]` 应为 `(-0.5,1.5)`，L 偏 `(+1,-1)`。
   其它朝向有相应偏移，普通凿制 2×4×2 / 3×6×3 雕像即可到达该 TESR。
 - 此项只针对几何放置；雕像静态姿态、不运行完整实体动画的既定适配边界不扩大为新缺陷。
+
+修复已让底座和女仆共用按尺寸及朝向计算的占用体积中心。真实凿制四尺寸 / 四方向 16 组，
+以实际占用格均值构造独立参考，调用已注册生产 TESR 并严格比较 framebuffer；原生 / Angelica
+均逐字节相同，完整构建和截图复核见 `TESTING.md` 第 381 节。
 
 ### AUD-57：雕像相对四向旋转顺序相反
 
@@ -1227,6 +1240,9 @@ Brain / extra sensors 及原生 behavior selectors 暂停，导航、移动 / �
 - L `client/renderer/tileentity/TileEntityGarageKitRenderer.java:76–77` 已使用
   `180 - facing×90`；现有手办朝向修复记录没有覆盖雕像入口。此项不改变存档方向含义。
 
+雕像已改为相同的相对四向旋转顺序，保存 facing 未变；与 AUD-56 一同完成双后端像素及截图专项，
+同一照片在四尺寸 / 四向均通过。不据此声称本端静态预览与上游完整实体姿态逐层等价。
+
 ### AUD-58：命名扫帚没有准星悬停名称
 
 - 正常入口：铁砧命名扫帚后放置，再近距离将准星指向它。
@@ -1243,16 +1259,16 @@ Brain / extra sensors 及原生 behavior selectors 暂停，导航、移动 / �
 
 ### 本轮检查与验证边界
 
-五项均经过双端源码及真实注册 / 调用入口核对；尚未修改生产实现，也未运行新的游戏复现、
-行为专项或构建，不将推导场景描述为游戏内已复现。祭坛半透明等证据不足的候选未计入确认项。
-按 `AGENTS.md` 进行纯文档差异、链接与一致性检查；不为本轮文档单独启动 Gradle 或游戏。
+初审时五项均仅完成双端源码及真实注册 / 调用入口核对；当时尚未修改生产实现或运行新专项，
+没有将推导场景描述为游戏内已复现。后续实现及验证按各条目追加。祭坛半透明等证据不足的候选未计入确认项。
+初审文档按 `AGENTS.md` 进行差异、链接与一致性检查，没有为纯文档单独启动 Gradle 或游戏。
 性能、系统 IME、真人听测、既定放弃项和第三方兼容边界继续保留。
 
 ## 第十二轮续查（2026-12-09，1124416）
 
 ### AUD-59：背包黑名单遗漏主副手和炉背包输入
 
-- 阶段 P4，严重度中；双端源码确认，待实现及原生容器专项。
+- 阶段 P4，严重度中；已修复，完整构建及 46 项原生容器检查通过，见 `TESTING.md` 第 379 节。
 - 触发：将 `minecraft:iron_ore` 配入 `maidBackpackBlacklist` 后打开女仆界面。
   储物格拒绝铁矿，但主手、副手及炉背包输入格仍接受；主界面的 Shift 插入还能优先进入空主手。
 - L `entity/passive/MaidInventory.java:336–353` 默认分支对手部 `slot < EQUIPMENT_SLOTS`
@@ -1268,3 +1284,90 @@ Brain / extra sensors 及原生 behavior selectors 暂停，导航、移动 / �
   修复只限制新插入，不能因此删除配置变化前的物品或阻止取出；护甲等独立规则应按上游分别保留。
 - 本轮另抽查日程消息、坐垫设置、命名牌、音效包消息、模型切换器、攻击名单和无线过滤容器，
   未确认其它独立新缺陷。炉燃料槽空桶差异与 1.7.10 缺少湿海绵有关，未另立功能待办。
+
+修复将主副手与炉输入新插入统一交给既有黑名单；不删除旧物，不拦截取出，也不扩大护甲规则。
+真实 `slotClick` / Shift、白名单开烧、旧物提取和 NBT 六场景 46 项通过，已合入主分支。
+
+### AUD-60：护甲槽拒绝南瓜、头颅与 Forge 自定义装备
+
+- 阶段 P4，严重度中；已修复，包含热键后续片，完整构建及 95 项扩展原生检查通过，见 `TESTING.md` 第 380 节。
+- 正常入口：女仆主界面把南瓜或玩家头颅放入头槽，本端拒绝；自定义物品即使通过目标 Forge
+  的装备 hook 也被拒绝。L `entity/passive/MaidInventory.java:336–350` 原先逐格仅核对
+  `ItemArmor` 类型和 `armorType`，`gui/MaidContainer.java:38–42` 使用普通 `MaidSlot`。
+- U `inventory/container/MaidMainContainer.java:74–80` 明确 `getMaxStackSize()=1`，并调用
+  `stack.canEquip(equipmentSlot, maid)`；这不是纯渲染特性。L `client/renderer/entity/RenderMaid.java`
+  已有头颅 / ItemBlock 头部渲染分支，不能将这些物品当作范围排除。
+- 目标 `build/rfg/minecraft-src/java/net/minecraft/item/Item.java:1205–1217` 提供
+  `isValidArmor(ItemStack,int,Entity)`，默认头槽支持南瓜和头颅；同源 `inventory/ContainerPlayer.java:58–61`
+  已使用该 hook。修复以女仆实体及实际 stack / NBT 调用它，并使用单件护甲槽。
+- 南瓜 / 头颅可堆叠，不能只替换校验而沿用普通槽 64 上限；须验证实际点击和 Shift 的单件限制、
+  错误槽拒绝、剩余数量守恒、四类普通装备及 Forge hook 的 NBT / 实体参数。
+
+已使用 Forge 装备 hook 及四个单件护甲槽，既有转移逻辑尊重槽上限。五场景 67 项真实原生
+点击 / Shift 检查覆盖上述规则，旧物提取、NBT 和黑名单独立策略均通过；已合入主分支 `fc8a56b`。
+后续独立复核目标原生 `Container#slotClick` mode=2：空槽热键分支直接 `putStack` 整栈，
+不检查 `getSlotStackLimit`，可将多个南瓜一次放进护甲槽。首片 67 项未覆盖热键，因此继续补齐实际插入入口。
+后续片仅适配 `MaidArmorSlot` 的 mode=2，按单件上限拆分，余量留热键栏，旧装备入包或满包掉落一次；
+保留原生拖动中断，普通手部 / 玩家槽不改。未修复基线真实失败，扩展八场景 95 项全部通过，
+生产提交 `06b4c12` 已合入为 `470301f`。原生 mode=0 / 1 / 5 已尊重槽上限，mode=3 / 4 / 6 不向槽插入，
+未为这些路径增设重复生产拦截；实际左右拖动和双击提取也有回归检查。
+
+## 第十三轮续查（2026-12-09，d140c15）
+
+### AUD-61：女仆和妖精刷怪蛋方块生成丢失铁砧名称
+
+- 阶段 P2 / P3，严重度低；双端及原生继承链确认，正在实现 / 原生专项。
+- 真实触发：铁砧命名女仆蛋或妖精蛋，对地面使用生成实体。本端方块分支未复制名字，
+  与妖精蛋已有实体交互分支的行为也不一致。
+- L `item/ItemMaidSpawnEgg.java:57–70` 和 `item/ItemFairySpawnEgg.java:81–99` 创建 / 初始化后
+  直接加入世界，不读取 `hasDisplayName`；妖精仅实体交互 `:40–41` 已复制名称。
+- U `init/InitItems.java:82` 的女仆蛋注册为 `ForgeSpawnEggItem`；U `item/ItemFairySpawnEgg.java:16`
+  继承同类，仅重写 `spawnOffspringFromSpawnEgg`，未重写方块使用入口。
+- 精确 Forge `1.20.1-47.2.0` sources 中 `ForgeSpawnEggItem` 不重写 `useOn`，
+  对应 `SpawnEggItem` / `EntityType` 补丁不移除命名链。Mojang 官方 1.20.1 client JAR、官方 mappings
+  和字节码核对 `SpawnEggItem#useOn:58–94` 将原 stack 交给 `EntityType#spawn`；
+  `EntityType#createDefaultStackConfig:368` → `appendCustomNameConfig:375–379` 在有自定义名时
+  调用 `entity.setCustomName(stack.getHoverName())`。妖精初始化的 Rick 彩蛋先于默认 stack 配置，
+  因此显式蛋名应覆盖随机初始化名。上述外部只读材料保存在 `_work/upstream-round13-audit`，未改 `ref/`。
+- 目标 `build/rfg/minecraft-src/java/net/minecraft/item/ItemMonsterPlacer.java:83–85` 同样在方块生成时
+  复制蛋名；`entity/EntityLiving.java:1076` 已有 `setCustomNameTag`，`:340,374` 保存 / 读取名称。
+  不需引入现代文本 API；修复应在既有初始化完成后、加入世界前复制名称。
+- 本轮另核对墓碑容量预检 / 掉落拒绝保护和召唤箱延迟生成，前者已有生产保护，后者属于明确的
+  P2 适配边界，未重复计入新缺陷；主人转换及存储恢复未确认独立新差异。
+
+### AUD-62：两类刷怪蛋没有发射器生成行为
+
+- 阶段 P2 / P3，严重度中；源码及继承注册确认，安排在 AUD-61 后独立实施。
+- 正常场景：将女仆蛋或妖精蛋放入普通发射器，通电。L 没有为两类物品注册发射器行为，
+  目标 `BlockDispenser.java:32,169` 查不到对应项即走 `BehaviorDefaultDispenseItem`，只抛出物品。
+- U 两类蛋均经 `ForgeSpawnEggItem` 构造加入 `MOD_EGGS`；精确 Forge 1.20.1-47.2.0 sources
+  `ForgeSpawnEggItem.java:75–93` 定义 `DEFAULT_DISPENSE_BEHAVIOR`，以原 stack 和 `MobSpawnType.DISPENSER`
+  调用 `EntityType#spawn`；`:99–115` 的 `CommonHandler` 为每个 mod egg 注册该行为。
+- 本端全 `src/main/java` 没有对这两类蛋的 dispenser 注册；已有战利品填入发射器只关乎容器内容，
+  不能替代物品触发时生成行为，也没有将该功能明确排除。
+- 目标 `build/rfg/minecraft-src/java/net/minecraft/init/Bootstrap.java:128–150` 已有原生刷怪蛋
+  dispenser 行为参考，`BlockDispenser.dispenseBehaviorRegistry` 支持注册自定义物品行为。
+  修复应分别核对上游发射器的命名 / 消费 / 失败语义，验证真实 tile 红石脉冲与六方向，
+  不将普通玩家用物的取消 / 碰撞规则直接套入发射器。
+
+### AUD-63：两类刷怪蛋没有液体右键生成入口
+
+- 阶段 P2 / P3，严重度低；原生继承入口确认，排在前两片后继续实现。
+- 官方 1.20.1 `SpawnEggItem#use:99–128` 用 `SOURCE_ONLY` 射线寻找 `LiquidBlock`，核对权限后
+  交 `EntityType#spawn`，原 stack 的名称配置仍生效；Forge 子类没有覆写掉该入口。
+- L 两类蛋继承普通 `Item` 且均未覆写 `onItemRightClick`，对液体右键只返回原 stack，不生成实体。
+- 目标 `build/rfg/minecraft-src/java/net/minecraft/item/ItemMonsterPlacer.java:100–164` 已提供
+  `getMovingObjectPositionFromPlayer(...,true)`、`BlockLiquid`、`canMineBlock` / `canPlayerEdit`、
+  名称复制及生成参考。应使用目标原生用物入口验证命中、权限及消费，不引入现代 raycast API。
+
+### AUD-64：两类刷怪蛋不能设置原生刷怪笼
+
+- 阶段 P2 / P3，严重度低；原生继承入口确认，按独立片实施。
+- 官方 1.20.1 `SpawnEggItem#useOn` 的起始刷怪笼分支识别 `Blocks.SPAWNER` / `SpawnerBlockEntity`，
+  调用 `setEntityId`，标记与发送方块更新，再消费一枚蛋；该分支由两类 Forge 蛋继承。
+- L 两类蛋没有刷怪笼分支，仍按普通方块邻格生成实体；未为目标 tile 写入实体注册名。
+- 目标 `build/rfg/minecraft-src/java/net/minecraft/tileentity/TileEntityMobSpawner.java:83` 提供
+  `func_145881_a()`，`tileentity/MobSpawnerBaseLogic.java:62` 提供 `setEntityName`。实体名必须来自
+  `EntityList` 实际注册，不能把现代 registry ID 或裸类名直接写入目标 NBT。
+- 需分别核对现代和目标的外层权限 / 创造模式处理，真实玩家用物、tile NBT / 重载与实际生成
+  证明接线，不能只测试 setter；本轮没有把上述继承入口列作代际范围排除。

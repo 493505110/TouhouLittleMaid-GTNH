@@ -611,7 +611,15 @@ public final class DedicatedBehaviorChecks {
             require(this.world.spawnEntityInWorld(owner), "spawn release GUI owner in the dedicated world");
             EntityMaid maid = maid(x + 0.5D, z + 0.5D);
             maid.setMaidOwner(owner);
-            maid.setNoAi(true);
+            maid.setSchedule(MaidSchedule.ALL);
+            maid.setPickupEnabled(false);
+            final int[] guiSensors = { 0 };
+            maid.getBrain()
+                .addSensor(1, entity -> ++guiSensors[0]);
+            CountingGoal guiGoal = new CountingGoal();
+            maid.tasks.addTask(0, guiGoal);
+            advance(maid, 6);
+            require(guiSensors[0] > 0 && guiGoal.updates > 0, "release GUI fixture starts with live Brain and goals");
             owner.inventory.setInventorySlotContents(0, null);
             setOpenPath(maid, x, z);
             require(owner.interactWith(maid), "release awake owner interaction is handled");
@@ -626,7 +634,50 @@ public final class DedicatedBehaviorChecks {
                 "release main opening clears the pre-existing native path");
             require(owner.openContainer.windowId > 0, "FML assigns a real container window id");
             Container main = owner.openContainer;
+            int headSlot = -1;
+            for (int i = 0; i < main.inventorySlots.size(); i++) {
+                var slot = main.inventorySlots.get(i);
+                if (slot.inventory == maid.getMaidInventory() && slot.getSlotIndex() == MaidInventory.HEAD)
+                    headSlot = i;
+            }
+            require(headSlot >= 0, "release registered main container exposes the actual maid head slot");
+            ItemStack pumpkins = new ItemStack(Blocks.pumpkin, 3);
+            pumpkins.setStackDisplayName("DedicatedRound12Head");
+            owner.inventory.setInventorySlotContents(0, pumpkins);
+            main.slotClick(headSlot, 0, 2, owner);
+            ItemStack worn = maid.getMaidInventory()
+                .getStackInSlot(MaidInventory.HEAD);
+            ItemStack remaining = owner.inventory.getStackInSlot(0);
+            require(
+                worn != null && worn.stackSize == 1
+                    && remaining != null
+                    && remaining.stackSize == 2
+                    && "DedicatedRound12Head".equals(worn.getDisplayName())
+                    && ItemStack.areItemStackTagsEqual(worn, remaining),
+                "release hotbar key equips one Forge-valid pumpkin and preserves named remainder");
+            ItemStack expectedWorn = worn.copy();
+            owner.inventory.setInventorySlotContents(9, remaining);
+            owner.inventory.setInventorySlotContents(0, null);
+            main.slotClick(headSlot, 0, 2, owner);
+            require(
+                maid.getMaidInventory()
+                    .getStackInSlot(MaidInventory.HEAD) == null
+                    && ItemStack.areItemStacksEqual(expectedWorn, owner.inventory.getStackInSlot(0))
+                    && owner.inventory.getStackInSlot(9).stackSize == 2,
+                "release hotbar key extracts the exact named head item without losing remainder");
+            owner.inventory.setInventorySlotContents(0, null);
+            owner.inventory.setInventorySlotContents(9, null);
+            int beforeSensors = guiSensors[0], beforeGoals = guiGoal.updates;
+            advance(maid, 6);
+            require(
+                maid.isMaidGuiOpen() && guiSensors[0] == beforeSensors && guiGoal.updates == beforeGoals,
+                "release native main window pauses Brain sensors and behavior selectors for its full lifetime");
             owner.closeContainer();
+            require(!maid.isMaidGuiOpen(), "release native close immediately releases GUI pause");
+            advance(maid, 6);
+            require(
+                guiSensors[0] > beforeSensors && guiGoal.updates > beforeGoals,
+                "release Brain sensors and native goals naturally resume after closing");
 
             maid.setMaidBackpackId("furnace_backpack");
             var furnace = maid.getBackpackFurnace();
@@ -660,13 +711,34 @@ public final class DedicatedBehaviorChecks {
                     && maid.getNavigator()
                         .noPath(),
                 "FML furnace opening installs a new window and clears its old path");
+            beforeSensors = guiSensors[0];
+            beforeGoals = guiGoal.updates;
+            furnace.setInventorySlotContents(0, new ItemStack(Blocks.iron_ore, 4));
+            furnace.furnaceBurnTime = furnace.currentItemBurnTime = 400;
+            advance(maid, 8);
+            require(
+                maid.isMaidGuiOpen() && guiSensors[0] == beforeSensors && guiGoal.updates == beforeGoals,
+                "release furnace window also pauses Brain sensors and native goals");
+            require(
+                furnace.furnaceCookTime == 8 && furnace.furnaceBurnTime == 392,
+                "release furnace continues its native cook and burn ticks while the Brain is paused");
             owner.closeContainer();
 
+            maid.openMaidGui(owner, MaidGuiHandler.MAID_CONFIG);
+            require(maid.isMaidGuiOpen(), "release maid config opens before sleeping invalidates it");
+            require(owner.openContainer.canInteractWith(owner), "release config is valid immediately before sleeping");
             EntitySit bed = new EntitySit(this.world, x + 0.5D, Y + 0.82D, z + 0.5D, EntitySit.MAID_BED, x, Y, z);
             this.fixtures.add(bed);
             require(this.world.spawnEntityInWorld(bed), "spawn actual release bed-seat entity");
             maid.mountEntity(bed);
             require(maid.isSleeping(), "production bed-seat state activates sleeping gate");
+            require(
+                !owner.openContainer.canInteractWith(owner),
+                "release sleep invalidates an already open maid window");
+            owner.onUpdate();
+            require(
+                owner.openContainer == owner.inventoryContainer && !maid.isMaidGuiOpen(),
+                "release native player tick closes the sleeping window and releases pause");
             ItemStack stored = new ItemStack(Items.diamond, 3);
             stored.setTagCompound(new NBTTagCompound());
             stored.getTagCompound()
@@ -722,6 +794,12 @@ public final class DedicatedBehaviorChecks {
                 "DEDICATED_UPSTREAM_ROUND10_WIRING_PASS nativePlayer=true registeredFmlGui=true main/furnace=true"
                     + " openStopsPath=true sleepGate=true inventoryNbt=true sneakWake=true chairCommonName=true"
                     + " furnaceProgress=true zeroFuelFallback=true actualSocket=false");
+            System.out.println(
+                "DEDICATED_UPSTREAM_ROUND11_GUI_PASS nativePlayer=true brainSensors=true behaviorSelectors=true"
+                    + " resume=true furnaceTicks=true sleepCloses=true actualSocket=false");
+            System.out.println(
+                "DEDICATED_UPSTREAM_ROUND12_ARMOR_PASS registeredFmlGui=true nativeHotbar=true forgeHead=true"
+                    + " singleItem=true nbt=true conservation=true");
         } finally {
             owner.setSneaking(false);
             owner.closeContainer();
