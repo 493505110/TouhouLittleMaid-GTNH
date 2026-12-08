@@ -349,8 +349,7 @@ public class MaidInventory implements IInventory {
                     && ((ItemArmor) stack.getItem()).armorType == 3;
             default:
                 return slot >= 0 && slot < getAvailableMaxIndex()
-                    && (slot < EQUIPMENT_SLOTS
-                        || !GeneralConfig.containsItem(GeneralConfig.maidBackpackBlacklist, stack));
+                    && !GeneralConfig.containsItem(GeneralConfig.maidBackpackBlacklist, stack);
         }
     }
 }

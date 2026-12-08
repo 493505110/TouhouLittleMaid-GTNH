@@ -14,6 +14,7 @@ import net.minecraft.item.crafting.FurnaceRecipes;
 
 import com.github.tartaricacid.touhoulittlemaid.api.backpack.IBackpackData;
 import com.github.tartaricacid.touhoulittlemaid.api.backpack.IMaidBackpack;
+import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackFurnace;
 import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackTank;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
@@ -95,6 +96,12 @@ public class MaidBackpackContainer extends MaidContainer {
 
         private FurnaceInputSlot(BackpackFurnace furnace) {
             super(furnace, 0, 161, 101);
+        }
+
+        @Override
+        public boolean isItemValid(ItemStack stack) {
+            // PORT: upstream FurnaceBackpackContainer checks the same blacklist as maid hand/storage slots.
+            return !GeneralConfig.containsItem(GeneralConfig.maidBackpackBlacklist, stack) && super.isItemValid(stack);
         }
 
         @Override
