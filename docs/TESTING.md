@@ -9901,7 +9901,8 @@ Angelica 日志在 PASS / Gradle 成功后另有一行 `Exception in thread "Cli
 70,115,639 字节展开内容，确认无重名、无 smoke / `_work` / `ref` 内容，17 个关键类 / 元数据 / 许可条目存在。
 4,368 个 class 均有正确文件头，无 preview 字节码；基线不超过 Java 8，`Multi-Release: true`。
 按 Java 17 / 21 / 25 选择各 3,250 类后的最高 major 分别为 55 / 65 / 69，均不超过对应运行时；
-其中包含 Java 9、11、21 和 25 的合法覆盖。结果 `_work/upstream-round10-fixes/final-jar-check.json=PASS`。
+其中包含 Java 9、11、21 和 25 的合法覆盖。该次结果另存
+`_work/upstream-round10-fixes/jar-8da61f9-check.json=PASS`，避免后续固定包检查覆盖历史记录。
 此为归档结构 / 字节码选择检查，Java 21 / 25 不据此视为完整整包新验。
 
 ## 373. P2 / P4：完整专用服发现炉背包客户端 API 调用（AUD-53）
@@ -9931,3 +9932,57 @@ write 已通过原有存档 / 备份和 ROUND7 / ROUND8 生产接线检查，但
 同一旧包的完整客户端回归已成功，归档
 `_work/maid-full-pack-smoke/visual-1-20261208-025304-977/runs/20261208-193223-195/count-1`。
 客户端结果只说明该包的对应客户端范围通过，不弥补专用服失败，也不作为修复后新 JAR 的验收。
+
+## 375. P6：修复固定包的 Java 17 完整专用服双阶段验收（AUD-53）
+
+使用第 374 节生成的固定发布包重新创建隔离运行目录，未复用第 373 节的失败运行：
+
+```powershell
+.\scripts\run-maid-dedicated-acceptance.ps1 `
+  -JavaExecutable '_work/gradle-home/jdks/eclipse_adoptium-17-amd64-windows.2/bin/java.exe' `
+  -JavaMajor 17 `
+  -ReleaseJar 'build/libs/touhou_little_maid-91ac537.jar' `
+  -SourceServerDirectory '_work/full-pack-smoke/server-2.9.0' `
+  -SkipBuild *> _work/upstream-round10-fixes/java17-dedicated-fixed-final.log
+```
+
+运行目录为 `_work/maid-dedicated-acceptance/java17-20261208-201446-535`，Temurin `17.0.21+9`。
+write 与 read 均启动并完成，根日志末尾为 `DEDICATED_ACCEPTANCE_RUNNER_PASS`；
+`dedicated-result-write.txt` 与 `dedicated-result-read.txt` 均为 `PASS`。
+
+write 阶段的 `write.stdout.log` 由真实普通玩家 `EntityPlayerMP#interactWith`
+进入女仆共享开页和原生 FML handler，打印 wiring 标记；两个阶段分别打印完成标记：
+
+```text
+write: DEDICATED_UPSTREAM_ROUND10_WIRING_PASS nativePlayer=true registeredFmlGui=true main/furnace=true openStopsPath=true sleepGate=true inventoryNbt=true sneakWake=true chairCommonName=true furnaceProgress=true zeroFuelFallback=true actualSocket=false
+write: DEDICATED_ACCEPTANCE_COMPLETE_PASS phase=write java=17.0.21
+read: DEDICATED_ACCEPTANCE_COMPLETE_PASS phase=read java=17.0.21
+```
+
+其中新增炉背包断言覆盖燃烧剩余 80 / 总时长 160 → 7、烹饪 50 → 6，零总时长回退时火焰 6，
+以及清零后的 0 / 0；未再出现 `func_145953_d` / `func_145955_e` 的 `NoSuchMethodError`。
+运行清单共 221 条源输入，运行目录保留 220 个模组 JAR（顶层 219 个）；
+`runtime.json` 的发布包为 `build/libs/touhou_little_maid-91ac537.jar`，SHA-256
+`D6E21BDCB5DBE7B37D9D8BC3C03378BF28F90F530EC6A2F4DFE38B8569AE0911`。
+这次结果补齐 AUD-53 的固定包专用服证据；第 373 节的旧包失败仍保留为发现记录。
+
+## 374. P6：炉背包修复后的干净构建与固定发布 JAR
+
+AUD-53 修复和夹具加强后的首次完整构建成功 3m 51s，49 任务（29 执行、20 up-to-date），
+日志 `_work/upstream-round10-fixes/furnace-progress-build.log`；随后提交为
+`91ac537606045508508631044b10ae554eeab3c5`。在该干净提交上重复第 372 节的完整构建 / 三组专项编译 / 两端控制器打包命令，
+`BUILD SUCCESSFUL in 2m 17s`，49 任务（24 执行、25 up-to-date），构建后工作区干净；
+日志 `_work/upstream-round10-fixes/final-fixed-build.log`。两次均使用 JDK `25.0.5.1+2` 并保存配置缓存，
+主源码和专项 Checkstyle / Spotless 通过，未使用 `--no-configuration-cache`。
+
+新固定正式包 `build/libs/touhou_little_maid-91ac537.jar`，30,497,654 字节，SHA-256：
+`D6E21BDCB5DBE7B37D9D8BC3C03378BF28F90F530EC6A2F4DFE38B8569AE0911`。
+同一归档检查重新读取 6,817 条目、70,115,837 展开字节，4,368 个合法 class，17 个关键条目存在；
+无重名、测试夹具 / 本地目录混入或 preview 字节码，Multi-Release / Java 17、21、25 选择检查均 PASS。
+最终字节码 `javap -c MaidBackpackContainer` 不再包含 `func_145953_d` / `func_145955_e` 调用，
+留档 `_work/upstream-round10-fixes/furnace-fixed-javap.txt`；归档结果 `final-jar-check.json=PASS`。
+
+新专用服控制器 SHA-256 `18B44BDC274C722B7F151EFC99DE95ACD22781C45ACB11ACE16C759F80F3513E`，
+独立附属 `6281E93EA44FF1D4A3DB07087E679B6220A15F6008DE582A7374A07CC560395D`，
+客户端控制器 `B1D3B3F53E4CC180089697658A076A1C0999DE994AAFF4D25B2085BABDB38454`。
+控制器和附属仍单独打包，不进入正式 JAR；Java 17 双端实际结果另记，不将旧包结果外推至此 SHA。
