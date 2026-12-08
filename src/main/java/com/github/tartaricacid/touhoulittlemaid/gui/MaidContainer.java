@@ -22,6 +22,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 public class MaidContainer extends AbstractMaidContainer {
 
     private final MaidInventory inventory;
+    private boolean nativeDragActive;
 
     public MaidContainer(InventoryPlayer playerInventory, EntityMaid maid) {
         this(playerInventory, maid, true);
@@ -58,7 +59,62 @@ public class MaidContainer extends AbstractMaidContainer {
 
     @Override
     public ItemStack slotClick(int slot, int button, int mode, EntityPlayer player) {
-        return canInteractWith(player) ? super.slotClick(slot, button, mode, player) : null;
+        if (!canInteractWith(player)) {
+            return null;
+        }
+        if (mode == 5) {
+            this.nativeDragActive = true;
+        } else if (!this.nativeDragActive && mode == 2
+            && button >= 0
+            && button < 9
+            && slot >= 0
+            && slot < this.inventorySlots.size()
+            && this.inventorySlots.get(slot) instanceof MaidArmorSlot armor) {
+                swapArmorHotbar(armor, button, player);
+                return null;
+            }
+        return super.slotClick(slot, button, mode, player);
+    }
+
+    @Override
+    protected void func_94533_d() {
+        // Preserve vanilla's rule: a non-drag click first cancels an active drag without moving items.
+        super.func_94533_d();
+        this.nativeDragActive = false;
+    }
+
+    // PORT: upstream AbstractContainerMenu's SWAP limits inserts; vanilla 1.7.10's mode 2 does not.
+    private static void swapArmorHotbar(Slot armor, int hotbar, EntityPlayer player) {
+        ItemStack incoming = player.inventory.getStackInSlot(hotbar);
+        ItemStack previous = armor.getStack();
+        if (incoming == null) {
+            if (previous != null && armor.canTakeStack(player)) {
+                player.inventory.setInventorySlotContents(hotbar, previous);
+                armor.putStack(null);
+                armor.onPickupFromSlot(player, previous);
+            }
+            return;
+        }
+        if (!armor.isItemValid(incoming) || previous != null && !armor.canTakeStack(player)) {
+            return;
+        }
+        int limit = Math.min(armor.getSlotStackLimit(), incoming.getMaxStackSize());
+        if (incoming.stackSize > limit) {
+            armor.putStack(incoming.splitStack(limit));
+            if (previous != null) {
+                armor.onPickupFromSlot(player, previous);
+                player.inventory.addItemStackToInventory(previous);
+                if (previous.stackSize > 0) {
+                    player.dropPlayerItemWithRandomChoice(previous, true);
+                }
+            }
+        } else {
+            player.inventory.setInventorySlotContents(hotbar, previous);
+            armor.putStack(incoming);
+            if (previous != null) {
+                armor.onPickupFromSlot(player, previous);
+            }
+        }
     }
 
     protected ItemStack moveSlot(EntityPlayer player, int index, int start, int end, boolean reverse) {

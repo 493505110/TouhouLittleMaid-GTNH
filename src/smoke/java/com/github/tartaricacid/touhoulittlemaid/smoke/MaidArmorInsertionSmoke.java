@@ -9,6 +9,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
@@ -21,11 +22,14 @@ import net.minecraft.network.NetworkManager;
 import net.minecraft.network.Packet;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.management.ItemInWorldManager;
+import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.world.WorldServer;
 
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
+import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackManager;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
+import com.github.tartaricacid.touhoulittlemaid.gui.MaidBackpackContainer;
 import com.github.tartaricacid.touhoulittlemaid.gui.MaidContainer;
 import com.mojang.authlib.GameProfile;
 
@@ -86,11 +90,14 @@ public final class MaidArmorInsertionSmoke {
             customHook();
             ordinaryArmor();
             shiftHead();
+            hotkeyArmor();
+            otherClickModes();
+            backpackArmorHotkey();
             System.out.println(
                 "MAID_ARMOR_INSERTION_PASS scenarios=" + this.scenarios
                     + " checks="
                     + this.checks
-                    + " nativeSlotClick=true pumpkin/skull=true forgeHook=true ordinaryArmor=true wrongSlot=true singleItem=true shift=true blacklistIndependent=true");
+                    + " nativeSlotClick=true pumpkin/skull=true forgeHook=true ordinaryArmor=true wrongSlot=true singleItem=true shift=true hotkey=true drag=true collect=true blacklistIndependent=true");
             finish("PASS");
         } catch (Throwable failure) {
             failure.printStackTrace();
@@ -257,6 +264,185 @@ public final class MaidArmorInsertionSmoke {
             if (slot.inventory == this.inventory && slot.getSlotIndex() == inventoryIndex) return index;
         }
         throw new AssertionError("missing production armor slot " + inventoryIndex);
+    }
+
+    private void hotkeyArmor() {
+        clear();
+        ItemStack pumpkins = new ItemStack(Blocks.pumpkin, 3);
+        pumpkins.setStackDisplayName("Hotkey pumpkins");
+        ItemStack expectedPumpkin = pumpkins.copy();
+        this.player.inventory.setInventorySlotContents(0, pumpkins);
+        this.menu.slotClick(slot(MaidInventory.HEAD), 0, 2, this.player);
+        require(
+            stackMatches(this.inventory.getStackInSlot(MaidInventory.HEAD), expectedPumpkin, 1),
+            "hotkey empty armor equips one with NBT");
+        require(
+            stackMatches(this.player.inventory.getStackInSlot(0), expectedPumpkin, 2),
+            "hotkey leaves stacked remainder in original hotbar slot");
+        this.player.inventory.setInventorySlotContents(1, null);
+        this.menu.slotClick(slot(MaidInventory.HEAD), 1, 2, this.player);
+        require(this.inventory.getStackInSlot(MaidInventory.HEAD) == null, "empty hotbar key extracts armor");
+        require(
+            stackMatches(this.player.inventory.getStackInSlot(1), expectedPumpkin, 1),
+            "hotkey extraction preserves NBT and one item");
+
+        clear();
+        ItemStack oldSkull = skull();
+        oldSkull.stackSize = 1;
+        this.inventory.setInventorySlotContents(MaidInventory.HEAD, oldSkull.copy());
+        this.player.inventory.setInventorySlotContents(0, expectedPumpkin.copy());
+        this.menu.slotClick(slot(MaidInventory.HEAD), 0, 2, this.player);
+        require(
+            stackMatches(this.inventory.getStackInSlot(MaidInventory.HEAD), expectedPumpkin, 1),
+            "stacked hotkey replaces occupied armor with one item");
+        require(
+            stackMatches(this.player.inventory.getStackInSlot(0), expectedPumpkin, 2),
+            "occupied hotkey keeps remainder at source");
+        require(countPlayer(oldSkull) == 1, "occupied hotkey returns old equipment to player with exact NBT");
+
+        clear();
+        this.inventory.setInventorySlotContents(MaidInventory.HEAD, oldSkull.copy());
+        ItemStack helmet = new ItemStack(Items.iron_helmet);
+        helmet.setStackDisplayName("Hotkey helmet");
+        this.player.inventory.setInventorySlotContents(0, helmet);
+        this.menu.slotClick(slot(MaidInventory.HEAD), 0, 2, this.player);
+        require(
+            stackMatches(this.inventory.getStackInSlot(MaidInventory.HEAD), helmet, 1),
+            "single hotkey item replaces occupied armor");
+        require(
+            stackMatches(this.player.inventory.getStackInSlot(0), oldSkull, 1),
+            "single-item swap puts previous armor in exact hotbar slot");
+
+        clear();
+        this.inventory.setInventorySlotContents(MaidInventory.HEAD, oldSkull.copy());
+        this.player.inventory.setInventorySlotContents(0, new ItemStack(Items.stick, 3));
+        this.menu.slotClick(slot(MaidInventory.HEAD), 0, 2, this.player);
+        require(
+            stackMatches(this.inventory.getStackInSlot(MaidInventory.HEAD), oldSkull, 1),
+            "invalid hotkey leaves occupied armor untouched");
+        require(
+            this.player.inventory.getStackInSlot(0).stackSize == 3 && countPlayer(oldSkull) == 0,
+            "invalid hotkey preserves source and does not extract armor");
+
+        clear();
+        for (int index = 0; index < 36; index++)
+            this.player.inventory.setInventorySlotContents(index, new ItemStack(Items.stick, 64));
+        this.inventory.setInventorySlotContents(MaidInventory.HEAD, oldSkull.copy());
+        this.player.inventory.setInventorySlotContents(0, expectedPumpkin.copy());
+        this.menu.slotClick(slot(MaidInventory.HEAD), 0, 2, this.player);
+        require(
+            stackMatches(this.inventory.getStackInSlot(MaidInventory.HEAD), expectedPumpkin, 1),
+            "full player inventory still equips one hotkey item");
+        require(
+            stackMatches(this.player.inventory.getStackInSlot(0), expectedPumpkin, 2),
+            "full player inventory keeps original hotbar remainder");
+        int dropped = 0;
+        for (EntityItem drop : this.maid.worldObj
+            .getEntitiesWithinAABB(EntityItem.class, AxisAlignedBB.getBoundingBox(28, 72, 28, 45, 88, 45))) {
+            if (stackMatches(drop.getEntityItem(), oldSkull, 1)) {
+                dropped += drop.getEntityItem().stackSize;
+                drop.setDead();
+            }
+        }
+        require(
+            dropped == 1 && countPlayer(oldSkull) == 0,
+            "full-inventory replacement drops old equipment exactly once with NBT");
+
+        clear();
+        this.player.inventory.setInventorySlotContents(0, expectedPumpkin.copy());
+        this.player.inventory.setItemStack(new ItemStack(Blocks.dirt, 4));
+        this.menu.slotClick(-999, 0, 5, this.player);
+        this.menu.slotClick(slot(MaidInventory.HEAD), 0, 2, this.player);
+        require(
+            this.inventory.getStackInSlot(MaidInventory.HEAD) == null
+                && this.player.inventory.getStackInSlot(0).stackSize == 3,
+            "hotkey during native drag only cancels drag");
+        require(this.player.inventory.getItemStack().stackSize == 4, "interrupted drag retains cursor");
+        this.menu.slotClick(slot(MaidInventory.HEAD), 0, 2, this.player);
+        require(
+            stackMatches(this.inventory.getStackInSlot(MaidInventory.HEAD), expectedPumpkin, 1),
+            "hotkey works after native drag cancellation");
+        scenario("native hotkeys with empty/occupied/full inventory and interrupted drag");
+    }
+
+    private void otherClickModes() {
+        clear();
+        ItemStack pumpkins = new ItemStack(Blocks.pumpkin, 5);
+        this.player.inventory.setItemStack(pumpkins);
+        this.menu.slotClick(-999, 0, 5, this.player);
+        this.menu.slotClick(slot(MaidInventory.HEAD), 1, 5, this.player);
+        this.menu.slotClick(-999, 2, 5, this.player);
+        require(
+            this.inventory.getStackInSlot(MaidInventory.HEAD).stackSize == 1,
+            "native left drag respects one-item armor limit");
+        require(this.player.inventory.getItemStack().stackSize == 4, "native left drag retains remainder");
+        this.menu.slotClick(0, 0, 6, this.player);
+        require(
+            this.inventory.getStackInSlot(MaidInventory.HEAD) == null,
+            "native double-click collection extracts armor");
+        require(
+            this.player.inventory.getItemStack().stackSize == 5,
+            "native collection preserves total and adds nothing to armor");
+
+        clear();
+        this.player.inventory.setItemStack(new ItemStack(Blocks.pumpkin, 5));
+        this.menu.slotClick(-999, 4, 5, this.player);
+        this.menu.slotClick(slot(MaidInventory.HEAD), 5, 5, this.player);
+        this.menu.slotClick(-999, 6, 5, this.player);
+        require(
+            this.inventory.getStackInSlot(MaidInventory.HEAD).stackSize == 1,
+            "native right drag respects one-item armor limit");
+        require(this.player.inventory.getItemStack().stackSize == 4, "native right drag retains remainder");
+
+        clear();
+        GeneralConfig.maidBackpackBlacklist = new HashSet<>();
+        this.player.inventory.setInventorySlotContents(0, new ItemStack(Items.stick, 5));
+        this.menu.slotClick(slot(MaidInventory.MAIN_HAND), 0, 2, this.player);
+        require(
+            this.inventory.getStackInSlot(MaidInventory.MAIN_HAND).stackSize == 5
+                && this.player.inventory.getStackInSlot(0) == null,
+            "ordinary hand hotkey keeps native full-stack behavior");
+        this.player.inventory.setInventorySlotContents(1, new ItemStack(Items.apple, 4));
+        this.menu.slotClick(0, 1, 2, this.player);
+        require(
+            this.player.inventory.getStackInSlot(9).stackSize == 4 && this.player.inventory.getStackInSlot(1) == null,
+            "player inventory hotkey keeps native behavior");
+        scenario("native drag/collection and unaffected hand/player shortcuts");
+    }
+
+    private int countPlayer(ItemStack expected) {
+        int count = 0;
+        for (int index = 0; index < this.player.inventory.getSizeInventory(); index++) {
+            ItemStack stack = this.player.inventory.getStackInSlot(index);
+            if (stack != null && stack.isItemEqual(expected) && ItemStack.areItemStackTagsEqual(stack, expected))
+                count += stack.stackSize;
+        }
+        return count;
+    }
+
+    private void backpackArmorHotkey() {
+        clear();
+        this.maid.setMaidBackpackId("furnace_backpack");
+        this.menu = new MaidBackpackContainer(
+            this.player.inventory,
+            this.maid,
+            BackpackManager.find("furnace_backpack"));
+        this.player.openContainer = this.menu;
+        require(this.menu.canInteractWith(this.player), "production furnace menu accepts owner");
+        ItemStack heads = skull();
+        this.player.inventory.setInventorySlotContents(0, heads);
+        this.menu.slotClick(slot(MaidInventory.HEAD), 0, 2, this.player);
+        require(
+            stackMatches(this.inventory.getStackInSlot(MaidInventory.HEAD), heads, 1),
+            "backpack page shares hotkey armor limit and NBT");
+        require(this.player.inventory.getStackInSlot(0).stackSize == 2, "backpack page preserves hotkey remainder");
+        scenario("inherited production furnace armor hotkey");
+    }
+
+    private static boolean stackMatches(ItemStack actual, ItemStack expected, int count) {
+        return actual != null && actual.stackSize == count
+            && actual.isItemEqual(expected)
+            && ItemStack.areItemStackTagsEqual(actual, expected);
     }
 
     private void scenario(String name) {
