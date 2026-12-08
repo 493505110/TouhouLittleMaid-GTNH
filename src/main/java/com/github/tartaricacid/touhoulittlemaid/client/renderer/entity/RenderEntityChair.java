@@ -3,6 +3,7 @@ package com.github.tartaricacid.touhoulittlemaid.client.renderer.entity;
 import java.nio.FloatBuffer;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.RenderGlobal;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.entity.Render;
 import net.minecraft.entity.Entity;
@@ -41,12 +42,14 @@ public class RenderEntityChair extends Render {
         }
         EntityChair chair = (EntityChair) entity;
         net.minecraft.entity.player.EntityPlayer player = Minecraft.getMinecraft().thePlayer;
-        if (player != null && player.getHeldItem() != null
+        if (player != null && player.isSneaking()
+            && player.getHeldItem() != null
             && player.getHeldItem()
                 .getItem() == com.github.tartaricacid.touhoulittlemaid.item.ModItems.CHAIR_SHOW) {
-            renderSeatMarker(chair, x, y, z);
+            renderHitBox(chair, x, y, z);
+        } else {
+            renderModel(chair, x, y, z, yaw, partialTicks);
         }
-        renderModel(chair, x, y, z, yaw, partialTicks);
     }
 
     public void renderPreview(EntityChair chair, float partialTicks) {
@@ -91,29 +94,28 @@ public class RenderEntityChair extends Render {
         renderPlaceholder(chair, x, y, z);
     }
 
-    private static void renderSeatMarker(EntityChair chair, double x, double y, double z) {
-        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_DEPTH_BUFFER_BIT | GL11.GL_LINE_BIT);
+    private static void renderHitBox(EntityChair chair, double x, double y, double z) {
+        // PORT: upstream client/renderer/entity/EntityChairRenderer#renderHitBox — native outlined AABB.
+        GL11.glPushAttrib(
+            GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT
+                | GL11.GL_DEPTH_BUFFER_BIT
+                | GL11.GL_COLOR_BUFFER_BIT
+                | GL11.GL_LINE_BIT);
         GL11.glPushMatrix();
         try {
             GL11.glTranslated(x, y, z);
             GL11.glDisable(GL11.GL_LIGHTING);
             GL11.glDisable(GL11.GL_TEXTURE_2D);
-            GL11.glDisable(GL11.GL_DEPTH_TEST);
+            GL11.glDisable(GL11.GL_ALPHA_TEST);
+            GL11.glEnable(GL11.GL_DEPTH_TEST);
+            GL11.glDepthFunc(GL11.GL_LEQUAL);
+            GL11.glDepthMask(true);
+            GL11.glEnable(GL11.GL_BLEND);
+            GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
             GL11.glLineWidth(2);
-            Tessellator tessellator = Tessellator.instance;
-            double height = chair.getMountedHeight() + 0.25D;
-            tessellator.startDrawing(GL11.GL_LINES);
-            tessellator.setColorRGBA_F(0.2F, 1.0F, 0.4F, 1.0F);
-            double[][] corners = { { -0.35D, -0.35D }, { -0.35D, 0.35D }, { 0.35D, 0.35D }, { 0.35D, -0.35D } };
-            for (int i = 0; i < 4; i++) {
-                double[] from = corners[i];
-                double[] to = corners[(i + 1) % 4];
-                tessellator.addVertex(from[0], height, from[1]);
-                tessellator.addVertex(to[0], height, to[1]);
-            }
-            tessellator.addVertex(0, height - 0.2D, 0);
-            tessellator.addVertex(0, height + 0.3D, 0);
-            tessellator.draw();
+            RenderGlobal.drawOutlinedBoundingBox(
+                chair.boundingBox.getOffsetBoundingBox(-chair.posX, -chair.posY, -chair.posZ),
+                0xFF0000);
         } finally {
             GL11.glPopMatrix();
             GL11.glPopAttrib();
