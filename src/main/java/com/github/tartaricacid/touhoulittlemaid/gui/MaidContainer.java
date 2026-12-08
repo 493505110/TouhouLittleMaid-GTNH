@@ -35,10 +35,10 @@ public class MaidContainer extends AbstractMaidContainer {
         addSlotToContainer(new MaidSlot(inventory, MaidInventory.MAIN_HAND, 87, 77));
         addSlotToContainer(new MaidSlot(inventory, MaidInventory.OFF_HAND, 121, 77));
         // Armour: upstream loop maps SLOT_IDS[2*i+j] to the reversed handler index.
-        addSlotToContainer(new MaidSlot(inventory, MaidInventory.HEAD, 94, 37));
-        addSlotToContainer(new MaidSlot(inventory, MaidInventory.CHEST, 114, 37));
-        addSlotToContainer(new MaidSlot(inventory, MaidInventory.LEGS, 94, 57));
-        addSlotToContainer(new MaidSlot(inventory, MaidInventory.FEET, 114, 57));
+        addSlotToContainer(new MaidArmorSlot(inventory, MaidInventory.HEAD, 94, 37));
+        addSlotToContainer(new MaidArmorSlot(inventory, MaidInventory.CHEST, 114, 37));
+        addSlotToContainer(new MaidArmorSlot(inventory, MaidInventory.LEGS, 94, 57));
+        addSlotToContainer(new MaidArmorSlot(inventory, MaidInventory.FEET, 114, 57));
         // Six visible backpack slots.
         for (int i = 0; quickSlots && i < 6; i++) {
             addSlotToContainer(new MaidBackpackSlot(maid, MaidInventory.EQUIPMENT_SLOTS + i, 143 + 18 * i, 37));
@@ -126,6 +126,18 @@ public class MaidContainer extends AbstractMaidContainer {
         @Override
         public boolean isItemValid(ItemStack stack) {
             return this.inventory.isItemValidForSlot(this.getSlotIndex(), stack);
+        }
+    }
+
+    private static final class MaidArmorSlot extends MaidSlot {
+
+        private MaidArmorSlot(IInventory inventory, int index, int x, int y) {
+            super(inventory, index, x, y);
+        }
+
+        @Override
+        public int getSlotStackLimit() {
+            return 1;
         }
     }
 

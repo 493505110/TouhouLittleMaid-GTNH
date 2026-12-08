@@ -6,7 +6,6 @@ import java.util.function.Predicate;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.inventory.IInventory;
-import net.minecraft.item.ItemArmor;
 import net.minecraft.item.ItemStack;
 import net.minecraftforge.common.MinecraftForge;
 
@@ -336,17 +335,12 @@ public class MaidInventory implements IInventory {
     public boolean isItemValidForSlot(int slot, ItemStack stack) {
         switch (slot) {
             case HEAD:
-                return stack != null && stack.getItem() instanceof ItemArmor
-                    && ((ItemArmor) stack.getItem()).armorType == 0;
             case CHEST:
-                return stack != null && stack.getItem() instanceof ItemArmor
-                    && ((ItemArmor) stack.getItem()).armorType == 1;
             case LEGS:
-                return stack != null && stack.getItem() instanceof ItemArmor
-                    && ((ItemArmor) stack.getItem()).armorType == 2;
             case FEET:
-                return stack != null && stack.getItem() instanceof ItemArmor
-                    && ((ItemArmor) stack.getItem()).armorType == 3;
+                // PORT: upstream Slot#mayPlace delegates to canEquip; Forge 1.7.10 exposes the armor hook on Item.
+                return stack != null && stack.getItem()
+                    .isValidArmor(stack, slot - HEAD, this.maid);
             default:
                 return slot >= 0 && slot < getAvailableMaxIndex()
                     && !GeneralConfig.containsItem(GeneralConfig.maidBackpackBlacklist, stack);
