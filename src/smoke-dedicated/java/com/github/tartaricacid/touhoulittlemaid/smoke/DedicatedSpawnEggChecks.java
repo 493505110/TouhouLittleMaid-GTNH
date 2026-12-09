@@ -1,0 +1,274 @@
+package com.github.tartaricacid.touhoulittlemaid.smoke;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityList;
+import net.minecraft.entity.EntityLiving;
+import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.init.Blocks;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
+import net.minecraft.network.NetHandlerPlayServer;
+import net.minecraft.network.NetworkManager;
+import net.minecraft.network.Packet;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.management.ItemInWorldManager;
+import net.minecraft.tileentity.TileEntityDispenser;
+import net.minecraft.tileentity.TileEntityMobSpawner;
+import net.minecraft.util.AxisAlignedBB;
+import net.minecraft.world.WorldServer;
+import net.minecraft.world.WorldSettings;
+
+import com.github.tartaricacid.touhoulittlemaid.entity.monster.EntityFairy;
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
+import com.mojang.authlib.GameProfile;
+
+/** MIT. Representative release-JAR spawn egg wiring through native players, dispensers and spawner tiles. */
+public final class DedicatedSpawnEggChecks {
+
+    private static final int X = 704;
+    private static final int Y = 100;
+    private static final int Z = 592;
+    private final List<Entity> fixtures = new ArrayList<>();
+    private WorldServer world;
+    private EntityPlayerMP player;
+
+    public void check(WorldServer world) {
+        this.world = world;
+        MinecraftServer server = MinecraftServer.getServer();
+        for (int chunkX = 42; chunkX <= 46; chunkX++) for (int chunkZ = 35; chunkZ <= 39; chunkZ++) {
+            world.theChunkProviderServer.loadChunk(chunkX, chunkZ);
+        }
+        this.player = new EntityPlayerMP(
+            server,
+            world,
+            new GameProfile(UUID.randomUUID(), "ReleaseEggs"),
+            new ItemInWorldManager(world));
+        this.player.theItemInWorldManager.setGameType(WorldSettings.GameType.SURVIVAL);
+        this.player.playerNetServerHandler = new NetHandlerPlayServer(server, new NetworkManager(false), this.player) {
+
+            @Override
+            public void sendPacket(Packet packet) {}
+        };
+        require(
+            !server.getConfigurationManager()
+                .func_152596_g(this.player.getGameProfile()),
+            "release spawn egg fixture is a non-operator player");
+        this.player.setPosition(X - 2.5D, Y, Z + 0.5D);
+        require(world.spawnEntityInWorld(this.player), "spawn native release egg player");
+        try {
+            for (Item egg : new Item[] { ModItems.MAID_SPAWN_EGG, ModItems.FAIRY_SPAWN_EGG }) {
+                ground(egg);
+                dispenser(egg);
+                liquid(egg);
+                spawner(egg);
+            }
+            System.out.println(
+                "DEDICATED_SPAWN_EGG_WIRING_PASS eggs=maid/fairy namedGround=true nativeDispenser=true"
+                    + " sourceLiquid=true liquidCreative=true nonOpSpawner=true spawnerNbt=true spawnData=true"
+                    + " spawnPotentials=true registryInstantiation=true actualSocket=false");
+        } finally {
+            for (Entity fixture : this.fixtures) fixture.setDead();
+            this.player.setDead();
+        }
+    }
+
+    private void prepare() {
+        for (Entity fixture : this.fixtures) fixture.setDead();
+        this.fixtures.clear();
+        this.player.theItemInWorldManager.setGameType(WorldSettings.GameType.SURVIVAL);
+        this.player.setPosition(X - 2.5D, Y, Z + 0.5D);
+        this.player.rotationYaw = this.player.prevRotationYaw = 0.0F;
+        this.player.rotationPitch = this.player.prevRotationPitch = 0.0F;
+        this.player.inventory.currentItem = 0;
+        this.player.inventory.setInventorySlotContents(0, null);
+        for (int x = X - 3; x <= X + 5; x++) for (int z = Z - 3; z <= Z + 3; z++) {
+            this.world.setBlock(x, Y - 1, z, Blocks.stone, 0, 2);
+            for (int y = Y; y <= Y + 5; y++) this.world.setBlock(x, y, z, Blocks.air, 0, 2);
+        }
+    }
+
+    private ItemStack named(Item egg, String suffix) {
+        ItemStack stack = new ItemStack(egg, 2);
+        stack.setStackDisplayName("release-" + (egg == ModItems.MAID_SPAWN_EGG ? "maid-" : "fairy-") + suffix);
+        return stack;
+    }
+
+    private void ground(Item egg) {
+        prepare();
+        ItemStack stack = named(egg, "ground");
+        this.player.inventory.setInventorySlotContents(0, stack);
+        require(
+            this.player.theItemInWorldManager
+                .activateBlockOrUseItem(this.player, this.world, stack, X, Y - 1, Z, 1, 0.5F, 1.0F, 0.5F),
+            "release ground egg uses native ItemInWorldManager");
+        EntityLiving spawned = onlyEggEntity(egg);
+        require(
+            stack.getDisplayName()
+                .equals(spawned.getCustomNameTag()),
+            "release ground egg applies explicit custom name");
+        require(stack.stackSize == 1, "release ground egg consumes one in survival");
+    }
+
+    private void dispenser(Item egg) {
+        prepare();
+        this.world.setBlock(X, Y, Z, Blocks.dispenser, 5, 2);
+        this.world.setBlockMetadataWithNotify(X, Y, Z, 5, 2);
+        TileEntityDispenser tile = (TileEntityDispenser) this.world.getTileEntity(X, Y, Z);
+        require(tile != null, "release native dispenser tile exists");
+        ItemStack stack = named(egg, "dispenser");
+        tile.setInventorySlotContents(0, stack);
+        this.world.setBlock(X, Y, Z - 1, Blocks.redstone_block, 0, 3);
+        require((this.world.getBlockMetadata(X, Y, Z) & 8) != 0, "native redstone edge schedules release dispenser");
+        this.world.tickUpdates(true);
+        EntityLiving spawned = onlyEggEntity(egg);
+        require(
+            stack.getDisplayName()
+                .equals(spawned.getCustomNameTag()),
+            "release registered dispenser behavior applies egg name");
+        require(
+            tile.getStackInSlot(0) != null && tile.getStackInSlot(0).stackSize == 1,
+            "release native dispenser consumes one egg");
+        tile.setInventorySlotContents(0, null);
+    }
+
+    private void liquid(Item egg) {
+        prepare();
+        this.world.setBlock(X, Y, Z, Blocks.water, 0, 2);
+        this.player.setPosition(X + 0.5D, Y + 2.0D, Z + 0.5D);
+        this.player.rotationPitch = this.player.prevRotationPitch = 90.0F;
+        ItemStack stack = named(egg, "liquid");
+        this.player.inventory.setInventorySlotContents(0, stack);
+        require(
+            this.player.theItemInWorldManager.tryUseItem(this.player, this.world, stack),
+            "release native liquid right-click changes survival egg stack");
+        EntityLiving spawned = onlyEggEntity(egg);
+        require(
+            stack.getDisplayName()
+                .equals(spawned.getCustomNameTag()),
+            "release liquid egg applies name after initialization");
+        require(stack.stackSize == 1, "release source liquid consumes one survival egg");
+        require(
+            Math.abs(spawned.posX - (X + 0.5D)) < 1.0E-6D && Math.abs(spawned.posY - Y) < 1.0E-6D
+                && Math.abs(spawned.posZ - (Z + 0.5D)) < 1.0E-6D,
+            "release liquid spawn uses the source cell center without ground offset");
+        spawned.setDead();
+        this.player.theItemInWorldManager.setGameType(WorldSettings.GameType.CREATIVE);
+        ItemStack creative = named(egg, "liquid-creative");
+        this.player.inventory.setInventorySlotContents(0, creative);
+        this.player.theItemInWorldManager.tryUseItem(this.player, this.world, creative);
+        require(creative.stackSize == 2, "release creative liquid use preserves eggs");
+        require(
+            creative.getDisplayName()
+                .equals(onlyEggEntity(egg).getCustomNameTag()),
+            "release creative liquid use actually spawns the named entity");
+    }
+
+    private void spawner(Item egg) {
+        prepare();
+        this.world.setBlock(X, Y, Z, Blocks.mob_spawner, 0, 2);
+        TileEntityMobSpawner tile = (TileEntityMobSpawner) this.world.getTileEntity(X, Y, Z);
+        require(tile != null, "release native spawner tile exists");
+        NBTTagCompound seed = new NBTTagCompound();
+        tile.writeToNBT(seed);
+        seed.setString("EntityId", "Pig");
+        NBTTagCompound spawnData = new NBTTagCompound();
+        spawnData.setString("CustomName", "preserved-release-spawner");
+        spawnData.setFloat("Health", 7.0F);
+        spawnData.setFloat("HealF", 7.0F);
+        seed.setTag("SpawnData", spawnData);
+        NBTTagCompound potential = new NBTTagCompound();
+        potential.setString("Type", "Cow");
+        potential.setInteger("Weight", 3);
+        potential.setTag("Properties", new NBTTagCompound());
+        NBTTagList potentials = new NBTTagList();
+        potentials.appendTag(potential);
+        seed.setTag("SpawnPotentials", potentials);
+        tile.readFromNBT(seed);
+        ItemStack stack = named(egg, "spawner");
+        this.player.inventory.setInventorySlotContents(0, stack);
+        require(
+            this.player.theItemInWorldManager
+                .activateBlockOrUseItem(this.player, this.world, stack, X, Y, Z, 1, 0.5F, 1.0F, 0.5F),
+            "release non-operator native item use handles the spawner");
+        require(stack.stackSize == 1, "release survival spawner edit consumes one egg");
+        require(eggEntities().isEmpty(), "release spawner edit does not create an adjacent entity");
+        String registered = (String) EntityList.classToStringMapping.get(type(egg));
+        require(registered != null && !registered.isEmpty(), "release entity has an actual legacy registration name");
+        require(
+            registered.equals(
+                tile.func_145881_a()
+                    .getEntityNameToSpawn()),
+            "release spawner current type changes despite prior SpawnData");
+        NBTTagCompound saved = new NBTTagCompound();
+        tile.writeToNBT(saved);
+        require(
+            registered.equals(saved.getString("EntityId")),
+            "release spawner serializes the legacy entity registration");
+        require(
+            spawnData.equals(saved.getCompoundTag("SpawnData")),
+            "release spawner retains unrelated existing spawn data");
+        require(
+            potentials.equals(saved.getTagList("SpawnPotentials", 10)),
+            "release spawner retains its weighted future spawn candidates");
+        tile.readFromNBT(saved);
+        require(
+            registered.equals(
+                tile.func_145881_a()
+                    .getEntityNameToSpawn()),
+            "release spawner NBT reload retains changed current type");
+        Entity spawned = EntityList.createEntityByName(
+            tile.func_145881_a()
+                .getEntityNameToSpawn(),
+            this.world);
+        require(
+            spawned != null && spawned.getClass() == type(egg),
+            "release saved spawner name resolves to the actual registered entity");
+        spawned.setPosition(X + 2.5D, Y, Z + 0.5D);
+        this.fixtures.add(spawned);
+        tile.func_145881_a()
+            .func_98265_a(spawned);
+        require(
+            this.world.getEntityByID(spawned.getEntityId()) == spawned,
+            "native spawner creation joins the registered entity to the dedicated world");
+        require(
+            "preserved-release-spawner".equals(((EntityLiving) spawned).getCustomNameTag()),
+            "native spawner creation applies preserved spawn data");
+        require(
+            Math.abs(((EntityLiving) spawned).getHealth() - 7.0F) < 0.001F,
+            "native spawner creation applies preserved health");
+    }
+
+    private Class<? extends EntityLiving> type(Item egg) {
+        return egg == ModItems.MAID_SPAWN_EGG ? EntityMaid.class : EntityFairy.class;
+    }
+
+    private List<EntityLiving> eggEntities() {
+        List<EntityLiving> result = new ArrayList<>();
+        for (EntityLiving living : this.world.getEntitiesWithinAABB(
+            EntityLiving.class,
+            AxisAlignedBB.getBoundingBox(X - 4, Y - 2, Z - 4, X + 7, Y + 8, Z + 4))) {
+            if (!living.isDead && (living instanceof EntityMaid || living instanceof EntityFairy)) result.add(living);
+        }
+        return result;
+    }
+
+    private EntityLiving onlyEggEntity(Item egg) {
+        List<EntityLiving> entities = eggEntities();
+        this.fixtures.addAll(entities);
+        require(entities.size() == 1, "exactly one release entity is created by the native egg entry");
+        EntityLiving spawned = entities.get(0);
+        require(spawned.getClass() == type(egg), "release egg creates its actual registered entity type");
+        return spawned;
+    }
+
+    private static void require(boolean condition, String message) {
+        DedicatedAcceptanceSmoke.require(condition, message);
+    }
+}
