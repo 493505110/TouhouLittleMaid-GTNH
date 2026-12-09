@@ -133,6 +133,9 @@ public class EntityChair extends AbstractEntityFromItem {
     @Override
     public boolean interactFirst(EntityPlayer player) {
         if (player.isSneaking()) {
+            if (interactNameTag(player)) {
+                return true;
+            }
             if (!this.worldObj.isRemote && canConfigure(player)) {
                 player.openGui(TouhouLittleMaid.INSTANCE, MaidGuiHandler.CHAIR, this.worldObj, getEntityId(), 0, 0);
             }

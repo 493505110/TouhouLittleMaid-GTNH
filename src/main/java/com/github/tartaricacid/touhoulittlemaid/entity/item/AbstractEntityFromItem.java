@@ -2,6 +2,7 @@ package com.github.tartaricacid.touhoulittlemaid.entity.item;
 
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.item.ItemNameTag;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.DamageSource;
@@ -31,6 +32,20 @@ public abstract class AbstractEntityFromItem extends Entity {
 
     public String getCustomName() {
         return dataWatcher.getWatchableObjectString(DATA_CUSTOM_NAME);
+    }
+
+    protected boolean interactNameTag(EntityPlayer player) {
+        ItemStack held = player.getCurrentEquippedItem();
+        if (held == null || !(held.getItem() instanceof ItemNameTag) || !held.hasDisplayName()) {
+            return false;
+        }
+        // PORT: upstream NameTagItem accepts these LivingEntity vehicles; the 1.7.10 item only accepts EntityLiving.
+        // A named tag consumes the interaction even for a dead target, but only live server entities are mutated.
+        if (!worldObj.isRemote && isEntityAlive()) {
+            copyNameFrom(held);
+            --held.stackSize;
+        }
+        return true;
     }
 
     @Override

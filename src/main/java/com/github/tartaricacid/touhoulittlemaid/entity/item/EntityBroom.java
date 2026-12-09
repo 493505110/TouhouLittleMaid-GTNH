@@ -289,6 +289,9 @@ public class EntityBroom extends AbstractEntityFromItem {
 
     @Override
     public boolean interactFirst(EntityPlayer player) {
+        if (player.isSneaking() || this.ridingEntity != null || this.riddenByEntity instanceof EntityPlayer) {
+            return interactNameTag(player);
+        }
         if (!player.isSneaking() && this.riddenByEntity == null && player.ridingEntity == null) {
             if (!this.worldObj.isRemote) {
                 player.mountEntity(this);
