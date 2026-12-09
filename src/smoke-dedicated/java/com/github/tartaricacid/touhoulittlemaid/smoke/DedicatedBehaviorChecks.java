@@ -115,7 +115,7 @@ public final class DedicatedBehaviorChecks {
         boolean previousGriefing = world.getGameRules()
             .getGameRuleBooleanValue("mobGriefing");
         try {
-            for (int cx = 28; cx <= 41; cx++) for (int cz = 28; cz <= 39; cz++) {
+            for (int cx = 28; cx <= 42; cx++) for (int cz = 28; cz <= 39; cz++) {
                 world.theChunkProviderServer.loadChunk(cx, cz);
             }
             this.player = player(world);
@@ -849,6 +849,9 @@ public final class DedicatedBehaviorChecks {
                 .addSensor(1, entity -> ++guiSensors[0]);
             CountingGoal guiGoal = new CountingGoal();
             maid.tasks.addTask(0, guiGoal);
+            require(
+                maid.addedToChunk && this.world.checkChunksExist(x - 32, 0, z - 32, x + 32, 0, z + 32),
+                "release GUI fixture satisfies the native World update chunk gate");
             advance(maid, 6);
             require(guiSensors[0] > 0 && guiGoal.updates > 0, "release GUI fixture starts with live Brain and goals");
             owner.inventory.setInventorySlotContents(0, null);

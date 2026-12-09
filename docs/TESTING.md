@@ -10554,3 +10554,27 @@ P 点与命名牌合并后的发布控制器构建 / 整包执行另记；夹具
 Java 17 / 21 / 25 各选择 3,256 类，最高 major 分别为 55 / 65 / 69，均合法。
 结果 `_work/upstream-round14-fixes/final-jar-check.json=PASS`。
 此为归档 / 许可 / 字节码选择验证，完整 Java 17 双端实际运行另记，Java 21 / 25 不据此宣称整包已新验。
+
+## 398. P6：固定包专服失败证据与验收场地区块门控修正
+
+第 397 节固定 JAR 的 Java 17 完整专服目录
+`_work/maid-dedicated-acceptance/java17-20261209-213153-722/`，实际运行 Temurin `17.0.21+9`，
+顶层 219 / 递归 220 个模组 JAR。写入 JVM 已正常结束，但没有写入 PASS，读取 JVM 未启动；
+runner session `24962` 退出 1，聚合日志 `_work/upstream-round14-fixes/java17-dedicated-final.log`。
+本次不是成功验收，也不是启动观察超时。
+
+`write.stdout.log:3408–3422` 在 `upstreamRound10Wiring` 的首轮真实 World 更新断言失败。
+GUI 女仆位于 `(644.5,100,584.5)`，目标原生 `World#updateEntityWithOptionalForce` 要求
+X/Z ±32 格的全部区块已加载，即 `cx=38..42, cz=34..38`；夹具原先只加载 `cx=28..41`，
+遗漏第 42 列。前一轮 x=628 的场景范围恰好止于第 41 列，因而先通过。
+现将预加载上限扩到 42，并在首个 GUI advance 前检查真实 `addedToChunk` / `checkChunksExist`；
+继续使用原生 World 更新，不手动递增实体时钟或调用替代 AI。
+
+发布控制器另加入六例妖精蛋原生实体交互：生存 / 创造的正常、加入取消及外层交互取消，
+覆盖末枚清槽、源 NBT、join 可观察名称、最终幼体名和原生 NBT 往返。
+runner 要求 `DEDICATED_FAIRY_OFFSPRING_PASS`；这些断言的实际整包结果须在 AUD-75 合入后另记。
+
+沿第 389 节两端控制器命令，JDK `25.0.5.1+2` 完整构建 / 打包通过 3m55s，
+47 任务（27 执行、20 up-to-date），配置缓存保存；独立控制器 16 类及附属 5 类均为 major ≤61。
+日志 `_work/upstream-round14-fixes/offspring-controller-build.log`。本轮只修改验收代码和 runner，
+未改生产；该构建成功不代替新固定包的实际 write / read 或客户端运行。

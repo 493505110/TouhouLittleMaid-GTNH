@@ -25,11 +25,16 @@ import net.minecraft.tileentity.TileEntityMobSpawner;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.world.WorldServer;
 import net.minecraft.world.WorldSettings;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.entity.EntityJoinWorldEvent;
+import net.minecraftforge.event.entity.player.EntityInteractEvent;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.monster.EntityFairy;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 import com.mojang.authlib.GameProfile;
+
+import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 
 /** MIT. Representative release-JAR spawn egg wiring through native players, dispensers and spawner tiles. */
 public final class DedicatedSpawnEggChecks {
@@ -40,6 +45,13 @@ public final class DedicatedSpawnEggChecks {
     private final List<Entity> fixtures = new ArrayList<>();
     private WorldServer world;
     private EntityPlayerMP player;
+    private EntityFairy offspringParent;
+    private EntityFairy offspring;
+    private String offspringJoinName;
+    private boolean interacting;
+    private boolean cancelOffspringJoin;
+    private boolean cancelOffspringInteraction;
+    private int offspringJoins;
 
     public void check(WorldServer world) {
         this.world = world;
@@ -64,6 +76,7 @@ public final class DedicatedSpawnEggChecks {
             "release spawn egg fixture is a non-operator player");
         this.player.setPosition(X - 2.5D, Y, Z + 0.5D);
         require(world.spawnEntityInWorld(this.player), "spawn native release egg player");
+        MinecraftForge.EVENT_BUS.register(this);
         try {
             for (Item egg : new Item[] { ModItems.MAID_SPAWN_EGG, ModItems.FAIRY_SPAWN_EGG }) {
                 ground(egg);
@@ -74,6 +87,14 @@ public final class DedicatedSpawnEggChecks {
                 spawner(egg);
                 entityData(egg);
             }
+            for (boolean creative : new boolean[] { false, true }) {
+                offspring(creative, false, false);
+                offspring(creative, true, false);
+                offspring(creative, false, true);
+            }
+            System.out.println(
+                "DEDICATED_FAIRY_OFFSPRING_PASS cases=6 nativePlayer=true joinNameBeforeExplicit=true"
+                    + " canceledJoinConsumes=true outerCancelPreserves=true creative=true lastEgg=true nbt=true actualSocket=false");
             System.out.println(
                 "DEDICATED_SPAWN_EGG_WIRING_PASS eggs=maid/fairy namedGround=true nativeDispenser=true"
                     + " sourceLiquid=true liquidCreative=true nonOpSpawner=true spawnerNbt=true spawnData=true"
@@ -82,9 +103,94 @@ public final class DedicatedSpawnEggChecks {
                 "DEDICATED_ENTITY_TAG_WIRING_PASS eggs=maid/fairy nativeUse=true redirectedType=true"
                     + " namePriority=true health=true forgeData=true sourceNbt=true reload=true actualSocket=false");
         } finally {
+            MinecraftForge.EVENT_BUS.unregister(this);
             for (Entity fixture : this.fixtures) fixture.setDead();
             this.player.setDead();
         }
+    }
+
+    @SubscribeEvent
+    public void offspringJoin(EntityJoinWorldEvent event) {
+        if (!this.interacting || event.world != this.world || !(event.entity instanceof EntityFairy fairy)) return;
+        this.offspringJoins++;
+        this.offspring = fairy;
+        this.offspringJoinName = fairy.getCustomNameTag();
+        this.fixtures.add(fairy);
+        if (this.cancelOffspringJoin) event.setCanceled(true);
+    }
+
+    @SubscribeEvent
+    public void offspringInteraction(EntityInteractEvent event) {
+        if (this.interacting && this.cancelOffspringInteraction
+            && event.entityPlayer == this.player
+            && event.target == this.offspringParent) event.setCanceled(true);
+    }
+
+    private void offspring(boolean creative, boolean cancelJoin, boolean cancelInteraction) {
+        prepare();
+        this.player.theItemInWorldManager
+            .setGameType(creative ? WorldSettings.GameType.CREATIVE : WorldSettings.GameType.SURVIVAL);
+        this.offspringParent = new EntityFairy(this.world);
+        this.offspringParent.setPosition(X + 0.375D, Y + 0.125D, Z + 0.625D);
+        this.offspringParent.setCustomNameTag("release-parent");
+        this.fixtures.add(this.offspringParent);
+        require(this.world.spawnEntityInWorld(this.offspringParent), "release offspring parent joins the actual world");
+        ItemStack stack = named(ModItems.FAIRY_SPAWN_EGG, "offspring");
+        stack.stackSize = 1;
+        stack.getTagCompound()
+            .setString("ReleaseOrigin", "native-offspring");
+        ItemStack original = stack.copy();
+        this.player.inventory.setInventorySlotContents(0, stack);
+        this.offspring = null;
+        this.offspringJoinName = null;
+        this.offspringJoins = 0;
+        this.cancelOffspringJoin = cancelJoin;
+        this.cancelOffspringInteraction = cancelInteraction;
+        this.interacting = true;
+        boolean handled;
+        try {
+            handled = this.player.interactWith(this.offspringParent);
+        } finally {
+            this.interacting = false;
+            this.cancelOffspringJoin = this.cancelOffspringInteraction = false;
+        }
+        require(handled == !cancelInteraction, "release offspring return follows the outer interaction cancellation");
+        require(
+            stack.stackSize == (creative || cancelInteraction ? 1 : 0)
+                && ItemStack.areItemStackTagsEqual(original, stack),
+            "release offspring consumes the survival last egg after join cancellation and preserves source NBT");
+        require(
+            (creative || cancelInteraction) ? this.player.getHeldItem() == stack : this.player.getHeldItem() == null,
+            "release native player preserves creative eggs and clears the consumed survival slot");
+        require(
+            this.offspringJoins == (cancelInteraction ? 0 : 1),
+            "release offspring attempts exactly the expected join");
+        require(
+            "release-parent".equals(this.offspringParent.getCustomNameTag()),
+            "release offspring preserves parent name");
+        if (cancelInteraction) {
+            require(this.offspring == null, "release outer cancellation never creates an offspring candidate");
+            return;
+        }
+        require(
+            this.offspring != null && this.offspring.isBabyFairy()
+                && !original.getDisplayName()
+                    .equals(this.offspringJoinName)
+                && original.getDisplayName()
+                    .equals(this.offspring.getCustomNameTag()),
+            "release join observes initialization before the explicit egg name is applied to the baby");
+        require(
+            this.world.loadedEntityList.contains(this.offspring) == !cancelJoin
+                && (this.world.getEntityByID(this.offspring.getEntityId()) == this.offspring) == !cancelJoin,
+            "release join cancellation excludes the candidate from both actual world indexes");
+        NBTTagCompound saved = new NBTTagCompound();
+        require(this.offspring.writeToNBTOptional(saved), "release offspring candidate writes native NBT");
+        Entity restored = EntityList.createEntityFromNBT(saved, this.world);
+        require(
+            restored instanceof EntityFairy fairy && fairy.isBabyFairy()
+                && original.getDisplayName()
+                    .equals(fairy.getCustomNameTag()),
+            "release offspring retains baby state and explicit name through NBT reload");
     }
 
     private void prepare() {
