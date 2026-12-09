@@ -60,6 +60,10 @@ import com.github.tartaricacid.touhoulittlemaid.entity.ai.navigation.MaidPathFin
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.navigation.MaidSwimPathFinder;
 import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackFurnace;
 import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackTank;
+import com.github.tartaricacid.touhoulittlemaid.entity.item.AbstractEntityFromItem;
+import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityBroom;
+import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityChair;
+import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityPowerPoint;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
@@ -118,6 +122,8 @@ public final class DedicatedBehaviorChecks {
             upstreamRound7Wiring();
             upstreamRound8Wiring();
             upstreamRound10Wiring();
+            vehicleNameTags();
+            powerPointClock();
             new DedicatedSpawnEggChecks().check(world);
             System.out.println(
                 "DEDICATED_CURRENT_BEHAVIORS_WRITE_PASS nativeEntityUpdates=" + this.nativeUpdates
@@ -142,6 +148,97 @@ public final class DedicatedBehaviorChecks {
             "all 25 picnic cells participate in Forge rollback");
         require(event.itemInHand == this.source, "Forge exposes the actual source basket");
         if (this.cancelPlacement) event.setCanceled(true);
+    }
+
+    private void powerPointClock() {
+        // Keep the native World update's 32-block chunk guard inside the loaded fixture area.
+        final int x = 610, z = 600;
+        floor(x - 2, x + 6, z - 2, z + 2);
+        EntityPlayerMP follower = player(this.world);
+        follower.setPosition(x + 4, Y, z);
+        require(this.world.spawnEntityInWorld(follower), "release P point seeker joins native player lookup");
+        this.fixtures.add(follower);
+        EntityPowerPoint point = new EntityPowerPoint(this.world, x, Y, z, 17);
+        point.setEntityId(1000000);
+        require(this.world.spawnEntityInWorld(point), "release P point joins a loaded native chunk");
+        this.fixtures.add(point);
+        try {
+            for (int frame = 1; frame <= 22; frame++) {
+                point.setPosition(x, Y, z);
+                point.motionX = point.motionY = point.motionZ = 0;
+                this.world.updateEntity(point);
+                require(point.ticksExisted == frame, "release native World advances P point counter once");
+                require(
+                    frame < 22 ? point.motionX == 0 : point.motionX > 0,
+                    "release P point follows the upstream independent query phase");
+            }
+            NBTTagCompound saved = new NBTTagCompound();
+            point.writeToNBT(saved);
+            require(saved.getShort("Age") == 22 && saved.getShort("Value") == 17, "release P point NBT age and value");
+            System.out.println("DEDICATED_POWER_POINT_CLOCK_PASS frames=22 nativeWorld=true phase=true nbt=true");
+        } finally {
+            this.world.removeEntity(point);
+            this.world.removeEntity(follower);
+        }
+    }
+
+    private void vehicleNameTags() {
+        try {
+            for (boolean broom : new boolean[] { false, true }) {
+                for (int mode = 0; mode < 3; mode++) {
+                    boolean creative = mode == 1;
+                    int count = mode == 2 ? 1 : 2;
+                    this.player.theItemInWorldManager
+                        .setGameType(creative ? WorldSettings.GameType.CREATIVE : WorldSettings.GameType.SURVIVAL);
+                    this.player.setSneaking(true);
+                    AbstractEntityFromItem vehicle = broom ? new EntityBroom(this.world) : new EntityChair(this.world);
+                    vehicle.setPosition(612, Y, 600);
+                    require(this.world.spawnEntityInWorld(vehicle), "release naming target joins registered world");
+                    this.fixtures.add(vehicle);
+                    ItemStack tag = new ItemStack(Items.name_tag, count);
+                    tag.setStackDisplayName("Release vehicle name");
+                    tag.getTagCompound()
+                        .setString("Unrelated", "release-kept");
+                    NBTTagCompound original = (NBTTagCompound) tag.getTagCompound()
+                        .copy();
+                    this.player.inventory.setInventorySlotContents(0, tag);
+                    require(this.player.interactWith(vehicle), "release native player applies named tag");
+                    require(
+                        tag.getDisplayName()
+                            .equals(vehicle.getCustomName()),
+                        "release actual vehicle renamed");
+                    require(
+                        tag.stackSize == (creative ? count : count - 1),
+                        "release native creative quantity restoration");
+                    require(original.equals(tag.getTagCompound()), "release name tag NBT remains intact");
+                    require(
+                        this.player.getHeldItem() == (mode == 2 ? null : tag),
+                        "release last tag clears native slot");
+                    require(this.player.ridingEntity == null, "release naming precedes mount");
+                    NBTTagCompound saved = new NBTTagCompound();
+                    vehicle.writeToNBT(saved);
+                    AbstractEntityFromItem loaded = broom ? new EntityBroom(this.world) : new EntityChair(this.world);
+                    loaded.readFromNBT(saved);
+                    require(
+                        tag.getDisplayName()
+                            .equals(loaded.getCustomName()),
+                        "release vehicle name survives NBT");
+                    require(
+                        tag.getDisplayName()
+                            .equals(
+                                loaded.getPickedResult(null)
+                                    .getDisplayName()),
+                        "release recovery item retains name");
+                    this.world.removeEntity(vehicle);
+                }
+            }
+            System.out.println(
+                "DEDICATED_VEHICLE_NAME_TAG_PASS cases=6 nativePlayer=true survival=true creative=true last=true nbt=true");
+        } finally {
+            this.player.setSneaking(false);
+            this.player.theItemInWorldManager.setGameType(WorldSettings.GameType.SURVIVAL);
+            this.player.inventory.setInventorySlotContents(0, null);
+        }
     }
 
     private void picnic() {

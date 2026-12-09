@@ -10395,7 +10395,7 @@ visual 工作树 `_work/spawner64-evidence/entitytag-ground68-regression.log`，
 
 原生完整构建 / 客户端成功 5m5s，39 任务（16 执行）；Angelica 成功 2m44s，19 任务（1 执行）。
 两次 `MAID_GARAGE_KIT_PARTICLE_PASS checks=122 hitSides=6 destroyFragments=64 clay=true`，
-其中功能语义检查 42 次，80 次为有界 bootstrap 等待；不将后者当作额外功能覆盖。
+其中功能语义检查 41 次，81 次为有界 bootstrap 等待；不将后者当作额外功能覆盖。
 工作树 `_work/maid-garage-kit-particle-smoke/{native-pass,angelica-pass}.log`，两目录 `result.txt=PASS`。
 
 通过 `EffectRenderer#addBlockHitEffects/addBlockDestroyEffects` 真实分派到注册方块，
@@ -10406,7 +10406,7 @@ visual 工作树 `_work/spawner64-evidence/entitytag-ground68-regression.log`，
 图形为 Mesa 26.2.6 / llvmpipe、OpenGL 4.6，Angelica DIRECT；本专项没有截图 / 像素渲染，
 不称作画面验收。提交 `3004996` 合入为 `a4f3050`。
 
-主目录将相同 42 项检查加入独立发布客户端控制器，并用 FML ReflectionHelper 同时支持 MCP / SRG
+主目录将相同 41 项检查加入独立发布客户端控制器，并用 FML ReflectionHelper 同时支持 MCP / SRG
 `particleIcon` 字段；独立 smoke 自动建世界流程在整包控制器 mode 下不注册。
 `spotlessApply build verifyMaidDedicatedAcceptanceJars packageMaidClientSmoke`（沿第 389 节 2 GiB 参数）
 成功 4m19s，47 任务（26 执行、21 up-to-date），日志 `_work/upstream-round14-fixes/particle-merged-build.log`。
@@ -10457,3 +10457,26 @@ dispenser `run-1796817020804/result.txt=PASS`。
 合并 AUD-69 / 70 后主目录沿第 389 节两款控制器打包命令再次完整构建通过，2m17s，
 47 任务（28 执行、19 up-to-date），日志 `_work/upstream-round14-fixes/power-boat-merged-build.log`。
 独立发布专服控制器也已加入双蛋真实用物的活船顶落点检查；编译 / 打包成功不代替实际整包执行。
+
+## 393. P2：坐垫与扫帚原生命名牌入口（AUD-71）
+
+独立工作树 `codex/upstream-round14-vehicle-name-tag`，JDK `25.0.5.1+2`：
+
+```powershell
+.\gradlew.bat -g D:/Projects/TouhouLittleMaid-GTNH/_work/gradle-home "-Dorg.gradle.jvmargs=-Xmx2G -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" -I scripts/vehicle-name-tag-smoke.gradle spotlessApply build runServer --console=plain
+```
+
+基线 `_work/vehicle-name-tag-evidence/baseline.log`、`run-1796817631241/result.txt=FAIL`，
+经真实 `EntityPlayer#interactWith` 在已命名物品分支失败；最终 `final.log` 完整构建 / 专服成功 2m11s，
+37 任务（15 执行、22 up-to-date），`VEHICLE_NAME_TAG_PASS scenarios=18 checks=139`，
+`_work/vehicle-name-tag-smoke/run-1796818939946/result.txt=PASS`。
+
+覆盖双载具生存 / 创造 / 末枚、空白牌、普通乘坐优先、已死目标、Forge 取消、玩家占座及扫帚自身乘坐回退；
+名称同步、实体 NBT 往返、恢复物品名和真实潜行攻击回收掉落通过。
+已死目标按精确上游消费交互，但不改名 / 扣栈；生存末枚清槽和创造恢复由原生玩家外层处理。
+独立提交 `bf545f0` 已合入为 `c37dc1a`。不把这一原生命名牌适配扩大为任意第三方 LivingEntity 物品回调兼容。
+
+P 点与命名牌合并后的发布控制器构建 / 整包执行另记；夹具将 P 点放在已加载区块的原生更新范围内，
+并让真实玩家加入世界，避免将直接构造玩家误当作原生最近玩家查询的候选。
+主目录沿第 389 节两端控制器打包命令完整构建成功 3m56s，47 任务（27 执行、20 up-to-date），
+日志 `_work/upstream-round14-fixes/name-tag-merged-build.log`；本结果只确认构建，整包运行另记。

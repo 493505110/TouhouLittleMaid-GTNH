@@ -1,8 +1,8 @@
 # 上游差异审计（2026-12-09 续查）
 
 第十三、十四轮确认的 AUD-61–68 已逐片修复并完成对应构建 / 专项。
-第十五轮继续发现 P 点独立计时、刷怪蛋实体碰撞面和载具命名牌入口（AUD-69–71），
-前两项已修复，命名牌适配仍在专项收尾；本轮固定发布包整体验收待合并完成后记录。
+第十五轮发现的 P 点独立计时、刷怪蛋实体碰撞面和载具命名牌入口（AUD-69–71）均已修复并通过专项。
+续查确认扫帚换乘和投掷 P 点取消生成消费（AUD-72–73），正在逐片验证；固定发布包整体验收待最终合并后记录。
 
 第十二轮在第十一轮修复期间续查网络 / 库存，新增 AUD-59–60：黑名单遗漏手部 / 炉输入，
 以及护甲槽拒绝原生头部装备和 Forge hook。两项已修复；AUD-60 也已补齐后续发现的原生热键入口。
@@ -1496,7 +1496,7 @@ FoxScroll，以及 GarageKit / Scarecrow / Bookshelf / Keyboard / Joy 普通交�
 
 ### AUD-71：坐垫与扫帚的已命名命名牌无法交互
 
-- 阶段 P2，严重度低；双端源码及精确原生命名牌字节码确认，正在独立实施。
+- 阶段 P2，严重度低；已修复，真实玩家交互 18 场景 139 项及完整构建通过，见 `TESTING.md` 第 393 节。
 - U `AbstractEntityFromItem` 继承 LivingEntity；`EntityChair#interact:108–110` 潜行时先调用
   `ItemStack#interactLivingEntity`，消费交互即不打开设置。`EntityBroom#interact:195–205` 在
   非乘坐路径返回父交互，玩家后续物品交互可达。
@@ -1506,3 +1506,26 @@ FoxScroll，以及 GarageKit / Scarecrow / Bookshelf / Keyboard / Joy 普通交�
   物品交互，`ItemNameTag#itemInteractionForEntity` 还进一步要求 EntityLiving。现有命名物品放置
   复制名称不等于补齐已放置载具命名；目标已有同步名称、NBT 与恢复掉落名可复用。
 - 本项适配已确认的原生命名牌行为；不将任意第三方旧式 LivingEntity item callback 宣称为可自动重定向。
+
+独立提交 `bf545f0` 已合入为 `c37dc1a`。名称同步、实体 NBT、恢复物品与实际回收掉落沿用原有机制。
+命名只进入坐垫潜行优先分支及扫帚上游真实物品回退分支；普通点击的乘坐优先保留。
+已骑其它实体玩家点击空扫帚的换乘条件另列 AUD-72，不通过扩大命名入口掩盖该差异。
+
+### AUD-72：玩家已骑其它实体时不能换乘空扫帚
+
+- 阶段 P2，严重度低；双端及原生换乘语义确认，独立验证中。
+- U `EntityBroom#interact` 检查玩家不潜行、扫帚自身不是乘客且控制乘客不是玩家，
+  再调用 `Player#startRiding`；没有拒绝已骑其它实体的玩家。
+- 精确官方 `Entity#startRiding` 在目标资格、循环和容量检查通过后先停止旧骑乘，再接入新载具。
+  目标 `Entity#mountEntity` 同样能清除旧关系并换乘。
+- L 原乘坐条件额外要求 `player.ridingEntity == null`，拒绝此普通可达操作。
+  本项对齐空扫帚换乘；1.7.10 单乘客平台不据此宣称具备现代多乘客机制。
+
+### AUD-73：P 点投掷被 Forge 取消生成时不消费也不计使用
+
+- 阶段 P2，严重度低；双端源码确认，独立验证中。
+- U `ItemPowerPoint#use` 在 `addFreshEntity` 后无条件结算物品使用统计和非创造数量，
+  不以加入世界返回值提前退出。
+- L `ItemPowerPoint#onItemRightClick` 在 `spawnEntityInWorld` 返回 false 时直接返回原栈，
+  Forge `EntityJoinWorldEvent` 取消实际投掷实体可触发此路径。
+- 应保留取消后的世界拒绝结果，同时按上游消费生存物品及结算使用；原生玩家负责创造数量恢复和末枚清槽。
