@@ -30,6 +30,8 @@ public class EntityPowerPoint extends Entity {
 
     private int health = 5;
     private int age;
+    // PORT: upstream EntityPowerPoint hides Entity#tickCount and advances it after followingMovement.
+    private int followClock;
     private int followingTicks;
     private EntityPlayer followingPlayer;
 
@@ -126,7 +128,7 @@ public class EntityPowerPoint extends Entity {
             this.motionY *= -0.9D;
         }
 
-        ++this.ticksExisted;
+        ++this.followClock;
         ++this.age;
         if (this.age >= MAX_AGE) {
             setDead();
@@ -134,11 +136,11 @@ public class EntityPowerPoint extends Entity {
     }
 
     private void followNearestPlayer() {
-        if (this.followingTicks < this.ticksExisted - 20 + this.getEntityId() % 100) {
+        if (this.followingTicks < this.followClock - 20 + this.getEntityId() % 100) {
             if (this.followingPlayer == null || this.followingPlayer.getDistanceSqToEntity(this) > 64.0D) {
                 this.followingPlayer = this.worldObj.getClosestPlayerToEntity(this, 8.0D);
             }
-            this.followingTicks = this.ticksExisted;
+            this.followingTicks = this.followClock;
         }
         EntityPlayer player = this.followingPlayer;
         if (player == null) {
