@@ -1154,7 +1154,7 @@ AUD-48 已由共享物品绘制入口补齐逐 pass 染色和绘制，Forge 自�
 | AUD-55 | 庭灯降低容量后拆下重放会截断旧储量 | 中 | P2 / P4 | 已修复；TESTING 第 378 节 |
 | AUD-56 | 中 / 大型雕像模型及底座没有按占用体积居中 | 中 | P5 | 已修复；TESTING 第 381 节 |
 | AUD-57 | 雕像相对四向旋转顺序与上游相反 | 低 | P5 | 已修复；TESTING 第 381 节 |
-| AUD-58 | 已命名扫帚缺少准星悬停名称显示 | 低 | P5 | 源码确认，待修复 / 专项 |
+| AUD-58 | 已命名扫帚缺少准星悬停名称显示 | 低 | P5 | 已修复；TESTING 第 382 节 |
 
 ### AUD-54：GUI 持续期没有暂停 Brain 行为
 
@@ -1257,6 +1257,10 @@ Brain / extra sensors 及原生 behavior selectors 暂停，导航、移动 / �
   `RenderManager.java:114` 的 `field_147941_i` 提供准星目标；本端女仆也已使用该字段。
   无需引入现代文本或实体渲染 API，不属于声音 / 输入法 / 驱动验收边界。
 
+已恢复此前完成但未合入的实现 `1a67742`，合入为 `a5e4aa6`。目标原生准星结果
+`objectMouseOver.entityHit` 可识别非 Living 扫帚；命名标签使用原生 API，保持 GUI / 可见性 /
+乘客和距离限制。原生及 Angelica 各 47 项和截图通过，证据见 `TESTING.md` 第 382 节。
+
 ### 本轮检查与验证边界
 
 初审时五项均仅完成双端源码及真实注册 / 调用入口核对；当时尚未修改生产实现或运行新专项，
@@ -1341,7 +1345,7 @@ NBT 及 Forge 拒绝 / 碰撞失败守恒 14 场景 146 项通过。独立提交
 
 ### AUD-62：两类刷怪蛋没有发射器生成行为
 
-- 阶段 P2 / P3，严重度中；源码及继承注册确认，安排在 AUD-61 后独立实施。
+- 阶段 P2 / P3，严重度中；已修复，完整构建及 30 场景 476 项通过，见 `TESTING.md` 第 384 节。
 - 正常场景：将女仆蛋或妖精蛋放入普通发射器，通电。L 没有为两类物品注册发射器行为，
   目标 `BlockDispenser.java:32,169` 查不到对应项即走 `BehaviorDefaultDispenseItem`，只抛出物品。
 - U 两类蛋均经 `ForgeSpawnEggItem` 构造加入 `MOD_EGGS`；精确 Forge 1.20.1-47.2.0 sources
@@ -1356,7 +1360,7 @@ NBT 及 Forge 拒绝 / 碰撞失败守恒 14 场景 146 项通过。独立提交
 
 ### AUD-63：两类刷怪蛋没有液体右键生成入口
 
-- 阶段 P2 / P3，严重度低；原生继承入口确认，排在前两片后继续实现。
+- 阶段 P2 / P3，严重度低；已修复，完整构建及 28 场景 273 项通过，见 `TESTING.md` 第 385 节。
 - 官方 1.20.1 `SpawnEggItem#use:99–128` 用 `SOURCE_ONLY` 射线寻找 `LiquidBlock`，核对权限后
   交 `EntityType#spawn`，原 stack 的名称配置仍生效；Forge 子类没有覆写掉该入口。
 - L 两类蛋继承普通 `Item` 且均未覆写 `onItemRightClick`，对液体右键只返回原 stack，不生成实体。
@@ -1366,7 +1370,7 @@ NBT 及 Forge 拒绝 / 碰撞失败守恒 14 场景 146 项通过。独立提交
 
 ### AUD-64：两类刷怪蛋不能设置原生刷怪笼
 
-- 阶段 P2 / P3，严重度低；原生继承入口确认，按独立片实施。
+- 阶段 P2 / P3，严重度低；已修复，完整构建及 14 场景 160 项通过，见 `TESTING.md` 第 386 节。
 - 官方 1.20.1 `SpawnEggItem#useOn` 的起始刷怪笼分支识别 `Blocks.SPAWNER` / `SpawnerBlockEntity`，
   调用 `setEntityId`，标记与发送方块更新，再消费一枚蛋；该分支由两类 Forge 蛋继承。
 - L 两类蛋没有刷怪笼分支，仍按普通方块邻格生成实体；未为目标 tile 写入实体注册名。
@@ -1375,3 +1379,30 @@ NBT 及 Forge 拒绝 / 碰撞失败守恒 14 场景 146 项通过。独立提交
   `EntityList` 实际注册，不能把现代 registry ID 或裸类名直接写入目标 NBT。
 - 需分别核对现代和目标的外层权限 / 创造模式处理，真实玩家用物、tile NBT / 重载与实际生成
   证明接线，不能只测试 setter；本轮没有把上述继承入口列作代际范围排除。
+
+AUD-62 / 63 / 64 的独立提交 `84a7b24` / `8e5576c` / `3241f81` 已合入主分支。
+发射器和液体按精确上游的 Forge 取消语义消费；刷怪笼使用实际目标注册名并保留旧属性 / 候选。
+各专项通过不外推为现代 NBT schema 或固定发布包已通过，后续差异单独登记。
+
+## 第十四轮续查（2026-12-09，053993d）
+
+### AUD-65：刷怪蛋遗漏 EntityTag 目标解析与属性配置
+
+- 阶段 P2 / P3，严重度中；精确上游依赖及目标 API 确认，正在实施。
+- U 两类蛋继承 `ForgeSpawnEggItem#getType`；Forge `1.20.1-47.2.0` 的
+  `SpawnEggItem.java.patch` 保留 `EntityTag.id` → `EntityType.byString`，未知值回落默认类型。
+  官方 `SpawnEggItem-1.20.1.javap.txt` 的 `a(qr)` 0–61 字节码也确认这一流程。
+  该解析共同服务方块、液体、发射器和刷怪笼，不是仅保存无效自定义字段。
+- U `EntityType#createDefaultStackConfig` → `appendDefaultStackConfig` 先追加栈名再追加
+  `updateCustomEntityTag`，生成初始化后执行配置。官方 `EntityType` 字节码确认完整快照与
+  `EntityTag` 递归合并再 load，并按实体 `onlyOpCanSetNbt` 和玩家 OP 身份限制特殊实体配置。
+- L 两类方块入口及新增液体 / 发射器固定 `new EntityMaid/EntityFairy`，仅复制栈名；
+  `SpawnEggSpawner` 同样只读取蛋的固定 class。没有解析 `EntityTag.id` 或合并实体属性。
+- 目标 `EntityList.stringToClassMapping` / `createEntityByName`、`Entity#writeToNBT/readFromNBT`、
+  `NBTTagCompound#func_150296_c/getTag/setTag` 均可承担这一契约。注册名及 NBT 字段需使用 1.7.10
+  真实格式，不将现代 `minecraft:cow`、JSON 名称或 UUID int[4] 直接视为目标已支持。
+- 精确官方 `EntityType` 在 load 前调用 `setUUID(old)`，但官方 `Entity#load` 随后读取输入 UUID，
+  实际不能阻止显式 UUID 覆写；不据表面代码宣称 UUID 受保护。本端使用原生 UUID 字段验证。
+- U `ItemFairySpawnEgg#spawnOffspringFromSpawnEgg` 先通过 `spawnsEntity` 核对解析类型，
+  随后独立创建幼年妖精、仅复制栈名，没有默认 EntityTag 属性配置。该入口只应补解析类型门控，
+  不能复用普通生成的属性合并而改变上游行为。

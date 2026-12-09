@@ -10193,6 +10193,27 @@ Checkstyle / Spotless 通过，日志 `_work/armor-insertion-evidence/{build,ser
 `_work/upstream-round11-fixes/statue-merged-package-build.log`。两端控制器打包及专服 Java 17 字节码边界通过；
 当时工作树仍有验收源 / 文档改动，生成的是 `d140c15` dirty 包，未将它当作最终干净发布产物。
 
+## 382. P5：扫帚准星悬停自定义名称（AUD-58）
+
+生产 renderer 使用原生 `Render#func_147906_a`，通过 `Minecraft.objectMouseOver.entityHit`
+识别非 Living 扫帚的真实准星命中。保留 GUI、可见性、玩家 / 女仆乘客和 64 格距离限制。
+原实现 `1a67742` 已完成但此前未合入，核对工作树与证据后合入为 `a5e4aa6`，没有重新制作补丁。
+
+原 visual 工作树以 JDK `25.0.5.1+2` 执行（主目录路径缩写为 `$taskRepo`）：
+
+```powershell
+.\gradlew.bat -g "$taskRepo/_work/gradle-home" -I scripts/maid-broom-name-smoke.gradle -I "$taskRepo/_work/garage-kit-creative-inventory-smoke/mesa26.gradle" -PwithAngelica=false -PbroomNameDir=_work/visual11/broom-native-pass spotlessApply build runClient --console=plain
+.\gradlew.bat -g "$taskRepo/_work/gradle-home" -I scripts/maid-broom-name-smoke.gradle -I "$taskRepo/_work/garage-kit-creative-inventory-smoke/mesa26.gradle" -PbroomNameDir=_work/visual11/broom-angelica-pass runClient --console=plain
+```
+
+原生完整构建 / 客户端成功 5m12s，39 任务；Angelica 客户端成功 1m50s，19 任务。
+两者 `MAID_BROOM_NAME_PASS checks=47`，同名目录 `result.txt=PASS`；日志
+`_work/visual11/broom-native-pass.log` / `broom-angelica-pass.log`。覆盖真实物品放置、原生准星射线、
+名称 / 未命名、指向 / 移开、距离、NBT、GUI / 隐身 / 两种乘客门控。
+两套四图 contact 已由子代理和主代理复核，只有命名且指向的近距离图包含名称。
+历史 `broom-native-verified` / `broom-native-final` 失败保留，不作为通过证据。
+这是 JDK 25 精简客户端验证；固定发布包整体验收另记。
+
 ## 383. P2 / P3：刷怪蛋方块生成继承铁砧名称（AUD-61）
 
 上游两类蛋继承 `ForgeSpawnEggItem` / 原生 `SpawnEggItem` 的 stack 命名配置。
@@ -10216,3 +10237,61 @@ Checkstyle / Spotless 通过，日志 `_work/armor-insertion-evidence/{build,ser
 覆盖两类蛋、生存 / 创造、命名 / 无名、上面 / 侧面、原生妖精 Rick 初始化对照、实体名称 NBT 往返、
 Forge 交互 / 加入取消和碰撞失败时源数量、名称及 NBT 守恒。独立提交 `e3d43e6` 已合入 `e78612d`。
 这是 JDK 25 开发专服行为证据，不替代最终固定包 Java 17 整体验收。
+
+## 384. P2 / P3：两类刷怪蛋的原生发射器生成（AUD-62）
+
+新增独立 `MaidSpawnEggDispenseBehavior` 并为两蛋注册。按上游相邻格、方向和目标碰撞表面
+决定初始位置；初始化后复制栈名，Forge 取消加入仍消耗一枚。普通玩家方块入口的保护策略不变。
+
+spawn 工作树以 JDK `25.0.5.1+2` 执行：
+
+```powershell
+.\gradlew.bat -g D:/Projects/TouhouLittleMaid-GTNH/_work/gradle-home -I scripts/spawn-egg-dispenser-smoke.gradle -PspawnEggDispenserSmokeNativeJdk=true spotlessApply build runServer --console=plain
+```
+
+未实现基线在真实红石计划 tick 后没有生成实体，保留 `_work/spawn-egg-dispenser-evidence/baseline-runtime.log`。
+修复完整构建 / 专服成功 6m19s，37 任务（16 执行）；`SPAWN_EGG_DISPENSER_PASS scenarios=30 checks=476`，
+日志同目录 `fixed.log`，`_work/spawn-egg-dispenser-smoke/run-1796795939833/result.txt=PASS`。
+覆盖双蛋六方向、命名 / 无名、半砖落点、末枚清槽、Forge 拒绝仍消费及源 NBT 守恒。
+初始坐标在真实 `EntityJoinWorldEvent` 捕获，避免后续重力 tick 改变观察值；拆除旧发射器前清空库存。
+Checkstyle / Spotless 及配置缓存通过；提交 `84a7b24` 已合入为 `053993d`。
+
+## 385. P2 / P3：两类刷怪蛋的液体右键入口（AUD-63）
+
+双蛋原生 `onItemRightClick` 通过目标 `getMovingObjectPositionFromPlayer(...,true)` 取得 source-only
+射线，核对液体与原生权限，在源格中心生成。初始化、声音和栈名先于加入；按上游语义，
+Forge 取消加入仍消耗生存蛋，创造保留。没有把方块入口碰撞拒绝规则套入液体入口。
+
+spawn 工作树同一 JDK 执行：
+
+```powershell
+.\gradlew.bat -g D:/Projects/TouhouLittleMaid-GTNH/_work/gradle-home -I scripts/spawn-egg-liquid-smoke.gradle -PspawnEggLiquidSmokeNativeJdk=true spotlessApply build runServer --console=plain
+```
+
+未实现基线在真实液体射线及权限断言通过后于首个实体生成断言失败，2m41s / 37 任务；
+日志 `_work/spawn-egg-liquid-evidence/baseline.log`，`run-1796796764612/result.txt=FAIL`。
+修复完整构建 / 专服成功 4m5s，37 任务（14 执行）；
+`SPAWN_EGG_LIQUID_PASS scenarios=28 checks=273`，同目录 `fixed.log`，
+`_work/spawn-egg-liquid-smoke/run-1796797052572/result.txt=PASS`。
+覆盖双蛋水 / 岩浆、命名 / 无名、生存 / 创造、末枚、Forge 取消、略过流动水、实体方块遮挡、
+未命中、非 OP 出生点保护、源 NBT 与液体守恒。提交 `8e5576c` 已合入为 `3b36640`。
+
+## 386. P2 / P3：两类刷怪蛋设置原生刷怪笼（AUD-64）
+
+独立 `SpawnEggSpawner` 使用目标 `EntityList` 实际注册名，更新当前 `EntityId` 和已有
+`SpawnData` 当前类型，保留属性、候选、延迟及其它配置。原生 `ItemInWorldManager` 外层恢复创造数量。
+
+visual 工作树同一 JDK 执行：
+
+```powershell
+.\gradlew.bat -g D:/Projects/TouhouLittleMaid-GTNH/_work/gradle-home -I scripts/spawn-egg-spawner-smoke.gradle -PspawnEggSpawnerSmokeNativeJdk=true spotlessApply build runServer --console=plain
+```
+
+完整构建 / 专服成功 2m59s，37 任务（5 执行）；
+`SPAWN_EGG_SPAWNER_PASS scenarios=14 checks=160`，日志 `_work/spawner64-evidence/fixed.log`，
+`_work/spawn-egg-spawner-smoke/run-1796795939783/result.txt=PASS`。
+覆盖双蛋、生存 / 创造、普通非 OP、权限和 Forge 交互取消、已有属性 / 候选 / 计时守恒、
+NBT 重载、原生注册创建并实际加入。专项源蛋不含重定向 id；`EntityTag` 独立列为 AUD-65。
+首轮 `first.log` 在原生生成的 Health 断言失败，且观察器清理 Proxy.equals 返回 null；
+按目标源码补 `HealF` 优先字段并修正 Object 方法后通过，没有放宽断言。
+提交 `3241f81` 已合入为 `ae66906`；这些是开发专服证据，固定包 Java 17 验收另记。
