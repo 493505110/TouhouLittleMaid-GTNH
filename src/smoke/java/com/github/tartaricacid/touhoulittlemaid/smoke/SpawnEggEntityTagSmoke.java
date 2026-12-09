@@ -328,8 +328,8 @@ public final class SpawnEggEntityTagSmoke {
         stack = egg(fairy, "Cow");
         cancelJoin = true;
         require(
-            !use(stack) && joined instanceof EntityCow && stack.stackSize == 3,
-            "Forge canceled ground spawn preserves existing player-use contract");
+            use(stack) && joined instanceof EntityCow && stack.stackSize == 2,
+            "Forge canceled ground spawn consumes once after successful entity construction");
         require(!world.loadedEntityList.contains(joined), "canceled target is absent from real world");
     }
 
