@@ -10480,3 +10480,37 @@ P 点与命名牌合并后的发布控制器构建 / 整包执行另记；夹具
 并让真实玩家加入世界，避免将直接构造玩家误当作原生最近玩家查询的候选。
 主目录沿第 389 节两端控制器打包命令完整构建成功 3m56s，47 任务（27 执行、20 up-to-date），
 日志 `_work/upstream-round14-fixes/name-tag-merged-build.log`；本结果只确认构建，整包运行另记。
+
+## 394. P2：已骑乘玩家换乘空扫帚（AUD-72）
+
+沿第 393 节工作树和 JDK 25 命令，新增实际玩家从另一扫帚换乘，以及扫帚自身乘坐时空白牌回退对照。
+第一轮 `transfer72-baseline.log` 因旧载具默认坐标未加载而失败，只是夹具问题；修正坐标后生产未改的
+`transfer72-baseline-loaded.log` 在旧 18 场景通过后于真实换乘断言失败，1m29s，
+37 任务（6 执行、31 up-to-date），`run-1796819709816/result.txt=FAIL`。
+
+移除额外 `player.ridingEntity == null` 后 `transfer72-fixed.log` 完整构建 / 专服成功 3m37s，
+37 任务（15 执行、22 up-to-date），`VEHICLE_NAME_TAG_PASS scenarios=20 checks=152`，
+`run-1796819868809/result.txt=PASS`。原生 `mountEntity` 解除旧 `riddenByEntity` 并建立新关系；
+扫帚本身为乘客时仍不允许玩家乘坐，空白命名牌保持回退。提交 `4fdcb32` 已合入为 `a7ee649`。
+
+## 395. P2：P 点投掷的 Forge 加入取消消费（AUD-73）
+
+独立工作树 `codex/upstream-round16-power-use`，JDK `25.0.5.1+2`：
+
+```powershell
+.\gradlew.bat -g D:/Projects/TouhouLittleMaid-GTNH/_work/gradle-home "-Dorg.gradle.jvmargs=-Xmx2G -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" -I scripts/power-point-use-smoke.gradle spotlessApply build runServer --console=plain
+```
+
+`_work/power-point-use-evidence/baseline.log` 完整构建 / 专服 7m38s、44 任务，正常四场景先通过，
+首个加入取消 / 生存三枚场景在数量断言处失败，`run-1796819589009/result.txt=FAIL`。
+修复 `fixed.log` 成功 3m14s，37 任务（15 执行、22 up-to-date），
+`POWER_POINT_USE_PASS scenarios=8 checks=66`，`run-1796820193623/result.txt=PASS`。
+
+通过原生 `ItemInWorldManager#tryUseItem`，覆盖正常 / 取消、生存 / 创造、三枚 / 末枚、
+实际注册使用统计恰好 +1、源物品 NBT、末枚清槽、真实投掷者和世界实体索引。
+取消只阻止世界加入，物品与统计仍按上游结算。精确 Forge 47.2.0 patch 及链路说明存于证据目录；
+独立提交 `8d32abc` 已合入为 `0138ca6`，未改投射物运动或外观。
+
+主目录补充发布专服原生换乘及加入取消检查后的完整构建 / 两端控制器打包成功 2m31s，
+47 任务（27 执行、20 up-to-date），日志 `_work/upstream-round14-fixes/item-joins-merged-build.log`。
+此时 AUD-74 尚未合入，故不把编译成功当作其运行断言已通过。

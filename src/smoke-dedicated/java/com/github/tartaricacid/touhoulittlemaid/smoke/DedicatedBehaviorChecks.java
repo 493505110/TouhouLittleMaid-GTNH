@@ -36,6 +36,8 @@ import net.minecraft.pathfinding.PathPoint;
 import net.minecraft.potion.Potion;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.management.ItemInWorldManager;
+import net.minecraft.stats.StatBase;
+import net.minecraft.stats.StatList;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.ChunkCoordinates;
@@ -69,6 +71,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidSchedule;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.PickType;
+import com.github.tartaricacid.touhoulittlemaid.entity.projectile.EntityThrowPowerPoint;
 import com.github.tartaricacid.touhoulittlemaid.gui.MaidBackpackContainer;
 import com.github.tartaricacid.touhoulittlemaid.gui.MaidContainer;
 import com.github.tartaricacid.touhoulittlemaid.gui.MaidGuiHandler;
@@ -94,6 +97,9 @@ public final class DedicatedBehaviorChecks {
     private EntityPlayerMP player;
     private ItemStack source;
     private boolean cancelPlacement;
+    private boolean cancelPowerJoin;
+    private boolean cancelVehicleJoin;
+    private Entity canceledJoin;
     private int placeEvents;
     private int nativeUpdates;
     private int sensorTicks;
@@ -123,7 +129,9 @@ public final class DedicatedBehaviorChecks {
             upstreamRound8Wiring();
             upstreamRound10Wiring();
             vehicleNameTags();
+            vehicleTransfer();
             powerPointClock();
+            canceledItemJoins();
             new DedicatedSpawnEggChecks().check(world);
             System.out.println(
                 "DEDICATED_CURRENT_BEHAVIORS_WRITE_PASS nativeEntityUpdates=" + this.nativeUpdates
@@ -148,6 +156,129 @@ public final class DedicatedBehaviorChecks {
             "all 25 picnic cells participate in Forge rollback");
         require(event.itemInHand == this.source, "Forge exposes the actual source basket");
         if (this.cancelPlacement) event.setCanceled(true);
+    }
+
+    @SubscribeEvent
+    public void canceledItemJoin(EntityJoinWorldEvent event) {
+        if (event.world != this.world) return;
+        if (this.cancelPowerJoin && event.entity instanceof EntityThrowPowerPoint
+            || this.cancelVehicleJoin && event.entity instanceof AbstractEntityFromItem) {
+            require(this.canceledJoin == null, "release canceled item use attempts exactly one native join");
+            this.canceledJoin = event.entity;
+            event.setCanceled(true);
+        }
+    }
+
+    private void vehicleTransfer() {
+        EntityBroom original = new EntityBroom(this.world);
+        EntityBroom target = new EntityBroom(this.world);
+        original.setPosition(610, Y, 600);
+        target.setPosition(613, Y, 600);
+        this.fixtures.add(original);
+        this.fixtures.add(target);
+        try {
+            require(
+                this.world.spawnEntityInWorld(original) && this.world.spawnEntityInWorld(target),
+                "release transfer brooms join actual world");
+            this.player.setSneaking(false);
+            this.player.mountEntity(original);
+            require(
+                this.player.ridingEntity == original && original.riddenByEntity == this.player,
+                "release original native riding relationship exists");
+            require(this.player.interactWith(target), "release native click accepts empty broom transfer");
+            require(
+                this.player.ridingEntity == target && target.riddenByEntity == this.player
+                    && original.riddenByEntity == null,
+                "release native transfer detaches old broom and attaches target");
+            System.out.println("DEDICATED_BROOM_TRANSFER_PASS nativePlayer=true oldDetached=true targetMounted=true");
+        } finally {
+            this.player.mountEntity(null);
+            original.setPosition(620, Y + 10, 620);
+            target.setPosition(620, Y + 10, 620);
+            this.world.removeEntity(original);
+            this.world.removeEntity(target);
+        }
+    }
+
+    private void canceledItemJoins() {
+        StatBase stat = StatList.func_151177_a("stat.touhou_little_maid.usePowerPoint");
+        require(stat != null, "release P point use statistic is registered");
+        try {
+            for (boolean creative : new boolean[] { false, true }) {
+                this.player.theItemInWorldManager
+                    .setGameType(creative ? WorldSettings.GameType.CREATIVE : WorldSettings.GameType.SURVIVAL);
+                this.player.setSneaking(false);
+                this.player.setPosition(610, Y, 600);
+                ItemStack power = new ItemStack(ModItems.POWER_POINT);
+                power.setStackDisplayName("Release canceled projectile");
+                NBTTagCompound original = (NBTTagCompound) power.getTagCompound()
+                    .copy();
+                this.player.inventory.setInventorySlotContents(0, power);
+                int before = this.player.func_147099_x()
+                    .writeStat(stat);
+                this.canceledJoin = null;
+                this.cancelPowerJoin = true;
+                this.player.theItemInWorldManager.tryUseItem(this.player, this.world, power);
+                this.cancelPowerJoin = false;
+                require(
+                    power.stackSize == (creative ? 1 : 0),
+                    "release canceled projectile still consumes survival item");
+                require(
+                    this.player.getHeldItem() == (creative ? power : null),
+                    "release native right click clears spent final P item");
+                require(
+                    this.player.func_147099_x()
+                        .writeStat(stat) == before + 1,
+                    "release canceled projectile still awards one use statistic");
+                require(original.equals(power.getTagCompound()), "release canceled projectile preserves source NBT");
+                verifyCanceledJoin(EntityThrowPowerPoint.class);
+                for (boolean broom : new boolean[] { false, true }) {
+                    this.world.setBlock(612, Y - 1, 600, Blocks.stone, 0, 2);
+                    this.world.setBlockToAir(612, Y, 600);
+                    this.world.setBlockToAir(612, Y + 1, 600);
+                    ItemStack vehicle = new ItemStack(broom ? ModItems.BROOM : ModItems.CHAIR);
+                    vehicle.setStackDisplayName("Release canceled vehicle");
+                    if (!broom) ItemChair
+                        .setData(vehicle, new ItemChair.Data("touhou_little_maid:cushion", .375F, false, true));
+                    NBTTagCompound source = (NBTTagCompound) vehicle.getTagCompound()
+                        .copy();
+                    this.player.inventory.setInventorySlotContents(0, vehicle);
+                    this.canceledJoin = null;
+                    this.cancelVehicleJoin = true;
+                    require(
+                        this.player.theItemInWorldManager
+                            .activateBlockOrUseItem(this.player, this.world, vehicle, 612, Y - 1, 600, 1, .5F, 1, .5F),
+                        "release vehicle item use succeeds despite native join cancellation");
+                    this.cancelVehicleJoin = false;
+                    require(
+                        vehicle.stackSize == (creative ? 1 : 0),
+                        "release canceled placement spends survival item and preserves creative stock");
+                    require(source.equals(vehicle.getTagCompound()), "release canceled placement preserves source NBT");
+                    verifyCanceledJoin(broom ? EntityBroom.class : EntityChair.class);
+                    require(
+                        vehicle.getDisplayName()
+                            .equals(((AbstractEntityFromItem) this.canceledJoin).getCustomName()),
+                        "release canceled candidate retains supplied name");
+                }
+            }
+            System.out.println(
+                "DEDICATED_CANCELED_ITEM_JOIN_PASS cases=6 nativeItemUse=true worldRejected=true survival=true creative=true powerStat=true nbt=true");
+        } finally {
+            this.cancelPowerJoin = this.cancelVehicleJoin = false;
+            this.canceledJoin = null;
+            this.player.theItemInWorldManager.setGameType(WorldSettings.GameType.SURVIVAL);
+            this.player.inventory.setInventorySlotContents(0, null);
+        }
+    }
+
+    private void verifyCanceledJoin(Class<? extends Entity> type) {
+        require(
+            this.canceledJoin != null && this.canceledJoin.getClass() == type,
+            "release item reaches actual registered entity join");
+        require(
+            !this.world.loadedEntityList.contains(this.canceledJoin)
+                && this.world.getEntityByID(this.canceledJoin.getEntityId()) != this.canceledJoin,
+            "release Forge cancellation excludes candidate from actual world indexes");
     }
 
     private void powerPointClock() {
@@ -229,6 +360,8 @@ public final class DedicatedBehaviorChecks {
                                 loaded.getPickedResult(null)
                                     .getDisplayName()),
                         "release recovery item retains name");
+                    // World removes dead chunk entries on its next tick, after these synchronous checks.
+                    vehicle.setPosition(620, Y + 10, 620);
                     this.world.removeEntity(vehicle);
                 }
             }

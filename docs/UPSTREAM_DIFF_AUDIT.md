@@ -2,7 +2,7 @@
 
 第十三、十四轮确认的 AUD-61–68 已逐片修复并完成对应构建 / 专项。
 第十五轮发现的 P 点独立计时、刷怪蛋实体碰撞面和载具命名牌入口（AUD-69–71）均已修复并通过专项。
-续查确认扫帚换乘和投掷 P 点取消生成消费（AUD-72–73），正在逐片验证；固定发布包整体验收待最终合并后记录。
+续查确认扫帚换乘、投掷 P 点取消生成消费及载具放置取消生成消费（AUD-72–74），前两项已修复并通过专项；固定发布包整体验收待最终合并后记录。
 
 第十二轮在第十一轮修复期间续查网络 / 库存，新增 AUD-59–60：黑名单遗漏手部 / 炉输入，
 以及护甲槽拒绝原生头部装备和 Forge hook。两项已修复；AUD-60 也已补齐后续发现的原生热键入口。
@@ -1513,7 +1513,7 @@ FoxScroll，以及 GarageKit / Scarecrow / Bookshelf / Keyboard / Joy 普通交�
 
 ### AUD-72：玩家已骑其它实体时不能换乘空扫帚
 
-- 阶段 P2，严重度低；双端及原生换乘语义确认，独立验证中。
+- 阶段 P2，严重度低；已修复，20 场景 152 项及完整构建通过，见 `TESTING.md` 第 394 节。
 - U `EntityBroom#interact` 检查玩家不潜行、扫帚自身不是乘客且控制乘客不是玩家，
   再调用 `Player#startRiding`；没有拒绝已骑其它实体的玩家。
 - 精确官方 `Entity#startRiding` 在目标资格、循环和容量检查通过后先停止旧骑乘，再接入新载具。
@@ -1521,11 +1521,25 @@ FoxScroll，以及 GarageKit / Scarecrow / Bookshelf / Keyboard / Joy 普通交�
 - L 原乘坐条件额外要求 `player.ridingEntity == null`，拒绝此普通可达操作。
   本项对齐空扫帚换乘；1.7.10 单乘客平台不据此宣称具备现代多乘客机制。
 
+独立提交 `4fdcb32` 已合入为 `a7ee649`。有效负基线在 18 个旧场景通过后于换乘断言失败；修复沿用目标原生换乘机制。
+
 ### AUD-73：P 点投掷被 Forge 取消生成时不消费也不计使用
 
-- 阶段 P2，严重度低；双端源码确认，独立验证中。
+- 阶段 P2，严重度低；已修复，8 场景 66 项及完整构建通过，见 `TESTING.md` 第 395 节。
 - U `ItemPowerPoint#use` 在 `addFreshEntity` 后无条件结算物品使用统计和非创造数量，
   不以加入世界返回值提前退出。
 - L `ItemPowerPoint#onItemRightClick` 在 `spawnEntityInWorld` 返回 false 时直接返回原栈，
   Forge `EntityJoinWorldEvent` 取消实际投掷实体可触发此路径。
 - 应保留取消后的世界拒绝结果，同时按上游消费生存物品及结算使用；原生玩家负责创造数量恢复和末枚清槽。
+
+精确 Forge 47.2.0 的 `PersistentEntitySectionManager#addEntity` patch 在添加前发出 join 事件，取消返回 false，
+由 `ServerLevel#addFreshEntity` 传回；上游物品忽略该返回值。目标 `World#spawnEntityInWorld` 同样有取消返回 false。
+独立提交 `8d32abc` 已合入为 `0138ca6`；不改投射物进入世界的否决结果。
+
+### AUD-74：坐垫与扫帚放置被 Forge 取消生成时额外保留物品
+
+- 阶段 P2，严重度低；双端源码及真实负基线确认，独立验证收尾中。
+- U `ItemChair#useOn`、`ItemBroom#useOn` 均在成功创建候选后忽略 `addFreshEntity` 返回值，
+  播放放置音效、shrink 并返回成功。L 对应 `onItemUse` 在加入取消时提前返回 false。
+- 此前“取消保留”的本端保护记录不是上游既有行为；本项补齐消费，保留 Forge 对世界加入的否决。
+  方块交互在外层取消时仍不创建候选 / 不消费，不能把两层取消混淆。
