@@ -15,8 +15,8 @@ import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
 
 /**
- * Applies a chair model change sent from {@code GuiChair}. Only the chair
- * owner (or an unowned chair) may change the model.
+ * PORT: upstream {@code network/message/ChairModelMessage} allows nearby players
+ * to configure chairs; model changes follow the server setting and creative bypass.
  */
 public class ChairModelMessageHandler implements IMessageHandler<ChairModelMessage, IMessage> {
 
@@ -35,7 +35,6 @@ public class ChairModelMessageHandler implements IMessageHandler<ChairModelMessa
     private static void apply(ChairModelMessage message, EntityPlayerMP player) {
         Entity entity = player.worldObj.getEntityByID(message.getEntityId());
         if (!(entity instanceof EntityChair chair) || !chair.isEntityAlive()
-            || !chair.canConfigure(player)
             || chair.getDistanceSqToEntity(player) > 64.0D) {
             return;
         }

@@ -138,7 +138,7 @@ public class EntityChair extends AbstractEntityFromItem {
             if (interactNameTag(player)) {
                 return true;
             }
-            if (!this.worldObj.isRemote && canConfigure(player)) {
+            if (!this.worldObj.isRemote) {
                 player.openGui(TouhouLittleMaid.INSTANCE, MaidGuiHandler.CHAIR, this.worldObj, getEntityId(), 0, 0);
             }
             return true;

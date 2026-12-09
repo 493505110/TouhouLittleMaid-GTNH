@@ -199,7 +199,7 @@ public final class GeneralConfig {
             true,
             "Only the seated maid's owner can play against her");
         chairChangeModel = configuration
-            .getBoolean("chairChangeModel", "chair", true, "Allow owners to change a chair's model in survival");
+            .getBoolean("chairChangeModel", "chair", true, "Allow players to change a chair's model in survival");
         chairCanDestroyedByAnyone = configuration
             .getBoolean("chairCanDestroyedByAnyone", "chair", true, "Allow any player to break and collect a chair");
         maidBackpackBlacklist = readList(
