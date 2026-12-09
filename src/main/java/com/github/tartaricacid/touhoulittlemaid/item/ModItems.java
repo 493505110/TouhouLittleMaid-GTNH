@@ -3,6 +3,7 @@ package com.github.tartaricacid.touhoulittlemaid.item;
 import java.util.List;
 
 import net.minecraft.block.Block;
+import net.minecraft.block.BlockDispenser;
 import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.enchantment.EnchantmentData;
@@ -290,6 +291,10 @@ public final class ModItems {
         GameRegistry.registerItem(KILL_WITHER, "kill_wither");
         GameRegistry.registerItem(KILL_DRAGON, "kill_dragon");
         GameRegistry.registerItem(TACZ_GUN_ICON, "tacz_gun_icon");
+
+        MaidSpawnEggDispenseBehavior spawnEggBehavior = new MaidSpawnEggDispenseBehavior();
+        BlockDispenser.dispenseBehaviorRegistry.putObject(MAID_SPAWN_EGG, spawnEggBehavior);
+        BlockDispenser.dispenseBehaviorRegistry.putObject(FAIRY_SPAWN_EGG, spawnEggBehavior);
 
         registerCraftingRecipes();
     }
