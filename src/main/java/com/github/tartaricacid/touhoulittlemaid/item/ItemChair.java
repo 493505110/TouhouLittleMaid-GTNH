@@ -98,9 +98,9 @@ public class ItemChair extends Item {
             chair.setOwner(
                 player.getUniqueID()
                     .toString());
-            if (!world.spawnEntityInWorld(chair)) {
-                return false;
-            }
+            // PORT: upstream ItemChair#useOn ignores addFreshEntity's return value;
+            // Forge cancellation still consumes the successful use below.
+            world.spawnEntityInWorld(chair);
             world.playSoundEffect(spawnX, y, spawnZ, "step.cloth", 0.75F, 0.8F);
             if (!player.capabilities.isCreativeMode) {
                 --stack.stackSize;

@@ -55,9 +55,9 @@ public class ItemBroom extends Item {
         broom.setOwner(
             player.getUniqueID()
                 .toString());
-        if (!world.spawnEntityInWorld(broom)) {
-            return false;
-        }
+        // PORT: upstream ItemBroom#useOn ignores addFreshEntity's return value;
+        // Forge cancellation still consumes the successful use below.
+        world.spawnEntityInWorld(broom);
         world.playSoundEffect(x + 0.5D, y + 0.5D, z + 0.5D, "dig.cloth", 0.75F, 0.8F);
         if (!player.capabilities.isCreativeMode) {
             --stack.stackSize;
