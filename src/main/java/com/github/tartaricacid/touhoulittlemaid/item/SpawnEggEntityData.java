@@ -13,6 +13,8 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTBase;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.util.AxisAlignedBB;
+import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
 
 // PORT: upstream SpawnEggItem#getType and EntityType#appendDefaultStackConfig use target-native entity NBT.
@@ -48,6 +50,25 @@ final class SpawnEggEntityData {
             living.onSpawnWithEgg(null);
             living.playLivingSound();
         }
+    }
+
+    static void position(Entity entity, World world, int x, int y, int z, boolean offset, boolean extendDown) {
+        double offsetY = 0.0D;
+        if (offset) {
+            entity.setPosition(x + 0.5D, y + 1.0D + entity.yOffset, z + 0.5D);
+            double descent = extendDown ? -2.0D : -1.0D;
+            AxisAlignedBB query = AxisAlignedBB.getBoundingBox(x, extendDown ? y - 1 : y, z, x + 1, y + 1, z + 1);
+            for (AxisAlignedBB collision : world.func_147461_a(query)) {
+                descent = collision.calculateYOffset(entity.boundingBox, descent);
+            }
+            offsetY = 1.0D + descent;
+        }
+        entity.setLocationAndAngles(
+            x + 0.5D,
+            y + offsetY + entity.yOffset,
+            z + 0.5D,
+            MathHelper.wrapAngleTo180_float(world.rand.nextFloat() * 360.0F),
+            0.0F);
     }
 
     static void configure(Entity entity, ItemStack stack, EntityPlayer player) {

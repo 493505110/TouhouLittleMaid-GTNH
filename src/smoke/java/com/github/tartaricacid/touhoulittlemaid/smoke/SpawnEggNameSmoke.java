@@ -74,11 +74,18 @@ public final class SpawnEggNameSmoke {
                     placed(fairy, creative, true, 1);
                     placed(fairy, creative, false, 5);
                 }
+                surface(fairy, "slab-top");
+                surface(fairy, "upper-slab-top");
+                surface(fairy, "slab-side");
+                surface(fairy, "torch");
+                surface(fairy, "snow-side");
+                surface(fairy, "fence-top");
                 refused(fairy, false);
                 refused(fairy, true);
                 blocked(fairy);
+                overlap(fairy);
             }
-            require(scenarios == 14, "all named/default and refusal scenarios completed");
+            require(scenarios == 28, "all named/default, surface, overlap and refusal scenarios completed");
             System.out.println(
                 "SPAWN_EGG_NAME_PASS scenarios=" + scenarios
                     + " checks="
@@ -264,11 +271,12 @@ public final class SpawnEggNameSmoke {
         ItemStack original = source.copy();
         cancelJoin = atJoin;
         cancelInteraction = !atJoin;
-        require(!use(1), "Forge refusal rejects actual block use");
+        require(use(1) == atJoin, "only block-interaction cancellation prevents the upstream item-use branch");
         require(interactEvents == 1 && joinEvents == (atJoin ? 1 : 0), "refusal reaches only intended native hooks");
         require(
-            player.getHeldItem() == source && ItemStack.areItemStacksEqual(original, source),
-            "refusal preserves whole named source stack");
+            player.getHeldItem() == source && source.stackSize == (atJoin ? 2 : 3)
+                && ItemStack.areItemStackTagsEqual(original, source),
+            "join cancellation consumes the created entity's egg; block cancellation preserves it");
         if (atJoin) {
             require(
                 joined != null && !world.loadedEntityList.contains(joined)
@@ -282,12 +290,70 @@ public final class SpawnEggNameSmoke {
         reset(fairy, false, true);
         ItemStack original = source.copy();
         world.setBlock(40, 81, 40, Blocks.stone);
-        require(!use(1), "solid target rejects actual egg use");
-        require(interactEvents == 1 && joinEvents == 0, "collision refusal precedes joining world");
+        require(use(1), "solid target cell raises the entity onto its surface");
         require(
-            ItemStack.areItemStacksEqual(original, source),
-            "collision failure preserves source name, NBT and count");
+            interactEvents == 1 && joinEvents == 1 && joined.posY == 82,
+            "solid target surface determines initial feet height");
+        require(
+            ItemStack.areItemStackTagsEqual(original, source) && source.stackSize == 2,
+            "raised placement preserves source name and NBT and consumes once");
         scenario("blocked fairy=" + fairy);
+    }
+
+    private void surface(boolean fairy, String shape) {
+        reset(fairy, false, true);
+        int side = 1;
+        double expectedX = 40.5, expectedY = 81;
+        if (shape.equals("slab-top")) {
+            world.setBlock(40, 80, 40, Blocks.stone_slab, 0, 3);
+            expectedY = 80.5;
+        } else if (shape.equals("upper-slab-top")) {
+            world.setBlock(40, 80, 40, Blocks.stone_slab, 8, 3);
+        } else if (shape.equals("slab-side")) {
+            world.setBlock(41, 80, 40, Blocks.stone_slab, 0, 3);
+            side = 5;
+            expectedX = 41.5;
+            expectedY = 80.5;
+        } else if (shape.equals("torch")) {
+            world.setBlock(40, 79, 40, Blocks.stone);
+            world.setBlock(40, 80, 40, Blocks.torch, 5, 3);
+            side = 5;
+            expectedY = 80;
+        } else if (shape.equals("snow-side")) {
+            world.setBlock(40, 79, 40, Blocks.stone);
+            world.setBlock(40, 80, 40, Blocks.snow_layer, 4, 3);
+            side = 5;
+            expectedX = 41.5;
+            expectedY = 80;
+        } else if (shape.equals("fence-top")) {
+            world.setBlock(40, 80, 40, Blocks.fence);
+            expectedY = 81.5;
+        } else throw new AssertionError(shape);
+        require(use(side) && joined != null, "native egg use handles " + shape);
+        require(
+            joined.posX == expectedX && joined.posY == expectedY && joined.posZ == 40.5,
+            "actual initial coordinates follow clicked collision shape and downward surface offset: " + shape);
+        require(
+            source.stackSize == 2 && source.getDisplayName()
+                .equals(joined.getCustomNameTag()),
+            "surface placement preserves name and consumes once");
+        scenario("surface fairy=" + fairy + " shape=" + shape);
+    }
+
+    private void overlap(boolean fairy) {
+        reset(fairy, false, true);
+        EntityMaid existing = new EntityMaid(world);
+        existing.setPosition(40.5, 81, 40.5);
+        require(world.spawnEntityInWorld(existing), "overlap fixture occupies real target cell");
+        created.add(existing);
+        require(
+            use(1) && joined != null && joined != existing,
+            "upstream egg creates a second entity in occupied cell");
+        require(
+            joined.posX == existing.posX && joined.posY == existing.posY && joined.posZ == existing.posZ,
+            "existing entity does not alter block-only placement offset");
+        require(source.stackSize == 2, "overlapping successful placement consumes once");
+        scenario("overlap fairy=" + fairy);
     }
 
     private void require(boolean condition, String message) {

@@ -4,7 +4,6 @@ import net.minecraft.block.BlockLiquid;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
-import net.minecraft.util.MathHelper;
 import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.world.World;
 
@@ -34,12 +33,7 @@ final class SpawnEggLiquid {
         if (entity == null) {
             return stack;
         }
-        entity.setLocationAndAngles(
-            x + 0.5D,
-            y,
-            z + 0.5D,
-            MathHelper.wrapAngleTo180_float(world.rand.nextFloat() * 360.0F),
-            0.0F);
+        SpawnEggEntityData.position(entity, world, x, y, z, false, false);
         SpawnEggEntityData.initialize(entity);
         SpawnEggEntityData.configure(entity, stack, player);
         world.spawnEntityInWorld(entity);

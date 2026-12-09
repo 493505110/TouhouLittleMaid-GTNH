@@ -5,9 +5,7 @@ import net.minecraft.dispenser.BehaviorDefaultDispenseItem;
 import net.minecraft.dispenser.IBlockSource;
 import net.minecraft.entity.Entity;
 import net.minecraft.item.ItemStack;
-import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.EnumFacing;
-import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.monster.EntityFairy;
@@ -29,23 +27,7 @@ final class MaidSpawnEggDispenseBehavior extends BehaviorDefaultDispenseItem {
             --stack.stackSize;
             return stack;
         }
-        double offsetY = 0.0D;
-        if (facing.getFrontOffsetY() != 1) {
-            entity.setPosition(x + 0.5D, y + 1.0D, z + 0.5D);
-            double descent = -1.0D;
-            // EntityType#getYOffset queries the target cell, then lowers the entity onto that surface.
-            for (AxisAlignedBB collision : world
-                .func_147461_a(AxisAlignedBB.getBoundingBox(x, y, z, x + 1, y + 1, z + 1))) {
-                descent = collision.calculateYOffset(entity.boundingBox, descent);
-            }
-            offsetY = 1.0D + descent;
-        }
-        entity.setLocationAndAngles(
-            x + 0.5D,
-            y + offsetY,
-            z + 0.5D,
-            MathHelper.wrapAngleTo180_float(world.rand.nextFloat() * 360.0F),
-            0.0F);
+        SpawnEggEntityData.position(entity, world, x, y, z, facing.getFrontOffsetY() != 1, false);
         SpawnEggEntityData.initialize(entity);
         SpawnEggEntityData.configure(entity, stack, null);
         world.spawnEntityInWorld(entity);
