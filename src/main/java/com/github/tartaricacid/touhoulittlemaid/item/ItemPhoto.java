@@ -46,7 +46,8 @@ public class ItemPhoto extends AbstractStoreMaidItem {
         }
         if (!world.isRemote) {
             NBTTagCompound data = getMaidData(stack);
-            EntityMaid maid = spawnMaid(world, stack, data, x + 0.5, y + 1, z + 0.5);
+            // PORT: upstream UseOnContext#getClickLocation; 1.7.10 supplies the same relative hit coordinates.
+            EntityMaid maid = spawnMaid(world, stack, data, x + hitX, y + hitY, z + hitZ);
             if (maid == null) {
                 return false;
             }
