@@ -9335,6 +9335,8 @@ Temurin JDK `25.0.5.1+2`、默认配置缓存：`BUILD SUCCESSFUL in 2m 35s`，3
 API 降级未出现实现类查找 ERROR。第七轮 AUD-34–40 七项至此均有逐片完整构建和对应专项记录，
 验证范围仍分别遵守第 350–354 节，不外推为完整包或跨运行时全等价。
 
+本节为当时的历史验证；加入取消保留和显式命名顺序后续由 AUD-75 修正，当前行为与新专项见第 399 节。
+
 ## 355. P3：熔炉输入身份与断燃进度
 
 AUD-41：输入 item / metadata / NBT 改变时归零，同身份仅改变数量时保留。扣减燃烧时间后，
@@ -10578,3 +10580,40 @@ runner 要求 `DEDICATED_FAIRY_OFFSPRING_PASS`；这些断言的实际整包结�
 47 任务（27 执行、20 up-to-date），配置缓存保存；独立控制器 16 类及附属 5 类均为 major ≤61。
 日志 `_work/upstream-round14-fixes/offspring-controller-build.log`。本轮只修改验收代码和 runner，
 未改生产；该构建成功不代替新固定包的实际 write / read 或客户端运行。
+
+## 399. P2 / P3：妖精幼体加入取消的消费与命名时序（AUD-75）
+
+独立工作树 `codex/upstream-round16-fairy-offspring`，Temurin JDK `25.0.5.1+2`：
+
+```powershell
+.\gradlew.bat -g D:/Projects/TouhouLittleMaid-GTNH/_work/gradle-home "-Dorg.gradle.jvmargs=-Xmx2G -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" -I scripts/fairy-spawn-egg-smoke.gradle spotlessApply build runServer --console=plain
+```
+
+最初 `baseline.log` 在 compileJava 中断，恢复时无 Java / Gradle 进程且无专项结果，不作为负基线。
+未修改生产的 `baseline-resumed.log` 完整构建后执行真实玩家交互，六个正常、两个无效及四个外层取消场景先通过，
+首个 join 取消场景在成功返回断言失败，4m49s，37 任务（17 执行、20 up-to-date），
+`_work/fairy-spawn-egg-smoke/run-1796824210636/result.txt=FAIL`。
+监听器保存的不可变名称字符串还证明旧实现将显式蛋名提前到 join 之前。
+
+仅去掉加入失败早退并将显式命名移到加入后，`fixed.log` 完整构建 / 专服通过 2m33s，
+37 任务（15 执行、22 up-to-date），配置缓存保存，`FAIRY_SPAWN_EGG_PASS scenarios=16 checks=205`，
+`run-1796824542782/result.txt=PASS`。正常成年 / 幼年、生存 / 创造、有名 / 无名、末枚 / 多枚、
+错误 / 死亡目标、两层取消各生存 / 创造和末枚 / 多枚均覆盖；源 NBT、幼体尺寸 / 位置、
+join 初始化名、最终显式名、取消候选 NBT 与两套世界索引通过。
+
+日志与精确 Forge patch 保存在该工作树 `_work/fairy-offspring75-evidence/`。
+实际命令未带 NativeJdk 属性：默认 release 8 专项编译成功，runServer 无条件选择 JDK 25，
+日志确认 Java `25.0.5.1`；不据目标字节码声明 Java 8 运行支持。
+独立提交 `2f7a0ab` 已合入为 `ed28ba6`。第 354 节是当时历史结果，其中“join 取消保留”和
+加入前显式命名已被本节替代；客户端预测、真实 socket 和新固定包整包结果仍须各自证据。
+主目录合并后沿第 389 节两端控制器命令完整构建 / 打包通过 4m23s，
+47 任务（26 执行、21 up-to-date），配置缓存保存，日志
+`_work/upstream-round14-fixes/offspring-merged-build.log`；本次未把构建成功写作整包运行通过。
+
+## 400. P4 / P6：当前系统 IME 工具预检
+
+2026-12-09 重新读取 computer-use skill 及 guidance / API / confirmation，正常导入 `@oai/sky`。
+首次 `sky.list_apps()` 返回 `computer-use request timed out: list_apps`；按技能等待 2 秒后重试仍同错，
+重置 node 会话、重新导入后的第三次调用也返回同错，随后停止 Windows UI 操作。
+本轮没有取得唯一游戏窗口，也没有发送输入或变更系统设置，不能标记为系统 IME 成功或功能失败。
+组合输入、候选选择及焦点切换继续保留未验，不将旧工具障碍视为当前永久不可用。

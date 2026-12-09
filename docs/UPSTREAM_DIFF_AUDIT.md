@@ -823,6 +823,9 @@ Spotless / Checkstyle 通过并保存配置缓存；日志 `_work/upstream-audit
 错误 / 死亡目标拒绝，两层 Forge 取消均保留数量和 NBT，取消加入的候选不进入世界实体索引。
 见 `TESTING.md` 第 354 节；未新验客户端预测或实际 socket，不外推 Java 17 完整包结果。
 
+以上为 AUD-38 当时实现和验证的历史记录；加入取消保留物品及加入前显式命名并非上游规则，
+后续 AUD-75 已修复并重新验证，当前行为以该片为准。
+
 ### AUD-39：蓝色床的半透明纹理没有启用混色
 
 - U `client/renderer/tileentity/TileEntityMaidBedRenderer.java:47–50` 单独为蓝床选择
@@ -1546,3 +1549,38 @@ FoxScroll，以及 GarageKit / Scarecrow / Bookshelf / Keyboard / Joy 普通交�
 
 独立提交 `14aa1da` 已合入为 `9b85d1c`。有名 / 无名、生存 / 创造、末枚和坐垫模型设置、
 源物品与候选 NBT 通过原生方块用物检查；不改变本片以外的碰撞 / 放置位置规则。
+
+### AUD-75：妖精幼体加入取消时额外保留蛋，显式命名时序提前
+
+- 阶段 P2 / P3，严重度低；已修复，16 场景 205 项及完整构建通过，见 `TESTING.md` 第 399 节。
+- U `item/ItemFairySpawnEgg.java:39–46` 依次正常初始化 / 强制幼年、加入、显式命名、非创造 shrink，
+  返回 `Optional.of`，没有用加入返回值中断。普通 `Mob` 右击的重要交互入口会调用该方法。
+- L 同文件原 `:45–50` 先复制名称，再在 `spawnEntityInWorld=false` 时返回 false，导致 join 监听器
+  观察到过早的显式名，且取消加入时交互失败并保留生存物品。AUD-38 的旧专项曾断言该差异，不能作为保留依据。
+- 精确 Forge 47.2.0 的加入事件取消发生在索引插入前；本端 Forge 同样拒绝世界加入。
+  修复保留该否决结果，仍按上游结算后续命名 / 消费 / 成功；外层 `EntityInteractEvent` 取消独立保持不创建 / 不消费。
+
+独立提交 `2f7a0ab` 已合入为 `ed28ba6`。真实 `EntityPlayerMP#interactWith` 验证末枚清槽、
+创造副本、正常 / 取消名称快照、候选 NBT 及世界索引；未用内存网络玩家宣称实际 socket 或客户端预测通过。
+
+### AUD-76：坐垫设置额外要求坐垫主人
+
+- 阶段 P2 / P4，严重度低；已确认，独立修复 / 验证中。
+- U `entity/item/EntityChair.java:108–117` 潜行物品交互回退后为任意玩家发送开页；
+  `network/message/ChairModelMessage.java:51–76` 按实体类型和 chairChangeModel / 创造结算，没有 owner gate。
+- L `EntityChair#interactFirst:139` 和 `network/ChairModelMessageHandler.java:38` 的 `canConfigure` 拒绝
+  陌生玩家开页与保存。原生 `ChairContainer` 自身只检查存活 / 距离，不存在第三道归属限制。
+- 普通复现：A 放置坐垫，B 潜行空手点击并修改设置；上游可达，本端不打开。历史文档描述过 owner 校验，
+  没有证明用户要求保留该差异。破坏 / 回收权限是上游独立配置，不随本项扩大。
+
+### AUD-77：普通宠物自动登座多出驯服 / 主人 / 十 tick 限制且扫描范围不符
+
+- 阶段 P2 / P3，严重度低；已确认，独立修复 / 原生专项中。
+- U `EntityChair#pushEntities:86–94` 每次 LivingEntity 推挤检查无坐姿、无载具且无乘客的 `TamableAnimal`，
+  扫描盒只向上扩 0.5 格；不检查已驯服或坐垫主人。精确原生 startRiding 及 Forge 乘坐事件不增加此归属限制，
+  上游 `event/maid/MaidMountEvent` 的 rideable 检查只作用于女仆。
+- L `EntityChair#onUpdate:114–128` 每十 tick 扫描，额外要求已驯服 / 同主人，遗漏候选乘客检查；
+  `boundingBox.expand(0,0.5,0)` 同时向下扩展。野生狼或 B 主人的狼接触 A 坐垫会被永久拒绝，
+  同主宠物瞬时接触还可能错过，而下方候选可能被误抓。
+- 本项普通宠物规则可用目标原生 AABB / 单乘客关系适配；女仆额外活动 / 受伤条件的最终日程行为另行核对，
+  不把既有 Brain 适配记录当作完全等价证明。
