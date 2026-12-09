@@ -286,10 +286,14 @@ public final class DedicatedBehaviorChecks {
         // Keep the native World update's 32-block chunk guard inside the loaded fixture area.
         final int x = 610, z = 600;
         floor(x - 2, x + 6, z - 2, z + 2);
-        EntityPlayerMP follower = player(this.world);
+        // Reuse the already-spawned native player. Creating another synthetic
+        // NetworkManager here makes the full pack's tracker attach the same
+        // non-shareable handler twice on some Java 17 Netty paths.
+        EntityPlayerMP follower = this.player;
+        double oldX = follower.posX;
+        double oldY = follower.posY;
+        double oldZ = follower.posZ;
         follower.setPosition(x + 4, Y, z);
-        require(this.world.spawnEntityInWorld(follower), "release P point seeker joins native player lookup");
-        this.fixtures.add(follower);
         EntityPowerPoint point = new EntityPowerPoint(this.world, x, Y, z, 17);
         point.setEntityId(1000000);
         require(this.world.spawnEntityInWorld(point), "release P point joins a loaded native chunk");
@@ -310,7 +314,7 @@ public final class DedicatedBehaviorChecks {
             System.out.println("DEDICATED_POWER_POINT_CLOCK_PASS frames=22 nativeWorld=true phase=true nbt=true");
         } finally {
             this.world.removeEntity(point);
-            this.world.removeEntity(follower);
+            follower.setPosition(oldX, oldY, oldZ);
         }
     }
 
