@@ -10635,3 +10635,27 @@ owner / unowned、距离 / 死亡 / 错类型 / 回收对照通过，但陌生�
 保留女仆专有门控。JDK 25 完整构建 / 专服通过 2m30s，37 任务（14 执行、23 up-to-date），
 `CHAIR_PETS_PASS scenarios=21 checks=150 nativeWorldUpdates=30`，
 `_work/chair-pets-smoke/run-1796825609576/result.txt=PASS`。提交 `08b4f26` 已合入；女仆生命周期差异由 AUD-78 继续验证。
+
+## 403. P2 / P3：坐垫女仆生命周期门控（AUD-78）
+
+独立工作树 `codex/upstream-round17-maid-chair`，JDK `25.0.5.1+2`。负基线使用未修复生产代码，
+在 `_work/chair-pets-smoke/run-1796828520233/result.txt=FAIL` 首个女仆 cadence 场景失败，
+证明旧坐垫每十 tick门控会拒绝上游应在首次 World 更新尝试的女仆。
+
+修复移除 `EntityChair` 坐垫侧对女仆的 cadence、驯服、owner、hurtTime 和活动过滤及重复踢下座；
+保留 rideable、坐姿、已有载具 / 乘客安全检查，以及 1.7.10 为 owner-dismount boarding cooldown 提供的本地代理。
+Schedule / Panic / 工作点生命周期仍由现有 Maid Brain 处理。真实服务端命令为：
+
+```powershell
+.\gradlew.bat -g D:/Projects/TouhouLittleMaid-GTNH/_work/gradle-home `
+  "-Dorg.gradle.jvmargs=-Xmx2G -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" `
+  -I scripts/chair-pets-smoke.gradle spotlessApply build runServer --console=plain
+```
+
+完整构建成功 1m33s，37 项任务（8 执行、29 up-to-date）；真实 World 更新专项目录
+`_work/chair-pets-smoke/run-1796829911342/` 的 `result.txt=PASS`，服务端日志包含
+`CHAIR_PETS_PASS scenarios=21 checks=145 nativeWorldUpdates=21`，覆盖 cadence、冷却、不可骑乘、坐姿、
+受伤、工作和异主女仆，以及普通宠物的已有乘客、下方碰撞盒和每 tick 登座边界。提交 `9a5e73a` 已合入。
+
+本专项没有把直接状态夹具扩大为人工伤害、完整自然 Brain 路径、真实 socket、性能或 Java 17 完整 GTNH 双端验收；
+这些边界继续由最终发布包和既有未关闭项记录。

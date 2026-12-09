@@ -1565,7 +1565,7 @@ FoxScroll，以及 GarageKit / Scarecrow / Bookshelf / Keyboard / Joy 普通交�
 
 ### AUD-76：坐垫设置额外要求坐垫主人
 
-- 阶段 P2 / P4，严重度低；已确认，独立修复 / 验证中。
+- 阶段 P2 / P4，严重度低；此处保留初审时的“修复 / 验证中”历史措辞，完成状态见本节末。
 - U `entity/item/EntityChair.java:108–117` 潜行物品交互回退后为任意玩家发送开页；
   `network/message/ChairModelMessage.java:51–76` 按实体类型和 chairChangeModel / 创造结算，没有 owner gate。
 - L `EntityChair#interactFirst:139` 和 `network/ChairModelMessageHandler.java:38` 的 `canConfigure` 拒绝
@@ -1575,7 +1575,7 @@ FoxScroll，以及 GarageKit / Scarecrow / Bookshelf / Keyboard / Joy 普通交�
 
 ### AUD-77：普通宠物自动登座多出驯服 / 主人 / 十 tick 限制且扫描范围不符
 
-- 阶段 P2 / P3，严重度低；已确认，独立修复 / 原生专项中。
+- 阶段 P2 / P3，严重度低；此处保留初审时的“修复 / 原生专项中”历史措辞，完成状态见本节末。
 - U `EntityChair#pushEntities:86–94` 每次 LivingEntity 推挤检查无坐姿、无载具且无乘客的 `TamableAnimal`，
   扫描盒只向上扩 0.5 格；不检查已驯服或坐垫主人。精确原生 startRiding 及 Forge 乘坐事件不增加此归属限制，
   上游 `event/maid/MaidMountEvent` 的 rideable 检查只作用于女仆。
@@ -1590,5 +1590,17 @@ AUD-76 已移除两处配置 owner gate：`EntityChair#interactFirst` 允许陌�
 真实 FML 窗口与服务端队列共 15 场景 98 项通过，详见 `TESTING.md` 第 401 节，提交 `c979f80` 已合入。
 
 AUD-77 已将普通 `EntityTameable` 扫描改为每 tick、仅向上扩 0.5 格，并过滤已有载具或乘客；
-野生 / 异主狼首个真实 World 更新可登座。女仆分支仍保留原有 cadence、主人、受伤和活动条件，
-其与上游 Schedule / Panic 生命周期的差异另列 AUD-78，提交 `08b4f26` 已合入。
+野生 / 异主狼首个真实 World 更新可登座，提交 `08b4f26` 已合入。
+
+### AUD-78：女仆坐垫生命周期的坐垫侧额外门控
+
+- 阶段 P2 / P3，严重度低；已修复并通过真实 World 更新专项。
+- U `entity/item/EntityChair#pushEntities` 每 tick 只筛除坐姿、已有载具或已有乘客的 `TamableAnimal`；
+  坐垫自身不检查女仆的 cadence、驯服状态、坐垫 owner、hurtTime 或 Schedule activity，也不在自身 tick 里因这些条件踢下座。
+  `MaidMountEvent` 仍单独阻止不可骑乘女仆；`MaidUpdateActivityFromSchedule` / Brain 负责 RIDE_WORK、Panic 和工作点生命周期。
+- L `EntityChair#onUpdate` 原先每十 tick 扫描，女仆还要求已驯服、owner 匹配、无伤且 IDLE，并在坐垫 tick 中重复踢下座；
+  这些坐垫侧条件已移除。保留 1.7.10 中为原生 owner-dismount boarding cooldown 提供的本地代理，以及 rideable / 坐姿安全条件。
+- 负基线 `_work/chair-pets-smoke/run-1796828520233/result.txt=FAIL` 首个女仆 cadence 场景被旧十 tick 门控拒绝；
+  修复后 `_work/chair-pets-smoke/run-1796829911342/result.txt=PASS`，`CHAIR_PETS_PASS scenarios=21 checks=145 nativeWorldUpdates=21`。
+  JDK `25.0.5.1+2` 的 `spotlessApply build runServer` 成功，提交 `9a5e73a` 已合入。
+- 该专项用真实 World 更新与女仆状态夹具验证坐垫入口；未把人工伤害听测、完整自然 Brain 路径、真实 socket、性能或 Java 17 整包运行写作已验收。
