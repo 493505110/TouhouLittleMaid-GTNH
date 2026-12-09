@@ -28,6 +28,7 @@ import cpw.mods.fml.common.Mod;
 import cpw.mods.fml.common.event.FMLInitializationEvent;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
+import cpw.mods.fml.relauncher.ReflectionHelper;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 
@@ -46,6 +47,7 @@ public final class MaidGarageKitParticleSmoke {
 
     @Mod.EventHandler
     public void init(FMLInitializationEvent event) {
+        if (System.getProperty("tlm.client.mode") != null) return;
         FMLCommonHandler.instance()
             .bus()
             .register(this);
@@ -90,17 +92,25 @@ public final class MaidGarageKitParticleSmoke {
         }
     }
 
+    public static void runChecks(Minecraft mc) throws Exception {
+        MaidGarageKitParticleSmoke probe = new MaidGarageKitParticleSmoke();
+        probe.verify(mc);
+        System.out.println(
+            "MAID_GARAGE_KIT_RELEASE_PARTICLE_PASS checks=" + probe.checks
+                + " hitSides=6 destroyFragments=64 clay=true");
+    }
+
     private void verify(Minecraft mc) throws Exception {
         BlockGarageKit block = (BlockGarageKit) ModBlocks.GARAGE_KIT;
         int x = 3;
         int y = 80;
         int z = 3;
-        mc.theWorld.doPreChunk(0, 0, true);
+        if (!mc.theWorld.getChunkProvider()
+            .chunkExists(0, 0)) mc.theWorld.doPreChunk(0, 0, true);
         require(mc.theWorld.setBlock(x, y, z, block), "registered garage-kit block enters client world");
         require(mc.theWorld.getBlock(x, y, z) == block, "native particle dispatcher sees registered garage-kit block");
         CaptureRenderer particles = new CaptureRenderer(mc.theWorld, mc.getTextureManager());
-        Field iconField = EntityFX.class.getDeclaredField("particleIcon");
-        iconField.setAccessible(true);
+        Field iconField = ReflectionHelper.findField(EntityFX.class, "particleIcon", "field_70550_a");
         for (int side = 0; side < 6; side++) {
             this.captured.clear();
             MovingObjectPosition hit = new MovingObjectPosition(

@@ -41,9 +41,21 @@
       上游 `ItemPhoto#useOn` 使用 `UseOnContext#getClickLocation`；目标原生用物入口已有
       hitX / hitY / hitZ。已补齐并保留碰撞、重复 UUID 和 Forge 拒绝保护；完整构建及写入 / 重载专项
       通过，偏心 / 中心点击、失败时数量和 NBT 守恒见 `TESTING.md` 第 388 节。
-- [ ] P5 / AUD-67（低）：手办方块敲击 / 破坏粒子使用黏土纹理。
+- [x] P5 / AUD-67（低）：手办方块敲击 / 破坏粒子使用黏土纹理。
       上游 `BlockGarageKit#initializeClient` 指定 `Blocks.CLAY`；本端默认粒子使用自身图标。
-      目标 Forge hit / destroy hooks 已可用，正在客户端专项实施。
+      已接入目标 Forge hit / destroy hooks；原生和 Angelica 客户端均验证六面黏土图标 / 坐标、
+      单次命中及 64 破坏碎片，完整构建和边界见 `TESTING.md` 第 390 节。
+- [x] P2 / AUD-69（低）：P 点跟随目标查询时钟与上游独立计数对齐。
+      上游自有 tickCount 在跟随逻辑后增加；目标 World 已先增加 ticksExisted，实体又增加一次，
+      造成查询周期和首轮相位偏移。已引入独立跟随时钟，保留先检查后递增顺序；真实 World 更新
+      7 场景 1207 项通过，见 `TESTING.md` 第 392 节。寿命和 NBT Age / Value 回归保持。
+- [x] P2 / P3 / AUD-70（低）：刷怪蛋形状偏移纳入活船等可碰撞实体的表面。
+      精确 EntityType#getYOffset 的 getCollisions 同时包含方块与实体碰撞；目标实现此前只查方块，
+      已补齐目标原生可选实体碰撞盒，地面 34 场景 300 项及真实红石发射器 34 场景 544 项通过；
+      活船 / 已死船、普通生物与向上不偏移对照及完整构建见 `TESTING.md` 第 391 节。
+- [ ] P2 / AUD-71（低）：坐垫和扫帚的已命名命名牌实体交互。
+      上游载具继承 LivingEntity，命名牌可通过坐垫潜行优先入口或扫帚非乘坐路径使用；
+      目标普通 Entity 不符合原生 ItemNameTag 的参数 / 类型限制，正适配相同可达命名行为。
 - [x] P2 / P3 / AUD-68（中）：两类刷怪蛋地面放置的形状偏移、重叠和 Forge 加入取消消费。
       精确上游 `SpawnEggItem#useOn` 根据点击方块 collision shape 是否为空选择原格 / 邻格，
       `EntityType#getYOffset` 再按形状计算高度；不因现存实体重叠拒绝，加入取消仍消费已创建实体的蛋。

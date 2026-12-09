@@ -1425,12 +1425,15 @@ AUD-62 / 63 / 64 的独立提交 `84a7b24` / `8e5576c` / `3241f81` 已合入主�
 
 ### AUD-67：手办方块缺少黏土敲击 / 破坏粒子
 
-- 阶段 P5，严重度低；普通挖掘可达，正在客户端专项实施。
+- 阶段 P5，严重度低；已修复，完整构建及原生 / Angelica 客户端专项通过，见 `TESTING.md` 第 390 节。
 - U `block/BlockGarageKit.java:131–149` 的客户端扩展明确以 `Blocks.CLAY` 生成 hit / destroy 粒子。
   L 同类没有相应覆盖；目标 `EffectRenderer#addBlockHitEffects` / `addBlockDestroyEffects`
   回退使用手办方块自身图标。
 - 目标 Forge `Block#addHitEffects` / `addDestroyEffects` 已提供 hooks，项目 `BlockAltar` 有实例，
   不属于现代粒子系统缺失导致的不可移植差异。
+
+独立提交 `3004996` 已合入为 `a4f3050`，只增加 `@SideOnly` 客户端 hooks。
+六面命中使用完整黏土盒采样和对应纹理，破坏委托原生黏土 4×4×4 碎片；没有改模型 / 材料属性。
 
 ### AUD-68：刷怪蛋地面位置与碰撞 / 取消消费偏离原生继承语义
 
@@ -1459,3 +1462,46 @@ AUD-62 / 63 / 64 的独立提交 `84a7b24` / `8e5576c` / `3241f81` 已合入主�
 本轮只读续查另覆盖 PowerPoint、Trumpet、ServantBell、Camera、Photo / Film、Broom、Chisel、
 FoxScroll，以及 GarageKit / Scarecrow / Bookshelf / Keyboard / Joy 普通交互入口。
 对照既有 AUD-01–65 和平台边界后，确认上列两项新普通入口差异；没有据此声明其它领域等价。
+
+## 第十五轮续查（2026-12-09）
+
+### AUD-69：P 点跟随查询时钟被原生世界重复推进
+
+- 阶段 P2，严重度低；真实 World 更新基线已失败，正在独立修复 / 验证。
+- U `entity/item/EntityPowerPoint.java:39,143–147,166–192` 使用自己声明的 `tickCount`，
+  隐藏父类字段；跟随检查后才增加一次。`followingTime` 比较此时钟减 20 再加实体 id 余数。
+- L `entity/item/EntityPowerPoint.java:94–141` 使用 `ticksExisted`，但目标 `World#updateEntityWithOptionalForce`
+  在 `onUpdate` 前已经增加该原生字段；实体末尾又增加一次，导致查询周期及首轮相位偏移。
+  单独删除末尾增加也会留下首 tick 相位差，应保留上游独立时钟顺序。
+- P 点死亡掉落 / 吸引玩家链可达；6000 tick 寿命使用独立 age，不将计时修复扩大为寿命变更。
+
+基线真实 World 更新在实体 id 余数 0 的第 11 tick 提前选中玩家（上游相位应为 22），
+`_work/power-point-follow-evidence/baseline.log` / `run-1796816823568/result.txt=FAIL`。
+修复引入独立 `followClock`，完整构建 / 专服 `POWER_POINT_FOLLOW_PASS scenarios=7 checks=1207`
+通过，`run-1796817461368/result.txt=PASS`；提交 `461b17d` 已合入为 `062b36a`。
+
+### AUD-70：刷怪蛋落点查询遗漏实体碰撞表面
+
+- 阶段 P2 / P3，严重度低；已修复，地面 34 场景 300 项、发射器 34 场景 544 项及完整构建通过，
+  见 `TESTING.md` 第 391 节。
+- 官方 `EntityType#getYOffset` 调用 `CollisionGetter#getCollisions(null,query)`；精确字节码
+  `clw#c` 将实体碰撞与方块形状合并，`EntityGetter cmd#b(null,...)` 使用膨胀 1e-7 的查询和
+  `EntitySelector.CAN_BE_COLLIDED_WITH`。Boat `canBeCollidedWith` 为 true，普通 Entity 默认为 false。
+- L AUD-68 的 `position` 只调用 `World#func_147461_a` 查方块；目标中可碰撞船的表面应能抬升位置。
+  普通生物重叠场景不会暴露此差异，不能拿它排除所有实体碰撞。
+- 目标 `Entity#getBoundingBox` 默认为 null，`EntityBoat` 返回实体碰撞盒；已据此适配活实体表面。
+  真实原生用物负基线在活船高度处失败，修复后保留普通生物重叠和液体 / 向上发射器不偏移。
+  独立提交 `fc8c709` 已合入为 `4c7c6f9`。
+
+### AUD-71：坐垫与扫帚的已命名命名牌无法交互
+
+- 阶段 P2，严重度低；双端源码及精确原生命名牌字节码确认，正在独立实施。
+- U `AbstractEntityFromItem` 继承 LivingEntity；`EntityChair#interact:108–110` 潜行时先调用
+  `ItemStack#interactLivingEntity`，消费交互即不打开设置。`EntityBroom#interact:195–205` 在
+  非乘坐路径返回父交互，玩家后续物品交互可达。
+- 官方 1.20.1 `NameTagItem` 字节码允许已命名栈作用于非玩家 LivingEntity，活体服务端改名 / 扣一枚；
+  已死目标仍返回 sidedSuccess，但不改名 / 不扣栈。不能把存活 gate 扩大为整个交互返回 false。
+- L 两载具继承普通 Entity；目标 `EntityPlayer#interactWith` 只对 EntityLivingBase 触发后续
+  物品交互，`ItemNameTag#itemInteractionForEntity` 还进一步要求 EntityLiving。现有命名物品放置
+  复制名称不等于补齐已放置载具命名；目标已有同步名称、NBT 与恢复掉落名可复用。
+- 本项适配已确认的原生命名牌行为；不将任意第三方旧式 LivingEntity item callback 宣称为可自动重定向。

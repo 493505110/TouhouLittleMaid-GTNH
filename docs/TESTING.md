@@ -10383,3 +10383,72 @@ visual 工作树 `_work/spawner64-evidence/entitytag-ground68-regression.log`，
 前一同命令未给堆参数时，默认 512 MiB 堆在 downgradeJar 阶段触发
 `Gradle build daemon has been stopped: since the JVM garbage collector is thrashing`，
 失败日志 `click-shape-merged-build.log` 保留；仅重跑时局部增加堆，未关闭配置缓存或修改构建默认配置。
+
+## 390. P5：手办黏土命中 / 破坏粒子（AUD-67）
+
+独立工作树 `codex/upstream-round14-garage-particles`，JDK `25.0.5.1+2`：
+
+```powershell
+.\gradlew.bat -g D:/Projects/TouhouLittleMaid-GTNH/_work/gradle-home -I scripts/maid-garage-kit-particle-smoke.gradle -I D:/Projects/TouhouLittleMaid-GTNH/_work/garage-kit-creative-inventory-smoke/mesa26.gradle -PwithAngelica=false -PgarageKitParticleDir=_work/maid-garage-kit-particle-smoke/native-pass spotlessApply build runClient --console=plain
+.\gradlew.bat -g D:/Projects/TouhouLittleMaid-GTNH/_work/gradle-home -I scripts/maid-garage-kit-particle-smoke.gradle -I D:/Projects/TouhouLittleMaid-GTNH/_work/garage-kit-creative-inventory-smoke/mesa26.gradle -PwithAngelica=true -PgarageKitParticleDir=_work/maid-garage-kit-particle-smoke/angelica-pass runClient --console=plain
+```
+
+原生完整构建 / 客户端成功 5m5s，39 任务（16 执行）；Angelica 成功 2m44s，19 任务（1 执行）。
+两次 `MAID_GARAGE_KIT_PARTICLE_PASS checks=122 hitSides=6 destroyFragments=64 clay=true`，
+其中功能语义检查 42 次，80 次为有界 bootstrap 等待；不将后者当作额外功能覆盖。
+工作树 `_work/maid-garage-kit-particle-smoke/{native-pass,angelica-pass}.log`，两目录 `result.txt=PASS`。
+
+通过 `EffectRenderer#addBlockHitEffects/addBlockDestroyEffects` 真实分派到注册方块，
+验证每面只有一粒、原生地形粒子类型、clay 图标与完整立方体表面坐标，破坏生成 64 碎片。
+客户端 hooks 有 `@SideOnly`；没有改手办自身碰撞 / 材料或引入现代粒子类型。
+最初夹具因远端 chunk 未加载失败；显式加载后，坐标严格断言又发现 float 0.1 的微小误差，
+生产按上游 double 精度改正后通过，失败日志保留，不放宽断言。
+图形为 Mesa 26.2.6 / llvmpipe、OpenGL 4.6，Angelica DIRECT；本专项没有截图 / 像素渲染，
+不称作画面验收。提交 `3004996` 合入为 `a4f3050`。
+
+主目录将相同 42 项检查加入独立发布客户端控制器，并用 FML ReflectionHelper 同时支持 MCP / SRG
+`particleIcon` 字段；独立 smoke 自动建世界流程在整包控制器 mode 下不注册。
+`spotlessApply build verifyMaidDedicatedAcceptanceJars packageMaidClientSmoke`（沿第 389 节 2 GiB 参数）
+成功 4m19s，47 任务（26 执行、21 up-to-date），日志 `_work/upstream-round14-fixes/particle-merged-build.log`。
+控制器的 Java 17 整包运行另记，当前只确认编译 / 打包。
+
+## 391. P2 / P3：刷怪蛋偏移使用可碰撞实体表面（AUD-70）
+
+精确 `EntityType#getYOffset` 使用 `CollisionGetter#getCollisions(null,query)`，
+包含 `EntitySelector.CAN_BE_COLLIDED_WITH` 实体与方块；活船属于可碰撞对象，普通生物不属于。
+目标 `World#func_147461_a` 仅查方块，补以 `getEntitiesWithinAABBExcludingEntity` 和实际非空
+`Entity#getBoundingBox`，跳过已死实体并按精确来源膨胀查询 1e-7。使用目标船自身尺寸。
+只对 offset=true 生效，液体和向上发射器继续不抬升。
+
+visual 工作树，JDK `25.0.5.1+2`，第 389 节地面命令和第 384 节发射器命令分别执行完整构建 / 专服。
+基线 `_work/spawner64-evidence/entity-collision70-baseline.log` 在普通生物重叠对照通过后，
+首个活船高度断言失败（2m53s），name `run-1796816484919/result.txt=FAIL`。
+修复 `entity-collision70-fixed.log` 成功 3m24s，37 任务（14 执行），34 场景 300 检查，
+name `run-1796816775956/result.txt=PASS`。
+发射器 `entity-collision70-dispenser.log` 成功 3m3s，37 任务（8 执行），34 场景 544 检查，
+dispenser `run-1796817020804/result.txt=PASS`。
+覆盖双蛋原生用物在活船上 / 侧放置、死船与普通生物对照，真实红石发射器侧面抬升 / 向上保持。
+提交 `fc8c709` 已合入为 `4c7c6f9`，合并后发布包验收另记。
+
+在这片前 AUD-68 共享位置重构还分别回归了原 30 场景 476 项发射器（4m41s）和
+28 场景 273 项液体（44s）；这些是当时共享重构回归，活船偏移的新增证明以上述扩展专项为准。
+
+## 392. P2：P 点跟随查询的独立时钟（AUD-69）
+
+上游 `EntityPowerPoint` 自有 `tickCount` 在跟随检查后递增；目标 `World` 在调用实体 `onUpdate` 前
+已经递增 `ticksExisted`，旧实现又手动增加一次，导致余数相位和查询频率偏移。
+修复使用独立 `followClock`，保留上游先查询后递增；寿命仍使用原生 `ticksExisted`。
+
+基线 `_work/power-point-follow-evidence/baseline.log` 在真实 World 更新、实体 id 余数 0 的第 11 tick
+提前吸引玩家，`run-1796816823568/result.txt=FAIL`（完整构建 10m6s / 44 任务）。
+按以下命令以 JDK `25.0.5.1+2` 修复复验：
+
+```powershell
+.\gradlew.bat -g D:/Projects/TouhouLittleMaid-GTNH/_work/gradle-home "-Dorg.gradle.jvmargs=-Xmx2G -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" -I scripts/power-point-follow-smoke.gradle -PpowerPointFollowSmokeNativeJdk=true spotlessApply build runServer --console=plain
+```
+
+成功 2m21s，37 任务（15 执行、22 up-to-date），
+`POWER_POINT_FOLLOW_PASS scenarios=7 checks=1207`；日志 `_work/power-point-follow-evidence/fixed.log`，
+`_work/power-point-follow-smoke/run-1796817461368/result.txt=PASS`。
+覆盖两名真实玩家的吸引 / 替换、六种 id 余数和 65 帧调度、原生计数单增、NBT Age / Value、
+5998 重载到 6000 精确到期，以及 Fairy 掉落进入生产 P 点构造链。

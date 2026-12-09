@@ -365,6 +365,7 @@ public final class MaidClientSmoke {
                                     "equipment reaches client");
                                 GeckoKeyframeSmoke.run(clientMaid);
                                 MaidLocatorSmoke.run(clientMaid);
+                                MaidGarageKitParticleSmoke.runChecks(mc);
                                 screen = new GuiMaid(mc.thePlayer.inventory, clientMaid);
                                 break;
                             case 1:
