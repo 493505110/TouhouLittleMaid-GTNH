@@ -164,7 +164,7 @@ Git 忽略。复跑历史脚本需要保留原测试工作区。从新检出可�
 | `GARAGE_KIT` | 三种蛋替换、不生成真实实体、NBT 复制独立、唯一掉落 |
 | `TAMING_LIMIT` | 蛋糕驯服、离线归属保护、转换/召唤计数、创造绕过、死亡 clone、取消生成、命令和整数边界 |
 | `CABINET` | 零食柜 full/half/none 顶饰切换 |
-| `PLACEMENT` | 女仆蛋/妖精蛋/坐垫/扫帚取消生成保留物品，成功后消耗及侧面坐标 |
+| `PLACEMENT` | 历史规则：女仆蛋/妖精蛋/坐垫/扫帚取消生成保留物品，成功后消耗及侧面坐标；当前取消消费已由 AUD-68 / 74 取代，见第 389 / 396 节 |
 | `ENDER` | 末影人真实射弹及末影龙部位伤害 |
 | `HOME_RANGE` | 家园中心/半径、日程切换、NBT 恢复、目标越界、坐下不返回、安全传送、维度/距离拒绝、罗盘清除 |
 | `CAMERA` | 照片生成被取消保留女仆及耐久、墙遮挡、睡眠拒绝、归属选择、唯一照片和照片 home 关闭 |
@@ -10514,3 +10514,43 @@ P 点与命名牌合并后的发布控制器构建 / 整包执行另记；夹具
 主目录补充发布专服原生换乘及加入取消检查后的完整构建 / 两端控制器打包成功 2m31s，
 47 任务（27 执行、20 up-to-date），日志 `_work/upstream-round14-fixes/item-joins-merged-build.log`。
 此时 AUD-74 尚未合入，故不把编译成功当作其运行断言已通过。
+
+## 396. P2：坐垫与扫帚放置的 Forge 加入取消消费（AUD-74）
+
+独立工作树 `codex/upstream-round16-vehicle-cancel`，JDK `25.0.5.1+2`：
+
+```powershell
+.\gradlew.bat -g D:/Projects/TouhouLittleMaid-GTNH/_work/gradle-home "-Dorg.gradle.jvmargs=-Xmx2G -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" -I scripts/vehicle-place-cancel-smoke.gradle spotlessApply build runServer --console=plain
+```
+
+初轮 `fixture-overlap-baseline.log` 同步检查里 `World#removeEntity` 延后清理旧候选，使后续正常场景碰撞，
+不作为缺陷证据。夹具先挪离旧候选再移除后，未改生产的 `baseline.log` 在八个正常场景通过后，
+首个加入取消场景的成功返回断言真实失败，55s，37 任务（7 执行），`run-1796820597473/result.txt=FAIL`。
+
+仅移除两类物品生成失败的早退；最终使用上述主缓存路径的 `final.log` 完整构建 / 专服成功 2m55s，
+37 任务（12 执行、25 up-to-date），`VEHICLE_PLACE_CANCEL_PASS scenarios=18 checks=167`，
+`run-1796822562855/result.txt=PASS`。此前 `fixed.log` 也通过，但命令误指定新局部 Gradle home，
+额外下载导致 16m42s；最终证据以上述正确路径复验为准，未修改默认缓存配置。
+
+真实 `ItemInWorldManager#activateBlockOrUseItem` 覆盖双载具、正常 / join 取消、生存 / 创造、
+合法单件栈末枚、有名 / 无名、坐垫模型 / 高度 / 乘坐 / 重力数据、候选实体 NBT 与世界索引。
+两个外层方块交互取消对照仍不创建候选 / 不消费；加入取消只否决实体进入世界。
+原生方块用物在末枚时只将栈数置零，本专项没有将其表述为已清槽。
+独立提交 `14aa1da` 已合入为 `9b85d1c`。
+
+## 397. P6：AUD-65–74 合并后的干净构建与固定发布 JAR
+
+生产与发布控制器全部合入后，在干净提交 `9b85d1c87256052667d1f303c6ebf6947c377f3a`
+执行第 389 节两端控制器构建 / 打包命令，JDK `25.0.5.1+2`，完整构建成功 2m50s，
+47 任务（27 执行、20 up-to-date），配置缓存保存，构建前后工作区干净。
+日志 `_work/upstream-round14-fixes/vehicle-cancel-merged-build.log`。
+独立专服控制器 16 类、附属 5 类通过 major ≤61 检查，测试类未打入正式包。
+
+固定包 `build/libs/touhou_little_maid-9b85d1c.jar`，30,512,823 字节，SHA-256：
+`189B26633E5E4BF8B3A131049238F7B152512CD91433FA854815402116119BF5`。
+本地 `verify-final-jar.ps1` 重新完整读取 6,824 条目、70,146,729 展开字节，4,375 个合法 class，
+无重复条目、本地 / 测试目录混入或 preview 字节码；22 个关键条目存在。
+五份项目许可 / 声明的归档内容与源文件逐字节相同，Multi-Release 为 true；
+Java 17 / 21 / 25 各选择 3,256 类，最高 major 分别为 55 / 65 / 69，均合法。
+结果 `_work/upstream-round14-fixes/final-jar-check.json=PASS`。
+此为归档 / 许可 / 字节码选择验证，完整 Java 17 双端实际运行另记，Java 21 / 25 不据此宣称整包已新验。
