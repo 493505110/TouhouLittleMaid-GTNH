@@ -1584,3 +1584,11 @@ FoxScroll，以及 GarageKit / Scarecrow / Bookshelf / Keyboard / Joy 普通交�
   同主宠物瞬时接触还可能错过，而下方候选可能被误抓。
 - 本项普通宠物规则可用目标原生 AABB / 单乘客关系适配；女仆额外活动 / 受伤条件的最终日程行为另行核对，
   不把既有 Brain 适配记录当作完全等价证明。
+
+AUD-76 已移除两处配置 owner gate：`EntityChair#interactFirst` 允许陌生玩家打开实际设置容器，
+`ChairModelMessageHandler` 保留距离 / 存活 / 格式 / 配置开关 / 创造检查但不再比较主人；回收权限不变。
+真实 FML 窗口与服务端队列共 15 场景 98 项通过，详见 `TESTING.md` 第 401 节，提交 `c979f80` 已合入。
+
+AUD-77 已将普通 `EntityTameable` 扫描改为每 tick、仅向上扩 0.5 格，并过滤已有载具或乘客；
+野生 / 异主狼首个真实 World 更新可登座。女仆分支仍保留原有 cadence、主人、受伤和活动条件，
+其与上游 Schedule / Panic 生命周期的差异另列 AUD-78，提交 `08b4f26` 已合入。

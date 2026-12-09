@@ -10617,3 +10617,21 @@ join 初始化名、最终显式名、取消候选 NBT 与两套世界索引通�
 重置 node 会话、重新导入后的第三次调用也返回同错，随后停止 Windows UI 操作。
 本轮没有取得唯一游戏窗口，也没有发送输入或变更系统设置，不能标记为系统 IME 成功或功能失败。
 组合输入、候选选择及焦点切换继续保留未验，不将旧工具障碍视为当前永久不可用。
+
+## 401. P2 / P4：坐垫陌生玩家配置权限（AUD-76）
+
+未改生产的 `baseline-native-netty.log` 在真实 `EntityPlayerMP` / FML 容器和解码消息入口中，
+owner / unowned、距离 / 死亡 / 错类型 / 回收对照通过，但陌生玩家开窗与排队修改模型失败；
+旧 `baseline.log` 的 Netty 清理失败仅保留为中断记录。修复后独立 JDK 25 完整构建 / 专服通过 3m37s，
+37 任务（15 执行、22 up-to-date），`CHAIR_CONFIGURATION_PASS scenarios=15 checks=98`，
+`run-1796825727280/result.txt=PASS`；保留距离、存活、格式、配置开关、创造和独立回收权限校验。
+提交 `c979f80` 已合入，本片未声明真实 socket。
+
+## 402. P2 / P3：坐垫普通宠物自动登座（AUD-77）
+
+未改生产基线在六个拒绝 / 同主控制后，野生无主狼首个 World 更新登座断言失败；
+`_work/chair-pets77-evidence/baseline.log` 记录 8m39s 完整构建 / 专服失败。
+修复移除普通宠物的驯服 / 主人 / 十 tick限制，改用上方扫描盒并过滤已有载具 / 乘客；
+保留女仆专有门控。JDK 25 完整构建 / 专服通过 2m30s，37 任务（14 执行、23 up-to-date），
+`CHAIR_PETS_PASS scenarios=21 checks=150 nativeWorldUpdates=30`，
+`_work/chair-pets-smoke/run-1796825609576/result.txt=PASS`。提交 `08b4f26` 已合入；女仆生命周期差异由 AUD-78 继续验证。
