@@ -1139,7 +1139,12 @@ public final class DedicatedBehaviorChecks {
             new ItemInWorldManager(world));
         player.theItemInWorldManager.setGameType(WorldSettings.GameType.SURVIVAL);
         player.inventory.currentItem = 0;
-        player.playerNetServerHandler = new NetHandlerPlayServer(server, new NetworkManager(false), player) {
+        NetworkManager networkManager = new NetworkManager(false);
+        // A dedicated acceptance fixture has no real socket, but entity tracking still
+        // routes FML packets through NetworkManager#channel(). Attach an EmbeddedChannel
+        // so native World#spawnEntityInWorld checks do not fail before their assertions.
+        new EmbeddedChannel(networkManager);
+        player.playerNetServerHandler = new NetHandlerPlayServer(server, networkManager, player) {
 
             @Override
             public void sendPacket(Packet packet) {}
