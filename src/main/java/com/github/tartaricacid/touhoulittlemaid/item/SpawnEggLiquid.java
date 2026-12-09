@@ -1,7 +1,7 @@
 package com.github.tartaricacid.touhoulittlemaid.item;
 
 import net.minecraft.block.BlockLiquid;
-import net.minecraft.entity.EntityLiving;
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.MathHelper;
@@ -29,21 +29,19 @@ final class SpawnEggLiquid {
             || !player.canPlayerEdit(x, y, z, hit.sideHit, stack)) {
             return stack;
         }
-        EntityLiving entity = stack.getItem() == ModItems.FAIRY_SPAWN_EGG ? new EntityFairy(world)
-            : new EntityMaid(world);
+        Entity entity = SpawnEggEntityData
+            .create(stack, world, stack.getItem() == ModItems.FAIRY_SPAWN_EGG ? EntityFairy.class : EntityMaid.class);
+        if (entity == null) {
+            return stack;
+        }
         entity.setLocationAndAngles(
             x + 0.5D,
             y,
             z + 0.5D,
             MathHelper.wrapAngleTo180_float(world.rand.nextFloat() * 360.0F),
             0.0F);
-        entity.rotationYawHead = entity.rotationYaw;
-        entity.renderYawOffset = entity.rotationYaw;
-        entity.onSpawnWithEgg(null);
-        entity.playLivingSound();
-        if (stack.hasDisplayName()) {
-            entity.setCustomNameTag(stack.getDisplayName());
-        }
+        SpawnEggEntityData.initialize(entity);
+        SpawnEggEntityData.configure(entity, stack, player);
         world.spawnEntityInWorld(entity);
         // EntityType#spawn returns the created entity even when Forge cancels its world insertion.
         if (!player.capabilities.isCreativeMode) {

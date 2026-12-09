@@ -1,6 +1,7 @@
 package com.github.tartaricacid.touhoulittlemaid.item;
 
 import net.minecraft.block.Block;
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Blocks;
@@ -33,7 +34,9 @@ public class ItemFairySpawnEgg extends Item {
     // PORT: upstream ItemFairySpawnEgg#spawnOffspringFromSpawnEgg enters through native entity interaction.
     @Override
     public boolean itemInteractionForEntity(ItemStack stack, EntityPlayer player, EntityLivingBase target) {
-        if (!(target instanceof EntityFairy) || !target.isEntityAlive() || stack.stackSize <= 0) {
+        if (!(target instanceof EntityFairy) || SpawnEggEntityData.type(stack, EntityFairy.class) != EntityFairy.class
+            || !target.isEntityAlive()
+            || stack.stackSize <= 0) {
             return false;
         }
         if (target.worldObj.isRemote) {
@@ -77,18 +80,18 @@ public class ItemFairySpawnEgg extends Item {
         if (!player.canPlayerEdit(x, y, z, side, stack)) {
             return false;
         }
-        EntityFairy fairy = new EntityFairy(world);
-        fairy.setPosition(x + 0.5D, y, z + 0.5D);
-        if (!world.checkNoEntityCollision(fairy.boundingBox)
-            || !world.getCollidingBoundingBoxes(fairy, fairy.boundingBox)
-                .isEmpty()) {
+        Entity fairy = SpawnEggEntityData.create(stack, world, EntityFairy.class);
+        if (fairy == null) {
             return false;
         }
-        fairy.onSpawnWithEgg(null);
-        // PORT: upstream EntityType applies the egg name after finalizeSpawn, including the Rick easter egg.
-        if (stack.hasDisplayName()) {
-            fairy.setCustomNameTag(stack.getDisplayName());
+        fairy.setPosition(x + 0.5D, y, z + 0.5D);
+        if (fairy instanceof EntityLivingBase && (!world.checkNoEntityCollision(fairy.boundingBox)
+            || !world.getCollidingBoundingBoxes(fairy, fairy.boundingBox)
+                .isEmpty())) {
+            return false;
         }
+        SpawnEggEntityData.initialize(fairy);
+        SpawnEggEntityData.configure(fairy, stack, player);
         if (!world.spawnEntityInWorld(fairy)) {
             return false;
         }

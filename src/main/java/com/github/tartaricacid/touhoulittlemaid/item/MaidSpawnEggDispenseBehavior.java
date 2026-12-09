@@ -3,7 +3,7 @@ package com.github.tartaricacid.touhoulittlemaid.item;
 import net.minecraft.block.BlockDispenser;
 import net.minecraft.dispenser.BehaviorDefaultDispenseItem;
 import net.minecraft.dispenser.IBlockSource;
-import net.minecraft.entity.EntityLiving;
+import net.minecraft.entity.Entity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.EnumFacing;
@@ -23,8 +23,12 @@ final class MaidSpawnEggDispenseBehavior extends BehaviorDefaultDispenseItem {
         int x = source.getXInt() + facing.getFrontOffsetX();
         int y = source.getYInt() + facing.getFrontOffsetY();
         int z = source.getZInt() + facing.getFrontOffsetZ();
-        EntityLiving entity = stack.getItem() == ModItems.FAIRY_SPAWN_EGG ? new EntityFairy(world)
-            : new EntityMaid(world);
+        Entity entity = SpawnEggEntityData
+            .create(stack, world, stack.getItem() == ModItems.FAIRY_SPAWN_EGG ? EntityFairy.class : EntityMaid.class);
+        if (entity == null) {
+            --stack.stackSize;
+            return stack;
+        }
         double offsetY = 0.0D;
         if (facing.getFrontOffsetY() != 1) {
             entity.setPosition(x + 0.5D, y + 1.0D, z + 0.5D);
@@ -42,12 +46,8 @@ final class MaidSpawnEggDispenseBehavior extends BehaviorDefaultDispenseItem {
             z + 0.5D,
             MathHelper.wrapAngleTo180_float(world.rand.nextFloat() * 360.0F),
             0.0F);
-        entity.rotationYawHead = entity.rotationYaw;
-        entity.renderYawOffset = entity.rotationYaw;
-        entity.onSpawnWithEgg(null);
-        if (stack.hasDisplayName()) {
-            entity.setCustomNameTag(stack.getDisplayName());
-        }
+        SpawnEggEntityData.initialize(entity);
+        SpawnEggEntityData.configure(entity, stack, null);
         world.spawnEntityInWorld(entity);
         // Forge's dispenser consumes an egg even when joining the world is canceled.
         --stack.stackSize;

@@ -1,6 +1,8 @@
 package com.github.tartaricacid.touhoulittlemaid.item;
 
 import net.minecraft.block.Block;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Blocks;
 import net.minecraft.item.Item;
@@ -52,16 +54,18 @@ public class ItemMaidSpawnEgg extends Item {
         if (!player.canPlayerEdit(x, y, z, side, stack)) {
             return false;
         }
-        EntityMaid maid = new EntityMaid(world);
-        maid.setPosition(x + 0.5D, y, z + 0.5D);
-        if (!world.checkNoEntityCollision(maid.boundingBox) || !world.getCollidingBoundingBoxes(maid, maid.boundingBox)
-            .isEmpty()) {
+        Entity maid = SpawnEggEntityData.create(stack, world, EntityMaid.class);
+        if (maid == null) {
             return false;
         }
-        // PORT: upstream SpawnEggItem -> EntityType#appendCustomNameConfig copies the anvil name before joining.
-        if (stack.hasDisplayName()) {
-            maid.setCustomNameTag(stack.getDisplayName());
+        maid.setPosition(x + 0.5D, y, z + 0.5D);
+        if (maid instanceof EntityLivingBase && (!world.checkNoEntityCollision(maid.boundingBox)
+            || !world.getCollidingBoundingBoxes(maid, maid.boundingBox)
+                .isEmpty())) {
+            return false;
         }
+        SpawnEggEntityData.initialize(maid);
+        SpawnEggEntityData.configure(maid, stack, player);
         if (!world.spawnEntityInWorld(maid)) {
             return false;
         }

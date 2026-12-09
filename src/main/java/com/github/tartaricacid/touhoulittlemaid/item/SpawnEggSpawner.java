@@ -21,7 +21,7 @@ final class SpawnEggSpawner {
             || !(world.getTileEntity(x, y, z) instanceof TileEntityMobSpawner spawner)) {
             return false;
         }
-        String name = EntityList.classToStringMapping.get(entityType);
+        String name = EntityList.classToStringMapping.get(SpawnEggEntityData.type(stack, entityType));
         if (name == null) {
             return false;
         }
