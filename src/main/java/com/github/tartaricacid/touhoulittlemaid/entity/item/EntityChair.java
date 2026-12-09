@@ -111,16 +111,18 @@ public class EntityChair extends AbstractEntityFromItem {
                 maid.rotationYawHead = rotationYaw;
             }
         }
-        if (riddenByEntity != null || !isTameableCanRide() || ticksExisted % 10 != 0) {
+        if (riddenByEntity != null || !isTameableCanRide()) {
             return;
         }
-        for (Object entry : worldObj.getEntitiesWithinAABB(EntityTameable.class, boundingBox.expand(0, 0.5D, 0))) {
+        // PORT: upstream EntityChair#pushEntities scans ordinary tameable animals every tick, only above the seat.
+        for (Object entry : worldObj.getEntitiesWithinAABB(EntityTameable.class, boundingBox.addCoord(0, 0.5D, 0))) {
             EntityTameable pet = (EntityTameable) entry;
-            if (!pet.isTamed() || pet.isSitting()
-                || pet.ridingEntity != null
-                || !pet.isEntityAlive()
-                || (!getOwner().isEmpty() && !getOwner().equals(pet.func_152113_b()))
-                || (pet instanceof EntityMaid maid && (maid.isBoardingOnCooldown() || maid.hurtTime > 0
+            if (pet.isSitting() || pet.ridingEntity != null || pet.riddenByEntity != null || !pet.isEntityAlive()
+            // The maid-specific lifecycle is audited separately from ordinary pet boarding.
+                || (pet instanceof EntityMaid maid && (ticksExisted % 10 != 0 || !maid.isTamed()
+                    || !getOwner().isEmpty() && !getOwner().equals(maid.func_152113_b())
+                    || maid.isBoardingOnCooldown()
+                    || maid.hurtTime > 0
                     || maid.getBrain()
                         .getBaseActivity() != MaidActivity.IDLE))) {
                 continue;
