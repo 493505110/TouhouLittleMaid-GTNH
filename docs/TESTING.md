@@ -10437,7 +10437,7 @@ dispenser `run-1796817020804/result.txt=PASS`。
 
 上游 `EntityPowerPoint` 自有 `tickCount` 在跟随检查后递增；目标 `World` 在调用实体 `onUpdate` 前
 已经递增 `ticksExisted`，旧实现又手动增加一次，导致余数相位和查询频率偏移。
-修复使用独立 `followClock`，保留上游先查询后递增；寿命仍使用原生 `ticksExisted`。
+修复使用独立 `followClock`，保留上游先查询后递增；寿命仍使用独立 `age`。
 
 基线 `_work/power-point-follow-evidence/baseline.log` 在真实 World 更新、实体 id 余数 0 的第 11 tick
 提前吸引玩家，`run-1796816823568/result.txt=FAIL`（完整构建 10m6s / 44 任务）。
@@ -10451,4 +10451,9 @@ dispenser `run-1796817020804/result.txt=PASS`。
 `POWER_POINT_FOLLOW_PASS scenarios=7 checks=1207`；日志 `_work/power-point-follow-evidence/fixed.log`，
 `_work/power-point-follow-smoke/run-1796817461368/result.txt=PASS`。
 覆盖两名真实玩家的吸引 / 替换、六种 id 余数和 65 帧调度、原生计数单增、NBT Age / Value、
-5998 重载到 6000 精确到期，以及 Fairy 掉落进入生产 P 点构造链。
+5998 重载到 6000 精确到期。源码另确认 Fairy 掉落和投掷 P 点进入同一生产实体，
+本专项不把构造链检查称作实际击杀 / 投掷行为验证。
+
+合并 AUD-69 / 70 后主目录沿第 389 节两款控制器打包命令再次完整构建通过，2m17s，
+47 任务（28 执行、19 up-to-date），日志 `_work/upstream-round14-fixes/power-boat-merged-build.log`。
+独立发布专服控制器也已加入双蛋真实用物的活船顶落点检查；编译 / 打包成功不代替实际整包执行。

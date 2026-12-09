@@ -1,7 +1,8 @@
 # 上游差异审计（2026-12-09 续查）
 
-第十三轮续查方块用物及实体持久化，确认 AUD-61–64：两类刷怪蛋遗漏方块生成名称、发射器、液体右键及刷怪笼入口。
-已核对上游原生继承链和目标 API，正在逐片修复与原生入口验证。
+第十三、十四轮确认的 AUD-61–68 已逐片修复并完成对应构建 / 专项。
+第十五轮继续发现 P 点独立计时、刷怪蛋实体碰撞面和载具命名牌入口（AUD-69–71），
+前两项已修复，命名牌适配仍在专项收尾；本轮固定发布包整体验收待合并完成后记录。
 
 第十二轮在第十一轮修复期间续查网络 / 库存，新增 AUD-59–60：黑名单遗漏手部 / 炉输入，
 以及护甲槽拒绝原生头部装备和 Forge hook。两项已修复；AUD-60 也已补齐后续发现的原生热键入口。
@@ -1467,7 +1468,7 @@ FoxScroll，以及 GarageKit / Scarecrow / Bookshelf / Keyboard / Joy 普通交�
 
 ### AUD-69：P 点跟随查询时钟被原生世界重复推进
 
-- 阶段 P2，严重度低；真实 World 更新基线已失败，正在独立修复 / 验证。
+- 阶段 P2，严重度低；已修复，真实 World 更新 7 场景 1207 项和完整构建通过，见 `TESTING.md` 第 392 节。
 - U `entity/item/EntityPowerPoint.java:39,143–147,166–192` 使用自己声明的 `tickCount`，
   隐藏父类字段；跟随检查后才增加一次。`followingTime` 比较此时钟减 20 再加实体 id 余数。
 - L `entity/item/EntityPowerPoint.java:94–141` 使用 `ticksExisted`，但目标 `World#updateEntityWithOptionalForce`
