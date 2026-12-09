@@ -3,6 +3,7 @@ package com.github.tartaricacid.touhoulittlemaid.item;
 import net.minecraft.block.Block;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.init.Blocks;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.world.World;
@@ -59,6 +60,9 @@ public class ItemFairySpawnEgg extends Item {
             return true;
         }
         Block block = world.getBlock(x, y, z);
+        if (block == Blocks.mob_spawner) {
+            return SpawnEggSpawner.use(stack, player, world, x, y, z, side, EntityFairy.class);
+        }
         if (!block.isReplaceable(world, x, y, z)) {
             ForgeDirection direction = ForgeDirection.getOrientation(side);
             x += direction.offsetX;
