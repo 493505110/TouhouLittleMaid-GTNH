@@ -26,6 +26,11 @@ public class ItemMaidSpawnEgg extends Item {
     }
 
     @Override
+    public ItemStack onItemRightClick(ItemStack stack, World world, EntityPlayer player) {
+        return SpawnEggLiquid.use(stack, world, player, getMovingObjectPositionFromPlayer(world, player, true));
+    }
+
+    @Override
     public boolean onItemUse(ItemStack stack, EntityPlayer player, World world, int x, int y, int z, int side,
         float hitX, float hitY, float hitZ) {
         if (side < 0 || side > 5 || !player.canPlayerEdit(x, y, z, side, stack)) {

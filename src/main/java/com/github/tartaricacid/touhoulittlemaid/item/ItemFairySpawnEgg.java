@@ -25,6 +25,11 @@ public class ItemFairySpawnEgg extends Item {
         setTextureName(TouhouLittleMaid.MOD_ID + ":fairy_spawn_egg");
     }
 
+    @Override
+    public ItemStack onItemRightClick(ItemStack stack, World world, EntityPlayer player) {
+        return SpawnEggLiquid.use(stack, world, player, getMovingObjectPositionFromPlayer(world, player, true));
+    }
+
     // PORT: upstream ItemFairySpawnEgg#spawnOffspringFromSpawnEgg enters through native entity interaction.
     @Override
     public boolean itemInteractionForEntity(ItemStack stack, EntityPlayer player, EntityLivingBase target) {
