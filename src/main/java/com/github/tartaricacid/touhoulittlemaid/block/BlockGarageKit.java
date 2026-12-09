@@ -2,10 +2,13 @@ package com.github.tartaricacid.touhoulittlemaid.block;
 
 import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
+import net.minecraft.client.particle.EffectRenderer;
+import net.minecraft.client.particle.EntityDiggingFX;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityList;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.init.Blocks;
 import net.minecraft.item.ItemMonsterPlacer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
@@ -21,6 +24,9 @@ import com.github.tartaricacid.touhoulittlemaid.item.ItemGarageKit;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemMaidSpawnEgg;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityGarageKit;
+
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
 
 /**
  * PORT: upstream {@code block/BlockGarageKit.java}. A one-block display stand
@@ -55,6 +61,42 @@ public class BlockGarageKit extends Block {
     @Override
     public int getRenderType() {
         return -1;
+    }
+
+    @Override
+    @SideOnly(Side.CLIENT)
+    public boolean addHitEffects(World world, MovingObjectPosition target, EffectRenderer effectRenderer) {
+        if (target == null || target.typeOfHit != MovingObjectPosition.MovingObjectType.BLOCK) {
+            return true;
+        }
+        int x = target.blockX;
+        int y = target.blockY;
+        int z = target.blockZ;
+        int side = target.sideHit;
+        // PORT: upstream BlockGarageKit#crack samples the full clay block, not the display stand's narrower box.
+        double inset = 0.1D;
+        double particleX = x + world.rand.nextDouble() * (1.0D - inset * 2.0D) + inset;
+        double particleY = y + world.rand.nextDouble() * (1.0D - inset * 2.0D) + inset;
+        double particleZ = z + world.rand.nextDouble() * (1.0D - inset * 2.0D) + inset;
+        if (side == 0) particleY = y - inset;
+        if (side == 1) particleY = y + 1.0D + inset;
+        if (side == 2) particleZ = z - inset;
+        if (side == 3) particleZ = z + 1.0D + inset;
+        if (side == 4) particleX = x - inset;
+        if (side == 5) particleX = x + 1.0D + inset;
+        effectRenderer.addEffect(
+            new EntityDiggingFX(world, particleX, particleY, particleZ, 0.0D, 0.0D, 0.0D, Blocks.clay, 0, side)
+                .applyColourMultiplier(x, y, z)
+                .multiplyVelocity(0.2F)
+                .multipleParticleScaleBy(0.6F));
+        return true;
+    }
+
+    @Override
+    @SideOnly(Side.CLIENT)
+    public boolean addDestroyEffects(World world, int x, int y, int z, int metadata, EffectRenderer effectRenderer) {
+        effectRenderer.addBlockDestroyEffects(x, y, z, Blocks.clay, 0);
+        return true;
     }
 
     @Override
