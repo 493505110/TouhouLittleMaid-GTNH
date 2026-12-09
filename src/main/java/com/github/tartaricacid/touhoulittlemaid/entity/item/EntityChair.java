@@ -12,7 +12,6 @@ import net.minecraft.world.World;
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.client.animation.ChairAnimatable;
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
-import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidActivity;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.gui.MaidGuiHandler;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemChair;
@@ -101,10 +100,7 @@ public class EntityChair extends AbstractEntityFromItem {
             motionY = 0;
         }
         if (riddenByEntity instanceof EntityMaid maid) {
-            if (!isTameableCanRide() || maid.isSitting()
-                || maid.hurtTime > 0
-                || maid.getBrain()
-                    .getBaseActivity() != MaidActivity.IDLE && !isFishingWorkPoint(maid)) {
+            if (!isTameableCanRide() || maid.isSitting()) {
                 maid.mountEntity(null);
             } else {
                 maid.rotationYaw = rotationYaw;
@@ -119,12 +115,7 @@ public class EntityChair extends AbstractEntityFromItem {
             EntityTameable pet = (EntityTameable) entry;
             if (pet.isSitting() || pet.ridingEntity != null || pet.riddenByEntity != null || !pet.isEntityAlive()
             // The maid-specific lifecycle is audited separately from ordinary pet boarding.
-                || (pet instanceof EntityMaid maid && (ticksExisted % 10 != 0 || !maid.isTamed()
-                    || !getOwner().isEmpty() && !getOwner().equals(maid.func_152113_b())
-                    || maid.isBoardingOnCooldown()
-                    || maid.hurtTime > 0
-                    || maid.getBrain()
-                        .getBaseActivity() != MaidActivity.IDLE))) {
+                || (pet instanceof EntityMaid maid && maid.isBoardingOnCooldown())) {
                 continue;
             }
             pet.mountEntity(this);
@@ -159,11 +150,6 @@ public class EntityChair extends AbstractEntityFromItem {
         return owner.isEmpty() || owner.equals(
             player.getUniqueID()
                 .toString());
-    }
-
-    private boolean isFishingWorkPoint(EntityMaid maid) {
-        return com.github.tartaricacid.touhoulittlemaid.task.TaskFishing.ID.equals(maid.getTaskId()) && maid.getBrain()
-            .getBaseActivity() == MaidActivity.WORK;
     }
 
     @Override

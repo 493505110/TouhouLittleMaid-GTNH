@@ -235,14 +235,25 @@ public final class ChairPetsSmoke {
             require(maid.isBoardingOnCooldown(), "owner dismount establishes native-mapped cooldown");
         }
         update();
-        require(
-            maid.ridingEntity == null && this.chair.riddenByEntity == null,
-            "existing maid " + name + " gate retained");
-        if ("cadence".equals(name)) {
-            for (int i = 0; i < 9; i++) update();
+        if ("hurt".equals(name) || "work".equals(name) || "stranger".equals(name) || "cadence".equals(name)) {
             require(
                 maid.ridingEntity == this.chair && this.chair.riddenByEntity == maid,
-                "existing maid boards on tenth update");
+                "upstream maid " + name + " boards without the removed chair-side gate");
+            // Run the real maid tick as well: schedule / panic Brain processing must not
+            // be replaced by a fixed no-AI fixture or a direct mount assertion.
+            this.world.updateEntityWithOptionalForce(maid, true);
+            require(
+                maid.ridingEntity == this.chair && this.chair.riddenByEntity == maid,
+                "upstream maid " + name + " remains seated after its native Brain tick");
+        } else {
+            require(
+                maid.ridingEntity == null && this.chair.riddenByEntity == null,
+                "existing maid " + name + " gate retained");
+        }
+        if ("cadence".equals(name)) {
+            require(
+                maid.ridingEntity == this.chair && this.chair.riddenByEntity == maid,
+                "upstream maid boards on its first native chair update");
         }
         scenario("maid-existing-" + name);
     }
