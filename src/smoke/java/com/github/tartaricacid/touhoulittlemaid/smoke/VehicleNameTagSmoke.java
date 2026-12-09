@@ -85,7 +85,9 @@ public final class VehicleNameTagSmoke {
             }
             carriedBroom();
             alreadyRidingBroom();
-            require(scenarios == 18, "all vehicle interaction cases ran");
+            transferBroom();
+            passengerBroomBlank();
+            require(scenarios == 20, "all vehicle interaction cases ran");
             System.out.println(
                 "VEHICLE_NAME_TAG_PASS scenarios=" + scenarios
                     + " checks="
@@ -286,6 +288,47 @@ public final class VehicleNameTagSmoke {
             "already-riding player does not enter upstream item fallback on empty broom");
         player.mountEntity(null);
         scenario("riding player no item fallback");
+    }
+
+    private void transferBroom() {
+        ItemStack stack = prepare(true, false, 2, true);
+        player.setSneaking(false);
+        EntityBroom original = new EntityBroom(world);
+        original.setPosition(71.5D, 90, 70.5D);
+        require(world.spawnEntityInWorld(original), "old vehicle joins world before transfer");
+        player.mountEntity(original);
+        require(
+            player.ridingEntity == original && original.riddenByEntity == player,
+            "old native mount is established");
+        require(use(), "normal click transfers mounted player to empty broom");
+        require(
+            player.ridingEntity == target && target.riddenByEntity == player,
+            "new native broom mount replaces old ride");
+        require(original.riddenByEntity == null, "native transfer detaches old vehicle rider");
+        require(
+            stack.stackSize == 2 && target.getCustomName()
+                .isEmpty(),
+            "transfer keeps named tag untouched");
+        player.mountEntity(null);
+        world.removeEntity(original);
+        scenario("native broom transfer");
+    }
+
+    private void passengerBroomBlank() {
+        ItemStack stack = prepare(true, false, 2, false);
+        player.setSneaking(false);
+        EntityBroom carrier = new EntityBroom(world);
+        target.mountEntity(carrier);
+        require(!use(), "passenger broom with blank tag retains upstream pass result");
+        require(
+            player.ridingEntity == null && target.ridingEntity == carrier,
+            "passenger broom is never mounted through normal click");
+        require(
+            stack.stackSize == 2 && target.getCustomName()
+                .isEmpty(),
+            "passenger broom blank tag stays unchanged");
+        target.mountEntity(null);
+        scenario("passenger broom blank");
     }
 
     private void scenario(String name) {

@@ -292,7 +292,7 @@ public class EntityBroom extends AbstractEntityFromItem {
         if (player.isSneaking() || this.ridingEntity != null || this.riddenByEntity instanceof EntityPlayer) {
             return interactNameTag(player);
         }
-        if (!player.isSneaking() && this.riddenByEntity == null && player.ridingEntity == null) {
+        if (!player.isSneaking() && this.riddenByEntity == null) {
             if (!this.worldObj.isRemote) {
                 player.mountEntity(this);
             }
