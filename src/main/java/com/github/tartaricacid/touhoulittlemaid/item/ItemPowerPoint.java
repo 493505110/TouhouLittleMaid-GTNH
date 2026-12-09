@@ -54,9 +54,8 @@ public class ItemPowerPoint extends Item {
             if (!player.onGround) {
                 projectile.motionY += player.motionY;
             }
-            if (!world.spawnEntityInWorld(projectile)) {
-                return stack;
-            }
+            // PORT: upstream ItemPowerPoint#use consumes and awards use even when Forge rejects the projectile.
+            world.spawnEntityInWorld(projectile);
             player.addStat(useStat, 1);
         }
         if (!player.capabilities.isCreativeMode) {
