@@ -42,11 +42,9 @@ public class ItemFairySpawnEgg extends Item {
         fairy.onSpawnWithEgg(null);
         fairy.setBabyFairy(true);
         fairy.setLocationAndAngles(target.posX, target.posY, target.posZ, 0.0F, 0.0F);
+        target.worldObj.spawnEntityInWorld(fairy);
         if (stack.hasDisplayName()) {
             fairy.setCustomNameTag(stack.getDisplayName());
-        }
-        if (!target.worldObj.spawnEntityInWorld(fairy)) {
-            return false;
         }
         if (!player.capabilities.isCreativeMode) {
             --stack.stackSize;

@@ -13,6 +13,7 @@ import net.minecraft.entity.ai.attributes.AttributeModifier;
 import net.minecraft.entity.passive.EntityPig;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.network.NetHandlerPlayServer;
 import net.minecraft.network.NetworkManager;
 import net.minecraft.network.Packet;
@@ -47,6 +48,8 @@ public final class FairySpawnEggSmoke {
     private EntityPlayerMP player;
     private EntityLivingBase currentTarget;
     private EntityFairy joinedCandidate;
+    private String joinedName;
+    private final List<String> observedJoinNames = new ArrayList<String>();
     private ItemStack source;
     private int ticks, checks, scenarios, interactEvents, joinEvents;
     private boolean cancelInteraction, cancelJoin, interacting, done;
@@ -68,16 +71,24 @@ public final class FairySpawnEggSmoke {
             offspring(true, false, 1, "Baby parent last egg");
             offspring(false, true, 3, "Creative adult egg");
             offspring(true, true, 1, "Creative baby egg");
+            offspring(false, false, 1, null);
+            offspring(false, true, 1, null);
             invalidTarget(false);
             invalidTarget(true);
-            canceled(false);
-            canceled(true);
-            require(this.scenarios == 8, "complete eight native player scenarios");
+            for (boolean atJoin : new boolean[] { false, true }) {
+                for (boolean creative : new boolean[] { false, true }) {
+                    for (int count : new int[] { 2, 1 }) canceled(atJoin, creative, count);
+                }
+            }
+            for (String name : this.observedJoinNames) {
+                require(!name.endsWith(" egg"), "native join precedes application of explicit egg names");
+            }
+            require(this.scenarios == 16, "complete sixteen native player scenarios");
             System.out.println(
                 "FAIRY_SPAWN_EGG_PASS scenarios=" + this.scenarios
                     + " checks="
                     + this.checks
-                    + " entry=EntityPlayerMP.interactWith parents=adult/baby modes=survival/creative forge=interact/join clientPrediction=not-run");
+                    + " entry=EntityPlayerMP.interactWith parents=adult/baby modes=survival/creative forge=interact/join last=true joinBeforeName=true clientPrediction=not-run");
             complete("PASS");
         } catch (Throwable failure) {
             failure.printStackTrace();
@@ -98,6 +109,9 @@ public final class FairySpawnEggSmoke {
         if (!this.interacting || event.world != this.world || !(event.entity instanceof EntityFairy)) return;
         ++this.joinEvents;
         this.joinedCandidate = (EntityFairy) event.entity;
+        this.joinedName = this.joinedCandidate.getCustomNameTag();
+        this.observedJoinNames.add(this.joinedName);
+        System.out.println("FAIRY_OFFSPRING_JOIN_NAME name=" + this.joinedName + " canceled=" + this.cancelJoin);
         this.created.add(this.joinedCandidate);
         if (this.cancelJoin) event.setCanceled(true);
     }
@@ -150,7 +164,10 @@ public final class FairySpawnEggSmoke {
         require(
             close(child.rotationYaw, 0) && close(child.rotationPitch, 0),
             "offspring starts with upstream zero rotation");
-        require(name.equals(child.getCustomNameTag()), "renamed egg supplies the offspring's custom name");
+        require(
+            name == null ? !child.getCustomNameTag()
+                .endsWith(" egg") : name.equals(child.getCustomNameTag()),
+            "explicit egg name overrides initialization only after native join");
         require(child.getFairyType() >= 0 && child.getFairyType() < 18, "normal fairy type initialization is retained");
         int spawnBonuses = 0;
         for (AttributeModifier modifier : child.getEntityAttribute(SharedMonsterAttributes.followRange)
@@ -196,28 +213,52 @@ public final class FairySpawnEggSmoke {
         scenario("invalid deadFairy=" + deadFairy);
     }
 
-    private void canceled(boolean atJoin) {
-        reset(false, 2, "Canceled egg");
+    private void canceled(boolean atJoin, boolean creative, int count) {
+        reset(creative, count, "Canceled egg");
         parent(false);
         this.cancelInteraction = !atJoin;
         this.cancelJoin = atJoin;
         int before = liveFairies().size();
         ItemStack original = this.source.copy();
-        require(!interact(), "Forge cancellation rejects native player interaction");
+        require(interact() == atJoin, "only outer interaction cancellation rejects the native player action");
         require(
             this.interactEvents == 1 && this.joinEvents == (atJoin ? 1 : 0),
             "cancellation reaches only the expected hooks");
         require(liveFairies().size() == before, "Forge cancellation leaves no new live entity");
+        int expectedCount = creative || !atJoin ? count : count - 1;
         require(
-            this.player.getHeldItem() == this.source && ItemStack.areItemStacksEqual(original, this.source),
-            "Forge cancellation preserves source quantity and NBT");
+            this.source.stackSize == expectedCount,
+            "join cancellation consumes survival egg while outer cancellation preserves it");
+        require(
+            this.player.getHeldItem() == (expectedCount == 0 ? null : this.source),
+            "native player clears only the spent final survival egg");
+        require(ItemStack.areItemStackTagsEqual(original, this.source), "canceled action preserves source egg NBT");
         if (atJoin) {
             require(
                 this.joinedCandidate != null && !this.world.loadedEntityList.contains(this.joinedCandidate)
                     && this.world.getEntityByID(this.joinedCandidate.getEntityId()) == null,
                 "canceled join candidate is absent from both native world indexes");
+            require(
+                !"Canceled egg".equals(this.joinedName),
+                "join listener sees initialized name before explicit egg name");
+            require(
+                "Canceled egg".equals(this.joinedCandidate.getCustomNameTag()),
+                "even canceled candidate receives explicit egg name after joining");
+            require(this.joinedCandidate.isBabyFairy(), "canceled candidate is initialized as a baby");
+            NBTTagCompound saved = new NBTTagCompound();
+            this.joinedCandidate.writeToNBT(saved);
+            EntityFairy loaded = new EntityFairy(this.world);
+            loaded.readFromNBT(saved);
+            require(
+                loaded.isBabyFairy() && "Canceled egg".equals(loaded.getCustomNameTag()),
+                "canceled candidate name and baby state survive entity NBT");
         }
-        scenario("canceled layer=" + (atJoin ? "EntityJoinWorldEvent" : "EntityInteractEvent"));
+        scenario(
+            "canceled layer=" + (atJoin ? "EntityJoinWorldEvent" : "EntityInteractEvent")
+                + " creative="
+                + creative
+                + " count="
+                + count);
     }
 
     private EntityFairy parent(boolean baby) {
@@ -245,12 +286,16 @@ public final class FairySpawnEggSmoke {
         this.created.clear();
         this.currentTarget = null;
         this.joinedCandidate = null;
+        this.joinedName = null;
         this.cancelInteraction = this.cancelJoin = this.interacting = false;
         this.interactEvents = this.joinEvents = 0;
         this.player.theItemInWorldManager
             .setGameType(creative ? WorldSettings.GameType.CREATIVE : WorldSettings.GameType.SURVIVAL);
         this.source = new ItemStack(ModItems.FAIRY_SPAWN_EGG, count);
-        this.source.setStackDisplayName(name);
+        this.source.setTagCompound(new NBTTagCompound());
+        this.source.getTagCompound()
+            .setString("Unrelated", "fairy-offspring-75");
+        if (name != null) this.source.setStackDisplayName(name);
         this.player.inventory.setInventorySlotContents(0, this.source);
     }
 
