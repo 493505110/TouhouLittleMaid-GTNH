@@ -61,6 +61,15 @@ final class SpawnEggEntityData {
             for (AxisAlignedBB collision : world.func_147461_a(query)) {
                 descent = collision.calculateYOffset(entity.boundingBox, descent);
             }
+            // Modern getCollisions(null, query) also includes solid entities. The target equivalent is the
+            // optional getBoundingBox collision surface; ordinary living entities return null.
+            for (Entity existing : world
+                .getEntitiesWithinAABBExcludingEntity(null, query.expand(1.0E-7D, 1.0E-7D, 1.0E-7D))) {
+                AxisAlignedBB collision = existing.getBoundingBox();
+                if (!existing.isDead && collision != null) {
+                    descent = collision.calculateYOffset(entity.boundingBox, descent);
+                }
+            }
             offsetY = 1.0D + descent;
         }
         entity.setLocationAndAngles(

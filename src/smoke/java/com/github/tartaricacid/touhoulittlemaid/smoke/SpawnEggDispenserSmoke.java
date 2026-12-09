@@ -9,6 +9,7 @@ import java.util.List;
 import net.minecraft.block.BlockDispenser;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLiving;
+import net.minecraft.entity.item.EntityBoat;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.init.Blocks;
 import net.minecraft.item.ItemStack;
@@ -45,6 +46,8 @@ public final class SpawnEggDispenserSmoke {
     private Case current;
     private ItemStack original, source;
     private EntityLiving candidate;
+    private EntityBoat boat;
+    private double boatTop;
     private double joinedX, joinedY, joinedZ;
     private int ticks, caseTick, cursor, checks, joins, drops, powerX, powerY;
     private boolean started, done;
@@ -66,6 +69,7 @@ public final class SpawnEggDispenserSmoke {
             joinedX = candidate.posX;
             joinedY = candidate.posY;
             joinedZ = candidate.posZ;
+            if (boat != null) boatTop = boat.boundingBox.maxY;
             spawned.add(candidate);
             if (current.cancel) event.setCanceled(true);
         } else if (event.entity instanceof EntityItem) {
@@ -119,6 +123,8 @@ public final class SpawnEggDispenserSmoke {
             cases.add(new Case(fairy, 5, true, true, false, 3));
             cases.add(new Case(fairy, 5, true, false, true, 3));
             cases.add(new Case(fairy, 5, true, false, false, 1));
+            cases.add(new Case(fairy, 5, true, false, false, 3, true));
+            cases.add(new Case(fairy, 1, true, false, false, 3, true));
         }
         started = true;
     }
@@ -139,6 +145,7 @@ public final class SpawnEggDispenserSmoke {
         current = cases.get(cursor);
         caseTick = joins = drops = 0;
         candidate = null;
+        boat = null;
         world.setBlock(40, 90, 40, Blocks.dispenser, current.side, 3);
         // onBlockAdded may choose a horizontal orientation, so set the requested native metadata afterward.
         world.setBlockMetadataWithNotify(40, 90, 40, current.side, 2);
@@ -154,6 +161,16 @@ public final class SpawnEggDispenserSmoke {
         EnumFacing facing = BlockDispenser.func_149937_b(current.side);
         if (current.slab)
             world.setBlock(40 + facing.getFrontOffsetX(), 90, 40 + facing.getFrontOffsetZ(), Blocks.stone_slab, 0, 3);
+        if (current.boat) {
+            int targetX = 40 + facing.getFrontOffsetX();
+            int targetY = 90 + facing.getFrontOffsetY();
+            int targetZ = 40 + facing.getFrontOffsetZ();
+            if (current.side != 1) world.setBlock(targetX, targetY - 1, targetZ, Blocks.stone);
+            boat = new EntityBoat(world);
+            boat.setPosition(targetX + .5, targetY + boat.yOffset, targetZ + .5);
+            require(world.spawnEntityInWorld(boat), "real solid boat is present before redstone pulse");
+            spawned.add(boat);
+        }
         powerX = current.side < 2 ? 41 : 40;
         powerY = current.side < 2 ? 90 : 91;
         require(!world.isBlockIndirectlyGettingPowered(40, 90, 40), "redstone begins unpowered");
@@ -196,9 +213,10 @@ public final class SpawnEggDispenserSmoke {
                     && Math.abs(joinedZ - (40.5 + facing.getFrontOffsetZ())) < 0.01,
                 "six native dispenser directions select neighboring cell center");
             double expectedY = 90 + facing.getFrontOffsetY() + (current.slab ? 0.5 : 0);
+            if (current.boat && current.side != 1) expectedY = boatTop;
             require(
                 Math.abs(joinedY - expectedY) < 0.01,
-                "spawn height follows target cell surface including half slab");
+                "spawn height follows block/boat surfaces, except upward dispense skips offset");
             NBTTagCompound saved = new NBTTagCompound();
             candidate.writeToNBT(saved);
             require(
@@ -226,16 +244,21 @@ public final class SpawnEggDispenserSmoke {
 
     private static final class Case {
 
-        final boolean fairy, named, cancel, slab;
+        final boolean fairy, named, cancel, slab, boat;
         final int side, count;
 
         Case(boolean fairy, int side, boolean named, boolean cancel, boolean slab, int count) {
+            this(fairy, side, named, cancel, slab, count, false);
+        }
+
+        Case(boolean fairy, int side, boolean named, boolean cancel, boolean slab, int count, boolean boat) {
             this.fairy = fairy;
             this.side = side;
             this.named = named;
             this.cancel = cancel;
             this.slab = slab;
             this.count = count;
+            this.boat = boat;
         }
 
         @Override
@@ -249,6 +272,8 @@ public final class SpawnEggDispenserSmoke {
                 + cancel
                 + ", slab="
                 + slab
+                + ", boat="
+                + boat
                 + ", count="
                 + count;
         }

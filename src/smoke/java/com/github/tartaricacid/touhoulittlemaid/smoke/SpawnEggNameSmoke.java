@@ -7,9 +7,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.ai.attributes.AttributeModifier;
+import net.minecraft.entity.item.EntityBoat;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.init.Blocks;
 import net.minecraft.inventory.ContainerRepair;
@@ -47,7 +49,7 @@ import cpw.mods.fml.common.gameevent.TickEvent;
     dependencies = "required-after:touhou_little_maid")
 public final class SpawnEggNameSmoke {
 
-    private final List<EntityLiving> created = new ArrayList<EntityLiving>();
+    private final List<Entity> created = new ArrayList<Entity>();
     private WorldServer world;
     private EntityPlayerMP player;
     private ItemStack source;
@@ -84,8 +86,11 @@ public final class SpawnEggNameSmoke {
                 refused(fairy, true);
                 blocked(fairy);
                 overlap(fairy);
+                boat(fairy, 1, false);
+                boat(fairy, 5, false);
+                boat(fairy, 1, true);
             }
-            require(scenarios == 28, "all named/default, surface, overlap and refusal scenarios completed");
+            require(scenarios == 34, "all named/default, surface, entity collision and refusal scenarios completed");
             System.out.println(
                 "SPAWN_EGG_NAME_PASS scenarios=" + scenarios
                     + " checks="
@@ -161,7 +166,7 @@ public final class SpawnEggNameSmoke {
     }
 
     private void reset(boolean fairy, boolean creative, boolean named) {
-        for (EntityLiving entity : created) world.removeEntity(entity);
+        for (Entity entity : created) world.removeEntity(entity);
         created.clear();
         joined = null;
         placing = cancelInteraction = cancelJoin = false;
@@ -351,9 +356,28 @@ public final class SpawnEggNameSmoke {
             "upstream egg creates a second entity in occupied cell");
         require(
             joined.posX == existing.posX && joined.posY == existing.posY && joined.posZ == existing.posZ,
-            "existing entity does not alter block-only placement offset");
+            "ordinary living entity has no solid collision surface for placement offset");
         require(source.stackSize == 2, "overlapping successful placement consumes once");
         scenario("overlap fairy=" + fairy);
+    }
+
+    private void boat(boolean fairy, int side, boolean dead) {
+        reset(fairy, false, true);
+        double x = side == 1 ? 40.5 : 41.5;
+        double floor = side == 1 ? 81 : 80;
+        EntityBoat boat = new EntityBoat(world);
+        boat.setPosition(x, floor + boat.yOffset, 40.5);
+        require(world.spawnEntityInWorld(boat), "real boat occupies the target cell");
+        created.add(boat);
+        require(boat.getBoundingBox() == boat.boundingBox, "native boat exposes its solid collision surface");
+        double top = boat.boundingBox.maxY;
+        if (dead) boat.setDead();
+        require(use(side) && joined != null, "native egg use constructs entity beside solid boat");
+        require(
+            joined.posX == x && joined.posY == (dead ? floor : top) && joined.posZ == 40.5,
+            "live boat raises initial feet to solid top; dead boat does not affect offset");
+        require(source.stackSize == 2, "boat surface placement consumes one egg");
+        scenario("boat fairy=" + fairy + " side=" + side + " dead=" + dead);
     }
 
     private void require(boolean condition, String message) {
