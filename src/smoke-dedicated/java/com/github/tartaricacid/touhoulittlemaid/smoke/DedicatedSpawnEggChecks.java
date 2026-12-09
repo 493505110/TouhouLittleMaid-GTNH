@@ -7,6 +7,7 @@ import java.util.UUID;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityList;
 import net.minecraft.entity.EntityLiving;
+import net.minecraft.entity.passive.EntityCow;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.init.Blocks;
 import net.minecraft.item.Item;
@@ -68,11 +69,15 @@ public final class DedicatedSpawnEggChecks {
                 dispenser(egg);
                 liquid(egg);
                 spawner(egg);
+                entityData(egg);
             }
             System.out.println(
                 "DEDICATED_SPAWN_EGG_WIRING_PASS eggs=maid/fairy namedGround=true nativeDispenser=true"
                     + " sourceLiquid=true liquidCreative=true nonOpSpawner=true spawnerNbt=true spawnData=true"
                     + " spawnPotentials=true registryInstantiation=true actualSocket=false");
+            System.out.println(
+                "DEDICATED_ENTITY_TAG_WIRING_PASS eggs=maid/fairy nativeUse=true redirectedType=true"
+                    + " namePriority=true health=true forgeData=true sourceNbt=true reload=true actualSocket=false");
         } finally {
             for (Entity fixture : this.fixtures) fixture.setDead();
             this.player.setDead();
@@ -243,6 +248,56 @@ public final class DedicatedSpawnEggChecks {
         require(
             Math.abs(((EntityLiving) spawned).getHealth() - 7.0F) < 0.001F,
             "native spawner creation applies preserved health");
+    }
+
+    private void entityData(Item egg) {
+        prepare();
+        ItemStack stack = named(egg, "entity-data");
+        NBTTagCompound tag = new NBTTagCompound();
+        tag.setString("id", "Cow");
+        tag.setString("CustomName", "release-entity-data");
+        tag.setFloat("Health", 7.0F);
+        NBTTagCompound forgeData = new NBTTagCompound();
+        forgeData.setString("ReleaseOrigin", "native-egg-use");
+        tag.setTag("ForgeData", forgeData);
+        NBTTagCompound root = stack.getTagCompound();
+        root.setTag("EntityTag", tag);
+        stack.setTagCompound(root);
+        ItemStack expected = stack.copy();
+        this.player.inventory.setInventorySlotContents(0, stack);
+        require(
+            this.player.theItemInWorldManager
+                .activateBlockOrUseItem(this.player, this.world, stack, X, Y - 1, Z, 1, 0.5F, 1.0F, 0.5F),
+            "release EntityTag uses the native player block entry");
+        List<EntityCow> cows = new ArrayList<>();
+        for (EntityCow cow : this.world.getEntitiesWithinAABB(
+            EntityCow.class,
+            AxisAlignedBB.getBoundingBox(X - 4, Y - 2, Z - 4, X + 7, Y + 8, Z + 4))) {
+            if (!cow.isDead) cows.add(cow);
+        }
+        this.fixtures.addAll(cows);
+        require(cows.size() == 1 && eggEntities().isEmpty(), "release EntityTag redirects both eggs to a native cow");
+        EntityCow cow = cows.get(0);
+        require("release-entity-data".equals(cow.getCustomNameTag()), "release EntityTag name overrides the egg name");
+        require(Math.abs(cow.getHealth() - 7.0F) < 0.001F, "release EntityTag Health overrides the native snapshot");
+        require(
+            "native-egg-use".equals(
+                cow.getEntityData()
+                    .getString("ReleaseOrigin")),
+            "release EntityTag imports the native nested ForgeData");
+        require(
+            stack.stackSize == 1 && ItemStack.areItemStackTagsEqual(expected, stack),
+            "release EntityTag use consumes one and preserves the source NBT");
+        NBTTagCompound saved = new NBTTagCompound();
+        require(cow.writeToNBTOptional(saved), "release configured cow writes native entity NBT");
+        Entity reloaded = EntityList.createEntityFromNBT(saved, this.world);
+        require(
+            reloaded instanceof EntityCow restored && "release-entity-data".equals(restored.getCustomNameTag())
+                && Math.abs(restored.getHealth() - 7.0F) < 0.001F
+                && "native-egg-use".equals(
+                    restored.getEntityData()
+                        .getString("ReleaseOrigin")),
+            "release configured entity survives native NBT reload");
     }
 
     private Class<? extends EntityLiving> type(Item egg) {
