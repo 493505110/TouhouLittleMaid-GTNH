@@ -31,11 +31,24 @@
 
 ## 第十四轮续查（2026-12-09）
 
-- [ ] P2 / P3 / AUD-65（中）：刷怪蛋 `EntityTag` 目标解析和原生实体 NBT 配置。
+- [x] P2 / P3 / AUD-65（中）：刷怪蛋 `EntityTag` 目标解析和原生实体 NBT 配置。
       精确 Forge 47.2.0 / 官方 1.20.1 字节码确认有效 `EntityTag.id` 重定向方块、液体、发射器和
       刷怪笼目标，未知 id 回落默认；实体生成在初始化 / 栈名之后递归合并属性。
-      本端此前只固定创建女仆 / 妖精并复制栈名。正在补齐目标原生注册名 / NBT schema，
-      权限实体、UUID、Health / HealF 优先级和妖精子代独立规则须分别验证，不承诺现代 NBT 格式自动转换。
+      已用目标原生注册名 / NBT schema 补齐共享解析与配置，支持实际存在的 mod 冒号名映射。
+      权限实体、UUID、Health / HealF、递归合并、四种入口及妖精子代门控共 33 场景 133 项通过，
+      完整构建见 `TESTING.md` 第 387 节；不承诺现代 NBT 格式自动转换。
+- [x] P2 / AUD-66（低）：照片恢复位置使用实际方块点击点，替代固定方块中心。
+      上游 `ItemPhoto#useOn` 使用 `UseOnContext#getClickLocation`；目标原生用物入口已有
+      hitX / hitY / hitZ。已补齐并保留碰撞、重复 UUID 和 Forge 拒绝保护；完整构建及写入 / 重载专项
+      通过，偏心 / 中心点击、失败时数量和 NBT 守恒见 `TESTING.md` 第 388 节。
+- [ ] P5 / AUD-67（低）：手办方块敲击 / 破坏粒子使用黏土纹理。
+      上游 `BlockGarageKit#initializeClient` 指定 `Blocks.CLAY`；本端默认粒子使用自身图标。
+      目标 Forge hit / destroy hooks 已可用，正在客户端专项实施。
+- [x] P2 / P3 / AUD-68（中）：两类刷怪蛋地面放置的形状偏移、重叠和 Forge 加入取消消费。
+      精确上游 `SpawnEggItem#useOn` 根据点击方块 collision shape 是否为空选择原格 / 邻格，
+      `EntityType#getYOffset` 再按形状计算高度；不因现存实体重叠拒绝，加入取消仍消费已创建实体的蛋。
+      已按目标原生碰撞盒补齐共享偏移，去除重叠预检，join 取消仍消费；完整构建及地面 28 场景
+      246 检查通过，见 `TESTING.md` 第 389 节。EntityTag 更新后 33 场景 133 项也通过；合并发布包验收继续收尾。
 
 ## 第十二轮续查（2026-12-09）
 

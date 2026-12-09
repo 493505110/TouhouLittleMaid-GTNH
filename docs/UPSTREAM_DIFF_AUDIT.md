@@ -1388,7 +1388,7 @@ AUD-62 / 63 / 64 的独立提交 `84a7b24` / `8e5576c` / `3241f81` 已合入主�
 
 ### AUD-65：刷怪蛋遗漏 EntityTag 目标解析与属性配置
 
-- 阶段 P2 / P3，严重度中；精确上游依赖及目标 API 确认，正在实施。
+- 阶段 P2 / P3，严重度中；已修复，完整构建及 33 场景 133 项通过，见 `TESTING.md` 第 387 节。
 - U 两类蛋继承 `ForgeSpawnEggItem#getType`；Forge `1.20.1-47.2.0` 的
   `SpawnEggItem.java.patch` 保留 `EntityTag.id` → `EntityType.byString`，未知值回落默认类型。
   官方 `SpawnEggItem-1.20.1.javap.txt` 的 `a(qr)` 0–61 字节码也确认这一流程。
@@ -1406,3 +1406,56 @@ AUD-62 / 63 / 64 的独立提交 `84a7b24` / `8e5576c` / `3241f81` 已合入主�
 - U `ItemFairySpawnEgg#spawnOffspringFromSpawnEgg` 先通过 `spawnsEntity` 核对解析类型，
   随后独立创建幼年妖精、仅复制栈名，没有默认 EntityTag 属性配置。该入口只应补解析类型门控，
   不能复用普通生成的属性合并而改变上游行为。
+
+`SpawnEggEntityData` 统一解析实际注册名（含有对应目标注册的 mod 冒号名）、初始化 / 声音和
+栈名后递归 NBT 配置。生物、矿车和落沙采用目标可用 API；普通原生名和目标 schema 有效，
+没有增加现代字段自动转换。`15d9b7f` 已合入为 `c251413`，四种入口、未知目标回退、属性别名、
+权限实体、显式 UUID 与妖精子代类型门控通过专项；地面碰撞 / 偏移 / 取消消费另列 AUD-68。
+
+### AUD-66：照片恢复忽略实际点击点
+
+- 阶段 P2，严重度低；已修复，完整构建和写入 / 重载专项通过，见 `TESTING.md` 第 388 节。
+- U `item/ItemPhoto.java:40,73–75` 将 `UseOnContext#getClickLocation` 的绝对 xyz 交给女仆 `setPos`。
+  L `item/ItemPhoto.java:28–30,47–50` 已收到原生 hitX / hitY / hitZ，但固定使用方块中心和 y+1。
+- 目标 `ItemStack#tryPlaceItemIntoWorld`、`ItemInWorldManager#activateBlockOrUseItem` 原样传入点击点，
+  不需要新增坐标类型。宽阔方块上点击边缘即可观察位置不同；碰撞和重复 UUID 保护为独立策略。
+
+独立提交 `1292476` 已合入为 `5dd6a6f`；以原生 `ItemInWorldManager` 验证偏心点击
+`42.25/80/32.75`、中心跨维恢复、碰撞及重复 UUID 失败时完整源 NBT / 数量保持。
+
+### AUD-67：手办方块缺少黏土敲击 / 破坏粒子
+
+- 阶段 P5，严重度低；普通挖掘可达，正在客户端专项实施。
+- U `block/BlockGarageKit.java:131–149` 的客户端扩展明确以 `Blocks.CLAY` 生成 hit / destroy 粒子。
+  L 同类没有相应覆盖；目标 `EffectRenderer#addBlockHitEffects` / `addBlockDestroyEffects`
+  回退使用手办方块自身图标。
+- 目标 Forge `Block#addHitEffects` / `addDestroyEffects` 已提供 hooks，项目 `BlockAltar` 有实例，
+  不属于现代粒子系统缺失导致的不可移植差异。
+
+### AUD-68：刷怪蛋地面位置与碰撞 / 取消消费偏离原生继承语义
+
+- 阶段 P2 / P3，严重度中；已修复，完整构建及地面 28 场景 246 检查通过，见 `TESTING.md` 第 389 节。
+- 官方 1.20.1 `SpawnEggItem#useOn` 按点击块 collision shape 是否为空选原格 / 邻格，
+  再交 `EntityType#spawn(...,true,目标不同且点击UP)`。`EntityType#getYOffset` 从 y+1
+  向下与方块形状相撞，普通侧面最多下降 1，顶面邻格查询向下延伸、最多下降 2。
+- L 原入口以 `Block#isReplaceable` 选格，固定整数 y，并对实体 / 方块碰撞拒绝；
+  上游没有上述实体碰撞拒绝。Forge 取消加入后 `spawn` 仍返回已创建实体，调用者仍消费一枚，
+  L 此前按 `World#spawnEntityInWorld=false` 回滚数量。
+- 目标 `Block#getCollisionBoundingBoxFromPool`、`World#func_147461_a`、
+  `AxisAlignedBB#calculateYOffset` 可适配形状偏移，不需要现代碰撞类。
+  AUD-61 / 65 已有的“碰撞失败 / join取消保留数量”断言是旧本端规则，须按此精确来源更新，
+  不得把旧绿灯用作上游行为证据；历史运行及其当时范围继续保留。
+
+独立提交 `3e372dd` 已合入为 `11d066e`。共享位置入口由地面、液体、发射器分别传入上游对应偏移参数；
+地面专项覆盖双蛋上下 / 侧半砖、torch、snow、fence、实体重叠、阻挡目标及 Forge 取消。
+`EntityTag` 的旧地面反向断言已更新并重跑，33 场景 133 项通过，独立提交 `223d77d` 已合入为 `eee33f2`。
+
+本轮还检查了“刷怪笼缺少权限门控”候选，但没有立为缺陷。精确官方
+`ServerGamePacketListenerImpl#handleUseItemOn` 在进入 `ServerPlayerGameMode#useItemOn` 前检查
+`ServerLevel#mayInteract`；Forge 对应 patch 也保留该检查。目标 `NetHandlerPlayServer` 同样在调用前
+检查 `isBlockProtected`。只读 `SpawnEggItem#useOn` 本体会遗漏外层保护，故相关试验改动已撤销；
+只直调 ItemInWorldManager 的 14 场景 164 项试跑不能用作真实数据包入口绕过权限的证据。
+
+本轮只读续查另覆盖 PowerPoint、Trumpet、ServantBell、Camera、Photo / Film、Broom、Chisel、
+FoxScroll，以及 GarageKit / Scarecrow / Bookshelf / Keyboard / Joy 普通交互入口。
+对照既有 AUD-01–65 和平台边界后，确认上列两项新普通入口差异；没有据此声明其它领域等价。

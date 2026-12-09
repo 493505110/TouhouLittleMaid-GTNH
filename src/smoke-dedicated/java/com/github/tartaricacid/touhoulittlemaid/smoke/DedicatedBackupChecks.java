@@ -21,6 +21,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.IChatComponent;
 import net.minecraft.world.ChunkCoordIntPair;
 import net.minecraft.world.WorldServer;
+import net.minecraft.world.WorldSettings;
 import net.minecraftforge.common.DimensionManager;
 import net.minecraftforge.common.ForgeChunkManager;
 import net.minecraftforge.common.MinecraftForge;
@@ -430,19 +431,27 @@ public final class DedicatedBackupChecks {
         owner.setPosition(40.5, 80, 32.5);
         fullInventoryDelivery(owner, data);
         ItemStack commandPhoto = commands(owner, id, ids.get(2));
+        ItemStack originalPhoto = commandPhoto.copy();
+        require(!usePhoto(commandPhoto, owner, 42, 0.25F, 0.75F), "loaded duplicate UUID denied");
         require(
-            !ModItems.PHOTO.onItemUse(commandPhoto, owner, world, 42, 79, 32, 1, 0.5F, 1, 0.5F),
-            "loaded duplicate UUID denied");
-        require(commandPhoto.stackSize == 1, "duplicate denial preserves photo");
+            ItemStack.areItemStacksEqual(commandPhoto, originalPhoto),
+            "duplicate denial preserves photo NBT and count");
         original.setDead();
+        world.setBlock(42, 80, 32, Blocks.stone);
+        require(!usePhoto(commandPhoto, owner, 42, 0.25F, 0.75F), "occupied click target rejects photo recovery");
         require(
-            ModItems.PHOTO.onItemUse(commandPhoto, owner, world, 42, 79, 32, 1, 0.5F, 1, 0.5F),
-            "real photo placement succeeds after removal");
+            ItemStack.areItemStacksEqual(commandPhoto, originalPhoto),
+            "collision denial preserves photo NBT and count");
+        world.setBlockToAir(42, 80, 32);
+        require(usePhoto(commandPhoto, owner, 42, 0.25F, 0.75F), "real photo placement succeeds after removal");
         require(commandPhoto.stackSize == 0, "photo consumed only after successful placement");
         EntityMaid placed = find(id);
         require(
-            placed != null && placed.dimension == 0 && placed.posX == 42.5 && placed.posY == 80,
-            "restored UUID position and dimension");
+            placed != null && placed.dimension == 0
+                && placed.posX == 42.25
+                && placed.posY == 80
+                && placed.posZ == 32.75,
+            "restored UUID position, click point and dimension");
         require(
             !placed.isHomeMode() && placed.getEntityData()
                 .getBoolean("BackupSmokePlaced"),
@@ -452,9 +461,7 @@ public final class DedicatedBackupChecks {
         checkSnapshot(placedData, 4);
         ItemStack netherPhoto = ItemCamera.createMaidPhoto(world, netherData);
         require(netherPhoto != null, "cross-dimension recovery photo");
-        require(
-            ModItems.PHOTO.onItemUse(netherPhoto, owner, world, 46, 79, 32, 1, 0.5F, 1, 0.5F),
-            "nether snapshot places in overworld");
+        require(usePhoto(netherPhoto, owner, 46, 0.5F, 0.5F), "nether snapshot places in overworld");
         EntityMaid fromNether = find(netherId);
         require(netherPhoto.stackSize == 0 && fromNether != null, "cross-dimension photo consumed after spawn");
         require(
@@ -475,6 +482,7 @@ public final class DedicatedBackupChecks {
                 .equals("backup-storage"),
             "cross-dimension inventory NBT preserved");
         require(!fromNether.isHomeMode(), "cross-dimension recovery home disabled");
+        System.out.println("DEDICATED_PHOTO_CLICK_LOCATION_PASS nativeItemUse=true offset=0.25/0.75 center=true");
         System.out.println("MAID_BACKUP_CROSS_DIMENSION_PHOTO_PLACE_PASS");
         distantId = UUID.fromString(ids.get(4));
         distantPhoto = ItemCamera
@@ -522,6 +530,13 @@ public final class DedicatedBackupChecks {
             distantPhoto.stackSize == 0 && find(distantId) != null,
             "distant photo consumed after successful recovery");
         System.out.println("MAID_BACKUP_UNLOADED_DUPLICATE_STALE_INDEX_PASS");
+    }
+
+    private boolean usePhoto(ItemStack photo, CapturePlayer owner, int x, float hitX, float hitZ) {
+        owner.theItemInWorldManager.setGameType(WorldSettings.GameType.SURVIVAL);
+        owner.inventory.currentItem = 0;
+        owner.inventory.setInventorySlotContents(0, photo);
+        return owner.theItemInWorldManager.activateBlockOrUseItem(owner, world, photo, x, 79, 32, 1, hitX, 1.0F, hitZ);
     }
 
     private void fullInventoryDelivery(CapturePlayer player, NBTTagCompound data) {

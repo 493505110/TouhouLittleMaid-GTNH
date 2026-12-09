@@ -66,6 +66,7 @@ public final class DedicatedSpawnEggChecks {
         try {
             for (Item egg : new Item[] { ModItems.MAID_SPAWN_EGG, ModItems.FAIRY_SPAWN_EGG }) {
                 ground(egg);
+                groundSlab(egg);
                 dispenser(egg);
                 liquid(egg);
                 spawner(egg);
@@ -74,7 +75,7 @@ public final class DedicatedSpawnEggChecks {
             System.out.println(
                 "DEDICATED_SPAWN_EGG_WIRING_PASS eggs=maid/fairy namedGround=true nativeDispenser=true"
                     + " sourceLiquid=true liquidCreative=true nonOpSpawner=true spawnerNbt=true spawnData=true"
-                    + " spawnPotentials=true registryInstantiation=true actualSocket=false");
+                    + " spawnPotentials=true registryInstantiation=true slabOffset=true actualSocket=false");
             System.out.println(
                 "DEDICATED_ENTITY_TAG_WIRING_PASS eggs=maid/fairy nativeUse=true redirectedType=true"
                     + " namePriority=true health=true forgeData=true sourceNbt=true reload=true actualSocket=false");
@@ -119,6 +120,23 @@ public final class DedicatedSpawnEggChecks {
                 .equals(spawned.getCustomNameTag()),
             "release ground egg applies explicit custom name");
         require(stack.stackSize == 1, "release ground egg consumes one in survival");
+    }
+
+    private void groundSlab(Item egg) {
+        prepare();
+        this.world.setBlock(X, Y, Z, Blocks.stone_slab, 0, 2);
+        ItemStack stack = named(egg, "ground-slab");
+        this.player.inventory.setInventorySlotContents(0, stack);
+        require(
+            this.player.theItemInWorldManager
+                .activateBlockOrUseItem(this.player, this.world, stack, X, Y, Z, 1, 0.25F, 0.5F, 0.75F),
+            "release native ground use handles a lower slab");
+        EntityLiving spawned = onlyEggEntity(egg);
+        require(
+            Math.abs(spawned.posX - (X + 0.5D)) < 1.0E-6D && Math.abs(spawned.posY - (Y + 0.5D)) < 1.0E-6D
+                && Math.abs(spawned.posZ - (Z + 0.5D)) < 1.0E-6D,
+            "release ground offset descends onto the actual slab surface");
+        require(stack.stackSize == 1, "release slab placement consumes one egg");
     }
 
     private void dispenser(Item egg) {

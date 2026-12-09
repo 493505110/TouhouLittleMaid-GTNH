@@ -155,6 +155,7 @@ pause-when-empty-seconds=0
                 'DEDICATED_UPSTREAM_ROUND12_ARMOR_PASS','DEDICATED_SPAWN_EGG_WIRING_PASS',
                 'DEDICATED_ENTITY_TAG_WIRING_PASS') }
                 else { @('MAID_BACKUP_RESTART_PHOTO_COMMAND_PLACE_PASS','MAID_BACKUP_UNLOADED_DUPLICATE_STALE_INDEX_PASS','DEDICATED_REAL_ENTITY_ANVIL_RELOAD_PASS',
+                    'DEDICATED_PHOTO_CLICK_LOCATION_PASS',
                     'DEDICATED_NO_AI_CROSS_JVM_NBT_PASS') }
             foreach ($marker in $extra) { if (!$log.Contains($marker)) { throw "Dedicated $phase lacks marker: $marker" } }
         } finally {

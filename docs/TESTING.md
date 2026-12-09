@@ -10295,3 +10295,91 @@ NBT 重载、原生注册创建并实际加入。专项源蛋不含重定向 id�
 首轮 `first.log` 在原生生成的 Health 断言失败，且观察器清理 Proxy.equals 返回 null；
 按目标源码补 `HealF` 优先字段并修正 Object 方法后通过，没有放宽断言。
 提交 `3241f81` 已合入为 `ae66906`；这些是开发专服证据，固定包 Java 17 验收另记。
+
+## 387. P2 / P3：刷怪蛋 EntityTag 目标与原生实体 NBT（AUD-65）
+
+统一 `SpawnEggEntityData` 在四种普通入口解析目标，未知值回落默认。配置顺序为生物初始化 / 声音、
+栈名、递归合并原生 NBT；命令矿车 / 刷怪笼矿车 / 落沙仅 OP 玩家可配置属性，发射器不导入这些
+受限属性。妖精子代仅检查解析后的类型、保留独立创建 / 名称规则。
+目标原生注册名（如 `Cow`）和已存在的 `namespace.path` 对应冒号名受支持；
+不承诺现代 registry 全表、JSON 文本、UUID int[4] 或其它现代 NBT 字段自动转换。
+
+visual 工作树以 JDK `25.0.5.1+2` 执行：
+
+```powershell
+.\gradlew.bat -g D:/Projects/TouhouLittleMaid-GTNH/_work/gradle-home -I scripts/spawn-egg-entity-tag-smoke.gradle -PspawnEggEntityTagSmokeNativeJdk=true spotlessApply build runServer --console=plain
+```
+
+第四轮完整构建 / 服务端成功 2m29s，37 任务（14 执行、23 up-to-date），
+`SPAWN_EGG_ENTITY_TAG_PASS scenarios=33 checks=133`；日志
+`_work/spawner64-evidence/entitytag-fourth-server.log`，目录
+`_work/spawn-egg-entity-tag-smoke/run-1796811555333/result.txt=PASS`。
+覆盖真实普通玩家 / OP、四种入口、目标回退 / 自定义注册名、递归 compound / list 替换 / 无别名、
+Health / HealF、显式原生 UUID 与无 UUID 的唯一性、构造失败、受限属性、初始化声音顺序和子代门控。
+前三轮失败保留在同目录 `entitytag-{first,second,third}-server.log`：创造液体入口 `tryUseItem`
+在栈无变化时原生返回 false，专项改用实际 join / 数量判定；非生物矿车则不能套用生物碰撞预检。
+没有将这两种不同问题合并为游戏已通过的证据。生产 `15d9b7f` 已合入为 `c251413`。
+
+本节保留首片的地面碰撞 / 取消回滚规则；后续精确上游复核确认应按 AUD-68 对齐形状偏移、
+允许重叠和加入取消仍消费，专项相应旧断言须更新。固定包 Java 17 整体验收待最终片另记。
+
+## 388. P2：照片恢复采用真实点击坐标（AUD-66）
+
+独立工作树 `codex/upstream-round14-photo`，JDK `25.0.5.1+2`：
+
+```powershell
+.\gradlew.bat -g D:/Projects/TouhouLittleMaid-GTNH/_work/gradle-home -I scripts/maid-backup-smoke.gradle -PbackupDir=_work/maid-backup-smoke/photo-click -PbackupPhase=write spotlessApply build runServer --console=plain
+.\gradlew.bat -g D:/Projects/TouhouLittleMaid-GTNH/_work/gradle-home -I scripts/maid-backup-smoke.gradle -PbackupDir=_work/maid-backup-smoke/photo-click -PbackupPhase=read runServer --console=plain
+```
+
+完整构建 / 写入成功 8m1s，44 任务（43 执行、1 up-to-date）；第二 JVM 重载成功 44s，
+16 任务（1 执行、15 up-to-date）。Spotless / Checkstyle 通过，配置缓存保存。
+工作树 `_work/photo-click-evidence/write-build.log` / `read-server.log`，
+`_work/maid-backup-smoke/photo-click/result-write.txt` 和 `result-read.txt` 均为 PASS。
+`MAID_PHOTO_CLICK_LOCATION_PASS nativeItemUse=true offset=0.25/0.75 center=true duplicate/collision/nbt=true`。
+
+`ItemPhoto` 将已有 hitX / hitY / hitZ 加到点击方块坐标，不再固定中心。
+专项通过原生 `ItemInWorldManager` 使用照片，偏心位置为 `42.25/80/32.75`，
+重复 UUID 与目标碰撞时完整照片 NBT / 数量保持；清障后恢复并消费。
+另保留中心跨维恢复、完整女仆 NBT、真实 Anvil 重载和卸载区块 / 过期索引回归。
+提交 `1292476` 已合入为 `5dd6a6f`；固定包 Java 17 验收另记。
+
+## 389. P2 / P3：刷怪蛋实际形状落点及地面取消消费（AUD-68）
+
+visual 工作树，JDK `25.0.5.1+2`：
+
+```powershell
+.\gradlew.bat -g D:/Projects/TouhouLittleMaid-GTNH/_work/gradle-home -I scripts/spawn-egg-name-smoke.gradle -PspawnEggNameSmokeNativeJdk=true spotlessApply build runServer --console=plain
+```
+
+基线 `_work/spawner64-evidence/ground68-baseline.log` 先通过旧场景，实际在 slab-top 初始坐标断言失败，
+`_work/spawn-egg-name-smoke/run-1796812262852/result.txt=FAIL`。
+修复日志同目录 `ground68-fixed.log`，完整构建 / 专服成功 2m52s，37 任务（14 执行、23 up-to-date），
+`SPAWN_EGG_NAME_PASS scenarios=28 checks=246`，`run-1796812962941/result.txt=PASS`。
+
+以点击方块实际碰撞盒是否为空选择原格 / 邻格，再按上游 getYOffset 的 -1 / -2 下降范围
+用目标方块碰撞盒计算初始高度。共享 `position` 同时保留液体不偏移、发射器向上不偏移的参数区别。
+加入取消仍消费已成功创建的实体对应的一枚蛋；Forge 玩家交互取消仍阻止整个入口。
+覆盖双蛋、铁砧名称、上下半砖 / 侧半砖、无碰撞 torch、可替换但有碰撞 snow、fence、
+实心目标与已有实体重叠、Forge 交互 / 加入取消。提交 `3e372dd` 已合入为 `11d066e`。
+本节地面专项替代第 383 / 387 节中的旧地面碰撞 / 取消预期；EntityTag 旧断言重跑和固定包验收另记。
+
+EntityTag 的旧取消断言随后按同一契约更新，以第 387 节命令再次完整构建 / 专服，成功 4m19s，
+37 任务（16 执行、21 up-to-date），33 场景 133 项通过。
+visual 工作树 `_work/spawner64-evidence/entitytag-ground68-regression.log`，
+`_work/spawn-egg-entity-tag-smoke/run-1796815227766/result.txt=PASS`；
+专项独立提交 `223d77d` 合入为 `eee33f2`。
+
+主目录也扩展 Java 17 发布包控制器：双蛋真实方块用物须落到半砖 y+0.5；
+照片偏心使用、重复 / 碰撞时 NBT 与数量守恒以及跨维中心使用均通过原生 ItemInWorldManager 接线。
+控制器实际执行留待整包，当前只记录构建与打包：
+
+```powershell
+.\gradlew.bat -g D:/Projects/TouhouLittleMaid-GTNH/_work/gradle-home "-Dorg.gradle.jvmargs=-Xmx2G -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" -I scripts/maid-dedicated-acceptance.gradle -I scripts/maid-client-smoke.gradle spotlessApply build verifyMaidDedicatedAcceptanceJars packageMaidClientSmoke --console=plain
+```
+
+成功 1m56s，47 任务（6 执行、41 up-to-date），配置缓存保存；两款独立专服 JAR 的 Java 17 字节码检查通过。
+日志 `_work/upstream-round14-fixes/click-shape-merged-build-memory.log`。
+前一同命令未给堆参数时，默认 512 MiB 堆在 downgradeJar 阶段触发
+`Gradle build daemon has been stopped: since the JVM garbage collector is thrashing`，
+失败日志 `click-shape-merged-build.log` 保留；仅重跑时局部增加堆，未关闭配置缓存或修改构建默认配置。
