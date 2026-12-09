@@ -133,6 +133,7 @@ public final class DedicatedBehaviorChecks {
             powerPointClock();
             canceledItemJoins();
             new DedicatedSpawnEggChecks().check(world);
+            new DedicatedChairChecks().check(world);
             System.out.println(
                 "DEDICATED_CURRENT_BEHAVIORS_WRITE_PASS nativeEntityUpdates=" + this.nativeUpdates
                     + " picnic=true bedDyes=true noAi=true homeRange=true swimRoute=true edibleGoal=true");
