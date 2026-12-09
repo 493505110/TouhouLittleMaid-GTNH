@@ -10192,3 +10192,27 @@ Checkstyle / Spotless 通过，日志 `_work/armor-insertion-evidence/{build,ser
 成功 4m3s，47 任务（26 执行、21 up-to-date）；日志
 `_work/upstream-round11-fixes/statue-merged-package-build.log`。两端控制器打包及专服 Java 17 字节码边界通过；
 当时工作树仍有验收源 / 文档改动，生成的是 `d140c15` dirty 包，未将它当作最终干净发布产物。
+
+## 383. P2 / P3：刷怪蛋方块生成继承铁砧名称（AUD-61）
+
+上游两类蛋继承 `ForgeSpawnEggItem` / 原生 `SpawnEggItem` 的 stack 命名配置。
+本端女仆和妖精方块分支在初始化完成后、加入世界前复制显式名称；无名妖精保留随机 Rick 彩蛋，
+带名蛋覆盖初始化名。精确 Forge / Mojang 官方源码与字节码依据见上游审计第十三轮。
+
+独立工作树 `codex/upstream-round13-spawn`，JDK `25.0.5.1+2`、配置缓存启用：
+
+```powershell
+.\gradlew.bat -g D:/Projects/TouhouLittleMaid-GTNH/_work/gradle-home -I scripts/spawn-egg-name-smoke.gradle -PspawnEggNameSmokeNativeJdk=true spotlessApply build runServer --console=plain
+```
+
+未修复基线完整构建并运行后，实际铁砧命名输出、原生方块用物与实体索引均先通过，
+在实体继承名称的断言真实失败；日志 `_work/spawn-egg-name-evidence/baseline.log`，耗时 9m40s，
+44 任务（43 执行、1 up-to-date），目录 `_work/spawn-egg-name-smoke/run-1796749683684/result.txt=FAIL`。
+修复后完整构建 / 专服成功 5m55s，37 任务（15 执行、22 up-to-date），
+`SPAWN_EGG_NAME_PASS scenarios=14 checks=146`，日志同目录 `fixed.log`，
+目录 `_work/spawn-egg-name-smoke/run-1796750374435/result.txt=PASS`。Checkstyle / Spotless 通过。
+
+夹具取真实 `ContainerRepair` 铁砧输出，使用普通 `EntityPlayerMP` 的 `ItemInWorldManager#activateBlockOrUseItem`，
+覆盖两类蛋、生存 / 创造、命名 / 无名、上面 / 侧面、原生妖精 Rick 初始化对照、实体名称 NBT 往返、
+Forge 交互 / 加入取消和碰撞失败时源数量、名称及 NBT 守恒。独立提交 `e3d43e6` 已合入 `e78612d`。
+这是 JDK 25 开发专服行为证据，不替代最终固定包 Java 17 整体验收。
