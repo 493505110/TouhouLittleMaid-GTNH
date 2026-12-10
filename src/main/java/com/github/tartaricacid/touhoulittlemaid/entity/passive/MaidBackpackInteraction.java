@@ -118,6 +118,25 @@ final class MaidBackpackInteraction {
             case "tank_backpack" -> maid.getBackpackTank();
             default -> null;
         };
+        if (extraSlots != null && player != null) {
+            // PORT: upstream FurnaceBackpack/TankBackpack#onTakeOff — their built-in slots
+            // drop at the maid after returning the body backpack; they are not player cargo.
+            if (bag != null && extraSlots == maid.getBackpackTank()) {
+                maid.getBackpackTank()
+                    .writeToItem(bag);
+            }
+            if (bag != null && bag.stackSize > 0 && !collect.test(bag)) {
+                return false;
+            }
+            if (tombstone != null) {
+                current.onSpawnTombstone(maid, tombstone);
+            }
+            onTakeOff.accept(current);
+            dropDedicatedSlots(extraSlots);
+            resetDedicatedBackpack(extraSlots);
+            maid.setMaidBackpackId("");
+            return true;
+        }
         if (extraSlots != null && !collectBackpackSlots(extraSlots, 0, collect)) {
             return false;
         }
@@ -132,6 +151,21 @@ final class MaidBackpackInteraction {
             current.onSpawnTombstone(maid, tombstone);
         }
         onTakeOff.accept(current);
+        resetDedicatedBackpack(extraSlots);
+        maid.setMaidBackpackId("");
+        return true;
+    }
+
+    private void dropDedicatedSlots(IInventory inventory) {
+        for (int slot = 0; slot < inventory.getSizeInventory(); slot++) {
+            ItemStack stack = inventory.getStackInSlotOnClosing(slot);
+            if (stack != null) {
+                maid.entityDropItem(stack, 0.0F);
+            }
+        }
+    }
+
+    private void resetDedicatedBackpack(IInventory extraSlots) {
         if (extraSlots == maid.getBackpackFurnace()) {
             maid.getBackpackFurnace()
                 .resetProgress();
@@ -140,8 +174,6 @@ final class MaidBackpackInteraction {
                 .clearFluid();
             maid.syncBackpackFluid();
         }
-        maid.setMaidBackpackId("");
-        return true;
     }
 
     private static boolean collectBackpackSlots(IInventory inventory, int first, Predicate<ItemStack> collect) {

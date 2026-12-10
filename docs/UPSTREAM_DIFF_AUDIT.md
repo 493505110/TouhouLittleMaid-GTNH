@@ -1770,6 +1770,14 @@ dispatcher 重复调用自定义 hook，失败日志没有给出实际数量；�
 - L 新 `FurnaceFuelSlot` 接受空桶，覆盖按当前 cursor 的无参限额，并在 `MaidContainer` 的 incoming 限额、armor 既有数字键适配和 `usesLimitedHotbarSwap` 中对燃料槽显式启用；不改变普通储物槽、燃烧状态或目标平台 API。
 - 旧生产负基线真实通过四类对照后在首个空桶左键失败；修复后独立运行 marker 为 `MAID_FURNACE_FUEL_SLOT_PASS scenarios=12 checks=53 nativeSlotClick=true bucketLimit=1 coalLimit=64`。合并 armor 与 fuel 的同一 `runServer` 仅因 armor 先关闭共享服务器而无 fuel marker，该次失败未计入修复证据。
 
+### AUD-88：取下熔炉 / 流体背包时错误地把机器专用槽归还给玩家
+
+- 阶段 P2，严重度低；已修复，JDK 25 完整构建、Java 17 专服控制器打包和真实 FML 交互专项通过，见 `TESTING.md` 第 415 节；最终完整包运行另行记录。
+- U `entity/backpack/FurnaceBackpack#onTakeOff` 与 `TankBackpack#onTakeOff` 先通过 `ItemsUtil.dropEntityItems(maid, inv)` 将各机器槽逐个作为女仆掉落，再处理因背包容量改变而从女仆主库存溢出的物品。`HandleBackpackEvent` 先将主体背包交还玩家，再调用取下回调，随后切换背包类型。
+- L `MaidBackpackInteraction#removeBackpack` 旧逻辑把炉 / 流体背包专用槽当作待收集背包物品，执行 `collect.test` 并交给玩家。真实旧生产负基线在所有普通卸下前置检查通过后，于“专用槽货物不进入主人可用库存”断言失败。
+- 修复后先完成主体物品归还；成功后保留原背包 ID 调用取下回调，按槽顺序用原生 `EntityMaid#entityDropItem` 弹出专用槽物品，再清空运行时炉进度 / 流体状态并解除背包。水箱流体写进归还物品；取消主体物品归还时不触碰专用槽、不损耗剪刀且允许重试。死亡仍走 `onSpawnTombstone` 收纳路径，不改成地面掉落。
+- 真实生产交互专项 marker：`MAID_BACKPACK_UNLOAD_PASS scenarios=18 checks=579 nativeInteraction=true furnace/tank=true survival/creative=true shears/replacement=true maidDrop=true pickupDelay=10 capture=true joinCancel=true tombstone=true`。第三方背包服务器回归另检查 NBT / GUI / 遗留数据、取消返回的库存守恒 / 重试和三类死亡情景。
+
 ### AUD-89：普通饰品遗漏始终显示的附魔光效
 
 - 阶段 P2 / P5，严重度低；已修复并通过 JDK 25 完整构建，见 `TESTING.md` 第 418 节。

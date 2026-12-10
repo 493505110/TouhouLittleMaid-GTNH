@@ -11160,6 +11160,47 @@ MAID_FURNACE_FUEL_SLOT_PASS scenarios=12 checks=53 nativeSlotClick=true bucketLi
 本节开发专项不等于该发布控制器已在 Java 17 完整 GTNH 执行；最终合并包实际运行另记。
 `git diff --check` 与 runner PowerShell AST 通过，未将无 socket 的原生交互外推为真实多人客户端验收。
 
+## 415. P2：熔炉 / 流体背包取下时专用槽掉落语义（AUD-88）
+
+上游 `FurnaceBackpack#onTakeOff` / `TankBackpack#onTakeOff` 使用女仆原生掉落函数逐个弹出机器专用槽；
+背包主体才归还玩家。旧端将机器槽先收进 `collect`，导致这些矿石、燃料、产物及流体容器成为玩家库存内容。
+旧生产负基线 `_work/backpack-entry-evidence/aud88-baseline.log` 已启动真实 Forge 世界并运行生产玩家交互，
+通过普通背包主体移除准备后，在验证专用槽未进入主人可用库存时失败，证明失败来自目标行为而非启动 / 编译。
+
+修复对真实 FML 玩家交互先归还主体物品，再在旧类型仍附着时按专用槽原顺序调用女仆原生掉落，最后清空槽、
+重置炉进度 / 水箱流体与背包 ID。流体快照留在返还水箱背包中；主体归还被 Forge 取消时不卸背包、
+不掉专用槽、不损耗剪刀，可在容量恢复后重试。死亡路径继续通过 tombstone hook 收纳内容。
+
+Temurin `25.0.5.1+2` 完整构建及控制器打包命令在独立工作树执行：
+
+```powershell
+.\\gradlew.bat -g D:/Projects/TouhouLittleMaid-GTNH/_work/gradle-home `
+  '-Dorg.gradle.jvmargs=-Xmx2G -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8' `
+  spotlessApply build compileMaidBackpackUnloadRegressionJava verifyMaidDedicatedAcceptanceJars --console=plain
+```
+
+最终执行日志 `_work/backpack-entry-evidence/aud88-fixed-build.log` 为 `BUILD SUCCESSFUL in 19s`，
+45 任务（9 执行、36 up-to-date），配置缓存保存；生产完整构建、卸载回归编译和控制器 / addon
+Java 17 字节码检查均通过。
+
+修复后使用隔离真实 FML 专项，重复运行目录
+`_work/maid-backpack-unload-smoke/run-1796924432524/result.txt` 和
+`_work/maid-backpack-unload-smoke/run-1796925523371/result.txt` 均为 `PASS`；第二次在最终 build / 控制器打包后
+重跑，Gradle 日志为 `BUILD SUCCESSFUL in 39s`。最新服务端日志 marker 为：
+
+```text
+MAID_BACKPACK_UNLOAD_PASS scenarios=18 checks=579 nativeInteraction=true furnace/tank=true survival/creative=true shears/replacement=true maidDrop=true pickupDelay=10 capture=true joinCancel=true tombstone=true
+```
+
+18 场景覆盖炉 / 水箱、创造 / 生存、剪刀 / 更换背包、Forge 拒绝掉落实体、主体物品归还取消及重试、
+取下后数据清空、流体保留、死亡墓碑和原生 pickup delay / capture 语义。附加扩展背包服务器回归目录
+`_work/backpack-extension-smoke/server-1796924607477/result.txt` 为 `PASS`，包括 NBT / GUI / 遗留数据、
+取消归还的库存守恒与重试、死亡行为。
+
+发布包 `DedicatedBackpackChecks` 已加入炉 / 水箱、创造 / 生存、剪刀 / 替换、主体归还取消重试、
+Forge 取消地面掉落与死亡墓碑检查，并由 controller JAR Java 17 字节码检查覆盖。**此处没有声称控制器已在
+Java 17 完整 GTNH 发布包中实际执行**；最终合并 JAR、完整包双阶段与哈希证据仍须在整包验收中记录。
+
 ## 416. P6：9418068 固定发布包完整 GTNH 双端验收
 
 2026-12-10 在主目录 `9418068` 干净检出执行本地编排脚本

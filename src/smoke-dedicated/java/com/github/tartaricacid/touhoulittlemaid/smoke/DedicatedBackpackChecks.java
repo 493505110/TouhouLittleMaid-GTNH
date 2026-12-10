@@ -13,6 +13,7 @@ import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.inventory.Container;
 import net.minecraft.inventory.ICrafting;
+import net.minecraft.inventory.IInventory;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
@@ -22,10 +23,13 @@ import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.common.util.FakePlayer;
 import net.minecraftforge.event.entity.EntityJoinWorldEvent;
+import net.minecraftforge.fluids.FluidRegistry;
+import net.minecraftforge.fluids.FluidStack;
 
 import com.github.tartaricacid.touhoulittlemaid.api.backpack.IMaidBackpack;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidTombstoneEvent;
 import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackManager;
+import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackTank;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityTombstone;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.gui.MaidBackpackContainer;
@@ -47,6 +51,18 @@ public final class DedicatedBackpackChecks {
     private EntityMaid maid;
     private EntityMaid deathProbe;
     private EntityTombstone grave;
+    private EntityMaid builtInProbe;
+    private EntityMaid builtInDeathProbe;
+    private EntityTombstone builtInGrave;
+    private Item builtInBag;
+    private String builtInId;
+    private com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackFurnace builtInFurnace;
+    private com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackTank builtInTank;
+    private final List<ItemStack> builtInCargo = new ArrayList<>();
+    private final List<EntityItem> builtInDrops = new ArrayList<>();
+    private boolean rejectBuiltInCargo;
+    private boolean rejectBuiltInBag;
+    private int rejectedBuiltInBags;
     private final List<ItemStack> deathDrops = new ArrayList<>();
     private boolean rejectGrave;
     private boolean rejectBackpackDrop;
@@ -88,10 +104,35 @@ public final class DedicatedBackpackChecks {
     @SubscribeEvent
     public void tombstone(MaidTombstoneEvent event) {
         if (event.getMaid() == deathProbe) grave = event.getTombstone();
+        if (event.getMaid() == builtInDeathProbe) builtInGrave = event.getTombstone();
     }
 
     @SubscribeEvent
     public void join(EntityJoinWorldEvent event) {
+        if (event.entity instanceof EntityItem item && this.builtInProbe != null) {
+            ItemStack stack = item.getEntityItem();
+            if (this.rejectBuiltInBag && stack.getItem() == this.builtInBag) {
+                ++this.rejectedBuiltInBags;
+                event.setCanceled(true);
+                return;
+            }
+            if (isBuiltInCargo(stack)) {
+                require(
+                    countPlayer(this.builtInBag) == 1,
+                    "built-in body backpack is delivered before dedicated-slot drops");
+                require(
+                    this.builtInId.equals(this.builtInProbe.getMaidBackpackId()),
+                    "dedicated slot drops happen before backpack type switches");
+                int slot = stack.getTagCompound()
+                    .getInteger("DedicatedUnloadSlot");
+                require(
+                    this.builtInInventory()
+                        .getStackInSlot(slot) == null,
+                    "dedicated source slot is extracted before native join callback");
+                this.builtInDrops.add(item);
+                if (this.rejectBuiltInCargo) event.setCanceled(true);
+            }
+        }
         if (rejectBackpackDrop && event.entity instanceof EntityItem rejected
             && rejected.getEntityItem()
                 .getItem() == BackpackExtensionFixture.ITEM) {
@@ -145,6 +186,7 @@ public final class DedicatedBackpackChecks {
                     "item restores custom data");
                 checkRejectedRemoval();
                 checkDeath();
+                checkBuiltInTakeOff();
                 successful = true;
                 System.out.println("MAID_BACKPACK_EXTENSION_SERVER_PASS");
                 stop();
@@ -326,6 +368,255 @@ public final class DedicatedBackpackChecks {
         System.out.println("MAID_BACKPACK_EXTENSION_DEATH_PASS cases=3");
     }
 
+    private void checkBuiltInTakeOff() throws Exception {
+        int scenarios = 0;
+        for (boolean tank : new boolean[] { false, true }) {
+            for (boolean creative : new boolean[] { false, true }) {
+                for (boolean replacement : new boolean[] { false, true }) {
+                    unloadBuiltIn(tank, creative, replacement, false);
+                    scenarios++;
+                }
+            }
+            unloadBuiltIn(tank, false, false, true);
+            scenarios++;
+        }
+        rejectBuiltInBag();
+        builtInDeath();
+        System.out.println(
+            "DEDICATED_BACKPACK_UNLOAD_PASS scenarios=" + scenarios
+                + " furnace/tank=true survival/creative=true shears/replacement=true maidDrop=true"
+                + " pickupDelay=10 captureDrops=true joinCancel=true bodyReturnCancel=true deathTombstone=true actualSocket=false");
+    }
+
+    private void unloadBuiltIn(boolean tank, boolean creative, boolean replacement, boolean cancelCargo)
+        throws Exception {
+        prepareBuiltIn(tank, creative, replacement);
+        this.rejectBuiltInCargo = cancelCargo;
+        require(interact(builtInProbe), "built-in backpack takeoff uses the production player interaction");
+        require(
+            "big_backpack".equals(builtInProbe.getMaidBackpackId()) == replacement,
+            "built-in takeoff clears or replaces the old backpack");
+        require(countPlayer(builtInBag) == 1, "body backpack returns exactly once");
+        require(countBuiltInCargoInPlayer() == 0, "dedicated cargo never enters the player inventory");
+        for (int i = 0; i < builtInCargo.size(); i++) {
+            require(builtInInventory().getStackInSlot(i) == null, "dedicated source slot clears " + i);
+        }
+        if (tank) {
+            FluidStack stored = BackpackTank.getStoredFluid(findPlayerBag(builtInBag));
+            require(
+                stored != null && stored.getFluid() == FluidRegistry.WATER && stored.amount == 2500,
+                "tank body backpack keeps its fluid snapshot");
+            require(builtInTank.getFluid() == null, "detached tank clears runtime fluid");
+        } else {
+            require(builtInFurnace.furnaceBurnTime == 0, "detached furnace resets runtime progress");
+        }
+        if (replacement) {
+            require(
+                owner.getHeldItem() != null && owner.getHeldItem().stackSize == 1,
+                "one replacement backpack is consumed");
+        } else {
+            require(
+                owner.getHeldItem()
+                    .getItemDamage() == (creative ? 0 : 1),
+                "shears durability follows game mode");
+        }
+        require(builtInDrops.size() == builtInCargo.size(), "one native maid drop candidate per occupied slot");
+        for (int i = 0; i < builtInDrops.size(); i++) {
+            EntityItem drop = builtInDrops.get(i);
+            require(
+                matches(drop.getEntityItem(), builtInCargo.get(i)),
+                "maid drop preserves slot order, count and NBT");
+            require(
+                drop.posX == builtInProbe.posX && drop.posY == builtInProbe.posY && drop.posZ == builtInProbe.posZ,
+                "dedicated cargo drop originates at maid feet");
+            require(drop.delayBeforeCanPickup == 10, "dedicated cargo keeps native pickup delay");
+            require(
+                world.getEntityByID(drop.getEntityId()) == (cancelCargo ? null : drop),
+                "canceled cargo join does not restore slots or block backpack removal");
+        }
+        scenario(
+            "built-in takeoff tank=" + tank
+                + " creative="
+                + creative
+                + " replacement="
+                + replacement
+                + " cancelCargo="
+                + cancelCargo);
+        cleanupBuiltIn();
+    }
+
+    private void rejectBuiltInBag() throws Exception {
+        prepareBuiltIn(false, false, false);
+        for (int i = 0; i < owner.inventory.getSizeInventory(); i++) {
+            owner.inventory.setInventorySlotContents(i, new ItemStack(Items.stick, 64));
+        }
+        ItemStack shears = new ItemStack(Items.shears);
+        owner.inventory.setInventorySlotContents(0, shears);
+        this.rejectBuiltInBag = true;
+        int rejected = this.rejectedBuiltInBags;
+        try {
+            require(interact(builtInProbe), "canceled built-in body return remains handled");
+            require(this.rejectedBuiltInBags == rejected + 1, "body backpack world return was actually canceled");
+            require(
+                "furnace_backpack".equals(builtInProbe.getMaidBackpackId()),
+                "failed body return keeps equipped furnace backpack");
+            for (int i = 0; i < builtInCargo.size(); i++) {
+                require(
+                    matches(builtInFurnace.getStackInSlot(i), builtInCargo.get(i)),
+                    "failed body return preserves dedicated slot " + i);
+            }
+            require(
+                this.builtInDrops.isEmpty() && shears.getItemDamage() == 0,
+                "failed body return neither drops dedicated cargo nor damages shears");
+        } finally {
+            this.rejectBuiltInBag = false;
+        }
+        owner.inventory.setInventorySlotContents(1, null);
+        require(interact(builtInProbe), "built-in body return can retry after capacity is restored");
+        require(builtInDrops.size() == builtInCargo.size(), "successful retry drops every dedicated slot once");
+        scenario("built-in canceled body return keeps slots and retry succeeds");
+        cleanupBuiltIn();
+    }
+
+    private void builtInDeath() {
+        prepareBuiltIn(false, false, false);
+        this.builtInDeathProbe = builtInProbe;
+        this.builtInGrave = null;
+        builtInProbe.setHealth(0);
+        builtInProbe.onDeath(DamageSource.outOfWorld);
+        require(this.builtInGrave != null, "built-in death keeps production tombstone flow");
+        for (ItemStack expected : builtInCargo) {
+            int count = 0;
+            for (ItemStack stack : builtInGrave.getItems()) if (matches(stack, expected)) count += stack.stackSize;
+            require(count == expected.stackSize, "built-in death keeps dedicated cargo in tombstone exactly once");
+        }
+        require(builtInDrops.isEmpty(), "death does not redirect dedicated cargo into takeoff drops");
+        scenario("built-in furnace death remains tombstone collection");
+        builtInGrave.setDead();
+        builtInDeathProbe = null;
+        cleanupBuiltIn();
+    }
+
+    private void prepareBuiltIn(boolean tank, boolean creative, boolean replacement) {
+        cleanupBuiltIn();
+        owner.capabilities.isCreativeMode = creative;
+        this.builtInId = tank ? "tank_backpack" : "furnace_backpack";
+        this.builtInBag = tank ? ModItems.TANK_BACKPACK : ModItems.FURNACE_BACKPACK;
+        this.builtInCargo.clear();
+        this.builtInDrops.clear();
+        this.builtInFurnace = null;
+        this.builtInTank = null;
+        owner.inventory.setItemStack(null);
+        for (int i = 0; i < owner.inventory.getSizeInventory(); i++) owner.inventory.setInventorySlotContents(i, null);
+        builtInProbe = new EntityMaid(world);
+        builtInProbe.setPosition(36.5, 80, 36.5);
+        builtInProbe.setMaidOwner(owner);
+        builtInProbe.setNoAi(true);
+        builtInProbe.setPickupEnabled(false);
+        builtInProbe.setMaidBackpackId(builtInId);
+        require(world.spawnEntityInWorld(builtInProbe), "built-in probe maid joins native world");
+        if (tank) {
+            builtInTank = builtInProbe.getBackpackTank();
+            ItemStack body = new ItemStack(ModItems.TANK_BACKPACK);
+            BackpackTank.writeToItem(body, new FluidStack(FluidRegistry.WATER, 2500));
+            builtInTank.readFromItem(body);
+            builtInCargo.add(builtInCargo(new ItemStack(Items.lava_bucket), 0));
+            builtInCargo.add(builtInCargo(new ItemStack(Items.bucket), 1));
+        } else {
+            builtInFurnace = builtInProbe.getBackpackFurnace();
+            builtInCargo.add(builtInCargo(new ItemStack(Blocks.iron_ore, 2), 0));
+            builtInCargo.add(builtInCargo(new ItemStack(Items.coal, 3, 1), 1));
+            builtInCargo.add(builtInCargo(new ItemStack(Items.iron_ingot, 4), 2));
+        }
+        for (int i = 0; i < builtInCargo.size(); i++) builtInInventory().setInventorySlotContents(
+            i,
+            builtInCargo.get(i)
+                .copy());
+        ItemStack held = replacement ? new ItemStack(ModItems.MAID_BACKPACK_BIG, 2) : new ItemStack(Items.shears);
+        owner.inventory.setInventorySlotContents(0, held);
+    }
+
+    private ItemStack builtInCargo(ItemStack stack, int slot) {
+        NBTTagCompound tag = new NBTTagCompound();
+        tag.setInteger("DedicatedUnloadSlot", slot);
+        stack.setTagCompound(tag);
+        stack.setStackDisplayName("Dedicated Unload " + slot);
+        return stack;
+    }
+
+    private IInventory builtInInventory() {
+        return builtInTank == null ? builtInFurnace : builtInTank;
+    }
+
+    private boolean isBuiltInCargo(ItemStack stack) {
+        return stack != null && stack.hasTagCompound()
+            && stack.getTagCompound()
+                .hasKey("DedicatedUnloadSlot");
+    }
+
+    private int countBuiltInCargoInPlayer() {
+        int count = 0;
+        for (int i = 0; i < owner.inventory.getSizeInventory(); i++) {
+            ItemStack stack = owner.inventory.getStackInSlot(i);
+            if (isBuiltInCargo(stack)) count += stack.stackSize;
+        }
+        return count;
+    }
+
+    private int countPlayer(Item item) {
+        int count = 0;
+        for (int i = 0; i < owner.inventory.getSizeInventory(); i++) {
+            ItemStack stack = owner.inventory.getStackInSlot(i);
+            if (stack != null && stack.getItem() == item) count += stack.stackSize;
+        }
+        return count;
+    }
+
+    private ItemStack findPlayerBag(Item item) {
+        for (int i = 0; i < owner.inventory.getSizeInventory(); i++) {
+            ItemStack stack = owner.inventory.getStackInSlot(i);
+            if (stack != null && stack.getItem() == item) return stack;
+        }
+        throw new AssertionError("missing built-in returned backpack");
+    }
+
+    private static boolean matches(ItemStack actual, ItemStack expected) {
+        return actual != null && actual.stackSize == expected.stackSize
+            && actual.isItemEqual(expected)
+            && ItemStack.areItemStackTagsEqual(actual, expected);
+    }
+
+    private void cleanupBuiltIn() {
+        if (builtInProbe != null) {
+            builtInProbe.captureDrops = false;
+            builtInProbe.capturedDrops.clear();
+            builtInProbe.setDead();
+            world.removeEntity(builtInProbe);
+            builtInProbe = null;
+        }
+        if (world != null) {
+            for (EntityItem drop : world.getEntitiesWithinAABB(
+                EntityItem.class,
+                net.minecraft.util.AxisAlignedBB.getBoundingBox(28, 70, 28, 48, 90, 48))) {
+                if (isBuiltInCargo(drop.getEntityItem()) || drop.getEntityItem()
+                    .getItem() == this.builtInBag) {
+                    drop.setDead();
+                    world.removeEntity(drop);
+                }
+            }
+        }
+        if (owner != null) {
+            owner.inventory.setItemStack(null);
+            for (int i = 0; i < owner.inventory.getSizeInventory(); i++)
+                owner.inventory.setInventorySlotContents(i, null);
+            owner.capabilities.isCreativeMode = false;
+        }
+        builtInDrops.clear();
+        builtInCargo.clear();
+        builtInFurnace = null;
+        builtInTank = null;
+    }
+
     private void checkRejectedRemoval() throws Exception {
         EntityMaid retained = new EntityMaid(world);
         retained.setPosition(32.5, 80, 32.5);
@@ -402,6 +693,10 @@ public final class DedicatedBackpackChecks {
         int result = 0;
         for (ItemStack stack : items) if (stack != null && stack.getItem() == item) result += stack.stackSize;
         return result;
+    }
+
+    private void scenario(String name) {
+        System.out.println("DEDICATED_BACKPACK_UNLOAD_CASE " + name + " PASS");
     }
 
     private void stop() {
