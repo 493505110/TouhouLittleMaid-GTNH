@@ -2,6 +2,7 @@ package com.github.tartaricacid.touhoulittlemaid.gui;
 
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.InventoryPlayer;
+import net.minecraft.init.Items;
 import net.minecraft.inventory.ICrafting;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.inventory.InventoryCraftResult;
@@ -77,7 +78,7 @@ public class MaidBackpackContainer extends MaidContainer {
         furnace = "furnace_backpack".equals(backpackId) ? maid.getBackpackFurnace() : null;
         if (furnace != null) {
             addSlotToContainer(new FurnaceInputSlot(furnace));
-            addSlotToContainer(new MaidSlot(furnace, 1, 161, 142));
+            addSlotToContainer(new FurnaceFuelSlot(furnace, player));
             addSlotToContainer(new MaidFurnaceResultSlot(player.player, furnace, 2, 221, 121));
         }
         if ("tank_backpack".equals(backpackId)) {
@@ -89,6 +90,38 @@ public class MaidBackpackContainer extends MaidContainer {
 
     public String getBackpackId() {
         return backpackId;
+    }
+
+    @Override
+    protected boolean usesLimitedHotbarSwap(Slot slot) {
+        return slot instanceof FurnaceFuelSlot || super.usesLimitedHotbarSwap(slot);
+    }
+
+    // PORT: upstream FurnaceBackpackContainer.FurnaceBackpackFuelSlot accepts one empty bucket.
+    private static final class FurnaceFuelSlot extends MaidSlot {
+
+        private final InventoryPlayer player;
+
+        private FurnaceFuelSlot(BackpackFurnace furnace, InventoryPlayer player) {
+            super(furnace, 1, 161, 142);
+            this.player = player;
+        }
+
+        @Override
+        public boolean isItemValid(ItemStack stack) {
+            return stack != null && (stack.getItem() == Items.bucket || super.isItemValid(stack));
+        }
+
+        @Override
+        public int getSlotStackLimit() {
+            // Native cursor clicks and drag placement have no incoming-stack parameter in 1.7.10.
+            return getItemStackLimit(this.player.getItemStack());
+        }
+
+        @Override
+        protected int getItemStackLimit(ItemStack stack) {
+            return stack != null && stack.getItem() == Items.bucket ? 1 : super.getSlotStackLimit();
+        }
     }
 
     // PORT: upstream Slot#tryRemove calls setByPlayer(EMPTY) after removing the last input.

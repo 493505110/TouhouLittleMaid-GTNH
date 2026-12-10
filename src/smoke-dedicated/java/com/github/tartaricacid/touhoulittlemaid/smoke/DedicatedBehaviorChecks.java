@@ -1271,6 +1271,7 @@ public final class DedicatedBehaviorChecks {
                     && backpack.canInteractWith(owner),
                 "registered FML GUI handler selects the equipped furnace backpack");
             MaidBackpackContainer furnaceContainer = (MaidBackpackContainer) owner.openContainer;
+            furnaceFuelSlots(furnaceContainer, owner, furnace);
             require(
                 furnaceContainer.getFlame() == 7 && furnaceContainer.getCooking() == 6,
                 "dedicated FML opening synchronizes lit furnace progress without client-only native methods");
@@ -1397,6 +1398,59 @@ public final class DedicatedBehaviorChecks {
         // Native setPath may retain the old instance when both paths have identical points.
         return maid.getNavigator()
             .getPath();
+    }
+
+    private static void furnaceFuelSlots(MaidBackpackContainer menu, EntityPlayerMP owner, BackpackFurnace furnace) {
+        int fuelSlot = -1;
+        for (int i = 0; i < menu.inventorySlots.size(); i++) {
+            var slot = menu.inventorySlots.get(i);
+            if (slot.inventory == furnace && slot.getSlotIndex() == 1) fuelSlot = i;
+        }
+        require(fuelSlot >= 0, "release furnace fuel slot is the production native inventory slot");
+        ItemStack buckets = new ItemStack(Items.bucket, 16);
+        buckets.setStackDisplayName("DedicatedFuelBuckets");
+        owner.inventory.setItemStack(buckets.copy());
+        menu.slotClick(fuelSlot, 0, 0, owner);
+        ItemStack placed = furnace.getStackInSlot(1);
+        ItemStack carried = owner.inventory.getItemStack();
+        require(
+            placed != null && placed.getItem() == Items.bucket
+                && placed.stackSize == 1
+                && carried != null
+                && carried.stackSize == 15
+                && ItemStack.areItemStackTagsEqual(placed, carried),
+            "release native cursor click accepts exactly one named empty bucket");
+        furnace.setInventorySlotContents(1, null);
+        ItemStack coal = new ItemStack(Items.coal, 64);
+        coal.setStackDisplayName("DedicatedFuelCoal");
+        owner.inventory.setInventorySlotContents(9, coal.copy());
+        menu.slotClick(0, 0, 1, owner);
+        require(
+            ItemStack.areItemStacksEqual(furnace.getStackInSlot(1), coal) && owner.inventory.getStackInSlot(9) == null
+                && owner.inventory.getItemStack() == carried,
+            "release native shift uses incoming coal limit while cursor still carries buckets");
+        owner.inventory.setInventorySlotContents(0, buckets.copy());
+        menu.slotClick(fuelSlot, 0, 2, owner);
+        require(
+            ItemStack.areItemStacksEqual(placed, furnace.getStackInSlot(1))
+                && owner.inventory.getStackInSlot(0).stackSize == 15
+                && ItemStack.areItemStackTagsEqual(buckets, owner.inventory.getStackInSlot(0)),
+            "release native number key replaces coal with only one named empty bucket");
+        int returnedCoal = 0;
+        for (ItemStack stack : owner.inventory.mainInventory)
+            if (stack != null && stack.getItem() == Items.coal && ItemStack.areItemStackTagsEqual(stack, coal))
+                returnedCoal += stack.stackSize;
+        require(returnedCoal == 64, "release fuel hotbar swap returns all old fuel once");
+        owner.inventory.setItemStack(null);
+        owner.inventory.setInventorySlotContents(0, null);
+        for (int i = 0; i < owner.inventory.mainInventory.length; i++) {
+            ItemStack stack = owner.inventory.getStackInSlot(i);
+            if (stack != null && stack.getItem() == Items.coal && ItemStack.areItemStackTagsEqual(stack, coal))
+                owner.inventory.setInventorySlotContents(i, null);
+        }
+        furnace.setInventorySlotContents(1, null);
+        System.out.println(
+            "DEDICATED_FURNACE_FUEL_SLOT_PASS nativeSlotClick=true cursor=true shift=true hotbar=true bucketLimit=1 coalLimit=64 nbt=true actualSocket=false");
     }
 
     private static void requireSingleGoal(EntityCreature entity, Class<?> type, int priority) {

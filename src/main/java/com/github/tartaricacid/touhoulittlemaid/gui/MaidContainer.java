@@ -69,8 +69,8 @@ public class MaidContainer extends AbstractMaidContainer {
             && button < 9
             && slot >= 0
             && slot < this.inventorySlots.size()
-            && this.inventorySlots.get(slot) instanceof MaidArmorSlot armor) {
-                swapArmorHotbar(armor, button, player);
+            && usesLimitedHotbarSwap(this.inventorySlots.get(slot))) {
+                swapLimitedHotbar(this.inventorySlots.get(slot), button, player);
                 return null;
             }
         return super.slotClick(slot, button, mode, player);
@@ -83,26 +83,34 @@ public class MaidContainer extends AbstractMaidContainer {
         this.nativeDragActive = false;
     }
 
+    protected boolean usesLimitedHotbarSwap(Slot slot) {
+        return slot instanceof MaidArmorSlot;
+    }
+
+    protected static int itemStackLimit(Slot slot, ItemStack incoming) {
+        return slot instanceof MaidSlot maidSlot ? maidSlot.getItemStackLimit(incoming) : slot.getSlotStackLimit();
+    }
+
     // PORT: upstream AbstractContainerMenu's SWAP limits inserts; vanilla 1.7.10's mode 2 does not.
-    private static void swapArmorHotbar(Slot armor, int hotbar, EntityPlayer player) {
+    private static void swapLimitedHotbar(Slot slot, int hotbar, EntityPlayer player) {
         ItemStack incoming = player.inventory.getStackInSlot(hotbar);
-        ItemStack previous = armor.getStack();
+        ItemStack previous = slot.getStack();
         if (incoming == null) {
-            if (previous != null && armor.canTakeStack(player)) {
+            if (previous != null && slot.canTakeStack(player)) {
                 player.inventory.setInventorySlotContents(hotbar, previous);
-                armor.putStack(null);
-                armor.onPickupFromSlot(player, previous);
+                slot.putStack(null);
+                slot.onPickupFromSlot(player, previous);
             }
             return;
         }
-        if (!armor.isItemValid(incoming) || previous != null && !armor.canTakeStack(player)) {
+        if (!slot.isItemValid(incoming) || previous != null && !slot.canTakeStack(player)) {
             return;
         }
-        int limit = Math.min(armor.getSlotStackLimit(), incoming.getMaxStackSize());
+        int limit = Math.min(itemStackLimit(slot, incoming), incoming.getMaxStackSize());
         if (incoming.stackSize > limit) {
-            armor.putStack(incoming.splitStack(limit));
+            slot.putStack(incoming.splitStack(limit));
             if (previous != null) {
-                armor.onPickupFromSlot(player, previous);
+                slot.onPickupFromSlot(player, previous);
                 player.inventory.addItemStackToInventory(previous);
                 if (previous.stackSize > 0) {
                     player.dropPlayerItemWithRandomChoice(previous, true);
@@ -110,9 +118,9 @@ public class MaidContainer extends AbstractMaidContainer {
             }
         } else {
             player.inventory.setInventorySlotContents(hotbar, previous);
-            armor.putStack(incoming);
+            slot.putStack(incoming);
             if (previous != null) {
-                armor.onPickupFromSlot(player, previous);
+                slot.onPickupFromSlot(player, previous);
             }
         }
     }
@@ -134,7 +142,7 @@ public class MaidContainer extends AbstractMaidContainer {
                         && (!existing.isItemEqual(stack) || !ItemStack.areItemStackTagsEqual(existing, stack)))) {
                     continue;
                 }
-                int free = Math.min(target.getSlotStackLimit(), stack.getMaxStackSize())
+                int free = Math.min(itemStackLimit(target, stack), stack.getMaxStackSize())
                     - (existing == null ? 0 : existing.stackSize);
                 if (free > 0) {
                     int count = Math.min(free, stack.stackSize);
@@ -182,6 +190,10 @@ public class MaidContainer extends AbstractMaidContainer {
         @Override
         public boolean isItemValid(ItemStack stack) {
             return this.inventory.isItemValidForSlot(this.getSlotIndex(), stack);
+        }
+
+        protected int getItemStackLimit(ItemStack stack) {
+            return getSlotStackLimit();
         }
     }
 

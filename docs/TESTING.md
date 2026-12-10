@@ -11103,6 +11103,63 @@ DEDICATED_BED_PISTON_PASS cases=4 nativeRedstone=true naturalWorldTicks=true hal
 最终同 SHA 的 write / read 实际执行另行记录。生存测试玩家使用内存网络接收器，
 本节不证明真实 socket、客户端动画 / 像素、性能、系统 IME 或真人听测通过。
 
+## 414. P2 / P4：熔炉背包空桶燃料槽与原生交互限额（AUD-87）
+
+锁定上游 `inventory/container/backpack/FurnaceBackpackContainer#FurnaceBackpackFuelSlot` 允许燃料或空桶，
+对空桶的 item-aware limit 为 1，煤等普通燃料保留正常容量。本端原先沿用原生熔炉 inventory 的燃料判断，
+因此空桶被拒绝。目标 `Slot` 只有无参数 `getSlotStackLimit`，原生数字键交换还绕过该限额；
+已给专门 FuelSlot 增加空桶资格和当前 cursor 限额，对 Shift 和数字键使用实际 incoming item 限额，
+数字键适配只给既有 armor 与此 FuelSlot opt-in，普通槽仍走原生分支。
+
+读过实际 patched Minecraft `TileEntityFurnace`、`Slot` 和 `Container`，未引入现代库存 API。
+独立工作树 `C:/Users/zhou2008/.codex/worktrees/upstream-backpack-entry/TouhouLittleMaid-GTNH`，
+Temurin `25.0.5.1+2` / 默认配置缓存。未修复生产的真实负基线 `_work/backpack-entry-evidence/aud87-baseline.log`
+为 `BUILD FAILED in 59s`，隔离目录 `_work/maid-furnace-fuel-slot-smoke/run-1796892837485/result.txt=FAIL`。
+煤 64、熔岩桶、木棍 64 与非燃料对照通过，随后首个空桶左键插入断言失败；不是启动或编译失败。
+
+修复后执行：
+
+```powershell
+.\gradlew.bat -g D:/Projects/TouhouLittleMaid-GTNH/_work/gradle-home `
+  '-Dorg.gradle.jvmargs=-Xmx2G -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8' `
+  -I scripts/maid-dedicated-acceptance.gradle -I scripts/maid-furnace-fuel-slot-smoke.gradle `
+  spotlessApply build verifyMaidDedicatedAcceptanceJars --console=plain
+```
+
+`_work/backpack-entry-evidence/aud87-fixed-build.log` 为 `BUILD SUCCESSFUL in 4m 2s`，
+45 任务（23 执行、22 up-to-date），配置缓存保存；完整生产构建、专项编译 / Checkstyle 和
+Java 17 addon 5 / controller 21 类字节码检查通过。
+
+修复后专用熔炉窗口单独执行（未与其它 `runServer` 夹具并行，避免一个 init script 的 smoke 关闭共享服务器）：
+
+```powershell
+.\gradlew.bat -g D:/Projects/TouhouLittleMaid-GTNH/_work/gradle-home `
+  '-Dorg.gradle.jvmargs=-Xmx2G -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8' `
+  -I scripts/maid-dedicated-acceptance.gradle -I scripts/maid-furnace-fuel-slot-smoke.gradle `
+  spotlessApply build verifyMaidDedicatedAcceptanceJars runServer --console=plain
+```
+
+先前将 armor 与 fuel 两个独立 `runServer` init script 合并执行时，armor 先正常关闭共享服务器，
+燃料夹具未运行，故该次 `BUILD FAILED` 不作为生产断言；独立重跑目录
+`_work/maid-furnace-fuel-slot-smoke/run-1796918749823/result.txt` 为 `PASS`。
+实际日志 `_work/backpack-entry-evidence/aud87-fuel-standalone.log` 为 `BUILD SUCCESSFUL in 1m 32s`，
+46 任务（6 执行、40 up-to-date），配置缓存保存；日志 marker 为：
+
+```text
+MAID_FURNACE_FUEL_SLOT_PASS scenarios=12 checks=53 nativeSlotClick=true bucketLimit=1 coalLimit=64 left=true right=true hotbar=true shift=true drag=true collect=true
+```
+
+覆盖空桶左右键 / NBT 守恒、普通煤 / 熔岩桶 / 木棍燃料容量、无效物品、cursor 交换、数字键、Shift、
+拖拽、取消拖拽、收集 / 丢弃及已有护甲热键回归。此前独立 `MaidArmorInsertionSmoke` 同一日志
+`aud87-specialized.log` 已有 `MAID_ARMOR_INSERTION_PASS scenarios=8 checks=95`；
+所有运行均为真实 FML 原生容器入口，内存网络 / `actualSocket=false` 边界仍保留。
+
+发布包控制器另在真实 FML 熔炉窗口加入 cursor 空桶 16→1+15、cursor 持桶时 Shift 煤 64、
+数字键桶替换与旧煤守恒，并要求完整 marker
+`DEDICATED_FURNACE_FUEL_SLOT_PASS nativeSlotClick=true cursor=true shift=true hotbar=true bucketLimit=1 coalLimit=64 nbt=true actualSocket=false`。
+本节开发专项不等于该发布控制器已在 Java 17 完整 GTNH 执行；最终合并包实际运行另记。
+`git diff --check` 与 runner PowerShell AST 通过，未将无 socket 的原生交互外推为真实多人客户端验收。
+
 ## 416. P6：9418068 固定发布包完整 GTNH 双端验收
 
 2026-12-10 在主目录 `9418068` 干净检出执行本地编排脚本

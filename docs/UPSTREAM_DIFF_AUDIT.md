@@ -1762,6 +1762,14 @@ dispatcher 重复调用自定义 hook，失败日志没有给出实际数量；�
   发布包控制器在 write 阶段按自然 tick 执行床头 / 床脚 × 普通 / 黏性四例，完成后继续原有验收流程。
   控制器及 runner 接线不等于最终 Java 17 完整 GTNH 实际执行通过，最终固定包结果另行记录。
 
+### AUD-87：熔炉背包燃料槽遗漏空桶和物品级限额
+
+- 阶段 P2 / P4，严重度低；已修复，完整 JDK 25 构建、Java 17 addon / 控制器打包和真实 FML 专项通过，见 `TESTING.md` 第 414 节。
+- U `inventory/container/backpack/FurnaceBackpackContainer#FurnaceBackpackFuelSlot` 允许燃料或 `Items.BUCKET`，并以 item-aware `getMaxStackSize` 将空桶限制为 1；本端原先沿用 1.7.10 熔炉 inventory 的燃料判断，空桶在专用槽被拒绝，且原生数字键路径不读取入栈限额。
+- 触发：玩家在真实炉背包 FML 容器中放入 16 个命名空桶，左 / 右键只能放 1 个并保留 15 个；煤 64、熔岩桶、木棍仍按普通燃料规则，Shift / 数字键 / 拖拽 / 收集不丢失 NBT 或数量。
+- L 新 `FurnaceFuelSlot` 接受空桶，覆盖按当前 cursor 的无参限额，并在 `MaidContainer` 的 incoming 限额、armor 既有数字键适配和 `usesLimitedHotbarSwap` 中对燃料槽显式启用；不改变普通储物槽、燃烧状态或目标平台 API。
+- 旧生产负基线真实通过四类对照后在首个空桶左键失败；修复后独立运行 marker 为 `MAID_FURNACE_FUEL_SLOT_PASS scenarios=12 checks=53 nativeSlotClick=true bucketLimit=1 coalLimit=64`。合并 armor 与 fuel 的同一 `runServer` 仅因 armor 先关闭共享服务器而无 fuel marker，该次失败未计入修复证据。
+
 ### AUD-89：普通饰品遗漏始终显示的附魔光效
 
 - 阶段 P2 / P5，严重度低；已修复并通过 JDK 25 完整构建，见 `TESTING.md` 第 418 节。
