@@ -10798,3 +10798,26 @@ write 未产生 PASS，read 未启动；本次不得记为专服整体验收通�
 `_work/upstream-round14-fixes/sound-recommendation83-build.log`：3m32s，47 任务（22 执行、25 up-to-date），
 配置缓存保存。后续 GUI 改动使生产 SHA 变为 `F4E38EFC10B1200690E8136283424AC3375C690F419BB55B91D8E551539F1979`，
 此构建不替代修正后的完整专服、客户端及后续切片验收。
+
+## 409. P4：模型推荐缺失音效包的选择行为（AUD-83）
+
+上游 `client/gui/entity/model/MaidModelGui#notifyModelChange` 对非空推荐音效包 ID 直接发消息；
+本端 GUI 原额外要求客户端已加载该包。现仅将 `MaidSoundPacks.exists` 改为既有 `isValidId`，
+与消息 handler 和实体 setter 一致，合法但未安装的推荐包也会保存，缺失内容仍按既定规则静音。
+空值和既有 ID 格式边界保留，不新增网络协议或资源下载。
+
+实际使用 Temurin JDK `25.0.5.1+2` 执行：
+
+```powershell
+.\gradlew.bat -g D:/Projects/TouhouLittleMaid-GTNH/_work/gradle-home `
+  "-Dorg.gradle.jvmargs=-Xmx2G -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" `
+  -I scripts/maid-dedicated-acceptance.gradle -I scripts/maid-client-smoke.gradle `
+  spotlessApply build verifyMaidDedicatedAcceptanceJars packageMaidClientSmoke --console=plain
+```
+
+日志 `_work/upstream-round14-fixes/sound-recommendation83-build.log` 为 `BUILD SUCCESSFUL in 3m 32s`，
+47 任务（22 执行、25 up-to-date），配置缓存保存；独立 addon / 专服控制器的 5 / 20 类通过 Java 17 字节码检查。
+产物 SHA 为 `F4E38EFC10B1200690E8136283424AC3375C690F419BB55B91D8E551539F1979`。
+
+此为低影响 GUI 条件修正，复用原消息与合法性检查，没有另立测试套件。已静态核对现有模型 UI 与声音专项没有
+依赖旧门控的断言；本节没有声称未安装推荐包已通过真实客户端发包或当前包完整 GTNH 双端验收。

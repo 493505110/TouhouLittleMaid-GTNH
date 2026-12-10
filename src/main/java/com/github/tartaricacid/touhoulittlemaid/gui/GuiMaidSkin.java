@@ -313,7 +313,7 @@ public final class GuiMaidSkin extends GuiScreen {
     private static void selectMaidModel(EntityMaid maid, MaidModelEntry model) {
         CommonProxy.NETWORK.sendToServer(new MaidSkinMessage(maid.getEntityId(), model.id()));
         if (!model.soundPack()
-            .isEmpty() && MaidSoundPacks.exists(model.soundPack())) {
+            .isEmpty() && MaidSoundPacks.isValidId(model.soundPack())) {
             CommonProxy.NETWORK.sendToServer(new MaidSoundPackMessage(maid.getEntityId(), model.soundPack()));
         }
     }

@@ -1661,3 +1661,14 @@ dispatcher 重复调用自定义 hook，失败日志没有给出实际数量；�
 
 两项是独立于坐垫玩家换乘规则的新差异。上游坐垫仍要求 `!player.isPassenger()`，
 本端 `player.ridingEntity == null` 保持；本节没有恢复已撤销的“坐垫应允许已乘坐玩家换乘”判断。
+
+### AUD-83：模型推荐的合法缺失音效包被 GUI 额外过滤
+
+- 阶段 P4，严重度低；已修复并通过 JDK 25 完整构建，见 `TESTING.md` 第 409 节。
+- U `client/gui/entity/model/MaidModelGui.java:76–81` 在模型带有非空 `use_sound_pack_id` 时发送设置消息，
+  不以当前客户端是否已安装该音效包为条件。L `gui/GuiMaidSkin.java:313–318` 原用 `MaidSoundPacks.exists`
+  阻断未安装包，导致女仆继续保留旧音效 ID。
+- 普通触发：本地模型 JSON 推荐一个合法的未安装包 ID，选择该模型；应保存推荐 ID，并按既有缺失包规则静音。
+  现改用现有 `isValidId`，保留空值 / ID 格式边界；消息 handler 和实体 setter 已支持此行为，无需修改。
+- 现有模型 UI / 声音专项没有固定断言旧 catalog 门控，本片没有新增独立套件。完整构建为直接执行证据，
+  未将正常模型选择的既有结果外推为该未安装包场景已实际发包验证。
