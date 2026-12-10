@@ -1742,3 +1742,14 @@ dispatcher 重复调用自定义 hook，失败日志没有给出实际数量；�
 - 修复需同时纠正放置映射与模型基准。法线旋转也必须围绕零原点，不能将顶点的模型坐标 16 单位平移用于法线；
   旧实现因此将部分东西侧面错误着色。现有 metadata 仍表示原保存方向，不按无法恢复的历史玩家 yaw 猜测翻转存档。
   历史已放置稻草人的模型会改为符合其保存朝向和碰撞；新放置按上游同向结算。
+
+### AUD-89：普通饰品遗漏始终显示的附魔光效
+
+- 阶段 P2 / P5，严重度低；已修复并通过 JDK 25 完整构建，见 `TESTING.md` 第 418 节。
+- U `item/ItemNormalBauble.java:13–15` 与 `ItemDamageableBauble#isFoil` 均无条件返回 true；
+  `init/InitItems.java:38–39` 的磁铁、静音饰品注册为普通类。
+  L `ItemMaidBauble#hasEffect` 原返回 `damageable`，两个耐久为 0 的普通饰品因此没有光效。
+- 合并类现在统一返回 true，耐久、修复、库存与装备功能不变。
+  已读取目标 patched Minecraft 的 `Item#hasEffect(ItemStack,int)`，它委托单参数入口；
+  `RenderItem` 的库存 / 掉落以及 `ItemRenderer` 的持物路径通过 `ItemStack#hasEffect(pass)` 使用该决定。
+  本片没有另建测试套件，也没有声称实际像素或所有第三方渲染器的光效已验证。

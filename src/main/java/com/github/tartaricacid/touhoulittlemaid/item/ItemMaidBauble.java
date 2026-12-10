@@ -36,7 +36,8 @@ public class ItemMaidBauble extends Item {
 
     @Override
     public boolean hasEffect(ItemStack stack) {
-        return this.damageable;
+        // PORT: upstream ItemNormalBauble and ItemDamageableBauble both always glow.
+        return true;
     }
 
     @Override

@@ -11087,3 +11087,22 @@ MAID_GARAGE_KIT_RELEASE_PARTICLE_PASS checks=430 hitSides=6 directFragments=64 d
 控制器使用内存网络接收器，相关 marker 的 `actualSocket=false` 保持原边界；
 本轮日志显示 OpenAL 默认设备初始化失败并降为 NoSound，未完成真人听测。
 系统 IME 也未执行，工具预检障碍见第 410 节；大量同屏性能另行采样验收。
+
+## 418. P2 / P5：普通饰品附魔光效（AUD-89）
+
+2026-12-10 读取锁定上游的 `ItemNormalBauble#isFoil`、`ItemDamageableBauble#isFoil` 及实际注册，
+确认磁铁 / 静音两种普通饰品与耐久饰品一样始终发光；本端合并类原以是否存在耐久为条件。
+只将 `ItemMaidBauble#hasEffect(ItemStack)` 改为 true，保留原耐久 / 修复规则。
+另读取 `build/rfg/mcp_patched_minecraft-sources.jar` 的真实目标源码：
+`Item#hasEffect(ItemStack,int)` 委托单参数方法，库存 / 掉落 / 持物渲染均通过 pass 敏感入口查询。
+
+```powershell
+.\gradlew.bat -g D:/Projects/TouhouLittleMaid-GTNH/_work/gradle-home `
+  '-Dorg.gradle.jvmargs=-Xmx2G -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8' `
+  spotlessApply build --console=plain
+```
+
+实际 Java 为 Temurin `25.0.5.1+2`，日志 `_work/upstream-round14-fixes/aud89-build.log`：
+`BUILD SUCCESSFUL in 9m 23s`，34 任务（17 执行、17 up-to-date），配置缓存保存。
+`git diff --check` 通过；未为这项单方法条件修正另建套件或启动游戏，
+不将构建与调用链检查描述为实际光效像素验证。第 416 节的旧固定包证据不包含本修复。
