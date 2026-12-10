@@ -147,7 +147,9 @@ pause-when-empty-seconds=0
             foreach ($marker in @('DEDICATED_ACCEPTANCE_RUNTIME_PASS','DEDICATED_INDEPENDENT_ADDON_JAR_PASS',"MAID_BACKUP_COMPLETE_PASS phase=$phase", "DEDICATED_ACCEPTANCE_COMPLETE_PASS phase=$phase")) {
                 if (!$log.Contains($marker)) { throw "Dedicated $phase lacks marker: $marker" }
             }
-            $extra = if ($phase -eq 'write') { @('REAL_COMPAT_INDEPENDENT_ADDON_DISCOVERED','DEDICATED_INDEPENDENT_BACKPACK_COMPLETE_PASS','DEDICATED_REAL_ENTITY_ALTAR_WRITE_PASS',
+            $extra = if ($phase -eq 'write') { @('REAL_COMPAT_INDEPENDENT_ADDON_DISCOVERED','DEDICATED_INDEPENDENT_BACKPACK_COMPLETE_PASS',
+                'DEDICATED_BACKPACK_UNLOAD_PASS scenarios=10 furnace/tank=true survival/creative=true shears/replacement=true maidDrop=true pickupDelay=10 captureDrops=true joinCancel=true bodyReturnCancel=true deathTombstone=true actualSocket=false',
+                'DEDICATED_REAL_ENTITY_ALTAR_WRITE_PASS',
                 'DEDICATED_PICNIC_NATIVE_PASS','DEDICATED_BED_DYE_NATIVE_PASS','DEDICATED_NO_AI_COMMAND_PASS','DEDICATED_NON_HOME_RANGE_PASS',
                 'DEDICATED_NAVIGATION_FOOD_PASS','DEDICATED_CURRENT_BEHAVIORS_WRITE_PASS','DEDICATED_ARROW_PROTECTION_PASS',
                 'DEDICATED_LAND_EVALUATOR_PASS','DEDICATED_UPSTREAM_ROUND7_WIRING_PASS','DEDICATED_UPSTREAM_ROUND8_WIRING_PASS',

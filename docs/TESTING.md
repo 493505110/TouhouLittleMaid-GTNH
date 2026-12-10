@@ -11198,7 +11198,8 @@ MAID_BACKPACK_UNLOAD_PASS scenarios=18 checks=579 nativeInteraction=true furnace
 取消归还的库存守恒与重试、死亡行为。
 
 发布包 `DedicatedBackpackChecks` 已加入炉 / 水箱、创造 / 生存、剪刀 / 替换、主体归还取消重试、
-Forge 取消地面掉落与死亡墓碑检查，并由 controller JAR Java 17 字节码检查覆盖。**此处没有声称控制器已在
+Forge 取消地面掉落与死亡墓碑检查；`scripts/run-maid-dedicated-acceptance.ps1` 已将精确卸载 marker 设为
+write 阶段必需项，并由 controller JAR Java 17 字节码检查覆盖。**此处没有声称控制器已在
 Java 17 完整 GTNH 发布包中实际执行**；最终合并 JAR、完整包双阶段与哈希证据仍须在整包验收中记录。
 
 ## 416. P6：9418068 固定发布包完整 GTNH 双端验收
