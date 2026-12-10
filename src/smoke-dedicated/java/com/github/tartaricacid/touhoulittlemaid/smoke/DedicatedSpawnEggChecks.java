@@ -31,10 +31,12 @@ import net.minecraftforge.event.entity.player.EntityInteractEvent;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.monster.EntityFairy;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.item.DedicatedSpawnEggPositionProbe;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 import com.mojang.authlib.GameProfile;
 
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+import io.netty.channel.embedded.EmbeddedChannel;
 
 /** MIT. Representative release-JAR spawn egg wiring through native players, dispensers and spawner tiles. */
 public final class DedicatedSpawnEggChecks {
@@ -47,6 +49,7 @@ public final class DedicatedSpawnEggChecks {
     private EntityPlayerMP player;
     private EntityFairy offspringParent;
     private EntityFairy offspring;
+    private EmbeddedChannel playerChannel;
     private String offspringJoinName;
     private boolean interacting;
     private boolean cancelOffspringJoin;
@@ -65,11 +68,13 @@ public final class DedicatedSpawnEggChecks {
             new GameProfile(UUID.randomUUID(), "ReleaseEggs"),
             new ItemInWorldManager(world));
         this.player.theItemInWorldManager.setGameType(WorldSettings.GameType.SURVIVAL);
-        this.player.playerNetServerHandler = new NetHandlerPlayServer(server, new NetworkManager(false), this.player) {
+        NetworkManager networkManager = new NetworkManager(false);
+        this.player.playerNetServerHandler = new NetHandlerPlayServer(server, networkManager, this.player) {
 
             @Override
             public void sendPacket(Packet packet) {}
         };
+        this.playerChannel = new EmbeddedChannel(networkManager);
         require(
             !server.getConfigurationManager()
                 .func_152596_g(this.player.getGameProfile()),
@@ -98,7 +103,9 @@ public final class DedicatedSpawnEggChecks {
             System.out.println(
                 "DEDICATED_SPAWN_EGG_WIRING_PASS eggs=maid/fairy namedGround=true nativeDispenser=true"
                     + " sourceLiquid=true liquidCreative=true nonOpSpawner=true spawnerNbt=true spawnData=true"
-                    + " spawnPotentials=true registryInstantiation=true slabOffset=true boatOffset=true actualSocket=false");
+                    + " spawnPotentials=true registryInstantiation=true slabOffset=true boatOffset=true"
+                    + " nonzeroYOffset=true actualSocket=false");
+            System.out.println("DEDICATED_SPAWN_EGG_Y_OFFSET_PASS nativeBoat=true floor=true lowerSlab=true");
             System.out.println(
                 "DEDICATED_ENTITY_TAG_WIRING_PASS eggs=maid/fairy nativeUse=true redirectedType=true"
                     + " namePriority=true health=true forgeData=true sourceNbt=true reload=true actualSocket=false");
@@ -106,6 +113,15 @@ public final class DedicatedSpawnEggChecks {
             MinecraftForge.EVENT_BUS.unregister(this);
             for (Entity fixture : this.fixtures) fixture.setDead();
             this.player.setDead();
+            if (this.playerChannel != null) {
+                this.playerChannel.finish();
+                Object message;
+                while ((message = this.playerChannel.readOutbound()) != null) {
+                    io.netty.util.ReferenceCountUtil.release(message);
+                }
+                this.playerChannel.close();
+                this.playerChannel = null;
+            }
         }
     }
 
@@ -240,10 +256,22 @@ public final class DedicatedSpawnEggChecks {
                 .activateBlockOrUseItem(this.player, this.world, stack, X, Y, Z, 1, 0.25F, 0.5F, 0.75F),
             "release native ground use handles a lower slab");
         EntityLiving spawned = onlyEggEntity(egg);
+        double expectedFeet = Y + 0.5D;
         require(
-            Math.abs(spawned.posX - (X + 0.5D)) < 1.0E-6D && Math.abs(spawned.posY - (Y + 0.5D)) < 1.0E-6D
+            Math.abs(spawned.posX - (X + 0.5D)) < 1.0E-6D
+                // EntityType#create computes the offset before finalizeSpawn;
+                // the fairy resize must preserve that exact feet position.
+                && Math.abs(spawned.boundingBox.minY - expectedFeet) < 1.0E-6D
                 && Math.abs(spawned.posZ - (Z + 0.5D)) < 1.0E-6D,
-            "release ground offset descends onto the actual slab surface");
+            "release ground offset descends onto the actual slab surface egg=" + egg
+                + " posY="
+                + spawned.posY
+                + " minY="
+                + spawned.boundingBox.minY
+                + " height="
+                + spawned.height
+                + " baby="
+                + (spawned instanceof EntityFairy fairy && fairy.isBabyFairy()));
         require(stack.stackSize == 1, "release slab placement consumes one egg");
     }
 
@@ -251,9 +279,31 @@ public final class DedicatedSpawnEggChecks {
         prepare();
         EntityBoat boat = new EntityBoat(this.world);
         boat.setPosition(X + 0.5D, Y + boat.yOffset, Z + 0.5D);
-        require(this.world.spawnEntityInWorld(boat), "release boat exposes a real solid collision surface");
-        this.fixtures.add(boat);
-        double top = boat.boundingBox.maxY;
+        Entity collisionBoat;
+        if (this.world.spawnEntityInWorld(boat)) {
+            collisionBoat = boat;
+        } else {
+            // GTNH enables Et Futurum's replaceOldBoats option. Its join hook
+            // rejects the legacy EntityBoat and may already spawn its replacement.
+            // Retain every replacement as a fixture so its solid box cannot leak
+            // into the next egg's slab scenario.
+            boat.setDead();
+            collisionBoat = null;
+            for (Entity existing : this.world.getEntitiesWithinAABBExcludingEntity(
+                this.player,
+                AxisAlignedBB.getBoundingBox(X - 2, Y - 1, Z - 2, X + 3, Y + 3, Z + 3))) {
+                if (!existing.isDead && existing.getClass()
+                    .getName()
+                    .equals("ganymedes01.etfuturum.entities.EntityNewBoat")) {
+                    this.fixtures.add(existing);
+                    collisionBoat = existing;
+                }
+            }
+            if (collisionBoat == null) collisionBoat = replacementBoat();
+        }
+        require(collisionBoat != null, "release boat exposes a real solid collision surface");
+        this.fixtures.add(collisionBoat);
+        double top = collisionBoat.boundingBox.maxY;
         ItemStack stack = named(egg, "ground-boat");
         this.player.inventory.setInventorySlotContents(0, stack);
         require(
@@ -261,8 +311,23 @@ public final class DedicatedSpawnEggChecks {
                 .activateBlockOrUseItem(this.player, this.world, stack, X, Y - 1, Z, 1, 0.5F, 1.0F, 0.5F),
             "release native ground use handles a boat above the clicked block");
         EntityLiving spawned = onlyEggEntity(egg);
-        require(Math.abs(spawned.posY - top) < 1.0E-6D, "release egg feet rise onto the native boat collision surface");
+        require(
+            Math.abs(spawned.posY - spawned.yOffset - top) < 1.0E-6D,
+            "release egg feet rise onto the native boat collision surface");
         require(stack.stackSize == 1, "release boat placement consumes one egg");
+    }
+
+    private Entity replacementBoat() {
+        try {
+            Class<?> type = Class.forName("ganymedes01.etfuturum.entities.EntityNewBoat");
+            Entity boat = (Entity) type
+                .getConstructor(net.minecraft.world.World.class, double.class, double.class, double.class)
+                .newInstance(this.world, X + 0.5D, Y + 0.4D, Z + 0.5D);
+            require(this.world.spawnEntityInWorld(boat), "release Et Futurum boat exposes a real collision surface");
+            return boat;
+        } catch (ReflectiveOperationException exception) {
+            throw new AssertionError("release boat exposes a real solid collision surface", exception);
+        }
     }
 
     private void dispenser(Item egg) {
@@ -395,6 +460,8 @@ public final class DedicatedSpawnEggChecks {
     }
 
     private void entityData(Item egg) {
+        prepare();
+        DedicatedSpawnEggPositionProbe.check(this.world, X, Y, Z);
         prepare();
         ItemStack stack = named(egg, "entity-data");
         NBTTagCompound tag = new NBTTagCompound();

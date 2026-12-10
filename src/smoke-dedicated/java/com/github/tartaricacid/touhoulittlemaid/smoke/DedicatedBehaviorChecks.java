@@ -43,18 +43,22 @@ import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.ChunkCoordinates;
 import net.minecraft.util.DamageSource;
 import net.minecraft.util.IChatComponent;
+import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
 import net.minecraft.world.WorldSettings;
+import net.minecraftforge.common.ForgeHooks;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.entity.EntityJoinWorldEvent;
 import net.minecraftforge.event.world.BlockEvent;
 
 import com.github.tartaricacid.touhoulittlemaid.block.ModBlocks;
+import com.github.tartaricacid.touhoulittlemaid.block.properties.GomokuPart;
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidEdible;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidHome;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidActivity;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidBrain;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.edible.MaidEdibleBlockAction;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.navigation.MaidLandNodeEvaluatorProbe;
@@ -79,6 +83,8 @@ import com.github.tartaricacid.touhoulittlemaid.item.ItemChair;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemMaidBed;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemPicnicBasket;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
+import com.github.tartaricacid.touhoulittlemaid.task.TaskBoardGames;
+import com.github.tartaricacid.touhoulittlemaid.task.TaskIdle;
 import com.github.tartaricacid.touhoulittlemaid.task.TaskNormalFarm;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityMaidBed;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityPicnicMat;
@@ -125,11 +131,13 @@ public final class DedicatedBehaviorChecks {
             homeRanges();
             navigationAndFood();
             landEvaluator();
+            joySeatLifecycle();
             upstreamRound7Wiring();
             upstreamRound8Wiring();
             upstreamRound10Wiring();
             vehicleNameTags();
             vehicleTransfer();
+            broomBoardingBounds();
             powerPointClock();
             canceledItemJoins();
             new DedicatedSpawnEggChecks().check(world);
@@ -199,6 +207,59 @@ public final class DedicatedBehaviorChecks {
             this.world.removeEntity(original);
             this.world.removeEntity(target);
         }
+    }
+
+    private void broomBoardingBounds() {
+        final int x = 624, z = 608;
+        // Native World updates require every chunk within 32 blocks, including
+        // z=40 here; the shared fixture preload ends at z=39.
+        for (int cx = (x - 32) >> 4; cx <= (x + 32) >> 4; cx++)
+            for (int cz = (z - 32) >> 4; cz <= (z + 32) >> 4; cz++) {
+                this.world.theChunkProviderServer.loadChunk(cx, cz);
+            }
+        require(
+            this.world.checkChunksExist(x - 32, 0, z - 32, x + 32, 0, z + 32),
+            "release boarding fixture satisfies the native 32-block update gate");
+        floor(x - 3, x + 3, z - 3, z + 3);
+        for (int[] direction : new int[][] { { 0, 0 }, { 1, 0 }, { 0, 1 }, { -1, 0 }, { 0, -1 } }) {
+            EntityBroom broom = new EntityBroom(this.world);
+            broom.setPosition(x + 0.5D, Y, z + 0.5D);
+            broom.onGround = true;
+            broom.setOwner(
+                this.player.getUniqueID()
+                    .toString());
+            this.fixtures.add(broom);
+            require(this.world.spawnEntityInWorld(broom), "release boarding broom joins native world");
+            EntityMaid candidate = maid(x + 0.5D, z + 0.5D);
+            candidate.func_152115_b(
+                this.player.getUniqueID()
+                    .toString());
+            double separation = (broom.width + candidate.width) * 0.5D + 0.2D;
+            candidate.setPosition(x + 0.5D + direction[0] * separation, Y, z + 0.5D + direction[1] * separation);
+            boolean allowed = direction[0] >= 0 && direction[1] >= 0;
+            try {
+                require(
+                    broom.boundingBox.addCoord(0.5D, 0.1D, 0.5D)
+                        .intersectsWith(candidate.boundingBox) == allowed,
+                    "release native directional query excludes only the negative outside candidates");
+                int before = broom.ticksExisted;
+                this.world.updateEntityWithOptionalForce(broom, true);
+                require(broom.ticksExisted > before, "release native world update actually ticks the broom");
+                require(
+                    (broom.getMaidPassenger() == candidate) == allowed,
+                    "release broom boarding follows upstream positive-axis query bounds");
+                require(
+                    allowed ? candidate.ridingEntity != null : candidate.ridingEntity == null,
+                    "release boarding result is backed by the native passenger relationship");
+            } finally {
+                broom.setDead();
+                candidate.setDead();
+                this.world.removeEntity(broom);
+                this.world.removeEntity(candidate);
+            }
+        }
+        System.out.println(
+            "DEDICATED_BROOM_BOARDING_BOUNDS_PASS cases=5 nativeWorld=true centre=true positiveXZ=true negativeXZ=false");
     }
 
     private void canceledItemJoins() {
@@ -286,13 +347,11 @@ public final class DedicatedBehaviorChecks {
         // Keep the native World update's 32-block chunk guard inside the loaded fixture area.
         final int x = 610, z = 600;
         floor(x - 2, x + 6, z - 2, z + 2);
-        // Reuse the already-spawned native player. Creating another synthetic
-        // NetworkManager here makes the full pack's tracker attach the same
-        // non-shareable handler twice on some Java 17 Netty paths.
-        EntityPlayerMP follower = this.player;
-        double oldX = follower.posX;
-        double oldY = follower.posY;
-        double oldZ = follower.posZ;
+        EntityPlayerMP follower = player(this.world);
+        new EmbeddedChannel(follower.playerNetServerHandler.netManager);
+        follower.setPosition(x + 4, Y, z);
+        require(this.world.spawnEntityInWorld(follower), "release P point seeker joins native player lookup");
+        this.fixtures.add(follower);
         follower.setPosition(x + 4, Y, z);
         EntityPowerPoint point = new EntityPowerPoint(this.world, x, Y, z, 17);
         point.setEntityId(1000000);
@@ -314,7 +373,7 @@ public final class DedicatedBehaviorChecks {
             System.out.println("DEDICATED_POWER_POINT_CLOCK_PASS frames=22 nativeWorld=true phase=true nbt=true");
         } finally {
             this.world.removeEntity(point);
-            follower.setPosition(oldX, oldY, oldZ);
+            this.world.removeEntity(follower);
         }
     }
 
@@ -359,12 +418,39 @@ public final class DedicatedBehaviorChecks {
                         tag.getDisplayName()
                             .equals(loaded.getCustomName()),
                         "release vehicle name survives NBT");
+                    for (int slot = 0; slot < 9; slot++) this.player.inventory.setInventorySlotContents(slot, null);
+                    this.player.theItemInWorldManager.setGameType(WorldSettings.GameType.CREATIVE);
                     require(
-                        tag.getDisplayName()
-                            .equals(
-                                loaded.getPickedResult(null)
-                                    .getDisplayName()),
-                        "release recovery item retains name");
+                        ForgeHooks.onPickBlock(new MovingObjectPosition(vehicle), this.player, this.world),
+                        "release actual Forge pick-block entry copies the named vehicle");
+                    ItemStack picked = this.player.getHeldItem();
+                    require(
+                        picked != null && picked.getItem() == (broom ? ModItems.BROOM : ModItems.CHAIR)
+                            && !picked.hasDisplayName()
+                            && ItemStack.areItemStackTagsEqual(picked, loaded.getPickedResult(null)),
+                        "release native pick preserves vehicle settings without copying its entity name");
+                    this.player.theItemInWorldManager
+                        .setGameType(creative ? WorldSettings.GameType.CREATIVE : WorldSettings.GameType.SURVIVAL);
+                    require(
+                        vehicle.attackEntityFrom(DamageSource.causePlayerDamage(this.player), 1.0F) && vehicle.isDead,
+                        "release native sneak attack recovers the named vehicle");
+                    List<EntityItem> recovered = drops(612, 600, broom ? ModItems.BROOM : ModItems.CHAIR);
+                    require(
+                        recovered.size() == 1 && recovered.get(0)
+                            .getEntityItem()
+                            .hasDisplayName()
+                            && tag.getDisplayName()
+                                .equals(
+                                    recovered.get(0)
+                                        .getEntityItem()
+                                        .getDisplayName()),
+                        "release actual recovery emits one vehicle item with the entity name");
+                    // Chunk queries still include dead items until the next world tick.
+                    // Move the verified recovery out of the following placement fixture first.
+                    recovered.get(0)
+                        .setPosition(620, Y + 10, 620);
+                    this.world.removeEntity(recovered.get(0));
+                    this.fixtures.addAll(recovered);
                     // World removes dead chunk entries on its next tick, after these synchronous checks.
                     vehicle.setPosition(620, Y + 10, 620);
                     this.world.removeEntity(vehicle);
@@ -372,6 +458,8 @@ public final class DedicatedBehaviorChecks {
             }
             System.out.println(
                 "DEDICATED_VEHICLE_NAME_TAG_PASS cases=6 nativePlayer=true survival=true creative=true last=true nbt=true");
+            System.out.println(
+                "DEDICATED_VEHICLE_PICK_RECOVERY_PASS cases=6 nativePick=true unnamedPick=true namedRecovery=true");
         } finally {
             this.player.setSneaking(false);
             this.player.theItemInWorldManager.setGameType(WorldSettings.GameType.SURVIVAL);
@@ -722,6 +810,113 @@ public final class DedicatedBehaviorChecks {
         System.out.println(
             "DEDICATED_LAND_EVALUATOR_PASS trapdoor=true sharedFoodGraph=true cornerStart=true safeFall=true"
                 + " fallReapproach=true");
+    }
+
+    private void joySeatLifecycle() {
+        final int x = 638, z = 600;
+        floor(x - 3, x + 4, z - 3, z + 3);
+        long previousTime = this.world.getWorldTime();
+        this.world.setBlock(x, Y, z, ModBlocks.GOMOKU, GomokuPart.CENTER.ordinal(), 2);
+        require(
+            this.world
+                .getTileEntity(x, Y, z) instanceof com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityBoard,
+            "Gomoku center exposes its real board tile entity");
+        try {
+            this.world.setWorldTime(13000L);
+            EntityMaid idleMaid = maid(x + 2.5D, z + 0.5D);
+            EntitySit idleSeat = new EntitySit(
+                this.world,
+                x + 2.5D,
+                Y + 0.25D,
+                z + 0.5D,
+                EntitySit.BOARD_GAME,
+                x,
+                Y,
+                z);
+            require(this.world.spawnEntityInWorld(idleSeat), "spawn IDLE Gomoku seat");
+            this.fixtures.add(idleSeat);
+            idleMaid.mountEntity(idleSeat);
+            advance(idleMaid, 1);
+            require(
+                idleMaid.getBrain()
+                    .getBaseActivity() == MaidActivity.IDLE,
+                "native maid update resolves the current IDLE schedule before seat eligibility");
+            advanceSeat(idleSeat, 20);
+            require(idleMaid.ridingEntity == idleSeat, "IDLE schedule keeps a maid on any joy seat");
+
+            this.world.setWorldTime(0L);
+            EntityMaid gameMaid = maid(x + 2.5D, z + 1.5D);
+            gameMaid.setSchedule(MaidSchedule.ALL);
+            require(gameMaid.getSchedule() == MaidSchedule.ALL, "work seat uses an all-work schedule");
+            require(gameMaid.setTask(TaskBoardGames.ID), "work seat uses the registered board-game task");
+            EntitySit gameSeat = new EntitySit(
+                this.world,
+                x + 2.5D,
+                Y + 0.25D,
+                z + 1.5D,
+                EntitySit.BOARD_GAME,
+                x,
+                Y,
+                z);
+            require(this.world.spawnEntityInWorld(gameSeat), "spawn WORK Gomoku seat");
+            this.fixtures.add(gameSeat);
+            gameMaid.mountEntity(gameSeat);
+            advance(gameMaid, 1);
+            require(
+                gameMaid.getBrain()
+                    .getBaseActivity() == MaidActivity.WORK,
+                "native maid update resolves the current WORK schedule before seat eligibility");
+            advanceSeat(gameSeat, 20);
+            require(gameMaid.ridingEntity == gameSeat, "board-game work task opts into its Gomoku seat");
+
+            EntityMaid otherWork = maid(x + 2.5D, z - 1.5D);
+            otherWork.setSchedule(MaidSchedule.ALL);
+            require(otherWork.getSchedule() == MaidSchedule.ALL, "generic work seat uses an all-work schedule");
+            require(otherWork.setTask(TaskIdle.ID), "generic work seat uses the default task");
+            int joyX = x + 4;
+            this.world.setBlock(joyX, Y, z, ModBlocks.KEYBOARD, 0, 2);
+            com.github.tartaricacid.touhoulittlemaid.block.BlockJoy keyboard = (com.github.tartaricacid.touhoulittlemaid.block.BlockJoy) ModBlocks.KEYBOARD;
+            require(
+                this.world.getTileEntity(
+                    joyX,
+                    Y,
+                    z) instanceof com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityJoy,
+                "keyboard exposes its real joy tile entity");
+            EntitySit workSeat = new EntitySit(
+                this.world,
+                joyX + 0.5D,
+                Y + 0.25D,
+                z + 0.5D,
+                keyboard.joyType(),
+                joyX,
+                Y,
+                z);
+            require(this.world.spawnEntityInWorld(workSeat), "spawn generic work seat");
+            this.fixtures.add(workSeat);
+            otherWork.mountEntity(workSeat);
+            advance(otherWork, 1);
+            require(
+                otherWork.getBrain()
+                    .getBaseActivity() == MaidActivity.WORK,
+                "native maid update resolves generic WORK eligibility");
+            advanceSeat(workSeat, 19);
+            require(otherWork.ridingEntity == workSeat, "work-seat eligibility is checked on the upstream cadence");
+            advanceSeat(workSeat, 1);
+            require(otherWork.ridingEntity == null, "work tasks without a joy-seat opt-in dismount after the check");
+            System.out.println("DEDICATED_JOY_SEAT_LIFECYCLE_PASS cases=3 idleAnyJoy=true workOptIn=true cadence=20");
+        } finally {
+            this.world.setWorldTime(previousTime);
+            this.world.setBlockToAir(x, Y, z);
+            this.world.setBlockToAir(x + 4, Y, z);
+        }
+    }
+
+    private void advanceSeat(EntitySit seat, int ticks) {
+        for (int tick = 0; tick < ticks; tick++) {
+            int before = seat.ticksExisted;
+            this.world.updateEntityWithOptionalForce(seat, true);
+            require(seat.ticksExisted > before, "native World update advances the joy seat");
+        }
     }
 
     private void upstreamRound7Wiring() throws Exception {
@@ -1143,12 +1338,7 @@ public final class DedicatedBehaviorChecks {
             new ItemInWorldManager(world));
         player.theItemInWorldManager.setGameType(WorldSettings.GameType.SURVIVAL);
         player.inventory.currentItem = 0;
-        NetworkManager networkManager = new NetworkManager(false);
-        // A dedicated acceptance fixture has no real socket, but entity tracking still
-        // routes FML packets through NetworkManager#channel(). Attach an EmbeddedChannel
-        // so native World#spawnEntityInWorld checks do not fail before their assertions.
-        new EmbeddedChannel(networkManager);
-        player.playerNetServerHandler = new NetHandlerPlayServer(server, networkManager, player) {
+        player.playerNetServerHandler = new NetHandlerPlayServer(server, new NetworkManager(false), player) {
 
             @Override
             public void sendPacket(Packet packet) {}

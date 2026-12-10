@@ -53,6 +53,7 @@ public final class DedicatedChairChecks {
         }
         try {
             configuration();
+            passengerGate();
             pets();
         } finally {
             for (Entity fixture : this.fixtures) fixture.setDead();
@@ -177,6 +178,46 @@ public final class DedicatedChairChecks {
             chair.setDead();
         }
         System.out.println("DEDICATED_CHAIR_PETS_PASS cases=2 wild=true foreignOwner=true firstWorldUpdate=true");
+    }
+
+    private void passengerGate() {
+        MinecraftServer server = MinecraftServer.getServer();
+        EntityPlayerMP rider = new EntityPlayerMP(
+            server,
+            this.world,
+            new GameProfile(UUID.randomUUID(), "ReleaseChairTransfer"),
+            new ItemInWorldManager(this.world));
+        rider.playerNetServerHandler = new NetHandlerPlayServer(server, new NetworkManager(false), rider) {
+
+            @Override
+            public void sendPacket(Packet packet) {}
+        };
+        EmbeddedChannel channel = new EmbeddedChannel(rider.playerNetServerHandler.netManager);
+        this.fixtures.add(rider);
+        EntityChair oldChair = chair(X + 2.5D, Z + 2.5D);
+        EntityChair newChair = chair(X + 4.5D, Z + 2.5D);
+        try {
+            rider.setPosition(X + 2.5D, Y, Z + 2.5D);
+            require(this.world.spawnEntityInWorld(rider), "release transfer player joins actual dedicated world");
+            rider.mountEntity(oldChair);
+            require(
+                rider.ridingEntity == oldChair && oldChair.riddenByEntity == rider,
+                "release transfer starts with the native old chair relationship");
+            rider.setSneaking(false);
+            require(rider.interactWith(newChair), "release passenger gate uses native player chair interaction");
+            require(
+                rider.ridingEntity == oldChair && oldChair.riddenByEntity == rider && newChair.riddenByEntity == null,
+                "upstream chair passenger gate retains the old mount and leaves the target empty");
+            System.out.println(
+                "DEDICATED_CHAIR_PASSENGER_GATE_PASS nativePlayer=true oldRetained=true targetEmpty=true"
+                    + " actualSocket=false");
+        } finally {
+            rider.mountEntity(null);
+            channel.finish();
+            Object message;
+            while ((message = channel.readOutbound()) != null) io.netty.util.ReferenceCountUtil.release(message);
+            channel.close();
+        }
     }
 
     private EntityChair chair(double x, double z) {

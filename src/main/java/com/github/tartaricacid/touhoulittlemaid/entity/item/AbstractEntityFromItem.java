@@ -80,7 +80,11 @@ public abstract class AbstractEntityFromItem extends Entity {
                 if (!worldObj.getGameRules()
                     .hasRule("doEntityDrops") || worldObj.getGameRules()
                         .getGameRuleBooleanValue("doEntityDrops")) {
-                    entityDropItem(getPickedResult(null), 0.0F);
+                    ItemStack stack = createDrop();
+                    if (!getCustomName().isEmpty()) {
+                        stack.setStackDisplayName(getCustomName());
+                    }
+                    entityDropItem(stack, 0.0F);
                 }
             }
         }
@@ -89,11 +93,8 @@ public abstract class AbstractEntityFromItem extends Entity {
 
     @Override
     public ItemStack getPickedResult(MovingObjectPosition target) {
-        ItemStack stack = createDrop();
-        if (!getCustomName().isEmpty()) {
-            stack.setStackDisplayName(getCustomName());
-        }
-        return stack;
+        // PORT: upstream getPickedResult returns getKilledStack directly; only recovery copies the entity name.
+        return createDrop();
     }
 
     @Override

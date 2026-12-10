@@ -10659,3 +10659,142 @@ Schedule / Panic / 工作点生命周期仍由现有 Maid Brain 处理。真实�
 
 本专项没有把直接状态夹具扩大为人工伤害、完整自然 Brain 路径、真实 socket、性能或 Java 17 完整 GTNH 双端验收；
 这些边界继续由最终发布包和既有未关闭项记录。
+
+## 404. P2 / P3 / P6：娱乐座位生命周期、刷怪蛋坐标与当前包专服接续验证
+
+2026-12-10 接续核对当前工作树。`EntitySit` 按上游每 20 tick 结算好感并检查日程：
+IDLE 可以保留任意娱乐座位，WORK 仅在当前任务 `canSitInJoy` 明确允许时保留。
+`IMaidTask` 默认拒绝，棋局任务仅允许共用的 `Gomoku` 座位类型；不再因棋局任务 / WORK 硬编码拒绝 IDLE 棋盘乘客。
+床和野餐的本端生命周期仍由各自分支处理。坐垫普通交互保留上游 `!player.isPassenger()` 条件，
+对应本端 `player.ridingEntity == null`；已骑其它实体的玩家点击空坐垫应保留原乘坐关系，目标仍为空。
+
+目标 `Entity#setPosition` 以 `posY - yOffset + ySize` 构造箱底，而 `setLocationAndAngles` 自行加 `yOffset`。
+`SpawnEggEntityData.position` 的初始碰撞查询位置保留 `+yOffset-ySize`，最终调用改为 `y+offsetY-ySize`，
+避免重复加 `yOffset`。普通女仆 / 妖精通常为零偏移，不能仅凭这两类实体的通过证明非零偏移分支；
+新补的原生 Boat 非零 `yOffset` probe 在本节记录时尚未构建 / 执行，其结果另记。
+
+GTNH 的 Et Futurum `replaceOldBoats` join hook 会拒绝旧船并自动创建 `EntityNewBoat`。
+旧专服夹具又另造一艘，只清理后一艘，导致遗留船箱顶 `100.862503` 污染下一轮妖精下半砖落点。
+已改为复用自动替代船，并登记附近所有替代船以供场景清理；不为此修改妖精 resize。
+
+```powershell
+.\gradlew.bat -g D:/Projects/TouhouLittleMaid-GTNH/_work/gradle-home `
+  "-Dorg.gradle.jvmargs=-Xmx2G -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" `
+  -I scripts/spawn-egg-name-smoke.gradle -I scripts/maid-dedicated-acceptance.gradle `
+  -I scripts/maid-client-smoke.gradle spotlessApply build packageMaidClientSmoke verifyMaidDedicatedAcceptanceJars runServer --console=plain
+```
+
+Temurin JDK 25 完整构建 / 打包及开发专服专项成功，`BUILD SUCCESSFUL in 58s`，50 任务（10 执行、40 up-to-date），
+配置缓存保存；日志 `_work/upstream-round14-fixes/spawn-coordinate-fixture-special.log` 包含
+`SPAWN_EGG_NAME_PASS scenarios=34 checks=300`，两种蛋的地面 / 半砖 / 活船 / 死船、命名和取消场景通过。
+独立 addon / 专服控制器分别包含 5 / 19 个 Java 17 兼容类，均有 `DEDICATED_JAR_JAVA17_PASS`。
+
+随后使用正式发布文件 `build/libs/touhou_little_maid-7f2ee70-master+7f2ee704a9-dirty.jar`，SHA-256
+`8931A7821FD686ED4F68B0CED7D7E9103DA5529A666BED668F67FAB12E4717CF`，执行：
+
+```powershell
+.\scripts\run-maid-dedicated-acceptance.ps1 `
+  -JavaExecutable '_work/gradle-home/jdks/eclipse_adoptium-17-amd64-windows.2/bin/java.exe' `
+  -JavaMajor 17 -ReleaseJar 'build/libs/touhou_little_maid-7f2ee70-master+7f2ee704a9-dirty.jar' `
+  -SourceServerDirectory '_work/full-pack-smoke/server-2.9.0' -SkipBuild -TimeoutSeconds 1800
+```
+
+隔离目录 `_work/maid-dedicated-acceptance/java17-20261210-104307-184/` 的 runtime 确认 Temurin `17.0.21+9`，
+219 个顶层 / 220 个 mods 目录 JAR。`dedicated-result-write.txt` 与 `dedicated-result-read.txt` 均为 `PASS`，
+两阶段均包含 `DEDICATED_ACCEPTANCE_COMPLETE_PASS`。write 另实际执行并通过：
+
+- `DEDICATED_JOY_SEAT_LIFECYCLE_PASS cases=3 idleAnyJoy=true workOptIn=true cadence=20`；
+- `DEDICATED_CHAIR_PASSENGER_GATE_PASS nativePlayer=true oldRetained=true targetEmpty=true`；
+- `DEDICATED_SPAWN_EGG_WIRING_PASS` 的半砖 / 实体船表面、发射器、液体、刷怪笼及 EntityTag；
+- `DEDICATED_FAIRY_OFFSPRING_PASS cases=6` 的加入取消消费、显式命名时序、创造与末枚 / NBT。
+
+此结果针对上述 dirty 发布包及该次控制器；后补 probe 尚不在该证据内。当前新客户端运行没有 PASS，
+其失败须独立诊断，不能把历史客户端结果或本次专服成功外推为当前完整双端验收已完成。
+
+## 405. P2 / P6：原生 Boat 非零偏移验证与完整客户端粒子夹具诊断
+
+第 404 节之后补齐独立专服 probe，以原生 `EntityBoat` 的非零 `yOffset` 直接调用发布包
+`SpawnEggEntityData.position`，分别核对普通地板与下半砖的实际 `boundingBox.minY`。
+probe 与专服控制器同在独立验收 JAR，未加入生产 JAR，也不通过将目标实体的偏移改成零规避检查。
+
+Temurin JDK 25 构建 / 两端控制器打包通过，日志
+`_work/upstream-round14-fixes/nonzero-yoffset-probe-build.log` 为 `BUILD SUCCESSFUL in 1m 7s`，
+47 任务（7 执行、40 up-to-date）；独立 addon 5 类、专服控制器增至 20 类，均有
+`DEDICATED_JAR_JAVA17_PASS`。随后沿第 404 节命令，用同一生产包与新增控制器执行 Java 17 整包专服：
+
+- 隔离目录 `_work/maid-dedicated-acceptance/java17-20261210-132922-575/`，实际运行时 Temurin `17.0.21+9`；
+- write / read 结果文件均为 `PASS`，两阶段均有 `DEDICATED_ACCEPTANCE_COMPLETE_PASS`；
+- write 实际包含 `DEDICATED_SPAWN_EGG_Y_OFFSET_PASS nativeBoat=true floor=true lowerSlab=true`，
+  以及带 `nonzeroYOffset=true` 的 `DEDICATED_SPAWN_EGG_WIRING_PASS`。
+
+runtime 记录生产 SHA-256 仍为
+`8931A7821FD686ED4F68B0CED7D7E9103DA5529A666BED668F67FAB12E4717CF`，生产未因 probe 改动。
+这补齐第 404 节未执行的非零 `yOffset` 直接证据，不等同原生船加入后的自然物理或任意第三方实体覆盖。
+
+完整客户端隔离目录 `_work/maid-full-pack-smoke/visual-1-20261210-111933-346/` 的首次运行失败，
+`stdout.log` 在 `worldTicks=1573 guiPhase=1` 包含 `MAID_CLIENT_FAIL`，错误为
+`native clay destroy creates 4x4x4 terrain fragments`。此前六个 hit-side 坐标及附件图集 marker 已出现，
+不能据此将整个客户端运行计为通过。
+
+核对实际加载的 Et Futurum `boundedparticles.client.MixinEffectRenderer`：其注入与原 dispatcher
+可能重复调用自定义 destroy hook，旧夹具把整个 dispatcher 的总碎片数固定断言为 64，混淆了单次 hook
+与整包 dispatcher 的调用次数。失败日志未打印碎片总数，不能声称该次已观察到 128。
+仅修改独立粒子夹具：直接调用一次生产 hook 时严格要求只委托黏土一次且产生 64 个碎片；
+真实 dispatcher 另记录实际委托次数 `n`，要求 `n >= 1`、碎片总数严格为 `64*n`，并逐个验证黏土纹理及地形粒子类型。
+
+夹具变更后的 JDK 25 构建 / 打包已成功，日志
+`_work/upstream-round14-fixes/particle-dispatcher-probe-build.log` 为 `BUILD SUCCESSFUL in 22s`，
+47 任务（8 执行、39 up-to-date），addon / 专服控制器仍分别通过 5 / 20 类 Java 17 检查。
+此构建结果不替代修改后的完整客户端实际运行。接续审计中的两个上游差异候选仍在修复 / 验证，
+本节不预记其通过，也不宣称最终发布包验收已完成。
+
+## 406. P2 / P3：载具中键复制名称与扫帚登座扫描方向（AUD-79–80）
+
+2026-12-10 续查锁定上游 `8a3ac5e9`，新增两项源码确认差异，当前已修改生产实现并补充独立专项 / 发布包控制器断言。
+主目录 `_work/upstream-round14-fixes/vehicle-pick-bounds-build.log` 的 JDK 25 完整构建 / 打包与命名专项已通过，
+`BUILD SUCCESSFUL in 3m 48s`，55 项任务（29 执行、26 up-to-date），配置缓存保存；
+`VEHICLE_NAME_TAG_PASS scenarios=20 checks=152`。发布包两项新行为的整包验收仍按下述实际结果记录。
+
+- AUD-79：上游 `AbstractEntityFromItem#getPickedResult` 直接返回 `getKilledStack()`，仅真实回收的
+  `killEntity` 为掉落物复制实体自定义名。本端曾让回收调用带名称的 `getPickedResult`，同时使中键选取也带名。
+  现将两条入口拆开：中键直接使用 `createDrop()`，真实潜行攻击回收单独复制名称。
+  夹具补充双载具中键结果无名、NBT 重载与真实回收产物仍有名的断言；坐垫模型 / 座高 / 重力等设置仍由
+  `createDrop()` 写入，不因名称规则丢失。普通触发是创造玩家对已命名坐垫 / 扫帚按中键，与潜行攻击回收分别观察。
+- AUD-80：上游 `EntityBroom#pushEntities` 以 `expandTowards(0.5,0.1,0.5)` 查询女仆，
+  只向 X / Y / Z 正方向延伸原盒；本端 `expand` 同时扩大两端，额外接受负 X / Z 侧盒外女仆。
+  已改为目标原生 `AxisAlignedBB#addCoord(0.5,0.1,0.5)`，保持原有归属、乘客关系和可登座条件。
+  发布包夹具新增中心、正 X / 正 Z、负 X / 负 Z 五个真实 World 更新场景，待检查生产扫帚是否按方向接受 / 拒绝登座。
+  普通触发是同主可登座女仆从扫帚负 X 或负 Z 外侧接近，比较与正方向等距候选的自动登座边界。
+
+这两项不改变 `EntityChair` 的玩家乘客门控：已骑其它实体的玩家普通点击空坐垫仍应保留原载具，
+不将扫帚允许玩家换乘的独立规则扩展到坐垫。
+
+上述生产包 SHA-256 为 `7671EF4FA52AFFF693F37F6B47222A744A98E3FBF5659D79401AC5FEF26CF90A`。
+Java 17 完整专服首跑目录 `_work/maid-dedicated-acceptance/java17-20261210-140525-193/` 已通过
+`DEDICATED_VEHICLE_PICK_RECOVERY_PASS cases=6 nativePick=true unnamedPick=true namedRecovery=true`；
+随后在扫帚场景的 `release native world update actually ticks the broom` 断言失败，未产生 write PASS，read 未启动。
+
+失败场景位于 `(624.5, 100, 608.5)`，目标原生 `World#updateEntityWithOptionalForce` 在调用实体更新前要求
+周围 32 格区块均已加载。场景需要 X 区块 37–41、Z 区块 36–40；旧共享预载的 Z 上界仅为 39，
+缺失 Z=40 整排，实体 `onUpdate` 未执行。仅补齐夹具局部预载与 `checkChunksExist` 前置断言，
+保留真实 World 更新、ticks 递增和双向乘客关系检查，没有据此修改生产登座规则。
+
+夹具修正后的 JDK 25 完整构建 / 两端打包通过 18s，47 项任务（8 执行、39 up-to-date），配置缓存保存；
+addon / 专服控制器分别通过 5 / 20 类 Java 17 字节码检查，生产 SHA 不变。日志为
+`_work/upstream-round14-fixes/broom-bounds-fixture-build.log`。随后重跑专服目录
+`_work/maid-dedicated-acceptance/java17-20261210-142108-687/`，实际 Java 仍为 Temurin `17.0.21+9`，
+生产 SHA 仍为 `7671EF4F…26CF90A`。本次两项新增检查均已执行通过：
+
+- `DEDICATED_VEHICLE_PICK_RECOVERY_PASS cases=6 nativePick=true unnamedPick=true namedRecovery=true`；
+- `DEDICATED_BROOM_BOARDING_BOUNDS_PASS cases=5 nativeWorld=true centre=true positiveXZ=true negativeXZ=false`。
+
+后续原有取消放置场景在 `release vehicle item use succeeds despite native join cancellation` 失败，
+write 未产生 PASS，read 未启动；本次不得记为专服整体验收通过。新增回收检查只将已核验的掉落物 `setDead`，
+但目标 `Chunk#getEntitiesWithinAABBForEntity` 不过滤死亡实体，直到下一次 World 更新才会清除区块条目；
+后续同 tick 的坐垫放置检查会仍看到原场地内的回收物。夹具现先移走已核验掉落物再按原生方法移除，
+与已有载具清理一致；未删除生产碰撞检查、取消场景或消费断言。
+
+该夹具修正与后续推荐音效包 GUI 小片一起完整构建 / 打包通过，日志
+`_work/upstream-round14-fixes/sound-recommendation83-build.log`：3m32s，47 任务（22 执行、25 up-to-date），
+配置缓存保存。后续 GUI 改动使生产 SHA 变为 `F4E38EFC10B1200690E8136283424AC3375C690F419BB55B91D8E551539F1979`，
+此构建不替代修正后的完整专服、客户端及后续切片验收。

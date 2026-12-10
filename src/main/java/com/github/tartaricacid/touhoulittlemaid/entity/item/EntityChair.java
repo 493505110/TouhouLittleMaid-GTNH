@@ -134,6 +134,8 @@ public class EntityChair extends AbstractEntityFromItem {
             }
             return true;
         }
+        // PORT: upstream EntityChair#interact requires an empty chair and a player
+        // who is not already a passenger; 1.7.10's ridingEntity is that flag.
         if (!this.worldObj.isRemote && this.riddenByEntity == null && player.ridingEntity == null) {
             player.mountEntity(this);
         }

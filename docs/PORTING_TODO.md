@@ -31,6 +31,29 @@
 
 ## 第十四轮续查（2026-12-09）
 
+- [x] P2 / P3 接续核对（2026-12-10）：娱乐座位按 20 tick 统一结算好感和 IDLE / WORK 门控，
+      补齐 `IMaidTask.canSitInJoy` 与棋局任务允许值；IDLE 不再被棋局座位的任务硬编码拒绝。
+      坐垫点击仍保留上游玩家尚未乘坐的条件，原乘客不换乘空坐垫。当前包 Java 17 专服双阶段通过，
+      `DEDICATED_JOY_SEAT_LIFECYCLE_PASS` / `DEDICATED_CHAIR_PASSENGER_GATE_PASS` 见 `TESTING.md` 第 404 节。
+- [x] P2 / P3 API 降级接续（2026-12-10）：刷怪蛋最终 `setLocationAndAngles` 不重复增加 `yOffset`，
+      初始 `setPosition` 碰撞查询保留 `+yOffset-ySize`。已按目标反编译源核对两 API 的箱底语义；
+      地面专项 34 场景 300 项与当前包专服通过，后补非零 `yOffset` 原生 Boat probe 也已在 Java 17 完整专服
+      `java17-20261210-132922-575` 中执行普通地板 / 下半砖检查通过；write / read 均 PASS，生产 SHA 不变。
+      Et Futurum 自动替代船已纳入专服夹具清理，修正下半砖场景污染；细节及证据边界见 `TESTING.md` 第 404–405 节。
+- [ ] P6（2026-12-10）：当前完整客户端首次运行在黏土 destroy 粒子计数夹具失败；Et Futurum boundedparticles
+      注入与原 dispatcher 可重复调用 custom hook，旧日志未记录实际总数。夹具已拆分为单次 hook 严格 64 与
+      dispatcher 实际委托次数 `n` 的 `64*n` 检查，JDK 25 构建通过；仍须重跑完整客户端，不以构建替代运行。
+      两个接续上游差异候选尚在修复 / 验证，当前不得关闭最终发布包验收，见 `TESTING.md` 第 405 节。
+- [x] P2 / AUD-79（低）：载具中键复制不带实体自定义名，真实潜行攻击回收仍带名。
+      上游 `AbstractEntityFromItem#getPickedResult` 直接返回基础物品栈，仅 `killEntity` 复制实体名；本端已拆分两条入口，
+      坐垫设置 NBT 继续由 `createDrop()` 保留。完整构建、20 场景专项和 Java 17 整包的六例原生复制 / 回收检查通过；
+      同包整体验收因下一项夹具预载失败而接续重跑，见 `TESTING.md` 第 406 节。
+- [x] P2 / P3 / AUD-80（低）：扫帚自动登座查询用目标 `AxisAlignedBB#addCoord` 对应
+      上游 `expandTowards(0.5,0.1,0.5)`，替代原先向双端扩大的 `expand`。负 X / Z 侧盒外候选不应被额外抓取；
+      完整构建通过；首跑因夹具缺失 Z=40 区块未执行到生产更新，已补齐局部预载并再次完整构建 / 打包。
+      中心与正 X / Z 侧接受、负 X / Z 拒绝的五例原生 World 更新 / 乘客关系检查已在 Java 17 整包执行通过。
+      随后原有取消放置场景受同 tick 死亡回收物干扰而失败，已修正夹具并完整构建；整体验收仍待续跑，见 `TESTING.md` 第 406 节。
+
 - [x] P2 / P3 / AUD-65（中）：刷怪蛋 `EntityTag` 目标解析和原生实体 NBT 配置。
       精确 Forge 47.2.0 / 官方 1.20.1 字节码确认有效 `EntityTag.id` 重定向方块、液体、发射器和
       刷怪笼目标，未知 id 回落默认；实体生成在初始化 / 栈名之后递归合并属性。

@@ -161,10 +161,9 @@ public final class MaidBroomNameSmoke {
         broom.setPosition(8.5, 90, 8.5);
         require(NAME.equals(broom.getCustomName()), "placed item name survives entity NBT reload");
         require(
-            NAME.equals(
-                broom.getPickedResult(null)
-                    .getDisplayName()),
-            "recovered item retains the placed name");
+            !broom.getPickedResult(null)
+                .hasDisplayName(),
+            "pick-block item omits the placed entity name");
         mc.theWorld.doPreChunk(0, 0, true);
         mc.theWorld.addEntityToWorld(900001, broom);
         require(mc.theWorld.loadedEntityList.contains(broom), "client chunk contains the native snapshot entity");

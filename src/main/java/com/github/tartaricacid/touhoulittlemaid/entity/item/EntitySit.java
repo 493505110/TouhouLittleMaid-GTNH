@@ -6,6 +6,7 @@ import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.DamageSource;
 import net.minecraft.world.World;
 
+import com.github.tartaricacid.touhoulittlemaid.api.task.IMaidTask;
 import com.github.tartaricacid.touhoulittlemaid.block.BlockJoy;
 import com.github.tartaricacid.touhoulittlemaid.block.BlockMaidBed;
 import com.github.tartaricacid.touhoulittlemaid.block.ModBlocks;
@@ -27,7 +28,6 @@ public class EntitySit extends Entity {
     private static final String BLOCK_POS_NBT = "AssociatedBlockPos";
 
     private int passengerTick;
-    private boolean favorAwarded;
     private int maidSeatTicks;
     private int associatedX;
     private int associatedY;
@@ -94,7 +94,7 @@ public class EntitySit extends Entity {
         boolean generalJoy = !MAID_BED.equals(getJoyType()) && !HOME_MEAL.equals(getJoyType())
             && !BOARD_GAME.equals(getJoyType());
         if (generalJoy && (!joy || maid.getBrain()
-            .getBaseActivity() != MaidActivity.IDLE
+            .getBaseActivity() == MaidActivity.PANIC
             || maid.hurtTime > 0
             || maid.isSitting()
             || !maid.isEntityAlive())) {
@@ -103,9 +103,6 @@ public class EntitySit extends Entity {
             return;
         }
         if (BOARD_GAME.equals(getJoyType()) && (maidSeatTicks++ > 6000 || maid.hurtTime > 0
-            || !com.github.tartaricacid.touhoulittlemaid.task.TaskBoardGames.ID.equals(maid.getTaskId())
-            || maid.getBrain()
-                .getBaseActivity() != MaidActivity.WORK
             || !(worldObj.getTileEntity(
                 associatedX,
                 associatedY,
@@ -132,12 +129,22 @@ public class EntitySit extends Entity {
             }
             maidSeatTicks++;
         }
+        if (!bed && ticksExisted % 20 == 0) {
+            maid.applyJoyFavorability(getJoyType());
+            if (generalJoy || BOARD_GAME.equals(getJoyType())) {
+                MaidActivity activity = maid.getBrain()
+                    .getBaseActivity();
+                IMaidTask task = maid.getTask();
+                if (activity != MaidActivity.IDLE
+                    && (activity != MaidActivity.WORK || !task.canSitInJoy(maid, getJoyType()))) {
+                    maid.mountEntity(null);
+                    setDead();
+                    return;
+                }
+            }
+        }
         maid.rotationYaw = this.rotationYaw;
         maid.rotationYawHead = this.rotationYaw;
-        if (!bed && (!this.favorAwarded || ticksExisted % 20 == 0)) {
-            this.favorAwarded = true;
-            maid.applyJoyFavorability(getJoyType());
-        }
     }
 
     public static boolean hasSeat(World world, int x, int y, int z, String kind) {

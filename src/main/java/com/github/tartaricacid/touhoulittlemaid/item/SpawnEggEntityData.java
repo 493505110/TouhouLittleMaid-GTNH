@@ -55,7 +55,10 @@ final class SpawnEggEntityData {
     static void position(Entity entity, World world, int x, int y, int z, boolean offset, boolean extendDown) {
         double offsetY = 0.0D;
         if (offset) {
-            entity.setPosition(x + 0.5D, y + 1.0D + entity.yOffset, z + 0.5D);
+            // Entity#setPosition uses posY - yOffset + ySize for the box bottom.
+            // EntityType#getYOffset is expressed from the box bottom, so compensate
+            // before asking 1.7.10 to construct the collision box.
+            entity.setPosition(x + 0.5D, y + 1.0D + entity.yOffset - entity.ySize, z + 0.5D);
             double descent = extendDown ? -2.0D : -1.0D;
             AxisAlignedBB query = AxisAlignedBB.getBoundingBox(x, extendDown ? y - 1 : y, z, x + 1, y + 1, z + 1);
             for (AxisAlignedBB collision : world.func_147461_a(query)) {
@@ -74,7 +77,8 @@ final class SpawnEggEntityData {
         }
         entity.setLocationAndAngles(
             x + 0.5D,
-            y + offsetY + entity.yOffset,
+            // setLocationAndAngles adds yOffset itself, unlike setPosition above.
+            y + offsetY - entity.ySize,
             z + 0.5D,
             MathHelper.wrapAngleTo180_float(world.rand.nextFloat() * 360.0F),
             0.0F);

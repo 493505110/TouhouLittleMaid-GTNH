@@ -1604,3 +1604,60 @@ AUD-77 已将普通 `EntityTameable` 扫描改为每 tick、仅向上扩 0.5 格
   修复后 `_work/chair-pets-smoke/run-1796829911342/result.txt=PASS`，`CHAIR_PETS_PASS scenarios=21 checks=145 nativeWorldUpdates=21`。
   JDK `25.0.5.1+2` 的 `spotlessApply build runServer` 成功，提交 `9a5e73a` 已合入。
 - 该专项用真实 World 更新与女仆状态夹具验证坐垫入口；未把人工伤害听测、完整自然 Brain 路径、真实 socket、性能或 Java 17 整包运行写作已验收。
+
+### 接续核对（2026-12-10）：娱乐座位日程与刷怪蛋目标坐标 API
+
+- U `entity/item/EntitySit#tickMaid` 每 20 tick 先结算好感，IDLE 保留任意娱乐座位；WORK 由
+  `IMaidTask#canSitInJoy` 决定，默认 false，`entity/task/TaskBoardGames` 对 `Gomoku` 返回 true。
+  L 补齐相同扩展点并移除棋局座位上固定要求棋局任务 / WORK 的旧检查；真实专服 marker
+  `DEDICATED_JOY_SEAT_LIFECYCLE_PASS cases=3 idleAnyJoy=true workOptIn=true cadence=20` 已通过。
+- U `EntityChair#interact` 普通分支明确要求空坐垫且 `!player.isPassenger()`。本端
+  `player.ridingEntity == null` 正是目标映射，应保留；原生玩家夹具确认原坐垫乘坐关系保持、目标空坐垫不载人。
+  不能把扫帚允许换乘的规则套用到坐垫。
+- 目标 `Entity#setPosition` 不自动加 `yOffset`，`setLocationAndAngles` 会自行加一次。
+  L `SpawnEggEntityData.position` 的初始碰撞查询已补 `-ySize`，最终调用移除重复 `+yOffset` 并补 `-ySize`。
+  已核对目标反编译源，JDK 25 地面专项 34 场景 300 项通过；普通女仆 / 妖精的零偏移不能证明非零分支，
+  原生 Boat 非零偏移 probe 在此记录时尚待构建 / 执行。
+- Et Futurum join hook 拒绝原生旧船时已自动创建替代船，旧专服夹具又另造一艘且漏清自动船，
+  造成下一场景落在 `100.862503` 的船箱顶。本次仅修正夹具复用 / 清理，不改变妖精 resize。
+
+当前正式 dirty JAR 的 Java 17 完整 GTNH 专服 write / read 双阶段均 PASS，
+目录 `_work/maid-dedicated-acceptance/java17-20261210-104307-184/`，SHA、命令及 marker 见 `TESTING.md` 第 404 节。
+该次运行不含之后新增的非零偏移 probe；当前新客户端尚未通过，不声明本轮固定包双端验收完成。
+
+后续直接证据见 `TESTING.md` 第 405 节：非零 `yOffset` 原生 Boat probe 已重新构建并在
+`_work/maid-dedicated-acceptance/java17-20261210-132922-575/` 的 Java 17 完整专服执行，普通地板与下半砖
+实际箱底检查均通过，marker 为 `DEDICATED_SPAWN_EGG_Y_OFFSET_PASS nativeBoat=true floor=true lowerSlab=true`；
+write / read 均 PASS，生产 SHA 仍为第 404 节的 `8931A782…E4717CF`。
+
+本轮完整客户端首跑停在旧粒子夹具的 dispatcher 总数 64 断言。Et Futurum boundedparticles 注入可与原
+dispatcher 重复调用自定义 hook，失败日志没有给出实际数量；夹具已区分单次 hook 的严格 64 与 dispatcher
+实际 `n` 次委托的 `64*n` 并重新构建，尚待完整客户端重跑。接续两个上游差异候选仍在修复 / 验证，未登记为已完成。
+
+### AUD-79：载具中键复制额外带上实体自定义名
+
+- 阶段 P2，严重度低；生产已修改，完整构建、20 场景专项及 Java 17 完整专服中的中键 / 回收检查通过；整包整体仍在接续，见 `TESTING.md` 第 406 节。
+- U `entity/item/AbstractEntityFromItem.java:141–143` 的 `getPickedResult` 直接返回 `getKilledStack()`；
+  `:78–87` 的 `killEntity` 才把实体自定义名写入回收掉落物。坐垫基础栈仍保留模型等设置。
+- L `AbstractEntityFromItem#getPickedResult` 原先对 `createDrop()` 结果写入自定义名，
+  `attackEntityFrom` 又复用该方法回收；造成中键选取与回收都带名。
+- 触发：创造玩家对已命名扫帚 / 坐垫执行正常中键选取。本端旧实现得到命名物品，上游得到基础栈；
+  真正潜行攻击回收则两端均应保留名称。现将名称复制限定到回收分支，选取仍保留坐垫设置 NBT。
+- 新断言将原生 Forge pick-block 入口、实体 NBT 重载和真实回收分开检查；Java 17 整包首跑已输出
+  `DEDICATED_VEHICLE_PICK_RECOVERY_PASS cases=6 nativePick=true unnamedPick=true namedRecovery=true`。
+
+### AUD-80：扫帚自动登座扫描盒由单向扩展误为双端扩大
+
+- 阶段 P2 / P3，严重度低；已修复，完整构建及 Java 17 完整包中的五方向原生登座检查通过，见 `TESTING.md` 第 406 节。
+- U `entity/item/EntityBroom.java:128` 的 `getBoundingBox().expandTowards(0.5,0.1,0.5)` 只延伸正方向盒边。
+- L `EntityBroom#tickPassenger` 原用 `boundingBox.expand(0.5,0.1,0.5)`，在 1.7.10 中同时减小 min / 增大 max，
+  额外扫描负 X / Z 外侧和下方候选。目标原生 `AxisAlignedBB#addCoord` 按分量符号仅延伸一端，才对应上游 API。
+- 触发：同主且满足原有登座条件的女仆在扫帚负 X 或负 Z 侧，身体盒位于原扫帚盒外、但落在旧双端扩大区内；
+  旧实现会自动登座，上游该次查询不应选中。现改用 `addCoord(0.5,0.1,0.5)`，不改变其它归属 / 生命周期条件。
+- 当前控制器补充中心、正 X / Z、负 X / Z 五场景真实 World 更新并核对双向乘客关系。首跑因夹具漏预载 Z=40 区块，
+  原生 World 的 32 格更新门控跳过扫帚；仅修正预载后重新完整构建 / 打包通过，整包重跑已输出
+  `DEDICATED_BROOM_BOARDING_BOUNDS_PASS cases=5 nativeWorld=true centre=true positiveXZ=true negativeXZ=false`。
+  后续既有取消放置场景因同 tick 死亡回收物未移出场地而失败；夹具已修正并再次完整构建，整体 write / read 及客户端仍待续跑。
+
+两项是独立于坐垫玩家换乘规则的新差异。上游坐垫仍要求 `!player.isPassenger()`，
+本端 `player.ridingEntity == null` 保持；本节没有恢复已撤销的“坐垫应允许已乘坐玩家换乘”判断。

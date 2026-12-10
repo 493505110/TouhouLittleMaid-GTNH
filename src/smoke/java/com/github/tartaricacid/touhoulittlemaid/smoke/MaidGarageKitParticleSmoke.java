@@ -43,6 +43,8 @@ public final class MaidGarageKitParticleSmoke {
     private final List<EntityFX> captured = new ArrayList<>();
     private int ticks;
     private int checks;
+    private int dispatcherClayCalls;
+    private int dispatcherFragments;
     private boolean done;
 
     @Mod.EventHandler
@@ -73,7 +75,11 @@ public final class MaidGarageKitParticleSmoke {
                     "PASS\n".getBytes(StandardCharsets.UTF_8));
                 System.out.println(
                     "MAID_GARAGE_KIT_PARTICLE_PASS checks=" + this.checks
-                        + " hitSides=6 destroyFragments=64 clay=true");
+                        + " hitSides=6 directFragments=64 dispatcherClayCalls="
+                        + this.dispatcherClayCalls
+                        + " dispatcherFragments="
+                        + this.dispatcherFragments
+                        + " clay=true");
                 this.done = true;
                 mc.shutdown();
             }
@@ -97,7 +103,11 @@ public final class MaidGarageKitParticleSmoke {
         probe.verify(mc);
         System.out.println(
             "MAID_GARAGE_KIT_RELEASE_PARTICLE_PASS checks=" + probe.checks
-                + " hitSides=6 destroyFragments=64 clay=true");
+                + " hitSides=6 directFragments=64 dispatcherClayCalls="
+                + probe.dispatcherClayCalls
+                + " dispatcherFragments="
+                + probe.dispatcherFragments
+                + " clay=true");
     }
 
     private void verify(Minecraft mc) throws Exception {
@@ -176,13 +186,47 @@ public final class MaidGarageKitParticleSmoke {
         }
 
         this.captured.clear();
-        particles.addBlockDestroyEffects(x, y, z, block, 0);
+        require(
+            block.addDestroyEffects(mc.theWorld, x, y, z, 0, particles),
+            "garage-kit destroy hook handles particles");
+        require(particles.clayDestroyCalls == 1, "one production destroy hook delegates to clay exactly once");
         require(
             particles.destroyBlock == Blocks.clay && particles.destroyMetadata == 0,
-            "destroy delegates clay metadata");
-        require(this.captured.size() == 64, "native clay destroy creates 4x4x4 terrain fragments");
+            "direct destroy delegates clay metadata");
+        require(this.captured.size() == 64, "one clay delegation creates 4x4x4 terrain fragments");
+        verifyDestroyParticles(iconField, "direct hook");
+
+        this.captured.clear();
+        particles.clayDestroyCalls = 0;
+        particles.addBlockDestroyEffects(x, y, z, block, 0);
+        this.dispatcherClayCalls = particles.clayDestroyCalls;
+        this.dispatcherFragments = this.captured.size();
+        System.out.println(
+            "GARAGE_KIT_PARTICLE_DESTROY dispatcherClayCalls=" + this.dispatcherClayCalls
+                + " dispatcherFragments="
+                + this.dispatcherFragments);
+        require(
+            particles.destroyBlock == Blocks.clay && particles.destroyMetadata == 0,
+            "native dispatcher destroy delegates clay metadata");
+        // Et Futurum's bounded-particle injection and the original dispatcher can both
+        // invoke a handled Forge hook. Keep the single-hook count strict above and
+        // account for every real delegation in the installed dispatcher here.
+        require(this.dispatcherClayCalls >= 1, "native dispatcher reaches the production clay delegation");
+        require(
+            this.dispatcherFragments == 64 * this.dispatcherClayCalls,
+            "native dispatcher creates 4x4x4 terrain fragments per clay delegation");
+        verifyDestroyParticles(iconField, "native dispatcher");
         require(GL11.glGetError() == GL11.GL_NO_ERROR, "particle callbacks leave no OpenGL errors");
         mc.theWorld.setBlockToAir(x, y, z);
+    }
+
+    private void verifyDestroyParticles(Field iconField, String source) throws IllegalAccessException {
+        for (EntityFX particle : this.captured) {
+            require(
+                particle instanceof EntityDiggingFX && particle.getFXLayer() == 1,
+                source + " creates native terrain particles");
+            require(iconField.get(particle) == Blocks.clay.getIcon(0, 0), source + " uses the clay texture");
+        }
     }
 
     private void require(boolean condition, String message) {
@@ -194,6 +238,7 @@ public final class MaidGarageKitParticleSmoke {
 
         private net.minecraft.block.Block destroyBlock;
         private int destroyMetadata = -1;
+        private int clayDestroyCalls;
 
         private CaptureRenderer(net.minecraft.world.World world, TextureManager textures) {
             super(world, textures);
@@ -209,6 +254,7 @@ public final class MaidGarageKitParticleSmoke {
         public void addBlockDestroyEffects(int x, int y, int z, net.minecraft.block.Block block, int metadata) {
             this.destroyBlock = block;
             this.destroyMetadata = metadata;
+            if (block == Blocks.clay) ++this.clayDestroyCalls;
             super.addBlockDestroyEffects(x, y, z, block, metadata);
         }
     }

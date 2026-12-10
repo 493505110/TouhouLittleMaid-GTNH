@@ -161,11 +161,9 @@ public final class VehicleNameTagSmoke {
                 .equals(loaded.getCustomName()),
             "tagged vehicle name survives native entity NBT");
         require(
-            stack.getDisplayName()
-                .equals(
-                    loaded.getPickedResult(null)
-                        .getDisplayName()),
-            "recovery item keeps renamed name");
+            !loaded.getPickedResult(null)
+                .hasDisplayName(),
+            "pick-block item omits the renamed entity name");
         String name = target.getCustomName();
         require(
             target.attackEntityFrom(DamageSource.causePlayerDamage(player), 1),

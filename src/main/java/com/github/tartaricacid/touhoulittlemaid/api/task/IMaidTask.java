@@ -126,6 +126,11 @@ public interface IMaidTask {
         return false;
     }
 
+    /** Whether this work task may keep a maid seated at the given joy block. */
+    default boolean canSitInJoy(EntityMaid maid, String joyType) {
+        return false;
+    }
+
     /** PORT: upstream workPointTask — release the work mount when the shift ends. */
     default boolean workPointTask(EntityMaid maid) {
         return false;

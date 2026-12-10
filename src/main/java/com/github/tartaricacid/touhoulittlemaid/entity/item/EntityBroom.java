@@ -174,7 +174,7 @@ public class EntityBroom extends AbstractEntityFromItem {
             return;
         }
         // Upstream allows the maid to board before the player.
-        for (Object entry : worldObj.getEntitiesWithinAABB(EntityMaid.class, boundingBox.expand(0.5D, 0.1D, 0.5D))) {
+        for (Object entry : worldObj.getEntitiesWithinAABB(EntityMaid.class, boundingBox.addCoord(0.5D, 0.1D, 0.5D))) {
             EntityMaid maid = (EntityMaid) entry;
             if (isOwnedMaid(maid) && maid.ridingEntity == null
                 && maid.riddenByEntity == null
