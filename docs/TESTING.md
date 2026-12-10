@@ -11174,7 +11174,7 @@ MAID_FURNACE_FUEL_SLOT_PASS scenarios=12 checks=53 nativeSlotClick=true bucketLi
 Temurin `25.0.5.1+2` 完整构建及控制器打包命令在独立工作树执行：
 
 ```powershell
-.\\gradlew.bat -g D:/Projects/TouhouLittleMaid-GTNH/_work/gradle-home `
+.\gradlew.bat -g D:/Projects/TouhouLittleMaid-GTNH/_work/gradle-home `
   '-Dorg.gradle.jvmargs=-Xmx2G -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8' `
   spotlessApply build compileMaidBackpackUnloadRegressionJava verifyMaidDedicatedAcceptanceJars --console=plain
 ```
