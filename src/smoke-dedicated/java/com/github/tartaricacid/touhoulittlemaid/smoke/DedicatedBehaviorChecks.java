@@ -84,6 +84,7 @@ import com.github.tartaricacid.touhoulittlemaid.item.ItemChair;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemMaidBed;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemPicnicBasket;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
+import com.github.tartaricacid.touhoulittlemaid.model.DedicatedMaidModelSpawnChecks;
 import com.github.tartaricacid.touhoulittlemaid.task.TaskBoardGames;
 import com.github.tartaricacid.touhoulittlemaid.task.TaskIdle;
 import com.github.tartaricacid.touhoulittlemaid.task.TaskNormalFarm;
@@ -145,10 +146,13 @@ public final class DedicatedBehaviorChecks {
             powerPointClock();
             canceledItemJoins();
             new DedicatedSpawnEggChecks().check(world);
+            int modelSpawnChecks = DedicatedMaidModelSpawnChecks.check(world);
             new DedicatedChairChecks().check(world);
             System.out.println(
                 "DEDICATED_CURRENT_BEHAVIORS_WRITE_PASS nativeEntityUpdates=" + this.nativeUpdates
-                    + " picnic=true bedDyes=true noAi=true homeRange=true swimRoute=true edibleGoal=true");
+                    + " picnic=true bedDyes=true noAi=true homeRange=true swimRoute=true edibleGoal=true"
+                    + " modelSpawnChecks="
+                    + modelSpawnChecks);
         } finally {
             this.cancelPlacement = false;
             GeneralConfig.maidNonHomeRange = previousRange;

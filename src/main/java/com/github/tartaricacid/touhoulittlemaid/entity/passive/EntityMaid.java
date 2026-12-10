@@ -15,6 +15,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityAgeable;
 import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.entity.IEntityLivingData;
 import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.ai.EntityAISwimming;
 import net.minecraft.entity.ai.EntityAITasks;
@@ -113,6 +114,7 @@ import com.github.tartaricacid.touhoulittlemaid.gui.MaidGuiHandler;
 import com.github.tartaricacid.touhoulittlemaid.init.MaidAchievements;
 import com.github.tartaricacid.touhoulittlemaid.inventory.handler.BaubleInventory;
 import com.github.tartaricacid.touhoulittlemaid.mixin.accessor.ArrowAccessor;
+import com.github.tartaricacid.touhoulittlemaid.model.MaidModelSpawnCatalog;
 import com.github.tartaricacid.touhoulittlemaid.model.MaidSkins;
 import com.github.tartaricacid.touhoulittlemaid.model.MaidSoundPacks;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidEquipmentMessage;
@@ -2923,6 +2925,24 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
         tasks.addTask(6, new EntityAIMaidPickupItems(this));
         tasks.addTask(7, new EntityAIMaidAmbient(this, false));
         tasks.addTask(7, new EntityAIMaidAmbient(this, true));
+    }
+
+    @Override
+    public IEntityLivingData onSpawnWithEgg(IEntityLivingData data) {
+        IEntityLivingData result = super.onSpawnWithEgg(data);
+        initializeSpawnModel();
+        return result;
+    }
+
+    // PORT: upstream EntityMaid#finalizeSpawn — Smart Slab already owns initialization and must not run
+    // EntityLiving#onSpawnWithEgg a second time (that adds unrelated random spawn attributes).
+    public void initializeSpawnModel() {
+        if (!this.worldObj.isRemote) {
+            String modelId = MaidModelSpawnCatalog.randomModelId(this.rand);
+            if (modelId != null) {
+                setSkinId(modelId);
+            }
+        }
     }
 
     @Override

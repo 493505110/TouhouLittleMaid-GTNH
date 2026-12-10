@@ -54,6 +54,7 @@ import com.github.tartaricacid.touhoulittlemaid.item.ItemPowerPoint;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 import com.github.tartaricacid.touhoulittlemaid.item.bauble.UndyingTotemBauble;
 import com.github.tartaricacid.touhoulittlemaid.loot.MaidChestLoot;
+import com.github.tartaricacid.touhoulittlemaid.model.MaidModelSpawnCatalog;
 import com.github.tartaricacid.touhoulittlemaid.model.MaidSkins;
 import com.github.tartaricacid.touhoulittlemaid.network.BoardGameAiRequestHandler;
 import com.github.tartaricacid.touhoulittlemaid.network.BoardGameAiRequestMessage;
@@ -319,6 +320,7 @@ public class CommonProxy {
     public void init(FMLInitializationEvent event) {}
 
     public void postInit(FMLPostInitializationEvent event) {
+        MaidModelSpawnCatalog.reload();
         MaidChestLoot.registerVillageLoot();
         UndyingTotemBauble.register();
         MaidExtensions.init();

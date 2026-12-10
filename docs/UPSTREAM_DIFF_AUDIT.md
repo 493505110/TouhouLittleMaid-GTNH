@@ -1788,3 +1788,18 @@ dispatcher 重复调用自定义 hook，失败日志没有给出实际数量；�
   已读取目标 patched Minecraft 的 `Item#hasEffect(ItemStack,int)`，它委托单参数入口；
   `RenderItem` 的库存 / 掉落以及 `ItemRenderer` 的持物路径通过 `ItemStack#hasEffect(pass)` 使用该决定。
   本片没有另建测试套件，也没有声称实际像素或所有第三方渲染器的光效已验证。
+
+### AUD-91：新生成女仆未从服务端模型包选型
+
+- 阶段 P2 / P5，严重度低；生产实现已修复。JDK 25 `spotlessApply build` 与真实 FML 服务端清单 / 生成专项通过；
+  Java 17 发布包的控制器检查已接线，最终 GTNH 整包仍待本轮合并后验收。
+- U `entity/passive/EntityMaid#finalizeSpawn` 从 `ServerCustomPackLoader.SERVER_MAID_MODELS`
+  选择模型 ID 并调用 `setModelId`，不调用父类；`item/ItemSmartSlab#spawnNewMaid` 只在新生女仆路径调用该方法，
+  取回已存女仆不重新选型。服务端清单展开 `extra_textures` 的 MD5 变体并排除 `easter_egg`。
+- L 原先所有新女仆保持默认 `MaidSkin`，没有对应服务端模型清单。现在 `MaidModelSpawnCatalog` 在 common postInit
+  只读扫描 `tlm_custom_pack` 文件夹 / ZIP 的 `assets/<domain>/maid_model.json`，严格校验完整清单并生成与上游相同的
+  基础 ID / 纹理变体候选。`EntityMaid#onSpawnWithEgg` 保留目标父类原行为后调用选型 helper；Smart Slab 只调用 helper，
+  不额外施加 1.7.10 `EntityLiving#onSpawnWithEgg` 的随机 followRange modifier。
+- 空清单继续默认模型；已保存 NBT 读取不重抽。真实 FML 服务端专项取得
+  `TLM_MODEL_SPAWN_PASS checks=13 folder=true zip=true textureVariants=true easterEggExcluded=true invalidIdExcluded=true emptyFallback=true spawnHook=true dataWatcherSave=true clientClassesLoaded=false`。
+  该 marker 验证服务端同步字段和 NBT，不证明真实网络客户端收包或像素渲染。

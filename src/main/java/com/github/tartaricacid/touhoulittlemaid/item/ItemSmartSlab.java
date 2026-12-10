@@ -126,6 +126,7 @@ public class ItemSmartSlab extends AbstractStoreMaidItem {
                     return false;
                 }
                 EntityMaid maid = new EntityMaid(world);
+                maid.initializeSpawnModel();
                 maid.setMaidOwner(player);
                 maid.setPosition(x + 0.5, y + 1, z + 0.5);
                 if (!addMaidToWorld(maid)) {

@@ -11377,3 +11377,19 @@ Temurin `25.0.5.1+2` 完整构建日志为 `_work/upstream-round14-fixes/land-ca
 加载区块边缘的正反路径场景通过，真实世界火焰绕行在 56 tick 到达目标、生命值保持 20、未着火。
 本专项只证明寻路行为回归通过，不是定量性能结果。
 
+## 421. P2 / P5：服务端为新生女仆选择模型（AUD-91）
+
+2026-12-11 对照锁定上游 `EntityMaid#finalizeSpawn`、`ServerCustomPackLoader`、`ServerMaidModels` 与
+`ItemSmartSlab#spawnNewMaid`。本端新增服务器 metadata catalog；Smart Slab 只调用选型 helper，
+而 `onSpawnWithEgg` 保留 1.7.10 父类行为后调用同一 helper。
+
+Temurin `25.0.5.1+2` 下执行 `spotlessApply build`：`BUILD SUCCESSFUL in 2m 29s`（34 任务，6 执行）；
+随后用 `-I scripts/maid-model-spawn-smoke.gradle runServer --console=plain --no-problems-report`
+启动真实 FML 服务端，`BUILD SUCCESSFUL in 53s`（16 任务）。目录 `_work/maid-model-spawn-smoke/run-1796928146839/`
+记录 `PASS`，日志输出 `TLM_MODEL_SPAWN_PASS checks=13 folder=true zip=true textureVariants=true easterEggExcluded=true invalidIdExcluded=true emptyFallback=true spawnHook=true dataWatcherSave=true clientClassesLoaded=false`。
+测试验证目录与 ZIP manifest、坏清单整体拒绝、Easter Egg 排除、纹理 MD5 变体、空 catalog 默认值、生成选型及实体 NBT 往返。
+此服务端专项未建立真实 socket 客户端，因而不将 DataWatcher 的网络送达或客户端像素列为已验收。
+将发布控制器和独立 addon 打包为 Java 17 后，`verifyMaidDedicatedAcceptanceJars` 输出
+`DEDICATED_JAR_JAVA17_PASS tlm-dedicated-acceptance.jar classes=25`；runner 现在要求 write marker 中包含
+`modelSpawnChecks=4`，确保完整包实际执行模型选型检查。该打包检查不等同于最终 GTNH write/read 验收。
+

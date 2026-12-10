@@ -167,6 +167,9 @@ pause-when-empty-seconds=0
                     'DEDICATED_PHOTO_CLICK_LOCATION_PASS',
                     'DEDICATED_NO_AI_CROSS_JVM_NBT_PASS') }
             foreach ($marker in $extra) { if (!$log.Contains($marker)) { throw "Dedicated $phase lacks marker: $marker" } }
+            if ($phase -eq 'write' -and !$log.Contains('modelSpawnChecks=4')) {
+                throw 'Dedicated write lacks the server model-spawn checks'
+            }
         } finally {
             if (!$process.HasExited) { $process.Kill($true); $process.WaitForExit() }
             $process.Dispose()
