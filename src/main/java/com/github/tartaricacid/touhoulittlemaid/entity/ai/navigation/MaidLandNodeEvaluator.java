@@ -7,6 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 
 import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
@@ -31,6 +32,8 @@ final class MaidLandNodeEvaluator {
     private final World world;
     private final MaidPathTerrain terrain;
     private final PathPoint size;
+    private final Function<PathPoint, Integer> terrainCostFunction;
+    private final Function<PathPoint, MaidPathTerrain.Terrain> classifyFunction;
     private final Map<PathPoint, Integer> costs = new HashMap<>();
     private final Map<PathPoint, MaidPathTerrain.Terrain> types = new HashMap<>();
     private final Map<PathPoint, MaidPathTerrain.Terrain> nodeTypes = new HashMap<>();
@@ -41,6 +44,9 @@ final class MaidLandNodeEvaluator {
         this.maid = maid;
         this.world = maid.worldObj;
         this.terrain = MaidPathTerrain.forLand(maid);
+        // Keep computeIfAbsent's single lookup while avoiding a captured callback per cache query.
+        this.terrainCostFunction = this::terrainCost;
+        this.classifyFunction = this.terrain::classify;
         this.size = new PathPoint(
             MathHelper.floor_float(maid.width + 1.0F),
             MathHelper.floor_float(maid.height + 1.0F),
@@ -316,7 +322,7 @@ final class MaidLandNodeEvaluator {
     }
 
     int cost(PathPoint point) {
-        return this.costs.computeIfAbsent(point, this::terrainCost);
+        return this.costs.computeIfAbsent(point, this.terrainCostFunction);
     }
 
     private int terrainCost(PathPoint cell) {
@@ -325,7 +331,7 @@ final class MaidLandNodeEvaluator {
     }
 
     private MaidPathTerrain.Terrain type(PathPoint cell) {
-        return this.types.computeIfAbsent(cell, this.terrain::classify);
+        return this.types.computeIfAbsent(cell, this.classifyFunction);
     }
 
     private MaidPathTerrain.Terrain nodeType(PathPoint cell) {

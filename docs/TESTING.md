@@ -11196,6 +11196,16 @@ Temurin `25.0.5.1+2` 执行：
 `git diff --check`、正式 runner PowerShell AST 和 35 个显式模型 ID 对照实际 pack JSON 均通过。
 此时仅完成构建，尚未执行新 visual / 预热运行或查看新截图；不得将第 416 节旧控制器的结果当作本节运行证据。
 
+接续后使用同一正式 runner 对 `9418068` 固定生产 SHA
+`B3E845B6DD076D75A861730833343EC9BCC89ADDEA91D1666224F106D6A93669`
+执行 visual 单人模式。目录 `_work/maid-full-pack-smoke/visual-1-20261211-001115-042/`
+的本地 `final-verification.json` 为 PASS，runner archive 为
+`runs/20261211-002052-636/count-1`，测试控制器 SHA 为
+`EBF3F48D82A37F83381D78DF721C91588D6AFEBE14B954D5883BD34B17256EE8`。
+103 张截图分为 16 页图集、82 张详情前后视图、4 张 GUI 和 1 张独立世界帧；
+21 张 detail review sheet 已全部人工查看。未见空白模型或明显意外裁切；像素边缘门槛仍不能证明所有动画帧完整。
+此运行只证明截图夹具在上述旧固定 SHA 上的行为，不能代替最终合并 JAR 的客户端验收，也没有执行性能预热采样。
+
 ## 418. P2 / P5：普通饰品附魔光效（AUD-89）
 
 2026-12-10 读取锁定上游的 `ItemNormalBauble#isFoil`、`ItemDamageableBauble#isFoil` 及实际注册，
@@ -11253,4 +11263,18 @@ JFR 事件使用 epoch 毫秒选窗，nanoTime 只核对时长，不视作 JFR �
 113 / 41 / 92 个事件、全部计数及分配权重一致；没有重复导出或重读大型全量事件 JSON。
 这些仅证明本地分析器窗口逻辑 / 兼容性，不是新的 Minecraft 运行或优化结果。
 第 417 节预热门槛仍须由新的实际运行证明，大量同屏性能待办继续保留。
+
+
+## 420. P6：缓存女仆地面寻路的回调对象
+
+`MaidLandNodeEvaluator` 将 `computeIfAbsent` 的两个绑定方法引用存为每个 evaluator 的实例字段，
+避免每次地形缓存查询重新求值捕获当前 evaluator 的回调。寻路结果和缓存键未改变；该局部优化尚无稳定前后性能 A/B 数据，
+因此不声称 FPS 或平均 tick 已改善。
+
+Temurin `25.0.5.1+2` 完整构建日志为 `_work/upstream-round14-fixes/land-callback-build.log`，
+`BUILD SUCCESSFUL in 2m 44s`（36 任务，19 执行、17 up-to-date）。随后新运行
+`_work/maid-land-path-smoke/seed-0-1796921679137/` 的真实服务端专项通过：
+`MAID_LAND_PATH SUMMARY probes=43 graphFailures=0 actualWorld=true`；关闭门、栅栏门、梯子、
+加载区块边缘的正反路径场景通过，真实世界火焰绕行在 56 tick 到达目标、生命值保持 20、未着火。
+本专项只证明寻路行为回归通过，不是定量性能结果。
 
