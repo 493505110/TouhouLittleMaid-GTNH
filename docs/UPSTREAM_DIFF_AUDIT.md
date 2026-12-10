@@ -1662,6 +1662,25 @@ dispatcher 重复调用自定义 hook，失败日志没有给出实际数量；�
 两项是独立于坐垫玩家换乘规则的新差异。上游坐垫仍要求 `!player.isPassenger()`，
 本端 `player.ridingEntity == null` 保持；本节没有恢复已撤销的“坐垫应允许已乘坐玩家换乘”判断。
 
+### AUD-82：娱乐座位把当前 PANIC 当作日程，棋局另有任意超时
+
+- 阶段 P3，严重度中；已修复，JDK 25 完整构建和 Java 17 完整 GTNH 专服双阶段通过，见 `TESTING.md` 第 408 节。
+- U `entity/item/EntitySit.java:83–103,117–122` 每 20 tick 结算好感并读取 `getScheduleDetail`，
+  IDLE 保留任意娱乐座位，WORK 按任务 `canSitInJoy` 决定；
+  `entity/passive/EntityMaid.java:2233–2246` 的日程细节来自 DAY / NIGHT / ALL 和世界日间时间，与 Brain 活动独立。
+- U `MaidPanicTask:31–40` 在 hurt 或 hostile 时激活 PANIC，但 `MaidRunAwayTask:27–33` 的真实离座入口
+  继承 `SetWalkTargetAwayFrom:24` 的 `NEAREST_HOSTILE / VALUE_PRESENT` 条件；只有受伤而无 hostile 时不会因此逃跑下座。
+  `MaidBoardGameTask` 只负责找棋盘与开始坐下，`MaidGameRecordManager` 仅维护棋局状态，没有坐满 6000 tick 自动离座规则。
+- L `EntitySit#tickMaid` 除 20 tick 的 `getBaseActivity` 检查外，普通娱乐座位还有 PANIC / hurt / 坐姿 / 死亡早退，
+  棋盘有 hurt 和 `maidSeatTicks++ > 6000` 上限。这些超出上游 seat 职责；普通玩家造成少量伤害且附近无苦力怕时，
+  空闲娱乐会被提前打断；ALL 工作日程下持续正常长对局也会被任意超时中断。
+- 修复仅将普通娱乐 / 棋盘日程检查改为 `MaidSchedule#getActivityAt(worldTime)`，移除上述额外状态 / 超时门控；
+  `MaidBrain#getBaseActivity` 的 PANIC 语义、块 / TE 失效清理、真实 hostile 逃跑处理仍独立保留。
+  床通过专用座位映射上游 sleeping、家庭餐用物 / 离座计时是已有目标适配边界，本片未改动。
+- 当前控制器保留旧三例并新增真实受伤无 hostile、超过 6000 次原生座位更新、REST 与真实可见苦力怕对照，
+  七组 `DEDICATED_JOY_SEAT_LIFECYCLE_PASS` 已在当前发布包实际执行；完整 write / read 均 PASS。
+  长对局为同步原生实体更新，不外推为自然五分钟棋局；最终合并包的客户端验收仍待续跑。
+
 ### AUD-83：模型推荐的合法缺失音效包被 GUI 额外过滤
 
 - 阶段 P4，严重度低；已修复并通过 JDK 25 完整构建，见 `TESTING.md` 第 409 节。

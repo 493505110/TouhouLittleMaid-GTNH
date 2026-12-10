@@ -10799,6 +10799,53 @@ write 未产生 PASS，read 未启动；本次不得记为专服整体验收通�
 配置缓存保存。后续 GUI 改动使生产 SHA 变为 `F4E38EFC10B1200690E8136283424AC3375C690F419BB55B91D8E551539F1979`，
 此构建不替代修正后的完整专服、客户端及后续切片验收。
 
+## 408. P3：娱乐座位只按日程检查，移除棋局额外超时（AUD-82）
+
+续查上游 `EntitySit#tickMaid` 的完整 Brain 调用链后，确认第 404 节三例尚未覆盖的两条普通可达差异。
+上游座位每 20 tick 读取 `EntityMaid#getScheduleDetail`，该方法按 DAY / NIGHT / ALL 及世界日间时间直接计算
+WORK / IDLE / REST；它不读取当前 Brain 的 PANIC 活动。受伤会使 `MaidPanicTask` 激活 PANIC，
+但真正的 `MaidRunAwayTask` 离座需要其父行为要求的 `NEAREST_HOSTILE` 记忆存在。因此空闲女仆仅受伤、
+附近没有可见苦力怕时，上游仍允许保留娱乐座位；本端额外 hurt / PANIC 早退及 20 tick 的 `getBaseActivity`
+会把她踢下座。另一本端棋盘座位的 6000 tick 上限在上游座位、寻棋任务及棋局记录管理器中均无对应规则，
+ALL 工作日程下正常长对局可被任意中断。
+
+生产已修复并通过下述构建与运行验证：娱乐与棋盘的 20 tick 检查直接调用
+`maid.getSchedule().getActivityAt(worldTime)`，映射上游纯日程；`MaidBrain#getBaseActivity` 及其余调用者
+继续保留 PANIC 语义。普通娱乐座位移除额外 PANIC / hurt / 坐姿 / 死亡直接门控，棋盘移除 hurt 与 6000 上限，
+保留方块 / 棋盘 TE 失效清理。真实危险下座仍由 Brain 的可见 hostile 逃跑路径负责。
+本片没有改变床以专用 `EntitySit` 映射上游 sleeping、家庭餐使用计时及长食物延后离座的已记录降级边界。
+
+当前发布包控制器保留原三例，并扩展为七组检查：
+
+- IDLE 任意娱乐座位、WORK 棋局 opt-in、默认任务在第 19 / 20 tick 的拒绝边界；
+- 真实 `attackEntityFrom` 导致生命下降、原生 hurt 与 PANIC，但无 hostile 时，娱乐座位和棋盘均跨检查保持骑乘；
+- ALL 工作棋局实际执行超过 6000 次原生座位更新，确认不再因旧超时离座；
+- 仍处 PANIC 时切到纯 REST 日程，确认检查后离座；
+- 生成真实可见苦力怕，等待原生传感器感知，确认 Brain 逃跑处理实际解除双向乘坐关系。
+
+实际通过 marker 为 `DEDICATED_JOY_SEAT_LIFECYCLE_PASS cases=7`，包含
+`hurtNoHostile=true longBoardUpdates=6002 pureSchedule=true actualHostile=true rest=true`。
+没有反射设置座龄或直接注入 hostile 记忆；长对局检查是固定世界日程下的同步原生实体更新，
+不宣称已等待五分钟、进行自然完整棋局或真实 socket 联机。
+
+主目录 Temurin JDK `25.0.5.1+2` 沿第 409 节相同命令执行完整构建与两端打包，日志
+`_work/upstream-round14-fixes/joy-seat82-build.log` 为 `BUILD SUCCESSFUL in 2m 2s`，
+47 任务（28 执行、19 up-to-date），配置缓存保存；独立 addon / 专服控制器仍有 5 / 20 类 Java 17 检查。
+产物 `build/libs/touhou_little_maid-565c85a-master+565c85a102-dirty.jar` 的 SHA-256 为
+`F3E86BF344D211D1A16EA5666149855BE20B3A0899B378B49809FB69698BC3D0`。
+
+沿第 404 节命令将该包交给 Java 17 完整 GTNH 专服，隔离目录
+`_work/maid-dedicated-acceptance/java17-20261210-144642-133/`，runtime 确认 Temurin `17.0.21+9`。
+`dedicated-result-write.txt` / `dedicated-result-read.txt` 均为 PASS，runner 正常退出 0 并输出
+`DEDICATED_ACCEPTANCE_RUNNER_PASS java=17`。write 实际通过上述七组 marker，以及第 406 节载具复制 / 回收、
+扫帚五方向、取消加入结算检查；read 通过照片落点、跨 JVM NoAI、备份重启恢复及铁砧实体重载。
+
+本地独立 verifier 复核 220 个实际运行 JAR（219 顶层、1 嵌套）、221 个源输入及其 SHA，
+217 个保留来源和 3 个注入包；补充精确七组 / 复制回收 / 方向 / 非零偏移 marker 后，
+`final-verification.json` 为 PASS。此包的结构 / 许可证检查也已通过，6824 条目、4375 类、
+Java 8 基础字节码及 Java 17 / 21 / 25 多版本选择有效。以上不替代最终合并包的完整客户端验证，
+也不宣称真实 socket、自然五分钟棋局、系统 IME、真人听测或性能达标。
+
 ## 409. P4：模型推荐缺失音效包的选择行为（AUD-83）
 
 上游 `client/gui/entity/model/MaidModelGui#notifyModelChange` 对非空推荐音效包 ID 直接发消息；
@@ -10821,3 +10868,12 @@ write 未产生 PASS，read 未启动；本次不得记为专服整体验收通�
 
 此为低影响 GUI 条件修正，复用原消息与合法性检查，没有另立测试套件。已静态核对现有模型 UI 与声音专项没有
 依赖旧门控的断言；本节没有声称未安装推荐包已通过真实客户端发包或当前包完整 GTNH 双端验收。
+
+## 410. P4 / P6：系统 IME 本轮原生工具预检
+
+2026-12-10 重新读取 computer-use skill、guidance、API 与 confirmations，`@oai/sky` 成功初始化。
+第一次 `list_apps` 返回请求超时；等待 2 秒后重试仍超时；重置会话、重新初始化后的第三次调用返回同样超时。
+本轮未取得唯一目标游戏窗口，未发送游戏键盘 / 鼠标输入，也未执行系统输入法组合、候选选择或焦点切换。
+
+这些结果只记录当前工具预检障碍，不计为 IME 成功或游戏 IME 功能失败；
+系统 IME 仍待取得实际目标窗口后单独验证，不将完整 Unicode / SDL 文本注入替代系统输入法操作。

@@ -93,20 +93,15 @@ public class EntitySit extends Entity {
                 .equals(getJoyType());
         boolean generalJoy = !MAID_BED.equals(getJoyType()) && !HOME_MEAL.equals(getJoyType())
             && !BOARD_GAME.equals(getJoyType());
-        if (generalJoy && (!joy || maid.getBrain()
-            .getBaseActivity() == MaidActivity.PANIC
-            || maid.hurtTime > 0
-            || maid.isSitting()
-            || !maid.isEntityAlive())) {
+        if (generalJoy && !joy) {
             maid.mountEntity(null);
             setDead();
             return;
         }
-        if (BOARD_GAME.equals(getJoyType()) && (maidSeatTicks++ > 6000 || maid.hurtTime > 0
-            || !(worldObj.getTileEntity(
-                associatedX,
-                associatedY,
-                associatedZ) instanceof com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityBoard))) {
+        if (BOARD_GAME.equals(getJoyType()) && !(worldObj.getTileEntity(
+            associatedX,
+            associatedY,
+            associatedZ) instanceof com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityBoard)) {
             maid.mountEntity(null);
             setDead();
             return;
@@ -132,8 +127,9 @@ public class EntitySit extends Entity {
         if (!bed && ticksExisted % 20 == 0) {
             maid.applyJoyFavorability(getJoyType());
             if (generalJoy || BOARD_GAME.equals(getJoyType())) {
-                MaidActivity activity = maid.getBrain()
-                    .getBaseActivity();
+                // PORT: upstream getScheduleDetail reads the day schedule, independently of Brain PANIC.
+                MaidActivity activity = maid.getSchedule()
+                    .getActivityAt(worldObj.getWorldTime());
                 IMaidTask task = maid.getTask();
                 if (activity != MaidActivity.IDLE
                     && (activity != MaidActivity.WORK || !task.canSitInJoy(maid, getJoyType()))) {

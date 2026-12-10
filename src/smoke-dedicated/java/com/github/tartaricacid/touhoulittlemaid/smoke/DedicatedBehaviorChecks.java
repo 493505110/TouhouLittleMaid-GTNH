@@ -903,12 +903,96 @@ public final class DedicatedBehaviorChecks {
             require(otherWork.ridingEntity == workSeat, "work-seat eligibility is checked on the upstream cadence");
             advanceSeat(workSeat, 1);
             require(otherWork.ridingEntity == null, "work tasks without a joy-seat opt-in dismount after the check");
-            System.out.println("DEDICATED_JOY_SEAT_LIFECYCLE_PASS cases=3 idleAnyJoy=true workOptIn=true cadence=20");
+
+            this.world.setWorldTime(13000L);
+            otherWork.setSchedule(MaidSchedule.DAY);
+            EntitySit hurtSeat = mountJoySeat(otherWork, joyX, z, keyboard.joyType());
+            hurtAtJoy(otherWork, hurtSeat);
+            require(
+                otherWork.getBrain()
+                    .getBaseActivity() == MaidActivity.PANIC,
+                "hurt-only fixture keeps PANIC distinct from its IDLE day schedule");
+
+            advanceSeat(gameSeat, 6002);
+            require(
+                gameMaid.ridingEntity == gameSeat && gameSeat.riddenByEntity == gameMaid && !gameSeat.isDead,
+                "all-work board-game session remains seated beyond the old 6000-update limit");
+            hurtAtJoy(gameMaid, gameSeat);
+
+            this.world.setWorldTime(18000L);
+            require(
+                otherWork.getBrain()
+                    .getBaseActivity() == MaidActivity.PANIC,
+                "REST boundary fixture still has an independent active panic window");
+            advanceSeat(hurtSeat, 20);
+            require(otherWork.ridingEntity == null, "REST day schedule ends joy seating even during PANIC");
+
+            this.world.setWorldTime(13000L);
+            EntityMaid threatened = maid(joyX + 0.5D, z + 0.5D);
+            EntitySit threatenedSeat = mountJoySeat(threatened, joyX, z, keyboard.joyType());
+            advance(threatened, 1);
+            require(
+                threatened.getBrain()
+                    .getBaseActivity() == MaidActivity.IDLE,
+                "hostile control starts with the native IDLE activity and no damage");
+            EntityCreeper hostile = new EntityCreeper(this.world);
+            hostile.setPosition(joyX + 0.5D, Y, z + 2.5D);
+            this.fixtures.add(hostile);
+            require(this.world.spawnEntityInWorld(hostile), "real hostile joins the joy-seat control world");
+            try {
+                require(threatened.canEntityBeSeen(hostile), "the native sensor can see the real hostile");
+                for (int tick = 0; tick < 40 && threatened.ridingEntity == threatenedSeat; tick++) {
+                    advance(threatened, 1);
+                }
+                require(
+                    threatened.getBrain()
+                        .getNearestHostile() == hostile,
+                    "native Brain senses the actual hostile without injected memory");
+                require(
+                    threatened.ridingEntity == null && threatenedSeat.riddenByEntity == null
+                        && threatened.getBrain()
+                            .getActivity() == MaidActivity.PANIC,
+                    "native danger handling releases the joy seat independently of seat schedule checks");
+            } finally {
+                hostile.setDead();
+                this.world.removeEntity(hostile);
+            }
+            System.out.println(
+                "DEDICATED_JOY_SEAT_LIFECYCLE_PASS cases=7 idleAnyJoy=true workOptIn=true cadence=20"
+                    + " hurtNoHostile=true longBoardUpdates=6002 pureSchedule=true actualHostile=true rest=true");
         } finally {
             this.world.setWorldTime(previousTime);
             this.world.setBlockToAir(x, Y, z);
             this.world.setBlockToAir(x + 4, Y, z);
         }
+    }
+
+    private EntitySit mountJoySeat(EntityMaid maid, int x, int z, String joyType) {
+        EntitySit seat = new EntitySit(this.world, x + 0.5D, Y + 0.25D, z + 0.5D, joyType, x, Y, z);
+        require(this.world.spawnEntityInWorld(seat), "spawn lifecycle control joy seat");
+        this.fixtures.add(seat);
+        maid.mountEntity(seat);
+        require(maid.ridingEntity == seat && seat.riddenByEntity == maid, "native joy-seat relationship is mutual");
+        return seat;
+    }
+
+    private void hurtAtJoy(EntityMaid maid, EntitySit seat) {
+        float previousHealth = maid.getHealth();
+        require(maid.attackEntityFrom(DamageSource.generic, 1.0F), "native damage reaches the seated maid");
+        require(
+            maid.getHealth() < previousHealth && maid.hurtTime > 0,
+            "seated maid actually loses health and enters the native hurt window");
+        advance(maid, 1);
+        require(
+            maid.getBrain()
+                .getBaseActivity() == MaidActivity.PANIC
+                && maid.getBrain()
+                    .getNearestHostile() == null,
+            "damage enters native PANIC without a hostile to flee");
+        advanceSeat(seat, 20);
+        require(
+            maid.ridingEntity == seat && seat.riddenByEntity == maid && !seat.isDead,
+            "hurt-only PANIC preserves an allowed day-schedule joy seat across its eligibility check");
     }
 
     private void advanceSeat(EntitySit seat, int ticks) {
