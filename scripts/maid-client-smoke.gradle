@@ -52,6 +52,10 @@ gradle.beforeProject { p ->
                 classpath(smoke.output, compatRuntime)
                 systemProperty('tlm.client.mode', mode)
                 systemProperty('tlm.client.count', (p.findProperty('maidCount') ?: '50').toString())
+                ['warmup', 'warmupTicks', 'warmupFrames', 'warmupSeconds', 'sampleTicks'].each { setting ->
+                    def value = p.findProperty('maidPerformance.' + setting)
+                    if (value != null) systemProperty('tlm.client.' + setting, value.toString())
+                }
                 workingDir(runDir)
                 args('--width', '854', '--height', '480')
                 doFirst {

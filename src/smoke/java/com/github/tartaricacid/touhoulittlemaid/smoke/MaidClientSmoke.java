@@ -48,6 +48,11 @@ public final class MaidClientSmoke {
 
     private final boolean performance = "performance".equals(System.getProperty("tlm.client.mode"));
     private final int count = Integer.getInteger("tlm.client.count", 50);
+    private final boolean performanceWarmup = Boolean.getBoolean("tlm.client.warmup");
+    private final int warmupTicks = Integer.getInteger("tlm.client.warmupTicks", 200);
+    private final int warmupFrames = Integer.getInteger("tlm.client.warmupFrames", 120);
+    private final int warmupSeconds = Integer.getInteger("tlm.client.warmupSeconds", 30);
+    private final int sampleTicks = Integer.getInteger("tlm.client.sampleTicks", 200);
     private final List<EntityMaid> maids = new ArrayList<>();
     private EntityMaid maid;
     private EntityPlayer player;
@@ -75,6 +80,16 @@ public final class MaidClientSmoke {
     private EntityMaid camera;
     private boolean screenshotSaved;
     private int maidsThisFrame;
+    private volatile boolean warmingUp;
+    private volatile long warmupRenderedFrames;
+    private volatile long warmupVisibleFrames;
+    private long warmupStartNanos;
+    private int sampleStartTick = -1;
+    private long sampleStartNanos;
+    private long sampleStartEpochMillis;
+    private boolean worldScreenshotPending;
+    private int worldRenderedFrames;
+    private int originalMaidRenderCalls;
 
     @Mod.EventHandler
     public void init(FMLInitializationEvent event) {
@@ -85,6 +100,9 @@ public final class MaidClientSmoke {
                 .register(new MaidVisualSmoke());
             return;
         }
+        require(
+            warmupTicks > 0 && warmupFrames > 0 && warmupSeconds > 0 && sampleTicks > 0,
+            "positive performance warmup and sample settings");
         MinecraftForge.EVENT_BUS.register(this);
         FMLCommonHandler.instance()
             .bus()
@@ -189,7 +207,60 @@ public final class MaidClientSmoke {
             if (performance) {
                 double angle = worldTicks * 0.012;
                 player.setPositionAndUpdate(8 * Math.cos(angle), 80, 8 * Math.sin(angle));
-                if (worldTicks == 200) {
+                long now = System.nanoTime();
+                if (performanceWarmup && worldTicks == 1) {
+                    warmupStartNanos = now;
+                    warmingUp = true;
+                    System.out.println(
+                        "MAID_ACTIVE_PERFORMANCE_WARMUP_BEGIN epochMillis=" + System.currentTimeMillis()
+                            + " nanoTime="
+                            + now
+                            + " requiredTicks="
+                            + warmupTicks
+                            + " requiredVisibleFrames="
+                            + warmupFrames
+                            + " requiredSeconds="
+                            + warmupSeconds
+                            + " sampleTicks="
+                            + sampleTicks
+                            + " clientMaids="
+                            + clientMaidCount);
+                }
+                boolean warm = performanceWarmup
+                    ? worldTicks >= warmupTicks && warmupVisibleFrames >= warmupFrames
+                        && now - warmupStartNanos >= warmupSeconds * 1_000_000_000L
+                    : worldTicks >= 200;
+                if (sampleStartTick < 0 && warm) {
+                    if (performanceWarmup) {
+                        warmingUp = false;
+                        System.out.println(
+                            "MAID_ACTIVE_PERFORMANCE_WARMUP_END epochMillis=" + System.currentTimeMillis()
+                                + " nanoTime="
+                                + now
+                                + " worldTicks="
+                                + worldTicks
+                                + " renderedFrames="
+                                + warmupRenderedFrames
+                                + " visibleFrames="
+                                + warmupVisibleFrames
+                                + " elapsedSeconds="
+                                + (now - warmupStartNanos) / 1e9
+                                + " clientMaids="
+                                + clientMaidCount);
+                    }
+                    sampleStartTick = worldTicks;
+                    sampleStartNanos = now;
+                    sampleStartEpochMillis = System.currentTimeMillis();
+                    System.out.println(
+                        "MAID_ACTIVE_PERFORMANCE_SAMPLE_BEGIN epochMillis=" + sampleStartEpochMillis
+                            + " nanoTime="
+                            + sampleStartNanos
+                            + " worldTicks="
+                            + sampleStartTick
+                            + " sampleTicks="
+                            + sampleTicks
+                            + " warmedUp="
+                            + performanceWarmup);
                     sampleFrames = true;
                     movement = new double[maids.size()][3];
                     for (int index = 0; index < maids.size(); index++) {
@@ -197,7 +268,8 @@ public final class MaidClientSmoke {
                         movement[index][1] = maids.get(index).posZ;
                     }
                 }
-                if (worldTicks > 200 && worldTicks <= 400) {
+                if (sampleStartTick >= 0 && worldTicks > sampleStartTick
+                    && worldTicks <= sampleStartTick + sampleTicks) {
                     for (int index = 0; index < maids.size(); index++) {
                         EntityMaid next = maids.get(index);
                         double[] path = movement[index];
@@ -210,16 +282,30 @@ public final class MaidClientSmoke {
                     peakTickNanos = Math.max(peakTickNanos, nanos);
                     samples++;
                 }
-                if (worldTicks == 400) {
+                if (sampleStartTick >= 0 && worldTicks == sampleStartTick + sampleTicks) {
                     sampleFrames = false;
+                    long sampleEndNanos = System.nanoTime();
+                    long sampleEndEpochMillis = System.currentTimeMillis();
+                    System.out.println(
+                        "MAID_ACTIVE_PERFORMANCE_SAMPLE_END epochMillis=" + sampleEndEpochMillis
+                            + " nanoTime="
+                            + sampleEndNanos
+                            + " worldTicks="
+                            + worldTicks
+                            + " samples="
+                            + samples
+                            + " frames="
+                            + frames
+                            + " framesWithMaids="
+                            + framesWithMaids);
                     int moved = 0;
                     for (int index = 0; index < maids.size(); index++) {
                         EntityMaid next = maids.get(index);
-                        require(next.isEntityAlive() && next.ticksExisted >= 390, "live ticking maid");
+                        require(next.isEntityAlive() && next.ticksExisted >= worldTicks - 10, "live ticking maid");
                         // A circular path may end near its starting X; measure actual planar travel.
                         if (movement[index][2] > 0.2) moved++;
                     }
-                    double elapsed = (System.nanoTime() - frameStart) / 1e9;
+                    double elapsed = (sampleEndNanos - (performanceWarmup ? sampleStartNanos : frameStart)) / 1e9;
                     String result = "count=" + count
                         + " moved="
                         + moved
@@ -244,7 +330,21 @@ public final class MaidClientSmoke {
                             .getModList()
                             .size()
                         + " clientMaids="
-                        + clientMaidCount;
+                        + clientMaidCount
+                        + " sampleStartEpochMillis="
+                        + sampleStartEpochMillis
+                        + " sampleEndEpochMillis="
+                        + sampleEndEpochMillis
+                        + " sampleStartNanos="
+                        + sampleStartNanos
+                        + " sampleEndNanos="
+                        + sampleEndNanos
+                        + " sampleStartTick="
+                        + sampleStartTick
+                        + " sampleEndTick="
+                        + worldTicks
+                        + " warmedUp="
+                        + performanceWarmup;
                     Files.write(Paths.get("metrics.txt"), result.getBytes(StandardCharsets.UTF_8));
                     System.out.println("MAID_ACTIVE_PERFORMANCE_SAMPLE " + result);
                     require(moved >= Math.max(1, count * 9 / 10), "90% of maids actively follow moved=" + moved);
@@ -281,16 +381,52 @@ public final class MaidClientSmoke {
             if (frames++ == 0) frameStart = System.nanoTime();
             if (maidsThisFrame > 0) framesWithMaids++;
         }
+        if (warmingUp && event.phase == TickEvent.Phase.END && clientMaidCount >= count) {
+            warmupRenderedFrames++;
+            if (maidsThisFrame > 0) warmupVisibleFrames++;
+        }
+        if (worldScreenshotPending && event.phase == TickEvent.Phase.END) {
+            Minecraft mc = Minecraft.getMinecraft();
+            if (mc.currentScreen == null && mc.theWorld != null
+                && ++worldRenderedFrames >= 2
+                && originalMaidRenderCalls > 0) {
+                try {
+                    ScreenShotHelper.saveScreenshot(
+                        mc.mcDataDir,
+                        "world-scene.png",
+                        mc.displayWidth,
+                        mc.displayHeight,
+                        mc.getFramebuffer());
+                    screenshotSaved = true;
+                    worldScreenshotPending = false;
+                    System.out.println(
+                        "MAID_WORLD_SCREENSHOT_PASS renderedFrames=" + worldRenderedFrames
+                            + " originalMaidRenders="
+                            + originalMaidRenderCalls
+                            + " guiClosed=true");
+                    done = true;
+                } catch (Throwable error) {
+                    fail(error);
+                }
+            }
+        }
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public void maidRendered(RenderMaidEvent event) {
-        if (sampleFrames && event.getMaid()
+        if ((sampleFrames || warmingUp) && event.getMaid()
             .getAnimatable()
             .getCurrentModel() != null) {
             maidsThisFrame++;
-            maidRenderCalls++;
+            if (sampleFrames) maidRenderCalls++;
         }
+        if (worldScreenshotPending && maidUuid.equals(
+            event.getMaid()
+                .getUniqueID())
+            && event.getMaid()
+                .getAnimatable()
+                .getCurrentModel() != null)
+            originalMaidRenderCalls++;
     }
 
     @SubscribeEvent
@@ -350,7 +486,7 @@ public final class MaidClientSmoke {
                                     + mc.thePlayer.posZ);
                         }
                         require(visualSyncTicks < 1200, "original visual target reaches the client before timeout");
-                    } else if (worldTicks >= 50 && clientTicks % 20 == 0) {
+                    } else if (!worldScreenshotPending && worldTicks >= 50 && clientTicks % 20 == 0) {
                         if (guiPhase > 0) ScreenShotHelper
                             .saveScreenshot(mc.mcDataDir, mc.displayWidth, mc.displayHeight, mc.getFramebuffer());
                         EntityMaid clientMaid = (EntityMaid) mc.theWorld.getEntityByID(entityId);
@@ -379,7 +515,7 @@ public final class MaidClientSmoke {
                                 break;
                             default:
                                 mc.displayGuiScreen(null);
-                                done = true;
+                                worldScreenshotPending = true;
                                 screen = null;
                                 break;
                         }
@@ -391,6 +527,22 @@ public final class MaidClientSmoke {
                                     .getSimpleName());
                         }
                     }
+                if (worldScreenshotPending) {
+                    EntityMaid target = (EntityMaid) mc.theWorld.getEntityByID(entityId);
+                    require(
+                        target != null && maidUuid.equals(target.getUniqueID()),
+                        "original world screenshot target");
+                    if (camera == null || camera.worldObj != mc.theWorld) camera = new EntityMaid(mc.theWorld);
+                    camera.setPositionAndRotation(target.posX, target.posY + 1.6, target.posZ + 4, 180, 10);
+                    camera.prevPosX = camera.lastTickPosX = camera.posX;
+                    camera.prevPosY = camera.lastTickPosY = camera.posY;
+                    camera.prevPosZ = camera.lastTickPosZ = camera.posZ;
+                    camera.prevRotationYaw = camera.rotationYaw;
+                    camera.prevRotationPitch = camera.rotationPitch;
+                    mc.renderViewEntity = camera;
+                    mc.gameSettings.thirdPersonView = 0;
+                    mc.gameSettings.hideGUI = true;
+                }
             }
             if (done) {
                 if (!screenshotSaved) {

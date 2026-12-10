@@ -11088,6 +11088,42 @@ MAID_GARAGE_KIT_RELEASE_PARTICLE_PASS checks=430 hitSides=6 directFragments=64 d
 本轮日志显示 OpenAL 默认设备初始化失败并降为 NoSound，未完成真人听测。
 系统 IME 也未执行，工具预检障碍见第 410 节；大量同屏性能另行采样验收。
 
+## 417. P6：补足附件图集 / 世界帧与性能预热夹具
+
+第 416 节逐张查看发现附件图集按头高缩放，大翼和特效可能越格 / 触页边缘；
+最后一张截图仍是声音页。此处仅修改测试夹具，保留原有 16 页，并为 35 个明确选择的装饰模型及
+全部 Cirno 系列运行时变体添加独立前 / 后视图。每面 1536×1280，从放大视图开始按需缩小重绘，
+绘图后检查非背景像素非空且四边至少留 48 像素，再添加标签与保存。
+该像素边缘检查不代替人工逐张查看，也不证明每一动画帧的完整包围范围。
+
+世界截图在关闭 GUI 后等待至少两个实际 `RenderTickEvent.END`，且原始女仆 UUID 已经过
+模型存在的渲染事件，使用固定外部相机保存为 `world-scene.png`。
+正式完整客户端 runner 强制发现附件 / 独立视图 / 世界帧 / 四 GUI / complete marker，
+核对独立截图数与两视图 / 模型关系，并拒绝世界图与其它截图 SHA 相同。
+
+另为性能模式加入可选 `-Dtlm.client.warmup=true`：客户端全数量同步后，原有圆形跟随仍持续运行，
+至少 200 server tick、120 个实际 END 帧可见女仆模型、30 秒三门槛同时满足后开窗；
+`warmupTicks` / `warmupFrames` / `warmupSeconds` 可配置。
+采样长度由 `-Dtlm.client.sampleTicks=600` 等指定，默认仍为 200，未启用预热时保留历史默认窗口。
+预热 begin / end 与采样 begin / end 明确记录 epochMillis、nanoTime、tick / 帧数与门槛。
+开发 runner 可用 `-PmaidPerformance.warmup=true` / `-PmaidPerformance.sampleTicks=600` 等透传。
+这些夹具变化本身不证明 FPS / tick 改善。
+
+独立工作树 `C:/Users/zhou2008/.codex/worktrees/upstream-gallery-evidence/TouhouLittleMaid-GTNH`，
+Temurin `25.0.5.1+2` 执行：
+
+```powershell
+.\gradlew.bat -g D:/Projects/TouhouLittleMaid-GTNH/_work/gradle-home `
+  '-Dorg.gradle.jvmargs=-Xmx2G -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8' `
+  -I scripts/maid-client-smoke.gradle spotlessApply build packageMaidClientSmoke --console=plain
+```
+
+首次 `_work/gallery417-evidence/build.log` 为 `BUILD SUCCESSFUL in 8m 45s`，
+38 任务（37 执行、1 up-to-date）；最后调整后 `build-final.log` 为 `BUILD SUCCESSFUL in 1m 18s`，
+38 任务（4 执行、34 up-to-date）。两次配置缓存均保存，完整构建及专项编译 / Checkstyle 通过。
+`git diff --check`、正式 runner PowerShell AST 和 35 个显式模型 ID 对照实际 pack JSON 均通过。
+此时仅完成构建，尚未执行新 visual / 预热运行或查看新截图；不得将第 416 节旧控制器的结果当作本节运行证据。
+
 ## 418. P2 / P5：普通饰品附魔光效（AUD-89）
 
 2026-12-10 读取锁定上游的 `ItemNormalBauble#isFoil`、`ItemDamageableBauble#isFoil` 及实际注册，

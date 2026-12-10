@@ -342,6 +342,29 @@ try {
         if (!(Test-Path -LiteralPath $result) -or (Get-Content -LiteralPath $result -Raw).Trim() -ne 'PASS') {
             throw "Full-pack smoke did not report PASS count=${count}: $runDirectory"
         }
+        if ($Mode -eq 'visual') {
+            $visualLog = Get-Content -LiteralPath (Join-Path $runDirectory 'stdout.log') -Raw
+            foreach ($marker in @('MAID_ATTACHMENT_GALLERY_PASS', 'MAID_ATTACHMENT_DETAIL_PASS',
+                'MAID_WORLD_SCREENSHOT_PASS', 'MAID_GUI_PASS GuiMaid', 'MAID_GUI_PASS GuiMaidConfig',
+                'MAID_GUI_PASS GuiMaidSkin', 'MAID_GUI_PASS GuiMaidSound', 'MAID_CLIENT_COMPLETE_PASS mode=visual')) {
+                if (!$visualLog.Contains($marker)) { throw "Missing visual marker $marker in $runDirectory" }
+            }
+            if ($visualLog.Contains('MAID_CLIENT_FAIL')) { throw "Visual client reported failure in $runDirectory" }
+            $detailMarkers = [regex]::Matches($visualLog, 'MAID_ATTACHMENT_DETAIL_PASS models=(\d+) views=(\d+) edgeMargin=48\b')
+            if ($detailMarkers.Count -ne 1) { throw "Expected one detail gallery summary in $runDirectory" }
+            $detailModels = [int]$detailMarkers[0].Groups[1].Value
+            $detailViews = [int]$detailMarkers[0].Groups[2].Value
+            if ($detailModels -le 0 -or $detailViews -ne $detailModels * 2) { throw 'Detail gallery view count is incomplete' }
+            $visualImages = @(Get-ChildItem -LiteralPath (Join-Path $runDirectory 'screenshots') -File -Filter '*.png' |
+                Where-Object { $_.LastWriteTime -ge $started })
+            $detailImages = @($visualImages | Where-Object { $_.Name -like 'attachment-detail-*.png' })
+            $worldImages = @($visualImages | Where-Object { $_.Name -ceq 'world-scene.png' })
+            if ($detailImages.Count -ne $detailViews -or $worldImages.Count -ne 1) { throw 'Missing new detail or world screenshots' }
+            $worldHash = (Get-FileHash -LiteralPath $worldImages[0].FullName).Hash
+            foreach ($image in $visualImages | Where-Object { $_.Name -cne 'world-scene.png' }) {
+                if ((Get-FileHash -LiteralPath $image.FullName).Hash -eq $worldHash) { throw "World screenshot duplicates $($image.Name)" }
+            }
+        }
         $archive = Join-Path $archiveRoot "count-$count"
         New-Item -ItemType Directory -Path $archive -Force | Out-Null
         foreach ($name in @('result.txt', 'metrics.txt', 'stdout.log', 'stderr.log', 'java.args', 'runtime.json', 'mods-manifest.json')) {
