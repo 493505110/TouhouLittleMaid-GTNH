@@ -11031,6 +11031,78 @@ DEDICATED_JAR_JAVA17_PASS tlm-dedicated-acceptance.jar classes=21
 当前只准备并构建该控制器，最终合并包的 Java 17 完整 GTNH 专服实际执行由最终验收另记；
 不据开发客户端专项外推真实 socket、性能、系统 IME 或真人听测通过。
 
+## 413. P2：女仆床原生活塞破坏与配对清理（AUD-86）
+
+2026-12-10 对照锁定上游 `block/BlockMaidBed#getPistonPushReaction` 的 `DESTROY`，
+以及目标 `BlockPistonBase#canPushBlock` / `tryExtend` 的源码，确认 1.7.10 的对应入口为
+`Block#getMobilityFlag() == 1`。该分支在 TE 不可推判断之前接受破坏，先正常掉落再移除目标块；
+本片仅补齐女仆床的该 override，继续由已有彩色掉落和配对半体清理处理其余行为。
+
+独立工作树 `C:/Users/zhou2008/.codex/worktrees/upstream-bed-piston/TouhouLittleMaid-GTNH`
+先对旧生产加入专项并完整构建。中断后恢复的首次 `shadowJar` 因该树 SnakeYAML 展开缓存中
+`BlockEndToken.class` 为 0 字节而失败，原共享 JAR 同条目为 725 字节；坏展开缓存已保存在本地
+`_work/bed86-evidence/truncated-snakeyaml-expansion`。没有修改依赖或共享缓存；
+重新解压后 `baseline-build-recovered.log` 为 `BUILD SUCCESSFUL in 1m 30s`，
+36 任务（3 执行、33 up-to-date），专项编译 / Checkstyle 通过，配置缓存保存。
+
+随后用 Temurin `25.0.5.1+2` 执行旧生产负基线：
+
+```powershell
+.\gradlew.bat -g D:/Projects/TouhouLittleMaid-GTNH/_work/gradle-home `
+  '-Dorg.gradle.jvmargs=-Xmx2G -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8' `
+  -I scripts/maid-bed-piston-smoke.gradle runServer --console=plain
+```
+
+`_work/bed86-evidence/baseline.log` 为 `BUILD FAILED in 4m 14s`，
+`_work/maid-bed-piston-smoke/run-1796891753792/result.txt=FAIL`。
+四朝向未通电床及普通 / 黏性活塞被黑曜石阻挡共六组对照均先通过；
+首个 yaw 0、床头、普通活塞通电场景在等待 6 次自然世界 tick 后，
+准确失败于 `native powered piston destroys the bed and extends`，不是启动或编译失败。
+
+修复后将物理场景抽为 `DedicatedBedPistonChecks`，独立 wrapper 保留 22 场景，
+标准发布包控制器 write 阶段复用四例并按自然 tick 逐步执行；共享 helper 不写结果文件、不拥有关闭服务器权限。
+首次修复运行 `_work/bed86-evidence/fixed.log` 在六组对照后进入真实掉落链，
+因 helper 初版为 package-private，Forge 跨 classloader 的 ASM 事件调用抛出 `IllegalAccessError`，
+该次 `BUILD FAILED in 6m 4s` 不算通过。将 helper 明确设为 public，并将掉落监听限制在测试场地；
+新一次完整构建 / 控制器打包及专项另记，不用这次旧编译产物外推最终源码。
+
+当前源码稳定后执行：
+
+```powershell
+.\gradlew.bat -g D:/Projects/TouhouLittleMaid-GTNH/_work/gradle-home `
+  '-Dorg.gradle.jvmargs=-Xmx2G -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8' `
+  -I scripts/maid-bed-piston-smoke.gradle -I scripts/maid-dedicated-acceptance.gradle `
+  spotlessApply build verifyMaidDedicatedAcceptanceJars runServer --console=plain
+```
+
+`_work/bed86-evidence/fixed-public.log` 为 `BUILD SUCCESSFUL in 2m 31s`，
+46 任务（10 执行、36 up-to-date），配置缓存保存，退出 0；
+`_work/maid-bed-piston-smoke/run-1796892620864/result.txt=PASS`，服务端正常保存并卸载三维度。
+两份 fixture 编译产物时间均晚于最终源文件，确认 public / 场地过滤已实际重编。
+实际输出：
+
+```text
+MAID_BED_PISTON_PASS scenarios=22 checks=415 nativeRedstone=true naturalWorldTicks=true halves=head/foot directions=4 pistons=normal/sticky colors=7 singleDrop=true orphan=false retraction=true controls=unpowered/obsidian
+DEDICATED_JAR_JAVA17_PASS tlm-independent-backpack-addon.jar classes=5
+DEDICATED_JAR_JAVA17_PASS tlm-dedicated-acceptance.jar classes=24
+```
+
+16 个破坏场景覆盖四朝向 × 床头 / 床脚 × 普通 / 黏性活塞，轮换七个受支持颜色；
+六个对照与负基线相同。每例经真实生存 ItemBlock 建立两半及床头颜色、消费实际物品，
+放置相邻红石方块并自然等待 6 tick 检查活塞伸出，再撤电等待 6 tick 检查收回。
+记录实际 EntityItem 加入世界，核对恰好单份床、原色、真实世界索引，且两半 / TE / 移动块没有残留。
+夹具未直接调用活塞事件或 tick 方法，也未以写 metadata 制造伸出结果。
+
+标准发布包 write 控制器另复用四例自然物理链，runner 强制要求：
+
+```text
+DEDICATED_BED_PISTON_PASS cases=4 nativeRedstone=true naturalWorldTicks=true halves=head/foot pistons=normal/sticky singleDrop=true orphan=false retraction=true
+```
+
+本次命令只构建 / 校验该发布包控制器，没有实际启动完整 GTNH Java 17 双阶段；
+最终同 SHA 的 write / read 实际执行另行记录。生存测试玩家使用内存网络接收器，
+本节不证明真实 socket、客户端动画 / 像素、性能、系统 IME 或真人听测通过。
+
 ## 416. P6：9418068 固定发布包完整 GTNH 双端验收
 
 2026-12-10 在主目录 `9418068` 干净检出执行本地编排脚本

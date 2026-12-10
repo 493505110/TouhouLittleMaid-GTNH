@@ -71,6 +71,12 @@ public class BlockMaidBed extends Block {
         return false;
     }
 
+    // PORT: upstream BlockMaidBed#getPistonPushReaction returns DESTROY, including the head tile.
+    @Override
+    public int getMobilityFlag() {
+        return 1;
+    }
+
     @Override
     public void setBlockBoundsBasedOnState(IBlockAccess world, int x, int y, int z) {
         setBlockBounds(0.0F, 0.0F, 0.0F, 1.0F, 9.0F / 16.0F, 1.0F);

@@ -1,0 +1,53 @@
+// MIT. Native block-use regression; its controller never enters production JARs.
+gradle.beforeProject { p ->
+    p.afterEvaluate {
+        if (p == p.rootProject) {
+            def serverDir = p.file("_work/maid-bed-piston-smoke/run-${System.currentTimeMillis()}")
+            def smoke = p.sourceSets.create('maidBedPistonRegression')
+            smoke.java.srcDir(p.file('src/smoke/java'))
+            smoke.java.include('**/MaidBedPistonSmoke.java', '**/DedicatedBedPistonChecks.java')
+            smoke.compileClasspath += p.sourceSets.main.output + p.sourceSets.main.compileClasspath
+            p.tasks.named(smoke.compileJavaTaskName, JavaCompile).configure {
+                dependsOn(p.tasks.named('classes'))
+                options.release.set(8)
+                options.compilerArgs.add('-Xlint:-options')
+            }
+            p.tasks.named('runServer', JavaExec).configure {
+                dependsOn(p.tasks.named(smoke.classesTaskName))
+                def modernServer = p.tasks.named('runServer25').get()
+                classpath = modernServer.classpath.plus(smoke.output)
+                extraJvmArgs.addAll(modernServer.extraJvmArgs)
+                javaLauncher.set(p.javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) })
+                systemProperty('gradlestart.bouncerServer', 'com.gtnewhorizons.retrofuturabootstrap.Main')
+                workingDir(serverDir)
+                doFirst {
+                    serverDir.mkdirs()
+                    new File(serverDir, 'eula.txt').text = 'eula=true\n'
+                    def settings = new Properties()
+                    settings.setProperty('server-ip', '127.0.0.1')
+                    settings.setProperty('server-port', '0')
+                    settings.setProperty('online-mode', 'false')
+                    settings.setProperty('level-name', 'world')
+                    settings.setProperty('level-type', 'FLAT')
+                    settings.setProperty('level-seed', '0')
+                    settings.setProperty('generate-structures', 'false')
+                    settings.setProperty('spawn-animals', 'false')
+                    settings.setProperty('spawn-monsters', 'false')
+                    settings.setProperty('spawn-npcs', 'false')
+                    settings.setProperty('view-distance', '3')
+                    new File(serverDir, 'server.properties').withOutputStream {
+                        settings.store(it, 'Native maid bed piston destruction regression')
+                    }
+                    new File(serverDir, 'result.txt').delete()
+                    logger.lifecycle("Maid bed piston smoke directory: ${serverDir}")
+                }
+                doLast {
+                    def result = new File(serverDir, 'result.txt')
+                    if (!result.isFile() || result.text.trim() != 'PASS') {
+                        throw new GradleException("Maid bed piston smoke lacks PASS: ${serverDir}")
+                    }
+                }
+            }
+        }
+    }
+}

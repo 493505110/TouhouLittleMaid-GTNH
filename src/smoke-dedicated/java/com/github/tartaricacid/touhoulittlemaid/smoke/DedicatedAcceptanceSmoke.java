@@ -34,6 +34,7 @@ public final class DedicatedAcceptanceSmoke {
     private DedicatedBackupChecks backup;
     private final DedicatedEntityChecks entity = new DedicatedEntityChecks();
     private final DedicatedBehaviorChecks behavior = new DedicatedBehaviorChecks();
+    private final DedicatedBedPistonChecks bedPiston = new DedicatedBedPistonChecks(false);
     private boolean behaviorChecked;
     private int stage;
     private int ticks;
@@ -78,6 +79,7 @@ public final class DedicatedAcceptanceSmoke {
         this.backup = new DedicatedBackupChecks(this);
         this.backup.init(event);
         if ("write".equals(phase())) {
+            MinecraftForge.EVENT_BUS.register(this.bedPiston);
             this.backpack = new DedicatedBackpackChecks();
             this.backpack.init(event);
         } else {
@@ -158,6 +160,7 @@ public final class DedicatedAcceptanceSmoke {
                     }
                     this.behaviorChecked = true;
                 }
+                if ("write".equals(phase()) && !this.bedPiston.step(world)) return;
                 if (!this.entity.check(world, phase())) return;
                 MaidBackupsManager.awaitPendingWrites();
                 for (WorldServer loaded : MinecraftServer.getServer().worldServers)

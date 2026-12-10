@@ -1743,6 +1743,25 @@ dispatcher 重复调用自定义 hook，失败日志没有给出实际数量；�
   旧实现因此将部分东西侧面错误着色。现有 metadata 仍表示原保存方向，不按无法恢复的历史玩家 yaw 猜测翻转存档。
   历史已放置稻草人的模型会改为符合其保存朝向和碰撞；新放置按上游同向结算。
 
+### AUD-86：女仆床没有继承上游活塞破坏反应
+
+- 已修复；JDK 25 完整构建、控制器 Java 17 字节码打包及 22 场景 415 项自然世界 tick 专项通过，
+  见 `TESTING.md` 第 413 节；最终完整包执行仍另行记录。
+- 阶段 P2，严重度低；上游 `block/BlockMaidBed.java:172–175` 的 `getPistonPushReaction` 返回
+  `PushReaction.DESTROY`，普通和黏性活塞推出时均应破坏床，而不是移动或被床头 TE 阻挡。
+- 目标原生 `BlockPistonBase#canPushBlock` 在 TE 不可推判断之前处理 `getMobilityFlag() == 1`，
+  `tryExtend` 对这类方块先调用正常掉落再 `setBlockToAir`。因此本端应覆盖原生 `getMobilityFlag` 返回 1；
+  不能因为床头存在 TE 就把上游 DESTROY 降级成 BLOCK，也不需要改活塞或新增依赖。
+- L `BlockMaidBed` 未覆盖该方法，床头的 TE 阻挡伸出，床脚又可能被当成普通方块推走。
+  本片补齐该原生反应，继续利用已有 `getDrops` 读取床头颜色及 `breakBlock` 移除配对半体。
+- 旧生产负基线先通过四朝向未通电和普通 / 黏性黑曜石障碍六组对照，随后首个真正通电的床头场景
+  在自然等待 6 tick 后因活塞未伸出失败，见 `TESTING.md` 第 413 节。
+  专项从真实生存 ItemBlock 放置开始，以邻接红石方块和自然世界 tick 检查伸出 / 撤电收回，
+  不直接调用活塞处理函数或强制写伸出 metadata。
+- 共享 `DedicatedBedPistonChecks` 没有 Mod 生命周期或关闭服务器权限；独立专项使用全量 22 场景，
+  发布包控制器在 write 阶段按自然 tick 执行床头 / 床脚 × 普通 / 黏性四例，完成后继续原有验收流程。
+  控制器及 runner 接线不等于最终 Java 17 完整 GTNH 实际执行通过，最终固定包结果另行记录。
+
 ### AUD-89：普通饰品遗漏始终显示的附魔光效
 
 - 阶段 P2 / P5，严重度低；已修复并通过 JDK 25 完整构建，见 `TESTING.md` 第 418 节。

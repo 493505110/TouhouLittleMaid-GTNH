@@ -158,7 +158,8 @@ pause-when-empty-seconds=0
                 'DEDICATED_CANCELED_ITEM_JOIN_PASS','DEDICATED_FAIRY_OFFSPRING_PASS',
                 'DEDICATED_VEHICLE_PICK_RECOVERY_PASS','DEDICATED_BROOM_BOARDING_BOUNDS_PASS',
                 'DEDICATED_CHAIR_CONFIGURATION_PASS','DEDICATED_CHAIR_PASSENGER_GATE_PASS','DEDICATED_CHAIR_PETS_PASS','DEDICATED_JOY_SEAT_LIFECYCLE_PASS',
-                'DEDICATED_SCARECROW_FACING_PASS directions=4 nativeItemBlock=true collision=true ray=true') }
+                'DEDICATED_SCARECROW_FACING_PASS directions=4 nativeItemBlock=true collision=true ray=true',
+                'DEDICATED_BED_PISTON_PASS cases=4 nativeRedstone=true naturalWorldTicks=true halves=head/foot pistons=normal/sticky singleDrop=true orphan=false retraction=true') }
                 else { @('MAID_BACKUP_RESTART_PHOTO_COMMAND_PLACE_PASS','MAID_BACKUP_UNLOADED_DUPLICATE_STALE_INDEX_PASS','DEDICATED_REAL_ENTITY_ANVIL_RELOAD_PASS',
                     'DEDICATED_PHOTO_CLICK_LOCATION_PASS',
                     'DEDICATED_NO_AI_CROSS_JVM_NBT_PASS') }
