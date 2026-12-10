@@ -1,6 +1,7 @@
 package com.github.tartaricacid.touhoulittlemaid.item;
 
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityList;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -16,8 +17,8 @@ import cpw.mods.fml.common.ObfuscationReflectionHelper;
 
 /**
  * PORT: upstream {@code item/AbstractStoreMaidItem.java}. Upstream stores the
- * maid with {@code saveWithoutId}/{@code EntityType.create}; 1.7.10 has no
- * entity registry lookup, so the port keeps {@link EntityMaid#writeToNBT} /
+ * maid with {@code saveWithoutId}/{@code EntityType.create}; the port uses
+ * native {@link EntityList} registered names and {@link EntityMaid#writeToNBT} /
  * {@link EntityMaid#readFromNBT} round-trips.
  */
 public abstract class AbstractStoreMaidItem extends Item {
@@ -66,9 +67,29 @@ public abstract class AbstractStoreMaidItem extends Item {
         if (!hasMaidData(stack)) {
             return new NBTTagCompound();
         }
-        return (NBTTagCompound) stack.getTagCompound()
-            .getCompoundTag(MAID_INFO)
-            .copy();
+        return migrateLegacyMaidData(
+            (NBTTagCompound) stack.getTagCompound()
+                .getCompoundTag(MAID_INFO)
+                .copy());
+    }
+
+    /** Adds the missing registered type only to complete maid snapshots written by earlier port versions. */
+    public static NBTTagCompound migrateLegacyMaidData(NBTTagCompound data) {
+        if (data == null || data.hasKey("id")
+            || !data.hasKey("UUIDMost", 4)
+            || !data.hasKey("UUIDLeast", 4)
+            || !data.hasKey("MaidSkin", 8)
+            || !data.hasKey("MaidFlags", 99)
+            || !data.hasKey("MaidExperience", 99)) {
+            return data;
+        }
+        String id = EntityList.classToStringMapping.get(EntityMaid.class);
+        if (id == null) {
+            return data;
+        }
+        NBTTagCompound migrated = (NBTTagCompound) data.copy();
+        migrated.setString("id", id);
+        return migrated;
     }
 
     public static void setMaidData(ItemStack stack, NBTTagCompound data) {
@@ -92,6 +113,11 @@ public abstract class AbstractStoreMaidItem extends Item {
     protected static NBTTagCompound writeMaidData(EntityMaid maid) {
         NBTTagCompound data = new NBTTagCompound();
         maid.writeToNBT(data);
+        // PORT: upstream ItemCamera adds the registered entity id after saveWithoutId.
+        String id = EntityList.getEntityString(maid);
+        if (id != null) {
+            data.setString("id", id);
+        }
         // Position is re-applied on spawn; keeping it would teleport the maid
         // back to where it was photographed.
         data.removeTag("Pos");

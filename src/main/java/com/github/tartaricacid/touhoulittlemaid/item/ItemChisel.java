@@ -56,13 +56,6 @@ public class ItemChisel extends Item {
             return false;
         }
         ItemStack photo = player.inventory.getStackInSlot(photoSlot);
-        if (!AbstractStoreMaidItem.hasMaidData(photo)) {
-            if (!world.isRemote) {
-                player
-                    .addChatMessage(new ChatComponentTranslation("message.touhou_little_maid.photo.have_no_nbt_data"));
-            }
-            return false;
-        }
         if (world.isRemote) {
             return true;
         }
@@ -94,7 +87,7 @@ public class ItemChisel extends Item {
         }
         for (int slot = 0; slot < player.inventory.getSizeInventory(); slot++) {
             ItemStack stack = player.inventory.getStackInSlot(slot);
-            if (stack != null && stack.getItem() instanceof ItemPhoto && AbstractStoreMaidItem.hasMaidData(stack)) {
+            if (stack != null && stack.stackSize > 0 && stack.getItem() instanceof ItemPhoto) {
                 return slot;
             }
         }

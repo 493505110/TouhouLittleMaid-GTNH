@@ -7,13 +7,17 @@ gradle.beforeProject { p ->
             smoke.java.srcDir(p.file('src/smoke/java'))
             smoke.java.include('**/MaidStatueTransformSmoke.java')
             smoke.compileClasspath += p.sourceSets.main.output + p.sourceSets.main.compileClasspath
+            def backhand = p.configurations.create('statueTransformBackhandRuntime')
+            if ((p.findProperty('statueTransformBackhand') ?: 'false').toString().toBoolean()) {
+                p.dependencies.add(backhand.name, 'com.github.GTNewHorizons:Backhand:1.8.18:dev') { transitive = false }
+            }
             p.tasks.named(smoke.compileJavaTaskName, JavaCompile).configure {
                 dependsOn(p.tasks.named('classes'))
                 options.release.set(17)
             }
             p.tasks.named('runClient', JavaExec).configure {
                 dependsOn(p.tasks.named(smoke.classesTaskName))
-                classpath(smoke.output)
+                classpath(smoke.output, backhand)
                 workingDir(runDir)
                 args('--width', '854', '--height', '480')
                 doFirst {

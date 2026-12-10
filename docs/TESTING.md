@@ -10799,6 +10799,53 @@ write 未产生 PASS，read 未启动；本次不得记为专服整体验收通�
 配置缓存保存。后续 GUI 改动使生产 SHA 变为 `F4E38EFC10B1200690E8136283424AC3375C690F419BB55B91D8E551539F1979`，
 此构建不替代修正后的完整专服、客户端及后续切片验收。
 
+## 407. P2 / P5：空白照片凿制、底座渲染及旧照片迁移（AUD-81）
+
+2026-12-10 在独立工作树 `C:/Users/zhou2008/.codex/worktrees/upstream-empty-photo/TouhouLittleMaid-GTNH`
+完成。上游凿子只检查副手为照片，读取空 MaidInfo 后仍凿制；雕像 TESR 先绘底座，仅可解析实体 ID 才绘实体。
+本端已删除凿子非空数据门控，并让无 Backhand 的库存回退接受实际存在的空白照片；照片仍不消费。
+TESR 用目标原生 EntityList 验证女仆注册 ID，空白、局部无 ID、未知 ID 仅绘底座。
+
+上游相机在 saveWithoutId 后显式补注册 ID；本端旧 writeToNBT 照片从未写 ID。现新照片写实际注册名，
+旧完整快照只有同时含 UUIDMost / UUIDLeast（long）、MaidSkin（string）、MaidFlags / MaidExperience（数值），
+且没有显式 ID 时才补本端女仆注册名；返回副本，原照片及 tile 输入 NBT 不变。已有未知 ID 不迁移。
+此兼容层保护旧存档，不把空白或局部数据伪装成默认女仆；相机的既定 EntityMaid 范围未扩大。
+
+负基线 `_work/empty-photo81-evidence/baseline.log` 为 BUILD FAILED（9m3s），
+首个原生生存空白照片场景在 `native empty photo carves the clicked clay` 失败，result=FAIL。
+初修 `_work/empty-photo81-evidence/fixed.log` 已通过四种空照片用物，随后夹具删除共享 NBT 的 ID 污染正控而失败；
+已在删除前深拷贝，新增序列化断言直接读取原始 MaidInfo。下一次 `fixed-copy.log` 在进入专项前遇到
+既有 Mesa 24.1.0 Angelica splash 着色器 `u_MVPMatrix` invariant qualifier 链接错误，不计功能结果。
+
+最后用 Temurin JDK `25.0.5.1+2`、本地 Mesa 26.2.6 llvmpipe / DIRECT 路径串行执行：
+
+```powershell
+.\gradlew.bat -g D:/Projects/TouhouLittleMaid-GTNH/_work/gradle-home `
+  "-Dorg.gradle.jvmargs=-Xmx2G -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" `
+  -I scripts/maid-statue-transform-smoke.gradle -I _work/empty-photo81-evidence/mesa26.gradle `
+  -PstatueTransformDir=_work/statue-transform/empty-photo-fixed-mesa26 spotlessApply build runClient --console=plain
+.\gradlew.bat -g D:/Projects/TouhouLittleMaid-GTNH/_work/gradle-home `
+  "-Dorg.gradle.jvmargs=-Xmx2G -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" `
+  -I scripts/maid-statue-transform-smoke.gradle -I _work/empty-photo81-evidence/mesa26.gradle `
+  -PstatueTransformBackhand=true -PstatueTransformDir=_work/statue-transform/empty-photo-backhand-mesa26 `
+  spotlessApply build runClient --console=plain
+```
+
+本地 init script 仅设置 GALLIUM_DRIVER、Mesa PATH 及既有 Java17 字节码的 Mesa preloader agent；
+不加入生产依赖，不关闭 configuration cache。两次日志为 `_work/empty-photo81-evidence/fixed-mesa26.log`
+和 `backhand-mesa26.log`，分别 BUILD SUCCESSFUL 3m8s（39任务，4执行）及2m（39任务，1执行），配置缓存保存，
+两目录 result.txt 均 PASS。Backhand 实际加载记录与 marker 分别为 false / true，没有仅靠属性推定已加载。
+
+两次均通过 `MAID_STATUE_PHOTO_ID_PASS`（实际 ID `touhou_little_maid.maid`）、四种
+`MAID_STATUE_EMPTY_PHOTO_CASE` 和 `MAID_STATUE_EMPTY_PHOTO_PASS cases=4`，覆盖生存 / 创造×无根 NBT / 空 MaidInfo、
+原生 ItemInWorldManager 用物、源栈 NBT、照片保留、耐久、成就及 tile 重载；空 / 局部 / 未知 ID 的实际 TESR
+与底座像素完全相等，有效 ID 和完整旧 tile 则保持模型像素。原16种尺寸 / 朝向检查也保留，
+`MAID_STATUE_TRANSFORM_PASS checks=255 / 258 nativeChisel=16 ... pixelEquality=true`。
+
+每目录归档20张截图；已分别查看空底座与 BIG-0 有效模型正控，确认底座可见且模型仍绘制。
+本专项不代替最终合并发布包的 Java17 完整 GTNH 双端验收；本机 OpenAL 未取得默认输出设备，
+未将本次渲染专项写为声音听测通过。
+
 ## 408. P3：娱乐座位只按日程检查，移除棋局额外超时（AUD-82）
 
 续查上游 `EntitySit#tickMaid` 的完整 Brain 调用链后，确认第 404 节三例尚未覆盖的两条普通可达差异。

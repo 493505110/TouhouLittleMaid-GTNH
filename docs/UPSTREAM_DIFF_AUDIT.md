@@ -1662,6 +1662,19 @@ dispatcher 重复调用自定义 hook，失败日志没有给出实际数量；�
 两项是独立于坐垫玩家换乘规则的新差异。上游坐垫仍要求 `!player.isPassenger()`，
 本端 `player.ridingEntity == null` 保持；本节没有恢复已撤销的“坐垫应允许已乘坐玩家换乘”判断。
 
+### AUD-81：空白照片凿制被拒绝，缺失实体类型的雕像误绘默认女仆
+
+- 阶段 P2 / P5，严重度低；已修复，JDK 25 完整构建与有 / 无 Backhand 客户端专项通过，见 `TESTING.md` 第 407 节。
+- U `item/ItemChisel#useOn` 只要求主手凿子、副手照片和黏土；`genStatueBlocks` 即使读取空 MaidInfo 也创建雕像。
+  `client/renderer/tileentity/TileEntityStatueRenderer` 先绘底座，仅 `EntityType.byString(id)` 成功后绘实体。
+- L `ItemChisel#onItemUse` 与库存照片回退额外要求非空数据；TESR 原先无类型检查，直接按模型键或默认女仆绘制。
+  普通玩家拿新空白照片凿黏土被拒绝，仅删除用物门控又会产生上游没有的默认女仆。
+- 已允许空白照片凿制，并以目标原生 `EntityList` 注册 ID 控制女仆渲染。上游相机显式补 ID；
+  本端新照片同样保存实际注册名，完整旧快照按 UUID、MaidSkin、MaidFlags、MaidExperience 字段签名补 ID，
+  迁移返回副本，不改源照片或 tile NBT。空白、局部、未知 ID 不绘女仆。
+- 保留当前相机只接收 EntityMaid 的范围；没有新增通用第三方实体照片系统。16 个原尺寸 / 朝向像素检查与
+  四种空白照片原生用物、有效 / 无效 ID、历史照片 / tile 正控均在有 / 无 Backhand 下通过。
+
 ### AUD-82：娱乐座位把当前 PANIC 当作日程，棋局另有任意超时
 
 - 阶段 P3，严重度中；已修复，JDK 25 完整构建和 Java 17 完整 GTNH 专服双阶段通过，见 `TESTING.md` 第 408 节。

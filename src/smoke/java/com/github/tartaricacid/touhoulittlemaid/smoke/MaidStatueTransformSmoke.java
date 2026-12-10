@@ -17,8 +17,10 @@ import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.tileentity.TileEntityRendererDispatcher;
 import net.minecraft.client.renderer.tileentity.TileEntitySpecialRenderer;
 import net.minecraft.client.shader.Framebuffer;
+import net.minecraft.entity.EntityList;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.init.Blocks;
+import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.network.NetHandlerPlayServer;
@@ -26,6 +28,8 @@ import net.minecraft.network.NetworkManager;
 import net.minecraft.network.Packet;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.management.ItemInWorldManager;
+import net.minecraft.stats.StatBase;
+import net.minecraft.stats.StatList;
 import net.minecraft.world.WorldServer;
 import net.minecraft.world.WorldSettings;
 import net.minecraft.world.WorldType;
@@ -60,6 +64,7 @@ public final class MaidStatueTransformSmoke {
     private static final int SIZE = 512;
     private static final int X = 8, Y = 90, Z = 8;
     private volatile List<NBTTagCompound> statues;
+    private volatile List<NBTTagCompound> emptyStatues;
     private volatile Throwable serverFailure;
     private volatile boolean requested;
     private boolean serverDone;
@@ -117,6 +122,12 @@ public final class MaidStatueTransformSmoke {
                 public void sendPacket(Packet packet) {}
             };
             List<NBTTagCompound> result = new ArrayList<>();
+            List<NBTTagCompound> emptyResult = new ArrayList<>();
+            checkPhotoSerialization(world);
+            for (boolean creative : new boolean[] { false, true }) {
+                checkEmptyPhoto(world, player, creative, false, emptyResult);
+                checkEmptyPhoto(world, player, creative, true, emptyResult);
+            }
             NBTTagCompound maid = new NBTTagCompound();
             new EntityMaid(world).writeToNBT(maid);
             maid.setString("MaidSkin", "geckolib:winefox");
@@ -144,14 +155,124 @@ public final class MaidStatueTransformSmoke {
                     TileEntityStatue tile = (TileEntityStatue) world.getTileEntity(X, Y, Z);
                     if (tile.getSize() != size || tile.getFacing() != facing || !tile.isCoreBlock())
                         throw new AssertionError("native chisel size/direction mismatch");
+                    require(
+                        EntityList.getEntityString(new EntityMaid(world))
+                            .equals(
+                                tile.getExtraMaidData()
+                                    .getString("id")),
+                        "native chisel migrates a complete legacy photo without changing its entity type");
                     NBTTagCompound snapshot = new NBTTagCompound();
                     tile.writeToNBT(snapshot);
                     result.add(snapshot);
                 }
+            this.emptyStatues = emptyResult;
             this.statues = result;
         } catch (Throwable failure) {
             this.serverFailure = failure;
         }
+    }
+
+    private void checkPhotoSerialization(WorldServer world) {
+        EntityMaid maid = new EntityMaid(world);
+        String id = EntityList.getEntityString(maid);
+        require(
+            id != null && EntityList.stringToClassMapping.get(id) == EntityMaid.class,
+            "native maid entity id resolves through the actual registry");
+        ItemStack stored = new ItemStack(ModItems.PHOTO);
+        AbstractStoreMaidItem.storeMaidData(stored, maid);
+        require(
+            id.equals(
+                stored.getTagCompound()
+                    .getCompoundTag(AbstractStoreMaidItem.MAID_INFO)
+                    .getString("id")),
+            "new photo serialization includes the native registered entity id");
+        NBTTagCompound legacy = new NBTTagCompound();
+        maid.writeToNBT(legacy);
+        require(!legacy.hasKey("id"), "the earlier port's writeToNBT photo format has no entity id");
+        ItemStack photo = new ItemStack(ModItems.PHOTO);
+        AbstractStoreMaidItem.setMaidData(photo, legacy);
+        ItemStack original = photo.copy();
+        require(
+            id.equals(
+                AbstractStoreMaidItem.getMaidData(photo)
+                    .getString("id")),
+            "complete legacy photo data acquires the native maid id when read");
+        require(ItemStack.areItemStacksEqual(original, photo), "legacy photo migration preserves exact source NBT");
+        System.out.println("MAID_STATUE_PHOTO_ID_PASS id=" + id + " newStorage=true legacyPhoto=true sourceNbt=true");
+    }
+
+    private void checkEmptyPhoto(WorldServer world, EntityPlayerMP player, boolean creative, boolean emptyMaidInfo,
+        List<NBTTagCompound> snapshots) {
+        player.theItemInWorldManager
+            .setGameType(creative ? WorldSettings.GameType.CREATIVE : WorldSettings.GameType.SURVIVAL);
+        StatBase achievement = StatList.func_151177_a("achievement.touhou_little_maid.chisel_statue");
+        require(achievement != null, "native chisel achievement registered");
+        player.func_147099_x()
+            .func_150873_a(player, achievement, 0);
+        for (int dx = -3; dx <= 3; dx++)
+            for (int dz = -3; dz <= 3; dz++) for (int dy = 0; dy < 7; dy++) world.setBlockToAir(X + dx, Y + dy, Z + dz);
+        world.setBlock(X, Y, Z, Blocks.clay);
+        int photoSlot = BackhandCompat.isLoaded() ? BackhandCompat.getOffhandSlot(player) : 1;
+        ItemStack chisel = new ItemStack(ModItems.CHISEL);
+        player.inventory.setInventorySlotContents(0, chisel);
+        player.inventory.setInventorySlotContents(photoSlot, new ItemStack(Items.paper));
+        require(
+            !player.theItemInWorldManager.activateBlockOrUseItem(player, world, chisel, X, Y, Z, 1, .5F, .5F, .5F),
+            "non-photo cannot carve clay");
+        require(
+            world.getBlock(X, Y, Z) == Blocks.clay && chisel.getItemDamage() == 0
+                && player.func_147099_x()
+                    .writeStat(achievement) == 0,
+            "non-photo preserves material, durability and achievement");
+        ItemStack photo = new ItemStack(ModItems.PHOTO);
+        if (emptyMaidInfo) AbstractStoreMaidItem.setMaidData(photo, new NBTTagCompound());
+        ItemStack before = photo.copy();
+        player.inventory.setInventorySlotContents(photoSlot, photo);
+        world.setBlock(X + 1, Y, Z, Blocks.stone);
+        require(
+            !player.theItemInWorldManager.activateBlockOrUseItem(player, world, chisel, X + 1, Y, Z, 1, .5F, .5F, .5F),
+            "empty photo still requires clay");
+        require(
+            chisel.getItemDamage() == 0 && player.func_147099_x()
+                .writeStat(achievement) == 0,
+            "non-clay does not damage or award");
+        require(
+            player.theItemInWorldManager.activateBlockOrUseItem(player, world, chisel, X, Y, Z, 1, .5F, .5F, .5F),
+            "native empty photo carves the clicked clay creative=" + creative + " emptyMaidInfo=" + emptyMaidInfo);
+        require(world.getTileEntity(X, Y, Z) instanceof TileEntityStatue, "empty photo creates real statue tile");
+        TileEntityStatue tile = (TileEntityStatue) world.getTileEntity(X, Y, Z);
+        require(
+            tile.isCoreBlock() && tile.getSize() == TileEntityStatue.Size.TINY
+                && tile.getExtraMaidData() != null
+                && tile.getExtraMaidData()
+                    .hasNoTags(),
+            "empty photo creates a tiny core with an empty non-null compound");
+        require(
+            chisel.getItemDamage() == (creative ? 0 : 1),
+            "native creative exemption and tiny survival chisel cost remain");
+        require(
+            player.func_147099_x()
+                .writeStat(achievement) == 1,
+            "empty photo carving awards native achievement");
+        require(
+            ItemStack.areItemStacksEqual(before, player.inventory.getStackInSlot(photoSlot)),
+            "empty photo stack and exact source NBT are preserved");
+        NBTTagCompound snapshot = new NBTTagCompound();
+        tile.writeToNBT(snapshot);
+        TileEntityStatue restored = new TileEntityStatue();
+        restored.readFromNBT(snapshot);
+        require(
+            restored.getExtraMaidData() != null && restored.getExtraMaidData()
+                .hasNoTags() && restored.isCoreBlock() && restored.getSize() == TileEntityStatue.Size.TINY,
+            "native tile NBT reload retains empty non-null data and carved shape");
+        snapshots.add(snapshot);
+        System.out.println(
+            "MAID_STATUE_EMPTY_PHOTO_CASE creative=" + creative
+                + " emptyMaidInfo="
+                + emptyMaidInfo
+                + " backhand="
+                + BackhandCompat.isLoaded()
+                + " PASS");
     }
 
     @SubscribeEvent
@@ -208,6 +329,70 @@ public final class MaidStatueTransformSmoke {
                         "TESR pixels match native occupied center and four-way pose " + id);
                     require(GL11.glGetError() == GL11.GL_NO_ERROR, "no GL errors " + id);
                 }
+                require(this.emptyStatues.size() == 4, "all four empty-photo native cases captured");
+                for (int i = 0; i < this.emptyStatues.size(); i++) {
+                    TileEntityStatue tile = new TileEntityStatue();
+                    tile.readFromNBT(this.emptyStatues.get(i));
+                    tile.setWorldObj(mc.theWorld);
+                    TileEntitySpecialRenderer renderer = TileEntityRendererDispatcher.instance.getSpecialRenderer(tile);
+                    require(
+                        renderer instanceof TileEntityStatueRenderer,
+                        "empty statue uses registered production TESR");
+                    setup(mc, frame);
+                    renderer.renderTileEntityAt(tile, 0, 0, 0, 0);
+                    byte[] actual = pixels();
+                    image(mc, "statue-empty-" + i + ".png", actual);
+                    TileEntityStatue baseOnly = new TileEntityStatue();
+                    baseOnly.readFromNBT(this.emptyStatues.get(i));
+                    baseOnly.setWorldObj(mc.theWorld);
+                    baseOnly.setForgeData(tile.getSize(), true, X, Y, Z, tile.getFacing(), tile.getAllBlocks(), null);
+                    setup(mc, frame);
+                    renderer.renderTileEntityAt(baseOnly, 0, 0, 0, 0);
+                    byte[] base = pixels();
+                    require(painted(base) > 100, "empty statue actually draws a visible base");
+                    require(Arrays.equals(actual, base), "empty photo TESR draws the base without a maid");
+                    NBTTagCompound noId = new NBTTagCompound();
+                    noId.setString("MaidSkin", "geckolib:winefox");
+                    tile.setForgeData(tile.getSize(), true, X, Y, Z, tile.getFacing(), tile.getAllBlocks(), noId);
+                    setup(mc, frame);
+                    renderer.renderTileEntityAt(tile, 0, 0, 0, 0);
+                    require(
+                        Arrays.equals(pixels(), base),
+                        "missing entity id skips the model even when a model key exists");
+                    noId.setString("id", "not_a_registered_maid");
+                    tile.setForgeData(tile.getSize(), true, X, Y, Z, tile.getFacing(), tile.getAllBlocks(), noId);
+                    setup(mc, frame);
+                    renderer.renderTileEntityAt(tile, 0, 0, 0, 0);
+                    require(Arrays.equals(pixels(), base), "unresolvable entity id also leaves only the base");
+                    NBTTagCompound valid = (NBTTagCompound) this.statues.get(0)
+                        .getCompoundTag("ExtraMaidData")
+                        .copy();
+                    tile.setForgeData(tile.getSize(), true, X, Y, Z, tile.getFacing(), tile.getAllBlocks(), valid);
+                    setup(mc, frame);
+                    renderer.renderTileEntityAt(tile, 0, 0, 0, 0);
+                    byte[] model = pixels();
+                    require(!Arrays.equals(model, base), "valid data remains a visible model above the same base");
+                    NBTTagCompound legacyTileData = new NBTTagCompound();
+                    tile.writeToNBT(legacyTileData);
+                    legacyTileData = (NBTTagCompound) legacyTileData.copy();
+                    legacyTileData.getCompoundTag("ExtraMaidData")
+                        .removeTag("id");
+                    NBTTagCompound original = (NBTTagCompound) legacyTileData.copy();
+                    TileEntityStatue legacyTile = new TileEntityStatue();
+                    legacyTile.readFromNBT(legacyTileData);
+                    legacyTile.setWorldObj(mc.theWorld);
+                    require(
+                        valid.getString("id")
+                            .equals(
+                                legacyTile.getExtraMaidData()
+                                    .getString("id")),
+                        "complete legacy statue data gains the actual registered maid id on tile load");
+                    require(original.equals(legacyTileData), "legacy tile migration preserves the input snapshot");
+                    setup(mc, frame);
+                    renderer.renderTileEntityAt(legacyTile, 0, 0, 0, 0);
+                    require(Arrays.equals(pixels(), model), "legacy statue load retains the same visible maid model");
+                    require(GL11.glGetError() == GL11.GL_NO_ERROR, "empty-photo controls leave no GL errors");
+                }
             } finally {
                 frame.deleteFramebuffer();
                 mc.getFramebuffer()
@@ -222,6 +407,11 @@ public final class MaidStatueTransformSmoke {
             System.out.println(
                 "MAID_STATUE_TRANSFORM_PASS checks=" + this.checks
                     + " nativeChisel=16 actualRegisteredTesr=true nativeVolumeCenter=true fourWayPose=true pixelEquality=true");
+            System.out.println(
+                "MAID_STATUE_EMPTY_PHOTO_PASS cases=4 nativeUse=true survivalCreative=true sourceNbt=true"
+                    + " durability=true achievement=true reload=true baseOnlyPixels=true noId=true unknownId=true"
+                    + " legacyPhoto=true legacyTile=true backhand="
+                    + BackhandCompat.isLoaded());
             finish(mc, null);
         } catch (Throwable failure) {
             finish(mc, failure);

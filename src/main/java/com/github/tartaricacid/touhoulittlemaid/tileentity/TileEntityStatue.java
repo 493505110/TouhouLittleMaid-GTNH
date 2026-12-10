@@ -8,6 +8,8 @@ import net.minecraft.network.play.server.S35PacketUpdateTileEntity;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.AxisAlignedBB;
 
+import com.github.tartaricacid.touhoulittlemaid.item.AbstractStoreMaidItem;
+
 /**
  * PORT: upstream {@code TileEntityStatue.java}. 1.7.10 has no
  * {@code BlockState}, so the tiny flag lives in block metadata and the size /
@@ -43,7 +45,7 @@ public class TileEntityStatue extends TileEntity {
         this.coreZ = coreZ;
         this.facing = facing;
         this.allBlocks = allBlocks == null ? new int[0] : allBlocks;
-        this.extraMaidData = extraMaidData;
+        this.extraMaidData = AbstractStoreMaidItem.migrateLegacyMaidData(extraMaidData);
         refresh();
     }
 
@@ -112,7 +114,8 @@ public class TileEntityStatue extends TileEntity {
         }
         this.facing = compound.getInteger(FACING_TAG);
         this.allBlocks = compound.getIntArray(ALL_BLOCKS_TAG);
-        this.extraMaidData = compound.hasKey(EXTRA_TAG, 10) ? compound.getCompoundTag(EXTRA_TAG) : null;
+        this.extraMaidData = AbstractStoreMaidItem
+            .migrateLegacyMaidData(compound.hasKey(EXTRA_TAG, 10) ? compound.getCompoundTag(EXTRA_TAG) : null);
     }
 
     @Override

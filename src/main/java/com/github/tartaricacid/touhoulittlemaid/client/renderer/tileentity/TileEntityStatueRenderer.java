@@ -1,6 +1,8 @@
 package com.github.tartaricacid.touhoulittlemaid.client.renderer.tileentity;
 
 import net.minecraft.client.renderer.tileentity.TileEntitySpecialRenderer;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityList;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
 
@@ -8,6 +10,7 @@ import org.lwjgl.opengl.GL11;
 
 import com.github.tartaricacid.touhoulittlemaid.client.model.bedrock.StaticGeoModelLoader;
 import com.github.tartaricacid.touhoulittlemaid.client.model.bedrock.StaticGeoModelRenderer;
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.geo.render.built.GeoModel;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityStatue;
 
@@ -81,6 +84,10 @@ public class TileEntityStatueRenderer extends TileEntitySpecialRenderer {
     private void renderMaid(TileEntityStatue statue, float size) {
         NBTTagCompound data = statue.getExtraMaidData();
         if (data == null) {
+            return;
+        }
+        Class<? extends Entity> type = EntityList.stringToClassMapping.get(data.getString("id"));
+        if (type == null || !EntityMaid.class.isAssignableFrom(type)) {
             return;
         }
         GL11.glPushMatrix();
