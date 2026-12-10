@@ -10924,3 +10924,51 @@ Java 8 基础字节码及 Java 17 / 21 / 25 多版本选择有效。以上不替
 
 这些结果只记录当前工具预检障碍，不计为 IME 成功或游戏 IME 功能失败；
 系统 IME 仍待取得实际目标窗口后单独验证，不将完整 Unicode / SDL 文本注入替代系统输入法操作。
+
+## 411. P2：已有载具玩家换乘娱乐方块座位（AUD-84）
+
+2026-12-10 对照锁定上游 `8a3ac5e9` 的 `BlockJoy#use` 及精确官方 1.20.1 /
+Forge 47.2.0 的方块用物与 `Entity#startRiding` 调用链，确认键盘 / 书架 / 电脑的玩家交互不拒绝
+已有载具。此处与上游 `EntityChair` 明确要求玩家未乘坐的坐垫交互规则不同。
+本端只为玩家移除两处额外拒绝，保持女仆 AI 已乘坐与登座冷却门控。
+
+独立工作树 `C:/Users/zhou2008/.codex/worktrees/upstream-joy-player-transfer/TouhouLittleMaid-GTNH` 执行：
+
+```powershell
+.\gradlew.bat -g D:/Projects/TouhouLittleMaid-GTNH/_work/gradle-home `
+  "-Dorg.gradle.jvmargs=-Xmx2G -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" `
+  -I scripts/joy-player-transfer-smoke.gradle `
+  spotlessApply build compileJoyPlayerTransferRegressionJava runServer --console=plain
+```
+
+实际 Java 为 Temurin `25.0.5.1+2`，沿用默认 configuration cache。
+同一夹具先对未修复生产实现执行：三类娱乐方块的持物、已占用、外层 Forge 取消、步行、
+女仆已有载具和女仆登座冷却共 18 组对照均通过，随后首个已乘坐玩家点击空闲键盘的成功断言失败。
+证据为该树 `_work/joy84-evidence/baseline.log`，`BUILD FAILED in 9m 34s`，隔离目录
+`_work/joy-player-transfer-smoke/run-1796886288524/result.txt=FAIL`。该失败包含首次 RFG 准备开销，
+不视为构建或测试通过。
+
+修复后同命令 `BUILD SUCCESSFUL in 2m 36s`，37 任务（15 执行、22 up-to-date），配置缓存保存；
+日志为 `_work/joy84-evidence/fixed.log`，新目录
+`_work/joy-player-transfer-smoke/run-1796886952736/result.txt=PASS`。实际 marker：
+
+```text
+JOY_PLAYER_TRANSFER_PASS scenarios=30 checks=256 nativeBlockUse=true joy=keyboard/bookshelf/computer mounts=chair/broom modes=survival/creative onFoot=true held=true occupied=true blockCancel=true maidRiding=true maidCooldown=true
+```
+
+12 个正例覆盖三类方块、原坐垫 / 扫帚、生存 / 创造组合。全部走真实 `ItemInWorldManager`
+方块用物入口，验证原生 Forge 方块事件、恰好一个生产 `EntitySit` 加入、世界索引和 TE 座位记录，
+以及新旧载具的双向乘客关系。18 组对照保留原先拒绝与步行行为；夹具没有直接给玩家改骑乘字段。
+所用 `EntityPlayerMP` 的内存网络接收器不建立实际 socket，不能据此声称真实联机包或客户端交互已验证。
+
+另在 `DedicatedBehaviorChecks` 补齐三类方块从扫帚换乘的实际方块用物检查，
+runner 必须发现完整 marker
+`DEDICATED_JOY_PLAYER_TRANSFER_PASS cases=3 nativeBlockUse=true oldDetached=true targetMounted=true actualSocket=false`。
+本节的独立专项没有执行该发布包控制器；JDK 25 打包检查与最终 Java 17 完整 GTNH 实际运行分别记录，
+不将控制器存在当作运行通过。
+
+控制器补充后以同一 JDK 执行 `-I scripts/maid-dedicated-acceptance.gradle spotlessApply build
+verifyMaidDedicatedAcceptanceJars --console=plain`，日志 `_work/joy84-evidence/controller-build.log`
+为 `BUILD SUCCESSFUL in 1m 3s`，43 任务（11 执行、32 up-to-date），配置缓存保存；
+独立 addon / 控制器分别有 5 / 20 类通过 Java 17 字节码检查。
+`git diff --check` 和专服 runner PowerShell 语法解析通过，本节仍不预记最终发布包控制器实际运行结果。

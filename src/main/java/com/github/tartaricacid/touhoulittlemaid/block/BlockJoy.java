@@ -91,7 +91,7 @@ public abstract class BlockJoy extends Block {
         if (world.isRemote) {
             return true;
         }
-        if (player.getHeldItem() != null || player.ridingEntity != null) {
+        if (player.getHeldItem() != null) {
             return false;
         }
         return trySit(world, x, y, z, player);
@@ -99,7 +99,8 @@ public abstract class BlockJoy extends Block {
 
     /** Shared, server-side entry point for player interaction and maid home AI. */
     public boolean trySit(World world, int x, int y, int z, EntityLivingBase passenger) {
-        if (world.isRemote || passenger.ridingEntity != null
+        // PORT: upstream player startRiding changes vehicles; AI boarding still requires an unmounted maid.
+        if (world.isRemote || passenger.ridingEntity != null && !(passenger instanceof EntityPlayer)
             || !passenger.isEntityAlive()
             || passenger instanceof EntityMaid maid && maid.isBoardingOnCooldown()) {
             return false;

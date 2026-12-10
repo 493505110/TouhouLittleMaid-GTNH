@@ -53,6 +53,7 @@ import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.entity.EntityJoinWorldEvent;
 import net.minecraftforge.event.world.BlockEvent;
 
+import com.github.tartaricacid.touhoulittlemaid.block.BlockJoy;
 import com.github.tartaricacid.touhoulittlemaid.block.ModBlocks;
 import com.github.tartaricacid.touhoulittlemaid.block.properties.GomokuPart;
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
@@ -86,6 +87,7 @@ import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 import com.github.tartaricacid.touhoulittlemaid.task.TaskBoardGames;
 import com.github.tartaricacid.touhoulittlemaid.task.TaskIdle;
 import com.github.tartaricacid.touhoulittlemaid.task.TaskNormalFarm;
+import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityJoy;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityMaidBed;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityPicnicMat;
 import com.mojang.authlib.GameProfile;
@@ -137,6 +139,7 @@ public final class DedicatedBehaviorChecks {
             upstreamRound10Wiring();
             vehicleNameTags();
             vehicleTransfer();
+            joyPlayerTransfer();
             broomBoardingBounds();
             powerPointClock();
             canceledItemJoins();
@@ -207,6 +210,63 @@ public final class DedicatedBehaviorChecks {
             this.world.removeEntity(original);
             this.world.removeEntity(target);
         }
+    }
+
+    private void joyPlayerTransfer() {
+        final int z = 580;
+        BlockJoy[] blocks = { (BlockJoy) ModBlocks.KEYBOARD, (BlockJoy) ModBlocks.BOOKSHELF,
+            (BlockJoy) ModBlocks.COMPUTER };
+        EntityPlayerMP visitor = player(this.world);
+        for (int index = 0; index < blocks.length; index++) {
+            int x = 650 + 4 * index;
+            BlockJoy block = blocks[index];
+            floor(x - 2, x + 2, z - 2, z + 2);
+            require(this.world.setBlock(x, Y, z, block), "release joy transfer places the actual block");
+            EntityBroom original = new EntityBroom(this.world);
+            original.setPosition(x + 0.5D, Y + 1, z + 1.5D);
+            this.fixtures.add(original);
+            EntitySit target = null;
+            try {
+                require(this.world.spawnEntityInWorld(original), "release original joy-transfer broom joins world");
+                visitor.inventory.setInventorySlotContents(0, null);
+                visitor.setSneaking(false);
+                visitor.setPosition(original.posX, original.posY, original.posZ);
+                visitor.mountEntity(original);
+                require(
+                    visitor.ridingEntity == original && original.riddenByEntity == visitor,
+                    "release joy transfer starts with reciprocal native riding relationship");
+                require(
+                    visitor.theItemInWorldManager
+                        .activateBlockOrUseItem(visitor, this.world, null, x, Y, z, 1, 0.5F, 1.0F, 0.5F),
+                    "release empty-hand native block use accepts joy transfer");
+                require(visitor.ridingEntity instanceof EntitySit, "release joy use mounts a production seat");
+                target = (EntitySit) visitor.ridingEntity;
+                this.fixtures.add(target);
+                require(
+                    target.riddenByEntity == visitor && original.riddenByEntity == null && !original.isDead,
+                    "release joy transfer detaches old broom and mounts the target reciprocally");
+                require(
+                    this.world.getEntityByID(target.getEntityId()) == target && block.joyType()
+                        .equals(target.getJoyType()),
+                    "release target seat is indexed and has the actual block joy type");
+                require(
+                    this.world.getTileEntity(x, Y, z) instanceof TileEntityJoy
+                        && ((TileEntityJoy) this.world.getTileEntity(x, Y, z)).getSitEntityId() == target.getEntityId(),
+                    "release joy tile records the actual joined seat");
+            } finally {
+                visitor.mountEntity(null);
+                if (target != null) {
+                    target.setPosition(620, Y + 10, 620);
+                    this.world.removeEntity(target);
+                }
+                original.setPosition(620, Y + 10, 620);
+                this.world.removeEntity(original);
+                this.world.setBlockToAir(x, Y, z);
+            }
+        }
+        System.out.println(
+            "DEDICATED_JOY_PLAYER_TRANSFER_PASS cases=3 nativeBlockUse=true oldDetached=true"
+                + " targetMounted=true actualSocket=false");
     }
 
     private void broomBoardingBounds() {

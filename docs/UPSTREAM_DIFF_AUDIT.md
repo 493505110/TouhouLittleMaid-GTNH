@@ -1704,3 +1704,22 @@ dispatcher 重复调用自定义 hook，失败日志没有给出实际数量；�
   现改用现有 `isValidId`，保留空值 / ID 格式边界；消息 handler 和实体 setter 已支持此行为，无需修改。
 - 现有模型 UI / 声音专项没有固定断言旧 catalog 门控，本片没有新增独立套件。完整构建为直接执行证据，
   未将正常模型选择的既有结果外推为该未安装包场景已实际发包验证。
+
+### AUD-84：玩家已有载具时不能换乘娱乐方块座位
+
+- 阶段 P2，严重度低；已修复，JDK 25 完整构建与 30 场景 256 项原生专项通过，见 `TESTING.md` 第 411 节。
+- U `block/BlockJoy.java:49–64` 的玩家交互只检查手为空、真实娱乐 TE 和旧座位占用，随后调用
+  `Player#startRiding(newSitEntity)`；没有 `isPassenger` 拒绝。精确官方 1.20.1 的
+  `Entity#startRiding(Entity,boolean):2092–2125` 在资格通过后先解除旧载具再绑定新载具，
+  `canRide:2129` 只检查潜行与 boarding cooldown。Forge 47.2.0 的新增乘坐事件没有为普通玩家附加此限制；
+  上游 `MaidMountEvent` 仅处理女仆。
+- 已核对官方 `ServerGamePacketListenerImpl#handleUseItemOn:1107–1161`、
+  `ServerPlayerGameMode#useItemOn:322–368` 与精确 Forge patch：正常空手、范围和权限有效时，
+  已骑乘不会阻止方块入口。目标 `NetHandlerPlayServer#processPlayerBlockPlacement` /
+  `ItemInWorldManager#activateBlockOrUseItem` 同样没有额外的已有载具拒绝，且原生 `EntityPlayer#mountEntity`
+  能正确解除旧载具的 `riddenByEntity` 后换乘。
+- L `BlockJoy#onBlockActivated` 与共享 `trySit` 原来各有一处 `ridingEntity != null` 早退。
+  玩家乘扫帚 / 坐垫，空手右击空闲键盘、书架或电脑时，上游创建娱乐座位并换乘，本端拒绝。
+  现只对玩家放行两处门控，女仆 / 其它生物已有载具以及女仆登座冷却仍按原 AI 入口处理。
+- 本项独立于 `EntityChair#interact` 的坐垫玩家门控：上游坐垫自身仍要求 `!player.isPassenger()`，不在本片放开。
+  三类娱乐方块的发布包控制器与 runner 必需 marker 已补充，实际完整 GTNH 运行另行记录。
