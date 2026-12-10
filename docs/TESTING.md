@@ -11030,3 +11030,60 @@ DEDICATED_JAR_JAVA17_PASS tlm-dedicated-acceptance.jar classes=21
 `DEDICATED_SCARECROW_FACING_PASS directions=4 nativeItemBlock=true collision=true ray=true`。
 当前只准备并构建该控制器，最终合并包的 Java 17 完整 GTNH 专服实际执行由最终验收另记；
 不据开发客户端专项外推真实 socket、性能、系统 IME 或真人听测通过。
+
+## 416. P6：9418068 固定发布包完整 GTNH 双端验收
+
+2026-12-10 在主目录 `9418068` 干净检出执行本地编排脚本
+`_work/upstream-round14-fixes/run-integrated-acceptance.ps1 -SourceCommit 9418068`。
+它先用 Temurin `25.0.5.1+2` 执行以下构建，随后将同一个生产 JAR 分别交给正式双端 runner：
+
+```powershell
+.\gradlew.bat -g D:/Projects/TouhouLittleMaid-GTNH/_work/gradle-home `
+  '-Dorg.gradle.jvmargs=-Xmx2G -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8' `
+  -I scripts/maid-dedicated-acceptance.gradle -I scripts/maid-client-smoke.gradle `
+  spotlessApply build verifyMaidDedicatedAcceptanceJars packageMaidClientSmoke --console=plain
+```
+
+`_work/upstream-round14-fixes/integrated-9418068.log` 为 `BUILD SUCCESSFUL in 1m 58s`，
+47 任务（28 执行、19 up-to-date），配置缓存保存；构建前后均检查工作区干净。
+固定输入 `build/libs/touhou_little_maid-9418068.jar` 的 SHA-256 为
+`B3E845B6DD076D75A861730833343EC9BCC89ADDEA91D1666224F106D6A93669`，长度 30,513,786 字节。
+`final-jar-check-9418068.json` 为 PASS：完整解压读取 6,824 条目，检查必需资源与许可、
+无测试类混入及 4,375 类字节码；base 不高于 Java 8，Java 17 / 21 / 25 的 MR 选择有效。
+
+专服调用 `scripts/run-maid-dedicated-acceptance.ps1`，参数为
+`-JavaExecutable _work/gradle-home/jdks/eclipse_adoptium-17-amd64-windows.2/bin/java.exe -JavaMajor 17`
+`-ReleaseJar build/libs/touhou_little_maid-9418068.jar`
+`-SourceServerDirectory _work/full-pack-smoke/server-2.9.0 -SkipBuild -TimeoutSeconds 1800`。
+实际 Java 为 Temurin `17.0.21+9`；隔离目录
+`_work/maid-dedicated-acceptance/java17-20261210-153727-041` 的 write / read 均 PASS 并正常停止。
+再执行本地 `verify-final-dedicated.ps1 -Run <该目录> -Jar <固定输入> -SourceCommit 9418068`，
+逐份核对源输入 / 运行副本 SHA 和双阶段日志，`final-verification.json` 为 PASS：
+221 源输入、217 保留来源、3 注入、220 运行 JAR，以及 22 个本轮关键 marker。
+AUD-84 三类娱乐方块实际换乘、AUD-85 四方向真实稻草人放置 / 碰撞 / 射线和 AUD-82 七组座位生命周期
+均已由发布包控制器执行；这补足第 411–412 节当时尚未执行的整包证据。
+
+客户端由本地 `run-final-client.ps1` 调用 `scripts/run-maid-full-pack-smoke.ps1` 的 visual / 1 名模式，
+同样使用上述 Java 17 与生产 SHA，Mesa `26.2.6` / llvmpipe 和既有 Mesa 预加载 agent。
+隔离目录 `_work/maid-full-pack-smoke/visual-1-20261210-154841-800` 为 PASS，正常关闭；
+归档 `runs/20261210-155635-621/count-1`。
+本地 `verify-final-client.ps1 -Run <该目录> -Jar <固定输入> -SourceCommit 9418068` 实际执行通过，
+`final-verification.json` 核对 243 运行 JAR、241 官方来源 SHA、14 必需 marker 与 21 张截图。
+控制器 SHA 为 `983D5A0F7761BF798D6C7E395A4E1DC40FF7793C066CE96BEBB8426BEBC5EFC6`。
+定位矩阵、背部 / 头部附件、旗帜、254 模型 / 16 页图集、四 GUI 与 complete 均通过，未出现 `MAID_CLIENT_FAIL`。
+粒子实际 marker 为：
+
+```text
+MAID_GARAGE_KIT_RELEASE_PARTICLE_PASS checks=430 hitSides=6 directFragments=64 dispatcherClayCalls=2 dispatcherFragments=128 clay=true
+```
+
+21 张原始截图已逐张查看，记录在本地 `client941-screenshot-review.md` / `.json`。
+实际组成是 16 页附件、四个不同 GUI 和一张完全重复的声音页；最后截图尚未刷新世界帧缓冲，
+不能当作独立世界场景图。主体 / 装备可见，未见空白模型槽或明显缺纹理；
+图集按头高缩放，部分大翼 / 特效越格或被页边缘裁剪，不能宣称所有装饰完整无裁剪。
+声音页未选择包，空预览符合 `selectedPack` 条件；此图不证明播放听感。
+
+上述为该固定 SHA 的完整包回归证据，不能外推后续床 / 背包等代码或新的性能改动。
+控制器使用内存网络接收器，相关 marker 的 `actualSocket=false` 保持原边界；
+本轮日志显示 OpenAL 默认设备初始化失败并降为 NoSound，未完成真人听测。
+系统 IME 也未执行，工具预检障碍见第 410 节；大量同屏性能另行采样验收。
