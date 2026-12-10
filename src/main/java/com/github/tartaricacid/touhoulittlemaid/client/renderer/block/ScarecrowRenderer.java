@@ -65,7 +65,7 @@ public class ScarecrowRenderer implements ISimpleBlockRenderingHandler {
             tessellator.setColorOpaque_F(shade, shade, shade);
             for (int i = 0; i < 4; i++) {
                 double[] point = rotate(vertices[i], quad.rotation, quad.rotationAxis, quad.rotationOrigin);
-                rotateFacing(point, meta & 3);
+                rotateFacing(point, meta & 3, 16);
                 float u = icon.getMinU() + (float) (quad.uv[i][0] / 16.0D) * (icon.getMaxU() - icon.getMinU());
                 float v = icon.getMinV() + (float) (quad.uv[i][1] / 16.0D) * (icon.getMaxV() - icon.getMinV());
                 tessellator.addVertexWithUV(x + point[0] / 16.0D, y + point[1] / 16.0D, z + point[2] / 16.0D, u, v);
@@ -77,7 +77,7 @@ public class ScarecrowRenderer implements ISimpleBlockRenderingHandler {
 
     private static float shade(double[] sourceNormal, double rotation, int rotationAxis, int facing) {
         double[] normal = rotateVector(sourceNormal, rotation, rotationAxis);
-        rotateFacing(normal, facing);
+        rotateFacing(normal, facing, 0);
         if (normal[1] > 0.5D) {
             return 1.0F;
         }
@@ -212,21 +212,23 @@ public class ScarecrowRenderer implements ISimpleBlockRenderingHandler {
         };
     }
 
-    private static void rotateFacing(double[] point, int facing) {
+    // PORT: upstream blockstates/scarecrow.json uses SOUTH as its unrotated model.
+    // Positions rotate around the block center; directions rotate around zero.
+    private static void rotateFacing(double[] point, int facing, double extent) {
         double x = point[0];
         double z = point[2];
         switch (facing) {
-            case 1 -> {
-                point[0] = 16 - x;
-                point[2] = 16 - z;
+            case 0 -> {
+                point[0] = extent - x;
+                point[2] = extent - z;
             }
             case 2 -> {
-                point[0] = z;
-                point[2] = 16 - x;
+                point[0] = extent - z;
+                point[2] = x;
             }
             case 3 -> {
-                point[0] = 16 - z;
-                point[2] = x;
+                point[0] = z;
+                point[2] = extent - x;
             }
             default -> {}
         }

@@ -96,7 +96,8 @@ public class BlockScarecrow extends Block {
     @Override
     public void onBlockPlacedBy(World world, int x, int y, int z, EntityLivingBase placer, ItemStack stack) {
         int yawIndex = MathHelper.floor_double(placer.rotationYaw * 4.0F / 360.0F + 0.5D) & 3;
-        int[] facing = { 0, 3, 1, 2 };
+        // PORT: upstream placement uses the player's horizontal direction, without the usual opposite-facing rule.
+        int[] facing = { 1, 2, 0, 3 };
         int meta = facing[yawIndex];
         if (y + 1 < world.getHeight() && world.getBlock(x, y + 1, z)
             .isReplaceable(world, x, y + 1, z)) {

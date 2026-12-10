@@ -134,6 +134,7 @@ public final class DedicatedBehaviorChecks {
             navigationAndFood();
             landEvaluator();
             joySeatLifecycle();
+            new DedicatedScarecrowChecks().check(world, this.player);
             upstreamRound7Wiring();
             upstreamRound8Wiring();
             upstreamRound10Wiring();

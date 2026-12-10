@@ -10972,3 +10972,61 @@ verifyMaidDedicatedAcceptanceJars --console=plain`，日志 `_work/joy84-evidenc
 为 `BUILD SUCCESSFUL in 1m 3s`，43 任务（11 执行、32 up-to-date），配置缓存保存；
 独立 addon / 控制器分别有 5 / 20 类通过 Java 17 字节码检查。
 `git diff --check` 和专服 runner PowerShell 语法解析通过，本节仍不预记最终发布包控制器实际运行结果。
+
+## 412. P2 / P5：稻草人真实放置朝向、非对称碰撞及模型基准（AUD-85）
+
+上游 `BlockScarecrow#getStateForPlacement` 使用玩家水平同向，原生 yaw 0 / 90 / 180 / 270 对应
+SOUTH / WEST / NORTH / EAST。本端原先放置相反 metadata，又以相反模型基准渲染，外观偶然抵消，
+但上半非对称碰撞和射线仍处于反侧。现将放置映射改为 `{1,2,0,3}`，渲染按上游 blockstates
+SOUTH=0、NORTH=180、WEST=90、EAST=270 解释已有方向值；法线以零原点旋转，避免对侧光错误应用模型平移。
+没有修改模型 / 纹理资产或引入新依赖。已有方块继续使用保存的方向，其模型会改为与碰撞一致；
+不按无法恢复的历史玩家 yaw 猜测翻转存档。
+
+独立工作树 `_work/scarecrow85/baseline-build.log` 的 JDK `25.0.5.1+2` 完整构建及新专项编译通过，
+8m50s、43 任务（42 执行、1 up-to-date），配置缓存保存。
+随后在未修改生产的状态下执行真实客户端负基线：`_work/scarecrow-facing/baseline/result.txt=FAIL`，
+`baseline.log` 为 `BUILD FAILED in 2m 11s`，错误为 `both native halves face the player yaw=0`。
+此前真实生存 `ItemInWorldManager#activateBlockOrUseItem` / `ItemBlock` 已创建上下半体并消费物品，
+首个玩家 yaw 0 的 metadata 检查即暴露旧相反映射；未将该失败伪记为渲染或碰撞检查已执行。
+
+生产修复后首跑 `_work/scarecrow-facing/fixed/` 已通过四方向服务端放置 / 碰撞 / 射线 marker，
+但客户端等待测试位置的区块 metadata。合成测试玩家没有真实 socket / 区块订阅，真正客户端出生在别处，
+该等待不能证明生产同步失败。停止该次测试进程并保留日志；仅将服务器真实放置后的八个 metadata
+快照通过只读 `IBlockAccess` 交给实际客户端 handler，光照等其余查询委托真实客户端世界。
+没有修改生产同步代码或用预期 metadata 替代放置结果。客户端 bootstrap 保留 12000 tick 有限上限。
+
+随后执行以下命令，完整构建、控制器验证及客户端专项均成功：
+
+```powershell
+.\gradlew.bat -g D:/Projects/TouhouLittleMaid-GTNH/_work/gradle-home `
+  "-Dorg.gradle.jvmargs=-Xmx2G -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" `
+  -I scripts/maid-dedicated-acceptance.gradle -I scripts/maid-scarecrow-facing-smoke.gradle `
+  -I _work/scarecrow85/mesa26.gradle -PscarecrowFacingDir=_work/scarecrow-facing/fixed-snapshot `
+  spotlessApply build verifyMaidDedicatedAcceptanceJars runClient --console=plain
+```
+
+本地 `mesa26.gradle` 沿用既有 Java 17 兼容预加载 agent、Mesa `26.2.6` / llvmpipe、DIRECT 路径，
+不关闭配置缓存；默认旧 Mesa 的 FFP shader 链接问题不通过修改生产渲染绕过。
+修复后的客户端专项从四方向真实生存 ItemBlock 放置开始，检查两半 metadata 和消费、
+原生 World 占用 / 空隙碰撞扫描及非对称部位射线；客户端通过 `RenderingRegistry` 实际注册 handler
+提交上下半 8 份 Tessellator 网格，按随附模型第一元素及上游 blockstates 的独立预期检查首个顶点，
+另检查侧面轴向着色、实际 GL 绘图非空和四张截图。此范围不等于所有模型顶点 / 纹理的穷尽像素比较。
+
+`_work/scarecrow85/fixed-snapshot.log` 为 `BUILD SUCCESSFUL in 1m 52s`，48 任务（6 执行、42 up-to-date），
+配置缓存保存，退出 0；`_work/scarecrow-facing/fixed-snapshot/result.txt=PASS`。实际输出：
+
+```text
+MAID_SCARECROW_PLACEMENT_PASS cases=4 nativeItemBlock=true survival=true bothHalves=true worldCollision=true worldRay=true
+MAID_SCARECROW_FACING_PASS checks=135 nativePlacement=4 registeredMeshes=8 worldCollision=true worldRay=true modelVertex=true axisShade=true screenshots=4
+DEDICATED_JAR_JAVA17_PASS tlm-independent-backpack-addon.jar classes=5
+DEDICATED_JAR_JAVA17_PASS tlm-dedicated-acceptance.jar classes=21
+```
+
+逐张查看 `screenshots/scarecrow-yaw-0.png`、`scarecrow-yaw-90.png`、`scarecrow-yaw-180.png`、
+`scarecrow-yaw-270.png`，四方向模型、底座与随模型旋转的小物件可见，未出现空白 / 裁剪；
+这些是独立受控帧缓冲绘图，不能据此声称实际区块网格跨 socket 同步已验证。
+
+发布包专服控制器另加入原生四方向放置 / 碰撞 / 射线检查，要求精确 marker
+`DEDICATED_SCARECROW_FACING_PASS directions=4 nativeItemBlock=true collision=true ray=true`。
+当前只准备并构建该控制器，最终合并包的 Java 17 完整 GTNH 专服实际执行由最终验收另记；
+不据开发客户端专项外推真实 socket、性能、系统 IME 或真人听测通过。

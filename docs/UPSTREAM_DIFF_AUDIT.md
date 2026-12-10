@@ -1723,3 +1723,18 @@ dispatcher 重复调用自定义 hook，失败日志没有给出实际数量；�
   现只对玩家放行两处门控，女仆 / 其它生物已有载具以及女仆登座冷却仍按原 AI 入口处理。
 - 本项独立于 `EntityChair#interact` 的坐垫玩家门控：上游坐垫自身仍要求 `!player.isPassenger()`，不在本片放开。
   三类娱乐方块的发布包控制器与 runner 必需 marker 已补充，实际完整 GTNH 运行另行记录。
+### AUD-85：稻草人放置方向与模型基准互相抵消，碰撞未抵消
+
+- 阶段 P2 / P5，严重度中；已修复，JDK 25 完整构建和原生客户端 135 项专项通过，见 `TESTING.md` 第 412 节。
+- U `block/BlockScarecrow.java:84–90` 的 `getStateForPlacement` 使用 `context.getHorizontalDirection()`，
+  是玩家水平同向。精确原生 `UseOnContext#getHorizontalDirection` 经 `Entity#getDirection` 读取 yaw；
+  yaw 0 / 90 / 180 / 270 对应 SOUTH / WEST / NORTH / EAST。
+- L `BlockScarecrow#onBlockPlacedBy` 使用 `{0,3,1,2}`，metadata 的 0 / 1 / 2 / 3 却表示 NORTH / SOUTH / WEST / EAST，
+  因而每次保存相反朝向。上半非对称碰撞 / 射线盒按 metadata 选择，普通玩家 yaw 0 放置时，
+  旧实现得到 NORTH 的 Z=7.5..13.5，而上游 SOUTH 应为 Z=2.5..8.5（单位 1/16 格）。
+- U `blockstates/scarecrow.json` 以 SOUTH 为未旋转模型，NORTH=180、WEST=90、EAST=270；
+  L `ScarecrowRenderer#rotateFacing` 却以 NORTH 为未旋转基准且互换东西旋转。
+  两处错误在新放置的外观上互相抵消，不能据外观相同认为碰撞一致。
+- 修复需同时纠正放置映射与模型基准。法线旋转也必须围绕零原点，不能将顶点的模型坐标 16 单位平移用于法线；
+  旧实现因此将部分东西侧面错误着色。现有 metadata 仍表示原保存方向，不按无法恢复的历史玩家 yaw 猜测翻转存档。
+  历史已放置稻草人的模型会改为符合其保存朝向和碰撞；新放置按上游同向结算。
