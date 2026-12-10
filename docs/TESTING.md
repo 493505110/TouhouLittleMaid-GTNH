@@ -11214,3 +11214,43 @@ Temurin `25.0.5.1+2` 执行：
 `BUILD SUCCESSFUL in 9m 23s`，34 任务（17 执行、17 up-to-date），配置缓存保存。
 `git diff --check` 通过；未为这项单方法条件修正另建套件或启动游戏，
 不将构建与调用链检查描述为实际光效像素验证。第 416 节的旧固定包证据不包含本修复。
+
+## 419. P6：首轮 JFR 采样边界、线程身份与分析器兼容检查
+
+2026-12-10 的 `9418068` 完整包性能运行仅用于调查热点，不作为稳定 A/B 基线或性能达标证据。
+生产 SHA 与第 416 节相同。本地 `profile-baseline941/live-after-sample.jfr` 由 JFR consumer
+投影为 `window.events.json`；实际 Client thread 的 Java ID 18 / OS ID 22220 与 thread dump
+一致，JFR 保留创建时名称 `RFB-Main`，故使用该名字及 `Server thread` 选择角色。
+直接按字面 `Client thread` 筛选为零不能解释为客户端零成本。
+
+原始采样 marker 为 50 名全部移动、200 server tick、7 个实际渲染帧，7 帧可见女仆；
+8.9819634 秒、0.7793396263 FPS、平均 tick 49.8359625 ms、尖峰 2814.084 ms。
+客户端之后长时间停留 native 绘图，需要停止，缺少正常退出证据；
+秒精度 FML 时刻推导的内缩窗口为 `16:24:36.018037–16:24:43 +08:00`。
+选中 113 个 ExecutionSample、41 个 NativeMethodSample、92 个 ObjectAllocationSample。
+客户端 native 30/36 样本的 leaf 为 `GL11C.nglDrawElements`；29/36 栈包含女仆 mesh 提交链。
+样本同时含首次纹理 / 动画队列建立和世界后台工作，不能视为稳定每帧成本。
+JFR 不能将该 native 工作直接分解为 GPU、软件驱动、上传或等待各自耗时。
+
+本地分析器 `_work/upstream-round14-fixes/analyze-performance-jfr.py` 现优先读取唯一
+`SAMPLE_BEGIN` / `SAMPLE_END` 的 epochMillis / nanoTime，并要求 SAMPLE 中四个边界字段
+逐项相同；epoch 与单调时钟时长相差不得超过 50 ms，预热模式的 elapsedSeconds 还须在 10 ms 内一致。
+存在部分新字段或时钟冲突时拒绝分析，不静默回退；旧 marker 保留原秒精度窗口逻辑。
+JFR 事件使用 epoch 毫秒选窗，nanoTime 只核对时长，不视作 JFR 时间原点或纳秒精确边界。
+
+以下实际局部验证使用 bundled Python `3.12.16`：
+
+```powershell
+& 'C:/Users/zhou2008/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/python.exe' `
+  _work/upstream-round14-fixes/check-jfr-boundaries.py
+& 'C:/Users/zhou2008/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/python.exe' `
+  _work/upstream-round14-fixes/check-jfr-full-regression.py
+```
+
+`jfr-window-boundary-check.json` 为 PASS：旧窗口全部 10 字段一致、人工 epoch 30 秒窗口通过，
+时钟冲突和缺少 BEGIN 两个负例均被拒绝。`jfr-window-full-regression.json` 为 PASS：
+同一旧 `window.events.json` 走新旧窗口函数，top10000 不截断并按方法名比较后，
+113 / 41 / 92 个事件、全部计数及分配权重一致；没有重复导出或重读大型全量事件 JSON。
+这些仅证明本地分析器窗口逻辑 / 兼容性，不是新的 Minecraft 运行或优化结果。
+第 417 节预热门槛仍须由新的实际运行证明，大量同屏性能待办继续保留。
+
