@@ -188,6 +188,7 @@ public final class DedicatedAcceptanceSmoke {
                         DedicatedAltarRebornChecks.run(world);
                         new MaidHandLifecycleChecks().run(world, "all");
                         new MaidHandLifecycleChecks().run(world, "aud114-equal-stack");
+                        new MaidHandLifecycleChecks().run(world, "aud115-noai");
                     }
                     this.behaviorChecked = true;
                 }

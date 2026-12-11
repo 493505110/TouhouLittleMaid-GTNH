@@ -666,7 +666,7 @@ public final class MaidHandLifecycleChecks {
             }
             done(maid);
         }
-        // NoAI is set before starting these fixtures. A new explicit enable->disable transition still stops use.
+        // After AUD115, NoAI gates future AI starts while the independent existing item timer continues.
         EntityMaid noAi = maid();
         noAi.setNoAi(false);
         ItemStack noAiFood = tagged(FOOD, 3);
@@ -677,8 +677,11 @@ public final class MaidHandLifecycleChecks {
         noAi.setNoAi(true);
         advance(noAi, DURATION + 1);
         check(
-            !noAi.isUsingItem() && active.events == 0 && noAiFood.stackSize == 3,
-            active.label + ": documented current NoAI transition clears proactive use");
+            !noAi.isUsingItem() && active.events == 1
+                && noAiFood.stackSize == 2
+                && noAi.getItemInHand(1) == null
+                && countOwned(noAi, FOOD) == 2,
+            active.label + ": NoAI preserves the existing timer through one completion and ordinary hand-back");
         done(noAi);
         // Starting an unrelated main-hand use after cancellation must still restore old hidden state.
         EntityMaid later = maid();

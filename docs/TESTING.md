@@ -12149,3 +12149,33 @@ Java17.0.21 / runner退出0、18 retained、固定SHA与实际来源通过；四
 27项检查 / 38手动实体tick。等价及变数量栈继续第3tick、只消费当前栈并正常整理；
 改tag / 物品终止且无完成事件或消费。正式write已接同helper四例并构建，不将手动tick当自然Brain或socket验收。
 115生产尚未应用，不将已取得的负例或114构建当作115修复通过。
+
+114四例通过后提交 `3f5d8ef`，随后单独应用115生产、格式化后的core-policy迁移和115正式接线。
+只移除NoAI setter的额外 `stopUsingItem`；目标 / 移动暂停仍沿用原平台适配，
+cancel9 / all58中的NoAI场景改为验证原计时完成一次、消费一份及普通副手整理，场景数不变。
+同一完整构建命令在 `current-validation/aud115-build.log` 成功：JDK25.0.5.1+2、2m38s、
+47任务（28执行），configuration cache已保存；正式controller55类 / addon6类Java17与隔离通过。
+`current-validation/aud115-inputs/manifest.json` 冻结生产
+`0FC7729B9700B466D47E017D63A6663A9DA786D772CEF147188CFEEDCA235B1C`，
+迁移后的hand controller为 `A45234FCCDAD3DAEC25E3D810663FC1951E809B70942DAAA16724A28FD33F0D7`，
+正式controller为 `A8376230945E590CF564FDADCD4F94C76256434FC8302B043AF58390EA13F177`。
+停止daemon后以原负例controller187A分别运行115两例 / 114四例；all58使用新policy controllerA452，
+109/110 all80继续使用第438节冻结58FF。各运行均用同一新生产0FC7、精简v2模板及全新目录，
+当前正在串行验证，未将构建成功当作动态通过。
+
+上述串行验证现已全部终态通过，各Java17.0.21 / runner退出0、18 retained、固定输入SHA与实际来源通过，
+每组精确有序case、唯一summary、零FAIL：
+
+- `aud114115-resume/release-aud115-noai-20261212-065504-801/verification.json=PASS`：
+  两例 / 29检查 / 16手动tick，直接与借餐切换NoAI后继续原计时、完成一次并正常整理隐藏手物。
+- `aud114115-resume/release-aud114-equal-stack-20261212-065617-240/verification.json=PASS`：
+  四例 / 27检查 / 38手动tick，原187A controller回归。
+- `aud114115-resume/release-all-20261212-065720-208/verification.json=PASS`：
+  新A452 policy controller的58例 / 3,815检查 / 2,637手动tick；包含cancel9，没有重复启动cancel分类。
+- `_work/meal-event-remainder-20261212/formal-shared/release-all-20261212-065822-085/verification.json=PASS`：
+  原58FF controller的109/110联合80例回归，生产仍为同一0FC7。
+
+前三个目录仍位于 `_work/meal-hand-lifecycle-20261212/`。正式write使用同一迁移后helper，
+严格要求all58 / 114四例 / 115两例三个summary、64个case并拒绝额外marker；已完成构建。
+这里不覆盖自然Brain、实际socket或完整包既有NoAI命令 / 物理 / 被动盾 / 跨JVM场景；
+这些仍随最终同SHA完整GTNH验收复核，旧HOME / Brain / 呼吸后继迁移及动态回归也继续后续。

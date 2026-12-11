@@ -339,7 +339,7 @@ pause-when-empty-seconds=0
                 if ([regex]::Matches($log, 'DEDICATED_HAND_LIFECYCLE_SOURCE_PASS helper=[^\r\n]+ production=[^\r\n]+').Count -ne 1) {
                     throw 'Dedicated hand lifecycle suite lacks unique source provenance'
                 }
-                Assert-HandLifecycleFormalEvidence $log @('all', 'aud114-equal-stack')
+                Assert-HandLifecycleFormalEvidence $log @('all', 'aud114-equal-stack', 'aud115-noai')
                 if ([regex]::Matches($log, $xpSummary).Count -ne 1) {
                     throw 'Dedicated write lacks one complete native XP bottling suite summary'
                 }

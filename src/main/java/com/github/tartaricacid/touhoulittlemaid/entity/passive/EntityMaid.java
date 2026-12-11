@@ -367,7 +367,6 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
             stopRunningGoals(this.tasks);
             stopRunningGoals(this.targetTasks);
             setAttackTarget(null);
-            stopUsingItem();
             setBegging(false);
             setSnowballFightPose(-1, false);
             setMaidFlag(FLAG_SWIMMING, false);
