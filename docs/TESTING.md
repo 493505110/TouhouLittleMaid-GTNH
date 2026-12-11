@@ -11653,3 +11653,21 @@ nativePlayerInteraction=true accessChecked=true resetChecked=true sittingStates=
 `MAID_COMPASS_COMPARATOR_PASS mode=all checks=107 nativeOwner=true partialRewrite=true rawCount=true
 homeCenter=true scheduledComparator=true`，两项共享回归均以 0 正常退出。
 最终固定包双版本专服及完整客户端统一待后续切片收尾。
+
+## 431. P3：经验装瓶原生玩家完成（AUD-104，验证中）
+
+2026-12-12 罗盘切片提交后，仅应用经验装瓶新夹具，保持生产旧清槽实现。
+Temurin JDK `25.0.5.1+2` 执行
+`.\gradlew.bat -I scripts/maid-xp-bottling-native-smoke.gradle spotlessApply build packageMaidXpBottlingNativeSmoke --offline --no-problems-report`，
+日志 `_work/experience-bottle-fix-20261212/fixture-build.log` 为 `BUILD SUCCESSFUL in 1m 49s`，
+38 任务（20 执行）；独立控制器按 Java 17 编译、重混淆，不将测试类装入生产包。
+
+控制器冻结到该目录 `inputs/tlm-xp-bottling-native-smoke.jar`，SHA-256
+`AE18E4A92BB5C67F62570A234CC14D602C6F601157D0CB40FD3C9D7CF4A65169`；
+旧 DF38 生产路径与 SHA 同见 `inputs/manifest.json`。正常停止空闲 Gradle daemon 后，启动
+`run-release.ps1 -JavaMajor 17 -ExpectNegativeBaseline` 的独立完整服务端，目录
+`release-negative-20261212-024537-674/`，实际 Java 为 `17.0.21`。
+控制器 preInit 已检查 `EntityMaid`、实际 `GetExpBottleEvent` 来自固定生产 JAR，
+runtime marker 的生产 / 控制器 SHA 均匹配；当前运行仍未终态，没有场景通过结论。
+负基线只接受首例生存普通末瓶的原生销毁事件 `expected=1 actual=0`、零完成场景、
+唯一 suite FAIL 及正常退出，不把启动异常当作缺陷复现。
