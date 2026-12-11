@@ -166,6 +166,7 @@ pause-when-empty-seconds=0
                 'DEDICATED_MODEL_SPAWN_RELOAD_PASS command=/tlm pack reload added=true selectable=true existingStable=true removed=true',
                 'DEDICATED_VEHICLE_PICK_RECOVERY_PASS','DEDICATED_BROOM_BOARDING_BOUNDS_PASS',
                 'DEDICATED_MAID_SPAWN_CONSUMPTION_PASS scenarios=9 nativeServer=true shrineLowHealth=true shrineCanceled=true shrineMalformed=true photo=true storedSlab=true initSlab=true successfulPhoto=true photoOverlap=true invalidEntityIds=true legacyFilm=true filmNewIdentity=true filmIntegerPosition=true',
+                'MAID_NATIVE_COMPLETION_PASS mode=all tamingCases=6 backpackCases=18 controls=10 checks=',
                 'DEDICATED_SHRINE_INSERTION_PASS cases=4 survival=true creative=true consumed=true occupiedPreserved=true nativeBlockActivation=true actualSocket=false',
                 'DEDICATED_PHOTO_SUBTYPE_PASS scenarios=8 registeredAddon=true actualSubclass=true eventBeforeLoad=true eventData=true uuid=true owner=true clickPosition=true canceledConsumed=true constructorFailureRetained=true invalidIdsRetained=true filmExactId=true filmBaseId=true cameraBaseId=true backupActualSubclass=true cameraActualSubclass=true',
                 'DEDICATED_CAMERA_CAPTURE_PASS cases=2 nativePlayerInteraction=true originalCameraStack=true toItemHomeDisabled=true canceledDrop=true completeHome=true missingIdleRest=true callbackMutationRollback=true immediateRetry=true cameraOrdinaryItem=true actualSocket=false',
@@ -176,6 +177,37 @@ pause-when-empty-seconds=0
                     'DEDICATED_BACKUP_QUERY_RECIPIENT_PASS targetPlayer=true commandSender=false',
                     'DEDICATED_PHOTO_CLICK_LOCATION_PASS',
                     'DEDICATED_NO_AI_CROSS_JVM_NBT_PASS') }
+            if ($phase -eq 'write') {
+                $nativeSummary = '(?m)^.*MAID_NATIVE_COMPLETION_PASS mode=all tamingCases=6 backpackCases=18 controls=10 checks=[1-9][0-9]* nativePlayerInteraction=true realDestroyEvents=true actualSocket=false\r?$'
+                if ([regex]::Matches($log, $nativeSummary).Count -ne 1) {
+                    throw 'Dedicated write lacks one complete all-mode native completion summary'
+                }
+                $nativeExpectedCases = [Collections.Generic.List[string]]::new()
+                foreach ($creative in @('false','true')) {
+                    $nativeExpectedCases.Add("MAID_NATIVE_COMPLETION_CASE_PASS kind=taming taming conversion=false creative=$creative count=1")
+                    $nativeExpectedCases.Add("MAID_NATIVE_COMPLETION_CASE_PASS kind=taming taming conversion=false creative=$creative count=3")
+                    $nativeExpectedCases.Add("MAID_NATIVE_COMPLETION_CASE_PASS kind=taming taming conversion=true creative=$creative count=1")
+                }
+                foreach ($creative in @('true','false')) {
+                    foreach ($id in @('small_backpack','middle_backpack','big_backpack','crafting_table_backpack',
+                        'ender_chest_backpack','furnace_backpack','tank_backpack','native_completion_smoke:stacked')) {
+                        $nativeExpectedCases.Add("MAID_NATIVE_COMPLETION_CASE_PASS kind=backpack backpack id=$id creative=$creative count=1")
+                    }
+                    $nativeExpectedCases.Add("MAID_NATIVE_COMPLETION_CASE_PASS kind=backpack backpack id=native_completion_smoke:stacked creative=$creative count=3")
+                }
+                $nativeCases = [regex]::Matches($log, 'MAID_NATIVE_COMPLETION_CASE_PASS kind=(?:taming|backpack) [^\r\n]*')
+                if ($nativeCases.Count -ne 24 -or
+                    [regex]::Matches($log, 'MAID_NATIVE_COMPLETION_CASE_PASS(?:\s|$)').Count -ne 24 -or
+                    [regex]::Matches($log, 'MAID_NATIVE_COMPLETION_PASS(?:\s|$)').Count -ne 1 -or
+                    $log.Contains('MAID_NATIVE_COMPLETION_FAIL')) {
+                    throw 'Dedicated write lacks the native completion case counts or reports a failure'
+                }
+                for ($index = 0; $index -lt $nativeExpectedCases.Count; $index++) {
+                    if ($nativeCases[$index].Value -cne $nativeExpectedCases[$index]) {
+                        throw 'Dedicated write has a missing, duplicate or reordered native completion case'
+                    }
+                }
+            }
             foreach ($marker in $extra) { if (!$log.Contains($marker)) { throw "Dedicated $phase lacks marker: $marker" } }
             if ($phase -eq 'write') {
                 $xpSummary = '(?m)^.*MAID_XP_BOTTLING_NATIVE_PASS cases=8 checks=[1-9][0-9]* nativePlayerInteraction=true creativeRestore=true itemDestroyEvents=true experienceCost=12 ownerStable=true actualSocket=false\r?$'

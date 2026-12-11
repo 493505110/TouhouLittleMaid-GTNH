@@ -76,8 +76,6 @@ final class MaidBackpackInteraction {
     }
 
     private void equipBackpack(EntityPlayer player, ItemStack held, IMaidBackpack backpack) {
-        ItemStack equipped = held.copy();
-        equipped.stackSize = 1;
         maid.setMaidBackpackId(backpack.getId());
         if ("tank_backpack".equals(backpack.getId())) {
             maid.getBackpackTank()
@@ -85,14 +83,8 @@ final class MaidBackpackInteraction {
             maid.syncBackpackFluid();
         }
         --held.stackSize;
-        if (player.capabilities.isCreativeMode) {
-            // Replacing the stack prevents EntityPlayer.interactWith from restoring its creative count.
-            player.inventory
-                .setInventorySlotContents(player.inventory.currentItem, held.stackSize == 0 ? null : held.copy());
-        } else if (held.stackSize == 0) {
-            player.destroyCurrentEquippedItem();
-        }
-        backpack.onPutOn(equipped, player, maid);
+        // PORT: leave native player completion after the hooks to restore creative count or destroy the stack.
+        backpack.onPutOn(held, player, maid);
         MaidAchievements.MAID_BACKPACK.award(player);
     }
 

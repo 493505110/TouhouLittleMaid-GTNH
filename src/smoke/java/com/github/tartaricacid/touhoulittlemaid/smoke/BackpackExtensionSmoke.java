@@ -195,7 +195,12 @@ public final class BackpackExtensionSmoke {
             .setInteger("Value", 42);
         owner.inventory.setInventorySlotContents(0, initial);
         require(interact(), "extension equipped through real backpack interaction");
-        require(owner.getHeldItem() == null, "one equip item consumed");
+        require(
+            owner.getHeldItem() == initial && initial.stackSize == 0,
+            "direct backpack callback retains exhausted stack for native player completion");
+        // This FakePlayer fixture deliberately calls only the inner backpack callback. Reset its held slot;
+        // actual player completion and PlayerDestroyItemEvent are covered by MaidNativeCompletionSmoke.
+        owner.inventory.setInventorySlotContents(0, null);
         require(BackpackExtensionFixture.puts == 1, "put-on callback exactly once");
         BackpackExtensionFixture.Data data = (BackpackExtensionFixture.Data) maid.getBackpackData();
         require(data.value == 42 && data == maid.getBackpackData(), "cached entity data initialized from item");

@@ -11898,3 +11898,44 @@ controller继续使用负基线同一个 `990E92E1991814DABAB05D78B8A0E19E445F59
 这独立确认末件 `PlayerDestroyItemEvent` 恰一次并携带原栈、发生在驯服成就之后；
 生存余件及创造模式无错误销毁。两个正例批次退出0，AUD-106按本片范围关闭；
 尚未应用108，正式共享接线及最终合并固定包双版本 / 客户端验收继续后续执行。
+
+随后应用 AUD-108 生产片与五个旧扩展 / 卸包夹具修订：`onPutOn` 接收扣减后真实余栈，
+原生玩家外层负责创造恢复及生存末件销毁。JDK `25.0.5.1+2` 执行
+`.\gradlew.bat -I scripts/maid-native-completion-smoke.gradle -I scripts/maid-backpack-extension-smoke.gradle -I scripts/maid-backpack-unload-smoke.gradle -I scripts/maid-dedicated-acceptance.gradle spotlessApply build packageMaidNativeCompletionSmoke verifyMaidDedicatedAcceptanceJars`，
+`aud108-validation/build.log` 为 `BUILD SUCCESSFUL in 3m 11s`，51任务（31执行），configuration cache已保存。
+正式 controller 45类与独立 addon 6类的Java17/包隔离检查通过。新冻结输入
+`aud108-validation/inputs/manifest.json`：生产
+`DC18B737CA3F53619AB79318C847E9464D279E1699C64D414E7ED1E5BDA768A6`，
+共享controller仍为负基线同一 `990E92E1991814DABAB05D78B8A0E19E445F59F63E5B0DF94305361D99CBF083`。
+完整GTNH原生联合专项 `-Mode all` 已启动于
+`release-all-acceptance-20261212-052742-338/`，尚待终态，不以构建成功替代业务通过。
+
+该次联合专项现已终态通过：`verification.json=PASS`，实际Java17.0.21，Java / runner退出0，
+221 retained文件、实际生产三类与helper/controller来源及固定SHA均通过。恰好24条有序case、
+唯一summary、零FAIL：6个驯服、18个背包、10组对照，共386项检查。包含7种内置背包与真实扩展、
+单件 / 余件、生存 / 创造、`onPutOn`实际原栈与修改传播、成就后原生销毁，以及换装返回物 / 液体 /
+冷却 / 取消掉落守恒。内存channel / 入世界EntityPlayerMP仍不代表实际socket客户端。
+随后应用正式write共享helper注册、执行及幂等清理，runner强制24条有序case和唯一完整summary；
+该接线的独立完整构建结果另行核对，最终合并固定包双版本write/read与客户端仍待其余切片完成。
+
+正式接线的同命令JDK25完整构建已通过：`aud108-validation/formal-build.log` 为
+`BUILD SUCCESSFUL in 46s`，51任务（8执行），configuration cache已保存，controller45类 / addon6类
+Java17与隔离核验通过。本片没有宣称正式write整套已运行；该调用将随最终合并固定包执行。
+
+## 435. P6：精简固定发布模板的启动依赖（验证中）
+
+2026-12-12 从同一完整GTNH发布实例按文件来源/SHA冻结的精简模板用于日常独立专项，
+不替代最终完整GTNH包双版本write/read及客户端验收。此工作没有恢复暂缓的性能优化。
+`_work/trimmed-release-template-20261212/server` 首次试跑复用已通过AUD-106的生产32E与
+controller990E，运行目录为第434节同根下的 `release-taming-acceptance-20261212-052450-596/`。
+Java17进程2828正常退出0，runner因缺少场景结果退出1；未进入任何业务case。
+实际错误为 EtFuturum `PotionLevitation` preInit 调用原生 `Potion` 构造器时
+`ArrayIndexOutOfBoundsException: Index 134 out of bounds for length 32`，不能当作驯服负例或回归通过。
+
+原GTNH配置保留 `levitationID=134`，原包由EndlessIDs扩展药水数组；模板漏掉这一隐含依赖。
+v2保留原模板全部文件字节，仅补原发布包的EndlessIDs1.7.4、ChunkAPI0.8.4及
+`endlessids.cfg`（`extendPotion=true`）。实际EndlessIDs注解要求ChunkAPI>=0.8.3及
+FalsePatternLib>=1.12.2，模板已有FalsePatternLib1.12.2；实际PotionMixin将数组扩为65536。
+没有修改EtFuturum功能或药水ID。v2位于该目录 `v2/server`，77文件、16个物理mod JAR，
+133252127字节；逐文件源与目标SHA/库存核验通过，见 `v2/static-verification.json`。
+当前仅静态核验，尚未通过v2游戏启动；原v1失败现场与manifest均保留。

@@ -30,6 +30,8 @@ import cpw.mods.fml.common.gameevent.TickEvent;
     dependencies = "required-after:touhou_little_maid;required-after:tlm_independent_backpack_addon;required-after:TwilightForest")
 public final class DedicatedAcceptanceSmoke {
 
+    private final DedicatedNativeCompletionChecks nativeCompletion = new DedicatedNativeCompletionChecks("all");
+    private boolean nativeCompletionChecked;
     private DedicatedBackpackChecks backpack;
     private DedicatedBackupChecks backup;
     private final DedicatedEntityChecks entity = new DedicatedEntityChecks();
@@ -63,6 +65,8 @@ public final class DedicatedAcceptanceSmoke {
             Files.isRegularFile(production) && !production.equals(controller),
             "production maid loaded from separate release JAR");
         verifyIndependentAddon();
+        this.nativeCompletion.registerItems();
+        this.nativeCompletion.registerBackpack();
         System.out.println(
             "DEDICATED_ACCEPTANCE_RUNTIME_PASS java=" + System.getProperty("java.version")
                 + " side="
@@ -175,6 +179,14 @@ public final class DedicatedAcceptanceSmoke {
                 }
                 if ("write".equals(phase()) && !this.bedPiston.step(world)) return;
                 if (!this.entity.check(world, phase())) return;
+                if ("write".equals(phase()) && !this.nativeCompletionChecked) {
+                    try {
+                        this.nativeCompletion.run(world);
+                        this.nativeCompletionChecked = true;
+                    } finally {
+                        this.nativeCompletion.close();
+                    }
+                }
                 MaidBackupsManager.awaitPendingWrites();
                 for (WorldServer loaded : MinecraftServer.getServer().worldServers)
                     if (loaded != null) loaded.saveAllChunks(true, null);
@@ -195,6 +207,7 @@ public final class DedicatedAcceptanceSmoke {
     private void stop() {
         this.storedMotion.close();
         this.xpBottling.close();
+        this.nativeCompletion.close();
         this.done = true;
         MinecraftServer.getServer()
             .initiateShutdown();

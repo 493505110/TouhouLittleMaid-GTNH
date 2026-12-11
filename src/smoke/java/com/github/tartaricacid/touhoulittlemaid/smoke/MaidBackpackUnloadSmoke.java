@@ -244,7 +244,7 @@ public final class MaidBackpackUnloadSmoke {
         this.rejectCargo = cancel;
         this.maid.captureDrops = capture;
         this.player.capabilities.isCreativeMode = creative;
-        ItemStack held = new ItemStack(replacement ? ModItems.MAID_BACKPACK_BIG : Items.shears, replacement ? 2 : 1);
+        ItemStack held = new ItemStack(replacement ? ModItems.MAID_BACKPACK_BIG : Items.shears);
         this.player.inventory.setInventorySlotContents(0, held);
         require(this.player.interactWith(this.maid), "real owner interaction succeeds");
         require(
@@ -264,8 +264,10 @@ public final class MaidBackpackUnloadSmoke {
                     .getFluid() == null,
                 "detached tank clears its runtime fluid");
         } else require(this.maid.getBackpackFurnace().furnaceBurnTime == 0, "furnace progress detached");
-        if (replacement)
-            require(this.player.getHeldItem().stackSize == 1, "one replacement bag consumed in both game modes");
+        if (replacement) require(
+            creative ? this.player.getHeldItem() == held && held.stackSize == 1
+                : this.player.getHeldItem() == null && held.stackSize == 0,
+            "native completion restores creative replacement count and destroys exhausted survival stack");
         else require(held.getItemDamage() == (creative ? 0 : 1), "shears native durability follows creative mode");
         List<EntityItem> observed = capture ? this.maid.capturedDrops : this.candidates;
         require(observed.size() == this.cargo.size(), "one native drop candidate per occupied dedicated slot");

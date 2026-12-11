@@ -156,7 +156,7 @@ final class BackpackExtensionFixture implements IMaidBackpack {
 
     @Override
     public void onPutOn(ItemStack stack, EntityPlayer player, EntityMaid maid) {
-        require(stack != null && stack.stackSize == 1, "equip hook receives one unconsumed item snapshot");
+        require(stack != null && stack == player.getHeldItem(), "equip hook receives the actual held remainder");
         Data data = (Data) maid.getBackpackData();
         data.value = stack.hasTagCompound() ? stack.getTagCompound()
             .getInteger("Value") : 0;
