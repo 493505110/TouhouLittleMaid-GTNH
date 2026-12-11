@@ -79,7 +79,7 @@ public final class MaidMealManager {
 
         @Override
         public void onMaidEat(EntityMaid maid, ItemStack stack, int hand) {
-            maid.startDefaultMeal(hand, this.type);
+            maid.startDefaultMeal(stack, hand, this.type);
         }
 
         @Override

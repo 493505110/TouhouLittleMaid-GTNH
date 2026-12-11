@@ -1849,30 +1849,37 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
     }
 
     public void startMeal(int hand, MaidMealType mealType) {
-        if (worldObj.isRemote || isUsingItem()) {
+        if (worldObj.isRemote) {
             return;
         }
         ItemStack meal = getItemInHand(hand);
         IMaidMeal rule = MaidMealManager.findMeal(mealType, this, meal, hand);
-        if (rule == null) {
-            return;
-        }
-        MaidBaubleHelper.onMaidEat(this, meal, mealType);
-        if (getItemInHand(hand) != meal || meal.stackSize <= 0 || isUsingItem()) {
-            return;
-        }
+        if (rule != null) startMeal(rule, meal, hand);
+    }
+
+    /** PORT: upstream meal tasks invoke the selected extension rule without an extra global bauble phase. */
+    public void startMeal(IMaidMeal rule, ItemStack meal, int hand) {
+        if (worldObj.isRemote) return;
+        boolean alreadyUsing = isUsingItem();
         rule.onMaidEat(this, meal, hand);
-        if (isUsingItem(meal) && getUsedItemHand() == hand) {
+        // The completion adapter belongs to the action that actually started, not a later rate check.
+        if (!alreadyUsing && isUsingItem(meal) && getUsedItemHand() == hand) {
             this.itemUseState.setMeal(rule);
         }
     }
 
     public void startDefaultMeal(int hand, MaidMealType mealType) {
-        ItemStack meal = getItemInHand(hand);
-        if (meal == null || !(meal.getItem() instanceof ItemFood food) || !startUsingItem(hand, 0)) {
+        startDefaultMeal(getItemInHand(hand), hand, mealType);
+    }
+
+    /** PORT: default meal callbacks capture food properties before baubles can mutate the current hand. */
+    public void startDefaultMeal(ItemStack meal, int hand, MaidMealType mealType) {
+        if (worldObj.isRemote || meal == null || !(meal.getItem() instanceof ItemFood food)) {
             return;
         }
         float total = mealNutrition(meal, food);
+        MaidBaubleHelper.onMaidEat(this, meal, mealType);
+        if (!startUsingItem(hand, 0)) return;
         if (mealType == MaidMealType.HEAL_MEAL && getRNG().nextInt(HEAL_MEAL_NUTRITION) < total) {
             // PORT: upstream DefaultMaidHealSelfMeal applies the health change before consumption.
             heal(Math.max(1.0F, total / HEAL_MEAL_NUTRITION));

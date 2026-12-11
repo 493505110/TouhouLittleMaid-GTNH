@@ -65,6 +65,8 @@ public final class DedicatedAcceptanceSmoke {
             "actual selected Java runtime=" + major + ", expected=" + expected);
         require("write".equals(phase()) || "read".equals(phase()), "explicit dedicated write/read phase");
         DedicatedMealRemainderChecks.registerItems();
+        DedicatedMealDispatchChecks.register();
+        verifyMealDispatchSources();
         Path production = localJarSource(EntityMaid.class);
         Path controller = localJarSource(getClass());
         require(
@@ -114,6 +116,37 @@ public final class DedicatedAcceptanceSmoke {
             this.backup.start();
             this.stage = 1;
         }
+    }
+
+    private static void verifyMealDispatchSources() throws Exception {
+        Path production = localJarSource(EntityMaid.class);
+        Path controller = localJarSource(DedicatedAcceptanceSmoke.class);
+        require(!controller.equals(production), "meal dispatch production/controller separation");
+        require(
+            localJarSource(DedicatedMealDispatchChecks.class).equals(controller),
+            "meal dispatch helper in formal controller JAR");
+        for (String name : new String[] { "entity.passive.MaidUseItemState", "entity.task.meal.MaidMealManager",
+            "api.task.meal.IMaidMeal", "util.MaidBaubleHelper", "api.bauble.BaubleManager", "entity.item.EntitySit" }) {
+            require(
+                localJarSource(Class.forName("com.github.tartaricacid.touhoulittlemaid." + name)).equals(production),
+                "meal dispatch production source " + name);
+        }
+        System.out.println(
+            "DEDICATED_MEAL_DISPATCH_SOURCE_PASS helper=" + controller
+                + " production="
+                + production
+                + " helperSha256="
+                + mealDispatchSha256(controller)
+                + " productionSha256="
+                + mealDispatchSha256(production));
+    }
+
+    private static String mealDispatchSha256(Path path) throws Exception {
+        return java.util.HexFormat.of()
+            .withUpperCase()
+            .formatHex(
+                java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(Files.readAllBytes(path)));
     }
 
     static void verifyIndependentAddon() {
@@ -184,6 +217,9 @@ public final class DedicatedAcceptanceSmoke {
                     this.behavior.check(world, phase());
                     if ("write".equals(phase())) {
                         int arrowCases = MaidArrowProtectionChecks.run(world);
+                        try (DedicatedMealDispatchChecks checks = new DedicatedMealDispatchChecks()) {
+                            checks.run(world, "all");
+                        }
                         System.out.println("DEDICATED_ARROW_PROTECTION_PASS cases=" + arrowCases);
                         DedicatedAltarRebornChecks.run(world);
                         new MaidHandLifecycleChecks().run(world, "all");

@@ -1,0 +1,35 @@
+// MIT. Isolated AUD116 checks; neither source set nor controller enters the production JAR.
+gradle.beforeProject { p ->
+    p.afterEvaluate {
+        if (p == p.rootProject) {
+            def smoke = p.sourceSets.create('maidMealDispatchRegression')
+            smoke.java.srcDir(p.file('src/smoke/java'))
+            smoke.java.include('**/DedicatedMealDispatchChecks.java', '**/MaidMealDispatchSmoke.java')
+            smoke.compileClasspath += p.sourceSets.main.output + p.sourceSets.main.compileClasspath
+            p.tasks.named(smoke.compileJavaTaskName, JavaCompile).configure {
+                dependsOn(p.tasks.named('classes'))
+                options.release.set(17)
+            }
+            def directory = p.layout.projectDirectory.dir('_work/maid-meal-dispatch-smoke/package')
+            def devJar = p.tasks.register('maidMealDispatchDevJar', Jar) {
+                dependsOn(p.tasks.named(smoke.classesTaskName))
+                from(smoke.output)
+                destinationDirectory.set(directory)
+                archiveFileName.set('tlm-meal-dispatch-smoke-dev.jar')
+            }
+            def production = p.tasks.named('reobfJar').get()
+            p.tasks.register('packageMaidMealDispatchSmoke', production.class.superclass) {
+                setInputJarFromTask(devJar)
+                mcVersion.set(production.mcVersion)
+                srg.set(production.srg)
+                fieldCsv.set(production.fieldCsv)
+                methodCsv.set(production.methodCsv)
+                exceptorCfg.set(production.exceptorCfg)
+                recompMcJar.set(production.recompMcJar)
+                referenceClasspath.from(production.referenceClasspath, smoke.compileClasspath)
+                destinationDirectory.set(directory)
+                archiveFileName.set('tlm-meal-dispatch-smoke.jar')
+            }
+        }
+    }
+}

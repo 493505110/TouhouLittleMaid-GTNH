@@ -126,6 +126,98 @@ function Copy-AcceptanceDirectory([string]$InputDirectory, [string]$OutputDirect
     } finally { $copyProcess.Dispose() }
 }
 
+function Get-MealDispatchContract([string]$SelectedMode) {
+    $names = switch ($SelectedMode) {
+        'custom' { 'custom' }
+        'active' { 'active' }
+        'hand' { 'hand' }
+        'count' { 'count' }
+        'bauble-start' { 'bauble-start' }
+        'default-repeat' { 'default-repeat' }
+        'defaults' { 'default-heal_meal'; 'default-work_meal'; 'default-home_meal' }
+        'all' { 'custom'; 'active'; 'hand'; 'count'; 'bauble-start'; 'default-repeat'; 'default-heal_meal'; 'default-work_meal'; 'default-home_meal' }
+        default { throw "Unknown meal dispatch mode: $SelectedMode" }
+    }
+    $ticks = switch ($SelectedMode) {
+        'defaults' { 12 }
+        'default-repeat' { 4 }
+        'all' { 16 }
+        default { 0 }
+    }
+    $message = switch ($SelectedMode) {
+        'custom' { 'AUD116 custom rule has no implicit bauble callback' }
+        'active' { 'AUD116 custom rule runs while another item use is active' }
+        'hand' { 'AUD116 custom rule chooses bauble and completes its callback after hand mutation' }
+        'count' { 'AUD116 custom rule chooses bauble and completes its callback after count mutation' }
+        'bauble-start' { 'AUD116 custom rule chooses bauble and completes its callback after bauble-start mutation' }
+        'default-repeat' { 'AUD116 repeated default rule reaches its own bauble while using' }
+        default { $null }
+    }
+    $assertion = if ($message) { 'java.lang.AssertionError: ' + $message } else { $null }
+    [pscustomobject]@{mode=$SelectedMode; cases=@($names).Count; manualEntityTicks=$ticks;
+        caseMarkers=@($names | ForEach-Object { 'MAID_MEAL_DISPATCH_CASE_PASS case=' + $_ }); expectedAssertion=$assertion}
+}
+
+function Assert-MealDispatchEvidence([string]$Log, [string]$Result, [int]$ExitCode, [string]$SelectedMode, [bool]$Negative) {
+    $contract = Get-MealDispatchContract $SelectedMode
+    if ($Negative -and !$contract.expectedAssertion) { throw 'Negative baselines must select one independent defect mode' }
+    $summaryCount = [regex]::Matches($Log, 'MAID_MEAL_DISPATCH_PASS(?:\s|$)').Count
+    $caseCount = [regex]::Matches($Log, 'MAID_MEAL_DISPATCH_CASE_PASS(?:\s|$)').Count
+    $failureCount = [regex]::Matches($Log, 'MAID_MEAL_DISPATCH_FAIL(?:\s|$)').Count
+    $summaryMatches = [regex]::Matches($Log,
+        'MAID_MEAL_DISPATCH_PASS mode=([a-z-]+) cases=(\d+) checks=(\d+) manualEntityTicks=(\d+) realBaubleCallbacks=true publicMealDispatch=true schedulerDriven=false actualSocket=false(?=\r?$)', [Text.RegularExpressions.RegexOptions]::Multiline)
+    $caseMatches = [regex]::Matches($Log, 'MAID_MEAL_DISPATCH_CASE_PASS case=[^\r\n]*')
+    $failureMatches = [regex]::Matches($Log, 'MAID_MEAL_DISPATCH_FAIL mode=([a-z-]+) completedCases=(\d+) [^\r\n]*')
+    $checks = $null
+    if ($Negative) {
+        $expected = 'MAID_MEAL_DISPATCH_FAIL mode=' + $SelectedMode + ' completedCases=0 ' + $contract.expectedAssertion
+        if ($ExitCode -ne 0 -or $Result -cne 'FAIL' -or $failureCount -ne 1 -or $failureMatches.Count -ne 1 -or
+            $failureMatches[0].Value -cne $expected -or !$Log.Contains($contract.expectedAssertion) -or
+            $summaryCount -ne 0 -or $caseCount -ne 0) {
+            throw "Expected meal dispatch defect not independently reproduced for mode=$SelectedMode"
+        }
+    } else {
+        if ($ExitCode -ne 0 -or $Result -cne 'PASS' -or $failureCount -ne 0 -or
+            $summaryCount -ne 1 -or $summaryMatches.Count -ne 1 -or
+            $summaryMatches[0].Groups[1].Value -cne $SelectedMode -or
+            [int]$summaryMatches[0].Groups[2].Value -ne $contract.cases -or
+            [int]$summaryMatches[0].Groups[3].Value -le 0 -or
+            [int]$summaryMatches[0].Groups[4].Value -ne $contract.manualEntityTicks -or
+            $caseCount -ne $contract.caseMarkers.Count -or $caseMatches.Count -ne $contract.caseMarkers.Count) {
+            throw "Meal dispatch acceptance failed or reports different mode/counts: $SelectedMode"
+        }
+        for ($index = 0; $index -lt $contract.caseMarkers.Count; $index++) {
+            if ($caseMatches[$index].Value -cne $contract.caseMarkers[$index]) { throw 'Missing, duplicate or reordered dispatch case marker' }
+        }
+        $checks = [int]$summaryMatches[0].Groups[3].Value
+    }
+    [pscustomobject]@{mode=$SelectedMode; cases=$contract.cases; manualEntityTicks=$contract.manualEntityTicks;
+        caseMarkers=$caseCount; summaryMarkers=$summaryCount; failureMarkers=$failureCount; checks=$checks}
+}
+
+function Assert-MealDispatchFormalEvidence([string]$Log, [string]$Phase, [string]$RunDirectory, $Manifest) {
+    $sources = [regex]::Matches($Log,
+        'DEDICATED_MEAL_DISPATCH_SOURCE_PASS helper=([^\r\n]+) production=([^\r\n]+) helperSha256=([0-9A-F]{64}) productionSha256=([0-9A-F]{64})(?=\r?$)',
+        [Text.RegularExpressions.RegexOptions]::Multiline)
+    if ($sources.Count -ne 1 -or [regex]::Matches($Log, 'DEDICATED_MEAL_DISPATCH_SOURCE_PASS(?:\s|$)').Count -ne 1) {
+        throw 'Dedicated phase lacks unique meal dispatch source provenance'
+    }
+    $source = $sources[0]
+    $controllerInputs = @($Manifest | Where-Object { $_.injected -and $_.name -ceq 'tlm-dedicated-acceptance.jar' })
+    $releaseInputs = @($Manifest | Where-Object { $_.injected -and $_.name -ceq 'touhou_little_maid-current.jar' })
+    if ($controllerInputs.Count -ne 1 -or $releaseInputs.Count -ne 1 -or
+        !$source.Groups[1].Value.Equals((Join-Path $RunDirectory 'mods/tlm-dedicated-acceptance.jar'), [StringComparison]::OrdinalIgnoreCase) -or
+        !$source.Groups[2].Value.Equals((Join-Path $RunDirectory 'mods/touhou_little_maid-current.jar'), [StringComparison]::OrdinalIgnoreCase) -or
+        $source.Groups[3].Value -cne $controllerInputs[0].sha256 -or $source.Groups[4].Value -cne $releaseInputs[0].sha256) {
+        throw 'Dedicated meal dispatch actual source/SHA differs from frozen injected JARs'
+    }
+    if ($Phase -ceq 'write') {
+        Assert-MealDispatchEvidence $Log 'PASS' 0 'all' $false | Out-Null
+    } elseif ($Phase -ceq 'read') {
+        if ($Log.Contains('MAID_MEAL_DISPATCH_')) { throw 'Dedicated read must not repeat meal dispatch suite' }
+    } else { throw 'Explicit dedicated phase required' }
+}
+
 Push-Location $repo
 try {
     $java = (Resolve-Path -LiteralPath $JavaExecutable).Path
@@ -304,6 +396,7 @@ pause-when-empty-seconds=0
                 }
             }
             foreach ($marker in $extra) { if (!$log.Contains($marker)) { throw "Dedicated $phase lacks marker: $marker" } }
+            Assert-MealDispatchFormalEvidence $log $phase $run $manifest | Out-Null
             if ($phase -eq 'write') {
                 $goldenSummary = '(?m)^.*MAID_GOLDEN_APPLE_NATIVE_PASS mode=all cases=14 foodCases=12 controls=2 checks=[1-9][0-9]* nativePlayerInteraction=true creativeRestore=true realRemainder=true listenerMutation=true itemDestroyEvents=true ownerStable=true actualSocket=false\r?$'
                 $goldenCaseMatches = [regex]::Matches($log, 'MAID_GOLDEN_APPLE_NATIVE_CASE_PASS (kind=food creative=(true|false) enchanted=(true|false) count=(1|3) mutate=(true|false)|kind=control owner=(true|false) sneaking=(true|false))')

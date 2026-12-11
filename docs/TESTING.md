@@ -12179,3 +12179,51 @@ cancel9 / all58中的NoAI场景改为验证原计时完成一次、消费一份�
 严格要求all58 / 114四例 / 115两例三个summary、64个case并拒绝额外marker；已完成构建。
 这里不覆盖自然Brain、实际socket或完整包既有NoAI命令 / 物理 / 被动盾 / 跨JVM场景；
 这些仍随最终同SHA完整GTNH验收复核，旧HOME / Brain / 呼吸后继迁移及动态回归也继续后续。
+
+## 440. P3：所选用餐规则分派与饰品归属（AUD-116）
+
+2026-12-12 接续核对 HEAD `522534c`：111 / 114 / 115已提交，只有116夹具三文件未提交，
+无遗留Java进程；没有重复构建已完成的fixture。其JDK25完整构建记录为
+`_work/meal-dispatch-116-20261212/current-validation/fixture-build.log`：2m36s、47任务（28执行）。
+夹具采用 `check116-current-20261212/fixture-seeded.patch`，只在每次真实 `onUpdate` 前设RNG种子0，
+隔离NoAI外随机回血对健康对照的干扰；未改变生产随机行为、case、tick或断言。
+
+以下路径均以 `_work/meal-dispatch-116-20261212/` 为根。`current-validation/inputs/manifest.json`
+冻结未修116生产 `0FC7729B9700B466D47E017D63A6663A9DA786D772CEF147188CFEEDCA235B1C`，
+独立controller `4FA86F995032007D4DB10D9006A073F17741E7F614B576D5DA1E7D93D1E90C8F`。
+使用本目录 `run-release.ps1`、Java17.0.21、精简v2模板，逐组 `-ExpectNegativeBaseline`：
+
+| 模式 | 实际目录 | 结果 |
+| --- | --- | --- |
+| custom | release-custom-negative-20261212-070537-535 | 自定义规则隐式饰品精确负例 |
+| active | release-active-negative-20261212-070717-353 | 已有用物时规则被拒精确负例 |
+| hand | release-hand-negative-20261212-070824-319 | 饰品换手后规则被拒精确负例 |
+| count | release-count-negative-20261212-070950-070 | 饰品改数量后规则被拒精确负例 |
+| bauble-start | release-bauble-start-negative-20261212-071051-574 | 饰品启动另一动作后规则被拒精确负例 |
+| default-repeat | release-default-repeat-negative-20261212-071151-532 | 默认规则重复分派缺饰品精确负例 |
+
+六次均 `NEGATIVE_BASELINE_CONFIRMED`，Java / runner退出0、18 retained、实际来源与固定SHA通过；
+completedCases=0、零case / suite PASS、唯一所选精确FAIL。汇总为
+`current-validation/negative-evidence.json`，未将启动、类缺失或其它断言当作缺陷复现。
+
+随后严格应用116生产与旧HOME饰品次数迁移；通用入口直接调用所选规则，默认规则自己发布饰品，
+保留原参数与回调前营养快照。执行
+`.\gradlew.bat -I scripts/maid-meal-dispatch-smoke.gradle -I scripts/maid-home-meal-smoke.gradle -I scripts/maid-dedicated-acceptance.gradle spotlessApply build compileMaidHomeMealRegressionJava packageMaidMealDispatchSmoke verifyMaidDedicatedAcceptanceJars`，
+`current-validation/production-build.log` 为JDK25.0.5.1+2完整成功：2m41s、49任务（25执行），
+configuration cache保存，旧HOME显式编译、正式controller59类 / addon6类Java17与隔离通过。
+停止daemon后冻结 `current-validation/fixed-inputs/manifest.json`，生产为
+`7159869396524BA440C0B9DFB24FA551C72338C9DE0629B56DF442891C3AC9E7`；独立controller仍为原4FA8。
+
+同一原负例controller运行 `-Mode all`，
+`release-all-acceptance-20261212-071642-540/verification.json=PASS`：九个有序case、60检查、
+16手动实体tick、唯一summary、零FAIL；Java17.0.21 / runner退出0、18 retained、生产七类及helper /
+wrapper来源与固定SHA通过。all9已包含六个负模式及HEAL / WORK / HOME三默认对照，
+没有机械重复启动各正子模式，不将手动tick称自然Brain或socket验收。
+
+正式write接线复用同一 `DedicatedMealDispatchChecks`，核对helper / 生产实际来源与SHA；
+write严格all9，read禁止重复suite。同一完整构建命令在 `current-validation/formal-build.log` 成功：
+48s、49任务（7执行），configuration cache保存，正式controller59类 / addon6类隔离通过。
+`current-validation/formal-inputs/manifest.json` 冻结生产仍7159，正式controller为
+`FE02B3767B581E3BBF7A4149384653DA5ADD9532F1C50FF830B36C3E39F3DB0A`；正式runner解析通过。
+最终完整GTNH双版本write/read及客户端、旧HOME动态回归仍待后继片完成。
+本片不证明113周期结算、117分类、118新动作归属、119 HOME开始边界或120装备事件已经修复。

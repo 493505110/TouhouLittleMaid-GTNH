@@ -337,10 +337,10 @@ public final class MaidHomeMealSmoke {
             HealCase failedRoll = create("failed-roll", HEAL_SMALL_FOOD, 10.0F, 1, 32, 1);
             HealCase nonFood = create("non-food", Items.stick, 10.0F, 1, -1, 0);
             HealCase zeroDuration = create("zero-duration", HEAL_ZERO_DURATION_FOOD, 10.0F, 1, -1, 0);
-            HealCase active = create("active-use-rejection", HEAL_FOOD, 10.0F, 1, 32, 1, 0);
+            HealCase active = create("active-use-rejection", HEAL_FOOD, 10.0F, 1, 32, 2, 0);
             HealCase baubleRejected = create("bauble-changed-hand", HEAL_FOOD, 10.0F, 1, -1, 1);
             baubleRejected.rejectByBauble = true;
-            HealCase custom = create("custom-heal-rule", HEAL_CALLBACK_MEAL, 10.0F, 1, 8, 1);
+            HealCase custom = create("custom-heal-rule", HEAL_CALLBACK_MEAL, 10.0F, 1, 8, 0);
             start(consume, 0L, 12.64F);
             start(fast, 0L, 12.64F);
             start(interrupted, 0L, 12.64F);
