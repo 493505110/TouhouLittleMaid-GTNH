@@ -11939,3 +11939,54 @@ FalsePatternLib>=1.12.2，模板已有FalsePatternLib1.12.2；实际PotionMixin�
 没有修改EtFuturum功能或药水ID。v2位于该目录 `v2/server`，77文件、16个物理mod JAR，
 133252127字节；逐文件源与目标SHA/库存核验通过，见 `v2/static-verification.json`。
 当前仅静态核验，尚未通过v2游戏启动；原v1失败现场与manifest均保留。
+
+v2首轮动态试跑已通过：第434节同根目录的
+`release-taming-acceptance-20261212-053633-843/verification.json=PASS`，Java17.0.21 / runner正常退出0，
+18 retained文件（16个模板mod加生产 / controller）、实际来源与固定32E / 990E SHA通过。
+6个有序驯服case / 2组对照 / 130项检查、唯一summary、零FAIL；这只证明该精简组合加载及该专项通过。
+之后的独立金苹果 / 用餐专项可明确使用v2作为复制源，每个缺陷仍需自身实际运行证据。
+最终专服总验收仍使用完整包，不使用本精简模板运行依赖暮色 / GT等内容的正式controller。
+
+## 436. P3：金苹果原生完成与实际食物余栈（AUD-107，验证中）
+
+2026-12-12 提交背包片 `29cb571` 后，安装唯一共享 `DedicatedGoldenAppleNativeChecks` 与薄FML
+wrapper，尚不修改生产金苹果处理。真实入世界 `EntityPlayerMP.interactWith`、原生销毁事件及
+`MaidAfterEatEvent` 观察覆盖14场景；内存channel明确 `actualSocket=false`。
+
+JDK25.0.5.1+2执行
+`.\gradlew.bat -I scripts/maid-golden-apple-native-smoke.gradle -I scripts/maid-dedicated-acceptance.gradle spotlessApply build packageMaidGoldenAppleNativeSmoke verifyMaidDedicatedAcceptanceJars`，
+`_work/golden-apple-native-fix-20261212/shared-validation/fixture-build.log` 为
+`BUILD SUCCESSFUL in 2m 59s`，47任务（28执行），configuration cache已保存。
+正式controller48类 / addon6类Java17与隔离核验通过。冻结 `shared-validation/inputs/manifest.json`：
+未修107生产复用已验DC18，controller为
+`9632012993E6D28A092213183C6EC7B053DBC89B635C3A85F71C558618F95A2A`。
+
+停止Gradle daemon后，使用第435节已动态通过的v2模板、同一冻结输入，分别运行独立
+`count` / `payload` 负例。第一目录 `release-count-negative-20261212-054218-224/` 已终态：
+`verification.json=NEGATIVE_BASELINE_CONFIRMED`，精确
+`java.lang.AssertionError: creative=true enchanted=false count=1 mutate=false native creative retains original apple stack`。
+Java17.0.21 / runner退出0，18 retained文件、实际生产 / handler / helper / controller来源及固定SHA通过，
+零case/suite PASS、唯一所选FAIL、completedCases=0；不是启动失败或修复通过。
+第二目录 `release-payload-negative-20261212-054328-301/` 正在独立运行，待核终态。
+
+第二项现已终态：同目录 `verification.json=NEGATIVE_BASELINE_CONFIRMED`，精确
+`java.lang.AssertionError: creative=false enchanted=false count=1 mutate=false post-eat event retains actual remainder object`。
+Java17.0.21 / runner退出0、18 retained、实际来源 / 固定SHA通过，零case/suite PASS、唯一FAIL、
+completedCases=0。两项批次runner退出0，核对没有活Java后应用生产最小修复及正式共享接线，
+正在重新完整构建；原两个负基线与冻结controller保留，尚不宣称新包14场景通过。
+
+生产及正式write接线的同命令JDK25完整构建已通过：`shared-validation/fixed-build.log` 为
+`BUILD SUCCESSFUL in 2m 10s`，47任务（23执行），configuration cache已保存，controller48类 / addon6类
+Java17与隔离通过。`shared-validation/fixed-inputs/manifest.json` 冻结新生产
+`BC591DD059BBC217426037B09BE24D4619FD1A4CC13360ABFEA76EECFA3EC79B`、原9632共享controller，
+正式controller `569D3A062810FCC0677F889D01BED9E711C62F7D00F9F65BC7EC8623C3BD786C`。
+生产按进食前metadata抓取附魔类型，对原栈扣一并直接发布真实余栈；正式write复用同一helper，
+runner强制14个有序case与唯一完整summary。停止daemon后对v2启动新包 `-Mode all`，目录
+`release-all-acceptance-20261212-054840-525/`，尚待终态核对。
+
+该次新包专项现已终态通过：同目录 `verification.json=PASS`，Java17.0.21 / runner退出0，
+18 retained文件、实际handler / maid / helper / wrapper来源及冻结SHA通过；14个有序case、
+唯一summary、零FAIL，共250项检查。覆盖12个食用 / 2个归属与GUI对照，普通 / 附魔、生存 / 创造、
+数量1 / 3、事件内count0 / 2及真实引用、NBT / count / metadata修改传播、类型快照成就、药效与
+原生销毁事件；并未覆盖自主进食另两个入口或实际socket客户端。AUD107按本片范围关闭，
+正式write整套及最终合并固定包双版本 / 客户端仍待后续实现收尾。

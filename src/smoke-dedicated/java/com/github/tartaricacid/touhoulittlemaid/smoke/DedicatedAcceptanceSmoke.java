@@ -40,6 +40,8 @@ public final class DedicatedAcceptanceSmoke {
     private final DedicatedStoredMaidMotionChecks storedMotion = new DedicatedStoredMaidMotionChecks("all");
     private final DedicatedXpBottlingNativeChecks xpBottling = new DedicatedXpBottlingNativeChecks();
     private boolean xpBottlingChecked;
+    private final DedicatedGoldenAppleNativeChecks goldenApple = new DedicatedGoldenAppleNativeChecks("all");
+    private boolean goldenAppleChecked;
     private boolean behaviorChecked;
     private int stage;
     private int ticks;
@@ -177,6 +179,14 @@ public final class DedicatedAcceptanceSmoke {
                         this.xpBottling.close();
                     }
                 }
+                if ("write".equals(phase()) && !this.goldenAppleChecked) {
+                    try {
+                        this.goldenApple.run(world);
+                        this.goldenAppleChecked = true;
+                    } finally {
+                        this.goldenApple.close();
+                    }
+                }
                 if ("write".equals(phase()) && !this.bedPiston.step(world)) return;
                 if (!this.entity.check(world, phase())) return;
                 if ("write".equals(phase()) && !this.nativeCompletionChecked) {
@@ -205,6 +215,7 @@ public final class DedicatedAcceptanceSmoke {
     }
 
     private void stop() {
+        this.goldenApple.close();
         this.storedMotion.close();
         this.xpBottling.close();
         this.nativeCompletion.close();

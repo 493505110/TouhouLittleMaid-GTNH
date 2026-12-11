@@ -162,6 +162,7 @@ pause-when-empty-seconds=0
                 'DEDICATED_ALTAR_REBORN_PASS cases=2 selection=all builtIn=true ingredients=6 freshIdentity=true rootForgeIgnored=true owner=true livingState=true materialPowerConservation=true canceledThenRetry=true immutableFilm=true namesIgnored=true fullPhotoPreserved=true additionalLoadNames=true actualSocket=false',
                 'DEDICATED_STORED_MAID_MOTION_PASS cases=7 selection=all nativeCamera=true nativeBlockUse=true eventBeforeLoad=true joinImmediate=true filmAltarFresh=true actualSocket=false',
                 'MAID_XP_BOTTLING_NATIVE_PASS cases=8 checks=',
+                'MAID_GOLDEN_APPLE_NATIVE_PASS mode=all cases=14 foodCases=12 controls=2 checks=',
                 'DEDICATED_CANCELED_ITEM_JOIN_PASS','DEDICATED_FAIRY_OFFSPRING_PASS',
                 'DEDICATED_MODEL_SPAWN_RELOAD_PASS command=/tlm pack reload added=true selectable=true existingStable=true removed=true',
                 'DEDICATED_VEHICLE_PICK_RECOVERY_PASS','DEDICATED_BROOM_BOARDING_BOUNDS_PASS',
@@ -210,6 +211,36 @@ pause-when-empty-seconds=0
             }
             foreach ($marker in $extra) { if (!$log.Contains($marker)) { throw "Dedicated $phase lacks marker: $marker" } }
             if ($phase -eq 'write') {
+                $goldenSummary = '(?m)^.*MAID_GOLDEN_APPLE_NATIVE_PASS mode=all cases=14 foodCases=12 controls=2 checks=[1-9][0-9]* nativePlayerInteraction=true creativeRestore=true realRemainder=true listenerMutation=true itemDestroyEvents=true ownerStable=true actualSocket=false\r?$'
+                $goldenCaseMatches = [regex]::Matches($log, 'MAID_GOLDEN_APPLE_NATIVE_CASE_PASS (kind=food creative=(true|false) enchanted=(true|false) count=(1|3) mutate=(true|false)|kind=control owner=(true|false) sneaking=(true|false))')
+                $goldenExpected = @()
+                foreach ($creative in @('false','true')) {
+                    foreach ($enchanted in @('false','true')) {
+                        foreach ($appleCount in @(1,3)) {
+                            $goldenExpected += "MAID_GOLDEN_APPLE_NATIVE_CASE_PASS kind=food creative=$creative enchanted=$enchanted count=$appleCount mutate=false"
+                        }
+                    }
+                }
+                foreach ($creative in @('false','true')) {
+                    foreach ($enchanted in @('false','true')) {
+                        $goldenExpected += "MAID_GOLDEN_APPLE_NATIVE_CASE_PASS kind=food creative=$creative enchanted=$enchanted count=3 mutate=true"
+                    }
+                }
+                $goldenExpected += @(
+                    'MAID_GOLDEN_APPLE_NATIVE_CASE_PASS kind=control owner=false sneaking=true',
+                    'MAID_GOLDEN_APPLE_NATIVE_CASE_PASS kind=control owner=true sneaking=false'
+                )
+                if ([regex]::Matches($log, $goldenSummary).Count -ne 1 -or
+                    [regex]::Matches($log, 'MAID_GOLDEN_APPLE_NATIVE_PASS(?:\s|$)').Count -ne 1 -or
+                    [regex]::Matches($log, 'MAID_GOLDEN_APPLE_NATIVE_CASE_PASS(?:\s|$)').Count -ne 14 -or
+                    $goldenCaseMatches.Count -ne 14 -or $log.Contains('MAID_GOLDEN_APPLE_NATIVE_FAIL')) {
+                    throw 'Dedicated write lacks one complete shared golden apple suite with fourteen cases'
+                }
+                for ($goldenIndex = 0; $goldenIndex -lt $goldenExpected.Count; $goldenIndex++) {
+                    if ($goldenCaseMatches[$goldenIndex].Value -cne $goldenExpected[$goldenIndex]) {
+                        throw 'Dedicated write golden apple cases are missing, duplicated or reordered'
+                    }
+                }
                 $xpSummary = '(?m)^.*MAID_XP_BOTTLING_NATIVE_PASS cases=8 checks=[1-9][0-9]* nativePlayerInteraction=true creativeRestore=true itemDestroyEvents=true experienceCost=12 ownerStable=true actualSocket=false\r?$'
                 if ([regex]::Matches($log, $xpSummary).Count -ne 1) {
                     throw 'Dedicated write lacks one complete native XP bottling suite summary'

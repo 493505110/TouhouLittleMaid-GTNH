@@ -6,7 +6,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 
 import cpw.mods.fml.common.eventhandler.Event;
 
-/** PORT: upstream api/event/MaidAfterEatEvent — carries the consumed item copy after food effects are applied. */
+/** PORT: upstream api/event/MaidAfterEatEvent — receives the consumption path's post-eat food result. */
 public final class MaidAfterEatEvent extends Event {
 
     private final EntityMaid maid;

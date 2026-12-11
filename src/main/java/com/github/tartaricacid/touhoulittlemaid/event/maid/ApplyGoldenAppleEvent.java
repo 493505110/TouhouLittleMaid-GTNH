@@ -31,16 +31,15 @@ public final class ApplyGoldenAppleEvent {
         if (event.getWorld().isRemote) {
             return;
         }
+        // Upstream captures FoodProperties before eating; an after-eat listener may mutate metadata.
+        boolean enchanted = stack.getItemDamage() > 0;
         MaidFoodEffects.apply(maid, stack);
-        // The maid eats the apple even in creative. A new stack bypasses vanilla's creative stack-size restoration.
-        ItemStack remaining = stack.copy();
-        player.inventory
-            .setInventorySlotContents(player.inventory.currentItem, --remaining.stackSize > 0 ? remaining : null);
-        ItemStack consumed = stack.copy();
-        consumed.stackSize = 1;
-        MinecraftForge.EVENT_BUS.post(new MaidAfterEatEvent(maid, consumed));
+        // PORT: upstream EntityMaid#eat returns the same stack after shrinking it. Keep that remainder
+        // for MaidAfterEatEvent and let native player completion restore creative count or destroy it.
+        --stack.stackSize;
+        MinecraftForge.EVENT_BUS.post(new MaidAfterEatEvent(maid, stack));
         maid.playSound("random.eat", 1.0F, 1.0F);
-        if (stack.getItemDamage() > 0) {
+        if (enchanted) {
             MaidAchievements.EAT_ENCHANTED_GOLDEN_APPLE.award(player);
         }
     }
