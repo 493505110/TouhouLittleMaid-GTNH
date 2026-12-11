@@ -94,12 +94,9 @@ final class MaidInteraction {
                 return false;
             }
             maid.setMaidOwner(player);
-            MinecraftForge.EVENT_BUS.post(new MaidTamedEvent(maid, player, conversion));
             if (!player.capabilities.isCreativeMode) {
+                // Keep the original stack for EntityPlayer's native completion and destroy event.
                 --held.stackSize;
-                if (held.stackSize == 0) {
-                    player.inventory.setInventorySlotContents(player.inventory.currentItem, null);
-                }
             }
             MaidNumCapability.recordAcquisition(player);
             maid.getNavigator()
@@ -112,6 +109,8 @@ final class MaidInteraction {
                 player.addChatMessage(
                     new ChatComponentTranslation("message.touhou_little_maid.owner_conversion_tool.success"));
             }
+            // PORT: upstream EntityMaid#tameMaid publishes the completed acquisition state.
+            MinecraftForge.EVENT_BUS.post(new MaidTamedEvent(maid, player, conversion));
             return true;
         }
         return fallback.getAsBoolean();

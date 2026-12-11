@@ -1,0 +1,64 @@
+// MIT. Select native taming/backpack completion checks; fixtures never enter the production JAR.
+gradle.beforeProject { p ->
+    p.afterEvaluate {
+        if (p == p.rootProject) {
+            def smoke = p.sourceSets.create('maidNativeCompletionRegression')
+            smoke.java.srcDir(p.file('src/smoke/java'))
+            smoke.java.include('**/MaidNativeCompletionSmoke.java', '**/DedicatedNativeCompletionChecks.java')
+            smoke.compileClasspath += p.sourceSets.main.output + p.sourceSets.main.compileClasspath
+            p.tasks.named(smoke.compileJavaTaskName, JavaCompile).configure {
+                dependsOn(p.tasks.named('classes'))
+                options.release.set(17)
+            }
+            def directory = p.layout.projectDirectory.dir('_work/maid-native-completion-smoke/package')
+            def devJar = p.tasks.register('maidNativeCompletionDevJar', Jar) {
+                dependsOn(p.tasks.named(smoke.classesTaskName))
+                from(smoke.output)
+                destinationDirectory.set(directory)
+                archiveFileName.set('tlm-native-completion-smoke-dev.jar')
+            }
+            def production = p.tasks.named('reobfJar').get()
+            p.tasks.register('packageMaidNativeCompletionSmoke', production.class.superclass) {
+                setInputJarFromTask(devJar)
+                mcVersion.set(production.mcVersion)
+                srg.set(production.srg)
+                fieldCsv.set(production.fieldCsv)
+                methodCsv.set(production.methodCsv)
+                exceptorCfg.set(production.exceptorCfg)
+                recompMcJar.set(production.recompMcJar)
+                referenceClasspath.from(production.referenceClasspath, smoke.compileClasspath)
+                destinationDirectory.set(directory)
+                archiveFileName.set('tlm-native-completion-smoke.jar')
+            }
+            p.tasks.named('runServer', JavaExec).configure {
+                dependsOn(p.tasks.named(smoke.classesTaskName))
+                def modern = p.tasks.named('runServer25').get()
+                classpath = modern.classpath.plus(smoke.output)
+                extraJvmArgs.addAll(modern.extraJvmArgs)
+                javaLauncher.set(p.javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) })
+                systemProperty('gradlestart.bouncerServer', 'com.gtnewhorizons.retrofuturabootstrap.Main')
+                systemProperty('tlm.nativeCompletion.mode', (p.findProperty('nativeCompletionMode') ?: 'all').toString())
+                doFirst {
+                    def run = p.file(p.findProperty('nativeCompletionDir') ?: "_work/maid-native-completion-smoke/run-${System.currentTimeMillis()}")
+                    if (run.exists()) throw new GradleException('Native completion requires a fresh world: ' + run)
+                    run.mkdirs()
+                    workingDir(run)
+                    new File(run, 'eula.txt').text = 'eula=true\n'
+                    def settings = new Properties()
+                    ['server-ip':'127.0.0.1', 'server-port':'0', 'online-mode':'false', 'level-name':'world',
+                     'level-type':'FLAT', 'level-seed':'0', 'generate-structures':'false', 'spawn-animals':'true',
+                     'spawn-monsters':'false', 'spawn-npcs':'false', 'difficulty':'1', 'view-distance':'3',
+                     'snooper-enabled':'false'].each { key, value -> settings.setProperty(key, value) }
+                    new File(run, 'server.properties').withOutputStream { settings.store(it, 'Native maid completion smoke') }
+                    logger.lifecycle('Native maid completion smoke directory: ' + run)
+                }
+                doLast {
+                    def result = new File(workingDir, 'native-completion-result.txt')
+                    if (!result.isFile() || result.text.trim() != 'PASS') {
+                        throw new GradleException('Native completion did not report PASS: ' + workingDir)
+                    }
+                }
+            }
+        }
+    }
+}

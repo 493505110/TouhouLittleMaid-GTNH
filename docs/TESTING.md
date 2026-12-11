@@ -11819,3 +11819,82 @@ Java `17.0.21` / runner 正常退出 0，221 个 retained 文件及运行来源 
 零 FAIL，实际断言 103 项。该回归确认照片 / 已存石板完整运动保留，以及胶片 / 祭坛的新生根状态，
 不把全部恢复入口统一过滤为附加读取。AUD-105 / 112 按本片已验证范围关闭；正式write接线已加入，
 最终合并固定包 Java 17 / 25 专服双阶段及完整客户端验收仍待剩余实现片完成。
+
+## 434. P3：原生驯服与背包装备完成链（AUD-106 / 108，验证中）
+
+2026-12-12 在提交 `cf9dcca` 后仅应用共享 Native completion 夹具，未应用两项生产修复。
+唯一 `DedicatedNativeCompletionChecks` 同时供独立薄 FML wrapper 和后续正式write阶段复用；
+当前六模式分别隔离驯服事件时序、末件销毁、创造背包恢复、回调相对销毁顺序与真实余栈。
+真实 `EntityPlayerMP.interactWith`、原生销毁事件、内存 channel 及世界玩家查找可验证交互链，
+仍明确 `actualSocket=false`，不外推为真人网络验收。
+
+Temurin JDK `25.0.5.1+2` 执行
+`.\gradlew.bat -I scripts/maid-native-completion-smoke.gradle spotlessApply build packageMaidNativeCompletionSmoke`，
+日志 `_work/native-taming-backpack-20261212/shared-validation/fixture-build.log` 为
+`BUILD SUCCESSFUL in 2m 46s`，38 任务（20 执行），configuration cache 已保存。
+共享薄wrapper的静态runner契约检查通过6模式 / 5独立负例 / 156项合成断言，此结果不是游戏行为通过。
+新冻结输入记于该目录 `inputs/manifest.json`：
+
+| 输入 | SHA-256 |
+| --- | --- |
+| 未修106/108生产包 | `6FE18BC6432EFF4BCA739E49FB435367DA54F3127F3D61D0E6FEB6E113F50DA3` |
+| 共享独立 controller | `990E92E1991814DABAB05D78B8A0E19E445F59F63E5B0DF94305361D99CBF083` |
+
+停止Gradle daemon后开始串行执行五个新目录的独立负例：`taming`、`taming-destroy`、
+`backpack`、`backpack-events`、`backpack-hooks`。每项仅接受所选模式精确首断言、
+零case/suite PASS、唯一FAIL、实际运行来源/SHA与正常退出，待逐项终态后追记；当前不宣称已复现或修复。
+
+首项 `release-taming-negative-20261212-042716-620/` 已终态：
+`verification.json=NEGATIVE_BASELINE_CONFIRMED`，精确
+`java.lang.AssertionError: taming/taming conversion=false creative=false count=1: MaidTamedEvent sees completed held count`。
+Java `17.0.21` / runner 正常退出0，221 retained、实际三项生产类 / 共享helper来源及冻结SHA通过；
+零case/suite PASS、唯一所选模式FAIL。该结果证明旧包事件可见扣减时序错误，不作为修复通过。
+随后串行第二项为 `release-taming-destroy-negative-20261212-043331-771/`，尚待终态。
+
+第二项 `release-taming-destroy-negative-20261212-043331-771/` 已终态：
+`verification.json=NEGATIVE_BASELINE_CONFIRMED`，精确
+`java.lang.AssertionError: taming-destroy/taming conversion=false creative=false count=1: native taming item-destroy event count expected=1 actual=0`。
+Java / runner 正常退出0，221 retained、固定来源/SHA通过，零case/suite PASS、唯一FAIL。
+这独立区分驯服事件时序与玩家末件销毁缺失，仍未应用106生产修复。
+第三项串行开始于 `release-backpack-negative-20261212-043940-709/`，待终态核对。
+
+第三项也已终态：`release-backpack-negative-20261212-043940-709/verification.json`
+为 `NEGATIVE_BASELINE_CONFIRMED`，精确
+`java.lang.AssertionError: backpack/backpack id=small_backpack creative=true count=1: native creative restores original held reference and count`。
+Java `17.0.21` / runner 正常退出0，221 retained、实际生产 / helper 来源与冻结SHA通过，
+零case/suite PASS、唯一FAIL。该负例独立证明旧创造背包换栈阻止原生数量恢复；
+第四项 `release-backpack-events-negative-20261212-044550-220/` 已串行启动，尚不预记其结果。
+
+第四项现已终态：`release-backpack-events-negative-20261212-044550-220/verification.json`
+为 `NEGATIVE_BASELINE_CONFIRMED`，精确
+`java.lang.AssertionError: backpack-events/backpack id=native_completion_smoke:stacked creative=false count=1: put-on hook precedes native stack destruction`。
+Java / runner 正常退出0，221 retained、实际来源与固定SHA通过，零case/suite PASS、唯一FAIL。
+该结果独立证明生存末件提前销毁使扩展回调观察不到原生完成前状态。
+第五项 `release-backpack-hooks-negative-20261212-045222-424/` 随后串行启动，仍待终态。
+
+第五项已终态：`release-backpack-hooks-negative-20261212-045222-424/verification.json`
+为 `NEGATIVE_BASELINE_CONFIRMED`，精确
+`java.lang.AssertionError: backpack-hooks/backpack id=native_completion_smoke:stacked creative=false count=3: put-on hook sees actual original remainder`。
+Java / runner 正常退出0，221 retained、实际来源及冻结SHA通过，零case/suite PASS、唯一FAIL。
+该结果独立证明未耗尽背包回调收到副本而非真实余栈。五项批次 runner 已正常退出0并报告
+`NATIVE_COMPLETION_FIVE_NEGATIVE_RUNNERS_FINISHED`；核对无活Java进程后，才应用106生产修复并启动完整构建。
+
+AUD-106 生产片保留原手持栈供 `EntityPlayer.interactWith` 完成末件销毁，并把 `MaidTamedEvent`
+移到扣减、获取计数、清导航 / 目标及成就之后。JDK 25 执行同一完整构建 / standalone打包命令，
+`aud106-validation/build.log` 为 `BUILD SUCCESSFUL in 2m 19s`，38任务（15执行），configuration cache已保存。
+停止daemon后冻结 `aud106-validation/inputs/manifest.json`：生产
+`32E037C35683F756F59D1D74BFAB8A5CABCA8239A08255198EA7FA249E50E7E9`；
+controller继续使用负基线同一个 `990E92E1991814DABAB05D78B8A0E19E445F59F63E5B0DF94305361D99CBF083`。
+依次启动 `taming`、`taming-destroy` 正例，第一目录为
+`release-taming-acceptance-20261212-050333-066/`；须逐项终态核对，不以构建成功代替行为通过。
+
+第一正例已终态：该目录 `verification.json=PASS`，Java `17.0.21` / runner退出0，
+221 retained、实际类来源和固定SHA通过，6条有序驯服case、唯一summary、零FAIL，实际130项检查；
+覆盖生存 / 创造、普通 / 配置可堆叠驯服 / 转换工具，以及事件内扣栈 / 计数 / 目标 / 成就和回调修改保留。
+第二正例 `release-taming-destroy-acceptance-20261212-051010-851/` 随后串行启动，尚待终态。
+
+第二正例也已终态：`verification.json=PASS`，Java `17.0.21` / runner正常退出0，
+221 retained、固定来源 / SHA复核通过，6条有序case、唯一summary、零FAIL，实际88项检查。
+这独立确认末件 `PlayerDestroyItemEvent` 恰一次并携带原栈、发生在驯服成就之后；
+生存余件及创造模式无错误销毁。两个正例批次退出0，AUD-106按本片范围关闭；
+尚未应用108，正式共享接线及最终合并固定包双版本 / 客户端验收继续后续执行。
