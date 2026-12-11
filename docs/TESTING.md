@@ -11990,3 +11990,56 @@ runner强制14个有序case与唯一完整summary。停止daemon后对v2启动�
 数量1 / 3、事件内count0 / 2及真实引用、NBT / count / metadata修改传播、类型快照成就、药效与
 原生销毁事件；并未覆盖自主进食另两个入口或实际socket客户端。AUD107按本片范围关闭，
 正式write整套及最终合并固定包双版本 / 客户端仍待后续实现收尾。
+
+## 437. P3：自主用餐食后余栈与普通家园餐治疗（AUD-109 / 110，验证中）
+
+2026-12-12 核对中断现场：HEAD `12afc9a`，仅109/110共享夹具三个新增文件未提交，
+无遗留Java进程。中断前JDK25.0.5.1+2的
+`.\gradlew.bat -I scripts/maid-meal-remainder-smoke.gradle -I scripts/maid-dedicated-acceptance.gradle spotlessApply build packageMaidMealRemainderSmoke verifyMaidDedicatedAcceptanceJars`
+已成功，`_work/meal-event-remainder-20261212/shared-validation/fixture-build.log` 为
+`BUILD SUCCESSFUL in 2m 35s`，47任务（28执行），configuration cache已保存；正式controller50类 /
+addon6类Java17与包隔离通过。本次直接续用冻结输入，没有重复该构建。
+
+`shared-validation/inputs/manifest.json` 固定未修生产
+`BC591DD059BBC217426037B09BE24D4619FD1A4CC13360ABFEA76EECFA3EC79B`，共享controller
+`59BC878B0F60B58E77DAADE07EF78DB80BF9DBE84543D9A67CE76AE0B9A8477D`。
+停止daemon后以第435节v2模板分别运行 `formal-shared/run-release.ps1 -Mode remainder`
+和 `-Mode home-health`，均带 `-ExpectNegativeBaseline`，两次已终态：
+
+- `formal-shared/release-remainder-20261212-055656-488/verification.json=NEGATIVE_BASELINE_CONFIRMED`，
+  精确断言为 `remainder/WORK_MEAL/0/3/item.bread/mutation=0: event uses original hand stack`。
+- `formal-shared/release-home-health-20261212-055848-489/verification.json=NEGATIVE_BASELINE_CONFIRMED`，
+  精确断言为 `home-health/item.bread/main: home meal does not add nutrition healing`。
+
+两次均为Java17.0.21 / runner正常退出0、18 retained文件、实际生产四类与helper / wrapper来源及
+固定SHA核验通过；completedCases=0、零case / suite PASS、唯一所选FAIL。启动或其它异常没有
+计作负基线。随后只应用109生产片，正在完整构建；110生产仍未修改，尚不宣称修复通过。
+
+109生产片完整构建已通过：`shared-validation/aud109-build.log` 为
+`BUILD SUCCESSFUL in 2m 34s`，47任务（23执行），configuration cache已保存，正式controller50类 /
+addon6类Java17与隔离核验通过。`aud109-inputs/manifest.json` 冻结生产
+`A60E15072F8ACEE128BAAD179E74F223046729957C10EBB81C10C8CA37D14850`；重打的共享controller
+与负基线59BC逐字节相同。停止daemon后使用该固定输入运行 `-Mode remainder`，
+`formal-shared/release-remainder-20261212-060349-860/verification.json=PASS`：Java17.0.21 / runner退出0，
+18 retained、固定SHA及实际来源通过；72个有序case、唯一summary、零FAIL，2,896项检查 /
+2,304手动实体tick。范围包括WORK / HEAL / HOME双手、末件 / 余件、原栈数量 / NBT修改、
+普通事件换手、汤返回结果、容器、呼吸入口、中断及真实HOME借餐；不代表自然Brain或实际socket。
+
+随后单独应用110及109/110正式共享接线，完整构建同时显式编译旧家园餐专项的新健康断言：
+`.\gradlew.bat -I scripts/maid-meal-remainder-smoke.gradle -I scripts/maid-home-meal-smoke.gradle -I scripts/maid-dedicated-acceptance.gradle spotlessApply build compileMaidHomeMealRegressionJava packageMaidMealRemainderSmoke verifyMaidDedicatedAcceptanceJars`。
+构建及新固定包的健康 / 联合专项结果待终态核对。独立新增AUD120的装备事件边界已登记，
+本片没有用109食后事件专项替代它，也没有恢复暂缓的性能优化。
+
+110及正式接线的完整构建已通过：`shared-validation/aud110-formal-build.log` 为
+`BUILD SUCCESSFUL in 2m 56s`，49任务（23执行），configuration cache已保存；旧家园餐专项显式
+Java8编译、正式controller50类 / addon6类Java17与隔离均通过。冻结 `aud110-inputs/manifest.json`：
+生产 `B1820F0DE2F322CBE69260B3ACAF91C9B33C542D504E25FD10F8372032128DD1`，
+共享controller仍59BC，正式controller
+`1E4FE6794A5AF3558D05137721FE20E795CCCBF1D557AA8402C796F4BE41B751`。
+
+停止daemon后以固定新生产 / 原共享controller运行 `-Mode all`，
+`formal-shared/release-all-20261212-060917-975/verification.json=PASS`，Java17.0.21 / runner退出0，
+18 retained、实际生产 / helper来源和SHA通过。80个有序case、唯一summary、零FAIL，
+3,210项检查 / 2,560手动实体tick，包含72余栈场景及8个独立新女仆健康对照。
+AUD109/110按本片范围关闭；旧HOME专项其余库存契约将随111等后继片迁移后整体回归，
+正式write整套与最终合并固定包双版本 / 客户端仍待其余实现，不借本次专项宣称完成总目标。

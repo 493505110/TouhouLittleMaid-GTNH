@@ -152,12 +152,35 @@ final class MaidUseItemState {
     }
 
     private void finishFood(int hand, ItemFood food) {
-        ItemStack consumed = maid.getMaidInventory()
-            .decrStackSize(hand, 1);
-        MaidFoodEffects.apply(maid, consumed);
-        MinecraftForge.EVENT_BUS.post(new MaidAfterEatEvent(maid, consumed.copy()));
+        ItemStack consumed = finishFoodStack(maid.getItemInHand(hand), food, hand);
         maid.worldObj.playSoundAtEntity(maid, "random.burp", 0.5F, 1.0F);
         returnUseContainer(consumed, food instanceof ItemSoup ? Items.bowl : null);
+    }
+
+    void finishHomeFood(ItemStack meal, ItemFood food) {
+        int hand = maid.getItemInHand(MaidInventory.MAIN_HAND) == meal ? MaidInventory.MAIN_HAND
+            : maid.getItemInHand(MaidInventory.OFF_HAND) == meal ? MaidInventory.OFF_HAND : -1;
+        ItemStack consumed = finishFoodStack(meal, food, hand);
+        maid.playSound("random.eat", 0.6F, 1.0F);
+        returnUseContainer(consumed, food instanceof ItemSoup ? Items.bowl : null);
+    }
+
+    private ItemStack finishFoodStack(ItemStack stack, ItemFood food, int hand) {
+        // Preserve a consumed portion only for the 1.7.10 effect/container adapters.
+        // Upstream EntityMaid#eat publishes the real food stack after its native shrink.
+        ItemStack consumed = stack.copy();
+        consumed.stackSize = 1;
+        MaidFoodEffects.apply(maid, consumed);
+        --stack.stackSize;
+        MinecraftForge.EVENT_BUS.post(new MaidAfterEatEvent(maid, stack));
+        if (hand >= 0 && (food instanceof ItemSoup || maid.getItemInHand(hand) == stack)) {
+            // Normal food returns this same stack, so an event's hand replacement survives.
+            // BowlFoodItem instead returns a fresh bowl after eat, replacing even an event-edited hand.
+            // Keep the port's existing separate inventory return of the soup bowl below.
+            maid.getMaidInventory()
+                .setInventorySlotContents(hand, food instanceof ItemSoup || stack.stackSize <= 0 ? null : stack);
+        }
+        return consumed;
     }
 
     private void finishPotion(int hand, ItemPotion potion) {

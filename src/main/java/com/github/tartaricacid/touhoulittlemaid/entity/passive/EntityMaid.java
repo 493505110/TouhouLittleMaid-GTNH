@@ -37,7 +37,6 @@ import net.minecraft.item.ItemAxe;
 import net.minecraft.item.ItemFood;
 import net.minecraft.item.ItemPickaxe;
 import net.minecraft.item.ItemPotion;
-import net.minecraft.item.ItemSoup;
 import net.minecraft.item.ItemSpade;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.ItemSword;
@@ -62,7 +61,6 @@ import com.github.tartaricacid.touhoulittlemaid.api.backpack.IBackpackData;
 import com.github.tartaricacid.touhoulittlemaid.api.backpack.IMaidBackpack;
 import com.github.tartaricacid.touhoulittlemaid.api.entity.IMaid;
 import com.github.tartaricacid.touhoulittlemaid.api.entity.data.TaskDataKey;
-import com.github.tartaricacid.touhoulittlemaid.api.event.MaidAfterEatEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidAttackEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidDamageEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidDeathEvent;
@@ -107,7 +105,6 @@ import com.github.tartaricacid.touhoulittlemaid.entity.favorability.Favorability
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityPowerPoint;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
 import com.github.tartaricacid.touhoulittlemaid.entity.projectile.MaidFishingHook;
-import com.github.tartaricacid.touhoulittlemaid.entity.task.meal.MaidFoodEffects;
 import com.github.tartaricacid.touhoulittlemaid.entity.task.meal.MaidMealManager;
 import com.github.tartaricacid.touhoulittlemaid.gui.AbstractMaidContainer;
 import com.github.tartaricacid.touhoulittlemaid.gui.MaidGuiHandler;
@@ -691,11 +688,7 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
     }
 
     public void consumeDefaultHomeMeal(ItemStack meal, ItemFood food) {
-        heal(food.func_150905_g(meal));
-        MaidFoodEffects.apply(this, meal);
-        MinecraftForge.EVENT_BUS.post(new MaidAfterEatEvent(this, meal.copy()));
-        playSound("random.eat", 0.6F, 1.0F);
-        this.itemUseState.returnUseContainer(meal, food instanceof ItemSoup ? Items.bowl : null);
+        this.itemUseState.finishHomeFood(meal, food);
     }
 
     private static float mealNutrition(ItemStack meal, ItemFood food) {

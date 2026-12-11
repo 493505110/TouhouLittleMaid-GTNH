@@ -11,6 +11,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.MinecraftForge;
 
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.DedicatedMealRemainderChecks;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.world.backups.MaidBackupsManager;
 
@@ -61,6 +62,7 @@ public final class DedicatedAcceptanceSmoke {
             major >= 17 && major <= 25 && major == expected,
             "actual selected Java runtime=" + major + ", expected=" + expected);
         require("write".equals(phase()) || "read".equals(phase()), "explicit dedicated write/read phase");
+        DedicatedMealRemainderChecks.registerItems();
         Path production = localJarSource(EntityMaid.class);
         Path controller = localJarSource(getClass());
         require(
@@ -174,6 +176,7 @@ public final class DedicatedAcceptanceSmoke {
                 if ("write".equals(phase()) && !this.xpBottlingChecked) {
                     try {
                         this.xpBottling.run(world);
+                        new DedicatedMealRemainderChecks().run(world, "all");
                         this.xpBottlingChecked = true;
                     } finally {
                         this.xpBottling.close();

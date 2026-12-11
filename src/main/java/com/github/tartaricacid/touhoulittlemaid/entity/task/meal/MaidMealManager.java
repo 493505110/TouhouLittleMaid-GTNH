@@ -87,9 +87,7 @@ public final class MaidMealManager {
             if (this.type != MaidMealType.HOME_MEAL) {
                 return false;
             }
-            ItemStack consumed = maid.getMaidInventory()
-                .decrStackSize(hand, 1);
-            maid.consumeDefaultHomeMeal(consumed, (ItemFood) consumed.getItem());
+            maid.consumeDefaultHomeMeal(stack, (ItemFood) stack.getItem());
             return true;
         }
     }

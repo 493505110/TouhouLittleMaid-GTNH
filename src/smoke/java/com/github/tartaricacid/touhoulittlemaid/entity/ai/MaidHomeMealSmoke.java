@@ -677,7 +677,9 @@ public final class MaidHomeMealSmoke {
         }
         maid.onUpdate();
         require(!maid.isUsingItem(), "full use duration completes");
-        require(maid.getHealth() > health && eatEvents == beforeEvents + 1, "completion heals and emits once");
+        require(
+            maid.getHealth() == health && eatEvents == beforeEvents + 1,
+            "ordinary home food emits once without nutrition healing");
         meal.reset();
         require(
             ItemStack.areItemStacksEqual(original, maid.getItemInHand(MaidInventory.OFF_HAND)),

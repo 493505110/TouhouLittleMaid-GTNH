@@ -246,6 +246,21 @@ pause-when-empty-seconds=0
                     throw 'Dedicated write lacks one complete native XP bottling suite summary'
                 }
             }
+            if ($phase -eq 'write') {
+                $mealSummary = '(?m)^.*MAID_MEAL_REMAINDER_PASS mode=all cases=80 checks=[1-9][0-9]* manualEntityTicks=[1-9][0-9]* originalRemainder=true homeNutritionHealingAbsent=true nativeItemUse=true borrowedHomeMeal=true actualSocket=false\r?$'
+                $mealCases = [regex]::Matches($log, 'MAID_MEAL_REMAINDER_CASE_PASS mode=all case=([1-9][0-9]*) label=[^\r\n]+')
+                if ([regex]::Matches($log, $mealSummary).Count -ne 1 -or
+                    [regex]::Matches($log, 'MAID_MEAL_REMAINDER_PASS(?:\s|$)').Count -ne 1 -or
+                    [regex]::Matches($log, 'MAID_MEAL_REMAINDER_CASE_PASS(?:\s|$)').Count -ne 80 -or
+                    $mealCases.Count -ne 80 -or $log.Contains('MAID_MEAL_REMAINDER_FAIL')) {
+                    throw 'Dedicated write lacks the complete shared eighty-case meal completion suite'
+                }
+                for ($mealIndex = 0; $mealIndex -lt 80; $mealIndex++) {
+                    if ([int]$mealCases[$mealIndex].Groups[1].Value -ne $mealIndex + 1) {
+                        throw 'Dedicated write meal cases are missing, duplicated or reordered'
+                    }
+                }
+            }
             if ($phase -eq 'write' -and !$log.Contains('modelSpawnChecks=11')) {
                 throw 'Dedicated write lacks the server model-spawn checks'
             }
