@@ -117,10 +117,7 @@ final class MaidUseItemState {
             return;
         }
         ItemStack stack = maid.getItemInHand(hand);
-        if (!maid.isEntityAlive() || maid.isSleeping()
-            || stack == null
-            || stack != this.itemInUse
-            || stack.stackSize <= 0) {
+        if (!maid.isEntityAlive() || stack == null || stack != this.itemInUse || stack.stackSize <= 0) {
             stop();
             return;
         }
@@ -134,16 +131,21 @@ final class MaidUseItemState {
                 .updateObject(watcher, (bounded << 2) | (state & (NEW_ITEM_USE | 3)));
         } else {
             IMaidMeal meal = this.mealInUse;
+            boolean completed = meal != null
+                && (meal.onMaidFinishEating(maid, stack, hand) || maid.getItemInHand(hand) != stack
+                    || stack.stackSize <= 0);
+            if (!completed) {
+                if (stack.getItem() instanceof ItemFood food) {
+                    finishFood(hand, food);
+                } else
+                    if (stack.getItem() instanceof ItemPotion potion && !ItemPotion.isSplash(stack.getItemDamage())) {
+                        finishPotion(hand, potion);
+                    }
+            }
+            // PORT: native completion fires eat/finish callbacks while still using, then stops use.
+            // EntityMaid#completeUsingItem restores the persistent hidden item only after that phase.
             stop();
-            if (meal != null && (meal.onMaidFinishEating(maid, stack, hand) || maid.getItemInHand(hand) != stack
-                || stack.stackSize <= 0)) {
-                return;
-            }
-            if (stack.getItem() instanceof ItemFood food) {
-                finishFood(hand, food);
-            } else if (stack.getItem() instanceof ItemPotion potion && !ItemPotion.isSplash(stack.getItemDamage())) {
-                finishPotion(hand, potion);
-            }
+            maid.finishUsingHandItems();
         }
     }
 

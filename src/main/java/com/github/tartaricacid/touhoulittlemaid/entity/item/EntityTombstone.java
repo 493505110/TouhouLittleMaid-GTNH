@@ -1,5 +1,7 @@
 package com.github.tartaricacid.touhoulittlemaid.entity.item;
 
+import java.util.Arrays;
+
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.player.EntityPlayer;
@@ -14,7 +16,7 @@ import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 
 /**
  * PORT: upstream {@code entity/item/EntityTombstone}. 1.7.10 has no
- * {@code ItemStackHandler}; the 256 slots are a plain {@link ItemStack} array
+ * {@code ItemStackHandler}; the default 256 slots are a growable {@link ItemStack} array
  * serialized as {@code Slot}/item compounds. The maid name lives in
  * DataWatcher 20 so the renderer can label the tombstone on the client.
  *
@@ -32,7 +34,7 @@ public class EntityTombstone extends Entity {
     private static final String MAID_NAME_TAG = "MaidName";
     private static final int SLOT_COUNT = 256;
 
-    private final ItemStack[] items = new ItemStack[SLOT_COUNT];
+    private ItemStack[] items = new ItemStack[SLOT_COUNT];
     private String ownerId = "";
 
     public EntityTombstone(World world) {
@@ -56,7 +58,7 @@ public class EntityTombstone extends Entity {
         if (stack == null || stack.stackSize <= 0) {
             return;
         }
-        for (int i = 0; i < SLOT_COUNT && stack.stackSize > 0; i++) {
+        for (int i = 0; i < this.items.length && stack.stackSize > 0; i++) {
             ItemStack existing = this.items[i];
             if (existing == null) {
                 continue;
@@ -75,12 +77,25 @@ public class EntityTombstone extends Entity {
             existing.stackSize += move;
             stack.stackSize -= move;
         }
-        for (int i = 0; i < SLOT_COUNT && stack.stackSize > 0; i++) {
+        for (int i = 0; i < this.items.length && stack.stackSize > 0; i++) {
             if (this.items[i] == null) {
                 this.items[i] = stack.copy();
                 int count = Math.min(stack.stackSize, Math.min(64, stack.getMaxStackSize()));
                 this.items[i].stackSize = count;
                 stack.stackSize -= count;
+            }
+        }
+        if (stack.stackSize > 0) {
+            // PORT: rejected hand outputs can outlive many uses. Never discard them when a grave fills.
+            int oldSize = this.items.length;
+            int stackLimit = Math.max(1, Math.min(64, stack.getMaxStackSize()));
+            int required = (stack.stackSize + stackLimit - 1) / stackLimit;
+            this.items = Arrays.copyOf(this.items, oldSize + Math.max(64, required));
+            for (int slot = oldSize; stack.stackSize > 0; slot++) {
+                this.items[slot] = stack.copy();
+                int moved = Math.min(stack.stackSize, stackLimit);
+                this.items[slot].stackSize = moved;
+                stack.stackSize -= moved;
             }
         }
     }
@@ -102,7 +117,7 @@ public class EntityTombstone extends Entity {
                 return true;
             }
             boolean emptied = true;
-            for (int i = 0; i < SLOT_COUNT; i++) {
+            for (int i = 0; i < this.items.length; i++) {
                 ItemStack stack = this.items[i];
                 if (stack == null) {
                     continue;
@@ -210,13 +225,14 @@ public class EntityTombstone extends Entity {
 
     @Override
     protected void writeEntityToNBT(NBTTagCompound tag) {
+        tag.setInteger("TombstoneSize", this.items.length);
         tag.setString(OWNER_ID_TAG, this.ownerId);
         tag.setString(MAID_NAME_TAG, getMaidName());
         NBTTagList list = new NBTTagList();
-        for (int i = 0; i < SLOT_COUNT; i++) {
+        for (int i = 0; i < this.items.length; i++) {
             if (this.items[i] != null) {
                 NBTTagCompound item = new NBTTagCompound();
-                item.setByte("Slot", (byte) i);
+                item.setInteger("Slot", i);
                 this.items[i].writeToNBT(item);
                 list.appendTag(item);
             }
@@ -228,14 +244,17 @@ public class EntityTombstone extends Entity {
     protected void readEntityFromNBT(NBTTagCompound tag) {
         this.ownerId = tag.getString(OWNER_ID_TAG);
         setMaidName(tag.getString(MAID_NAME_TAG));
-        for (int i = 0; i < SLOT_COUNT; i++) {
+        for (int i = 0; i < this.items.length; i++) {
             this.items[i] = null;
         }
         NBTTagList list = tag.getTagList(TOMBSTONE_ITEMS_TAG, 10);
         for (int i = 0; i < list.tagCount(); i++) {
             NBTTagCompound item = list.getCompoundTagAt(i);
-            int slot = item.getByte("Slot") & 255;
-            if (slot < SLOT_COUNT) {
+            int slot = item.hasKey("Slot", 3) ? item.getInteger("Slot") : item.getByte("Slot") & 255;
+            if (slot >= 0 && slot < Math.max(SLOT_COUNT, tag.getInteger("TombstoneSize"))) {
+                if (slot >= this.items.length) {
+                    this.items = Arrays.copyOf(this.items, slot + 1);
+                }
                 this.items[slot] = ItemStack.loadItemStackFromNBT(item);
             }
         }

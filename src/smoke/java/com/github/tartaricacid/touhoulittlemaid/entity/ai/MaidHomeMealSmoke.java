@@ -714,8 +714,11 @@ public final class MaidHomeMealSmoke {
         require(maid.getUsedItemHand() == 0, "prefer empty main hand");
         meal.reset();
         require(
-            table.getStackInSlot(0).stackSize == 2 && inventory.getStackInSlot(0) == null,
-            "cancel empty-hand meal returns portion");
+            maid.isUsingItem() && table.getStackInSlot(0).stackSize == 1
+                && inventory.getStackInSlot(0) != null
+                && inventory.getStackInSlot(0)
+                    .getItem() == Items.bread,
+            "task reset keeps the borrowed portion and native timer in the main hand");
         EntityMaid empty = maid();
         require(!new MaidHomeMeal(empty).start(new InventoryBasic("empty", false, 2), 0), "no food rejects");
         require(
@@ -736,10 +739,15 @@ public final class MaidHomeMealSmoke {
         require(meal.start(table, 0), "start cancellation meal");
         maid.onUpdate();
         meal.reset();
-        require(!maid.isUsingItem() && eatEvents == events, "cancel does not consume or apply effects");
-        require(table.getStackInSlot(0).stackSize == 2, "cancel returns portion to source");
-        require(ItemStack.areItemStacksEqual(original, inventory.getStackInSlot(1)), "cancel restores original hand");
-        require(meal.start(table, 0), "restart after cancellation");
+        require(maid.isUsingItem() && eatEvents == events, "task reset leaves item use active without early effects");
+        require(table.getStackInSlot(0).stackSize == 1, "reset does not refund the borrowed portion");
+        require(
+            ItemStack.areItemStacksEqual(
+                original,
+                maid.getHideInv()
+                    .getStackInSlot(0)),
+            "reset retains the persistent hidden hand");
+        require(!meal.start(table, 0), "an active item use prevents a second HOME borrowing action");
         ItemStack removedFood = inventory.getStackInSlot(1);
         ItemStack replacement = new ItemStack(Items.iron_pickaxe);
         inventory.setInventorySlotContents(1, replacement);
@@ -748,7 +756,8 @@ public final class MaidHomeMealSmoke {
         meal.reset();
         require(inventory.getStackInSlot(1) == replacement, "do not overwrite a changed hand");
         require(
-            count(inventory, Items.stick) == 7 && table.getStackInSlot(0).stackSize == 1
+            count(inventory, Items.stick) + count(maid.getHideInv(), Items.stick) == 7
+                && table.getStackInSlot(0).stackSize == 1
                 && removedFood.stackSize == 1
                 && eatEvents == events,
             "changed-hand items remain conserved");
@@ -782,23 +791,21 @@ public final class MaidHomeMealSmoke {
             cancelMealDrops = false;
         }
         require(
-            cancelledMealDrops == beforeDrops + 1 && rejectedMealDrop != null,
-            "real EntityJoinWorldEvent cancelled fallback drop");
-        require(!world.loadedEntityList.contains(rejectedMealDrop), "cancelled drop never entered world");
-        require(!maid.isUsingItem() && eatEvents == beforeEvents, "rejected return did not consume food");
+            cancelledMealDrops == beforeDrops && rejectedMealDrop == null,
+            "reset no longer attempts a fallback output after source invalidation");
+        require(maid.isUsingItem() && eatEvents == beforeEvents, "reset retains the original unfinished action");
         require(
             ItemStack.areItemStacksEqual(portion, inventory.getStackInSlot(usedHand)),
-            "cancelled food return keeps full portion and NBT in hand");
-        require(count(inventory, Items.bread) == 1, "cancelled food return conserves one portion");
+            "reset keeps the exact borrowed portion and NBT in its hand");
+        require(count(inventory, Items.bread) == 1, "reset conserves one borrowed portion");
         if (originalInHand) {
             require(inventory.getStackInSlot(0) == sword, "unrelated main hand remains intact");
             require(
-                count(inventory, Items.stick) == 64
-                    && inventory.getStackInSlot(MaidInventory.EQUIPMENT_SLOTS).stackSize == 64,
-                "original offhand stays safely parked when drop is cancelled");
+                count(inventory, Items.stick) == 60 && count(maid.getHideInv(), Items.stick) == 4,
+                "original offhand remains hidden while simulated capacity stacks stay unchanged");
         }
         meal.reset();
-        require(count(inventory, Items.bread) == 1, "repeat reset cannot duplicate or discard rejected food");
+        require(count(inventory, Items.bread) == 1, "repeat task reset neither refunds nor discards the portion");
         NBTTagCompound saved = new NBTTagCompound();
         maid.writeToNBT(saved);
         EntityMaid restored = maid();
@@ -810,7 +817,8 @@ public final class MaidHomeMealSmoke {
                     .getStackInSlot(usedHand)),
             "rejected portion survives entity NBT reload");
         require(
-            !originalInHand || count(restored.getMaidInventory(), Items.stick) == 64,
+            !originalInHand || count(restored.getMaidInventory(), Items.stick) == 60
+                && count(restored.getHideInv(), Items.stick) == 4,
             "parked original survives entity NBT reload");
         world.setBlockToAir(32, 80, 32);
     }
@@ -888,9 +896,12 @@ public final class MaidHomeMealSmoke {
                     .getItem());
             meal.reset();
             require(
-                table.getStackInSlot(0).stackSize == 2 && table.getStackInSlot(1).stackSize == 2
-                    && table.getStackInSlot(2).stackSize == 2,
-                "random cancellation conserves " + seed);
+                count(table, Items.bread) + count(table, Items.apple)
+                    + count(table, Items.carrot)
+                    + count(maid.getMaidInventory(), Items.bread)
+                    + count(maid.getMaidInventory(), Items.apple)
+                    + count(maid.getMaidInventory(), Items.carrot) == 6 && maid.isUsingItem(),
+                "random selection retains one borrowed portion across task reset " + seed);
         }
         require(selected.size() == 3, "random selection reaches every candidate");
     }
@@ -939,9 +950,11 @@ public final class MaidHomeMealSmoke {
         require(!goal.continueExecuting(), "injury interrupts picnic");
         goal.resetTask();
         require(
-            !maid.isUsingItem() && maid.getHeldItem() == null
-                && mat.getStackInSlot(TileEntityPicnicMat.FIRST_FOOD_SLOT).stackSize == 2,
-            "interrupted picnic returns uneaten food");
+            maid.isUsingItem() && maid.getHeldItem() != null
+                && maid.getHeldItem()
+                    .getItem() == Items.bread
+                && mat.getStackInSlot(TileEntityPicnicMat.FIRST_FOOD_SLOT).stackSize == 1,
+            "picnic task interruption leaves the borrowed meal in the independent item-use lifecycle");
         if (maid.ridingEntity != null) {
             maid.ridingEntity.setDead();
         }
@@ -1088,10 +1101,12 @@ public final class MaidHomeMealSmoke {
             require(original.getUsedItemHand() == MaidInventory.OFF_HAND, "capture actual offhand use kind=" + kind);
             require(
                 original.getMaidInventory()
-                    .getStackInSlot(MaidInventory.EQUIPMENT_SLOTS).stackSize == 64
+                    .getStackInSlot(MaidInventory.EQUIPMENT_SLOTS).stackSize == 60
                     && original.getMaidInventory()
-                        .getStackInSlot(MaidInventory.EQUIPMENT_SLOTS + 1).stackSize == 64,
-                "original hand is split across two real partial stacks before NBT kind=" + kind);
+                        .getStackInSlot(MaidInventory.EQUIPMENT_SLOTS + 1).stackSize == 52
+                    && count(original.getHideInv(), Items.stick) == 16,
+                "capacity simulation leaves partial stacks untouched and stores the displaced hand in hidden NBT kind="
+                    + kind);
             NBTTagCompound saved = new NBTTagCompound();
             // Do not reset/stop the goal before writing: this is the actual in-progress inventory and use state.
             original.writeToNBT(saved);
@@ -1108,10 +1123,14 @@ public final class MaidHomeMealSmoke {
                 ItemStack.areItemStacksEqual(tagged(foodItem, 1), restored.getItemInHand(MaidInventory.OFF_HAND)),
                 "borrowed uneaten food and NBT remain in real offhand kind=" + kind);
             require(
-                count(restored.getMaidInventory(), Items.stick) == 128
+                count(restored.getMaidInventory(), Items.stick) == 112
+                    && count(restored.getHideInv(), Items.stick) == 16
                     && count(restored.getMaidInventory(), Items.iron_sword) == 1,
                 "parked original and other hand survive in-progress NBT kind=" + kind);
-            requireMaterials(before, materials(restored.getMaidInventory(), table), "in-progress reload kind=" + kind);
+            requireMaterials(
+                before,
+                materials(restored.getMaidInventory(), restored.getHideInv(), table),
+                "in-progress reload kind=" + kind);
             for (int tick = 0; tick <= duration + 2; tick++) {
                 restored.onUpdate();
                 require(!restored.isUsingItem(), "reload does not silently resume discarded timer kind=" + kind);
@@ -1122,7 +1141,10 @@ public final class MaidHomeMealSmoke {
                     "after NBT tick=" + tick + " kind=" + kind);
             }
             require(restored.getHealth() == healthBefore, "incomplete reloaded meal does not heal kind=" + kind);
-            requireMaterials(before, materials(restored.getMaidInventory(), table), "idle after reload kind=" + kind);
+            requireMaterials(
+                before,
+                materials(restored.getMaidInventory(), restored.getHideInv(), table),
+                "idle after reload kind=" + kind);
             restored.setDead();
         }
         System.out.println("MAID_HOME_MEAL_IN_PROGRESS_NBT_PASS cases=2");
@@ -1296,7 +1318,12 @@ public final class MaidHomeMealSmoke {
     private void requireCleanFilm(ItemStack film) {
         NBTTagCompound reborn = ItemFilm.getRebornData(film);
         require(
-            !reborn.hasKey("MaidInventory") && !reborn.hasKey("Equipment"),
+            !reborn.hasKey("MaidInventory") && !reborn.hasKey("Equipment")
+                && reborn.getCompoundTag("MaidHideInventory")
+                    .getTagList("Items", 10)
+                    .tagCount() == 0
+                && reborn.getTagList("MaidRejectedHandDrops", 10)
+                    .tagCount() == 0,
             "film cannot duplicate transferred inventory");
         require(!reborn.hasKey("ActiveEffects"), "film cannot grant unfinished meal effects");
     }
@@ -1370,7 +1397,7 @@ public final class MaidHomeMealSmoke {
         require(!maid.isUsingItem(), "item use completes within duration bound");
     }
 
-    private static int count(MaidInventory inventory, Item item) {
+    private static int count(IInventory inventory, Item item) {
         int count = 0;
         for (int slot = 0; slot < inventory.getSizeInventory(); slot++) {
             ItemStack stack = inventory.getStackInSlot(slot);

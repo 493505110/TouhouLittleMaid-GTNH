@@ -31,6 +31,7 @@ import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.entity.projectile.EntityArrow;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
+import net.minecraft.inventory.IInventory;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemArmor;
 import net.minecraft.item.ItemAxe;
@@ -204,6 +205,7 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
     private byte gameStatue;
     private final MaidBackpackInteraction backpackInteraction = new MaidBackpackInteraction(this);
     private final MaidUseItemState itemUseState = new MaidUseItemState(this, DATA_ITEM_USE);
+    private final MaidHandItemMemory handItemMemory = new MaidHandItemMemory(this);
     private final MaidShield shield = new MaidShield(this);
     private MaidFishingHook fishingHook;
     private int workMealHeartDelay;
@@ -1403,6 +1405,24 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
         return this.maidInventory;
     }
 
+    /** PORT: upstream getHideInv; persistent storage for a temporarily displaced hand item. */
+    public IInventory getHideInv() {
+        return this.handItemMemory.inventory();
+    }
+
+    /** PORT: upstream memoryHandItemStack; callers transfer a copy after replacing the hand. */
+    public void memoryHandItemStack(ItemStack stack) {
+        this.handItemMemory.remember(stack);
+    }
+
+    void finishUsingHandItems() {
+        this.handItemMemory.finishUsingItem();
+    }
+
+    void collectRememberedHandItems(java.util.function.Consumer<ItemStack> collect) {
+        this.handItemMemory.collect(collect);
+    }
+
     /** Client-side animation wrapper; only touched by the renderer. */
     public MaidAnimatable getAnimatable() {
         if (this.animatable == null) {
@@ -2195,6 +2215,7 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
             }
         }
         tag.setTag(INVENTORY_NBT, items);
+        this.handItemMemory.write(tag);
         this.baubleInventory.writeToNBT(tag);
         this.attackList.writeToNBT(tag);
         this.killRecord.write(tag);
@@ -2297,6 +2318,8 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
     }
 
     private void readMaidInventory(NBTTagCompound tag) {
+        this.itemUseState.stop();
+        this.handItemMemory.read(tag);
         ItemStack[] stacks = new ItemStack[MaidInventory.SIZE];
         // Prior versions let vanilla callers write to the inherited equipment array independently.
         NBTTagList legacy = tag.getTagList(VANILLA_EQUIPMENT_NBT, 10);

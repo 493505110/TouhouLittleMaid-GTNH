@@ -192,6 +192,8 @@ final class MaidBreathNutritionSmoke implements AutoCloseable {
             dead = add("dead", BREATH_FOOD, 0L, 10.0F, 1, -1, 12.64F, 0);
             Scenario sameTick = add("same-tick-restart", BREATH_FOOD, 0L, 10.0F, 1, FOOD_TICKS, 12.64F, 0, 0);
             sameTick.maid.tasks.removeTask(sameTick.breath);
+            requireBorrowedHands(sameTick, "goal reset preserves same-tick borrowing");
+            sameTick.maid.stopUsingItem();
             sameTick.maid.setPosition(54.5D, 80.0D, 29.5D);
             sameTick.maid.setAir(80);
             startGoal(sameTick);
@@ -421,7 +423,8 @@ final class MaidBreathNutritionSmoke implements AutoCloseable {
         require(
             scenario.maid.isUsingItem() == (scenario.item != ZERO_DURATION_FOOD),
             "native breath selector starts usable items: " + scenario.name);
-        if (scenario.item == ZERO_DURATION_FOOD) requireHands(scenario, "failed start returns borrowed hands");
+        if (scenario.item == ZERO_DURATION_FOOD)
+            requireBorrowedHands(scenario, "failed start retains the borrowed and hidden hands");
     }
 
     private void park(Scenario scenario) {
@@ -438,11 +441,14 @@ final class MaidBreathNutritionSmoke implements AutoCloseable {
         require(elapsed > 0 && elapsed <= FINISH_TICK, "nutrition world tick advances within fixture timeout");
         if (elapsed == 5) {
             interrupted.maid.tasks.removeTask(interrupted.breath);
-            requireHands(interrupted, "interruption restores displaced hands");
+            requireBorrowedHands(interrupted, "goal reset preserves interrupted borrowing");
+            require(interrupted.maid.isUsingItem(), "goal removal does not cancel the independent item-use timer");
+            interrupted.maid.stopUsingItem();
             require(count(interrupted, BREATH_FOOD) == 2, "interruption leaves food unconsumed");
             requireHealth(interrupted.maid, 12.64F, "interruption retains start healing");
             restarted.maid.tasks.removeTask(restarted.breath);
-            requireHands(restarted, "restart interruption restores hands");
+            requireBorrowedHands(restarted, "goal reset retains the restart hand and hidden original");
+            restarted.maid.stopUsingItem();
             restarted.maid.setPosition(54.5D, 80.0D, 29.5D);
             restarted.maid.setAir(80);
             startGoal(restarted);
@@ -536,11 +542,29 @@ final class MaidBreathNutritionSmoke implements AutoCloseable {
         if (elapsed > scenario.consumeTick) requireHands(scenario, "native breath reset restores both hands");
     }
 
+    private static void requireBorrowedHands(Scenario scenario, String label) {
+        ItemStack main = scenario.maid.getItemInHand(MaidInventory.MAIN_HAND);
+        ItemStack off = scenario.maid.getItemInHand(MaidInventory.OFF_HAND);
+        ItemStack hidden = scenario.maid.getHideInv()
+            .getStackInSlot(0);
+        require(
+            main != null && main.getItem() == Items.stick
+                && off != null
+                && off.getItem() == scenario.item
+                && hidden != null
+                && hidden.getItem() == Items.flint,
+            label + ": " + scenario.name);
+    }
+
     private static void requireHands(Scenario scenario, String label) {
         ItemStack main = scenario.maid.getItemInHand(MaidInventory.MAIN_HAND);
         ItemStack off = scenario.maid.getItemInHand(MaidInventory.OFF_HAND);
         require(
-            main != null && main.getItem() == Items.stick && off != null && off.getItem() == Items.flint,
+            main != null && main.getItem() == Items.stick
+                && off != null
+                && off.getItem() == Items.flint
+                && scenario.maid.getHideInv()
+                    .getStackInSlot(0) == null,
             label + ": " + scenario.name);
     }
 

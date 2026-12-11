@@ -3,7 +3,7 @@ package com.github.tartaricacid.touhoulittlemaid.smoke;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
-import java.util.List;
+import java.util.Collections;
 import java.util.UUID;
 
 import net.minecraft.entity.SharedMonsterAttributes;
@@ -358,7 +358,7 @@ public final class MaidBrainSmoke {
         probe.getMaidInventory()
             .setInventorySlotContents(MaidInventory.MAIN_HAND, new ItemStack(Items.bucket));
         probe.getBrain()
-            .setMemory(MaidBrain.NEARBY_LIVING, List.of(cow));
+            .setMemory(MaidBrain.NEARBY_LIVING, Collections.singletonList(cow));
         EntityAIMaidMilk milk = new EntityAIMaidMilk(probe);
         require(milk.shouldExecute(), "milk target found at reach boundary");
         milk.updateTask();
@@ -416,7 +416,7 @@ public final class MaidBrainSmoke {
         probe.getMaidInventory()
             .setInventorySlotContents(MaidInventory.MAIN_HAND, new ItemStack(Items.shears));
         probe.getBrain()
-            .setMemory(MaidBrain.NEARBY_LIVING, List.of(sheep));
+            .setMemory(MaidBrain.NEARBY_LIVING, Collections.singletonList(sheep));
         EntityAIMaidShears shears = new EntityAIMaidShears(probe);
         boolean executes = shears.shouldExecute();
         require(shouldShear == executes || (!shouldShear && !executes), "shear selection " + label);
@@ -513,7 +513,11 @@ public final class MaidBrainSmoke {
                     break;
                 case 90:
                     require(!maid.isUsingItem(), "work meal completed");
-                    require(maid.getItemInHand(MaidInventory.OFF_HAND).stackSize == 1, "consume one bread");
+                    require(
+                        maid.getItemInHand(MaidInventory.OFF_HAND) == null && maid.getMaidInventory()
+                            .findBackpackItem(stack -> stack.getItem() == Items.bread && stack.stackSize == 1)
+                            >= MaidInventory.EQUIPMENT_SLOTS,
+                        "consume one bread and collect the offhand remainder into storage");
                     checkDamage("after meal");
                     equip(MaidInventory.OFF_HAND, null);
                     world.setWorldTime(18000);

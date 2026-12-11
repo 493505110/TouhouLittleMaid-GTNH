@@ -12043,3 +12043,76 @@ Java8编译、正式controller50类 / addon6类Java17与隔离均通过。冻结
 3,210项检查 / 2,560手动实体tick，包含72余栈场景及8个独立新女仆健康对照。
 AUD109/110按本片范围关闭；旧HOME专项其余库存契约将随111等后继片迁移后整体回归，
 正式write整套与最终合并固定包双版本 / 客户端仍待其余实现，不借本次专项宣称完成总目标。
+
+## 438. P3：正常完成副手整理与持久隐藏库存（AUD-111，验证中）
+
+2026-12-12 在 `70b8550` 上仅安装共享 `MaidHandLifecycleChecks`、薄wrapper及发布来源适配，
+尚未修改111生产。JDK25.0.5.1+2执行
+`.\gradlew.bat -I scripts/maid-hand-lifecycle-smoke.gradle -I scripts/maid-dedicated-acceptance.gradle spotlessApply build packageMaidHandLifecycleSmoke verifyMaidDedicatedAcceptanceJars`，
+`_work/meal-hand-lifecycle-20261212/current-validation/fixture-build.log` 为
+`BUILD SUCCESSFUL in 2m 47s`，47任务（26执行），configuration cache已保存；正式controller50类 /
+addon6类Java17与包隔离核验通过。
+
+冻结 `current-validation/inputs/manifest.json`：未修111生产直接复用第437节已验B182包，
+独立controller为 `1912095897CCB3AF035D56F3CA6BF82118491A953B277155DB7F8BA8B4DDF43E`。
+停止daemon后使用第435节v2模板，以同一冻结输入串行运行 `formal-shared/run-release.ps1`
+的 `aud111-direct` / `aud111-borrow` / `aud111-home -ExpectNegativeBaseline`；结果待各进程终态核对。
+这三个入口分别复现副手未整理、源背包仍占位、家园原手物实际占储物格，不能由第一个失败推定其余负例。
+
+三个负例现均已终态 `NEGATIVE_BASELINE_CONFIRMED`：
+`formal-shared/release-aud111-direct-20261212-061621-721/`、
+`release-aud111-borrow-20261212-061730-288/`、`release-aud111-home-20261212-061832-151/`。
+精确断言分别为 `direct/WORK_MEAL/1/3/0: completed offhand is empty after hand-back`、
+`borrow/0/2: source is emptied instead of storing the displaced hand`、
+`home/2: capacity check does not actually park the original in storage`。
+每次Java17.0.21 / runner正常退出0、18 retained、固定来源 / SHA通过；completedCases=0、
+零case / suite PASS、唯一所选FAIL，没有将启动或其它异常当作缺陷复现。
+
+随后应用strict core、109最终位置迁移、旧Brain / 呼吸 / 家园餐夹具迁移及正式共享接线；
+没有应用改变上游同步可见顺序的optional保护。109迁移使用
+`resume-20261212/after111-formatted-fixture.patch`，保留事件监听器正文与原栈断言逐字不变。
+首次完整构建 `current-validation/core-build.log` 失败于旧HOME统计方法仅接受MaidInventory，
+新增隐藏槽 / 餐桌调用导致8个IInventory / InventoryBasic类型不匹配；不是生产或游戏负例。
+将该方法参数放宽为它实际使用的IInventory接口，未修改统计实现或断言；重新执行
+`.\gradlew.bat -I scripts/maid-hand-lifecycle-smoke.gradle -I scripts/maid-meal-remainder-smoke.gradle -I scripts/maid-home-meal-smoke.gradle -I scripts/maid-brain-smoke.gradle -I scripts/maid-swim-smoke.gradle -I scripts/maid-dedicated-acceptance.gradle spotlessApply build compileMaidHomeMealRegressionJava compileMaidBrainRegressionJava compileMaidSwimRegressionJava packageMaidHandLifecycleSmoke packageMaidMealRemainderSmoke verifyMaidDedicatedAcceptanceJars`，
+结果待终态核对。旧HOME / Brain / 呼吸动态回归仍需执行，不以编译代替行为通过。
+
+该重建 `core-rebuild.log` 在1m11s后发现旧Brain夹具两个既有 `List.of` 调用，与其init脚本声明的
+Java8 `--release 8` 不兼容；HOME类型修正已编译通过，呼吸夹具也已进入编译。
+将这两个单元素列表改为等价的Java8 `Collections.singletonList`，保留场景与断言，按同一完整命令
+再次构建到 `core-rebuild-2.log`。没有放宽release级别或以失败构建的JAR启动游戏。
+
+该次重建已终态成功：`BUILD SUCCESSFUL in 28s`，57任务（13执行），configuration cache已保存。
+冻结 `current-validation/core-inputs/manifest.json` 的生产
+`4CC618F4C7614545DBFD5171921FA54850A9C63A35C06C8009FCFD29625F5B6C`，
+原独立hand controller仍为1912，迁移后的109/110 controller为
+`58FFA48951CD28B4EAC367E53A0B0DC2F58323F5E52845994964741B27C52ED2`。
+首次正例 `formal-shared/release-all-20261212-062858-198/` Java正常退出0，但业务在完成53例后失败，
+精确为 `rejected/inflight-read/1/retry: retry releases the replacement snapshot at most once`；runner退出1，
+没有记为通过。源码复审确认夹具先填满背包、随后借餐清空来源6格，生产重试会优先将余物放进空格，
+夹具却要求5根木棍必须出现在世界；失败日志没有打印实际库存ledger，不据此声称已观测库存5根。
+只在该场景重试前重新填满储物格，明确原定world输出路线；
+没有修改生产所有权逻辑或放宽守恒断言。
+
+同一完整构建命令重跑到 `current-validation/core-retry-fixture-build.log`，
+`BUILD SUCCESSFUL in 47s`，57任务（12执行），configuration cache复用。
+冻结 `current-validation/core-retry-inputs/manifest.json`：生产仍为4CC6，
+更新hand controller为 `187A39371D2E45B9106DAC6E7C1DD85539365F5DCB0A038FE46963757D32A401`，
+109/110 controller仍58FF，正式controller为
+`D3C8D24EC42B85B33E2BBFC76C01C353433FF232586C22090DD1F4CC299F6755`。
+停止daemon后使用精简v2模板复跑all，
+`formal-shared/release-all-20261212-063548-047/verification.json=PASS`：Java17.0.21 / runner退出0，
+18 retained、生产六类 / 隐藏库存 / helper / wrapper来源与固定SHA通过；58个有序case、唯一summary、
+零FAIL，3,813项检查 / 2,637手动实体tick。覆盖normal27、cancel9、NBT5、death5、rejected12，
+没有额外启动这些分类的独立重复运行，不将手动tick称自然Brain或socket验证。
+三个独立111正例及迁移后109/110 all80已在同一冻结输入下终态通过，编排报告为
+`current-validation/core-positive-20261212-063758-236/verification.json=PASS`；它严格复核上述all58证据，
+没有重复启动all或各分类。三个新包入口分别为
+`release-aud111-direct-20261212-063759-415/`（17检查 / 8tick）、
+`release-aud111-borrow-20261212-063907-076/`（19检查 / 8tick）、
+`release-aud111-home-20261212-064012-054/`（18检查 / 8tick），均位于原formal-shared目录，
+各唯一case / summary、零FAIL、Java / runner退出0、固定SHA和实际来源通过。
+109/110回归为 `_work/meal-event-remainder-20261212/formal-shared/release-all-20261212-064119-642/`，
+80有序case、唯一summary、零FAIL，Java17.0.21 / runner退出0、固定4CC6 / 58FF及实际来源通过。
+正式write已接同一111 helper并完成构建；旧HOME / Brain / 呼吸动态回归、
+最终完整GTNH双版本write/read与客户端仍未由本次精简专项证明。

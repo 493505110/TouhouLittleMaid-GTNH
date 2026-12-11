@@ -19,6 +19,7 @@ import net.minecraftforge.common.MinecraftForge;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidAfterEatEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.task.meal.MaidMealType;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 
 import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
@@ -163,6 +164,8 @@ public final class DedicatedMealRemainderChecks {
         check(maid.isUsingItem(food), label + ": production meal starts with exact hand stack");
         finish(this.active);
         ItemStack current = maid.getItemInHand(hand);
+        ItemStack completed = hand == MaidInventory.MAIN_HAND ? current
+            : firstStorage(maid.getMaidInventory(), mutation == 2 ? Items.stick : item);
         if (soup) {
             check(current == null, label + ": soup completion discards original or replaced food hand");
             check(count(maid.getMaidInventory(), Items.bowl) == 1, label + ": soup returns exactly one bowl");
@@ -171,19 +174,33 @@ public final class DedicatedMealRemainderChecks {
                 label + ": soup native return overrides revived source count");
         } else if (mutation == 2) {
             check(
-                current == this.active.replacement,
-                label + ": ordinary food same-result completion retains replaced hand");
+                hand == MaidInventory.MAIN_HAND ? completed == this.active.replacement
+                    : sameNullable(completed, this.active.replacement),
+                label + ": same-result completion preserves replacement through hand cleanup");
         } else {
             int remaining = amount - 1 + (mutation == 1 ? 2 : 0);
             check(
-                remaining == 0 ? current == null : current == food && current.stackSize == remaining,
-                label + ": real event remainder changes reach completed hand");
+                remaining == 0 ? completed == null
+                    : completed != null && completed.stackSize == remaining
+                        && sameNullable(completed, food)
+                        && (hand == MaidInventory.OFF_HAND || completed == food),
+                label + ": event remainder survives normal hand cleanup");
             if (mutation == 1) check(
-                current.getTagCompound()
+                completed.getTagCompound()
                     .getBoolean("listener_changed"),
-                label + ": event NBT mutation reaches completed hand");
+                label + ": event NBT mutation survives normal hand cleanup");
         }
-        check(maid.getItemInHand(1 - hand) == other && other.stackSize == 7, label + ": other hand is unchanged");
+        check(
+            maid.getItemInHand(MaidInventory.OFF_HAND) == null,
+            label + ": every normal completion clears the unremembered offhand");
+        check(
+            hand == MaidInventory.MAIN_HAND ? countStorage(maid.getMaidInventory(), Items.stick) == 7
+                : maid.getItemInHand(MaidInventory.MAIN_HAND) == other && other.stackSize == 7,
+            label + ": unrelated hand item is conserved by the final hand cleanup");
+        check(
+            maid.getHideInv()
+                .getStackInSlot(0) == null,
+            label + ": direct completion leaves no hidden item");
         if (item == CONTAINER_FOOD) {
             check(
                 count(maid.getMaidInventory(), Items.glass_bottle) == 1,
@@ -225,10 +242,17 @@ public final class DedicatedMealRemainderChecks {
         maid.startBreathingItem(hand);
         check(maid.isUsingItem(food), label + ": production breathing item use starts");
         finish(this.active);
-        ItemStack current = maid.getItemInHand(hand);
+        ItemStack completed = hand == MaidInventory.MAIN_HAND ? maid.getItemInHand(hand)
+            : firstStorage(maid.getMaidInventory(), CONTAINER_FOOD);
         check(
-            amount == 1 ? current == null : current == food && current.stackSize == amount - 1,
-            label + ": breathing food preserves exact actual remainder");
+            amount == 1 ? completed == null
+                : completed != null && completed.stackSize == amount - 1
+                    && sameNullable(completed, food)
+                    && (hand == MaidInventory.OFF_HAND || completed == food),
+            label + ": breathing food remainder survives normal hand cleanup");
+        check(
+            maid.getItemInHand(MaidInventory.OFF_HAND) == null,
+            label + ": breathing completion clears unremembered offhand");
         check(maid.isPotionActive(Potion.waterBreathing), label + ": breathing food applies potion effect");
         check(
             count(maid.getMaidInventory(), Items.glass_bottle) == 1,
@@ -293,6 +317,10 @@ public final class DedicatedMealRemainderChecks {
         check(
             sameNullable(maid.getItemInHand(0), sword) && sameNullable(maid.getItemInHand(1), original),
             label + ": borrowed meal restores original hands");
+        check(
+            maid.getHideInv()
+                .getStackInSlot(0) == null,
+            label + ": normal borrowed completion empties hidden memory");
         if (item == CONTAINER_FOOD) check(
             count(maid.getMaidInventory(), Items.glass_bottle) == 1,
             label + ": borrowed last portion preserves its one return container");
@@ -364,6 +392,23 @@ public final class DedicatedMealRemainderChecks {
     private static int count(IInventory inventory, Item item) {
         int result = 0;
         for (int slot = 0; slot < inventory.getSizeInventory(); slot++) {
+            ItemStack stack = inventory.getStackInSlot(slot);
+            if (stack != null && stack.getItem() == item) result += stack.stackSize;
+        }
+        return result;
+    }
+
+    private static ItemStack firstStorage(IInventory inventory, Item item) {
+        for (int slot = MaidInventory.EQUIPMENT_SLOTS; slot < inventory.getSizeInventory(); slot++) {
+            ItemStack stack = inventory.getStackInSlot(slot);
+            if (stack != null && stack.getItem() == item && stack.stackSize > 0) return stack;
+        }
+        return null;
+    }
+
+    private static int countStorage(IInventory inventory, Item item) {
+        int result = 0;
+        for (int slot = MaidInventory.EQUIPMENT_SLOTS; slot < inventory.getSizeInventory(); slot++) {
             ItemStack stack = inventory.getStackInSlot(slot);
             if (stack != null && stack.getItem() == item) result += stack.stackSize;
         }

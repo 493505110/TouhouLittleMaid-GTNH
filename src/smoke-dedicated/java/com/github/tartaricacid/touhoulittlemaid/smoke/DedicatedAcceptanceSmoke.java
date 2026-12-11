@@ -12,6 +12,7 @@ import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.MinecraftForge;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.DedicatedMealRemainderChecks;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.MaidHandLifecycleChecks;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.world.backups.MaidBackupsManager;
 
@@ -53,6 +54,7 @@ public final class DedicatedAcceptanceSmoke {
         int major = Runtime.version()
             .feature();
         int expected = Integer.getInteger("tlm.dedicated.expectedJava", 0);
+        MaidHandLifecycleChecks.registerItems();
         require(
             FMLCommonHandler.instance()
                 .getSide()
@@ -78,6 +80,21 @@ public final class DedicatedAcceptanceSmoke {
                     .getSide()
                 + " release="
                 + production);
+        require(
+            localJarSource(MaidHandLifecycleChecks.class).equals(controller),
+            "hand lifecycle helper in formal controller JAR");
+        for (String className : new String[] {
+            "com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidUseItemState",
+            "com.github.tartaricacid.touhoulittlemaid.entity.ai.MaidItemUse",
+            "com.github.tartaricacid.touhoulittlemaid.entity.ai.MaidHomeMeal",
+            "com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidDeathInventory",
+            "com.github.tartaricacid.touhoulittlemaid.entity.item.EntityTombstone",
+            "com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidHandItemMemory" }) {
+            require(
+                localJarSource(Class.forName(className)).equals(production),
+                "hand lifecycle production source " + className);
+        }
+        System.out.println("DEDICATED_HAND_LIFECYCLE_SOURCE_PASS helper=" + controller + " production=" + production);
     }
 
     @Mod.EventHandler
@@ -169,6 +186,7 @@ public final class DedicatedAcceptanceSmoke {
                         int arrowCases = MaidArrowProtectionChecks.run(world);
                         System.out.println("DEDICATED_ARROW_PROTECTION_PASS cases=" + arrowCases);
                         DedicatedAltarRebornChecks.run(world);
+                        new MaidHandLifecycleChecks().run(world, "all");
                     }
                     this.behaviorChecked = true;
                 }

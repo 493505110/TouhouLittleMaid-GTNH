@@ -7,21 +7,20 @@ import net.minecraft.item.ItemStack;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 
-/** Holds a borrowed item in hand until use completes or the goal is interrupted. */
+/** MIT. PORT: upstream meal/breath tasks start use; persistent hidden state owns displaced hand items. */
 final class MaidItemUse {
 
     private final EntityMaid maid;
     private int hand = -1;
-    private int source = -1;
     private ItemStack borrowed;
-    private ItemStack displaced;
 
     MaidItemUse(EntityMaid maid) {
         this.maid = maid;
     }
 
     int getAvailableHand() {
-        return maid.getHeldItem() == null ? MaidInventory.MAIN_HAND : MaidInventory.OFF_HAND;
+        ItemStack main = maid.getHeldItem();
+        return main == null || main.stackSize <= 0 ? MaidInventory.MAIN_HAND : MaidInventory.OFF_HAND;
     }
 
     void start(int slot, IntConsumer use) {
@@ -30,13 +29,15 @@ final class MaidItemUse {
         if (maid.isUsingItem() || stack == null || stack.stackSize <= 0) {
             return;
         }
-        source = slot;
-        borrowed = stack;
         hand = slot <= MaidInventory.OFF_HAND ? slot : getAvailableHand();
-        if (source != hand) {
-            displaced = maid.getItemInHand(hand);
-            inventory.setInventorySlotContents(source, displaced);
+        if (slot != hand) {
+            ItemStack original = maid.getItemInHand(hand);
+            borrowed = inventory.decrStackSize(slot, stack.stackSize);
+            ItemStack remembered = original == null ? null : original.copy();
             inventory.setInventorySlotContents(hand, borrowed);
+            maid.memoryHandItemStack(remembered);
+        } else {
+            borrowed = stack;
         }
         use.accept(hand);
         if (!isActive()) {
@@ -51,20 +52,9 @@ final class MaidItemUse {
     }
 
     void reset() {
-        if (isActive()) {
-            maid.stopUsingItem();
-        }
-        MaidInventory inventory = maid.getMaidInventory();
-        if (source >= MaidInventory.EQUIPMENT_SLOTS && source < inventory.getAvailableMaxIndex()
-            && inventory.getStackInSlot(source) == displaced
-            && (maid.getItemInHand(hand) == borrowed || maid.getItemInHand(hand) == null)) {
-            ItemStack remaining = maid.getItemInHand(hand);
-            inventory.setInventorySlotContents(source, remaining != null && remaining.stackSize > 0 ? remaining : null);
-            inventory.setInventorySlotContents(hand, displaced);
-        }
+        // The upstream Behavior ends independently of item use. Neither a goal stop nor an interrupted
+        // use swaps leftovers back to the source slot; only normal completion restores hidden state.
         hand = -1;
-        source = -1;
         borrowed = null;
-        displaced = null;
     }
 }

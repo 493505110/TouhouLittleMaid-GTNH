@@ -30,6 +30,7 @@ final class MaidDeathInventory {
                         .setInventorySlotContents(slot, null);
                 }
             }
+            maid.collectRememberedHandItems(tombstone::insertItem);
             collectBaubles(maid, tombstone::insertItem);
             maid.removeBackpackOnDeath(tombstone, tombstone::insertItem);
             tombstone.insertItem(ItemFilm.maidToFilm(maid));
@@ -54,6 +55,7 @@ final class MaidDeathInventory {
                     maid.entityDropItem(stack, 0.0F);
                 }
             }
+            maid.collectRememberedHandItems(stack -> maid.entityDropItem(stack, 0.0F));
             collectBaubles(maid, stack -> maid.entityDropItem(stack, 0.0F));
             // Extension inventories use the same collection hook when no physical grave is created.
             EntityTombstone collected = new EntityTombstone(maid.worldObj, "", maid.posX, maid.posY, maid.posZ);

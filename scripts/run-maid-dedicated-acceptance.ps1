@@ -15,6 +15,81 @@ param(
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 
+# MIT. Shared textual evidence contract; not a Minecraft execution by itself.
+function Get-HandLifecycleContract([string]$SelectedMode) {
+    $count = switch ($SelectedMode) {
+        'normal' {27}
+        'cancel' {9}
+        'nbt' {5}
+        'death' {5}
+        'rejected' {12}
+        'all' {58}
+        'aud111-direct' {1}
+        'aud111-borrow' {1}
+        'aud111-home' {1}
+        'rejected-indexed' {1}
+        'rejected-read' {1}
+        'rejected-read-legacy' {1}
+        'rejected-read-death' {1}
+        'aud113-long-heal' {1}
+        'aud114-equal-stack' {4}
+        'aud115-noai' {2}
+        default {throw "Unknown supported hand-lifecycle mode: $SelectedMode"}
+    }
+    $assertion = switch ($SelectedMode) {
+        'aud111-direct' {'direct/WORK_MEAL/1/3/0: completed offhand is empty after hand-back'}
+        'aud111-borrow' {'borrow/0/2: source is emptied instead of storing the displaced hand'}
+        'aud111-home' {'home/2: capacity check does not actually park the original in storage'}
+        default {$null}
+    }
+    [pscustomobject]@{mode=$SelectedMode; cases=$count;
+        expectedAssertion=if ($assertion) {'java.lang.AssertionError: ' + $assertion} else {$null};
+        minimumManualTicks=if ($SelectedMode -ceq 'rejected-read-death') {0} else {1}}
+}
+
+function Assert-HandLifecycleEvidence([string]$Log, [string]$Result, [int]$ExitCode, [string]$SelectedMode, [bool]$Negative) {
+    $contract = Get-HandLifecycleContract $SelectedMode
+    if ($Negative -and !$contract.expectedAssertion) {throw 'Select aud111-direct, aud111-borrow or aud111-home for an independent negative baseline'}
+    $summaryCount = [regex]::Matches($Log, 'MAID_HAND_LIFECYCLE_PASS(?:\s|$)').Count
+    $caseCount = [regex]::Matches($Log, 'MAID_HAND_LIFECYCLE_CASE_PASS(?:\s|$)').Count
+    $failureCount = [regex]::Matches($Log, 'MAID_HAND_LIFECYCLE_FAIL(?:\s|$)').Count
+    $summaries = [regex]::Matches($Log,
+        'MAID_HAND_LIFECYCLE_PASS mode=([a-z0-9-]+) cases=(\d+) expected=(\d+) checks=(\d+) manualEntityTicks=(\d+) schedulerDriven=false actualSocket=false hiddenNbt=true productionBorrowHelpers=true(?=\r?$)',
+        [Text.RegularExpressions.RegexOptions]::Multiline)
+    $cases = [regex]::Matches($Log, 'MAID_HAND_LIFECYCLE_CASE_PASS mode=([a-z0-9-]+) case=(\d+)(?=\r?$)',
+        [Text.RegularExpressions.RegexOptions]::Multiline)
+    $failures = [regex]::Matches($Log, 'MAID_HAND_LIFECYCLE_FAIL mode=([a-z0-9-]+) completedCases=(\d+) [^\r\n]*')
+    if ($Negative) {
+        $expectedFailure = 'MAID_HAND_LIFECYCLE_FAIL mode=' + $SelectedMode + ' completedCases=0 ' + $contract.expectedAssertion
+        if ($ExitCode -ne 0 -or $Result -cne 'FAIL' -or $summaryCount -ne 0 -or $caseCount -ne 0 -or
+            $failureCount -ne 1 -or $failures.Count -ne 1 -or $failures[0].Value -cne $expectedFailure -or
+            !$Log.Contains($contract.expectedAssertion)) {
+            throw "Expected hand-lifecycle defect not independently reproduced: $SelectedMode"
+        }
+    } else {
+        if ($ExitCode -ne 0 -or $Result -cne 'PASS' -or $failureCount -ne 0 -or
+            $summaryCount -ne 1 -or $summaries.Count -ne 1 -or
+            $summaries[0].Groups[1].Value -cne $SelectedMode -or
+            [int]$summaries[0].Groups[2].Value -ne $contract.cases -or
+            [int]$summaries[0].Groups[3].Value -ne $contract.cases -or
+            [int]$summaries[0].Groups[4].Value -le 0 -or
+            [int]$summaries[0].Groups[5].Value -lt $contract.minimumManualTicks -or
+            $caseCount -ne $contract.cases -or $cases.Count -ne $contract.cases) {
+            throw "Hand-lifecycle acceptance failed or reports different mode/counts: $SelectedMode"
+        }
+        for ($index = 0; $index -lt $contract.cases; $index++) {
+            if ($cases[$index].Groups[1].Value -cne $SelectedMode -or
+                [int]$cases[$index].Groups[2].Value -ne $index + 1) {
+                throw 'Missing, duplicate or reordered hand-lifecycle case'
+            }
+        }
+    }
+    [pscustomobject]@{result=if ($Negative) {'NEGATIVE_BASELINE_CONFIRMED'} else {'PASS'};
+        mode=$SelectedMode; caseMarkers=$caseCount; summaryMarkers=$summaryCount; failureMarkers=$failureCount;
+        checks=if ($Negative) {0} else {[int]$summaries[0].Groups[4].Value};
+        manualEntityTicks=if ($Negative) {0} else {[int]$summaries[0].Groups[5].Value}}
+}
+
 function Copy-AcceptanceDirectory([string]$InputDirectory, [string]$OutputDirectory, [string]$LogPath) {
     $copyInfo = [Diagnostics.ProcessStartInfo]::new()
     $copyInfo.FileName = Join-Path ([Environment]::GetFolderPath('System')) 'robocopy.exe'
@@ -242,6 +317,10 @@ pause-when-empty-seconds=0
                     }
                 }
                 $xpSummary = '(?m)^.*MAID_XP_BOTTLING_NATIVE_PASS cases=8 checks=[1-9][0-9]* nativePlayerInteraction=true creativeRestore=true itemDestroyEvents=true experienceCost=12 ownerStable=true actualSocket=false\r?$'
+                if ([regex]::Matches($log, 'DEDICATED_HAND_LIFECYCLE_SOURCE_PASS helper=[^\r\n]+ production=[^\r\n]+').Count -ne 1) {
+                    throw 'Dedicated hand lifecycle suite lacks unique source provenance'
+                }
+                Assert-HandLifecycleEvidence $log 'PASS' 0 'all' $false | Out-Null
                 if ([regex]::Matches($log, $xpSummary).Count -ne 1) {
                     throw 'Dedicated write lacks one complete native XP bottling suite summary'
                 }
