@@ -159,6 +159,7 @@ pause-when-empty-seconds=0
                 'DEDICATED_ENTITY_TAG_WIRING_PASS','DEDICATED_POWER_POINT_CLOCK_PASS','DEDICATED_VEHICLE_NAME_TAG_PASS',
                 'DEDICATED_BROOM_TRANSFER_PASS','DEDICATED_JOY_PLAYER_TRANSFER_PASS cases=3 nativeBlockUse=true oldDetached=true targetMounted=true actualSocket=false pathfindable=true computerBlocked=true',
                 'DEDICATED_PATHFINDABILITY_PASS altar=false maidBedMetadata=0/8:false statue=false',
+                'DEDICATED_STORED_MAID_MOTION_PASS cases=7 selection=all nativeCamera=true nativeBlockUse=true eventBeforeLoad=true joinImmediate=true filmAltarFresh=true actualSocket=false',
                 'DEDICATED_CANCELED_ITEM_JOIN_PASS','DEDICATED_FAIRY_OFFSPRING_PASS',
                 'DEDICATED_MODEL_SPAWN_RELOAD_PASS command=/tlm pack reload added=true selectable=true existingStable=true removed=true',
                 'DEDICATED_VEHICLE_PICK_RECOVERY_PASS','DEDICATED_BROOM_BOARDING_BOUNDS_PASS',

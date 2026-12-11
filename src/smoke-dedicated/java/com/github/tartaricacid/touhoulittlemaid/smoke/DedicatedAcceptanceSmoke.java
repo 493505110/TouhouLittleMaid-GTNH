@@ -35,6 +35,7 @@ public final class DedicatedAcceptanceSmoke {
     private final DedicatedEntityChecks entity = new DedicatedEntityChecks();
     private final DedicatedBehaviorChecks behavior = new DedicatedBehaviorChecks();
     private final DedicatedBedPistonChecks bedPiston = new DedicatedBedPistonChecks(false);
+    private final DedicatedStoredMaidMotionChecks storedMotion = new DedicatedStoredMaidMotionChecks("all");
     private boolean behaviorChecked;
     private int stage;
     private int ticks;
@@ -160,6 +161,7 @@ public final class DedicatedAcceptanceSmoke {
                     }
                     this.behaviorChecked = true;
                 }
+                if ("write".equals(phase()) && !this.storedMotion.step(world)) return;
                 if ("write".equals(phase()) && !this.bedPiston.step(world)) return;
                 if (!this.entity.check(world, phase())) return;
                 MaidBackupsManager.awaitPendingWrites();
@@ -180,6 +182,7 @@ public final class DedicatedAcceptanceSmoke {
     }
 
     private void stop() {
+        this.storedMotion.close();
         this.done = true;
         MinecraftServer.getServer()
             .initiateShutdown();

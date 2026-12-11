@@ -11,7 +11,9 @@ import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
+import net.minecraftforge.common.MinecraftForge;
 
+import com.github.tartaricacid.touhoulittlemaid.api.event.MaidAndItemTransformEvent;
 import com.github.tartaricacid.touhoulittlemaid.capability.MaidNumCapability;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.util.PlaceHelper;
@@ -161,13 +163,24 @@ public class ItemSmartSlab extends AbstractStoreMaidItem {
             if (!world.isRemote) {
                 // PORT: upstream spawnFromStore replaces the slab after attempting addFreshEntity, regardless of
                 // result.
-                spawnMaid(world, stack, data, x + 0.5, y + 1, z + 0.5);
+                spawnStoredMaid(world, stack, data, x + 0.5, y + 1, z + 0.5);
                 replaceWithEmpty(player);
             }
             spawnEffects(world, x + 0.5D, y + 1.0D, z + 0.5D);
             return true;
         }
         return false;
+    }
+
+    /** PORT: upstream ItemSmartSlab#spawnFromStore loads a base maid, then moveTo(..., 0, 0). */
+    private static void spawnStoredMaid(World world, ItemStack source, NBTTagCompound data, double x, double y,
+        double z) {
+        EntityMaid maid = new EntityMaid(world);
+        MinecraftForge.EVENT_BUS.post(new MaidAndItemTransformEvent.ToMaid(maid, source, data));
+        maid.readFromNBT(data);
+        maid.dimension = world.provider.dimensionId;
+        maid.setPositionAndRotation(x, y, z, 0.0F, 0.0F);
+        addMaidToWorld(maid);
     }
 
     private static void replaceWithEmpty(EntityPlayer player) {

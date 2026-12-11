@@ -118,10 +118,6 @@ public abstract class AbstractStoreMaidItem extends Item {
         // PORT: photo restoration uses the destination world even when its stored Dimension differs.
         maid.dimension = world.provider.dimensionId;
         maid.setPosition(x, y, z);
-        maid.motionX = 0;
-        maid.motionY = 0;
-        maid.motionZ = 0;
-        maid.fallDistance = 0;
         return maid;
     }
 
@@ -151,10 +147,9 @@ public abstract class AbstractStoreMaidItem extends Item {
         if (id != null) {
             data.setString("id", id);
         }
-        // Position is re-applied on spawn; keeping it would teleport the maid
-        // back to where it was photographed.
+        // Every stored-item release overrides the destination position. Preserve root motion and
+        // fall distance like upstream saveWithoutId/load; only film/altar rebirth resets those fields.
         data.removeTag("Pos");
-        data.removeTag("Motion");
         data.removeTag("Riding");
         return data;
     }

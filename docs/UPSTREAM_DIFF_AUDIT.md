@@ -1,9 +1,11 @@
 # 上游差异审计（2026-12-12 续查）
 
 2026-12-12 收尾：AUD-93–100 最新固定生产 SHA `DF38BA768A76FC7EB4A462A77302F8937F9B7E650110A572292EF9B33ABF308B` 的 JDK 25 构建 / 结构、Java 17 / 25 专服 write / read 及完整客户端 visual 均通过；终态及实际截图审阅范围统一见 `TESTING.md` 第 426 节。此前版本阶段记录保留在下文，不用于替代最新输入的结果。
-大量同屏性能、系统 IME 和真人听测仍开放。
+系统 IME 和真人听测仍开放；大量同屏性能优化按用户要求暂缓，见 `TESTING.md` 第 428 节。
 固定包通过后继续审计确认 AUD-101 照片运动 / 落距及石板角度、AUD-102 罗盘额外归属限制、
-AUD-103 罗盘清除日程的重置规则，均仍待修复及负基线验证；
+AUD-103 罗盘清除日程的重置规则；AUD-101 已修复并通过 JDK 25 构建和 Java 17 发布包七场景专项，
+AUD-102 / 103 仍待修复及负基线验证。续查另确认 AUD-104 装瓶末瓶绕过原生恢复 / 销毁、
+AUD-105 内置祭坛复活误读死亡根身份，均待处理；
 不能据 AUD-93–100 的包验收宣称全部已知差异关闭。
 
 第十三、十四轮确认的 AUD-61–68 已逐片修复并完成对应构建 / 专项。
@@ -1867,11 +1869,12 @@ dispatcher 重复调用自定义 hook，失败日志没有给出实际数量；�
 
 ### AUD-101：照片额外丢弃运动与落距
 
-- 阶段 P2 / P3，严重度低；2026-12-12 静态确认，尚未修改生产实现或运行专项。
+- 阶段 P2 / P3，严重度低；2026-12-12 已修复并通过 JDK 25 构建，旧相机 writer 及照片 /
+  石板 reader 三项独立负基线确认；新包 Java 17 发布七场景 / 100 项检查通过并正常退出，见 `TESTING.md` 第 429 节。
 - U `item/ItemCamera` 两个照片生成入口均调用 `saveWithoutId`，`item/ItemPhoto#useOn` 在
   `entity.load` 后只用点击坐标 `setPos`。本地官方 1.20.1 `Entity` 字节码与映射确认
   `saveWithoutId` / `load` 写读 `Motion` 和 `FallDistance`，不是仅凭方法名推断完整保存语义。
-- L `item/AbstractStoreMaidItem#writeMaidData` 删除 `Motion`；`restorePhotoMaid` 加载后又将
+- L 原 `item/AbstractStoreMaidItem#writeMaidData` 删除 `Motion`；`restorePhotoMaid` 加载后又将
   `motionX/Y/Z` 和 `fallDistance` 清零。共享 `spawnMaid` 对已存智能石板也清零，需单独核对上游
   `ItemSmartSlab#spawnFromStore` 的完整加载及移动位置规则，避免只修照片留下共享路径差异。
   上游石板 `moveTo(...,0,0)` 同时归零角度，本端现保留加载的角度。通用 `spawnMaid` 还供祭坛使用，
@@ -1880,6 +1883,11 @@ dispatcher 重复调用自定义 hook，失败日志没有给出实际数量；�
   `DedicatedBackupChecks` 现有断言反而要求无 `Motion`；DF38 的绿灯不能证明这项对齐。
   后续需覆盖实际相机、备份照片、照片释放及事件改写数据，先用 DF38 取得负基线再修复。
   可重复的官方字节码解析结果与完整修改边界保存在 `_work/photo-motion-audit-20261212/`。
+- 当前修复保留共享 writer 的 Motion，照片加载后保持运动 / 落距 / 原角度；石板用独立基础女仆
+  完整恢复入口，转换事件后加载数据、覆盖目标维度 / 位置并归零角度。祭坛公共生成及胶片复活规则未改。
+  Java 17 固定 DF38 的相机负基线准确失败于 Motion 保留断言，进程正常退出且无场景 PASS；
+  不将该旧包缺陷证据记作新包通过。阶段新包 `1DAC58...` 的七场景已独立通过，
+  正式控制器接线和 runner 强制 marker 已加入；最终固定输入的双版本 / 客户端整包仍待后续切片完成。
 
 ### AUD-102：河童罗盘实体回调额外拒绝非主人
 
@@ -1903,3 +1911,38 @@ dispatcher 重复调用自定义 hook，失败日志没有给出实际数量；�
 - `MaidItemInteractionSmoke` 现有测试要求 work=null 和维度 MIN，固化了本端差异。需补原工作点远于
   当前位置、三点不同、home 开 / 关及当前维度覆盖的原生玩家交互负基线，并修订该旧断言。
   应增加罗盘专用重置方法，保留相机取消回滚需要的通用三点清空行为，避免破坏 AUD-98。
+
+### AUD-104：创造模式经验装瓶耗尽原栈时绕过数量恢复
+
+- 阶段 P3，严重度低；2026-12-12 静态确认，尚未修改生产实现或运行新增专项。
+- 正常触发为创造玩家手持一个空瓶右击有至少 12 经验的自家女仆，或潜行批量装瓶恰好用尽手持瓶。
+  U `event/maid/GetExpBottleEvent` 扣经验并对原手持栈 `shrink(count)`，但不替换玩家槽位。
+  官方 1.20.1 `Player#interactOn` 字节码及 Forge 47.2.0 patch 确认，实体交互返回成功后，
+  创造玩家仍持同一栈且数量减少时会恢复原数量；`Inventory#getSelected` 不因数目暂为零替换原对象。
+- L `GetExpBottleEvent.java:50–53` 在数量归零后把当前槽设 null，绕过 1.7.10 原生
+  `EntityPlayer#interactWith` 的 `itemstack == getCurrentEquippedItem()` 检查，末瓶未恢复；
+  还有剩余瓶时仍由外层恢复，形成正常交互的不一致。提前清槽同时绕过生存末瓶的
+  `EntityPlayer#destroyCurrentEquippedItem` / `PlayerDestroyItemEvent`；精确上游 Forge patch 也在
+  非创造的空栈分支发送销毁事件。修复应移除手动清槽，让原生玩家外层恢复或销毁，
+  不跳过事件内部的上游扣减步骤。
+- `TESTING.md` 第 78 节旧专项直调 `EntityMaid.interact`，其“创造也消耗空瓶”断言只观察到内部暂态，
+  不能证明真实玩家交互的最终语义。需真实 `player.interactWith` 的普通 / 潜行、末瓶 / 部分瓶及
+  生存 / 创造负基线与修复回归，检查经验、空瓶、产物和归属。
+  已文档化的 Forge 拒绝产物掉落时保留资源保护继续保留；本项不重新移除该保护。
+  三条事件链的审阅及官方字节码输入证据见 `_work/audit-events-20261212/review.md`。
+
+### AUD-105：内置祭坛复活误加载死亡实体根身份
+
+- 阶段 P2 / P3，严重度中；2026-12-12 静态确认，尚未修复或运行新增专项。这是既有差异，
+  不是 AUD-101 拆分石板恢复入口引入的回归。
+- U 内置 `recipes/altar/reborn_maid.json` 的 output 为新女仆、`nbt:{}`，从胶片复制 `MaidInfo`。
+  `crafting/AltarRecipe#copyIngredientTag` 对女仆只调用 `readAdditionalSaveData`，保留构造的新 UUID，
+  不加载死亡实体的根 ForgeData。
+- L `AltarRecipes.java:434–444` 注册同一内置 `reborn_maid`；`AltarRecipe#findCopyData` 从胶片取得
+  `ItemFilm#getRebornData`，但该清理未删除根 UUID 或 ForgeData。公共 `AbstractStoreMaidItem#spawnMaid`
+  仍执行完整 `readFromNBT`，因此祭坛复活恢复旧身份及根附加数据。神龛 `ItemFilm#filmToMaid` 已在
+  AUD-96 改用公开 `EntityMaid#readEntityFromNBT`，不能用该入口的通过证明内置祭坛配方也已对齐。
+- AUD-101 新专项的自定义 `ofMaid + PHOTO` 场景只为保护现有祭坛运动清零边界，当前以源 UUID 观察加入；
+  它没有覆盖内置胶片配方的新身份，应随本片修订，避免继续固化旧根身份契约。
+  需通过真实祭坛内置配方验证新 UUID、主人、女仆附加状态、根 ForgeData 不复制及材料 / P 点守恒，
+  并检查原始胶片数据不被读取过程改写；不得仅删除胶片的 UUID 数据来掩盖错误加载入口。

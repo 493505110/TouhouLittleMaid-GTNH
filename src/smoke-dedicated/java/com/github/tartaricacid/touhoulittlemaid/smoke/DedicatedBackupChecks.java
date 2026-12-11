@@ -415,8 +415,8 @@ public final class DedicatedBackupChecks {
         NBTTagCompound photoData = AbstractStoreMaidItem.getMaidData(created);
         checkSnapshot(photoData, 4);
         require(
-            !photoData.hasKey("Pos") && !photoData.hasKey("Motion") && !photoData.hasKey("Riding"),
-            "portable photo data");
+            !photoData.hasKey("Pos") && photoData.hasKey("Motion", 9) && !photoData.hasKey("Riding"),
+            "photo overrides placement while preserving root motion");
         require((photoData.getByte("MaidFlags") & 1) == 0, "photo home disabled");
         require(
             photoData.getCompoundTag("ForgeData")

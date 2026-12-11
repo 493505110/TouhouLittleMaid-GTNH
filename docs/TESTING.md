@@ -11555,3 +11555,56 @@ FPS 为 0.500，平均每帧 49.8 次女仆绘制。已有 `MAID_ACTIVE_PERFORMA
 
 该实验比较两个包含多项功能变化的完整包，只能评估此固定 llvmpipe 场景下的包整体前后变化；
 即使四轮通过，也不能归因于单个优化、证明统计显著性、性能目标达标或与 1.20 上游性能相等。
+
+## 429. P2 / P3：照片与已存石板的运动、落距及角度（AUD-101）
+
+2026-12-12 停止用户暂缓的 ABBA 并确认所有游戏进程退出后，应用 AUD-101 最小修复：
+共享照片 / 石板 writer 保留 `Motion`，照片完整加载后保留原运动、落距和角度；已存石板改用
+基础女仆专用恢复入口，在 `ToMaid` 后完整加载、覆盖目标位置 / 维度并归零角度。
+祭坛公共 `spawnMaid` 与胶片复活的运动 / 落距清零规则保持原样；后续确认的内置祭坛根身份差异
+另由 AUD-105 追踪，本片祭坛对照不作为新 UUID 验证。
+
+Temurin `25.0.5.1+2` 完成下列构建，日志 `_work/photo-motion-fix-20261212/build.log`
+为 `BUILD SUCCESSFUL in 5m 43s`，38 任务（20 执行、18 up-to-date），configuration cache 已保存。
+生产和独立专项控制器编译、Checkstyle、Spotless、打包及生产字节码降级均通过。
+
+```powershell
+.\gradlew.bat -I scripts/maid-stored-motion-smoke.gradle spotlessApply build packageMaidStoredMotionSmoke --offline --no-problems-report
+```
+
+阶段生产 `build/libs/touhou_little_maid-0260ed9-master+0260ed9f35-dirty.jar` 的 SHA-256 为
+`1DAC58126E3CDA56F437946DADD4935C6ABB6D8A92DE7CD1E14198C626D09CD4`；
+独立控制器为 `05F1E29532990EB6ACE3DADD61CB512AC8AF69047DE74F3397CEFC2EA1DCD14C`。
+两者连同旧 DF38 生产包已冻结到 `_work/photo-motion-fix-20261212/inputs/`，以 manifest 记录预期 SHA。
+实际 Java 17 发布包负基线从 `release-camera-20261212-015959-716/` 开始，
+控制器 `stored-motion-runtime.json` 已确认生产、控制器及辅助类来自两个预期注入 JAR，
+Java 为 `17.0.21` 且 SHA 匹配。该轮随后准确失败于
+`java.lang.AssertionError: camera/camera: camera event snapshot retains Motion list`，
+`stored-motion-result.txt=FAIL`，场景 / suite PASS 均为零且恰有一个同场景 FAIL。
+Java 和 helper 均以 0 正常退出，`verification.json=NEGATIVE_BASELINE_CONFIRMED`，
+运行后 221 个 retained 文件及实际 JAR SHA 仍匹配。该结果独立证明旧相机 writer 丢弃 Motion，
+不作为新包修复通过。
+
+随后照片 reader 的旧包独立运行 `release-photo-20261212-020842-894/` 和石板 reader 的
+`release-slab-release-20261212-021525-767/` 均准确失败于对应场景的 `join-time root physics`。
+两次 `stored-motion-result.txt=FAIL`，场景 / suite PASS 均为零且各有唯一同场景 FAIL；
+Java / helper 正常以 0 退出，`verification.json=NEGATIVE_BASELINE_CONFIRMED`，实际生产 / 控制器
+来源、SHA、Java 17 及 221 个 retained 文件核验通过。石板负基线由外部写入非零 Motion 隔离
+writer 缺陷，证明 reader 本身也额外清零。新包七场景 `release-all-20261212-022126-987/`
+随后以 `PASS` 完成，Java / helper 以 0 正常退出，`verification.json=PASS`。
+实际生产来源仍为 `1DAC58...`，控制器为 `05F1E2...`；7 个逐场景 marker、唯一 summary、
+0 个失败 marker、221 个 retained 文件及运行后两个注入 JAR 的 SHA 全部核对通过。
+七场景为 live 相机取消 / 重试与实际照片、备份生成与交付、事件改写照片恢复、
+真实捕获并等待 20 tick 的石板释放、缺运动字段旧照片、胶片复活及自定义照片祭坛运动边界。
+实际 summary 为 `DEDICATED_STORED_MAID_MOTION_PASS cases=7 selection=all nativeCamera=true
+nativeBlockUse=true eventBeforeLoad=true joinImmediate=true filmAltarFresh=true actualSocket=false assertions=100`。
+其中 `filmAltarFresh` 在本阶段只证明两条路径的运动 / 落距归零；胶片另断言新 UUID，
+祭坛新身份仍由 AUD-105 待修复 / 验证，不将该标志扩写为祭坛新 UUID 已通过。
+
+本片已接入正式 dedicated write 阶段并由 runner 强制对应 marker。
+JDK 25 命令 `.\gradlew.bat -I scripts/maid-dedicated-acceptance.gradle spotlessApply build
+verifyMaidDedicatedAcceptanceJars --offline --no-problems-report` 随后通过，日志
+`_work/photo-motion-fix-20261212/dedicated-build.log` 为 `BUILD SUCCESSFUL in 43s`，
+43 任务（11 执行）；35 类正式控制器及 6 类 addon 的 Java 17 字节码检查通过，生产 SHA 未变。
+最终包含其它待修复差异的新固定包 Java 17 / 25 双阶段及完整客户端重验尚待执行，
+本片独立发布专项不替代该项。上述原生玩家使用本地 EmbeddedChannel，不代表真实 socket 多客户端。
