@@ -187,6 +187,7 @@ public final class DedicatedAcceptanceSmoke {
                         System.out.println("DEDICATED_ARROW_PROTECTION_PASS cases=" + arrowCases);
                         DedicatedAltarRebornChecks.run(world);
                         new MaidHandLifecycleChecks().run(world, "all");
+                        new MaidHandLifecycleChecks().run(world, "aud114-equal-stack");
                     }
                     this.behaviorChecked = true;
                 }

@@ -90,6 +90,25 @@ function Assert-HandLifecycleEvidence([string]$Log, [string]$Result, [int]$ExitC
         manualEntityTicks=if ($Negative) {0} else {[int]$summaries[0].Groups[5].Value}}
 }
 
+# MIT. Verify every selected helper mode and reject unaccounted or malformed suite markers.
+function Assert-HandLifecycleFormalEvidence([string]$Log, [string[]]$Modes) {
+    if (!$Modes.Count -or @($Modes | Sort-Object -Unique).Count -ne $Modes.Count) {
+        throw 'Dedicated hand lifecycle modes must be nonempty and unique'
+    }
+    $expectedCases = 0
+    foreach ($selected in $Modes) { $expectedCases += (Get-HandLifecycleContract $selected).cases }
+    if ([regex]::Matches($Log, 'MAID_HAND_LIFECYCLE_PASS(?:\s|$)').Count -ne $Modes.Count -or
+        [regex]::Matches($Log, 'MAID_HAND_LIFECYCLE_CASE_PASS(?:\s|$)').Count -ne $expectedCases -or
+        $Log.Contains('MAID_HAND_LIFECYCLE_FAIL')) {
+        throw 'Dedicated hand lifecycle suites have missing, extra or failed markers'
+    }
+    foreach ($selected in $Modes) {
+        $pattern = '(?m)^.*MAID_HAND_LIFECYCLE_(?:CASE_)?PASS mode=' + [regex]::Escape($selected) + '(?:\s|$)[^\r\n]*\r?$'
+        $selectedLog = [string]::Join("`n", @([regex]::Matches($Log, $pattern) | ForEach-Object { $_.Value.TrimEnd("`r") }))
+        Assert-HandLifecycleEvidence $selectedLog 'PASS' 0 $selected $false | Out-Null
+    }
+}
+
 function Copy-AcceptanceDirectory([string]$InputDirectory, [string]$OutputDirectory, [string]$LogPath) {
     $copyInfo = [Diagnostics.ProcessStartInfo]::new()
     $copyInfo.FileName = Join-Path ([Environment]::GetFolderPath('System')) 'robocopy.exe'
@@ -320,7 +339,7 @@ pause-when-empty-seconds=0
                 if ([regex]::Matches($log, 'DEDICATED_HAND_LIFECYCLE_SOURCE_PASS helper=[^\r\n]+ production=[^\r\n]+').Count -ne 1) {
                     throw 'Dedicated hand lifecycle suite lacks unique source provenance'
                 }
-                Assert-HandLifecycleEvidence $log 'PASS' 0 'all' $false | Out-Null
+                Assert-HandLifecycleFormalEvidence $log @('all', 'aud114-equal-stack')
                 if ([regex]::Matches($log, $xpSummary).Count -ne 1) {
                     throw 'Dedicated write lacks one complete native XP bottling suite summary'
                 }

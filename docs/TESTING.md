@@ -12116,3 +12116,36 @@ Java8 `--release 8` 不兼容；HOME类型修正已编译通过，呼吸夹具�
 80有序case、唯一summary、零FAIL，Java17.0.21 / runner退出0、固定4CC6 / 58FF及实际来源通过。
 正式write已接同一111 helper并完成构建；旧HOME / Brain / 呼吸动态回归、
 最终完整GTNH双版本write/read与客户端仍未由本次精简专项证明。
+
+## 439. P3：等价换栈继续与NoAI用物计时（AUD-114 / 115，验证中）
+
+2026-12-12 111已提交 `4f6877c`。沿用第438节固定生产4CC6和hand controller187A，
+使用 `_work/meal-hand-lifecycle-20261212/aud114115-resume/run-release.ps1`，
+精简v2模板分别运行两个独立 `-ExpectNegativeBaseline`，均已终态：
+
+- `aud114115-resume/release-aud114-equal-stack-20261212-064243-989/verification.json=NEGATIVE_BASELINE_CONFIRMED`，
+  精确为 `java.lang.AssertionError: AUD114 equivalent replacement continues original item timer`。
+- `aud114115-resume/release-aud115-noai-20261212-064347-561/verification.json=NEGATIVE_BASELINE_CONFIRMED`，
+  精确为 `java.lang.AssertionError: AUD115 NoAI setter preserves an existing use`。
+
+两个目录均在上述111私有根，Java17.0.21 / runner退出0、18 retained、实际生产六类 / 隐藏槽 /
+helper / wrapper来源和固定SHA通过，completedCases=0、零case/suite PASS、唯一对应FAIL。
+没有以API或启动异常代替缺陷复现。
+
+先只应用114生产与正式接线。实际111经过Spotless后原114候选的if上下文不能直接应用，使用
+`aud114115-resume/aud114-formatted-after111-production.patch`（SHA
+`CF36982203480E5F76CB9B659996E39CA8ADFFAD8D4D85D52841E7F577609E14`），
+与原候选词法token等价，实际树严格check/apply通过。
+`.\gradlew.bat -I scripts/maid-hand-lifecycle-smoke.gradle -I scripts/maid-dedicated-acceptance.gradle spotlessApply build packageMaidHandLifecycleSmoke verifyMaidDedicatedAcceptanceJars`
+在 `current-validation/aud114-build.log` 成功：JDK25.0.5.1+2、2m39s、47任务（26执行），
+configuration cache已保存；正式controller55类 / addon6类Java17与隔离核验通过。
+`current-validation/aud114-inputs/manifest.json` 冻结生产
+`1FF57CC2434B9F155639F4C3C7001A149A7D9600BB87DE4DE8F084C2A498CE1F`，
+hand controller仍187A，正式controller
+`A9968A0BD4846021FF6EC3F8E514820A70946F0F906E366F469D7D7F6767ADB9`。
+停止daemon后，以同一负例hand controller运行四组等价 / 改数量 / 改tag / 改物品正对照，
+`aud114115-resume/release-aud114-equal-stack-20261212-064854-280/verification.json=PASS`：
+Java17.0.21 / runner退出0、18 retained、固定SHA与实际来源通过；四个有序case、唯一summary、零FAIL，
+27项检查 / 38手动实体tick。等价及变数量栈继续第3tick、只消费当前栈并正常整理；
+改tag / 物品终止且无完成事件或消费。正式write已接同helper四例并构建，不将手动tick当自然Brain或socket验收。
+115生产尚未应用，不将已取得的负例或114构建当作115修复通过。

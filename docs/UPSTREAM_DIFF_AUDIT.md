@@ -2075,7 +2075,8 @@ dispatcher 重复调用自定义 hook，失败日志没有给出实际数量；�
 
 ### AUD-114：等价新栈引用误取消正在使用的物品
 
-- 阶段 P3，严重度低；静态确认，尚未实施或动态验证。
+- 阶段 P3，严重度低；2026-12-12 已修复，旧包精确负例、JDK25完整构建及Java17固定包
+  四场景 / 27检查 / 38手动实体tick通过；正式write已接线，见 `TESTING.md` 第439节。
 - 实际 Forge47.2.0 LivingEntity patch 先调用 `ForgeHooks.canContinueUsing`，允许时重绑当前手；
   默认实现接受非空、同物品 / damage / tags 的新栈，不要求 count 相同。
 - L `MaidUseItemState.tick` 仅认原引用，GUI / 扩展等价替栈即取消。1.7.10 的 `isItemEqual` /

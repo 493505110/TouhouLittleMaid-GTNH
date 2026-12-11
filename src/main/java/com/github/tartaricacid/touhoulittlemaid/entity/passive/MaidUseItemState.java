@@ -117,6 +117,16 @@ final class MaidUseItemState {
             return;
         }
         ItemStack stack = maid.getItemInHand(hand);
+        // PORT: Forge IForgeItem's default canContinueUsing accepts the same item/damage/tags,
+        // even when a new stack object or count is supplied. Custom modern overrides need a port bridge.
+        if (stack != this.itemInUse && stack != null
+            && stack.stackSize > 0
+            && this.itemInUse != null
+            && this.itemInUse.stackSize > 0
+            && stack.isItemEqual(this.itemInUse)
+            && ItemStack.areItemStackTagsEqual(stack, this.itemInUse)) {
+            this.itemInUse = stack;
+        }
         if (!maid.isEntityAlive() || stack == null || stack != this.itemInUse || stack.stackSize <= 0) {
             stop();
             return;
