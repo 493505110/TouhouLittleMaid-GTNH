@@ -2,6 +2,9 @@
 
 2026-12-12 收尾：AUD-93–100 最新固定生产 SHA `DF38BA768A76FC7EB4A462A77302F8937F9B7E650110A572292EF9B33ABF308B` 的 JDK 25 构建 / 结构、Java 17 / 25 专服 write / read 及完整客户端 visual 均通过；终态及实际截图审阅范围统一见 `TESTING.md` 第 426 节。此前版本阶段记录保留在下文，不用于替代最新输入的结果。
 大量同屏性能、系统 IME 和真人听测仍开放。
+固定包通过后继续审计确认 AUD-101 照片运动 / 落距及石板角度、AUD-102 罗盘额外归属限制、
+AUD-103 罗盘清除日程的重置规则，均仍待修复及负基线验证；
+不能据 AUD-93–100 的包验收宣称全部已知差异关闭。
 
 第十三、十四轮确认的 AUD-61–68 已逐片修复并完成对应构建 / 专项。
 第十五轮发现的 P 点独立计时、刷怪蛋实体碰撞面和载具命名牌入口（AUD-69–71）均已修复并通过专项。
@@ -1861,3 +1864,42 @@ dispatcher 重复调用自定义 hook，失败日志没有给出实际数量；�
 - 阶段 P4，严重度低；U `command/subcommand/BackupCommand#handlePlayerMaidIndex`、`handlePlayerMaid` 与 `handlePlayerMaidFile` 均通过解析出的目标 `ServerPlayer#sendSystemMessage` 回复。L 原先把其它在线玩家的备份索引、文件列表及交付结果发给 `ICommandSender`，管理员代查时接收者与上游不同。
 - 目标玩家解析成功后的备份列表、文件列表、无记录 / 文件错误及交付成功 / 失败反馈现统一发给目标 `EntityPlayerMP`，保留命令语法 / 权限错误向执行者反馈。真实原生命令入口用管理员查询另一在线玩家，断言目标收到列表而管理员不收到，输出 `DEDICATED_BACKUP_QUERY_RECIPIENT_PASS targetPlayer=true commandSender=false`。
 - DF38 的 Java 17 / 25 专服 read 均通过 `DEDICATED_BACKUP_QUERY_RECIPIENT_PASS targetPlayer=true commandSender=false`，构建及固定输入证据见 `TESTING.md` 第 426 节；控制器收件人断言不等同于真实聊天像素验证。
+
+### AUD-101：照片额外丢弃运动与落距
+
+- 阶段 P2 / P3，严重度低；2026-12-12 静态确认，尚未修改生产实现或运行专项。
+- U `item/ItemCamera` 两个照片生成入口均调用 `saveWithoutId`，`item/ItemPhoto#useOn` 在
+  `entity.load` 后只用点击坐标 `setPos`。本地官方 1.20.1 `Entity` 字节码与映射确认
+  `saveWithoutId` / `load` 写读 `Motion` 和 `FallDistance`，不是仅凭方法名推断完整保存语义。
+- L `item/AbstractStoreMaidItem#writeMaidData` 删除 `Motion`；`restorePhotoMaid` 加载后又将
+  `motionX/Y/Z` 和 `fallDistance` 清零。共享 `spawnMaid` 对已存智能石板也清零，需单独核对上游
+  `ItemSmartSlab#spawnFromStore` 的完整加载及移动位置规则，避免只修照片留下共享路径差异。
+  上游石板 `moveTo(...,0,0)` 同时归零角度，本端现保留加载的角度。通用 `spawnMaid` 还供祭坛使用，
+  不能直接移除它的清零而把完整实体根运动引入祭坛产物；后续应拆分已存石板的完整恢复路径。
+- 原逻辑来自早期移植，注释说明删除 `Pos` 防止回到拍摄地点，没有记录清除运动 / 落距的明确范围决定。
+  `DedicatedBackupChecks` 现有断言反而要求无 `Motion`；DF38 的绿灯不能证明这项对齐。
+  后续需覆盖实际相机、备份照片、照片释放及事件改写数据，先用 DF38 取得负基线再修复。
+  可重复的官方字节码解析结果与完整修改边界保存在 `_work/photo-motion-audit-20261212/`。
+
+### AUD-102：河童罗盘实体回调额外拒绝非主人
+
+- 阶段 P2 / P3，严重度低；2026-12-12 静态确认，尚未修改生产实现或运行专项。
+- U `item/ItemKappaCompass#interactLivingEntity` 只要求目标为女仆且在服务端，允许写入或潜行清除日程，
+  不检查归属。L `ItemKappaCompass#itemInteractionForEntity` 额外 `maid.isOwnedBy(player)` 拒绝。
+- 1.7.10 原生 `EntityPlayer#interactWith` 在实体交互未处理时调用物品回调；1.20.1 官方
+  `Player#interactOn` 字节码也在实体结果不消费操作时继续调用 `ItemStack#interactLivingEntity`。
+  Forge 47.2.0 的 Player 补丁只在此前增加可取消 hook，没有附加归属限制，因此不是不可达代码差异。
+- 非主人或野生女仆的常规实体交互未处理后，上游罗盘仍能操作日程，本端拒绝。
+  AUD-16 及既有物品交互专项仅由主人操作，不覆盖该分支；需补原生玩家入口的写入 / 潜行清除负基线。
+
+### AUD-103：河童罗盘清除日程误删工作中心
+
+- 阶段 P2 / P3，严重度低；2026-12-12 静态确认，尚未修改生产实现或运行专项。
+- U `entity/passive/SchedulePos#clear` 保留 `workPos`，将 `idlePos` 与 `sleepPos` 重置到该工作点，
+  设置 `configured=false` 和女仆当前维度，并立即调用 `restrictTo`。
+- L `ItemKappaCompass` 的潜行分支调用通用 `EntityMaid#clearSchedulePoints`，把三点置空、维度设为
+  `Integer.MIN_VALUE`。home 关闭时原工作点丢失；home 开启时 `updateHomeRestriction` 又把缺省三点
+  初始化到女仆当前位置，潜行清除错误地移动原工作中心。
+- `MaidItemInteractionSmoke` 现有测试要求 work=null 和维度 MIN，固化了本端差异。需补原工作点远于
+  当前位置、三点不同、home 开 / 关及当前维度覆盖的原生玩家交互负基线，并修订该旧断言。
+  应增加罗盘专用重置方法，保留相机取消回滚需要的通用三点清空行为，避免破坏 AUD-98。
