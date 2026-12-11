@@ -112,7 +112,7 @@ public class ItemFilm extends AbstractStoreMaidItem {
             // keeps the new constructor UUID rather than loading the dead entity's root identity.
             EntityMaid maid = new EntityMaid(world);
             MinecraftForge.EVENT_BUS.post(new MaidAndItemTransformEvent.ToMaid(maid, film, data));
-            maid.readEntityFromNBT(data);
+            readMaidAdditionalData(maid, data);
             maid.setPosition(x, y, z);
             boolean joined = addMaidToWorld(maid);
             // The upstream entity-ID packet naturally produces no burst if Forge rejected the maid.

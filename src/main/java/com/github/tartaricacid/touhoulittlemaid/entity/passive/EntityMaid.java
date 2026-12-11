@@ -2213,6 +2213,24 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
         // Vanilla clamps the saved health against the maximum while reading it.
         readMaidInventory(tag);
         super.readEntityFromNBT(tag);
+        readMaidSaveData(tag);
+    }
+
+    /**
+     * PORT: upstream readAdditionalSaveData skips Entity root names. Only the vanilla
+     * parent chain needs a current-name copy; maid and extension data retain the full input.
+     */
+    public void readMaidAdditionalData(NBTTagCompound tag) {
+        NBTTagCompound livingData = (NBTTagCompound) tag.copy();
+        livingData.setString("CustomName", getCustomNameTag());
+        livingData.setBoolean("CustomNameVisible", getAlwaysRenderNameTag());
+        // Preserve the same inventory-before-health ordering as the full NBT reader.
+        readMaidInventory(tag);
+        super.readEntityFromNBT(livingData);
+        readMaidSaveData(tag);
+    }
+
+    private void readMaidSaveData(NBTTagCompound tag) {
         this.taskData.readSaveData(tag);
         this.killRecord.read(tag);
         String saved = tag.getString(TASK_NBT);

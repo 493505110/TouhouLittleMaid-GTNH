@@ -1,0 +1,65 @@
+// MIT. Actual built-in altar rebirth checks and a Java17 release controller.
+gradle.beforeProject { p ->
+    p.afterEvaluate {
+        if (p == p.rootProject) {
+            def smoke = p.sourceSets.create('maidAltarRebornRegression')
+            smoke.java.srcDir(p.file('src/smoke/java'))
+            smoke.java.srcDir(p.file('src/smoke-dedicated/java'))
+            smoke.java.include('**/MaidAltarRebornSmoke.java', '**/DedicatedAltarRebornChecks.java')
+            smoke.compileClasspath += p.sourceSets.main.output + p.sourceSets.main.compileClasspath
+            p.tasks.named(smoke.compileJavaTaskName, JavaCompile).configure {
+                dependsOn(p.tasks.named('classes'))
+                options.release.set(17)
+            }
+            def directory = p.layout.projectDirectory.dir('_work/maid-altar-reborn-smoke/package')
+            def devJar = p.tasks.register('maidAltarRebornDevJar', Jar) {
+                dependsOn(p.tasks.named(smoke.classesTaskName))
+                from(smoke.output)
+                destinationDirectory.set(directory)
+                archiveFileName.set('tlm-altar-reborn-smoke-dev.jar')
+            }
+            def release = p.tasks.named('reobfJar').get()
+            p.tasks.register('packageMaidAltarRebornSmoke', release.class.superclass) {
+                setInputJarFromTask(devJar)
+                mcVersion.set(release.mcVersion)
+                srg.set(release.srg)
+                fieldCsv.set(release.fieldCsv)
+                methodCsv.set(release.methodCsv)
+                exceptorCfg.set(release.exceptorCfg)
+                recompMcJar.set(release.recompMcJar)
+                referenceClasspath.from(release.referenceClasspath, smoke.compileClasspath)
+                destinationDirectory.set(directory)
+                archiveFileName.set('tlm-altar-reborn-smoke.jar')
+            }
+            p.tasks.named('runServer', JavaExec).configure {
+                dependsOn(p.tasks.named(smoke.classesTaskName))
+                def modern = p.tasks.named('runServer25').get()
+                classpath = modern.classpath.plus(smoke.output)
+                extraJvmArgs.addAll(modern.extraJvmArgs)
+                javaLauncher.set(p.javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) })
+                systemProperty('gradlestart.bouncerServer', 'com.gtnewhorizons.retrofuturabootstrap.Main')
+                systemProperty('tlm.altarReborn.case', (p.findProperty('altarRebornCase') ?: 'all').toString())
+                doFirst {
+                    def run = p.file(p.findProperty('altarRebornDir') ?: "_work/maid-altar-reborn-smoke/run-${System.currentTimeMillis()}")
+                    if (run.exists()) throw new GradleException('Altar rebirth smoke requires a fresh world: ' + run)
+                    run.mkdirs()
+                    workingDir(run)
+                    new File(run, 'eula.txt').text = 'eula=true\n'
+                    def settings = new Properties()
+                    ['server-ip':'127.0.0.1', 'server-port':'0', 'online-mode':'false', 'level-name':'world',
+                     'level-type':'FLAT', 'level-seed':'0', 'generate-structures':'false', 'spawn-animals':'true',
+                     'spawn-monsters':'false', 'spawn-npcs':'false', 'difficulty':'1', 'view-distance':'3',
+                     'snooper-enabled':'false'].each { key, value -> settings.setProperty(key, value) }
+                    new File(run, 'server.properties').withOutputStream { settings.store(it, 'Altar rebirth smoke') }
+                    logger.lifecycle('Altar rebirth smoke directory: ' + run)
+                }
+                doLast {
+                    def result = new File(workingDir, 'altar-reborn-result.txt')
+                    if (!result.isFile() || result.text.trim() != 'PASS') {
+                        throw new GradleException('Altar rebirth smoke did not report PASS: ' + workingDir)
+                    }
+                }
+            }
+        }
+    }
+}

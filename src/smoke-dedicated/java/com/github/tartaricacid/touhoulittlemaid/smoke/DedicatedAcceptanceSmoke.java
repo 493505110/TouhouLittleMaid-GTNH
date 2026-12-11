@@ -160,6 +160,7 @@ public final class DedicatedAcceptanceSmoke {
                     if ("write".equals(phase())) {
                         int arrowCases = MaidArrowProtectionChecks.run(world);
                         System.out.println("DEDICATED_ARROW_PROTECTION_PASS cases=" + arrowCases);
+                        DedicatedAltarRebornChecks.run(world);
                     }
                     this.behaviorChecked = true;
                 }

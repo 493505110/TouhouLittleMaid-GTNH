@@ -159,6 +159,7 @@ pause-when-empty-seconds=0
                 'DEDICATED_ENTITY_TAG_WIRING_PASS','DEDICATED_POWER_POINT_CLOCK_PASS','DEDICATED_VEHICLE_NAME_TAG_PASS',
                 'DEDICATED_BROOM_TRANSFER_PASS','DEDICATED_JOY_PLAYER_TRANSFER_PASS cases=3 nativeBlockUse=true oldDetached=true targetMounted=true actualSocket=false pathfindable=true computerBlocked=true',
                 'DEDICATED_PATHFINDABILITY_PASS altar=false maidBedMetadata=0/8:false statue=false',
+                'DEDICATED_ALTAR_REBORN_PASS cases=2 selection=all builtIn=true ingredients=6 freshIdentity=true rootForgeIgnored=true owner=true livingState=true materialPowerConservation=true canceledThenRetry=true immutableFilm=true namesIgnored=true fullPhotoPreserved=true additionalLoadNames=true actualSocket=false',
                 'DEDICATED_STORED_MAID_MOTION_PASS cases=7 selection=all nativeCamera=true nativeBlockUse=true eventBeforeLoad=true joinImmediate=true filmAltarFresh=true actualSocket=false',
                 'MAID_XP_BOTTLING_NATIVE_PASS cases=8 checks=',
                 'DEDICATED_CANCELED_ITEM_JOIN_PASS','DEDICATED_FAIRY_OFFSPRING_PASS',

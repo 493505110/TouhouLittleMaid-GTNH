@@ -173,8 +173,7 @@ public abstract class AbstractStoreMaidItem extends Item {
         if (source != null) {
             MinecraftForge.EVENT_BUS.post(new MaidAndItemTransformEvent.ToMaid(maid, source, data));
         }
-        maid.readFromNBT(data);
-        // PORT: 1.7.10 readFromNBT restores Dimension even when the photo is opened in another world.
+        readMaidAdditionalData(maid, data);
         maid.dimension = world.provider.dimensionId;
         maid.setPosition(x, y, z);
         maid.motionX = 0;
@@ -182,6 +181,11 @@ public abstract class AbstractStoreMaidItem extends Item {
         maid.motionZ = 0;
         maid.fallDistance = 0;
         return world.isRemote || addMaidToWorld(maid) ? maid : null;
+    }
+
+    /** PORT: film/altar restore living and maid data without loading Entity root identity or names. */
+    public static void readMaidAdditionalData(EntityMaid maid, NBTTagCompound data) {
+        maid.readMaidAdditionalData(data);
     }
 
     /** Keep duplicate-identity protection while preserving the upstream permissive spawn call. */

@@ -321,7 +321,6 @@ public final class DedicatedStoredMaidMotionChecks {
         AbstractStoreMaidItem.setMaidData(photo, snapshot(source));
         AltarIngredient input = AltarIngredient.of(ModItems.PHOTO, 0);
         AltarRecipe recipe = AltarRecipe.ofMaid("smoke:stored_motion_root_boundary", 0, input, input);
-        this.expectedJoinId = source.getUniqueID();
         this.observeJoin = true;
         check(
             recipe.spawnOutput(this.world, x + 0.5D, Y, Z + 0.5D, List.of(photo)),
@@ -330,6 +329,24 @@ public final class DedicatedStoredMaidMotionChecks {
             this.joined != null && this.joinBeforeWorldInsertion,
             "altar observed immediately before world insertion");
         ZERO.check(this.joinState, this, "altar generic spawn still resets root physics");
+        check(
+            !source.getUniqueID()
+                .equals(this.joined.getUniqueID()),
+            "altar loads only additional data and creates fresh root UUID");
+        check(
+            this.player.getUniqueID()
+                .toString()
+                .equals(this.joined.func_152113_b()),
+            "altar retains stored owner additional data");
+        check(
+            Float.isFinite(this.joined.rotationYaw) && this.joined.rotationYaw >= 0.0F
+                && this.joined.rotationYaw <= (float) (Math.PI * 2.0D)
+                && this.joined.rotationPitch == 0.0F
+                && this.joined.rotationYawHead == this.joined.rotationYaw
+                && this.joined.rotationYaw != source.rotationYaw
+                && this.joined.rotationPitch != source.rotationPitch
+                && this.joined.dimension == this.world.provider.dimensionId,
+            "altar keeps random constructor yaw and zero pitch instead of stored angles");
         check(
             this.joined.posX == x + 0.5D && this.joined.posY == Y && this.joined.posZ == Z + 0.5D,
             "altar placement retained");

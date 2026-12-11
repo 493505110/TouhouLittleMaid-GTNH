@@ -5,7 +5,9 @@
 固定包通过后继续审计确认 AUD-101 照片运动 / 落距及石板角度、AUD-102 罗盘额外归属限制、
 AUD-103 罗盘清除日程的重置规则；AUD-101 已修复并通过 JDK 25 构建和 Java 17 发布包七场景专项，
 AUD-102 / 103 也已修复并通过两项独立负基线、42 场景 / 633 项检查及共享回归。续查另确认 AUD-104 装瓶末瓶绕过原生恢复 / 销毁、
-AUD-105 内置祭坛复活误读死亡根身份；AUD-104 已通过 JDK 25 构建及 Java 17 发布八场景专项，AUD-105 待处理；
+AUD-105 内置祭坛复活误读死亡根身份；AUD-104 已通过 JDK 25 构建及 Java 17 发布八场景专项，
+AUD-105 及其复核发现的 AUD-112 胶片 / 祭坛根名称误读均已取得旧发布包精确负基线，
+共享附加读取修复已通过 JDK 25 完整构建和 Java 17 发布包两场景 / 130 项检查；
 原生完成链续查确认 AUD-106 驯服末件 / 事件时序、AUD-107 金苹果余栈 / 创造恢复、
 AUD-108 背包装备主动绕过原生恢复，均已登记待修复；
 用餐续查另确认 AUD-109 自主进食余栈事件、AUD-110 家园普通餐额外回血及 AUD-111 正常完成副手 / 隐藏槽生命周期，均待处理；
@@ -1938,7 +1940,9 @@ dispatcher 重复调用自定义 hook，失败日志没有给出实际数量；�
 
 ### AUD-105：内置祭坛复活误加载死亡实体根身份
 
-- 阶段 P2 / P3，严重度中；2026-12-12 静态确认，尚未修复或运行新增专项。这是既有差异，
+- 阶段 P2 / P3，严重度中；2026-12-12 旧 DF38 发布包的内置六材料配方已精确复现死亡 UUID 恢复，
+  新夹具 JDK 25 构建、来源 / SHA 及正常退出核验通过，见第 432 节；共享修复已应用并构建，
+  Java 17 两场景 / 130 项发布包专项通过，见第 433 节。这是既有差异，
   不是 AUD-101 拆分石板恢复入口引入的回归。
 - U 内置 `recipes/altar/reborn_maid.json` 的 output 为新女仆、`nbt:{}`，从胶片复制 `MaidInfo`。
   `crafting/AltarRecipe#copyIngredientTag` 对女仆只调用 `readAdditionalSaveData`，保留构造的新 UUID，
@@ -2025,3 +2029,61 @@ dispatcher 重复调用自定义 hook，失败日志没有给出实际数量；�
   AUD-109 的事件内余栈身份应独立验证，不能把完成后仍在原手的本端旧契约称为上游最终等价。
   后续需覆盖正常 / 中断 / NBT、双手与借餐、监听换栈、容量满及死亡守恒；
   证据与逐入口对照见 `_work/meal-event-remainder-20261212/hand-audit.md`。
+
+### AUD-112：胶片及祭坛附加恢复误加载根自定义名称
+
+- 阶段 P2 / P3，严重度低；2026-12-12 官方字节码与目标反编译确认，旧 DF38 精确负基线、
+  JDK 25 夹具构建及 Java 17 来源 / SHA / 正常退出核验通过，见第 433 节。
+  共享修复已应用，JDK 25 完整构建及 Java 17 两场景 / 130 项发布包专项通过。
+- U `ItemFilm#filmToMaid` 与 `AltarRecipe#copyIngredientTag` 调用 `readAdditionalSaveData`。
+  官方 1.20.1 `Entity#load` 才读取根 `CustomName` / `CustomNameVisible`，其 living / mob /
+  tamable 附加读取链及上游女仆的附加读取均不处理这两键，复活不会恢复死亡前根名。
+- L `EntityLiving#readEntityFromNBT` 读取这两键，因此 AUD-96 的胶片附加恢复入口仍加载旧名；
+  AUD-105 若仅更换同一方法也会保留该差异。祭坛初版夹具的“自定义名保留”断言必须更正，
+  不能以目标 API 层次相似就认定语义相同。
+- 应对 NBT 副本适配附加读取，不修改原胶片 / 事件 payload，保留事件对当前实体设置的名称与可见性；
+  Mob 附加读取的 NoAI 及女仆自行保存的 Invulnerable 仍应恢复，本端分别映射 NoAI / MaidInvulnerable。
+  照片及已存石板的完整读取不适用此过滤，须有照片根名 / UUID / ForgeData 保留对照。
+  女仆附加读取还会调用 `IBackpackData.load`，上游允许该回调设置当前名称；不能在整个读取
+  结束后恢复旧名来适配父类字段归属，须只隔离原生父类读取并保留后续扩展效果。
+  官方输入 SHA、映射、完整相关方法 Code 及目标字段归属见
+  `_work/altar-reborn-fix-20261212/root-field-ownership.json`。
+
+### AUD-113：长时治疗餐期间屏蔽周期开始回调
+
+- 阶段 P3，严重度低；静态确认，候选未编译 / 运行。
+- U `MaidHealSelfTask` 经 `MaidCheckRateTask` 的 50–99 次检查节流后只要求非睡眠、允许吃饭及缺血至少2，
+  不拒绝使用中。官方 Behavior 默认 `canStillUse=false`、`stop` 为空，任务结束不停止原生用物；
+  默认治疗餐在已有 use 时仍运行饰品和随机营养治疗，原计时保持。
+- L `EntityAIMaidHealSelf` 拒绝使用中并持有整段使用，`EntityMaid.startMeal/startDefaultMeal` 又增加门控。
+  仅删除单个判断不能对齐，需独立周期启动器及自然 Brain 调度、WORK / 骑乘活动和冷却对照。
+  WORK 受好感冷却，不能外推为每次长时工作餐必然重复奖励。
+- 证据与候选在 `_work/meal-hand-lifecycle-20261212/remaining-alignment-audit.md` 及
+  `_work/meal-periodic-scheduler-20261212/`。未发现平台不可实现理由或用户排除。
+
+### AUD-114：等价新栈引用误取消正在使用的物品
+
+- 阶段 P3，严重度低；静态确认，尚未实施或动态验证。
+- 实际 Forge47.2.0 LivingEntity patch 先调用 `ForgeHooks.canContinueUsing`，允许时重绑当前手；
+  默认实现接受非空、同物品 / damage / tags 的新栈，不要求 count 相同。
+- L `MaidUseItemState.tick` 仅认原引用，GUI / 扩展等价替栈即取消。1.7.10 的 `isItemEqual` /
+  `areItemStackTagsEqual` 可表达默认策略；任意现代 override 另需兼容桥，不豁免默认行为。
+  需等价、变数量、改 tag / 物品的真实计时对照，候选及 Forge 证据在上述生命周期目录。
+
+### AUD-115：NoAI setter额外停止既有物品使用
+
+- 阶段 P3，严重度低；静态确认，尚未实施或动态验证。
+- U 管理员命令只调用原生 `Mob#setNoAi`，官方完整方法只更新标志；LivingEntity 用物在 AI 外更新。
+- L `EntityMaid.setNoAi` 显式 `stopUsingItem`。旧第277节记录清主动用物，但明确的平台移动边界
+  只涉及回家目标暂停，没有证明必须终止既有计时；不将现状记录视作用户批准排除。
+  需直接 / 借餐中途切换对照，保持其他 NoAI 物理、主动移动及被动盾边界的回归。
+
+### AUD-116：通用用餐入口附加饰品回调和额外拒绝条件
+
+- 阶段 P3，严重度低；静态确认，尚未实施或动态验证。
+- U `IMaidMeal` 不要求统一饰品回调，默认治疗 / 工作规则自行按营养快照、饰品、开始使用、结算顺序处理。
+  已选中的规则直接执行，不因女仆已使用物品或回调改变手物而由通用入口追加拒绝。
+- L `EntityMaid.startMeal` 为所有规则统一先发饰品，再检查使用状态 / 手物引用等条件；
+  与扩展回调的可见顺序及调用次数不同。需保留选中规则和原参数，自定义规则自主处理饰品。
+- 候选在 `_work/meal-periodic-scheduler-20261212/aud116-after111-production.patch`，
+  依赖尚未完成的 AUD-109 / 111；静态分片检查不代表构建或行为通过。

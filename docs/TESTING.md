@@ -11699,3 +11699,123 @@ verifyMaidDedicatedAcceptanceJars --offline --no-problems-report`，日志 `form
 字节码 / 包隔离检查通过，生产 SHA 保持 915785。最终新固定包的 Java 17 / 25 双阶段、
 完整客户端验收继续待其余切片收尾后执行，不借用本专项替代。
 本专项使用本地 EmbeddedChannel，不代表独立真实 socket 多客户端；掉落取消保护保持原有规则。
+
+## 432. P2 / P3：内置祭坛胶片复活的根身份（AUD-105，验证中）
+
+2026-12-12 经验装瓶专项正常退出后，仅安装祭坛新夹具，保留旧生产读取入口。
+夹具实际构建多方块，通过六次原生祭坛方块交互匹配内置 `reborn_maid`，不注册替代配方。
+死亡胶片按最大堆叠 1 提供合法单件，其余材料提供两件并逐项检查只插入一件。
+观察真实加入事件中的新 UUID / 根 ForgeData，另检查附加状态、胶片 NBT 不改写、取消输出后
+六格材料和 P 点保全、占用格重试及成功只扣一次 0.5 P。夹具为服务端 FakePlayer 方块回调，
+不是实际 socket 玩家。
+
+Temurin JDK `25.0.5.1+2` 执行
+`.\gradlew.bat -I scripts/maid-altar-reborn-smoke.gradle spotlessApply build packageMaidAltarRebornSmoke --offline --no-problems-report`，
+日志 `_work/altar-reborn-fix-20261212/fixture-build.log` 为 `BUILD SUCCESSFUL in 2m 16s`，
+38 任务（20 执行），configuration cache 已保存。独立控制器按 Java 17 编译及重混淆，
+冻结为该目录 `inputs/tlm-altar-reborn-smoke.jar`，SHA-256
+`2F6762DE59504ED160A15537816123296B14C7B2BB7D7A76BA5320AAB61C2B95`。
+旧生产仍为 DF38 固定包，来源与预期 SHA 记于 `inputs/manifest.json`。
+独立 Java 17 完整服务端负基线目录为 `release-reborn-20261212-031337-008/`，
+仅接受 `reborn/reborn: built-in rebirth creates a fresh UUID` 的精确断言、唯一 FAIL、
+零 case / suite PASS 及正常退出。随后实际精确出现
+`java.lang.AssertionError: reborn/reborn: built-in rebirth creates a fresh UUID`，唯一
+`MAID_ALTAR_REBORN_FAIL case=reborn`，`altar-reborn-result.txt=FAIL`，零 case / suite PASS。
+Java / runner 正常以 0 退出，`verification.json=NEGATIVE_BASELINE_CONFIRMED`；实际生产 / 恢复类 /
+控制器 / helper 来源及预期 SHA、Java `17.0.21`、运行后 221 个 retained 文件核验通过。
+该结果独立复现旧包祭坛死亡身份恢复，不作为修复通过。
+
+后续复核官方 1.20.1 字节码与目标反编译确认，`CustomName` / `CustomNameVisible` 在上游根实体
+load 中读取，本端却位于 `EntityLiving#readEntityFromNBT`。原夹具要求复活保留根名的断言
+因此不正确，不能据其通过宣称附加数据语义等价；将随 AUD-112 修订祭坛 / 胶片共享读取边界，
+照片完整恢复继续保留根名。证据在该目录 `root-field-ownership.json`，初始冻结控制器及负基线不覆盖重写。
+
+## 433. P2 / P3：附加恢复的根名称边界（AUD-112，验证中）
+
+2026-12-12 在第 432 节初始控制器之外，新建 `additional-names/` 候选与冻结输入，
+没有覆盖既有祭坛 UUID 负基线。新增独立 `film-photo-names` 选择，使用真实公开胶片恢复入口；
+无事件赋名时忽略存储根名 / 可见性，`ToMaid` 监听器设置当前实体名称时保留事件名称，
+另以真实照片 `onItemUse` 对照完整加载的 UUID、名称 / 可见性及根 ForgeData。
+两个入口均检查 NoAI / 女仆无敌状态和源物品 NBT 不变；祭坛与名称全量选择为两个 case。
+
+Temurin JDK `25.0.5.1+2` 执行
+`.\gradlew.bat -I scripts/maid-altar-reborn-smoke.gradle spotlessApply build packageMaidAltarRebornSmoke`，
+日志 `_work/altar-reborn-fix-20261212/additional-names/fixture-build.log` 为
+`BUILD SUCCESSFUL in 2m 56s`，38 任务（20 执行），configuration cache 已保存。
+Java 17 控制器冻结为该目录 `inputs/tlm-altar-reborn-smoke.jar`，SHA-256
+`EB101ED0097EF63925A12A0324D6AE09ABC59A3185FE272196E37F86EE250895`；旧生产仍为 DF38。
+停止 Gradle daemon 后运行新 runner 的 `-Case film-photo-names -ExpectedFailure
+'film additional restore ignores stored root name'`，目录
+`release-film-photo-names-20261212-033456-235/` 精确出现
+`java.lang.AssertionError: film/photo-names: film additional restore ignores stored root name`。
+唯一 `MAID_ALTAR_REBORN_FAIL case=film-photo-names`、零 case / suite PASS、结果文件 FAIL，
+Java / runner 正常以 0 退出；`verification.json=NEGATIVE_BASELINE_CONFIRMED`。
+实际 Java `17.0.21`、生产 / 恢复类 / 胶片类及控制器 / helper 来源、固定 SHA 和运行后
+221 个 retained 文件核验均通过。这是旧包缺陷复现，尚不是修复通过。
+
+生产候选复核另发现背包 `IBackpackData.load` 可在女仆附加读取期间合法改名，上游在该回调之后
+不恢复旧名称；因此不能在整个附加读取结束后无条件恢复事件前置名称。适配应仅隔离原生父类的
+根名称读取，并保留随后女仆 / 背包附加读取的效果；相关扩展对照随修复补充。
+
+修复新增 `EntityMaid.readMaidAdditionalData`：仅原生父链读取使用含当前名称 / 可见性的 NBT 副本，
+女仆自身及扩展回调仍读取完整原输入；完整 `readEntityFromNBT` 保持库存、父类、自身字段的原顺序。
+原自身读取正文抽取前后逐字一致。祭坛 `spawnMaid` 和胶片共用新入口；照片与已存石板继续完整读取。
+扩展夹具在同一名称 case 中追加第三次真实胶片恢复：`ToMaid` 注入唯一背包及完整子数据，
+公开注册的 `IBackpackData.load` 先观察事件名称 / 可见性，再改名，加入世界后应保留回调值。
+共享夹具同时服务独立专项和正式专服，完整 summary 新增 `additionalLoadNames=true`。
+
+JDK 25 执行
+`.\gradlew.bat -I scripts/maid-altar-reborn-smoke.gradle -I scripts/maid-stored-motion-smoke.gradle -I scripts/maid-dedicated-acceptance.gradle spotlessApply build packageMaidAltarRebornSmoke packageMaidStoredMotionSmoke verifyMaidDedicatedAcceptanceJars`，
+`additional-names/load-callback/fixed-build.log` 为 `BUILD SUCCESSFUL in 2m 41s`，
+51 任务（28 执行），configuration cache 已保存。正式 controller 的 41 类与独立 addon 的 6 类
+Java 17 / 包隔离检查通过。新固定输入保存在该目录 `inputs/manifest.json`：
+
+| 输入 | SHA-256 |
+| --- | --- |
+| 生产 `touhou_little_maid-fixed.jar` | `6FE18BC6432EFF4BCA739E49FB435367DA54F3127F3D61D0E6FEB6E113F50DA3` |
+| 祭坛 / 名称 controller | `F59DB6D96C94884A2404D21C19B8A9895883D23FF60CC496BF003CA7438DA904` |
+| 存储运动 controller | `BCC0A2B77F3ED99A0B052862DC499D9B0F2EFA810EF9D9E9013F856960DB8AC1` |
+| 正式 dedicated controller | `A0448C2BB812A8F7BFB9586EBB19ED30CE5EFC614D908CCA394A8B4FC9561556` |
+| 独立 backpack addon | `F43FC4327B275B5D725A73771E8C27D9707C9986E2FEF42AC3C844AFD909362C` |
+
+构建完成并停止 Gradle daemon 后启动新 runner 的 `-Case all`，目录
+`additional-names/load-callback/release-all-20261212-035139-157/`。该次实际结果为 FAIL，
+首个断言 `reborn/reborn: rebirth keeps fresh root angle and destination dimension`，
+Java 正常以 0 退出，runner 因缺少完整 PASS marker 以 1 退出；没有生成通过的 verification。
+复核目标 `EntityLivingBase` 构造器第 162–163 行确认 yaw 随机初始化，并令 head yaw 等于初始 yaw；
+夹具错误地把保留新生角度要求写成了 yaw=0，存储运动夹具新增的祭坛断言也有同样问题。
+此结果不计为生产修复通过；应修正夹具并重新构建 / 冻结控制器，不把生产强行归零来满足错误断言。
+最终合并固定包的双版本 / 客户端验收仍待全部切片收尾。
+
+修正夹具后再次执行同一 JDK 25 完整构建 / 三控制器命令，
+`additional-names/constructor-angles/fixed-build.log` 为 `BUILD SUCCESSFUL in 52s`，
+51 任务（15 执行），configuration cache 已保存；正式 controller 41 类 / addon 6 类的
+Java 17 与包隔离检查通过。新夹具按两端构造器验证随机 yaw、零 pitch、head yaw 及目标维度，
+另以当前 `51.5/-17.25` 对存储 `73/-19` 验证公开附加读取 helper 保留调用者角度且不改原 NBT。
+仅夹具修改，生产 SHA 仍为 `6FE18BC6432EFF4BCA739E49FB435367DA54F3127F3D61D0E6FEB6E113F50DA3`。
+新冻结输入在 `additional-names/constructor-angles/inputs/manifest.json`，旧失败控制器及运行目录保留：
+
+| 输入 | SHA-256 |
+| --- | --- |
+| 祭坛 / 名称 controller | `0DBBA17AA19B6A4604E4D8C567D87F84A2A080F98A239FD454CFA062CF9C0E31` |
+| 存储运动 controller | `B7669D1C02493488BFDC74C46B43F320BC059743EB8D7E8C64595AA7FE7B2241` |
+| 正式 dedicated controller | `5BE9DD5CF4BFD43FC4DE38E0F74E1AB224A859E1074DCCAF0987E7B08B9E2B32` |
+
+停止 Gradle daemon 后，对同一生产 SHA 启动祭坛 / 名称 `-Case all`，运行目录为
+`additional-names/load-callback/release-all-20261212-040745-501/`；终态待核对，尚不据此标记修复通过。
+
+该次祭坛 / 名称专项已终态通过：`verification.json=PASS`，Java `17.0.21` / runner 均正常退出 0，
+221 个 retained 文件、实际生产 / restore / film 与 controller / helper 来源及固定 SHA 复核通过。
+恰好两个有序 case PASS（`reborn`、`film-photo-names`）、唯一完整 summary、零 FAIL，实际断言 130 项。
+覆盖六材料真实祭坛激活、取消加入后材料 / P 点守恒及重试、新生 UUID / 根 ForgeData 隔离、
+随机构造角度与公开 helper 哨兵、胶片根名忽略 / 事件赋名、背包 load 回调改名及照片完整恢复对照。
+没有使用错误零 yaw 夹具的失败结果作为修复通过，也没有覆盖两个旧包独立负基线。
+同一生产 SHA 与新冻结存储运动 controller 随后启动七场景回归，目录
+`_work/photo-motion-fix-20261212/release-all-20261212-041430-698/`；其终态独立核对后记录。
+
+七场景运动回归也已终态通过：`release-all-20261212-041430-698/verification.json=PASS`，
+Java `17.0.21` / runner 正常退出 0，221 个 retained 文件及运行来源 / 固定输入 SHA 核验通过。
+恰好七个有序 case PASS（camera、backup、photo、slab、legacy、film、altar）、唯一完整 summary、
+零 FAIL，实际断言 103 项。该回归确认照片 / 已存石板完整运动保留，以及胶片 / 祭坛的新生根状态，
+不把全部恢复入口统一过滤为附加读取。AUD-105 / 112 按本片已验证范围关闭；正式write接线已加入，
+最终合并固定包 Java 17 / 25 专服双阶段及完整客户端验收仍待剩余实现片完成。
