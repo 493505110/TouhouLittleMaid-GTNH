@@ -42,6 +42,7 @@ import com.github.tartaricacid.touhoulittlemaid.api.bauble.BaubleManager;
 import com.github.tartaricacid.touhoulittlemaid.api.bauble.IMaidBauble;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidAfterEatEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidTombstoneEvent;
+import com.github.tartaricacid.touhoulittlemaid.api.task.IMaidTask;
 import com.github.tartaricacid.touhoulittlemaid.api.task.meal.IMaidMeal;
 import com.github.tartaricacid.touhoulittlemaid.api.task.meal.MaidMealType;
 import com.github.tartaricacid.touhoulittlemaid.block.ModBlocks;
@@ -55,6 +56,7 @@ import com.github.tartaricacid.touhoulittlemaid.item.ItemFilm;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidHealParticleMessage;
 import com.github.tartaricacid.touhoulittlemaid.proxy.CommonProxy;
+import com.github.tartaricacid.touhoulittlemaid.task.MaidTaskManager;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityPicnicMat;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntitySnackCabinet;
 import com.mojang.authlib.GameProfile;
@@ -289,8 +291,32 @@ public final class MaidHomeMealSmoke {
             .initiateShutdown();
     }
 
+    private static void registerIsolatedTask() {
+        MaidTaskManager.register(new IMaidTask() {
+
+            @Override
+            public String getId() {
+                return "tlm_home_meal_smoke:isolated";
+            }
+
+            @Override
+            public boolean enableEating(EntityMaid maid) {
+                return false;
+            }
+
+            @Override
+            public net.minecraft.entity.ai.EntityAIBase createTask(EntityMaid maid) {
+                return null;
+            }
+        });
+    }
+
     private EntityMaid maid() {
+        registerIsolatedTask();
         EntityMaid maid = new EntityMaid(world);
+        require(
+            maid.setTask("tlm_home_meal_smoke:isolated"),
+            "HOME fixture isolates its direct helper from periodic meals");
         maid.setPosition(33.5D, 80.0D, 32.5D);
         maid.setSchedule(MaidSchedule.DAY);
         maid.setPickupEnabled(false);
@@ -337,8 +363,8 @@ public final class MaidHomeMealSmoke {
             HealCase failedRoll = create("failed-roll", HEAL_SMALL_FOOD, 10.0F, 1, 32, 1);
             HealCase nonFood = create("non-food", Items.stick, 10.0F, 1, -1, 0);
             HealCase zeroDuration = create("zero-duration", HEAL_ZERO_DURATION_FOOD, 10.0F, 1, -1, 0);
-            HealCase active = create("active-use-rejection", HEAL_FOOD, 10.0F, 1, 32, 2, 0);
-            HealCase baubleRejected = create("bauble-changed-hand", HEAL_FOOD, 10.0F, 1, -1, 1);
+            HealCase active = create("active-use-reevaluation", HEAL_FOOD, 10.0F, 1, 32, 2, 0, 0);
+            HealCase baubleRejected = create("bauble-changed-hand", HEAL_FOOD, 10.0F, 1, -1, 1, 0);
             baubleRejected.rejectByBauble = true;
             HealCase custom = create("custom-heal-rule", HEAL_CALLBACK_MEAL, 10.0F, 1, 8, 0);
             start(consume, 0L, 12.64F);
@@ -368,20 +394,32 @@ public final class MaidHomeMealSmoke {
             active.maid.getRNG()
                 .setSeed(417L);
             active.maid.startMeal(MaidInventory.MAIN_HAND, MaidMealType.HEAL_MEAL);
+            active.expectedHealth = 15.28F;
+            Random repeatedRandom = new Random(417L);
+            require(repeatedRandom.nextInt(5) < 13.2F, "active default meal nutrition roll succeeds");
             require(
                 active.maid.getRNG()
-                    .nextLong() == new Random(417L).nextLong(),
-                "active ordinary meal rejection neither draws nor starts another heal");
-            start(baubleRejected, 0L, 10.0F);
+                    .nextLong() == repeatedRandom.nextLong(),
+                "active default meal reevaluation draws once without restarting its timer");
+            require(
+                Math.abs(active.maid.getHealth() - active.expectedHealth) < 0.0001F
+                    && active.maid.getTicksUsingItem() == 0,
+                "active default meal applies a second start heal while retaining its existing action");
+            start(baubleRejected, 0L, 12.64F);
             require(
                 baubleRejected.originalMeal.stackSize == 2 && baubleRejected.maid.getHeldItem()
                     .getItem() == Items.stick,
-                "bauble changed-hand rejection preserves the original unconsumed stack");
+                "bauble hand mutation preserves the unconsumed source while the selected rule applies start effects");
             start(custom, 0L, 10.0F);
             require(custom.ruleStarts == 1 && custom.ruleFinishes == 0, "custom HEAL rule starts through real API");
             check();
             for (elapsed = 1; elapsed <= 42; elapsed++) {
-                for (HealCase probe : cases) probe.maid.onUpdate();
+                for (HealCase probe : cases) {
+                    // Isolate completion checks from independent passive randomRestoreHealth.
+                    probe.maid.getRNG()
+                        .setSeed(0L);
+                    probe.maid.onUpdate();
+                }
                 if (elapsed == 5) {
                     interrupted.maid.stopUsingItem();
                     restarted.maid.stopUsingItem();
@@ -396,7 +434,7 @@ public final class MaidHomeMealSmoke {
             System.out.println(
                 "MAID_HEAL_MEAL_SERVER_PASS cases=12 manualEntityTicks=42 messageTick=0 delay=32 consume=32 fastConsume=16"
                     + " restartMessages=0,5 sameTickMessages=0,0 interruptRetained=true fullHealthMessage=true"
-                    + " failedRollMessage=0 nonFoodMessage=0 rejectedStartMessage=0 mealCallbacks=true baubleCallbacks=true"
+                    + " failedRollMessage=0 nonFoodMessage=0 activeMessages=0,0 changedHandMessage=0 mealCallbacks=true baubleCallbacks=true"
                     + " legacyStatus65=0 outbound=realSendTo target=observer clientWallClock=separateAcceptance");
         }
 
@@ -1222,11 +1260,11 @@ public final class MaidHomeMealSmoke {
                     requireDeathMaterials(expected, table, mode, kind, "before goal cleanup");
                     // The AI's ordinary reset must not mutate ItemStacks already transferred to death loot.
                     running.reset();
-                    require(!dying.isUsingItem(), "death cleanup stops use without completing it");
                     requireDeathMaterials(expected, table, mode, kind, "after goal cleanup");
                     running.reset();
                     dying.onDeath(DamageSource.outOfWorld);
                     dying.onUpdate();
+                    require(!dying.isUsingItem(), "dead entity update stops use without completing it");
                     requireDeathMaterials(expected, table, mode, kind, "after repeated cleanup and death");
                     noPrematureMealEffects(
                         dying,

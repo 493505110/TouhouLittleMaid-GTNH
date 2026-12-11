@@ -15,6 +15,69 @@ param(
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 
+function Get-PeriodicSchedulerContract([string]$SelectedMode) {
+    $cases = switch ($SelectedMode) {
+        'heal' { 'heal' }
+        'work' { 'work' }
+        'cooldown' { 'cooldown' }
+        'all' { 'heal'; 'work'; 'cooldown' }
+        default { throw "Unknown natural scheduler mode: $SelectedMode" }
+    }
+    $negativeMessage = switch ($SelectedMode) {
+        'heal' { 'natural HEAL rechecks an active long food through the registered Brain' }
+        'work' { 'first RIDE_WORK evaluation has its independent fresh rate counter' }
+        default { $null }
+    }
+    [pscustomobject]@{mode=$SelectedMode; cases=@($cases); caseCount=@($cases).Count;
+        expectedAssertion=if ($negativeMessage) {'java.lang.AssertionError: ' + $negativeMessage} else {$null}}
+}
+
+function Assert-PeriodicSchedulerEvidence([string]$Log, [string]$Result, [int]$ExitCode, [string]$SelectedMode, [bool]$Negative) {
+    $contract = Get-PeriodicSchedulerContract $SelectedMode
+    if ($Negative -and !$contract.expectedAssertion) { throw 'Negative baselines must select heal or work independently' }
+    $summaryCount = [regex]::Matches($Log, 'MAID_PERIODIC_MEAL_SCHEDULER_PASS(?:\s|$)').Count
+    $caseCount = [regex]::Matches($Log, 'MAID_PERIODIC_MEAL_SCHEDULER_CASE_PASS(?:\s|$)').Count
+    $failureCount = [regex]::Matches($Log, 'MAID_PERIODIC_MEAL_SCHEDULER_FAIL(?:\s|$)').Count
+    $summaryMatches = [regex]::Matches($Log,
+        'MAID_PERIODIC_MEAL_SCHEDULER_PASS mode=([a-z-]+) cases=(\d+) checks=(\d+) schedulerDriven=true directGoalCalls=0 manualEntityTicks=0 independentWorkActivities=(true|false) sensorBeforeStart=true actualSocket=false(?=\r?$)', [Text.RegularExpressions.RegexOptions]::Multiline)
+    $caseMatches = [regex]::Matches($Log, 'MAID_PERIODIC_MEAL_SCHEDULER_CASE_PASS case=([a-z-]+) naturalEntityTicks=(\d+) schedulerDriven=true directGoalCalls=0(?=\r?$)', [Text.RegularExpressions.RegexOptions]::Multiline)
+    $failureMatches = [regex]::Matches($Log, 'MAID_PERIODIC_MEAL_SCHEDULER_FAIL mode=([a-z-]+) completedCases=(\d+) case=([a-z-]+) [^\r\n]*')
+    $checks = $null
+    if ($Negative) {
+        $expectedFailure = 'MAID_PERIODIC_MEAL_SCHEDULER_FAIL mode=' + $SelectedMode + ' completedCases=0 case=' + $SelectedMode + ' ' + $contract.expectedAssertion
+        if ($ExitCode -ne 0 -or $Result -cne 'FAIL' -or $failureCount -ne 1 -or $failureMatches.Count -ne 1 -or
+            $failureMatches[0].Value -cne $expectedFailure -or !$Log.Contains($contract.expectedAssertion) -or
+            $summaryCount -ne 0 -or $caseCount -ne 0) {
+            throw "Expected natural scheduler defect not independently reproduced for mode=$SelectedMode"
+        }
+    } else {
+        $independent = ($SelectedMode -ceq 'all' -or $SelectedMode -ceq 'work').ToString().ToLowerInvariant()
+        if ($ExitCode -ne 0 -or $Result -cne 'PASS' -or $failureCount -ne 0 -or
+            $summaryCount -ne 1 -or $summaryMatches.Count -ne 1 -or
+            $summaryMatches[0].Groups[1].Value -cne $SelectedMode -or
+            [int]$summaryMatches[0].Groups[2].Value -ne $contract.caseCount -or
+            [int]$summaryMatches[0].Groups[3].Value -le 0 -or
+            $summaryMatches[0].Groups[4].Value -cne $independent -or
+            $caseCount -ne $contract.caseCount -or $caseMatches.Count -ne $contract.caseCount) {
+            throw "Natural scheduler acceptance failed or reports different mode/counts: $SelectedMode"
+        }
+        for ($index = 0; $index -lt $contract.caseCount; $index++) {
+            if ($caseMatches[$index].Groups[1].Value -cne $contract.cases[$index]) { throw 'Missing, duplicate or reordered natural scheduler case' }
+            $naturalTicks = [int]$caseMatches[$index].Groups[2].Value
+            $ticksValid = switch ($contract.cases[$index]) {
+                'heal' { $naturalTicks -ge 400 -and $naturalTicks -le 420 }
+                'work' { $naturalTicks -eq 320 }
+                'cooldown' { $naturalTicks -eq 160 }
+            }
+            if (!$ticksValid) { throw 'Natural scheduler case lacks its full tick observation interval' }
+        }
+        $checks = [int]$summaryMatches[0].Groups[3].Value
+    }
+    [pscustomobject]@{mode=$SelectedMode; cases=$contract.caseCount;
+        caseMarkers=$caseCount; summaryMarkers=$summaryCount; failureMarkers=$failureCount; checks=$checks}
+}
+
+
 # MIT. Shared textual evidence contract; not a Minecraft execution by itself.
 function Get-HandLifecycleContract([string]$SelectedMode) {
     $count = switch ($SelectedMode) {
@@ -330,6 +393,14 @@ pause-when-empty-seconds=0
             $result = Join-Path $run "dedicated-result-$phase.txt"
             if (!(Test-Path -LiteralPath $result) -or (Get-Content -LiteralPath $result -Raw).Trim() -ne 'PASS') { throw "Dedicated $phase lacks PASS: $run" }
             $log = Get-Content -LiteralPath $outPath -Raw
+            if ([regex]::Matches($log, 'DEDICATED_PERIODIC_SCHEDULER_SOURCE_PASS(?:\s|$)').Count -ne 1) {
+                throw 'Dedicated phase lacks the actual shared natural scheduler/production source check'
+            }
+            if ($phase -eq 'write') {
+                Assert-PeriodicSchedulerEvidence $log 'PASS' $process.ExitCode 'all' $false | Out-Null
+            } elseif ($log.Contains('MAID_PERIODIC_MEAL_SCHEDULER_PASS') -or $log.Contains('MAID_PERIODIC_MEAL_SCHEDULER_CASE_PASS')) {
+                throw 'Dedicated read must not repeat the write-only natural scheduler suite'
+            }
             foreach ($marker in @('DEDICATED_ACCEPTANCE_RUNTIME_PASS','DEDICATED_INDEPENDENT_ADDON_JAR_PASS',"MAID_BACKUP_COMPLETE_PASS phase=$phase", "DEDICATED_ACCEPTANCE_COMPLETE_PASS phase=$phase")) {
                 if (!$log.Contains($marker)) { throw "Dedicated $phase lacks marker: $marker" }
             }
@@ -451,6 +522,21 @@ pause-when-empty-seconds=0
                         throw 'Dedicated write meal cases are missing, duplicated or reordered'
                     }
                 }
+            }
+            $backupPauses = [regex]::Matches($log,
+                'DEDICATED_BACKUP_POST_WRITE_CAPTURE_PAUSE_PASS previousIntervalSeconds=(-?[0-9]+) intervalSeconds=2147483647(?=\r?$)', [Text.RegularExpressions.RegexOptions]::Multiline)
+            $backupRestores = [regex]::Matches($log,
+                'DEDICATED_BACKUP_POST_WRITE_CAPTURE_RESTORE_PASS intervalSeconds=(-?[0-9]+)(?=\r?$)', [Text.RegularExpressions.RegexOptions]::Multiline)
+            if ($phase -eq 'write') {
+                if ($backupPauses.Count -ne 1 -or $backupRestores.Count -ne 1 -or
+                    [regex]::Matches($log, 'DEDICATED_BACKUP_POST_WRITE_CAPTURE_PAUSE_PASS(?:\s|$)').Count -ne 1 -or
+                    [regex]::Matches($log, 'DEDICATED_BACKUP_POST_WRITE_CAPTURE_RESTORE_PASS(?:\s|$)').Count -ne 1 -or
+                    $backupPauses[0].Groups[1].Value -cne $backupRestores[0].Groups[1].Value -or
+                    $backupPauses[0].Index -ge $backupRestores[0].Index) {
+                    throw 'Dedicated write must preserve the frozen backup revision and restore its capture interval once'
+                }
+            } elseif ($log.Contains('DEDICATED_BACKUP_POST_WRITE_CAPTURE_')) {
+                throw 'Dedicated read must not repeat the post-write automatic capture pause'
             }
             if ($phase -eq 'write' -and !$log.Contains('modelSpawnChecks=11')) {
                 throw 'Dedicated write lacks the server model-spawn checks'

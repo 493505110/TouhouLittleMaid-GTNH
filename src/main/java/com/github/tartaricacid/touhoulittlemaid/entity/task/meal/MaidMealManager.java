@@ -57,6 +57,11 @@ public final class MaidMealManager {
         return null;
     }
 
+    /** Default-only probe used by upstream meal tasks before their registered-rule backpack scan. */
+    public static boolean isDefaultMeal(MaidMealType type, ItemStack stack) {
+        return stack != null && stack.stackSize > 0 && new DefaultMeal(type).canMaidEat(null, stack, IMaidMeal.NO_HAND);
+    }
+
     private record DefaultMeal(MaidMealType type) implements IMaidMeal {
 
         @Override

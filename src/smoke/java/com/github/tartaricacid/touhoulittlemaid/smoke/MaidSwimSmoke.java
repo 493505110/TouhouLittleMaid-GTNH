@@ -385,9 +385,17 @@ public final class MaidSwimSmoke {
                 "interrupted refill releases the actual scheduler mutex");
             require(
                 countItems(probe, Items.potionitem) == 1 && countItems(probe, Items.glass_bottle) == 0
+                    && countItems(probe, Items.flint) == 0
                     && probe.getItemInHand(MaidInventory.OFF_HAND)
-                        .getItem() == Items.flint,
-                "cancelled use returns its unconsumed potion and displaced hand");
+                        .getItem() == Items.potionitem
+                    && probe.getHideInv()
+                        .getStackInSlot(0) != null
+                    && probe.getHideInv()
+                        .getStackInSlot(0)
+                        .getItem() == Items.flint
+                    && probe.getHideInv()
+                        .getStackInSlot(0).stackSize == 1,
+                "cancelled use retains its potion in hand and displaced item in hidden storage");
             probe.setAir(99);
             for (int tick = 0; tick < 3; tick++) scheduler.onUpdateTasks();
             require(probe.isUsingItem() && goingToBreath(probe), "new low-air start clears the old recovery latch");
@@ -456,9 +464,17 @@ public final class MaidSwimSmoke {
                     "protected cancelled use leaves no active escape");
                 require(
                     countItems(probe, Items.potionitem) == 1 && countItems(probe, Items.glass_bottle) == 0
+                        && countItems(probe, Items.flint) == 0
                         && probe.getItemInHand(MaidInventory.OFF_HAND)
-                            .getItem() == Items.flint,
-                    "protected cancelled use restores its potion and displaced hand");
+                            .getItem() == Items.potionitem
+                        && probe.getHideInv()
+                            .getStackInSlot(0) != null
+                        && probe.getHideInv()
+                            .getStackInSlot(0)
+                            .getItem() == Items.flint
+                        && probe.getHideInv()
+                            .getStackInSlot(0).stackSize == 1,
+                    "protected cancelled use retains its potion and displaced hidden item");
             } finally {
                 scheduler.removeTask(breath);
                 setBreathProtection(probe, bauble, false);

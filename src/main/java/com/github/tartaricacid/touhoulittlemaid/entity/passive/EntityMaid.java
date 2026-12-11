@@ -85,7 +85,6 @@ import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidBreath;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidEdible;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidFollowOwner;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidFollowOwnerVehicle;
-import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidHealSelf;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidHome;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidPanic;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidPickupItems;
@@ -1879,7 +1878,9 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
         }
         float total = mealNutrition(meal, food);
         MaidBaubleHelper.onMaidEat(this, meal, mealType);
-        if (!startUsingItem(hand, 0)) return;
+        // PORT: default HEAL/WORK callbacks still apply their start effects when native startUsingItem
+        // keeps an existing action. Do not reset that action's remaining duration or completion rule.
+        startUsingItem(hand, 0);
         if (mealType == MaidMealType.HEAL_MEAL && getRNG().nextInt(HEAL_MEAL_NUTRITION) < total) {
             // PORT: upstream DefaultMaidHealSelfMeal applies the health change before consumption.
             heal(Math.max(1.0F, total / HEAL_MEAL_NUTRITION));
@@ -2959,7 +2960,6 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
         // PORT: upstream PANIC activity (MaidRunAwayTask); the brain raises the
         // panic window, this AI only does the actual fleeing.
         tasks.addTask(2, new EntityAIMaidPanic(this));
-        tasks.addTask(2, new EntityAIMaidHealSelf(this));
         tasks.addTask(3, new EntityAIMaidReturnHome(this));
         tasks.addTask(3, new EntityAIMaidFollowOwnerVehicle(this));
         // PORT: upstream registers MaidFollowOwnerTask in Activity.CORE, where

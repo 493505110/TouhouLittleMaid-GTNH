@@ -11,7 +11,9 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.MinecraftForge;
 
+import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.DedicatedMealRemainderChecks;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.DedicatedPeriodicMealSchedulerChecks;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.MaidHandLifecycleChecks;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.world.backups.MaidBackupsManager;
@@ -45,9 +47,13 @@ public final class DedicatedAcceptanceSmoke {
     private final DedicatedGoldenAppleNativeChecks goldenApple = new DedicatedGoldenAppleNativeChecks("all");
     private boolean goldenAppleChecked;
     private boolean behaviorChecked;
+    private final DedicatedPeriodicMealSchedulerChecks periodicScheduler = new DedicatedPeriodicMealSchedulerChecks();
+    private boolean periodicSchedulerChecked;
     private int stage;
     private int ticks;
     private boolean done;
+    private int backupIntervalBeforePause;
+    private boolean backupCapturePaused;
 
     @Mod.EventHandler
     public void preInit(FMLPreInitializationEvent event) throws Exception {
@@ -69,6 +75,20 @@ public final class DedicatedAcceptanceSmoke {
         verifyMealDispatchSources();
         Path production = localJarSource(EntityMaid.class);
         Path controller = localJarSource(getClass());
+        DedicatedPeriodicMealSchedulerChecks.registerItemsAndRules();
+        require(
+            localJarSource(DedicatedPeriodicMealSchedulerChecks.class).equals(controller),
+            "natural scheduler helper in formal controller JAR");
+        for (String className : new String[] { "com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidBrain",
+            "com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidHealSelf",
+            "com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidUseItemState",
+            "com.github.tartaricacid.touhoulittlemaid.entity.task.meal.MaidMealManager" }) {
+            require(
+                localJarSource(Class.forName(className)).equals(production),
+                "natural scheduler production source " + className);
+        }
+        System.out
+            .println("DEDICATED_PERIODIC_SCHEDULER_SOURCE_PASS helper=" + controller + " production=" + production);
         require(
             Files.isRegularFile(production) && !production.equals(controller),
             "production maid loaded from separate release JAR");
@@ -193,8 +213,9 @@ public final class DedicatedAcceptanceSmoke {
     @SubscribeEvent
     public void tick(TickEvent.ServerTickEvent event) {
         if (this.done || event.phase != TickEvent.Phase.END) return;
+        boolean stopping = false;
         try {
-            require(++this.ticks < 1800, "combined dedicated acceptance timeout stage=" + this.stage);
+            require(++this.ticks < 3000, "combined dedicated acceptance timeout stage=" + this.stage);
             if (this.stage == 0 && this.backpack.isDone()) {
                 require(this.backpack.successful(), "independent addon checks failed: " + this.backpack.failure());
                 FMLCommonHandler.instance()
@@ -207,12 +228,29 @@ public final class DedicatedAcceptanceSmoke {
             }
             if (this.stage == 1 && this.backup.isDone()) {
                 require(this.backup.successful(), "backup/save checks failed: " + this.backup.failure());
+                if ("write".equals(phase())) {
+                    // The natural meal suite adds hundreds of world ticks after backup rotation is verified.
+                    // Keep its frozen revision file for the second JVM, using the read fixture's long interval.
+                    this.backupIntervalBeforePause = GeneralConfig.maidBackupIntervalSeconds;
+                    GeneralConfig.maidBackupIntervalSeconds = Integer.MAX_VALUE;
+                    this.backupCapturePaused = true;
+                    System.out.println(
+                        "DEDICATED_BACKUP_POST_WRITE_CAPTURE_PAUSE_PASS previousIntervalSeconds="
+                            + this.backupIntervalBeforePause
+                            + " intervalSeconds="
+                            + Integer.MAX_VALUE);
+                }
                 this.stage = 2;
                 System.out.println("DEDICATED_BACKUP_SAVE_COMPLETE_PASS phase=" + phase());
             }
             if (this.stage == 2) {
                 WorldServer world = MinecraftServer.getServer()
                     .worldServerForDimension(0);
+                if ("write".equals(phase()) && !this.periodicSchedulerChecked) {
+                    if (!this.periodicScheduler.step(world, this, "all")) return;
+                    this.periodicScheduler.close();
+                    this.periodicSchedulerChecked = true;
+                }
                 if (!this.behaviorChecked) {
                     this.behavior.check(world, phase());
                     if ("write".equals(phase())) {
@@ -264,12 +302,23 @@ public final class DedicatedAcceptanceSmoke {
                     "DEDICATED_ACCEPTANCE_COMPLETE_PASS phase=" + phase()
                         + " java="
                         + System.getProperty("java.version"));
+                stopping = true;
                 stop();
             }
         } catch (Throwable failure) {
             System.out.println("DEDICATED_ACCEPTANCE_FAIL phase=" + phase() + " stage=" + this.stage);
             failure.printStackTrace();
+            stopping = true;
             stop();
+        } finally {
+            // Restore even if a later helper fails while the controller is closing.
+            if (stopping && this.backupCapturePaused) {
+                GeneralConfig.maidBackupIntervalSeconds = this.backupIntervalBeforePause;
+                this.backupCapturePaused = false;
+                System.out.println(
+                    "DEDICATED_BACKUP_POST_WRITE_CAPTURE_RESTORE_PASS intervalSeconds="
+                        + this.backupIntervalBeforePause);
+            }
         }
     }
 
@@ -281,6 +330,7 @@ public final class DedicatedAcceptanceSmoke {
         this.done = true;
         MinecraftServer.getServer()
             .initiateShutdown();
+        this.periodicScheduler.close();
     }
 
     static String phase() {

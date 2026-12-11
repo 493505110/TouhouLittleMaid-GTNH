@@ -22,7 +22,9 @@ import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidBrainSetupEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.task.IMaidTask;
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidHealSelf;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidPanic;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidWorkMeal;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.VehicleManager;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.sensor.MaidPickupEntitiesSensor;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.edible.MaidEdibleBlockAction;
@@ -51,6 +53,9 @@ public final class MaidBrain {
     private static final double CREEPER_RANGE = 8.0D;
 
     private final EntityMaid maid;
+    private final EntityAIMaidHealSelf healMeal;
+    private final EntityAIMaidWorkMeal workMeal;
+    private final EntityAIMaidWorkMeal rideWorkMeal;
     private final Map<MemoryKey<?>, Object> memories = new HashMap<>();
     private MaidActivity activity;
     private MaidActivity scheduledPhase;
@@ -62,6 +67,9 @@ public final class MaidBrain {
 
     public MaidBrain(EntityMaid maid) {
         this.maid = maid;
+        this.healMeal = new EntityAIMaidHealSelf(maid);
+        this.workMeal = new EntityAIMaidWorkMeal(maid, MaidActivity.WORK);
+        this.rideWorkMeal = new EntityAIMaidWorkMeal(maid, MaidActivity.RIDE_WORK);
     }
 
     public MaidActivity getActivity() {
@@ -219,6 +227,18 @@ public final class MaidBrain {
                 this.extraSensors.get(i)
                     .tick(this.maid);
             }
+        }
+        tickPeriodicMeals();
+    }
+
+    // PORT: upstream Brain ticks all sensors before startEachNonRunningBehavior.
+    private void tickPeriodicMeals() {
+        // CORE healing remains active while sitting, riding, resting or panicking; WORK tasks only
+        // advance their own rate counter in their registered activity. NoAI/GUI/server gates are in tick().
+        if (this.maid.isEntityAlive()) {
+            this.healMeal.tickOnce();
+            this.workMeal.tickOnce();
+            this.rideWorkMeal.tickOnce();
         }
     }
 

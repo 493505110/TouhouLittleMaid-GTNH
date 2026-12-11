@@ -12227,3 +12227,84 @@ write严格all9，read禁止重复suite。同一完整构建命令在 `current-v
 `FE02B3767B581E3BBF7A4149384653DA5ADD9532F1C50FF830B36C3E39F3DB0A`；正式runner解析通过。
 最终完整GTNH双版本write/read及客户端、旧HOME动态回归仍待后继片完成。
 本片不证明113周期结算、117分类、118新动作归属、119 HOME开始边界或120装备事件已经修复。
+
+## 441. P3：自然周期用餐调度（AUD-113）
+
+2026-12-12 116已提交 `4e0a026`。安装
+`_work/meal-periodic-scheduler-20261212/natural-fixture/formal-shared/fixture.patch`，
+采用唯一共享自然helper，未叠加旧版fixture。JDK25完整命令
+`.\gradlew.bat -I scripts/maid-periodic-scheduler-smoke.gradle -I scripts/maid-dedicated-acceptance.gradle spotlessApply build packageMaidPeriodicMealSchedulerSmoke verifyMaidDedicatedAcceptanceJars`
+在 `current-validation/fixture-build.log` 成功：2m3s、47任务（28执行），configuration cache保存，
+正式controller64类 / addon6类Java17和隔离通过。以下current-validation路径均以
+`_work/meal-periodic-scheduler-20261212/` 为根。
+
+停止daemon后冻结 `current-validation/inputs/manifest.json`；未修113生产沿用已验116包7159，
+自然controller为 `F1288D4BFFE4FFF942C9E5E44636BC7E93E0C7937EB47DB95099C4FA3BC4F043`。
+使用 `natural-fixture/formal-shared/run-release.ps1`、Java17.0.21及精简v2模板，
+分别运行 `heal` / `work -ExpectNegativeBaseline`：
+
+- `natural-fixture/formal-shared/release-heal-negative-20261212-072321-969/verification.json=NEGATIVE_BASELINE_CONFIRMED`，
+  精确为 `natural HEAL rechecks an active long food through the registered Brain`。
+- `natural-fixture/formal-shared/release-work-negative-20261212-072439-725/verification.json=NEGATIVE_BASELINE_CONFIRMED`，
+  精确为 `first RIDE_WORK evaluation has its independent fresh rate counter`。
+
+两次Java / runner正常退出0、18 retained、固定SHA及实际来源通过，completedCases=0、
+零case / suite PASS、唯一所选FAIL；不把启动或其它异常当缺陷复现。
+
+随后严格应用113生产、HOME开始效果迁移及HOME / BREATH隔离。完整构建命令为
+`.\gradlew.bat -I scripts/maid-periodic-scheduler-smoke.gradle -I scripts/maid-home-meal-smoke.gradle -I scripts/maid-brain-smoke.gradle -I scripts/maid-swim-smoke.gradle -I scripts/maid-dedicated-acceptance.gradle spotlessApply build compileMaidHomeMealRegressionJava compileMaidBrainRegressionJava compileMaidSwimRegressionJava packageMaidPeriodicMealSchedulerSmoke verifyMaidDedicatedAcceptanceJars`。
+`current-validation/production-build.log` 中源码与三个旧sourceSet均编译完成，但512MiB daemon
+在downgrade阶段因 `JVM garbage collector is thrashing` 被停止，完整build失败，不据此启动游戏。
+保留正常configuration cache，仅本次增加 `--system-prop=org.gradle.jvmargs=-Xmx2g` 重跑到
+`current-validation/production-rebuild.log`，终态 `BUILD SUCCESSFUL in 2m1s`，53任务（9执行），
+configuration cache保存；正式controller64类 / addon6类隔离通过。
+停止daemon后冻结 `current-validation/fixed-inputs/manifest.json`，生产为
+`737A5614ADDA38235FE52999CCE090AE9B39FB64CCC96036D80AB931F84B4532`，controller仍原F128。
+冻结时首次输入文件名的提交后缀写错，复制前即报不存在，未生成文件或启动游戏；核对真实文件名后
+重新冻结到空目录。使用原负例controller在精简v2模板运行 `-Mode all`，
+`natural-fixture/formal-shared/release-all-acceptance-20261212-073238-135/verification.json=PASS`：
+三有序case、3,050检查、唯一summary、零FAIL，Java17.0.21 / runner退出0、18 retained及来源 / SHA通过。
+自然观察为heal400 / work320 / cooldown160实体tick，directGoalCalls=0、manualEntityTicks=0；
+all已覆盖三个子模式，没有为相同覆盖重复独立正例启动。不声称实际socket验证。
+
+旧HOME开发回归 `home-regression.log` 首次失败，目录为
+`_work/maid-home-meal-smoke/seed-0-1797032165524/`，449检查后精确断言
+`death cleanup stops use without completing it`。此断言仍要求 `MaidHomeMeal.reset` 停用，
+与111已对齐的上游 `MaidHomeMealTask#stop` 仅清任务引用不一致；生产死实体用物在下一tick停止。
+仅把该断言移到夹具已有的 `dying.onUpdate()` 后，死亡材料守恒、无食后事件和重复死亡检查全部保留；
+未修改生产死亡或用物逻辑。随后按2GiB完整构建命令重跑到 `home-death-fixture-build.log`，
+成功19s、53任务（6执行）。
+
+重跑 `home-regression-retry.log` 在2,906检查后失败于
+`ordinary heal does not heal again at completion: consume`；42轮手动tick仍可能触发与AI独立的
+`EntityMaid.onEntityUpdate` / 上游 `randomRestoreHealth`。仅在该夹具每轮实体tick前设seed0，
+隔离被动随机回血，保留开始阶段的随机数推进、完成时点、治疗量及事件断言。
+`swim-regression.log` 则失败于 `cancelled use returns its unconsumed potion and displaced hand`：
+两个取消断言仍要求111前立即归还隐藏物品。现改为实际副手保留未消费药水、隐藏槽保留一份燧石、
+可见库存无重复燧石及零空瓶；正常完成恢复与消费检查保持。
+`brain-regression.log` 在tick40失败于 `shear selection far`。上游先选中可达目标并设寻路，
+只在严格小于两格时剪毛；旧断言把选择等同实际动作。夹具先落地到真实地面，要求三组可达目标
+均被选中，实际2.2 / 2.0不剪、1.9剪毛的耐久 / 掉落 / 羊状态断言保留，并清理目标路线。
+这些是旧夹具迁移，不修改生产；共同完整构建记录为 `existing-fixture-migrations-build.log`，
+成功17s、53任务（9执行）。`home-regression-final.log` 成功44s，
+`MAID_HOME_MEAL_PASS checks=5215 eatEvents=13`、12治疗场景及2重载 / 8死亡场景通过。
+`swim-regression-final.log` 的两个取消 / 保护检查已通过，但真实世界tick12因
+`no completion-time healing: restart health=16.28` 失败，此时尚未到37tick消费期限。
+为精确治疗量检查在夹具开始及每个END检查后给所属探针设seed0，隔离下一真实实体tick的被动回血；
+仍由WorldServer实际tick驱动消费，不调用实体update或屏蔽被测呼吸入口，开始阶段RNG检查保留。
+`breath-random-isolation-build.log` 完整构建成功19s、53任务（6执行）。
+
+随后串行运行的 `brain-regression-final.log` 成功1m46s，
+`MAID_BRAIN_SERIAL_PASS seed=0 coreTicks=1280 workResets=21`；同一女仆完成1320tick场景、
+剪毛 / 挤奶 / 跟随边界、战斗、18任务退出、骑乘及死亡守恒。
+`swim-regression-seeded.log` 成功42s，`MAID_SWIM_PASS seed=15 ticks=75 minAir=6`；
+BREATH真实WorldServer42tick、消费32 / 快速16 / 重启37、开始消息和晚观察者无重放均通过。
+这些是JDK25开发回归，不冒充冻结发布包或socket验收。
+
+严格应用自然formal及backup保存隔离片：自然suite仅write stage2最先执行，read不重复；
+备份轮转验证后暂缓自动capture，停止 / 失败finally恢复，避免自然suite覆盖read所需revision。
+相同2GiB完整命令在 `formal-build.log` 成功20s、53任务（7执行），
+正式controller64类 / addon6类Java17与隔离通过，正常configuration cache保存，正式runner解析通过。
+`current-validation/formal-inputs/manifest.json` 保存本阶段输入；首次addon文件名写错而冻结中断，
+核对真实文件名后逐一比较已有副本SHA并补齐清单，无游戏启动或覆盖固定输入。
+本片不声明117–124或最终合并固定包完整验收已完成。

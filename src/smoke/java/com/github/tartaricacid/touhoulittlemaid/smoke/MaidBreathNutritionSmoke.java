@@ -26,11 +26,13 @@ import net.minecraft.server.management.ItemInWorldManager;
 import net.minecraft.world.ChunkCoordIntPair;
 import net.minecraft.world.WorldServer;
 
+import com.github.tartaricacid.touhoulittlemaid.api.task.IMaidTask;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidBreath;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidHealParticleMessage;
 import com.github.tartaricacid.touhoulittlemaid.proxy.CommonProxy;
+import com.github.tartaricacid.touhoulittlemaid.task.MaidTaskManager;
 import com.mojang.authlib.GameProfile;
 
 import cpw.mods.fml.common.network.FMLOutboundHandler;
@@ -86,7 +88,28 @@ final class MaidBreathNutritionSmoke implements AutoCloseable {
         this.world = world;
     }
 
+    private static void registerIsolatedTask() {
+        MaidTaskManager.register(new IMaidTask() {
+
+            @Override
+            public String getId() {
+                return "tlm_breath_meal_smoke:isolated";
+            }
+
+            @Override
+            public boolean enableEating(EntityMaid maid) {
+                return false;
+            }
+
+            @Override
+            public net.minecraft.entity.ai.EntityAIBase createTask(EntityMaid maid) {
+                return null;
+            }
+        });
+    }
+
     static void registerItems() {
+        registerIsolatedTask();
         GameRegistry.registerItem(BREATH_FOOD, "breath_nutrition_food");
         GameRegistry.registerItem(SMALL_FOOD, "breath_small_nutrition_food");
         GameRegistry.registerItem(ZERO_DURATION_FOOD, "breath_zero_duration_food");
@@ -202,6 +225,7 @@ final class MaidBreathNutritionSmoke implements AutoCloseable {
             requireHealth(sameTick.maid, 15.28F, "two starts in one world tick heal independently");
             checkMessages(0);
             started = true;
+            prepareNextEntityTick();
         } catch (RuntimeException | Error failure) {
             close();
             throw failure;
@@ -377,6 +401,9 @@ final class MaidBreathNutritionSmoke implements AutoCloseable {
 
     private EntityMaid recipientProbe(double x, double y, double z) {
         EntityMaid probe = new EntityMaid(world);
+        require(
+            probe.setTask("tlm_breath_meal_smoke:isolated"),
+            "recipient probe isolates breathing messages from CORE meals");
         removeGoals(probe.tasks);
         removeGoals(probe.targetTasks);
         probe.setPosition(x, y, z);
@@ -396,6 +423,9 @@ final class MaidBreathNutritionSmoke implements AutoCloseable {
     }
 
     private static void prepare(EntityMaid maid, ItemStack food, float health) {
+        require(
+            maid.setTask("tlm_breath_meal_smoke:isolated"),
+            "BREATH fixture isolates nutrition timing from CORE meal starts");
         maid.setPosition(54.5D, 80.0D, 29.5D);
         maid.setHomeMode(true);
         maid.setAir(80);
@@ -495,6 +525,15 @@ final class MaidBreathNutritionSmoke implements AutoCloseable {
                 "MAID_SWIM_BREATH_HEAL_NO_REPLAY_PASS ticks=" + elapsed
                     + " lateWatcherMessage=0 lateWatcherStatus65=0 clientWallClock=separateAcceptance");
         }
+        prepareNextEntityTick();
+    }
+
+    private void prepareNextEntityTick() {
+        // Real world ticks still drive consumption; isolate exact health checks from passive randomRestoreHealth.
+        for (Scenario scenario : scenarios) scenario.maid.getRNG()
+            .setSeed(0L);
+        if (lateWatcherProbe != null) lateWatcherProbe.getRNG()
+            .setSeed(0L);
     }
 
     private void checkMessages(int elapsed) {

@@ -2063,7 +2063,9 @@ dispatcher 重复调用自定义 hook，失败日志没有给出实际数量；�
 
 ### AUD-113：长时治疗餐期间屏蔽周期开始回调
 
-- 阶段 P3，严重度低；静态确认，候选未编译 / 运行。
+- 阶段 P3，严重度低；2026-12-12 已修复。两个旧包精确负例、JDK25完整构建、
+  同控制器Java17自然all3 / 3,050检查及旧HOME / Brain / 游泳含BREATH回归通过，见第441节。
+  正式write复用自然helper；最终完整GTNH双版本及客户端验收待后续切片完成。
 - U `MaidHealSelfTask` 经 `MaidCheckRateTask` 的 50–99 次检查节流后只要求非睡眠、允许吃饭及缺血至少2，
   不拒绝使用中。官方 Behavior 默认 `canStillUse=false`、`stop` 为空，任务结束不停止原生用物；
   默认治疗餐在已有 use 时仍运行饰品和随机营养治疗，原计时保持。
@@ -2167,3 +2169,25 @@ dispatcher 重复调用自定义 hook，失败日志没有给出实际数量；�
   概率及固定随机选择都不同。选中后上游仍只执行第一条匹配规则，不能靠额外执行回调补偿权重。
   应保留重复项及顺序，并用重叠 / 无重叠规则的确定性真实借餐检查；不需要统计或性能实验。
   证据和最小私有候选见 `_work/continued-audit-after115-20261212/README.md`；113、116–120未覆盖该候选构造。
+
+### AUD-123：拾取候选缺少模拟前事件
+
+- 阶段 P3，严重度低；2026-12-12 静态确认，尚未实施、编译或动态验证。
+- U `EntityMaid#canPickup`（1075 / 1078）分别调用物品 / 箭的 `pickup...(entity,true)`；
+  `pickupItem`（752）和 `pickupArrow`（857）先发布带simulate的前事件，取消即返回事件canPickup，
+  随后才检查实体、延迟和库存。非模拟成功才消费 / 发布后事件。
+- L `canPickupItem` / `canPickupArrow`（1122 / 1188）直接检查库存，不发布事件；实际入口先调用
+  这些门控，随后仅发布false事件，令满包扩展处理也不可达。真实传感器 `MaidPickupEntitiesSensor`
+  与碰撞路径均使用上述入口，不能用仅实际拾取事件的既有验证替代模拟契约。
+- 应补模拟无副作用、取消返回决定候选及满包实际前事件对照，保留1.7.10原版箭映射等明确边界。
+  续查证据在 `_work/continued-audit-after122-20261212/`。
+
+### AUD-124：经验球拾取等待使用持久化Age
+
+- 阶段 P3，严重度低；2026-12-12 静态确认，尚未实施、编译或动态验证。
+- U `EntityMaid#pickupXPOrb`（796）要求 `entityXPOrb.tickCount>2`；L `canPickupExperience`
+  （1168）使用 `orb.xpOrbAge>2`。1.7.10 `EntityXPOrb` 的Age读写NBT，用于经验球寿命；
+  本次实体存活tick由 `ticksExisted` 表达，不随球Age恢复。
+- 保存的旧球重新加载后Age仍可远大于2，本端首tick即可收取；上游仍等本次第3存活tick。
+  需实际保存 / 重载、2 / 3边界及经验守恒，迁移仅设置Age的旧夹具，不以直接改字段当跨重载证据。
+  原生及官方时钟归属证据在上述续查目录。

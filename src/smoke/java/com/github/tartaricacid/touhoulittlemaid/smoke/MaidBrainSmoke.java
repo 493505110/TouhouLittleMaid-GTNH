@@ -413,13 +413,16 @@ public final class MaidBrainSmoke {
         sheep.setGrowingAge(0);
         require(world.spawnEntityInWorld(probe), "spawn shear probe " + label);
         require(world.spawnEntityInWorld(sheep), "spawn shear sheep " + label);
+        probe.moveEntity(0.0D, -0.1D, 0.0D);
+        require(probe.onGround, "shear distance probe rests on the real floor: " + label);
         probe.getMaidInventory()
             .setInventorySlotContents(MaidInventory.MAIN_HAND, new ItemStack(Items.shears));
         probe.getBrain()
             .setMemory(MaidBrain.NEARBY_LIVING, Collections.singletonList(sheep));
         EntityAIMaidShears shears = new EntityAIMaidShears(probe);
         boolean executes = shears.shouldExecute();
-        require(shouldShear == executes || (!shouldShear && !executes), "shear selection " + label);
+        // Reach gates the actual shearing action, while visible reachable targets can be selected farther away.
+        require(executes, "shear selects the reachable target: " + label);
         if (executes) {
             shears.startExecuting();
             shears.updateTask();
@@ -433,6 +436,7 @@ public final class MaidBrainSmoke {
             (shouldShear && damage == 1 && drops > 0 && sheep.getSheared())
                 || (!shouldShear && damage == 0 && drops == 0 && !sheep.getSheared()),
             "shear reach " + label + " damage=" + damage + " drops=" + drops + " sheared=" + sheep.getSheared());
+        shears.resetTask();
         probe.setDead();
         sheep.setDead();
         removeWorldItems(wool);
