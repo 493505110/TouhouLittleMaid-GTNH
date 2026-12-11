@@ -11514,3 +11514,44 @@ Gson 2.10.1 与构建缓存 Gson 2.2.4 下执行，均以 0 退出，日志为�
 未执行代码；重新导入 `@oai/sky` 在 30 秒超时后再次重置，未得到可用的 sky 实例或任何目标窗口，
 没有执行输入、IME 切换或系统设置修改。这只证明当次工具初始化障碍，不计作 IME 成功或功能失败；
 系统组合 / 候选 / 焦点操作和有输出设备真人听测仍未验收。
+
+## 428. P6：冻结输入的完整 GTNH 50 女仆 ABBA 对照（用户暂缓）
+
+2026-12-12 在确认上次 visual 已退出、通过 `gradlew.bat --stop` 正常停止唯一空闲 Gradle daemon 后，
+执行本地 `_work/performance-abba-20261212/run-abba.ps1`。编排进程 PID 14400，第一轮客户端
+PID 22712 已启动。01:47 再核两进程仍存活，第一轮尚无正常退出结果；
+不能把计划、冻结或采样结束计为整轮性能验收通过。
+
+A 是 `touhou_little_maid-9418068.jar`，SHA-256
+`B3E845B6DD076D75A861730833343EC9BCC89ADDEA91D1666224F106D6A93669`；
+B 是第 426 节 DF38 固定生产包，控制器固定为该节 F1F976。
+顺序为 A → B → B → A，每轮新独立世界，Java 17.0.21 / Mesa 26 llvmpipe / 854×480，
+50 名活动女仆；同时满足至少 200 tick、120 个可见帧、30 秒预热后采样 600 tick，关闭 JFR。
+冻结 242 个源 JAR，保留 241 个来源并注入生产包及控制器，运行目录应有 243 个顶层 JAR。
+配置等全文件清单的 SHA-256 为
+`10DDF8BA5A3EA3EC8EACE00A2F946C3FCCE12ACAF27722E5297D21EAD0AB1B5C`，
+生产包、控制器、启动参数、Mesa agent、JDK 启动器及 classpath / native 文件的 SHA 均另列于
+该目录 `inputs.json`。编排器每轮复核冻结输入及复制，拒绝其它 Java 并发，失败即停；
+`state.json`、各轮 `command.json` / runner 日志 / verification 和最终 `comparison.json`
+分别记录真实进度与终态，未完成轮不生成通过结论。
+
+第一轮 A 的实际运行目录为
+`_work/maid-full-pack-smoke/performance-50-abba-round-01-A-attempt-01-20261212-011831-610/`。
+01:34:32 同时满足预热门槛（4518 tick、120 可见帧、234.905 秒），01:35:02 完成 600 tick 采样，
+记录 50 / 50 女仆移动、平均 tick 17.617 ms、峰值 292.672 ms；29.985 秒内仅 15 个采样帧，
+FPS 为 0.500，平均每帧 49.8 次女仆绘制。已有 `MAID_ACTIVE_PERFORMANCE_PASS`，
+但截至上述进程核对，没有 `MAID_CLIENT_COMPLETE_PASS`、`result.txt` 或 runner 正常退出，
+不生成 ABBA 前后比较或性能改善结论。
+
+采样结束后于 01:38:16、01:47:27 两次只读线程快照，客户端均处于
+`GL11C.nglDrawElements` → Angelica Tessellator → `RenderMaid.renderMesh/renderBone`，
+服务端线程为正常 sleep；快照保存在编排器该轮目录的 `post-sample-threads*.txt`。
+控制器在服务端采样后设置 volatile `done`，但完整退出须由下一次 `ClientTick.END`
+执行截图、写结果和 shutdown；不能仅凭这两张栈确认死锁或已进入截图。
+随后用户明确要求“暂时放弃性能优化”。01:50 核对命令行身份后停止编排器 PID 14400 和
+客户端 PID 22712，第二次进程核对确认两者均已退出；原 command session 77114 的终态为 -1。
+这是按用户要求中止，不记为正常退出、PASS 或已完成 ABBA；其余 B / B / A 轮均未启动。
+保留冻结输入、该轮采样与两份线程快照，性能优化和后续对照退出当前推进范围，等待用户恢复。
+
+该实验比较两个包含多项功能变化的完整包，只能评估此固定 llvmpipe 场景下的包整体前后变化；
+即使四轮通过，也不能归因于单个优化、证明统计显著性、性能目标达标或与 1.20 上游性能相等。
