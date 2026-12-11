@@ -6,6 +6,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackManager;
 
 import cpw.mods.fml.common.Mod;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
+import cpw.mods.fml.common.registry.EntityRegistry;
 
 /** MIT. Independent test addon, not a published third-party integration. */
 @Mod(
@@ -23,6 +24,7 @@ public final class IndependentBackpackAddon implements ILittleMaid {
     @Mod.EventHandler
     public void preInit(FMLPreInitializationEvent event) {
         BackpackExtensionFixture.registerItems();
+        EntityRegistry.registerModEntity(PhotoSubtypeMaid.class, "photo_subtype", 0, this, 80, 3, true);
     }
 
     @Override

@@ -9,6 +9,7 @@ import net.minecraft.init.Blocks;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
@@ -52,6 +53,12 @@ public class BlockStatue extends Block {
     @Override
     public int getRenderType() {
         return -1;
+    }
+
+    /** PORT: upstream BlockStatue#isPathfindable always returns false. */
+    @Override
+    public boolean getBlocksMovement(IBlockAccess world, int x, int y, int z) {
+        return false;
     }
 
     @Override

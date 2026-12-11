@@ -1,12 +1,13 @@
-# 上游差异审计（2026-12-09 续查）
+# 上游差异审计（2026-12-12 续查）
 
-2026-12-10 接续：合并 AUD-81–85 后的 `9418068` 干净 JDK 25 构建、同 SHA 的 Java 17 完整 GTNH
-专服 write / read 和客户端回归均通过，见 `TESTING.md` 第 416 节。AUD-84 / 85 的发布包控制器已实际执行。
-后续床活塞、炉燃料空桶槽与卸下背包专用物品去向三项新差异正在独立处理；性能、系统 IME 和真人听测仍开放。
+2026-12-12 收尾：AUD-93–100 最新固定生产 SHA `DF38BA768A76FC7EB4A462A77302F8937F9B7E650110A572292EF9B33ABF308B` 的 JDK 25 构建 / 结构、Java 17 / 25 专服 write / read 及完整客户端 visual 均通过；终态及实际截图审阅范围统一见 `TESTING.md` 第 426 节。此前版本阶段记录保留在下文，不用于替代最新输入的结果。
+大量同屏性能、系统 IME 和真人听测仍开放。
 
 第十三、十四轮确认的 AUD-61–68 已逐片修复并完成对应构建 / 专项。
 第十五轮发现的 P 点独立计时、刷怪蛋实体碰撞面和载具命名牌入口（AUD-69–71）均已修复并通过专项。
-续查确认的扫帚换乘、投掷 P 点取消生成消费及载具放置取消生成消费（AUD-72–74）也已修复并通过专项；最终固定发布包整体验收正在执行。
+续查确认的扫帚换乘、投掷 P 点取消生成消费及载具放置取消生成消费（AUD-72–74）也已修复并通过专项；后续固定发布包整包证据见第 416、426 节。
+
+当前 AUD-93–100 固定生产包 SHA-256 为 `DF38BA768A76FC7EB4A462A77302F8937F9B7E650110A572292EF9B33ABF308B`；JDK 25 完整构建 / 包结构及同 SHA 的 Java 17、Java 25 专服 write / read 均通过。完整 GTNH 客户端 `visual-1-20261212-004351-320` 也已通过，runner 以 0 退出；独立 verifier 核对 243 个运行 JAR、19 个必需 marker 和 103 张截图。该终态对应 DF38 输入，不借用旧 SHA 结果；第 426 节记录运行证据及实际截图审阅范围。
 
 第十二轮在第十一轮修复期间续查网络 / 库存，新增 AUD-59–60：黑名单遗漏手部 / 炉输入，
 以及护甲槽拒绝原生头部装备和 Forge hook。两项已修复；AUD-60 也已补齐后续发现的原生热键入口。
@@ -226,7 +227,7 @@ AUD-29–33 已全部修复、逐片通过完整构建及各自原生专项，�
   将棋、弩 / 三叉戟 / 采蜜、自定义弹幕脚本及缺失现代模组集成。它们不计入上述九项新增缺陷。
 - 平台适配：现代 Brain / 网络 / 状态 / 字体 / 进度、Curios / JEI 等分别由本端实现、
   BaublesExpanded / NEI / Waila 等接管；原有钓鱼、JS 沙箱、食用钩子及第三方路径语义边界保留。
-- 仍需验证 / 优化：大量活动女仆同屏的 FPS / tick、最新产物的 Java 17 完整 GTNH 回归、
+- 仍需验证 / 优化：大量活动女仆同屏的 FPS / tick、
   系统 IME 操作、带真实输出设备的听测。历史性能数据没有上游同场景对照，不能量化相对退化。
 - 初审发现 README 重载描述过时，现已纠正为启动或 F3+T 后加载，与第 304 节及生产重载流程一致。
   `PLAN.md` 的旧五款内置皮肤完成条目需结合 2026-12-06 模型目录调整记录理解；保留该历史记录。
@@ -1661,7 +1662,7 @@ dispatcher 重复调用自定义 hook，失败日志没有给出实际数量；�
 - 当前控制器补充中心、正 X / Z、负 X / Z 五场景真实 World 更新并核对双向乘客关系。首跑因夹具漏预载 Z=40 区块，
   原生 World 的 32 格更新门控跳过扫帚；仅修正预载后重新完整构建 / 打包通过，整包重跑已输出
   `DEDICATED_BROOM_BOARDING_BOUNDS_PASS cases=5 nativeWorld=true centre=true positiveXZ=true negativeXZ=false`。
-  后续既有取消放置场景因同 tick 死亡回收物未移出场地而失败；夹具已修正并再次完整构建，整体 write / read 及客户端仍待续跑。
+  后续既有取消放置场景因同 tick 死亡回收物未移出场地而失败；夹具修正及再次完整构建为当时记录，后续整体 write / read 及客户端通过结果见第 408、416、426 节。
 
 两项是独立于坐垫玩家换乘规则的新差异。上游坐垫仍要求 `!player.isPassenger()`，
 本端 `player.ridingEntity == null` 保持；本节没有恢复已撤销的“坐垫应允许已乘坐玩家换乘”判断。
@@ -1696,7 +1697,7 @@ dispatcher 重复调用自定义 hook，失败日志没有给出实际数量；�
   床通过专用座位映射上游 sleeping、家庭餐用物 / 离座计时是已有目标适配边界，本片未改动。
 - 当前控制器保留旧三例并新增真实受伤无 hostile、超过 6000 次原生座位更新、REST 与真实可见苦力怕对照，
   七组 `DEDICATED_JOY_SEAT_LIFECYCLE_PASS` 已在当前发布包实际执行；完整 write / read 均 PASS。
-  长对局为同步原生实体更新，不外推为自然五分钟棋局；最终合并包的客户端验收仍待续跑。
+  长对局为同步原生实体更新，不外推为自然五分钟棋局；后续最终合并包的客户端通过结果见第 416、426 节。
 
 ### AUD-83：模型推荐的合法缺失音效包被 GUI 额外过滤
 
@@ -1792,7 +1793,7 @@ dispatcher 重复调用自定义 hook，失败日志没有给出实际数量；�
 ### AUD-91：新生成女仆未从服务端模型包选型
 
 - 阶段 P2 / P5，严重度低；生产实现已修复。JDK 25 `spotlessApply build` 与真实 FML 服务端清单 / 生成专项通过；
-  Java 17 发布包的控制器检查已接线，最终 GTNH 整包仍待本轮合并后验收。
+  最新 DF38 发布包的 Java 17 / 25 完整专服 write / read 及客户端 visual 均通过，选型与重载控制器结果见第 426 节。
 - U `entity/passive/EntityMaid#finalizeSpawn` 从 `ServerCustomPackLoader.SERVER_MAID_MODELS`
   选择模型 ID 并调用 `setModelId`，不调用父类；`item/ItemSmartSlab#spawnNewMaid` 只在新生女仆路径调用该方法，
   取回已存女仆不重新选型。服务端清单展开 `extra_textures` 的 MD5 变体并排除 `easter_egg`。
@@ -1803,3 +1804,60 @@ dispatcher 重复调用自定义 hook，失败日志没有给出实际数量；�
 - 空清单继续默认模型；已保存 NBT 读取不重抽。真实 FML 服务端专项取得
   `TLM_MODEL_SPAWN_PASS checks=13 folder=true zip=true textureVariants=true easterEggExcluded=true invalidIdExcluded=true emptyFallback=true spawnHook=true dataWatcherSave=true clientClassesLoaded=false`。
   该 marker 验证服务端同步字段和 NBT，不证明真实网络客户端收包或像素渲染。
+
+### AUD-93：娱乐方块与野餐垫的寻路可通行标志缺失
+
+- 阶段 P2 / P3，严重度低；已修复生产实现，JDK 25 构建通过，完整 GTNH 专服 write 阶段已实际执行。
+- U `block/BlockJoy#isPathfindable` 与 `block/BlockPicnicMat#isPathfindable` 返回 `true`，而 `BlockComputer#isPathfindable` 明确返回 `false`。
+  1.7.10 的对应 API 是 `Block#getBlocksMovement(IBlockAccess,int,int,int)`。
+- L 原先这三类方块未覆盖该 API；继承 `Material` 的默认值会使键盘、书架、电脑和野餐垫的寻路语义不完整。
+  现 `BlockJoy` 与 `BlockPicnicMat` 返回 `true`，`BlockComputer` 显式覆盖为 `false`，并由发布包专项断言
+  `pathfindable=true computerBlocked=true`。
+- `_work/maid-dedicated-acceptance/java25-20261211-140156-645/write.stdout.log` 含
+  `DEDICATED_JOY_PLAYER_TRANSFER_PASS ... pathfindable=true computerBlocked=true` 与
+  `DEDICATED_PICNIC_NATIVE_PASS ... pathfindable=true`。同目录 read 阶段因既有备份夹具的重复 UUID 断言失败，不能将该次运行记作完整双阶段通过。
+- 上游同轮还确认 `BlockAltar#isPathfindable`、`BlockMaidBed#isPathfindable` 与 `BlockStatue#isPathfindable` 返回 `false`；目标端对应 `getBlocksMovement=false` 覆盖已存在于三类方块。真实方块 / metadata 专项覆盖 altar、maid bed metadata 0 / 8（foot / head）及 statue，正式 runner 强制 `DEDICATED_PATHFINDABILITY_PASS altar=false maidBedMetadata=0/8:false statue=false`。最新 DF38 的 Java 17 / 25 marker 均通过，见第 426 节。
+### AUD-94：照片 / 胶片恢复的加入宽松语义、消费及反馈效果
+
+- 阶段 P2 / P3，严重度低；生产实现已修复。对照上游 `AbstractStoreMaidItem#addMaidToWorld`、`ItemPhoto#useOn` 与 `ItemFilm#useOn`，目标 1.7.10 的 `World#spawnEntity` 会把最终加入判断交给 Forge 事件及世界实体注册；本端此前在加入前额外检查实体 / 方块碰撞，导致照片在可观察的加入事件未取消时被错误保留。
+- 现 `AbstractStoreMaidItem.addMaidToWorld` 仅保留 UUID 去重，移除实体 / 方块碰撞预检；`ItemPhoto` 与 `ItemFilm` 对合法数据尝试加入后消费一份，Forge 取消加入也消费；无数据或未知 / 非女仆类型仍保留物品。照片在客户端预测 cloud，胶片只在加入成功时发送粒子消息，胶片另播放 `InitSounds.ALTAR_CRAFT`，照片保留上游点击坐标。`ItemSmartSlab` 同步改为客户端 cloud，保留本端 `random.splash` 声音；粒子专项及当前固定包双端记录见第 426 节。
+- 第 423 节旧阶段正式专服输出 `DEDICATED_MAID_SPAWN_CONSUMPTION_PASS scenarios=8 ... photoOverlap=true`（35 项检查），只证明当时版本。之后未知 ID、旧胶片迁移、新身份 / 整数位置与子类专项均随 DF38 的 Java 17 / 25 专服通过，marker 汇总见第 426 节。
+
+### AUD-95：拒绝未知照片 / 胶片实体类型，并还原客户端释放粒子
+
+- 阶段 P2 / P3 / P4，严重度中；DF38 的完整构建、Java 17 / 25 正式 GTNH 专服 write / read 及完整客户端 visual 均通过，终态见第 426 节。中间 `8B8B69...` 结果见第 425 节，仅作历史证据。
+- 照片与复活胶片保存的是通用实体 NBT；上游恢复入口要求注册表能解析出女仆实体类型，未知注册名或解析为非女仆的实体均应拒绝恢复并保留原物品。本端先前仅检查实体加入结果，可能把未知 / 非女仆数据交给生成逻辑。
+- 上游释放特效由客户端发出随机化的 20 个 cloud 粒子；胶片的坐标需经网络消息传给客户端。本端现改用客户端生成，胶片只在成功加入后向 192 格内且订阅对应区块的玩家发送坐标消息，Forge 拒绝加入时不显示胶片粒子；同 SHA 完整包客户端已实际验证集成服务器胶片释放收包。
+- 专项 marker `DEDICATED_MAID_SPAWN_CONSUMPTION_PASS scenarios=9 ... invalidEntityIds=true legacyFilm=true` 覆盖照片与胶片未知 / 非女仆实体 ID，以及旧胶片缺 ID / 经验数据的迁移。客户端原始粒子输入和实际 EntityCloudFX 分别计数，最终完整 visual 实际输出 `MAID_RELEASE_PARTICLE_NETWORK_PASS clouds=20 coordinates=true motion=true integratedSocket=true`；该路径是单人集成服务器收包，不代表独立真实 socket 客户端验收。
+- 同轮补齐 U `command/subcommand/PackCommand#reloadAllPack` 的客户端重载：`/tlm pack reload` 先重载本端服务端 `MaidModelSpawnCatalog`，并经客户端代理在主线程调度 `MaidModelPacks.reload`，独立专服代理不加载客户端类。服务端目录增删、选型与已有实例稳定性继续由 `DEDICATED_MODEL_SPAWN_RELOAD_PASS command=/tlm pack reload added=true selectable=true existingStable=true removed=true` 覆盖；最终 DF38 完整 visual 从集成服控制台执行命令（`commandResult=1`），实际输出 `MAID_PACK_COMMAND_CLIENT_RELOAD_PASS revision=3`，见第 426 节。
+
+### AUD-96：胶片复活误读实体根数据及半格位置偏移
+
+- 阶段 P2 / P3，严重度低；U `item/ItemFilm#filmToMaid` 只调用 `readAdditionalSaveData`，因此复活女仆保留构造时的新 UUID，并使用传入方块整数坐标。L 原先复用照片的完整 `readFromNBT` 并加半格 x/z 偏移，错误恢复死亡实体的根 UUID、维度和 ForgeData。
+- 胶片专用入口现改为原生 public `EntityMaid#readEntityFromNBT`，保留 `ToMaid` 先于读取的顺序；照片仍完整加载原身份。生成及粒子中心使用整数坐标，声音按上游 BlockPos 重载使用三轴方块中心。`maidToFilm` 在序列化及 ToItem 事件前关闭女仆本体 home 模式。
+- 专服夹具同时修复 chunk 43 未显式加载的问题：该区块超出原预加载范围，完整包 Hodgepodge 节流使隐式放置不能保证载入；2026-12-11 21:47 的旧运行不能作为迁移失败或通过证据。新专项检查新身份、主人 UUID、生命状态及整数位置；DF38 的 Java 17 / 25 专服双阶段均通过，客户端整包结果另见第 426 节。
+
+### AUD-97：创造模式向神龛插入胶片未消费
+
+- 阶段 P2，严重度低；U `block/BlockShrine#use` 成功插入后无条件消费一份；L 原先创造模式跳过消费。现移除该 guard，保留占用时不消费。独立发布控制器检查生存 / 创造的插入、NBT 复制及占用守恒，DF38 Java 17 / 25 专服 write 阶段均通过，见第 426 节。
+
+### AUD-98：相机客户端云粒子及普通物品掉落属性
+
+- 阶段 P2 / P5，严重度低；U `item/ItemCamera` 继承普通 Item，选中目标后调用客户端 `spawnExplosionParticle`；L 继承存储物品基类使相机自身获得无敌 / 虚空悬浮，并仅在服务端生成 explode 粒子。
+- 修复范围为普通 Item 初始化与客户端 20 cloud 反馈；上游拍摄在序列化前关闭女仆本体 home，本端同步其顺序。保留本端服务端照片掉落取消保护：先保存原 home mode、work / idle / rest 三类日程点、日程维度及 configured 状态；若 Forge 拒绝照片掉落，则恢复这些状态并保留女仆和相机，不消费耐久、不进入拍摄冷却。这一回滚是本端保护，不称作上游额外行为。
+- DF38 的 JDK 25 完整构建、Java 17 / 25 专服取消回滚专项及完整客户端 visual 均通过；后者实际输出相机 `MAID_CAMERA_CLOUD_PASS clouds=20 clientPrediction=true` 和胶片集成服务器收包两个独立 marker，不将相机预测反馈当作网络证据，见第 426 节。
+- 接续复核修正取消回滚对缺省日程点的处理：关闭 home 后清空回调可能修改的日程，仅重建原非空点，恢复 home 时临时禁止自动填点，最后恢复 configured。完整三点 / 仅 work 两例通过真实原生玩家相机交互，观察 `ToItem` 前已关闭 home、故意修改日程的回调、取消后的完整快照、原相机栈和立即重试；专项已接线，实际结果见第 426 节。
+
+### AUD-99：照片恢复丢失注册女仆子类，子类死亡胶片类型错误
+
+- 阶段 P2 / P4，严重度中；U `item/ItemPhoto#useOn` 根据存储的实体注册类型先构造，再发布 `ToMaid`、加载完整实体数据，最终允许 `EntityMaid` 子类。L 原先只接受基础女仆 ID，且共享恢复方法固定构造基础类；外部扩展或转换事件指定子类 ID 的照片无法释放。上游相机默认输出基础 ID，不将子类照片误称作其默认产物。
+- 照片专用入口现核对注册类继承关系，经 1.7.10 `EntityList.createEntityByName` 构造实际类型，在完整 `readFromNBT` 前发布转换事件，保留原 UUID、主人及子类 NBT，并使用点击位置。未知 / 非女仆 ID 或构造失败不消费；成功构造后的 Forge 加入取消仍按上游消费。
+- 胶片与照片采用不同的类型规则：U `ItemFilm#maidToFilm` 明确写基础女仆注册 ID，即使死亡实例是子类；本端同步这一保存规则，复活仍严格接受基础 ID 并构造新的基础女仆，不把照片的子类规则扩散到胶片。
+- U `ItemCamera` 的 live / backup 两个照片生成入口同样明确写基础女仆 ID；backup 先按注册类型构造 / 加载，所以 `ToItem` 仍能观察真实子类实例及其专属字段。接续核对修正本端 live 误写实际子类 ID、backup 固定构造基础类两处；不得用照片释放专项替代生成入口证据。
+- 独立 addon 注册真实女仆子类并保存专属字段；八场景专项覆盖真实构造、转换事件先于加载、事件修改数据、UUID / 主人 / 点击位置、正常及取消加入消费、构造失败与非法 ID 保留、胶片保存基础 ID 及拒绝篡改子类 ID，以及 live / backup 相机真实子类转换和基础 ID 保存。DF38 Java 17 / 25 专服均实际通过这些 marker，见第 426 节。
+
+### AUD-100：备份查询结果错误地发给命令执行者
+
+- 阶段 P4，严重度低；U `command/subcommand/BackupCommand#handlePlayerMaidIndex`、`handlePlayerMaid` 与 `handlePlayerMaidFile` 均通过解析出的目标 `ServerPlayer#sendSystemMessage` 回复。L 原先把其它在线玩家的备份索引、文件列表及交付结果发给 `ICommandSender`，管理员代查时接收者与上游不同。
+- 目标玩家解析成功后的备份列表、文件列表、无记录 / 文件错误及交付成功 / 失败反馈现统一发给目标 `EntityPlayerMP`，保留命令语法 / 权限错误向执行者反馈。真实原生命令入口用管理员查询另一在线玩家，断言目标收到列表而管理员不收到，输出 `DEDICATED_BACKUP_QUERY_RECIPIENT_PASS targetPlayer=true commandSender=false`。
+- DF38 的 Java 17 / 25 专服 read 均通过 `DEDICATED_BACKUP_QUERY_RECIPIENT_PASS targetPlayer=true commandSender=false`，构建及固定输入证据见 `TESTING.md` 第 426 节；控制器收件人断言不等同于真实聊天像素验证。

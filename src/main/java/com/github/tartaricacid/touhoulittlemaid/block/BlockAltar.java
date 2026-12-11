@@ -74,6 +74,12 @@ public class BlockAltar extends Block {
         return true;
     }
 
+    /** PORT: upstream BlockAltar#isPathfindable always returns false. */
+    @Override
+    public boolean getBlocksMovement(IBlockAccess world, int x, int y, int z) {
+        return false;
+    }
+
     @Override
     public TileEntity createTileEntity(World world, int metadata) {
         return new TileEntityAltar();

@@ -140,9 +140,8 @@ public class BlockShrine extends Block {
                     ItemStack stored = held.copy();
                     stored.stackSize = 1;
                     shrine.insertStorageItem(stored);
-                    if (!player.capabilities.isCreativeMode) {
-                        --held.stackSize;
-                    }
+                    // PORT: upstream BlockShrine consumes the inserted film in creative mode too.
+                    --held.stackSize;
                     world.playSoundEffect(x + 0.5D, y + 0.5D, z + 0.5D, "random.click", 1.0F, 1.0F);
                 }
                 return true;
@@ -162,13 +161,14 @@ public class BlockShrine extends Block {
                     }
                 }
                 ItemStack film = shrine.getStorageItem();
-                if (ItemFilm.filmToMaid(film, world, x, y + 1, z, player)) {
-                    if (!player.capabilities.isCreativeMode) {
-                        player.setHealth(0.25F);
-                    }
-                    shrine.extractStorageItem();
-                    MaidAchievements.SHRINE_REBORN_MAID.award(player);
-                }
+                // PORT: upstream BlockShrine charges the player and awards the shrine result after calling
+                // filmToMaid, regardless of entity-join acceptance or whether the film data is usable.
+                if (!player.capabilities.isCreativeMode) player.setHealth(0.25F);
+                ItemFilm.filmToMaid(film, world, x, y + 1, z, player);
+                // Upstream's ItemStackHandler reports a consumed stack as empty. 1.7.10 keeps a zero-sized stack
+                // reference, so clear only a film that was actually consumed; malformed data remains stored.
+                if (film.stackSize <= 0) shrine.extractStorageItem();
+                MaidAchievements.SHRINE_REBORN_MAID.award(player);
             }
             return true;
         }

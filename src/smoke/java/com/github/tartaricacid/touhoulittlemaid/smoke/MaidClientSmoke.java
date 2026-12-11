@@ -22,6 +22,7 @@ import net.minecraft.world.WorldType;
 import net.minecraftforge.common.MinecraftForge;
 
 import com.github.tartaricacid.touhoulittlemaid.api.event.client.RenderMaidEvent;
+import com.github.tartaricacid.touhoulittlemaid.client.resource.MaidModelPacks;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidSchedule;
@@ -67,6 +68,7 @@ public final class MaidClientSmoke {
     private double[][] movement;
     private volatile boolean sampleFrames;
     private volatile boolean done;
+    private volatile boolean shutdownStarted;
     private volatile Throwable failure;
     private volatile int entityId = -1;
     private volatile UUID maidUuid;
@@ -90,6 +92,9 @@ public final class MaidClientSmoke {
     private boolean worldScreenshotPending;
     private int worldRenderedFrames;
     private int originalMaidRenderCalls;
+    private volatile boolean packReloadRequested;
+    private volatile boolean packReloadPassed;
+    private volatile long packReloadRevisionBefore;
 
     @Mod.EventHandler
     public void init(FMLInitializationEvent event) {
@@ -104,6 +109,7 @@ public final class MaidClientSmoke {
             warmupTicks > 0 && warmupFrames > 0 && warmupSeconds > 0 && sampleTicks > 0,
             "positive performance warmup and sample settings");
         MinecraftForge.EVENT_BUS.register(this);
+        MaidReleaseParticleSmoke.register();
         FMLCommonHandler.instance()
             .bus()
             .register(this);
@@ -163,6 +169,15 @@ public final class MaidClientSmoke {
                     } finally {
                         player.capabilities.isCreativeMode = true;
                     }
+                    MaidReleaseParticleSmoke.release(world, player);
+                    packReloadRevisionBefore = MaidModelPacks.revision();
+                    MinecraftServer server = MinecraftServer.getServer();
+                    int commandResult = server.getCommandManager()
+                        .executeCommand(server, "tlm pack reload");
+                    require(commandResult > 0, "operator pack reload command dispatches from the server console");
+                    System.out.println(
+                        "MAID_PACK_COMMAND_CLIENT_RELOAD_REQUEST commandResult=" + commandResult + " sender=server");
+                    packReloadRequested = true;
                 }
             }
             if (performance && clientMaidCount < count) {
@@ -431,12 +446,13 @@ public final class MaidClientSmoke {
 
     @SubscribeEvent
     public void client(TickEvent.ClientTickEvent event) {
-        if (event.phase != TickEvent.Phase.END) return;
+        if (event.phase != TickEvent.Phase.END || shutdownStarted) return;
         Minecraft mc = Minecraft.getMinecraft();
         try {
             mc.gameSettings.pauseOnLostFocus = false;
             mc.gameSettings.limitFramerate = 120;
             mc.gameSettings.renderDistanceChunks = 4;
+            if (!performance && mc.theWorld != null) MaidReleaseParticleSmoke.install(mc);
             if (++clientTicks == 40) {
                 mc.launchIntegratedServer(
                     "MaidAcceptance-" + System.currentTimeMillis(),
@@ -444,6 +460,10 @@ public final class MaidClientSmoke {
                     new WorldSettings(0, WorldSettings.GameType.CREATIVE, false, false, WorldType.FLAT));
             }
             if (mc.theWorld != null && mc.thePlayer != null) {
+                if (packReloadRequested && !packReloadPassed && MaidModelPacks.revision() > packReloadRevisionBefore) {
+                    packReloadPassed = true;
+                    System.out.println("MAID_PACK_COMMAND_CLIENT_RELOAD_PASS revision=" + MaidModelPacks.revision());
+                }
                 if (performance) {
                     mc.displayGuiScreen(null);
                     mc.gameSettings.hideGUI = true;
@@ -545,22 +565,35 @@ public final class MaidClientSmoke {
                 }
             }
             if (done) {
+                if (failure == null && !performance && !MaidReleaseParticleSmoke.isPassed()) {
+                    require(clientTicks < 18000, "client particle acceptance timeout");
+                    return;
+                }
                 if (!screenshotSaved) {
                     ScreenShotHelper
                         .saveScreenshot(mc.mcDataDir, mc.displayWidth, mc.displayHeight, mc.getFramebuffer());
                     screenshotSaved = true;
                 }
                 if (failure == null) {
+                    if (!performance) {
+                        MaidReleaseParticleSmoke.requirePassed();
+                        require(packReloadPassed, "pack command reloads client model metadata");
+                    }
                     Files.write(Paths.get("result.txt"), "PASS".getBytes(StandardCharsets.UTF_8));
                     System.out
                         .println("MAID_CLIENT_COMPLETE_PASS mode=" + System.getProperty("tlm.client.mode", "visual"));
                 }
+                shutdownStarted = true;
+                MaidReleaseParticleSmoke.restore(mc);
                 mc.shutdown();
+                return;
             }
             require(clientTicks < 18000, "client acceptance timeout");
         } catch (Throwable error) {
             fail(error);
+            shutdownStarted = true;
             mc.shutdown();
+            return;
         }
     }
 

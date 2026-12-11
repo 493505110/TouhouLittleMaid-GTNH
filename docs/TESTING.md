@@ -11391,5 +11391,126 @@ Temurin `25.0.5.1+2` 下执行 `spotlessApply build`：`BUILD SUCCESSFUL in 2m 2
 此服务端专项未建立真实 socket 客户端，因而不将 DataWatcher 的网络送达或客户端像素列为已验收。
 将发布控制器和独立 addon 打包为 Java 17 后，`verifyMaidDedicatedAcceptanceJars` 输出
 `DEDICATED_JAR_JAVA17_PASS tlm-dedicated-acceptance.jar classes=25`；runner 现在要求 write marker 中包含
-`modelSpawnChecks=4`，确保完整包实际执行模型选型检查。该打包检查不等同于最终 GTNH write/read 验收。
+`modelSpawnChecks=11`，确保完整包实际执行模型选型检查。该打包检查不等同于最终 GTNH write/read 验收。
 
+## 422. P2 / P3：寻路可通行标志与 Java 25 专服阶段状态（AUD-93）
+
+生产构建已包含 `BlockJoy`、`BlockPicnicMat` 的 `getBlocksMovement=true` 以及
+`BlockComputer` 的显式 `false` 覆盖。`_work/maid-dedicated-acceptance/java25-20261211-140156-645/`
+的 write 阶段实际输出 `DEDICATED_JOY_PLAYER_TRANSFER_PASS ... pathfindable=true computerBlocked=true`、
+`DEDICATED_PICNIC_NATIVE_PASS ... pathfindable=true`，并输出
+`DEDICATED_CURRENT_BEHAVIORS_WRITE_PASS ... modelSpawnChecks=11 spawnConsumptionChecks=31` 与
+`DEDICATED_MODEL_SPAWN_RELOAD_PASS ...`。
+
+该目录的 read 阶段在 `DedicatedBackupChecks` 的既有重复 UUID fixture 断言
+`loaded duplicate UUID denied` 处失败（`MAID_BACKUP_FAIL phase=read tick=40`），因此本次运行不能记作完整
+write / read PASS，也不能把 Java 25 结果外推为 Java 17 完整 GTNH 验收；修复夹具后须使用同一正式 runner 重跑。
+
+同轮源码对照还确认祭坛、女仆床和雕像的上游 `isPathfindable=false`；当前生产类已分别覆盖
+`getBlocksMovement=false`。现 `DedicatedBehaviorChecks` 将在 write 阶段放置对应真实方块，检查 altar、
+maid bed 的 foot/head metadata 0 / 8 及 statue，输出独立 marker
+`DEDICATED_PATHFINDABILITY_PASS altar=false maidBedMetadata=0/8:false statue=false`；正式 runner 已将其设为必需 marker。
+该次构建只证明专项已编译；修正夹具后的阶段包 Java 17 / 25 真实执行结果见第 423 节。本节保留早期失败时状态，不代表最新 SHA 的待验清单。
+
+## 423. P2 / P3：AUD-94 阶段生产 JAR 的双 Java 专服验收
+
+2026-12-11 使用同一阶段生产 JAR `build/libs/touhou_little_maid-d16bf70-master+d16bf70061-dirty.jar`（SHA-256 `577B240164E2472B001E8091E26ACF1AF508B5FE38BCFEF80175F82F091D88DA`）执行正式 GTNH 专服 runner。Temurin 25 目录 `_work/maid-dedicated-acceptance/java25-20261211-182128-214/` 的 write/read 均为 `PASS`，runner 输出 `DEDICATED_ACCEPTANCE_RUNNER_PASS java=25`；Temurin 17 目录 `_work/maid-dedicated-acceptance/java17-20261211-183048-804/` 的 `dedicated-result-write.txt` 与 `dedicated-result-read.txt` 均为 `PASS`，日志输出 `DEDICATED_ACCEPTANCE_COMPLETE_PASS phase=read java=17.0.21` 及 `DEDICATED_ACCEPTANCE_RUNNER_PASS java=17`。Java 17 read 日志同时包含备份跨维照片、重启恢复、未加载重复 UUID、NoAI 跨 JVM、真实实体 Anvil 重载等 marker；两次运行均使用上述 SHA。此后 AUD-95–98 继续修改生产代码，本节保留为历史证据，不代替第 425 节新产物的验收。
+
+write 阶段的当时行为 marker 包含 `DEDICATED_PATHFINDABILITY_PASS altar=false maidBedMetadata=0/8:false statue=false` 以及 `DEDICATED_MAID_SPAWN_CONSUMPTION_PASS scenarios=8 ... photoOverlap=true`（35 项检查），并继续覆盖模型选型、Joy/Picnic/Computer 寻路、床活塞、背包卸载和照片 / 胶片取消生成语义。该项补齐了第 422 节旧 Java 25 read 失败记录；旧失败保留为历史负基线。
+
+## 424. P2 / P3 / P5：最终生产 JAR 完整 GTNH 客户端 visual 验收
+
+此节的原计划尚未形成新 SHA 的最终验收。`_work/maid-full-pack-smoke/visual-1-20261211-201327-070/runs/20261211-203351-728/count-1/` 曾在 Temurin 17 / Mesa llvmpipe 下取得 `PASS`，但其 `runtime.json` 的生产 SHA 为 `B2D6943B4FB7CD5B7E16FA6C389E76A80FF0ED8078E48CDCFE6F95EF7258E448`。该证据只对应当时版本；AUD-95–98 最新生产包必须重新执行，结果另列第 425 节。
+
+## 425. P2 / P3 / P5：AUD-95–98 阶段构建与 Java 25 固定产物验收
+
+2026-12-11 22:10，Temurin 25.0.5.1+2 执行下列命令，`BUILD SUCCESSFUL in 1m 55s`；生产、客户端控制器及专服控制器编译、Checkstyle、Spotless、打包及降级均通过，configuration cache 按项目默认开启。独立 addon 为 5 个类，专服控制器为 28 个类，均通过 Java 17 字节码与无生产类打包检查。
+
+```powershell
+.\gradlew.bat -I scripts/maid-client-smoke.gradle -I scripts/maid-dedicated-acceptance.gradle spotlessApply build packageMaidClientSmoke verifyMaidDedicatedAcceptanceJars --offline --no-problems-report
+```
+
+本节阶段生产输入为 `build/libs/touhou_little_maid-d16bf70-master+d16bf70061-dirty.jar`，SHA-256 为 `8B8B69AA6422BA14E6D5C912695751A3289AB800D463B64DCCD38195669903E5`。Java 25 正式专服 `_work/maid-dedicated-acceptance/java25-20261211-221150-062/` 的旧胶片已通过真实加入、新 UUID 和整数坐标检查，随后在主人解析断言失败；`DedicatedBehavior` 是未放进 `world.playerEntities` 的原生控制器玩家，`EntityTameable#isOwnedBy` 的身份比较依赖该列表，不能用于此离线夹具。断言改核对已加载的 `func_152113_b()` 主人 UUID；只修改夹具，不修改生产恢复逻辑。该失败不记作 write / read PASS，随后以重建控制器执行下述新隔离运行。
+
+旧 `_work/maid-dedicated-acceptance/java25-20261211-214718-467/` 使用 SHA `9B7B45B10E3233085FB11A204DDD447523A260056CCB023F6D9D508C373D92A5`，在旧胶片“原 UUID 的真实加入事件”断言失败。夹具 x=688 落在原预加载范围以外的 chunk 43，Hodgepodge 阻止隐式载入，原生生成在 Forge 加入事件前即返回 false；迁移 ID 与存储 UUID 字段检查此前已通过。本轮显式载入夹具区块，并根据上游 `readAdditionalSaveData` 改为新 UUID / 整数位置断言，不把旧失败冒充旧胶片生产迁移缺陷的证据。
+
+```powershell
+.\scripts\run-maid-dedicated-acceptance.ps1 -JavaExecutable 'C:/Users/zhou2008/AppData/Local/Programs/Temurin/jdk-25.0.5.1+2/bin/java.exe' -JavaMajor 25 -ReleaseJar 'build/libs/touhou_little_maid-d16bf70-master+d16bf70061-dirty.jar' -SourceServerDirectory '_work/full-pack-smoke/server-2.9.0' -SkipBuild
+```
+
+新目录 `_work/maid-dedicated-acceptance/java25-20261211-221917-338/` 的 `runtime.json` 确认上述 `8B8B69...` SHA、Temurin `25.0.5.1+2`、219 个顶层 / 220 个递归模组目录 JAR。`dedicated-result-write.txt` 与 `dedicated-result-read.txt` 均为 `PASS`，两阶段日志分别包含 `DEDICATED_ACCEPTANCE_COMPLETE_PASS phase=write java=25.0.5.1`、`phase=read java=25.0.5.1`；正式 runner 以 0 退出并输出 `DEDICATED_ACCEPTANCE_RUNNER_PASS java=25`。
+
+write 阶段输出 `DEDICATED_MAID_SPAWN_CONSUMPTION_PASS scenarios=9 ... invalidEntityIds=true legacyFilm=true filmNewIdentity=true filmIntegerPosition=true`，汇总 `DEDICATED_CURRENT_BEHAVIORS_WRITE_PASS ... modelSpawnChecks=11 spawnConsumptionChecks=76`；覆盖合法数据取消加入后的消费、未知 / 非女仆 ID 拒绝、旧胶片迁移、新 UUID 与整数落点、神龛生存 / 创造插入等当前服务端专项。服务端 `/tlm pack reload` 目录增删与候选选型输出 `DEDICATED_MODEL_SPAWN_RELOAD_PASS command=/tlm pack reload added=true selectable=true existingStable=true removed=true`。read 阶段还输出 `DEDICATED_BACKUP_QUERY_RECIPIENT_PASS targetPlayer=true commandSender=false`，证明管理员代查时列表发给目标玩家；备份 write / read complete 均通过。
+
+同轮生产改动还包括 `/tlm pack reload` 经客户端代理主线程刷新模型包（AUD-95）、相机关闭 home 后序列化及掉落取消时恢复 home / 三类日程点 / 维度 / configured 状态（AUD-98）、备份结果回复目标玩家（AUD-100）。本节 Java 25 服务端证据不证明相机取消回滚的单独断言或客户端粒子 / 聊天像素。完整客户端仍须取得 `MAID_RELEASE_PARTICLE_NETWORK_PASS clouds=20 coordinates=true motion=true integratedSocket=true`、`MAID_CAMERA_CLOUD_PASS clouds=20 clientPrediction=true` 与 `MAID_PACK_COMMAND_CLIENT_RELOAD_PASS`，连同模型 / GUI / world-scene 及正常退出证据；胶片粒子路径限单人集成服务器收包，不代表独立真实 socket 客户端。
+
+后续照片子类最小片仍在修改生产实现；`8B8B69...` 是已通过 Java 25 双阶段的历史固定输入，不是最终产物。最新生产 SHA 需要重新完成 JDK 25 构建、Java 17 / 25 专服及完整 242 模组客户端 visual，并另记证据；不得沿用本节或第 424 节旧包 PASS 关闭这些验收项。
+
+## 426. P2 / P4 / P5：照片子类及相机取消回滚收尾（AUD-93–100）
+
+2026-12-11 接续核对第 425 节 Java 25 runner 已正常退出、两阶段 PASS 后，补齐照片注册子类恢复与胶片基础类型保存，并修正相机取消照片掉落后对缺省日程点的回滚。Temurin `25.0.5.1+2` 执行第 425 节相同的完整构建及两端打包命令，日志 `_work/upstream-round14-fixes/aud93-100-build.log` 输出 `BUILD SUCCESSFUL in 1m 46s`，47 任务（21 执行、26 up-to-date），配置缓存保存。独立 addon 6 类、专服控制器 31 类，Java 17 字节码及无生产类混入检查通过。
+
+固定输入 `build/libs/touhou_little_maid-d16bf70-master+d16bf70061-dirty.jar` 为 30,544,440 字节，SHA-256 `D4035F3FCFBC21EEE111065AD0DB118023282AB02A7636719AD0071A8802A843`。本地 `verify-final-jar.ps1` 完整读取 6,834 条目 / 4,385 类，必需资源、许可与源文本一致、无 smoke / ref / _work 内容、Java 8 base 与 Java 17 / 21 / 25 MR 选择检查均 PASS。
+
+正式 Java 25 专服目录 `_work/maid-dedicated-acceptance/java25-20261211-224209-459/` 的 write / read 均 PASS，runner 以 0 退出。两阶段包含 complete，write 包含 `spawnConsumptionChecks=113`、六场景 `DEDICATED_PHOTO_SUBTYPE_PASS`（含 `filmBaseId=true`）与两例 `DEDICATED_CAMERA_CAPTURE_PASS`；后者从真正入世界的原生玩家 `interactWith` 开始，覆盖全日程点 / 缺省 idle-rest、转换事件修改 live schedule、取消掉落后的完整回滚与原 camera 栈、立即重试，以及相机掉落的普通易损 / 重力属性。
+
+上述首次相机夹具没有连接本地 Netty channel，第三方 Witchery 在玩家加入时尝试发送数据而记录空 channel 异常；虽所有断言及 runner 均 PASS，仍需修正并复跑以取得干净集成证据。夹具现复用已有 GUI 专项的 `EmbeddedChannel`，不修改生产逻辑；同命令构建日志 `aud93-100-fixture-build.log` 为 `BUILD SUCCESSFUL in 16s`（47 任务，8 执行），生产 SHA 不变。该次观察时 `java17-20261211-225128-312/` 与修正后的 Java 25 尚未结束；它们随后均以 PASS 完成，见本节下文。控制器原生玩家及本地 channel 不代表独立真实 socket 客户端操作。
+
+同 SHA 的 Java 17 目录 `java17-20261211-225128-312/` 随后 write / read 均 PASS，runner 以 0 退出；新版夹具的相机与子类 marker 均存在，没有再出现 `SimpleChannelHandlerWrapper exception`。该结果仍是相机类型规则续修前的历史阶段包；其 read 另包含 `DEDICATED_BACKUP_QUERY_RECIPIENT_PASS targetPlayer=true commandSender=false`。完整客户端 visual 尚未运行此 SHA。
+
+接续亲读 U `ItemCamera` 两个照片生成入口，确认其均在 ToItem 前覆盖基础女仆 ID；backup 先按注册类型构造 / 加载，事件仍看到真实子类。本端现同步这两条规则，子类专项扩为八场景 / 52 项；生成入口和照片释放入口分别核验。本段记录时新构建及固定 SHA 待补；后续 DF38 构建及专服证据见本节末。客户端必须取得 20 cloud 的原始输入与实际 EntityCloudFX 计数、相机预测、集成服务器胶片收包及客户端 pack reload marker；全部模型 / 附件、world-scene、四 GUI 与正常退出同样保留为门槛。
+
+相机类型续修后的同命令 JDK 25 构建为 `BUILD SUCCESSFUL in 1m 49s`（47 任务，21 执行），日志 `aud99-camera-types-build.log`，专服控制器 32 类 / addon 6 类均通过 Java 17 检查。子类夹具仅使用目标旧 Netty 已存在的 `EmbeddedChannel#finish`，未引入新版方法。新生产输入长度 30,544,809 字节，SHA-256 `DF38BA768A76FC7EB4A462A77302F8937F9B7E650110A572292EF9B33ABF308B`；完整 6,834 条目 / 4,385 类、许可、base 与 MR 检查仍 PASS。本段观察时 Java 17 正式运行尚未终态，后续完整结果见下文。
+
+该次观察时 write 已 PASS，包含八场景 `DEDICATED_PHOTO_SUBTYPE_PASS ... cameraBaseId=true backupActualSubclass=true cameraActualSubclass=true`、两例相机回滚 marker、`modelSpawnChecks=11 spawnConsumptionChecks=128` 及 `DEDICATED_ACCEPTANCE_COMPLETE_PASS phase=write java=17.0.21`；read 尚在执行。后续终态见紧接的汇总，不把 write 单阶段单独视作完整通过。
+
+随后 `java17-20261211-230346-958/` 的 read 也 PASS，正式 runner 以 0 退出并输出 `DEDICATED_ACCEPTANCE_RUNNER_PASS java=17`，原生备份目标回复、点击位置、跨 JVM NoAI / Anvil 等检查通过。本地 `verify-final-dedicated.ps1 -JavaMajor 17` 对全部 221 输入、217 保留来源、3 注入、220 运行 JAR 的 SHA 及两阶段 49 个关键 marker 核对 PASS，报告在该目录 `final-verification.json`，明确 `actualSocket=false`。当时 Java 25 正式运行仍在启动；其最终结果见下文。
+
+上述为 Java 25 运行启动时的记录；随后 `_work/maid-dedicated-acceptance/java25-20261211-231348-055/` 的 write / read 均 PASS，正式 runner 以 0 退出并输出 `DEDICATED_ACCEPTANCE_RUNNER_PASS java=25`。Java 25 `verify-final-dedicated.ps1 -JavaMajor 25` 对同一 DF38 SHA、221 个输入、217 个保留来源、3 个注入、220 个运行 JAR 和 49 个关键 marker 核验 PASS，结果保存在该运行目录 `final-verification.json`；Java 17 与 Java 25 均为隔离正式专服双阶段验收，不代表真实 socket 多客户端。
+
+DF38 固定 JAR 的前两次完整 GTNH 客户端 visual 当时尚未通过。首个新运行 `_work/maid-full-pack-smoke/visual-1-20261211-232338-900/` 在进入世界后由 Forge event adapter 触发 `IllegalAccessError`；修复验收类为 public 后，第二次 `_work/maid-full-pack-smoke/visual-1-20261211-234707-358/` 因命令测试的 `executeCommand` 返回 0 而失败。当时先改为等待客户端模型资源 revision 实际递增，第三次运行才由日志确认无 OP 权限原因，见下文。该两次运行均为测试控制器失败，不能记为包通过；最终成功运行同样见下文。
+
+修正后的完整 JDK 25 build 为 `BUILD SUCCESSFUL in 24s`（47 任务、8 执行），生产 JAR 未改，控制器重新打包。第三次正式 242 模组 visual 运行目录为 `_work/maid-full-pack-smoke/visual-1-20261212-000725-604/`，固定生产 SHA-256 仍为 `DF38BA768A76FC7EB4A462A77302F8937F9B7E650110A572292EF9B33ABF308B`，控制器 SHA-256 为 `49D09998A2580BC24FC514F7CE9BB9E6E3EB370C03CEDC84002767984D333E11`。本次实际通过 20-cloud 客户端预测 / 网络粒子检查、254 模型图集、41 模型 / 82 视角详情、四 GUI 和世界帧检查，并生成 104 张 PNG；但没有 `result.txt=PASS`，客户端以 `AssertionError: pack command reloads client model metadata` 终止。日志确认控制器用无 OP 权限的合成玩家执行管理员命令，服务器返回 `You do not have permission to use this command`；这是验收夹具错误，不是生产差异。随后改为由集成服控制台分发，并同时验证命令执行和客户端模型资源 revision 递增。
+
+该控制器的 JDK 25 `spotlessApply build packageMaidClientSmoke` 为 `BUILD SUCCESSFUL in 31s`（38 项任务、7 执行），生产 SHA 未变，控制器 SHA 为 `8CB42180847E7BBC64CEC62EC74A46468AF51C041F42CE2A571D96EDAF8E8B1E`。第四次运行 `_work/maid-full-pack-smoke/visual-1-20261212-002457-568/` 中 `/tlm pack reload` 已由控制台成功执行（`commandResult=1`，客户端 revision=3），粒子、254 模型图集、41 模型 / 82 视角详情、四 GUI、世界帧及 `MAID_CLIENT_COMPLETE_PASS` 全部出现，`result.txt` 为 `PASS`，并生成 103 张 PNG。然而 `Minecraft.shutdown()` 返回前测试 tick 又运行一次，重新安装粒子观察器并输出 `MAID_CLIENT_FAIL`；完整包 runner 因同一日志含 PASS 与 FAIL 而拒绝该运行。夹具现增加 `shutdownStarted` 一次性短路，在清理和调用 shutdown 前停止后续 tick，避免已完成检查后再次执行。
+
+关闭保护后的 JDK 25 `spotlessApply build packageMaidClientSmoke` 为 `BUILD SUCCESSFUL in 11s`（38 项任务、7 执行），生产 SHA 仍为 DF38，本次控制器 SHA 为 `F1F9767414E4F9AD3BFCA268DD807FBD185CFCABA52F99D70E955319CA9C9E52`。第五次全量 GTNH 客户端 visual 运行 `_work/maid-full-pack-smoke/visual-1-20261212-004351-320/` 已通过，runner 以 0 退出并输出 `MAID_FULL_PACK_RUNNER_PASS count=1`；归档位于 `runs/20261212-004524-909/count-1/`。本次 `result.txt=PASS`、`MAID_CLIENT_COMPLETE_PASS mode=visual` 与正常退出均存在，日志没有 `MAID_CLIENT_FAIL`，此前第四次通过 PASS 后出现 FAIL 的结果仍不计作通过。
+
+本地 `verify-final-client.ps1` 已核对当前 DF38 生产 SHA 与 F1F976 控制器 SHA、243 个运行 JAR、241 个保留来源及 19 个必需 marker，`final-verification.json` 为 `PASS`。截图共 103 张，包含 16 张附件图集、41 个大模型的前后 82 张独立详情、四 GUI 和一张独立 `world-scene.png`；世界图不与其它截图重号或重复。首次 verifier 把原版同秒自动追加 `_2` 的合法 GUI 文件名排除，误计 GUI=3；查看四张真实 GUI 后修正本地文件名正则，后续完整核验通过，没有重跑或更改游戏数据。
+
+本次关键实际 marker 为 `MAID_CAMERA_CLOUD_PASS clouds=20 clientPrediction=true`、
+`MAID_RELEASE_PARTICLE_NETWORK_PASS clouds=20 coordinates=true motion=true integratedSocket=true`、
+`MAID_PACK_COMMAND_CLIENT_RELOAD_PASS revision=3`；相机检查客户端预测，胶片检查集成服务器加入后消息到客户端，
+分别核验原始 world 粒子输入及实际 `EntityCloudFX` 数量。命令由集成服务器控制台分发，
+不把未授权玩家拒绝当作重载失败。既有 Gecko 关键帧、15 例持物 / 头饰矩阵、7 背包、254 模型 / 252
+头部、两色实际旗帜、祭坛和四 GUI 均通过；黏土粒子为 `checks=430 hitSides=6 directFragments=64
+dispatcherClayCalls=2 dispatcherFragments=128 clay=true`，遵守完整包实际 dispatcher 委托次数。
+
+主代理实际查看全部 16 张图集和四张 GUI 的联系图及原尺寸世界图：模型与附件可见、四界面完整，
+世界图实际显示原女仆实体及场景，未将 GUI 最后一帧当作世界截图。部分大模型的普通图集单元仍会超出
+缩略格，独立前后详情专门用于查看其轮廓；不能将图集 / 文件数量检查外推为所有动画帧都无裁切。
+子代理通过七张保留完整画面的联系图实际查看全部 82 张独立详情（41 模型前后视角），并放大复核
+Sariel 前后、菊理前、黑谷山女后、Pajinyi 前、玄爷前、灵乌路空后及摩多罗隐岐奈前共八张原图。
+所审静态画面未见空白模型、缺贴图棋盘格或画面边缘截断；菊理的洋红外焰与锁定上游纹理一致，
+没有仅凭颜色将其判作缺图。审阅记录为 `_work/final-client-image-review-20261212/review.md`。
+这些结果只覆盖选定的静态前后视角，不证明所有动画帧、装备组合或逐像素上游等价。
+本次 OpenAL 仍初始化失败并进入 Silent Mode，未关闭真人听测；
+客户端为单人集成服务器证据，不代替独立真实 socket 多客户端、系统 IME 或大量同屏性能验收。
+
+## 427. P6：当前资源 JSON 结构复核与原生输入工具预检
+
+2026-12-12 对锁定上游与本端的 `src/main/resources` 重新清点，不把行尾或格式变化当作行为差异。
+只读程序 `_work/resource-json-audit-20261212/JsonResourceAudit.java` 使用项目的
+`new JsonParser().parse(Reader)`，分别在 Temurin `25.0.5.1+2-LTS` / 完整 GTNH 启动 classpath 的
+Gson 2.10.1 与构建缓存 Gson 2.2.4 下执行，均以 0 退出，日志为该目录的 `gson-2.10.1.txt`、
+`gson-2.2.4.txt`。两次结果一致：上游 848、本端 624、同路径 581、仅上游 267、仅本端 43；
+同路径字节相同 57、不同 524，解析树相同 569、不同 12；两端实际 Gson 解析失败均为 0。
+两个含 `//` 注释的 JSONC 也由实际 Gson 成功读取，没有用严格 JSON 拒绝结果推断项目失败。
+12 项结构差异的逐项分类已更新 `COMPATIBILITY_AUDIT.md`：1 个 metadata blockstate、7 个旧版
+贴图路径模型、3 个已声明的手册内容适配和 1 个声音定义；在线下载图页属于既定范围排除，
+不恢复已移除下载入口的截图或说明。该复核不修改运行资源，仅修正文档统计，不单独触发 Gradle。
+
+同轮读取并遵守 computer-use 技能后重新预检原生系统输入工具。node 初始化第一次只报告闲置重置，
+未执行代码；重新导入 `@oai/sky` 在 30 秒超时后再次重置，未得到可用的 sky 实例或任何目标窗口，
+没有执行输入、IME 切换或系统设置修改。这只证明当次工具初始化障碍，不计作 IME 成功或功能失败；
+系统组合 / 候选 / 焦点操作和有输出设备真人听测仍未验收。

@@ -88,6 +88,12 @@ public class BlockMaidBed extends Block {
         return AxisAlignedBB.getBoundingBox(x, y, z, x + 1, y + 9.0D / 16.0D, z + 1);
     }
 
+    /** PORT: upstream BlockMaidBed#isPathfindable always returns false. */
+    @Override
+    public boolean getBlocksMovement(IBlockAccess world, int x, int y, int z) {
+        return false;
+    }
+
     @Override
     public boolean hasTileEntity(int metadata) {
         return (metadata & HEAD_BIT) != 0;

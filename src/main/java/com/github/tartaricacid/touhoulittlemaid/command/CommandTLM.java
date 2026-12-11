@@ -9,11 +9,13 @@ import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.Vec3;
 
+import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.capability.MaidNumCapability;
 import com.github.tartaricacid.touhoulittlemaid.capability.PowerCapability;
 import com.github.tartaricacid.touhoulittlemaid.command.subcommand.BackupCommand;
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.model.MaidModelSpawnCatalog;
 import com.github.tartaricacid.touhoulittlemaid.task.MaidTaskManager;
 
 /**
@@ -29,7 +31,8 @@ public class CommandTLM extends CommandBase {
     @Override
     public String getCommandUsage(ICommandSender sender) {
         return "/tlm spawn | /tlm status | /tlm task <id> | /tlm <maid_num|power> <get|set|add|min> <player> [count]"
-            + " | /tlm maid <entityId> <xp count|no_ai true/false> | /tlm backup get <player> [maidUUID [file]]";
+            + " | /tlm maid <entityId> <xp count|no_ai true/false> | /tlm pack reload"
+            + " | /tlm backup get <player> [maidUUID [file]]";
     }
 
     @Override
@@ -41,6 +44,10 @@ public class CommandTLM extends CommandBase {
     public void processCommand(ICommandSender sender, String[] args) {
         if (args.length > 0 && "backup".equals(args[0])) {
             BackupCommand.execute(sender, args);
+            return;
+        }
+        if (args.length > 0 && "pack".equals(args[0])) {
+            reloadServerModelCatalog(sender, args);
             return;
         }
         if (args.length > 0 && "maid".equals(args[0])) {
@@ -141,6 +148,16 @@ public class CommandTLM extends CommandBase {
         maid.setMaidOwner(player);
         player.worldObj.spawnEntityInWorld(maid);
         sender.addChatMessage(new ChatComponentText(String.format("Spawned maid at %.1f %.1f %.1f", x, y, z)));
+    }
+
+    private void reloadServerModelCatalog(ICommandSender sender, String[] args) {
+        if (args.length != 2 || !"reload".equals(args[1])) {
+            sender.addChatMessage(new ChatComponentText("Usage: /tlm pack reload"));
+            return;
+        }
+        MaidModelSpawnCatalog.reload();
+        TouhouLittleMaid.PROXY.reloadClientMaidModelPacks();
+        sender.addChatMessage(new ChatComponentText("Reloaded server maid model catalog"));
     }
 
     private void handleMaid(ICommandSender sender, String[] args) {

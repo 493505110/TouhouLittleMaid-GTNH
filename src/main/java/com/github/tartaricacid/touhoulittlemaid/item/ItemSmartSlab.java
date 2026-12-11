@@ -75,14 +75,20 @@ public class ItemSmartSlab extends AbstractStoreMaidItem {
 
     public static void captureMaid(EntityPlayer player, EntityMaid maid) {
         World world = maid.worldObj;
-        if (!(world instanceof WorldServer) || player.worldObj != world
-            || !maid.isEntityAlive()
+        if (player.worldObj != world || !maid.isEntityAlive()
             || !maid.isOwnedBy(player)
             || isOnCooldown(player, EMPTY_SLAB_READY)) {
             return;
         }
         ItemStack held = player.getHeldItem();
         if (held == null || held.getItem() != ModItems.SMART_SLAB_EMPTY || held.stackSize != 1) {
+            return;
+        }
+        if (world.isRemote) {
+            spawnMaidReleaseParticles(world, maid.posX, maid.posY, maid.posZ);
+            return;
+        }
+        if (!(world instanceof WorldServer)) {
             return;
         }
         ItemStack stored = new ItemStack(ModItems.SMART_SLAB_HAS_MAID);
@@ -129,13 +135,12 @@ public class ItemSmartSlab extends AbstractStoreMaidItem {
                 maid.initializeSpawnModel();
                 maid.setMaidOwner(player);
                 maid.setPosition(x + 0.5, y + 1, z + 0.5);
-                if (!addMaidToWorld(maid)) {
-                    return false;
-                }
+                // PORT: upstream counts acquisition before attempting addFreshEntity, then always replaces the slab.
                 MaidNumCapability.recordAcquisition(player);
+                addMaidToWorld(maid);
                 replaceWithEmpty(player);
-                spawnEffects(world, x + 0.5D, y + 1.0D, z + 0.5D);
             }
+            spawnEffects(world, x + 0.5D, y + 1.0D, z + 0.5D);
             return true;
         }
         if (type == Type.HAS_MAID && hasMaidData(stack)) {
@@ -154,12 +159,12 @@ public class ItemSmartSlab extends AbstractStoreMaidItem {
                 return false;
             }
             if (!world.isRemote) {
-                if (spawnMaid(world, stack, data, x + 0.5, y + 1, z + 0.5) == null) {
-                    return false;
-                }
+                // PORT: upstream spawnFromStore replaces the slab after attempting addFreshEntity, regardless of
+                // result.
+                spawnMaid(world, stack, data, x + 0.5, y + 1, z + 0.5);
                 replaceWithEmpty(player);
-                spawnEffects(world, x + 0.5D, y + 1.0D, z + 0.5D);
             }
+            spawnEffects(world, x + 0.5D, y + 1.0D, z + 0.5D);
             return true;
         }
         return false;
@@ -182,10 +187,11 @@ public class ItemSmartSlab extends AbstractStoreMaidItem {
     }
 
     private static void spawnEffects(World world, double x, double y, double z) {
-        if (world instanceof WorldServer server) {
-            server.func_147487_a("explode", x, y + 0.4D, z, 12, 0.4D, 0.25D, 0.4D, 0.02D);
+        if (world.isRemote) {
+            spawnMaidReleaseParticles(world, x, y, z);
+        } else {
+            world.playSoundEffect(x, y, z, "random.splash", 1.0F, world.rand.nextFloat() * 0.1F + 0.9F);
         }
-        world.playSoundEffect(x, y, z, "random.splash", 1.0F, world.rand.nextFloat() * 0.1F + 0.9F);
     }
 
     @Override

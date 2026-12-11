@@ -46,7 +46,7 @@ public final class BackupCommand {
         UUID ownerId = player.getUniqueID();
         Map<UUID, MaidBackupsManager.IndexEntry> index = MaidBackupsManager.getMaidIndex(player.worldObj, ownerId);
         if (args.length == 3) {
-            listMaids(sender, player, index);
+            listMaids(player, index);
             return;
         }
         UUID maidId;
@@ -58,39 +58,38 @@ public final class BackupCommand {
         }
         MaidBackupsManager.IndexEntry entry = index.get(maidId);
         if (entry == null) {
-            send(sender, EnumChatFormatting.RED, KEY + "maid.not_found", maidId);
+            send(player, EnumChatFormatting.RED, KEY + "maid.not_found", maidId);
             return;
         }
         if (args.length == 4) {
             List<String> files = MaidBackupsManager.getMaidBackupFiles(player.worldObj, ownerId, maidId);
             if (files.isEmpty()) {
-                send(sender, EnumChatFormatting.RED, KEY + "maid.no_data", entry.name());
+                send(player, EnumChatFormatting.RED, KEY + "maid.no_data", entry.name());
                 return;
             }
-            send(sender, EnumChatFormatting.DARK_GREEN, KEY + "maid.separator", entry.name());
+            send(player, EnumChatFormatting.DARK_GREEN, KEY + "maid.separator", entry.name());
             for (String file : files) {
                 IChatComponent row = new ChatComponentText(file);
                 row.setChatStyle(clickable(EnumChatFormatting.DARK_PURPLE, command(player, maidId) + " " + file));
-                sender.addChatMessage(row);
+                player.addChatMessage(row);
             }
             return;
         }
         NBTTagCompound data = MaidBackupsManager.readBackup(player.worldObj, ownerId, maidId, args[4]);
         if (data == null || data.hasNoTags()) {
-            send(sender, EnumChatFormatting.RED, KEY + "file.not_found", args[4]);
+            send(player, EnumChatFormatting.RED, KEY + "file.not_found", args[4]);
             return;
         }
         if (!ItemCamera.giveMaidPhoto(player.worldObj, data, player)) {
-            send(sender, EnumChatFormatting.RED, KEY + "file.delivery_failed", player.getCommandSenderName());
+            send(player, EnumChatFormatting.RED, KEY + "file.delivery_failed", player.getCommandSenderName());
             return;
         }
-        send(sender, EnumChatFormatting.GREEN, KEY + "file.success", player.getCommandSenderName(), args[4]);
+        send(player, EnumChatFormatting.GREEN, KEY + "file.success", player.getCommandSenderName(), args[4]);
     }
 
-    private static void listMaids(ICommandSender sender, EntityPlayerMP player,
-        Map<UUID, MaidBackupsManager.IndexEntry> index) {
+    private static void listMaids(EntityPlayerMP player, Map<UUID, MaidBackupsManager.IndexEntry> index) {
         if (index.isEmpty()) {
-            send(sender, EnumChatFormatting.RED, KEY + "player.no_data", player.getCommandSenderName());
+            send(player, EnumChatFormatting.RED, KEY + "player.no_data", player.getCommandSenderName());
             return;
         }
         List<Map.Entry<UUID, MaidBackupsManager.IndexEntry>> entries = new ArrayList<>(index.entrySet());
@@ -100,7 +99,7 @@ public final class BackupCommand {
                     .timestamp(),
                 first.getValue()
                     .timestamp()));
-        send(sender, EnumChatFormatting.DARK_GREEN, KEY + "player.separator", player.getCommandSenderName());
+        send(player, EnumChatFormatting.DARK_GREEN, KEY + "player.separator", player.getCommandSenderName());
         int number = 1;
         for (Map.Entry<UUID, MaidBackupsManager.IndexEntry> maid : entries) {
             MaidBackupsManager.IndexEntry entry = maid.getValue();
@@ -122,7 +121,7 @@ public final class BackupCommand {
             row.setChatStyle(
                 clickable(EnumChatFormatting.GOLD, command(player, maid.getKey()))
                     .setChatHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, hover)));
-            sender.addChatMessage(row);
+            player.addChatMessage(row);
         }
     }
 

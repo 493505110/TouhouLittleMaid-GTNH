@@ -432,17 +432,17 @@ public final class DedicatedBackupChecks {
         fullInventoryDelivery(owner, data);
         ItemStack commandPhoto = commands(owner, id, ids.get(2));
         ItemStack originalPhoto = commandPhoto.copy();
-        require(!usePhoto(commandPhoto, owner, 42, 0.25F, 0.75F), "loaded duplicate UUID denied");
-        require(
-            ItemStack.areItemStacksEqual(commandPhoto, originalPhoto),
-            "duplicate denial preserves photo NBT and count");
+        require(usePhoto(commandPhoto, owner, 42, 0.25F, 0.75F), "loaded duplicate UUID consumes photo attempt");
+        require(commandPhoto.stackSize == 0, "duplicate photo attempt follows upstream consumption");
         original.setDead();
+        commandPhoto = originalPhoto.copy();
         world.setBlock(42, 80, 32, Blocks.stone);
         require(!usePhoto(commandPhoto, owner, 42, 0.25F, 0.75F), "occupied click target rejects photo recovery");
         require(
             ItemStack.areItemStacksEqual(commandPhoto, originalPhoto),
             "collision denial preserves photo NBT and count");
         world.setBlockToAir(42, 80, 32);
+        commandPhoto = originalPhoto.copy();
         require(usePhoto(commandPhoto, owner, 42, 0.25F, 0.75F), "real photo placement succeeds after removal");
         require(commandPhoto.stackSize == 0, "photo consumed only after successful placement");
         EntityMaid placed = find(id);
@@ -499,6 +499,7 @@ public final class DedicatedBackupChecks {
 
     private void unloadedRecovery() {
         require(find(distantId) == null, "unloaded original absent from loaded entities");
+        ItemStack retryPhoto = distantPhoto.copy();
         boolean previousLoading = world.theChunkProviderServer.loadChunkOnProvideRequest;
         boolean placed;
         world.theChunkProviderServer.loadChunkOnProvideRequest = false;
@@ -507,8 +508,8 @@ public final class DedicatedBackupChecks {
         } finally {
             world.theChunkProviderServer.loadChunkOnProvideRequest = previousLoading;
         }
-        require(!placed, "unloaded indexed original blocks duplicate without implicit chunk loading");
-        require(distantPhoto.stackSize == 1, "unloaded duplicate preserves photo");
+        require(placed, "unloaded indexed duplicate photo attempt is handled");
+        require(distantPhoto.stackSize == 0, "unloaded duplicate photo attempt follows upstream consumption");
         EntityMaid original = find(distantId);
         require(
             original != null && world.theChunkProviderServer.chunkExists(64, 2),
@@ -523,6 +524,7 @@ public final class DedicatedBackupChecks {
         stale.readFromNBT(staleData);
         MaidWorldData.get(world)
             .track(stale);
+        distantPhoto = retryPhoto;
         require(
             ModItems.PHOTO.onItemUse(distantPhoto, recoveryPlayer, world, 44, 79, 32, 1, 0.5F, 1, 0.5F),
             "stale index permits recovery after actual removal");
@@ -562,6 +564,20 @@ public final class DedicatedBackupChecks {
         require(!denied.messages.isEmpty(), "permission denial feedback");
         server.getConfigurationManager().playerEntityList.add(owner);
         try {
+            CapturePlayer admin = new CapturePlayer(world, OTHER, "BackupAdmin", true);
+            require(
+                server.getCommandManager()
+                    .executeCommand(admin, "tlm backup get BackupOwner") == 1,
+                "administrator can query another online player's backup list");
+            boolean targetReceived = false;
+            for (IChatComponent message : owner.messages) {
+                if (message.getChatStyle()
+                    .getChatClickEvent() != null) targetReceived = true;
+            }
+            require(targetReceived, "backup query list and clickable links are sent to the target player");
+            require(admin.messages.isEmpty(), "querying operator does not receive the target player's list");
+            System.out.println("DEDICATED_BACKUP_QUERY_RECIPIENT_PASS targetPlayer=true commandSender=false");
+            owner.messages.clear();
             require(
                 server.getCommandManager()
                     .executeCommand(owner, "tlm backup get BackupOwner") == 1,

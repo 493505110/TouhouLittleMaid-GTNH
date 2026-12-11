@@ -345,6 +345,9 @@ try {
         if ($Mode -eq 'visual') {
             $visualLog = Get-Content -LiteralPath (Join-Path $runDirectory 'stdout.log') -Raw
             foreach ($marker in @('MAID_ATTACHMENT_GALLERY_PASS', 'MAID_ATTACHMENT_DETAIL_PASS',
+                'MAID_RELEASE_PARTICLE_NETWORK_PASS clouds=20 coordinates=true motion=true integratedSocket=true',
+                'MAID_CAMERA_CLOUD_PASS clouds=20 clientPrediction=true',
+                'MAID_PACK_COMMAND_CLIENT_RELOAD_PASS',
                 'MAID_WORLD_SCREENSHOT_PASS', 'MAID_GUI_PASS GuiMaid', 'MAID_GUI_PASS GuiMaidConfig',
                 'MAID_GUI_PASS GuiMaidSkin', 'MAID_GUI_PASS GuiMaidSound', 'MAID_CLIENT_COMPLETE_PASS mode=visual')) {
                 if (!$visualLog.Contains($marker)) { throw "Missing visual marker $marker in $runDirectory" }

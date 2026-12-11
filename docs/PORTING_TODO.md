@@ -9,6 +9,8 @@
 第九轮新增 AUD-44–47 也已逐片修复并通过完整构建及对应专项，见第 364–366 节。
 大量同屏性能、系统 IME、真人听测及明确平台兼容边界继续保留。
 
+2026-12-12 AUD-93–100 当前固定产物为 SHA-256 `DF38BA768A76FC7EB4A462A77302F8937F9B7E650110A572292EF9B33ABF308B`；JDK 25 完整构建 / 结构检查、同 SHA 的 Java 17 / Java 25 专服 write / read，以及完整 GTNH 客户端 visual 均通过。客户端 runner 以 0 退出，独立 verifier 核对 243 个运行 JAR、19 个必需 marker 和 103 张截图；实现项按已验证范围关闭，运行与实际截图审阅范围见 `TESTING.md` 第 426 节。大量同屏性能、系统 IME、真人听测和真实 socket 等独立边界继续保留。
+
 ## 第十三轮续查（2026-12-09）
 
 - [x] P6（2026-12-10）：补足第 416 节图集大翼 / 特效越格与末张重复声音页的验收夹具范围。
@@ -42,7 +44,7 @@
       普通 / 黏性活塞推出时，床头 / 床脚均破坏两半并掉落单份原色床，不被床头 TE 阻挡或推走床脚。
       旧生产负基线先过六组对照后在真实通电床头失败；修复后 JDK 25 完整构建、Java 17 控制器打包，
       四朝向 / 七色自然红石 tick 专项 22 场景 415 项通过，见 `TESTING.md` 第 413 节。
-      发布包控制器四例自然物理链已接线并构建，最终完整 GTNH 实际执行另记。
+      发布包控制器四例自然物理链已在 DF38 的 Java 17 / 25 完整 GTNH 专服实际执行，终态见第 426 节。
 - [x] P2 / P4 / AUD-87（低，2026-12-11）：熔炉背包燃料专用槽按上游接受空桶并按物品限额处理。
       上游 `FurnaceBackpackFuelSlot` 允许燃料 / 空桶，空桶 item-aware 上限为 1，普通燃料保留 64；
       本端新增生产 FuelSlot，并让 cursor、Shift、数字键、拖拽共用 incoming item 限额，普通护甲热键不回归。
@@ -54,7 +56,7 @@
       流体背包仍把当前流体快照写入归还物品。归还被 Forge 拒绝时保留装备和全部专用槽，死亡时仍由墓碑收纳。
       旧生产负基线实际失败于专用槽货物进入主人库存；修复后真实 FML 专项 18 场景 579 项通过，
       第三方扩展背包 NBT / GUI / 遗留数据、取消归还与死亡回归通过，JDK 25 构建及 Java 17 控制器字节码检查通过；
-      最终整包控制器运行仍待验收，见 `TESTING.md` 第 415 节。
+      第 415 节保留专项阶段记录；最终 DF38 的 Java 17 / 25 整包控制器 write / read 均通过，见 `TESTING.md` 第 426 节。
   - [x] P2 / P5 / AUD-89（低，2026-12-10）：磁铁 / 静音普通饰品始终显示附魔光效。
       上游 `ItemNormalBauble#isFoil` 与耐久饰品相同均返回 true，本端合并类原误按是否有耐久决定。
       现统一返回 true；已核对 1.7.10 的 pass 敏感入口委托该方法，完整 JDK 25 构建通过，见 `TESTING.md` 第 418 节。
@@ -79,7 +81,7 @@
       棋盘 6000 tick 任意上限；保留方块 / TE 清理、真正 hostile 逃跑及床 / 家庭餐专门降级分支。
       当前七组发布包控制器补齐真实受伤无 hostile、6002 次座位更新、REST 与真实苦力怕对照；
       JDK 25 完整构建及 Java 17 完整 GTNH 专服 write / read 均 PASS；当前七组 marker 已实际执行，
-      不以第 404 节旧三例替代，完整客户端仍待最终合并包验证，见 `TESTING.md` 第 408 节。
+      不以第 404 节旧三例替代；第 408 节保留当时服务端证据，后续 DF38 的完整客户端终态见 `TESTING.md` 第 426 节。
 - [x] P4 / AUD-83（低，2026-12-10）：选择女仆模型时，合法但未安装的推荐音效包 ID 仍发送给服务端。
       上游 `client/gui/entity/model/MaidModelGui#notifyModelChange` 只检查推荐 ID 非空，本端原有额外 catalog
       存在检查会保留旧声音。现沿用现有合法 ID 校验，与服务端消息 / setter 一致；缺失包继续按既有规则静音。
@@ -101,13 +103,13 @@
 - [x] P2 / AUD-79（低）：载具中键复制不带实体自定义名，真实潜行攻击回收仍带名。
       上游 `AbstractEntityFromItem#getPickedResult` 直接返回基础物品栈，仅 `killEntity` 复制实体名；本端已拆分两条入口，
       坐垫设置 NBT 继续由 `createDrop()` 保留。完整构建、20 场景专项和 Java 17 整包的六例原生复制 / 回收检查通过；
-      首跑夹具预载失败与修正保留在第 406 节；后续同包专服 write / read 已通过第 408 节，最终合并包客户端仍待验。
+      首跑夹具预载失败与修正保留在第 406 节；后续同包专服 write / read 已通过第 408 节，DF38 最终合并包客户端已通过第 426 节。
 - [x] P2 / P3 / AUD-80（低）：扫帚自动登座查询用目标 `AxisAlignedBB#addCoord` 对应
       上游 `expandTowards(0.5,0.1,0.5)`，替代原先向双端扩大的 `expand`。负 X / Z 侧盒外候选不应被额外抓取；
       完整构建通过；首跑因夹具缺失 Z=40 区块未执行到生产更新，已补齐局部预载并再次完整构建 / 打包。
       中心与正 X / Z 侧接受、负 X / Z 拒绝的五例原生 World 更新 / 乘客关系检查已在 Java 17 整包执行通过。
       随后取消放置场景受同 tick 死亡回收物干扰的失败与修正见第 406 节；后续专服 write / read 已通过第 408 节，
-      最终合并包客户端仍待验。
+      DF38 最终合并包客户端已通过，证据见第 426 节。
 
 - [x] P2 / P3 / AUD-65（中）：刷怪蛋 `EntityTag` 目标解析和原生实体 NBT 配置。
       精确 Forge 47.2.0 / 官方 1.20.1 字节码确认有效 `EntityTag.id` 重定向方块、液体、发射器和
@@ -3398,3 +3400,19 @@ P6 整包验收发现测试夹具共享箭道会误击备份专项实体，且�
 - [x] P5 / AUD-15：移除 parallel3 的通用头盔停止特判，由模型条件动画管理骨骼。
       随附 hailuo_new_year 戴 / 不戴头盔的耳骨实际运动一致，酒狐 head:default 保留 Mask 覆盖。
       原早期 parallel3 酒狐特判记录由本条替代，构建及真实控制器验证见第 326 节。
+
+- [x] P2 / P3 / AUD-93：对齐娱乐方块和野餐垫的寻路可通行标志。
+      `BlockJoy` 与 `BlockPicnicMat` 的 1.7.10 `getBlocksMovement` 返回 `true`；`BlockComputer` 显式返回 `false`，
+      保留上游电脑不可寻路语义。早期 Java 25 write 通过而 read 因备份重复 UUID fixture 失败；夹具修正后的阶段包证据见 `TESTING.md` 第 422–423 节。真实方块专项验证 altar、床 foot/head metadata 0/8 与 statue，正式 runner 强制 `DEDICATED_PATHFINDABILITY_PASS altar=false maidBedMetadata=0/8:false statue=false`；AUD-93–100 最新固定 SHA 的双版本专服实际 marker 见第 426 节。
+
+- [x] P2 / P3 / AUD-94：照片 / 胶片恢复加入、消费与反馈效果对齐。
+      `AbstractStoreMaidItem` 移除实体 / 方块碰撞预检，仅保留 UUID 去重；照片与胶片对合法数据尝试加入后消费，Forge 取消加入也消费，无数据或未知 / 非女仆类型仍保留。照片与智能石板改为客户端 cloud，胶片仅在成功加入后发粒子消息并播放 `InitSounds.ALTAR_CRAFT`。第 423、425 节旧阶段证据保留为历史；最新 DF38 SHA 的 Java 17 / 25 专服均通过。客户端粒子输入、胶片集成服务器收包和资源包 reload 已随同 SHA 的完整 visual 通过，见第 426 节。
+- [x] P2 / P3 / AUD-93 收尾：祭坛、女仆床（metadata 0 / 8）及雕像的不可寻路标志已加入真实方块专项；最新 DF38 SHA 的 Java 17 / 25 专服均通过 `DEDICATED_PATHFINDABILITY_PASS altar=false maidBedMetadata=0/8:false statue=false`，见第 426 节。
+
+- [x] P2 / P3 / P4 / AUD-95：照片 / 胶片只恢复注册为女仆的存储实体，并对齐释放粒子网络语义。
+      上游未知实体注册 ID 与解析为非女仆类型均拒绝恢复、保留物品；客户端随机生成 20 cloud，胶片网络消息按区块订阅过滤。`/tlm pack reload` 同时重载服务端选型目录与本地客户端模型包。最新 DF38 SHA 的 Java 17 / 25 专服双阶段及完整 visual 均通过；后者实际输出 `MAID_RELEASE_PARTICLE_NETWORK_PASS` 与 `MAID_PACK_COMMAND_CLIENT_RELOAD_PASS revision=3`，不将客户端集成服务器收包当作独立真实 socket 多客户端验收，见第 426 节。
+- [x] P2 / P3 / AUD-96：胶片按上游只读 living / maid 附加数据，保留新 UUID，按整数坐标复活；照片保留完整原身份。显式区块载入及身份 / 主人 / 位置专项已随 DF38 的 JDK 25 构建、Java 17 / 25 专服双阶段通过，见第 426 节。
+- [x] P2 / AUD-97：神龛插入胶片在创造模式也消费一份；生存 / 创造插入、NBT 复制及占用守恒专项已随 DF38 的 Java 17 / 25 专服 write 阶段通过，见第 426 节。
+- [x] P2 / P5 / AUD-98：相机使用普通 Item 属性与客户端 20 cloud 反馈；拍摄前关闭本体 home，保留照片掉落取消保护并恢复原 home / 三类日程点 / 维度 / configured 状态。DF38 的取消回滚专项在 Java 17 / 25 专服均通过；同 SHA 的完整 visual 实际输出 `MAID_CAMERA_CLOUD_PASS clouds=20 clientPrediction=true`，不将客户端预测当作网络收包，见第 426 节。
+- [x] P4 / AUD-100：`/tlm backup get <player>` 目标解析成功后的备份列表、文件列表与交付结果发给目标玩家。DF38 的 Java 17 / 25 专服 read 均通过 `DEDICATED_BACKUP_QUERY_RECIPIENT_PASS targetPlayer=true commandSender=false`，见第 426 节。
+- [x] P2 / P4 / AUD-99：外部扩展 / 转换事件指定的照片按实体注册类型恢复真实女仆子类，先发布 ToMaid 再加载完整 NBT，保留原 UUID / 主人 / 子类字段；子类死亡胶片按上游写基础女仆 ID。相机 live / backup 两个生成入口也按上游写基础 ID；backup 先按注册类型构造 / 加载实际子类，保存专属字段，使 ToItem 观察真实子类实例。独立 addon 八场景专项及两种相机生成入口的真实子类转换 / 基础 ID 断言已随 DF38 的 Java 17 / 25 专服双阶段通过，见第 426 节。

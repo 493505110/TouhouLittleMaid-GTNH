@@ -39,6 +39,12 @@ public class BlockComputer extends BlockJoy {
         SHAPE.setBounds(this);
     }
 
+    /** PORT: upstream BlockComputer explicitly remains non-pathfindable. */
+    @Override
+    public boolean getBlocksMovement(IBlockAccess world, int x, int y, int z) {
+        return false;
+    }
+
     @Override
     public AxisAlignedBB getCollisionBoundingBoxFromPool(World world, int x, int y, int z) {
         return SHAPE.bounds(x, y, z);

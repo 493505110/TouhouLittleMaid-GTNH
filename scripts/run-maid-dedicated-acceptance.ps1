@@ -157,17 +157,24 @@ pause-when-empty-seconds=0
                 'DEDICATED_UPSTREAM_ROUND12_ARMOR_PASS','DEDICATED_FURNACE_FUEL_SLOT_PASS nativeSlotClick=true cursor=true shift=true hotbar=true bucketLimit=1 coalLimit=64 nbt=true actualSocket=false',
                 'DEDICATED_SPAWN_EGG_WIRING_PASS','DEDICATED_SPAWN_EGG_Y_OFFSET_PASS',
                 'DEDICATED_ENTITY_TAG_WIRING_PASS','DEDICATED_POWER_POINT_CLOCK_PASS','DEDICATED_VEHICLE_NAME_TAG_PASS',
-                'DEDICATED_BROOM_TRANSFER_PASS','DEDICATED_JOY_PLAYER_TRANSFER_PASS cases=3 nativeBlockUse=true oldDetached=true targetMounted=true actualSocket=false',
+                'DEDICATED_BROOM_TRANSFER_PASS','DEDICATED_JOY_PLAYER_TRANSFER_PASS cases=3 nativeBlockUse=true oldDetached=true targetMounted=true actualSocket=false pathfindable=true computerBlocked=true',
+                'DEDICATED_PATHFINDABILITY_PASS altar=false maidBedMetadata=0/8:false statue=false',
                 'DEDICATED_CANCELED_ITEM_JOIN_PASS','DEDICATED_FAIRY_OFFSPRING_PASS',
+                'DEDICATED_MODEL_SPAWN_RELOAD_PASS command=/tlm pack reload added=true selectable=true existingStable=true removed=true',
                 'DEDICATED_VEHICLE_PICK_RECOVERY_PASS','DEDICATED_BROOM_BOARDING_BOUNDS_PASS',
+                'DEDICATED_MAID_SPAWN_CONSUMPTION_PASS scenarios=9 nativeServer=true shrineLowHealth=true shrineCanceled=true shrineMalformed=true photo=true storedSlab=true initSlab=true successfulPhoto=true photoOverlap=true invalidEntityIds=true legacyFilm=true filmNewIdentity=true filmIntegerPosition=true',
+                'DEDICATED_SHRINE_INSERTION_PASS cases=4 survival=true creative=true consumed=true occupiedPreserved=true nativeBlockActivation=true actualSocket=false',
+                'DEDICATED_PHOTO_SUBTYPE_PASS scenarios=8 registeredAddon=true actualSubclass=true eventBeforeLoad=true eventData=true uuid=true owner=true clickPosition=true canceledConsumed=true constructorFailureRetained=true invalidIdsRetained=true filmExactId=true filmBaseId=true cameraBaseId=true backupActualSubclass=true cameraActualSubclass=true',
+                'DEDICATED_CAMERA_CAPTURE_PASS cases=2 nativePlayerInteraction=true originalCameraStack=true toItemHomeDisabled=true canceledDrop=true completeHome=true missingIdleRest=true callbackMutationRollback=true immediateRetry=true cameraOrdinaryItem=true actualSocket=false',
                 'DEDICATED_CHAIR_CONFIGURATION_PASS','DEDICATED_CHAIR_PASSENGER_GATE_PASS','DEDICATED_CHAIR_PETS_PASS','DEDICATED_JOY_SEAT_LIFECYCLE_PASS',
                 'DEDICATED_SCARECROW_FACING_PASS directions=4 nativeItemBlock=true collision=true ray=true',
                 'DEDICATED_BED_PISTON_PASS cases=4 nativeRedstone=true naturalWorldTicks=true halves=head/foot pistons=normal/sticky singleDrop=true orphan=false retraction=true') }
                 else { @('MAID_BACKUP_RESTART_PHOTO_COMMAND_PLACE_PASS','MAID_BACKUP_UNLOADED_DUPLICATE_STALE_INDEX_PASS','DEDICATED_REAL_ENTITY_ANVIL_RELOAD_PASS',
+                    'DEDICATED_BACKUP_QUERY_RECIPIENT_PASS targetPlayer=true commandSender=false',
                     'DEDICATED_PHOTO_CLICK_LOCATION_PASS',
                     'DEDICATED_NO_AI_CROSS_JVM_NBT_PASS') }
             foreach ($marker in $extra) { if (!$log.Contains($marker)) { throw "Dedicated $phase lacks marker: $marker" } }
-            if ($phase -eq 'write' -and !$log.Contains('modelSpawnChecks=4')) {
+            if ($phase -eq 'write' -and !$log.Contains('modelSpawnChecks=11')) {
                 throw 'Dedicated write lacks the server model-spawn checks'
             }
         } finally {

@@ -2,6 +2,7 @@ package com.github.tartaricacid.touhoulittlemaid.item;
 
 import java.util.List;
 
+import net.minecraft.entity.EntityList;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
@@ -9,9 +10,13 @@ import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
+import net.minecraftforge.common.MinecraftForge;
 
+import com.github.tartaricacid.touhoulittlemaid.api.event.MaidAndItemTransformEvent;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.init.InitSounds;
 import com.github.tartaricacid.touhoulittlemaid.inventory.handler.BaubleInventory;
+import com.github.tartaricacid.touhoulittlemaid.network.MaidReleaseParticleMessage;
 
 /**
  * PORT: upstream {@code item/ItemFilm.java}. A film stores a stripped-down
@@ -29,8 +34,14 @@ public class ItemFilm extends AbstractStoreMaidItem {
     public static ItemStack maidToFilm(EntityMaid maid) {
         ItemStack film = new ItemStack(ModItems.FILM);
         NBTTagCompound data = new NBTTagCompound();
+        maid.setHomeMode(false);
         maid.writeToNBT(data);
         stripDeathData(data);
+        // PORT: upstream ItemFilm always writes the base maid type, including for subclass deaths.
+        String id = EntityList.classToStringMapping.get(EntityMaid.class);
+        if (id != null) {
+            data.setString("id", id);
+        }
         storeMaidData(film, maid, data);
         return film;
     }
@@ -38,6 +49,16 @@ public class ItemFilm extends AbstractStoreMaidItem {
     /** Also sanitize old films written before the 1.7.10 HealF field was handled. */
     public static NBTTagCompound getRebornData(ItemStack film) {
         NBTTagCompound data = getMaidData(film);
+        // Films from releases before entity IDs were written had already stripped MaidExperience,
+        // so the generic photo migration cannot identify them. Their stable maid identity fields
+        // still distinguish those snapshots from empty or unrelated NBT.
+        if (!data.hasKey("id") && data.hasKey("UUIDMost", 4)
+            && data.hasKey("UUIDLeast", 4)
+            && data.hasKey("MaidSkin", 8)
+            && data.hasKey("MaidFlags", 99)) {
+            String maidId = EntityList.classToStringMapping.get(EntityMaid.class);
+            if (maidId != null) data.setString("id", maidId);
+        }
         stripDeathData(data);
         return data;
     }
@@ -78,11 +99,26 @@ public class ItemFilm extends AbstractStoreMaidItem {
             }
             return false;
         }
-        if (!world.isRemote) {
-            if (spawnMaid(world, film, getRebornData(film), x + 0.5, y, z + 0.5) == null) {
-                return false;
+        NBTTagCompound data = getRebornData(film);
+        if (!hasMaidEntityId(data)) {
+            if (!world.isRemote) {
+                player.addChatMessage(new ChatComponentTranslation("tooltips.touhou_little_maid.film.no_data.desc"));
             }
-            world.playSoundEffect(x + 0.5, y, z + 0.5, "random.splash", 1.0F, 0.9F);
+            return false;
+        }
+        if (!world.isRemote) {
+            // PORT: upstream ItemFilm#filmToMaid consumes after attempting addFreshEntity, even if Forge rejects it.
+            // Films restore only living/maid data, like readAdditionalSaveData upstream. A resurrection
+            // keeps the new constructor UUID rather than loading the dead entity's root identity.
+            EntityMaid maid = new EntityMaid(world);
+            MinecraftForge.EVENT_BUS.post(new MaidAndItemTransformEvent.ToMaid(maid, film, data));
+            maid.readEntityFromNBT(data);
+            maid.setPosition(x, y, z);
+            boolean joined = addMaidToWorld(maid);
+            // The upstream entity-ID packet naturally produces no burst if Forge rejected the maid.
+            if (joined) MaidReleaseParticleMessage.sendToNearby(world, x, y, z);
+            // The upstream BlockPos sound overload uses the centre of all three block axes.
+            world.playSoundEffect(x + 0.5D, y + 0.5D, z + 0.5D, InitSounds.ALTAR_CRAFT, 1.0F, 1.0F);
             film.stackSize--;
         }
         return true;

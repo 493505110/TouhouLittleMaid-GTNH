@@ -54,6 +54,7 @@ import net.minecraftforge.event.entity.EntityJoinWorldEvent;
 import net.minecraftforge.event.world.BlockEvent;
 
 import com.github.tartaricacid.touhoulittlemaid.block.BlockJoy;
+import com.github.tartaricacid.touhoulittlemaid.block.BlockPicnicMat;
 import com.github.tartaricacid.touhoulittlemaid.block.ModBlocks;
 import com.github.tartaricacid.touhoulittlemaid.block.properties.GomokuPart;
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
@@ -129,6 +130,7 @@ public final class DedicatedBehaviorChecks {
             }
             this.player = player(world);
             picnic();
+            pathfindability();
             bedDyes();
             noAi();
             homeRanges();
@@ -145,6 +147,8 @@ public final class DedicatedBehaviorChecks {
             broomBoardingBounds();
             powerPointClock();
             canceledItemJoins();
+            int spawnConsumptionChecks = new DedicatedMaidSpawnConsumptionChecks().check(world, this.player);
+            DedicatedCameraCaptureChecks.check(world);
             new DedicatedSpawnEggChecks().check(world);
             int modelSpawnChecks = DedicatedMaidModelSpawnChecks.check(world);
             new DedicatedChairChecks().check(world);
@@ -152,7 +156,9 @@ public final class DedicatedBehaviorChecks {
                 "DEDICATED_CURRENT_BEHAVIORS_WRITE_PASS nativeEntityUpdates=" + this.nativeUpdates
                     + " picnic=true bedDyes=true noAi=true homeRange=true swimRoute=true edibleGoal=true"
                     + " modelSpawnChecks="
-                    + modelSpawnChecks);
+                    + modelSpawnChecks
+                    + " spawnConsumptionChecks="
+                    + spawnConsumptionChecks);
         } finally {
             this.cancelPlacement = false;
             GeneralConfig.maidNonHomeRange = previousRange;
@@ -227,6 +233,10 @@ public final class DedicatedBehaviorChecks {
             BlockJoy block = blocks[index];
             floor(x - 2, x + 2, z - 2, z + 2);
             require(this.world.setBlock(x, Y, z, block), "release joy transfer places the actual block");
+            boolean pathfindable = index < 2;
+            require(
+                block.getBlocksMovement(this.world, x, Y, z) == pathfindable,
+                "joy block pathfindability matches upstream isPathfindable");
             EntityBroom original = new EntityBroom(this.world);
             original.setPosition(x + 0.5D, Y + 1, z + 1.5D);
             this.fixtures.add(original);
@@ -271,7 +281,56 @@ public final class DedicatedBehaviorChecks {
         }
         System.out.println(
             "DEDICATED_JOY_PLAYER_TRANSFER_PASS cases=3 nativeBlockUse=true oldDetached=true"
-                + " targetMounted=true actualSocket=false");
+                + " targetMounted=true actualSocket=false pathfindable=true computerBlocked=true");
+    }
+
+    private void pathfindability() {
+        final int x = 672, z = 576;
+        int altarZ = z;
+        int bedFootZ = z + 2;
+        int bedHeadZ = z + 3;
+        int statueZ = z + 5;
+        try {
+            require(
+                this.world.setBlock(x, Y, altarZ, ModBlocks.ALTAR, 0, 3),
+                "release altar pathfindability fixture is placed");
+            require(
+                this.world.getBlock(x, Y, altarZ) == ModBlocks.ALTAR
+                    && !ModBlocks.ALTAR.getBlocksMovement(this.world, x, Y, altarZ),
+                "altar remains non-pathfindable like upstream isPathfindable");
+
+            require(
+                this.world.setBlock(x, Y, bedFootZ, ModBlocks.MAID_BED, 0, 3),
+                "release maid bed foot pathfindability fixture is placed");
+            require(
+                this.world.getBlock(x, Y, bedFootZ) == ModBlocks.MAID_BED
+                    && this.world.getBlockMetadata(x, Y, bedFootZ) == 0
+                    && !ModBlocks.MAID_BED.getBlocksMovement(this.world, x, Y, bedFootZ),
+                "maid bed foot metadata remains non-pathfindable");
+
+            require(
+                this.world.setBlock(x, Y, bedHeadZ, ModBlocks.MAID_BED, 8, 3),
+                "release maid bed head pathfindability fixture is placed");
+            require(
+                this.world.getBlock(x, Y, bedHeadZ) == ModBlocks.MAID_BED
+                    && this.world.getBlockMetadata(x, Y, bedHeadZ) == 8
+                    && !ModBlocks.MAID_BED.getBlocksMovement(this.world, x, Y, bedHeadZ),
+                "maid bed head metadata remains non-pathfindable");
+
+            require(
+                this.world.setBlock(x, Y, statueZ, ModBlocks.STATUE, 0, 3),
+                "release statue pathfindability fixture is placed");
+            require(
+                this.world.getBlock(x, Y, statueZ) == ModBlocks.STATUE
+                    && !ModBlocks.STATUE.getBlocksMovement(this.world, x, Y, statueZ),
+                "statue remains non-pathfindable like upstream isPathfindable");
+            System.out.println("DEDICATED_PATHFINDABILITY_PASS altar=false maidBedMetadata=0/8:false statue=false");
+        } finally {
+            this.world.setBlockToAir(x, Y, altarZ);
+            this.world.setBlockToAir(x, Y, bedFootZ);
+            this.world.setBlockToAir(x, Y, bedHeadZ);
+            this.world.setBlockToAir(x, Y, statueZ);
+        }
     }
 
     private void broomBoardingBounds() {
@@ -546,6 +605,13 @@ public final class DedicatedBehaviorChecks {
             "survival charges one basket through real Forge event");
         TileEntityPicnicMat mat = (TileEntityPicnicMat) this.world.getTileEntity(x, Y, z);
         require(mat != null && mat.isCenter(), "native picnic center exists");
+        for (int dx = -BlockPicnicMat.RADIUS; dx <= BlockPicnicMat.RADIUS; dx++) {
+            for (int dz = -BlockPicnicMat.RADIUS; dz <= BlockPicnicMat.RADIUS; dz++) {
+                require(
+                    ModBlocks.PICNIC_MAT.getBlocksMovement(this.world, x + dx, Y, z + dz),
+                    "picnic mat cells remain pathfindable like upstream isPathfindable");
+            }
+        }
         ItemStack[] expected = ItemPicnicBasket.readContainer(original);
         for (int slot = 0; slot < expected.length; slot++) {
             require(
@@ -591,8 +657,9 @@ public final class DedicatedBehaviorChecks {
                 this.world.isAirBlock(x + dx, Y, z + dz) && this.world.getTileEntity(x + dx, Y, z + dz) == null,
                 "rollback removes mat and tile");
         }
-        System.out
-            .println("DEDICATED_PICNIC_NATIVE_PASS survival=true sideHarvest=true foodSlots=9 cancelConservation=true");
+        System.out.println(
+            "DEDICATED_PICNIC_NATIVE_PASS survival=true sideHarvest=true foodSlots=9 cancelConservation=true"
+                + " pathfindable=true");
     }
 
     private static ItemStack basket() {

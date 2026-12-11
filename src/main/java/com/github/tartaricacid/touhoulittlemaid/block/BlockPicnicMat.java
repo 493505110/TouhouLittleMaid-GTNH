@@ -74,6 +74,12 @@ public class BlockPicnicMat extends Block {
         return false;
     }
 
+    /** PORT: upstream BlockPicnicMat#isPathfindable returns true for every mat cell. */
+    @Override
+    public boolean getBlocksMovement(IBlockAccess world, int x, int y, int z) {
+        return true;
+    }
+
     @Override
     public int getRenderType() {
         // The whole mat is drawn by TileEntityPicnicMatRenderer.

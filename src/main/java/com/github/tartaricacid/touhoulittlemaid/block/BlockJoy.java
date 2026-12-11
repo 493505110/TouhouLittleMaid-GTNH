@@ -8,6 +8,7 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.MathHelper;
+import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
@@ -71,6 +72,12 @@ public abstract class BlockJoy extends Block {
     @Override
     public boolean renderAsNormalBlock() {
         return false;
+    }
+
+    /** PORT: upstream BlockJoy#isPathfindable returns true for all joy blocks. */
+    @Override
+    public boolean getBlocksMovement(IBlockAccess world, int x, int y, int z) {
+        return true;
     }
 
     /**

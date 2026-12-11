@@ -500,6 +500,13 @@ public final class DedicatedBackpackChecks {
     private void prepareBuiltIn(boolean tank, boolean creative, boolean replacement) {
         cleanupBuiltIn();
         owner.capabilities.isCreativeMode = creative;
+        owner.inventory.currentItem = 0;
+        // Each built-in scenario is an independent interaction; clear the prior
+        // maid's item cooldown instead of making the fixture depend on elapsed ticks.
+        owner.getEntityData()
+            .removeTag("TLMBackpackItemReady");
+        owner.getEntityData()
+            .removeTag("TLMBackpackShearsReady.minecraft:shears");
         this.builtInId = tank ? "tank_backpack" : "furnace_backpack";
         this.builtInBag = tank ? ModItems.TANK_BACKPACK : ModItems.FURNACE_BACKPACK;
         this.builtInCargo.clear();

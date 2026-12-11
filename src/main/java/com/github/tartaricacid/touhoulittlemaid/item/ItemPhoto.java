@@ -44,26 +44,18 @@ public class ItemPhoto extends AbstractStoreMaidItem {
             }
             return false;
         }
+        NBTTagCompound data = getMaidData(stack);
+        EntityMaid maid = restorePhotoMaid(world, stack, data, x + hitX, y + hitY, z + hitZ);
+        if (maid == null) {
+            return false;
+        }
         if (!world.isRemote) {
-            NBTTagCompound data = getMaidData(stack);
             // PORT: upstream UseOnContext#getClickLocation; 1.7.10 supplies the same relative hit coordinates.
-            EntityMaid maid = spawnMaid(world, stack, data, x + hitX, y + hitY, z + hitZ);
-            if (maid == null) {
-                return false;
-            }
-            for (int i = 0; i < 12; i++) {
-                world.spawnParticle(
-                    "explode",
-                    maid.posX + world.rand.nextGaussian() * 0.4,
-                    maid.posY + world.rand.nextDouble() * 0.8,
-                    maid.posZ + world.rand.nextGaussian() * 0.4,
-                    0,
-                    0,
-                    0);
-            }
-            world.playSoundEffect(maid.posX, maid.posY, maid.posZ, "random.splash", 1.0F, 0.9F);
+            // Upstream consumes a valid photo after attempting addFreshEntity, regardless of Forge rejection.
+            addMaidToWorld(maid);
             stack.stackSize--;
         }
+        spawnMaidReleaseParticles(world, x + hitX, y + hitY, z + hitZ);
         return true;
     }
 

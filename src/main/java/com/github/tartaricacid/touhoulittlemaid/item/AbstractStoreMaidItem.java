@@ -92,6 +92,39 @@ public abstract class AbstractStoreMaidItem extends Item {
         return migrated;
     }
 
+    /** Returns whether stored data names the registered maid type. */
+    public static boolean hasMaidEntityId(NBTTagCompound data) {
+        String maidId = EntityList.classToStringMapping.get(EntityMaid.class);
+        return data != null && data.hasKey("id", 8) && maidId != null && maidId.equals(data.getString("id"));
+    }
+
+    /** PORT: upstream ItemPhoto#useOn constructs the registered type before its transform event and NBT load. */
+    protected static EntityMaid restorePhotoMaid(World world, ItemStack source, NBTTagCompound data, double x, double y,
+        double z) {
+        if (data == null || !data.hasKey("id", 8)) {
+            return null;
+        }
+        String id = data.getString("id");
+        Class<? extends Entity> entityType = EntityList.stringToClassMapping.get(id);
+        if (entityType == null || !EntityMaid.class.isAssignableFrom(entityType)) {
+            return null;
+        }
+        Entity entity = EntityList.createEntityByName(id, world);
+        if (!(entity instanceof EntityMaid maid)) {
+            return null;
+        }
+        MinecraftForge.EVENT_BUS.post(new MaidAndItemTransformEvent.ToMaid(maid, source, data));
+        maid.readFromNBT(data);
+        // PORT: photo restoration uses the destination world even when its stored Dimension differs.
+        maid.dimension = world.provider.dimensionId;
+        maid.setPosition(x, y, z);
+        maid.motionX = 0;
+        maid.motionY = 0;
+        maid.motionZ = 0;
+        maid.fallDistance = 0;
+        return maid;
+    }
+
     public static void setMaidData(ItemStack stack, NBTTagCompound data) {
         if (stack == null) {
             return;
@@ -156,14 +189,9 @@ public abstract class AbstractStoreMaidItem extends Item {
         return world.isRemote || addMaidToWorld(maid) ? maid : null;
     }
 
-    /** Keep the stored item until collision checks and Forge's spawn event both succeed. */
+    /** Keep duplicate-identity protection while preserving the upstream permissive spawn call. */
     protected static boolean addMaidToWorld(EntityMaid maid) {
         World world = maid.worldObj;
-        if (!maid.isEntityAlive() || !world.checkNoEntityCollision(maid.boundingBox)
-            || !world.getCollidingBoundingBoxes(maid, maid.boundingBox)
-                .isEmpty()) {
-            return false;
-        }
         var index = com.github.tartaricacid.touhoulittlemaid.world.data.MaidWorldData.get(world);
         if (index != null && index.hasLiveMaid(maid.getUniqueID())) {
             return false;
@@ -178,5 +206,24 @@ public abstract class AbstractStoreMaidItem extends Item {
             }
         }
         return world.spawnEntityInWorld(maid);
+    }
+
+    /** PORT: upstream EntityMaid#spawnExplosionParticle creates its cloud burst on the client. */
+    public static void spawnMaidReleaseParticles(World world, double x, double y, double z) {
+        if (world.isRemote) {
+            for (int i = 0; i < 20; i++) {
+                float motionX = (world.rand.nextFloat() - 0.5F) * 0.02F;
+                float motionY = (world.rand.nextFloat() - 0.5F) * 0.02F;
+                float motionZ = (world.rand.nextFloat() - 0.5F) * 0.02F;
+                world.spawnParticle(
+                    "cloud",
+                    x + world.rand.nextFloat() - 0.5F,
+                    y + world.rand.nextFloat() - 0.5F,
+                    z + world.rand.nextFloat() - 0.5F,
+                    motionX,
+                    motionY,
+                    motionZ);
+            }
+        }
     }
 }

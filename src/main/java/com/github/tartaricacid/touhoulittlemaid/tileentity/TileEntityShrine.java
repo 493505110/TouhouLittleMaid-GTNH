@@ -21,7 +21,7 @@ public class TileEntityShrine extends TileEntity implements IInventory {
     private ItemStack storage;
 
     public boolean isEmpty() {
-        return this.storage == null;
+        return this.storage == null || this.storage.stackSize <= 0;
     }
 
     public boolean canInsert(ItemStack stack) {

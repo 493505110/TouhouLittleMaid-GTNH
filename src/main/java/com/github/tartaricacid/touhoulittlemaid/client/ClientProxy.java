@@ -99,6 +99,7 @@ import com.github.tartaricacid.touhoulittlemaid.gui.AbstractMaidContainerGui;
 import com.github.tartaricacid.touhoulittlemaid.gui.GuiMaidAttackConfig;
 import com.github.tartaricacid.touhoulittlemaid.gui.GuiSchedulePosWarning;
 import com.github.tartaricacid.touhoulittlemaid.gui.GuiServantBellSet;
+import com.github.tartaricacid.touhoulittlemaid.item.AbstractStoreMaidItem;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemChair;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidAttackListMessage;
@@ -264,6 +265,22 @@ public class ClientProxy extends CommonProxy {
     @Override
     public void showMaidHealParticles(int entityId, int delayTicks) {
         MaidHealParticles.schedule(entityId, delayTicks);
+    }
+
+    @Override
+    public void showMaidReleaseParticles(double x, double y, double z) {
+        Minecraft mc = Minecraft.getMinecraft();
+        mc.func_152344_a(() -> {
+            if (mc.theWorld != null) {
+                AbstractStoreMaidItem.spawnMaidReleaseParticles(mc.theWorld, x, y, z);
+            }
+        });
+    }
+
+    @Override
+    public void reloadClientMaidModelPacks() {
+        Minecraft.getMinecraft()
+            .func_152344_a(MaidModelPacks::reload);
     }
 
     @Override
