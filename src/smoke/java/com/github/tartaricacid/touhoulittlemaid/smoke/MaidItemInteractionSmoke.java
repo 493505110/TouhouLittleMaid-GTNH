@@ -147,9 +147,11 @@ public final class MaidItemInteractionSmoke {
         owner.inventory.setInventorySlotContents(0, new ItemStack(ModItems.KAPPA_COMPASS));
         require(owner.interactWith(maid), "sneaking compass interaction is handled");
         require(
-            !maid.isScheduleConfigured() && maid.getScheduleDimension() == Integer.MIN_VALUE,
-            "sneaking compass clears schedule configuration");
-        require(maid.getSchedulePoint(ItemKappaCompass.WORK) == null, "sneaking compass clears work point");
+            !maid.isScheduleConfigured() && maid.getScheduleDimension() == world.provider.dimensionId,
+            "sneaking compass resets configuration in the current dimension");
+        assertPoint(maid, ItemKappaCompass.WORK, 35, 80, 34);
+        assertPoint(maid, ItemKappaCompass.IDLE, 35, 80, 34);
+        assertPoint(maid, ItemKappaCompass.REST, 35, 80, 34);
         require(owner.guiOpens == 1, "sneaking compass prevents sit toggle and GUI");
 
         owner.setSneaking(false);

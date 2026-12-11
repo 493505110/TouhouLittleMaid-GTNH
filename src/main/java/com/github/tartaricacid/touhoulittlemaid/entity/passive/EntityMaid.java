@@ -1543,6 +1543,17 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
         updateHomeRestriction();
     }
 
+    /** PORT: upstream SchedulePos#clear retains work and resets the other activities to that point. */
+    public void resetScheduleToWorkPoint() {
+        // Upstream schedules start at BlockPos.ZERO. Map the port's legacy unset work to the same origin.
+        if (this.scheduleWorkPos == null) this.scheduleWorkPos = new int[] { 0, 0, 0 };
+        this.scheduleIdlePos = this.scheduleWorkPos.clone();
+        this.scheduleRestPos = this.scheduleWorkPos.clone();
+        this.scheduleDimension = this.worldObj.provider.dimensionId;
+        this.scheduleConfigured = false;
+        updateHomeRestriction();
+    }
+
     public void setScheduleDimension(int dimension) {
         this.scheduleDimension = dimension;
     }

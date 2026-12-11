@@ -177,11 +177,8 @@ public class ItemKappaCompass extends Item {
             return false;
         }
         EntityMaid maid = (EntityMaid) target;
-        if (!maid.isOwnedBy(player)) {
-            return false;
-        }
         if (player.isSneaking()) {
-            maid.clearSchedulePoints();
+            maid.resetScheduleToWorkPoint();
             player.addChatMessage(new ChatComponentTranslation("message.touhou_little_maid.kappa_compass.maid_clear"));
             player.worldObj.playSoundAtEntity(player, InitSounds.COMPASS_POINT, 0.8F, 1.5F);
             return true;

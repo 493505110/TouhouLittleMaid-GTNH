@@ -11608,3 +11608,48 @@ verifyMaidDedicatedAcceptanceJars --offline --no-problems-report` 随后通过�
 43 任务（11 执行）；35 类正式控制器及 6 类 addon 的 Java 17 字节码检查通过，生产 SHA 未变。
 最终包含其它待修复差异的新固定包 Java 17 / 25 双阶段及完整客户端重验尚待执行，
 本片独立发布专项不替代该项。上述原生玩家使用本地 EmbeddedChannel，不代表真实 socket 多客户端。
+
+## 430. P2 / P3：河童罗盘访问与日程清除（AUD-102 / 103）
+
+2026-12-12 在照片专项正常退出后，先仅安装独立罗盘夹具，保留未修复生产。
+Temurin JDK `25.0.5.1+2` 两次 `spotlessApply build runServer` 的生产 / 夹具编译及 build 任务均完成，
+随后由专项失败使整个命令以 1 退出；不是编译失败的负基线。命令公共参数为：
+
+```powershell
+.\gradlew.bat -I scripts/maid-kappa-alignment-smoke.gradle -PkappaAlignmentSmokeNativeJdk=true spotlessApply build runServer --offline --no-problems-report
+```
+
+分别增加 `-PkappaAlignmentMode=access` / `reset` 与
+`-PkappaAlignmentDir=_work/maid-kappa-alignment-smoke/baseline-access-20261212` /
+`baseline-reset-20261212`。`_work/kappa-alignment-fix-20261212/baseline-access.log` 的首个失败为
+`access ownership=1 creative=false sneaking=false sitting=true native player interaction succeeds`；
+`baseline-reset.log` 首个失败为
+`reset creative=false home=false missingWork=false sitting=true work expected=34,80,34`。
+两者各有唯一 `MAID_KAPPA_ALIGNMENT_FAIL`、没有 suite PASS，`result.txt=FAIL`，服务端保存世界后正常退出。
+access 总命令为 `BUILD FAILED in 2m 45s`，reset 为 `BUILD FAILED in 41s`；两次仅由 runner 要求 PASS 拒绝预期失败。
+
+随后生产移除额外归属限制，增加罗盘专用 `resetScheduleToWorkPoint`，保留原 work、
+idle / rest 回到 work、configured=false、当前维度并更新原生活动限制。缺省 work 映射上游初始 ZERO；
+相机回滚依赖的通用 `clearSchedulePoints` 保持三点清空契约。
+相同命令的 mode=all、目录 `fixed-all-20261212` 为 `BUILD SUCCESSFUL in 2m 17s`，
+37 任务（16 执行），`result.txt=PASS`，实际 marker 为
+`MAID_KAPPA_ALIGNMENT_PASS mode=all accessCases=24 resetCases=12 controlCases=6 checks=633
+nativePlayerInteraction=true accessChecked=true resetChecked=true sittingStates=true actualSocket=false`。
+
+42 场景覆盖 owner / visitor / wild、生存 / 创造、写入 / 潜行清除、坐 / 立，home 开 / 关、
+原工作点远于女仆当前位置、缺省 work、跨维度旧日程、三类活动限制中心 / 半径及 NBT 重载即时限制；
+还检查原生 GUI fallback、无数据 / 维度拒绝、手持数量 / 归属 / 坐姿守恒和相机通用清空。
+阶段生产为 `build/libs/touhou_little_maid-109b2c3-master+109b2c3be2-dirty.jar`，
+长度 30,545,725 字节，SHA-256 `23A7D0D4CCB8FEBBAEA9EF70830B4E714F3219966A24461AC022F7D977637E11`。
+原生玩家使用本地 EmbeddedChannel；精简开发运行不代替固定发布 JAR / 完整 GTNH 多客户端。
+
+修订旧清除契约后的 `maid-item-interaction-smoke.gradle` 以
+`-PitemInteractionSmokeNativeJdk=true spotlessApply build runServer --offline --no-problems-report`
+通过，日志 `shared-interaction.log` 为 `BUILD SUCCESSFUL in 44s`，并输出
+`MAID_ITEM_INTERACTION_PASS ... compass=write/clear/no-data creative=real-stack/count/durability/nbt`。
+原罗盘 / 比较器回归也已通过：`maid-compass-comparator-smoke.gradle` 加
+`-PcompassComparatorSmokeNativeJdk=true spotlessApply build runServer --offline --no-problems-report`，
+日志 `compass-comparator.log` 为 `BUILD SUCCESSFUL in 44s`，实际
+`MAID_COMPASS_COMPARATOR_PASS mode=all checks=107 nativeOwner=true partialRewrite=true rawCount=true
+homeCenter=true scheduledComparator=true`，两项共享回归均以 0 正常退出。
+最终固定包双版本专服及完整客户端统一待后续切片收尾。
