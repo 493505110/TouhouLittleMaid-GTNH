@@ -49,9 +49,8 @@ public final class GetExpBottleEvent {
 
         maid.setExperience(experience - XP_PER_BOTTLE * count);
         bottles.stackSize -= count;
-        if (bottles.stackSize == 0) {
-            player.inventory.setInventorySlotContents(player.inventory.currentItem, null);
-        }
+        // PORT: Native player completion restores creative count or destroys the exhausted survival stack
+        // and posts PlayerDestroyItemEvent. Keep the original stack in hand until that completion.
         maid.playSound("random.pop", 0.2F, ((world.rand.nextFloat() - world.rand.nextFloat()) * 0.7F + 1.0F) * 2.0F);
         MaidAchievements.TAKE_MAID_XP.award(player);
     }

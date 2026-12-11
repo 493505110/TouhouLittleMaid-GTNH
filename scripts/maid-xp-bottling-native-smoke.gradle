@@ -1,0 +1,63 @@
+// MIT. Native player completion for XP bottling, isolated from the production distribution.
+gradle.beforeProject { p ->
+    p.afterEvaluate {
+        if (p == p.rootProject) {
+            def smoke = p.sourceSets.create('maidXpBottlingNativeRegression')
+            smoke.java.srcDir(p.file('src/smoke/java'))
+            smoke.java.include('**/MaidXpBottlingNativeSmoke.java')
+            smoke.compileClasspath += p.sourceSets.main.output + p.sourceSets.main.compileClasspath
+            p.tasks.named(smoke.compileJavaTaskName, JavaCompile).configure {
+                dependsOn(p.tasks.named('classes'))
+                options.release.set(17)
+            }
+            def directory = p.layout.projectDirectory.dir('_work/maid-xp-bottling-native-smoke/package')
+            def development = p.tasks.register('maidXpBottlingNativeDevJar', Jar) {
+                dependsOn(p.tasks.named(smoke.classesTaskName))
+                from(smoke.output)
+                destinationDirectory.set(directory)
+                archiveFileName.set('tlm-xp-bottling-native-smoke-dev.jar')
+            }
+            def release = p.tasks.named('reobfJar').get()
+            p.tasks.register('packageMaidXpBottlingNativeSmoke', release.class.superclass) {
+                setInputJarFromTask(development)
+                mcVersion.set(release.mcVersion)
+                srg.set(release.srg)
+                fieldCsv.set(release.fieldCsv)
+                methodCsv.set(release.methodCsv)
+                exceptorCfg.set(release.exceptorCfg)
+                recompMcJar.set(release.recompMcJar)
+                referenceClasspath.from(release.referenceClasspath, smoke.compileClasspath)
+                destinationDirectory.set(directory)
+                archiveFileName.set('tlm-xp-bottling-native-smoke.jar')
+            }
+            p.tasks.named('runServer', JavaExec).configure {
+                dependsOn(p.tasks.named(smoke.classesTaskName))
+                def modern = p.tasks.named('runServer25').get()
+                classpath = modern.classpath.plus(smoke.output)
+                extraJvmArgs.addAll(modern.extraJvmArgs)
+                javaLauncher.set(p.javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) })
+                systemProperty('gradlestart.bouncerServer', 'com.gtnewhorizons.retrofuturabootstrap.Main')
+                doFirst {
+                    def run = p.file(p.findProperty('xpBottlingNativeDir') ?: "_work/maid-xp-bottling-native-smoke/run-${System.currentTimeMillis()}")
+                    if (run.exists()) throw new GradleException('Native XP bottling smoke requires a fresh directory: ' + run)
+                    run.mkdirs()
+                    workingDir(run)
+                    new File(run, 'eula.txt').text = 'eula=true\n'
+                    def settings = new Properties()
+                    ['server-ip':'127.0.0.1', 'server-port':'0', 'online-mode':'false', 'level-name':'world',
+                     'level-type':'FLAT', 'level-seed':'0', 'generate-structures':'false', 'spawn-animals':'true',
+                     'spawn-monsters':'false', 'spawn-npcs':'false', 'difficulty':'1', 'view-distance':'3',
+                     'snooper-enabled':'false'].each { key, value -> settings.setProperty(key, value) }
+                    new File(run, 'server.properties').withOutputStream { settings.store(it, 'Native XP bottling smoke') }
+                    logger.lifecycle('Native XP bottling smoke directory: ' + run)
+                }
+                doLast {
+                    def result = new File(workingDir, 'result.txt')
+                    if (!result.isFile() || result.text.trim() != 'PASS') {
+                        throw new GradleException('Native XP bottling smoke did not report PASS: ' + workingDir)
+                    }
+                }
+            }
+        }
+    }
+}

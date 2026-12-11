@@ -11654,7 +11654,7 @@ nativePlayerInteraction=true accessChecked=true resetChecked=true sittingStates=
 homeCenter=true scheduledComparator=true`，两项共享回归均以 0 正常退出。
 最终固定包双版本专服及完整客户端统一待后续切片收尾。
 
-## 431. P3：经验装瓶原生玩家完成（AUD-104，验证中）
+## 431. P3：经验装瓶原生玩家完成（AUD-104）
 
 2026-12-12 罗盘切片提交后，仅应用经验装瓶新夹具，保持生产旧清槽实现。
 Temurin JDK `25.0.5.1+2` 执行
@@ -11668,6 +11668,32 @@ Temurin JDK `25.0.5.1+2` 执行
 `run-release.ps1 -JavaMajor 17 -ExpectNegativeBaseline` 的独立完整服务端，目录
 `release-negative-20261212-024537-674/`，实际 Java 为 `17.0.21`。
 控制器 preInit 已检查 `EntityMaid`、实际 `GetExpBottleEvent` 来自固定生产 JAR，
-runtime marker 的生产 / 控制器 SHA 均匹配；当前运行仍未终态，没有场景通过结论。
+runtime marker 的生产 / 控制器 SHA 均匹配；随后运行以 0 正常退出，
+`verification.json=NEGATIVE_BASELINE_CONFIRMED`。
 负基线只接受首例生存普通末瓶的原生销毁事件 `expected=1 actual=0`、零完成场景、
 唯一 suite FAIL 及正常退出，不把启动异常当作缺陷复现。
+实际精确失败为 `java.lang.AssertionError: creative=false sneaking=false exhaust=true native item-destroy
+event count expected=1 actual=0`，`completedCases=0`，0 个 case / summary PASS、唯一 FAIL；
+运行后 221 个 retained 文件、实际 handler / production / controller 来源及 SHA 复核通过。
+该结果证明旧 DF38 的原生末瓶销毁缺陷，不作为新包通过。随后应用只删除手动清槽的最小修复。
+
+同一 JDK 25 命令随后以 `BUILD SUCCESSFUL in 2m 36s` 完成，38 任务（20 执行），
+日志为 `_work/experience-bottle-fix-20261212/fixed-build.log`。新生产冻结为该目录
+`inputs/touhou_little_maid-fixed.jar`，SHA-256
+`915785A49E511778DA6D4D4548A7547872588FF45BD4F16FB387719A589219A3`，
+与原冻结控制器共同运行 `release-acceptance-20261212-025814-010/`。
+实际 Java `17.0.21`，八个 case PASS、唯一 summary、零失败 marker、`result.txt=PASS`；
+Java / runner 均以 0 正常退出，`verification.json=PASS`。运行后 221 个 retained 文件、
+实际生产 / handler / 控制器来源及两个注入 JAR 的 SHA 全部核对通过。
+实际 summary 为 `MAID_XP_BOTTLING_NATIVE_PASS cases=8 checks=86 nativePlayerInteraction=true
+creativeRestore=true itemDestroyEvents=true experienceCost=12 ownerStable=true actualSocket=false`。
+覆盖生存 / 创造 × 普通 / 潜行 × 末瓶 / 部分瓶，检查真实产物、每瓶 12 经验、原栈引用与数量、
+生存耗尽时一次原生销毁事件、其余零次，以及主人、坐姿和无 GUI fallback。
+
+八场景已按相同检查逻辑接入正式 write 阶段，runner 强制唯一完整 summary；
+JDK 25 执行 `-I scripts/maid-dedicated-acceptance.gradle spotlessApply build
+verifyMaidDedicatedAcceptanceJars --offline --no-problems-report`，日志 `formal-build.log` 为
+`BUILD SUCCESSFUL in 42s`，43 任务（11 执行）。正式控制器 38 类和独立 addon 6 类的 Java 17
+字节码 / 包隔离检查通过，生产 SHA 保持 915785。最终新固定包的 Java 17 / 25 双阶段、
+完整客户端验收继续待其余切片收尾后执行，不借用本专项替代。
+本专项使用本地 EmbeddedChannel，不代表独立真实 socket 多客户端；掉落取消保护保持原有规则。
