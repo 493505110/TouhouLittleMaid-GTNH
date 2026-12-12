@@ -67,7 +67,8 @@ public class TaskFeedOwner implements IFeedTask {
         if (isHoneyBottle(stack)) {
             return owner.isPotionActive(Potion.poison.id) ? Priority.HIGH : Priority.NONE;
         }
-        if (stack.getItem() == Items.golden_apple) {
+        // PORT: only ordinary GOLDEN_APPLE has the upstream low-health priority override.
+        if (stack.getItem() == Items.golden_apple && stack.getItemDamage() == 0) {
             return owner.getHealth() * 2.0F < owner.getMaxHealth() ? Priority.HIGH : Priority.LOWEST;
         }
         if (stack.getItem() instanceof ItemFood food) {

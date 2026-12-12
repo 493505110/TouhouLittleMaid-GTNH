@@ -79,6 +79,7 @@ public final class DedicatedAcceptanceSmoke {
         DedicatedMealRemainderChecks.registerItems();
         DedicatedMealDispatchChecks.register();
         verifyMealDispatchSources();
+        verifyOwnerFeedPrioritySources();
         DedicatedMealFollowupChecks.register();
         verifyMealFollowupSources();
         DedicatedPickupParityChecks.register();
@@ -273,6 +274,30 @@ public final class DedicatedAcceptanceSmoke {
                     .digest(Files.readAllBytes(path)));
     }
 
+    private static void verifyOwnerFeedPrioritySources() throws Exception {
+        Path production = localJarSource(EntityMaid.class);
+        Path controller = localJarSource(DedicatedAcceptanceSmoke.class);
+        require(!production.equals(controller), "owner priority production/controller separation");
+        require(
+            localJarSource(DedicatedOwnerFeedPriorityChecks.class).equals(controller),
+            "owner priority shared helper in formal controller JAR");
+        for (String name : new String[] { "task.TaskFeedOwner", "entity.ai.EntityAIMaidFeedOwner",
+            "task.MaidTaskManager", "entity.passive.MaidInventory", "api.task.IFeedTask",
+            "entity.task.meal.MaidFoodEffects" }) {
+            require(
+                localJarSource(Class.forName("com.github.tartaricacid.touhoulittlemaid." + name)).equals(production),
+                "owner priority production source " + name);
+        }
+        System.out.println(
+            "DEDICATED_OWNER_FEED_PRIORITY_SOURCE_PASS helper=" + controller
+                + " production="
+                + production
+                + " helperSha256="
+                + mealDispatchSha256(controller)
+                + " productionSha256="
+                + mealDispatchSha256(production));
+    }
+
     static void verifyIndependentAddon() {
         try {
             require(Loader.isModLoaded("tlm_independent_backpack_addon"), "actual independent addon mod loaded");
@@ -366,6 +391,9 @@ public final class DedicatedAcceptanceSmoke {
                             checks.run(world, "all");
                         }
                         try (DedicatedPickupParityChecks checks = new DedicatedPickupParityChecks()) {
+                            checks.run(world, "all");
+                        }
+                        try (DedicatedOwnerFeedPriorityChecks checks = new DedicatedOwnerFeedPriorityChecks()) {
                             checks.run(world, "all");
                         }
                         int arrowCases = MaidArrowProtectionChecks.run(world);

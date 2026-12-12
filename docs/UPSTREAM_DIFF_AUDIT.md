@@ -2214,14 +2214,19 @@ dispatcher 重复调用自定义 hook，失败日志没有给出实际数量；�
 
 ### AUD-125：附魔金苹果误用普通金苹果的主人投喂优先级
 
-- 阶段 P3，严重度低；2026-12-12 静态确认，尚未实施或动态验证。
+- 阶段 P3，严重度低；2026-12-12 修复并完成独立发布包专项。
 - U `entity/task/TaskFeedOwner.java:72–96` 只对普通 `Items.GOLDEN_APPLE` 使用半血特殊规则，
   独立的附魔金苹果走普通食物饥饿优先级。L `task/TaskFeedOwner.java:70–80` 只判断
   `Items.golden_apple`，把目标1.7.10的metadata 1附魔变体一并处理。
 - 目标 `ItemAppleGold` 实际区分metadata 0 / 1；官方1.20.1映射和物品静态初始化证实两独立物品。
   健康20 / 饥饿16的主人面对附魔金苹果，上游返回HIGH，本端LOWEST，实际投喂AI因此拒绝。
   修复应限定普通变体，保留目标原生食用药效及其它投喂规则；与AUD107反向玩家喂女仆入口不同。
-  证据及最小候选见 `_work/audit-after124-resume-20261212/`，公开优先级 / 实际AI专项待补。
+  独立候选、旧包反例和修复包实际AI证据见 `_work/audit-after124-resume-20261212/` 及 `TESTING.md` 第447节。
+
+- 已修复：特殊低血量优先级只识别1.7.10 `Items.golden_apple` metadata 0；metadata 1回到普通食物
+  饥饿优先级。旧冻结包精确复现预期断言，修复包14例 / 175检查通过（8公开priority、6实际AI、
+  4次原生食用完成）；JDK25完整构建、Java17 controller/addon隔离及正式runner 24项owner / 29项
+  synthetic formal contract通过，证据见 `TESTING.md` 第447节。
 
 ### AUD-126：替身地藏在交互事件总线内提前销毁玩家手物
 

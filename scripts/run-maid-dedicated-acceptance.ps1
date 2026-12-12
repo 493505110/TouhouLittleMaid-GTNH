@@ -702,6 +702,133 @@ function Assert-PickupParityFormalEvidence([string]$Log, [string]$Phase, [string
     } else { throw 'Explicit dedicated phase required' }
 }
 
+function Get-OwnerFeedPriorityContract([string]$SelectedMode) {
+    $names = switch ($SelectedMode) {
+        'enchanted-priority-negative' { 'priority-enchanted-high' }
+        'all' {
+            'priority-enchanted-high'; 'priority-enchanted-low'; 'priority-enchanted-lowest';
+            'priority-ordinary-healthy'; 'priority-ordinary-dying'; 'priority-ordinary-half';
+            'priority-enchanted-half'; 'priority-enchanted-full'; 'ai-enchanted-main-high';
+            'ai-enchanted-off-low'; 'ai-enchanted-bag-half'; 'ai-ordinary-main-refuse';
+            'ai-ordinary-off-dying'; 'ai-enchanted-bag-full-refuse'
+        }
+        default { throw "Unknown owner priority mode: $SelectedMode" }
+    }
+    $all = $SelectedMode -ceq 'all'
+    [pscustomobject]@{mode=$SelectedMode; cases=@($names).Count; manualWorldUpdates=0;
+        publicPriorityCases=$(if ($all) {8} else {1}); actualAiCases=$(if ($all) {6} else {0});
+        directGoalUpdates=$(if ($all) {6} else {0}); nativeItemCompletions=$(if ($all) {4} else {0});
+        caseMarkers=@($names | ForEach-Object { 'MAID_OWNER_FEED_PRIORITY_CASE_PASS case=' + $_ });
+        expectedAssertion=$(if (!$all) {'java.lang.AssertionError: AUD125 enchanted golden apple uses food priority for a hungry healthy owner'} else {$null})}
+}
+
+function Assert-OwnerFeedPriorityEvidence([string]$Log, [string]$Result, [int]$ExitCode, [string]$SelectedMode, [bool]$Negative) {
+    $contract = Get-OwnerFeedPriorityContract $SelectedMode
+    if ($Negative -and !$contract.expectedAssertion) { throw 'Negative baseline must select the independent enchanted priority mode' }
+    $summaryCount = [regex]::Matches($Log, 'MAID_OWNER_FEED_PRIORITY_PASS(?:\s|$)').Count
+    $caseCount = [regex]::Matches($Log, 'MAID_OWNER_FEED_PRIORITY_CASE_PASS(?:\s|$)').Count
+    $failureCount = [regex]::Matches($Log, 'MAID_OWNER_FEED_PRIORITY_FAIL(?:\s|$)').Count
+    $summaryMatches = [regex]::Matches($Log,
+        'MAID_OWNER_FEED_PRIORITY_PASS mode=([a-z-]+) cases=(\d+) checks=(\d+) publicPriorityCases=(\d+) actualAiCases=(\d+) directGoalUpdates=(\d+) nativeItemCompletions=(\d+) manualWorldUpdates=(\d+) schedulerDriven=false actualSocket=false(?=\r?$)', [Text.RegularExpressions.RegexOptions]::Multiline)
+    $caseMatches = [regex]::Matches($Log, 'MAID_OWNER_FEED_PRIORITY_CASE_PASS case=[^\r\n]*')
+    $failureMatches = [regex]::Matches($Log, 'MAID_OWNER_FEED_PRIORITY_FAIL mode=([a-z-]+) completedCases=(\d+) [^\r\n]*')
+    $checks = $null
+    if ($Negative) {
+        $expected = 'MAID_OWNER_FEED_PRIORITY_FAIL mode=' + $SelectedMode + ' completedCases=0 ' + $contract.expectedAssertion
+        $assertions = [regex]::Matches($Log, '(?m)(?:^|\]: )(java\.lang\.AssertionError: [^\r\n]*)')
+        if ($ExitCode -ne 0 -or $Result -cne 'FAIL' -or $failureCount -ne 1 -or $failureMatches.Count -ne 1 -or
+            $failureMatches[0].Value -cne $expected -or $assertions.Count -ne 1 -or
+            $assertions[0].Groups[1].Value -cne $contract.expectedAssertion -or $summaryCount -ne 0 -or $caseCount -ne 0) {
+            throw 'Expected enchanted golden apple priority defect was not independently reproduced'
+        }
+    } else {
+        if ($ExitCode -ne 0 -or $Result -cne 'PASS' -or $failureCount -ne 0 -or
+            $summaryCount -ne 1 -or $summaryMatches.Count -ne 1 -or
+            $summaryMatches[0].Groups[1].Value -cne $SelectedMode -or
+            [int]$summaryMatches[0].Groups[2].Value -ne $contract.cases -or
+            [int]$summaryMatches[0].Groups[3].Value -le 0 -or
+            [int]$summaryMatches[0].Groups[4].Value -ne $contract.publicPriorityCases -or
+            [int]$summaryMatches[0].Groups[5].Value -ne $contract.actualAiCases -or
+            [int]$summaryMatches[0].Groups[6].Value -ne $contract.directGoalUpdates -or
+            [int]$summaryMatches[0].Groups[7].Value -ne $contract.nativeItemCompletions -or
+            [int]$summaryMatches[0].Groups[8].Value -ne $contract.manualWorldUpdates -or
+            $caseCount -ne $contract.caseMarkers.Count -or $caseMatches.Count -ne $contract.caseMarkers.Count) {
+            throw "Owner feeding priority acceptance failed or reports different mode/counts: $SelectedMode"
+        }
+        for ($index = 0; $index -lt $contract.caseMarkers.Count; $index++) {
+            if ($caseMatches[$index].Value -cne $contract.caseMarkers[$index]) { throw 'Missing, duplicate or reordered owner priority case marker' }
+        }
+        $checks = [int]$summaryMatches[0].Groups[3].Value
+    }
+    [pscustomobject]@{mode=$SelectedMode; cases=$contract.cases; manualWorldUpdates=$contract.manualWorldUpdates;
+        publicPriorityCases=$contract.publicPriorityCases; actualAiCases=$contract.actualAiCases;
+        directGoalUpdates=$contract.directGoalUpdates; nativeItemCompletions=$contract.nativeItemCompletions;
+        caseMarkers=$caseCount; summaryMarkers=$summaryCount; failureMarkers=$failureCount; checks=$checks}
+}
+
+function Assert-OwnerFeedPriorityRuntimeSources([string]$RunDirectory, $Manifest) {
+    $mods = Join-Path $RunDirectory 'mods'
+    $controller = Join-Path $mods 'tlm-dedicated-acceptance.jar'
+    $release = Join-Path $mods 'touhou_little_maid-current.jar'
+    $required = @{
+        'smoke/DedicatedOwnerFeedPriorityChecks' = $controller
+        'entity/passive/EntityMaid' = $release
+        'task/TaskFeedOwner' = $release
+        'entity/ai/EntityAIMaidFeedOwner' = $release
+        'task/MaidTaskManager' = $release
+        'entity/passive/MaidInventory' = $release
+        'api/task/IFeedTask' = $release
+        'entity/task/meal/MaidFoodEffects' = $release
+    }
+    $sources = @{}
+    foreach ($name in $required.Keys) { $sources[$name] = [Collections.Generic.List[string]]::new() }
+    foreach ($file in Get-ChildItem -LiteralPath $mods -Recurse -File -Filter '*.jar') {
+        $zip = [IO.Compression.ZipFile]::OpenRead($file.FullName)
+        try {
+            foreach ($name in $required.Keys) {
+                if ($null -ne $zip.GetEntry('com/github/tartaricacid/touhoulittlemaid/' + $name + '.class')) {
+                    $sources[$name].Add($file.FullName)
+                }
+            }
+        } finally { $zip.Dispose() }
+    }
+    foreach ($name in $required.Keys) {
+        if ($sources[$name].Count -ne 1 -or !$sources[$name][0].Equals($required[$name], [StringComparison]::OrdinalIgnoreCase)) {
+            throw "Dedicated owner priority class needs one correct injected JAR source: $name"
+        }
+    }
+    foreach ($name in @('tlm-dedicated-acceptance.jar', 'touhou_little_maid-current.jar')) {
+        $inputs = @($Manifest | Where-Object { $_.injected -and $_.name -ceq $name })
+        if ($inputs.Count -ne 1 -or (Get-FileHash -LiteralPath (Join-Path $mods $name) -Algorithm SHA256).Hash -cne $inputs[0].sha256) {
+            throw "Dedicated owner priority runtime JAR differs from frozen injected input: $name"
+        }
+    }
+}
+
+function Assert-OwnerFeedPriorityFormalEvidence([string]$Log, [string]$Phase, [string]$RunDirectory, $Manifest) {
+    Assert-OwnerFeedPriorityRuntimeSources $RunDirectory $Manifest
+    $sources = [regex]::Matches($Log,
+        'DEDICATED_OWNER_FEED_PRIORITY_SOURCE_PASS helper=([^\r\n]+) production=([^\r\n]+) helperSha256=([0-9A-F]{64}) productionSha256=([0-9A-F]{64})(?=\r?$)',
+        [Text.RegularExpressions.RegexOptions]::Multiline)
+    if ($sources.Count -ne 1 -or [regex]::Matches($Log, 'DEDICATED_OWNER_FEED_PRIORITY_SOURCE_PASS(?:\s|$)').Count -ne 1) {
+        throw 'Dedicated phase lacks unique owner feeding priority source provenance'
+    }
+    $source = $sources[0]
+    $controllerInputs = @($Manifest | Where-Object { $_.injected -and $_.name -ceq 'tlm-dedicated-acceptance.jar' })
+    $releaseInputs = @($Manifest | Where-Object { $_.injected -and $_.name -ceq 'touhou_little_maid-current.jar' })
+    if ($controllerInputs.Count -ne 1 -or $releaseInputs.Count -ne 1 -or
+        !$source.Groups[1].Value.Equals((Join-Path $RunDirectory 'mods/tlm-dedicated-acceptance.jar'), [StringComparison]::OrdinalIgnoreCase) -or
+        !$source.Groups[2].Value.Equals((Join-Path $RunDirectory 'mods/touhou_little_maid-current.jar'), [StringComparison]::OrdinalIgnoreCase) -or
+        $source.Groups[3].Value -cne $controllerInputs[0].sha256 -or $source.Groups[4].Value -cne $releaseInputs[0].sha256) {
+        throw 'Dedicated owner priority actual source/SHA differs from frozen injected JARs'
+    }
+    if ($Phase -ceq 'write') {
+        Assert-OwnerFeedPriorityEvidence $Log 'PASS' 0 'all' $false | Out-Null
+    } elseif ($Phase -ceq 'read') {
+        if ($Log.Contains('MAID_OWNER_FEED_PRIORITY_')) { throw 'Dedicated read must not repeat owner feeding priority suite' }
+    } else { throw 'Explicit dedicated phase required' }
+}
+
 Push-Location $repo
 try {
     $java = (Resolve-Path -LiteralPath $JavaExecutable).Path
@@ -796,6 +923,7 @@ pause-when-empty-seconds=0
         topLevelModJars=(Get-ChildItem -LiteralPath (Join-Path $run 'mods') -Filter '*.jar' -File).Count;
         allModDirectoryJars=(Get-ChildItem -LiteralPath (Join-Path $run 'mods') -Recurse -Filter '*.jar' -File).Count} | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $run 'runtime.json')
     foreach ($phase in @('write','read')) {
+        Assert-OwnerFeedPriorityRuntimeSources $run $manifest
         Assert-PickupParityRuntimeSources $run $manifest
         Assert-MealFollowupRuntimeSources $run $manifest
         # These arguments are generated constants or validated integer/enum values, with no
@@ -892,6 +1020,7 @@ pause-when-empty-seconds=0
             }
             foreach ($marker in $extra) { if (!$log.Contains($marker)) { throw "Dedicated $phase lacks marker: $marker" } }
             Assert-MealDispatchFormalEvidence $log $phase $run $manifest | Out-Null
+            Assert-OwnerFeedPriorityFormalEvidence $log $phase $run $manifest | Out-Null
             Assert-MealFollowupFormalEvidence $log $phase $run $manifest | Out-Null
             Assert-PickupParityFormalEvidence $log $phase $run $manifest | Out-Null
             if ($phase -eq 'write') {

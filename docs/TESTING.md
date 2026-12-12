@@ -12545,3 +12545,31 @@ Et Futurum与无兼容模组的Mending JDK25开发回归分别通过：
 及成功构建日志；它们仅为开发回归，不代表完整发布包验收。
 第446节所述负例、正例、冻结包、控制器与工具SHA均保存在该节所列证据根。
 AUD-123/124已完成；最终合并包仍需同冻结的Java17 / Java25完整GTNH及客户端视觉验收。
+
+## 447. P3：主人投喂附魔金苹果优先级（AUD-125）
+
+2026-12-12，证据位于 `_work/audit-after124-resume-20261212/`。AUD-125独立夹具构建命令：
+`.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-owner-feed-priority-smoke.gradle -I scripts/maid-dedicated-acceptance.gradle spotlessApply build packageMaidOwnerFeedPrioritySmoke verifyMaidDedicatedAcceptanceJars`。
+修复前完整构建47任务（19执行）成功；冻结 `inputs-before125/manifest.json` 的生产 / 控制器SHA为
+`EE671F553D566D9F133311D8268BD2E3CDB8522DC17A4D1EAA911077EEDB0C08` /
+`BE5E60F8A6C29CA79F47424C9E687D0DDA401680D22B9746CFF64DBDCFEE5763`。
+Java17.0.21旧包运行 `release-enchanted-priority-negative-negative-20261212-112957-796` 精确复现
+`AUD125 enchanted golden apple uses food priority for a hungry healthy owner`，completedCases=0、
+零PASS case / summary、唯一目标FAIL、运行器退出0，18保留输入来源 / SHA核验通过。
+
+应用production patch `2FC9397D` 后重新完整构建47任务（20执行）成功。冻结源错误最初选到旧commit文件名，
+未将该包用于修复后测试；保留在 `inputs-after125-stale-source-path/` 并记录
+`after125-stale-freeze-audit.json`。纠正后的实际发布JAR来自当前构建的
+`touhou_little_maid-beead9b-master+beead9bb17-dirty.jar`，SHA
+`3CB48669BE3236FF8D073BE9AB039C664ECA20BBEFCA4F270E046841BE98FB18`；其
+`TaskFeedOwner.class` SHA从旧包 `825A245A...` 变为 `D85AFAEF...`。原控制器SHA仍为BE5E60F8。
+同一纠正冻结包在 `release-all-acceptance-20261212-113722-142` 实际通过all14 / 175检查：
+8公开priority、6次实际AI goal、4次真实原生食用完成、0手动World.update；Java17.0.21、
+生产与controller分离及逐类来源 / SHA均通过。
+
+随后严格应用正式接线片 `8E6B623D`，write复用唯一helper并核对真实生产 / controller来源，read只核来源且
+拒绝整个 `MAID_OWNER_FEED_PRIORITY_` 前缀。包含两个required init script的最终JDK25完整构建成功
+47任务（7执行），正式controller 82类、addon 6类的Java17隔离通过。实际根runner AST / synthetic
+checker报告 `owningChecks=24 syntheticChecks=29`；该检查器不启动JVM。最终合并发布包仍需完整GTNH
+Java17 / Java25及客户端visual验收。
+复跑结果保存在 `formal-build-final.log`（SHA-256 `606C14257163711C1D9773AAC96F8F86F70CC14CEA9E118811E09E67BCE3C04E`）。
