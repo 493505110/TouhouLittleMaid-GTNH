@@ -12649,3 +12649,57 @@ SHA `7CE27A82E2952A548965BE9936B95089C04F529886408D0FF07C55C57606274A`、addon S
 正式controller SHA为 `D7745ECE8FB38A73BA1BACC0853EDE86E4DA45BC8D0300D82D47592A74953C75`。
 以上为独立专项及正式接线构建，尚未执行最终合并同冻结包的完整GTNH Java17 / Java25 write/read或
 242模组客户端visual。实际拾取入口重复女仆策略门的后继AUD-130另行处理；性能优化继续暂停。
+
+## 450. P3：主人喂药容器合并与原生交互完成（AUD-127）
+
+2026-12-12，恢复时HEAD为 `0250e0e`。上次仅夹具已应用的构建仍在运行；核对终态后发现
+`EmbeddedChannel.finishAndReleaseAll()` 不存在于目标Netty4.0.10。以实际jar的javap验证
+`finish`、`readInbound`、`readOutbound` 和 `ReferenceCountUtil.release` 后修正清理，
+`fixture-build-fixed.log` 完整构建通过51s。初次fixture控制器的两个旧包负例已复现，但随后扩展了
+切手 / 晚耗尽范围，因此以下以最终同一控制器重新运行的结果为正式证据。
+
+修复保留原药物引用，容器按原生库存合并优先顺序返还；入包时仅将耗尽源槽适配为null空槽。
+`MaidPotionContainerMixin` 在实际 `EntityPlayer#interactWith` 的成功实体分支比较 / 销毁位置完成原栈。
+目标源码的getter ordinal1和destroy ordinal1均已核对；满包时容器占据原手槽仍保留容器。
+复核还修正两个候选遗漏：晚监听器切手不能阻止原药物销毁，返还容器时尚有余栈而监听器随后耗尽并
+切手也应完成。异常不进入完成队列；嵌套交互分别弹出自己的作用域后再发事件。
+
+原生API边界：现代Forge在该事件传交互前的 `itemstack1` 副本，目标1.7.10 Forge清槽后传
+已耗尽原引用。本端保留目标事件payload，未宣称两平台payload值 / 引用等价；容器占手或监听器切手时
+同样传目标耗尽引用，并保留替换手物。上游Forge补丁证据在
+`_work/audit-after125-resume-20261212/player-forge-patch.txt`。
+
+在JDK25.0.5.1+2执行（配置缓存保持默认）：
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-potion-container-smoke.gradle -I scripts/maid-dedicated-acceptance.gradle spotlessApply build packageMaidPotionContainerSmoke verifyMaidDedicatedAcceptanceJars
+```
+
+最终实现构建 `after127-late-exhaust-build.log` 成功1m34s、47任务（24执行），正式controller90类 /
+addon6类通过Java17 class-file隔离。冻结输入在 `_work/aud127-final-candidate-20261212/`：
+
+- 未修生产 `inputs-before127/production.jar` SHA-256 `A1A3AC1D036E3A91C1FC289A8B0F364153B59704830AE261CF64BA0AC12E4F77`。
+- 修后生产 `inputs-after127/production.jar` SHA-256 `CC18080B26AC6B48CE910090C84CD9D84444D5B6C3389B4B8FB1C6E7D0263F8B`。
+- 独立控制器 `inputs-after127/controller.jar` SHA-256 `8C8B436DC1DDDDE60530259002D251BCEC4258E33651D31C1AB5BA47B01B9279`。
+- 正式控制器 `A65D69D17258E7CF70EE76A1CDFAF54B1175BA36EB467E3831C9CB7C58742505`；addon保持 `2B76465DB3DE359CDF08AFC02A20BF8265113F41BC6015D53747BB0F365640C9`。
+
+使用 `scripts/run-maid-potion-container-smoke.ps1`、Java17.0.21及
+`_work/trimmed-release-template-20261212/v2/server`，同一最终独立控制器先后运行旧包
+`container-merge` / `native-destroy` 的 `-ExpectNegativeBaseline`。
+`_work/maid-potion-container-smoke/release-container-merge-negative-20261212-135845-656` 与
+`release-native-destroy-negative-20261212-135952-558` 均为 `NEGATIVE_BASELINE_CONFIRMED`：
+精确目标断言、零case / summary通过、唯一FAIL、Java与runner退出0；旧包三项新增桥接类明确为ABSENT，
+原有owner、来源/SHA与18个保留输入仍强制核对。
+
+随后相同控制器运行修后包 `release-all-acceptance-20261212-140056-016`，`verification.json=PASS`，
+39个有序场景 / 399检查 / 43次真实非Fake `EntityPlayerMP#interactWith` / 16次销毁事件通过。
+覆盖药水 / 牛奶、末件 / 多件、生存 / 创造、合并 / 空槽 / 满包、切手、晚耗尽切手、恢复数量、
+异常后的下一次交互、同玩家嵌套、取消溢出掉落、药效 / 不可治愈效果 / NBT及三类拒绝控制。
+实际生产 / 交互 / handler / bridge / scope / mixin资源及controller来源、固定SHA、唯一summary、
+39case、零FAIL、18保留输入与正常退出均通过；0手动World更新，`actualSocket=false`。
+
+正式write在原生完成夹具关闭后以独立标志运行同一helper，read仅核来源并拒绝整段行为前缀。
+保留AUD-126来源加固与AUD-128合同；实际正式owner36项 / 合成29项、独立runner来源7项静态检查通过，
+新证据 `actual39-contract-validation.json` 明确替代旧37例合同。静态检查不能替代正式双阶段运行。
+本节是精简发布模板独立专项与正式接线构建，最终合并同冻结包的完整GTNH Java17 / Java25 write/read及
+242模组客户端visual仍待其它切片完成后执行。性能优化继续暂停。

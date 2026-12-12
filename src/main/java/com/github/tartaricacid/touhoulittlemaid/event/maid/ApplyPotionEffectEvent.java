@@ -8,6 +8,7 @@ import net.minecraft.item.ItemStack;
 import com.github.tartaricacid.touhoulittlemaid.api.event.InteractMaidEvent;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.init.MaidAchievements;
+import com.github.tartaricacid.touhoulittlemaid.util.MaidPotionContainerBridge;
 
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 
@@ -45,11 +46,8 @@ public final class ApplyPotionEffectEvent {
                 .nextFloat() * 0.4F);
         if (!player.capabilities.isCreativeMode) {
             ItemStack container = new ItemStack(milk ? Items.bucket : Items.glass_bottle);
-            if (--stack.stackSize == 0) {
-                player.inventory.setInventorySlotContents(player.inventory.currentItem, container);
-            } else if (!player.inventory.addItemStackToInventory(container)) {
-                player.dropPlayerItemWithRandomChoice(container, false);
-            }
+            --stack.stackSize;
+            MaidPotionContainerBridge.giveContainer(player, stack, container);
         }
     }
 }

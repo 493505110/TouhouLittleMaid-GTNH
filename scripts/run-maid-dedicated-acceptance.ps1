@@ -559,6 +559,63 @@ function Assert-MealFollowupFormalEvidence([string]$Log, [string]$Phase, [string
     } else { throw 'Explicit dedicated phase required' }
 }
 
+function Assert-JizoNativeRuntimeSources([string]$RunDirectory, $Manifest) {
+    $mods = Join-Path $RunDirectory 'mods'
+    $controller = Join-Path $mods 'tlm-dedicated-acceptance.jar'
+    $release = Join-Path $mods 'touhou_little_maid-current.jar'
+    $required = @{
+        'smoke/DedicatedJizoNativeChecks' = $controller
+        'entity/passive/EntityMaid' = $release
+        'entity/passive/MaidInteraction' = $release
+        'api/event/InteractMaidEvent' = $release
+        'event/maid/UseSubstituteJizoEvent' = $release
+        'item/ItemSubstituteJizo' = $release
+        'item/ModItems' = $release
+    }
+    $sources = @{}
+    foreach ($name in $required.Keys) { $sources[$name] = [Collections.Generic.List[string]]::new() }
+    foreach ($file in Get-ChildItem -LiteralPath $mods -Recurse -File -Filter '*.jar') {
+        $zip = [IO.Compression.ZipFile]::OpenRead($file.FullName)
+        try {
+            foreach ($name in $required.Keys) {
+                if ($null -ne $zip.GetEntry('com/github/tartaricacid/touhoulittlemaid/' + $name + '.class')) {
+                    $sources[$name].Add($file.FullName)
+                }
+            }
+        } finally { $zip.Dispose() }
+    }
+    foreach ($name in $required.Keys) {
+        if ($sources[$name].Count -ne 1 -or !$sources[$name][0].Equals($required[$name], [StringComparison]::OrdinalIgnoreCase)) {
+            throw "Dedicated Jizo native class needs one correct injected JAR source: $name"
+        }
+    }
+    foreach ($name in @('tlm-dedicated-acceptance.jar', 'touhou_little_maid-current.jar')) {
+        $inputs = @($Manifest | Where-Object { $_.injected -and $_.name -ceq $name })
+        if ($inputs.Count -ne 1 -or (Get-FileHash -LiteralPath (Join-Path $mods $name) -Algorithm SHA256).Hash -cne $inputs[0].sha256) {
+            throw "Dedicated Jizo native runtime JAR differs from frozen injected input: $name"
+        }
+    }
+}
+
+function Assert-JizoNativeSourceEvidence([string]$Log, [string]$RunDirectory, $Manifest) {
+    Assert-JizoNativeRuntimeSources $RunDirectory $Manifest
+    $sources = [regex]::Matches($Log,
+        'DEDICATED_JIZO_NATIVE_SOURCE_PASS helper=([^\r\n]+) production=([^\r\n]+) helperSha256=([0-9A-F]{64}) productionSha256=([0-9A-F]{64})(?=\r?$)',
+        [Text.RegularExpressions.RegexOptions]::Multiline)
+    if ($sources.Count -ne 1 -or [regex]::Matches($Log, 'DEDICATED_JIZO_NATIVE_SOURCE_PASS(?:\s|$)').Count -ne 1) {
+        throw 'Dedicated phase lacks unique Jizo native source provenance'
+    }
+    $source = $sources[0]
+    $controllerInputs = @($Manifest | Where-Object { $_.injected -and $_.name -ceq 'tlm-dedicated-acceptance.jar' })
+    $releaseInputs = @($Manifest | Where-Object { $_.injected -and $_.name -ceq 'touhou_little_maid-current.jar' })
+    if ($controllerInputs.Count -ne 1 -or $releaseInputs.Count -ne 1 -or
+        !$source.Groups[1].Value.Equals((Join-Path $RunDirectory 'mods/tlm-dedicated-acceptance.jar'), [StringComparison]::OrdinalIgnoreCase) -or
+        !$source.Groups[2].Value.Equals((Join-Path $RunDirectory 'mods/touhou_little_maid-current.jar'), [StringComparison]::OrdinalIgnoreCase) -or
+        $source.Groups[3].Value -cne $controllerInputs[0].sha256 -or $source.Groups[4].Value -cne $releaseInputs[0].sha256) {
+        throw 'Dedicated Jizo native actual source/SHA differs from frozen injected JARs'
+    }
+}
+
 function Get-PickupParityContract([string]$SelectedMode) {
     $pickup = @('item-reject','arrow-reject','item-capacity','arrow-capacity','item-basic','item-partial','arrow-basic',
         'pickup-controls','item-listener-dead','arrow-listener-dead','nearby-reject','nearby-capacity')
@@ -840,6 +897,119 @@ function Assert-OwnerFeedPriorityFormalEvidence([string]$Log, [string]$Phase, [s
     } else { throw 'Explicit dedicated phase required' }
 }
 
+function Get-PotionContainerContract([string]$SelectedMode) {
+    $names = switch ($SelectedMode) {
+        'container-merge' { 'potion-1-survival-merge' }
+        'native-destroy' { 'potion-1-survival-empty' }
+        'all' { 'potion-1-survival-merge'; 'potion-1-survival-empty'; 'potion-1-survival-full'; 'potion-1-creative-merge'; 'potion-1-creative-empty'; 'potion-1-creative-full'; 'potion-3-survival-merge'; 'potion-3-survival-empty'; 'potion-3-survival-full'; 'potion-3-creative-merge'; 'potion-3-creative-empty'; 'potion-3-creative-full'; 'potion-swap'; 'potion-exhaust-swap'; 'potion-restore'; 'potion-exception'; 'potion-nested'; 'potion-drop-cancelled'; 'milk-1-survival-merge'; 'milk-1-survival-empty'; 'milk-1-survival-full'; 'milk-1-creative-merge'; 'milk-1-creative-empty'; 'milk-1-creative-full'; 'milk-3-survival-merge'; 'milk-3-survival-empty'; 'milk-3-survival-full'; 'milk-3-creative-merge'; 'milk-3-creative-empty'; 'milk-3-creative-full'; 'milk-swap'; 'milk-exhaust-swap'; 'milk-restore'; 'milk-exception'; 'milk-nested'; 'milk-drop-cancelled'; 'not-sneaking-control'; 'splash-control'; 'stranger-control' }
+        default { throw "Unknown potion container mode: $SelectedMode" }
+    }
+    $assertion = switch ($SelectedMode) {
+        'container-merge' { 'java.lang.AssertionError: AUD127 returned container merges existing inventory before selecting an empty slot' }
+        'native-destroy' { 'java.lang.AssertionError: AUD127 exhausted potion source completes destruction in the native successful entity branch' }
+        default { $null }
+    }
+    [pscustomobject]@{mode=$SelectedMode; cases=@($names).Count;
+        nativeInteractions=$(if ($SelectedMode -ceq 'all') {43} else {1}); destroyEvents=$(if ($SelectedMode -ceq 'all') {16} else {1});
+        manualWorldUpdates=0; caseMarkers=@($names | ForEach-Object {'MAID_POTION_CONTAINER_CASE_PASS case='+$_}); expectedAssertion=$assertion}
+}
+
+function Assert-PotionContainerEvidence([string]$Log, [string]$Result, [int]$ExitCode, [string]$SelectedMode, [bool]$Negative) {
+    $contract=Get-PotionContainerContract $SelectedMode
+    if ($Negative -and !$contract.expectedAssertion) {throw 'Negative potion container baseline needs one independent defect mode'}
+    $summaryCount=[regex]::Matches($Log,'MAID_POTION_CONTAINER_PASS(?:\s|$)').Count
+    $caseCount=[regex]::Matches($Log,'MAID_POTION_CONTAINER_CASE_PASS(?:\s|$)').Count
+    $failureCount=[regex]::Matches($Log,'MAID_POTION_CONTAINER_FAIL(?:\s|$)').Count
+    $summaries=[regex]::Matches($Log,
+        'MAID_POTION_CONTAINER_PASS mode=([a-z-]+) cases=(\d+) checks=(\d+) nativeInteractions=(\d+) destroyEvents=(\d+) manualWorldUpdates=(\d+) nativePlayerCompletion=true nestedScopes=true schedulerDriven=false actualSocket=false(?=\r?$)',[Text.RegularExpressions.RegexOptions]::Multiline)
+    $cases=[regex]::Matches($Log,'MAID_POTION_CONTAINER_CASE_PASS case=[^\r\n]*')
+    $failures=[regex]::Matches($Log,'MAID_POTION_CONTAINER_FAIL mode=([a-z-]+) completedCases=(\d+) [^\r\n]*')
+    $checks=$null
+    if ($Negative) {
+        $expected='MAID_POTION_CONTAINER_FAIL mode='+$SelectedMode+' completedCases=0 '+$contract.expectedAssertion
+        $assertions=[regex]::Matches($Log,'(?m)(?:^|\]: )(java\.lang\.AssertionError: [^\r\n]*)')
+        if ($ExitCode -ne 0 -or $Result -cne 'FAIL' -or $failureCount -ne 1 -or $failures.Count -ne 1 -or
+            $failures[0].Value -cne $expected -or $assertions.Count -ne 1 -or $assertions[0].Groups[1].Value -cne $contract.expectedAssertion -or
+            $summaryCount -ne 0 -or $caseCount -ne 0) {throw 'Expected potion container defect was not independently reproduced'}
+    } else {
+        if ($ExitCode -ne 0 -or $Result -cne 'PASS' -or $failureCount -ne 0 -or $summaryCount -ne 1 -or $summaries.Count -ne 1 -or
+            $summaries[0].Groups[1].Value -cne $SelectedMode -or [int]$summaries[0].Groups[2].Value -ne $contract.cases -or
+            [int]$summaries[0].Groups[3].Value -le 0 -or [int]$summaries[0].Groups[4].Value -ne $contract.nativeInteractions -or
+            [int]$summaries[0].Groups[5].Value -ne $contract.destroyEvents -or [int]$summaries[0].Groups[6].Value -ne 0 -or
+            $caseCount -ne $contract.caseMarkers.Count -or $cases.Count -ne $contract.caseMarkers.Count) {throw 'Potion container acceptance failed or reports wrong mode/counts'}
+        for ($i=0;$i -lt $contract.caseMarkers.Count;$i++) {
+            if ($cases[$i].Value -cne $contract.caseMarkers[$i]) {throw 'Missing, duplicate or reordered potion container cases'}
+        }
+        $checks=[int]$summaries[0].Groups[3].Value
+    }
+    [pscustomobject]@{mode=$SelectedMode;cases=$contract.cases;manualWorldUpdates=0;
+        nativeInteractions=$contract.nativeInteractions;destroyEvents=$contract.destroyEvents;
+        caseMarkers=$caseCount;summaryMarkers=$summaryCount;failureMarkers=$failureCount;checks=$checks}
+}
+
+function Assert-PotionContainerRuntimeSources([string]$RunDirectory, $Manifest) {
+    $mods = Join-Path $RunDirectory 'mods'
+    $controller = Join-Path $mods 'tlm-dedicated-acceptance.jar'
+    $release = Join-Path $mods 'touhou_little_maid-current.jar'
+    $required = @{
+        'smoke/DedicatedPotionContainerChecks' = $controller
+        'entity/passive/EntityMaid' = $release
+        'entity/passive/MaidInteraction' = $release
+        'event/maid/ApplyPotionEffectEvent' = $release
+        'api/event/InteractMaidEvent' = $release
+        'util/MaidPotionContainerBridge' = $release
+        'util/MaidPotionContainerBridge$Scope' = $release
+        'mixin/MaidPotionContainerMixin' = $release
+    }
+    $sources = @{}
+    foreach ($name in $required.Keys) { $sources[$name] = [Collections.Generic.List[string]]::new() }
+    foreach ($file in Get-ChildItem -LiteralPath $mods -Recurse -File -Filter '*.jar') {
+        $zip = [IO.Compression.ZipFile]::OpenRead($file.FullName)
+        try {
+            foreach ($name in $required.Keys) {
+                if ($null -ne $zip.GetEntry('com/github/tartaricacid/touhoulittlemaid/' + $name + '.class')) {
+                    $sources[$name].Add($file.FullName)
+                }
+            }
+        } finally { $zip.Dispose() }
+    }
+    foreach ($name in $required.Keys) {
+        if ($sources[$name].Count -ne 1 -or !$sources[$name][0].Equals($required[$name], [StringComparison]::OrdinalIgnoreCase)) {
+            throw "Dedicated Potion container class needs one correct injected JAR source: $name"
+        }
+    }
+    foreach ($name in @('tlm-dedicated-acceptance.jar', 'touhou_little_maid-current.jar')) {
+        $inputs = @($Manifest | Where-Object { $_.injected -and $_.name -ceq $name })
+        if ($inputs.Count -ne 1 -or (Get-FileHash -LiteralPath (Join-Path $mods $name) -Algorithm SHA256).Hash -cne $inputs[0].sha256) {
+            throw "Dedicated Potion container runtime JAR differs from frozen injected input: $name"
+        }
+    }
+}
+
+function Assert-PotionContainerFormalEvidence([string]$Log, [string]$Phase, [string]$RunDirectory, $Manifest) {
+    Assert-PotionContainerRuntimeSources $RunDirectory $Manifest
+    $sources = [regex]::Matches($Log,
+        'DEDICATED_POTION_CONTAINER_SOURCE_PASS helper=([^\r\n]+) production=([^\r\n]+) helperSha256=([0-9A-F]{64}) productionSha256=([0-9A-F]{64})(?=\r?$)',
+        [Text.RegularExpressions.RegexOptions]::Multiline)
+    if ($sources.Count -ne 1 -or [regex]::Matches($Log, 'DEDICATED_POTION_CONTAINER_SOURCE_PASS(?:\s|$)').Count -ne 1) {
+        throw 'Dedicated phase lacks unique Potion container source provenance'
+    }
+    $source = $sources[0]
+    $controllerInputs = @($Manifest | Where-Object { $_.injected -and $_.name -ceq 'tlm-dedicated-acceptance.jar' })
+    $releaseInputs = @($Manifest | Where-Object { $_.injected -and $_.name -ceq 'touhou_little_maid-current.jar' })
+    if ($controllerInputs.Count -ne 1 -or $releaseInputs.Count -ne 1 -or
+        !$source.Groups[1].Value.Equals((Join-Path $RunDirectory 'mods/tlm-dedicated-acceptance.jar'), [StringComparison]::OrdinalIgnoreCase) -or
+        !$source.Groups[2].Value.Equals((Join-Path $RunDirectory 'mods/touhou_little_maid-current.jar'), [StringComparison]::OrdinalIgnoreCase) -or
+        $source.Groups[3].Value -cne $controllerInputs[0].sha256 -or $source.Groups[4].Value -cne $releaseInputs[0].sha256) {
+        throw 'Dedicated Potion container actual source/SHA differs from frozen injected JARs'
+    }
+    if ($Phase -ceq 'write') {
+        Assert-PotionContainerEvidence $Log 'PASS' 0 'all' $false | Out-Null
+    } elseif ($Phase -ceq 'read') {
+        if ($Log.Contains('MAID_POTION_CONTAINER_')) { throw 'Dedicated read must not repeat Potion container suite' }
+    } else { throw 'Explicit dedicated phase required' }
+}
+
 Push-Location $repo
 try {
     $java = (Resolve-Path -LiteralPath $JavaExecutable).Path
@@ -934,7 +1104,9 @@ pause-when-empty-seconds=0
         topLevelModJars=(Get-ChildItem -LiteralPath (Join-Path $run 'mods') -Filter '*.jar' -File).Count;
         allModDirectoryJars=(Get-ChildItem -LiteralPath (Join-Path $run 'mods') -Recurse -Filter '*.jar' -File).Count} | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $run 'runtime.json')
     foreach ($phase in @('write','read')) {
+        Assert-PotionContainerRuntimeSources $run $manifest
         Assert-OwnerFeedPriorityRuntimeSources $run $manifest
+        Assert-JizoNativeRuntimeSources $run $manifest
         Assert-PickupParityRuntimeSources $run $manifest
         Assert-MealFollowupRuntimeSources $run $manifest
         # These arguments are generated constants or validated integer/enum values, with no
@@ -958,9 +1130,7 @@ pause-when-empty-seconds=0
             if ([regex]::Matches($log, 'DEDICATED_PERIODIC_SCHEDULER_SOURCE_PASS(?:\s|$)').Count -ne 1) {
                 throw 'Dedicated phase lacks the actual shared natural scheduler/production source check'
             }
-            if ([regex]::Matches($log, 'DEDICATED_JIZO_NATIVE_SOURCE_PASS helper=[^\r\n]+ production=[^\r\n]+').Count -ne 1) {
-                throw 'Dedicated phase lacks unique Jizo native helper and production source evidence'
-            }
+            Assert-JizoNativeSourceEvidence $log $run $manifest | Out-Null
             if ($phase -eq 'write') {
                 Assert-PeriodicSchedulerEvidence $log 'PASS' $process.ExitCode 'all' $false | Out-Null
             } elseif ($log.Contains('MAID_PERIODIC_MEAL_SCHEDULER_PASS') -or $log.Contains('MAID_PERIODIC_MEAL_SCHEDULER_CASE_PASS')) {
@@ -1053,6 +1223,7 @@ pause-when-empty-seconds=0
             foreach ($marker in $extra) { if (!$log.Contains($marker)) { throw "Dedicated $phase lacks marker: $marker" } }
             Assert-MealDispatchFormalEvidence $log $phase $run $manifest | Out-Null
             Assert-OwnerFeedPriorityFormalEvidence $log $phase $run $manifest | Out-Null
+            Assert-PotionContainerFormalEvidence $log $phase $run $manifest | Out-Null
             Assert-MealFollowupFormalEvidence $log $phase $run $manifest | Out-Null
             Assert-PickupParityFormalEvidence $log $phase $run $manifest | Out-Null
             if ($phase -eq 'write') {

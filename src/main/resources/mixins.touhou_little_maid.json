@@ -12,6 +12,7 @@
     "FishHookLootMixin",
     "MaidBedItemBounceMixin",
     "MaidBedLandingMixin",
+    "MaidPotionContainerMixin",
     "PathNavigateMixin",
     "StructureChestMixin",
     "WeightedChestLootMixin",

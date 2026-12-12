@@ -38,6 +38,7 @@ public final class DedicatedAcceptanceSmoke {
 
     private final DedicatedNativeCompletionChecks nativeCompletion = new DedicatedNativeCompletionChecks("all");
     private boolean nativeCompletionChecked;
+    private boolean potionContainerChecked;
     private DedicatedBackpackChecks backpack;
     private DedicatedBackupChecks backup;
     private final DedicatedEntityChecks entity = new DedicatedEntityChecks();
@@ -81,6 +82,7 @@ public final class DedicatedAcceptanceSmoke {
         DedicatedMealDispatchChecks.register();
         verifyMealDispatchSources();
         verifyOwnerFeedPrioritySources();
+        verifyPotionContainerSources();
         DedicatedMealFollowupChecks.register();
         verifyMealFollowupSources();
         DedicatedPickupParityChecks.register();
@@ -323,6 +325,43 @@ public final class DedicatedAcceptanceSmoke {
                 + mealDispatchSha256(production));
     }
 
+    private static void verifyPotionContainerSources() throws Exception {
+        Path production = localJarSource(EntityMaid.class);
+        Path controller = localJarSource(DedicatedAcceptanceSmoke.class);
+        require(!production.equals(controller), "Potion container production/controller separation");
+        require(
+            localJarSource(DedicatedPotionContainerChecks.class).equals(controller),
+            "Potion container shared helper source");
+        for (String name : new String[] { "entity.passive.MaidInteraction", "event.maid.ApplyPotionEffectEvent",
+            "api.event.InteractMaidEvent", "util.MaidPotionContainerBridge", "util.MaidPotionContainerBridge$Scope" }) {
+            require(
+                localJarSource(Class.forName("com.github.tartaricacid.touhoulittlemaid." + name)).equals(production),
+                "Potion container production source " + name);
+        }
+        require(potionContainerMixinSource().equals(production), "Potion container mixin resource source");
+        System.out.println(
+            "DEDICATED_POTION_CONTAINER_SOURCE_PASS helper=" + controller
+                + " production="
+                + production
+                + " helperSha256="
+                + mealDispatchSha256(controller)
+                + " productionSha256="
+                + mealDispatchSha256(production));
+    }
+
+    private static Path potionContainerMixinSource() throws Exception {
+        // Inspect its resource without trying to define a configured mixin class.
+        URL resource = DedicatedAcceptanceSmoke.class.getClassLoader()
+            .getResource("com/github/tartaricacid/touhoulittlemaid/mixin/MaidPotionContainerMixin.class");
+        require(resource != null && "jar".equals(resource.getProtocol()), "packaged Potion container mixin resource");
+        JarURLConnection connection = (JarURLConnection) resource.openConnection();
+        connection.setUseCaches(false);
+        URL location = connection.getJarFileURL();
+        require("file".equals(location.getProtocol()), "local Potion container mixin resource");
+        return Paths.get(location.toURI())
+            .toRealPath();
+    }
+
     static void verifyIndependentAddon() {
         try {
             require(Loader.isModLoaded("tlm_independent_backpack_addon"), "actual independent addon mod loaded");
@@ -466,6 +505,12 @@ public final class DedicatedAcceptanceSmoke {
                         this.nativeCompletionChecked = true;
                     } finally {
                         this.nativeCompletion.close();
+                    }
+                }
+                if ("write".equals(phase()) && !this.potionContainerChecked) {
+                    try (DedicatedPotionContainerChecks checks = new DedicatedPotionContainerChecks()) {
+                        checks.run(world, "all");
+                        this.potionContainerChecked = true;
                     }
                 }
                 MaidBackupsManager.awaitPendingWrites();
