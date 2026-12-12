@@ -28,8 +28,7 @@ public final class UseSubstituteJizoEvent {
         event.setCanceled(true);
         maid.setMaidInvulnerable(true);
         --stack.stackSize;
-        if (stack.stackSize <= 0 && !player.capabilities.isCreativeMode) {
-            player.destroyCurrentEquippedItem();
-        }
+        // PORT: upstream ItemSubstituteJizo only shrinks here. Preserve the original remainder
+        // through InteractMaidEvent; native player completion destroys the exhausted survival stack.
     }
 }

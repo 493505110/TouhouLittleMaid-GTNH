@@ -48,6 +48,7 @@ public final class DedicatedAcceptanceSmoke {
     private boolean xpBottlingChecked;
     private final DedicatedGoldenAppleNativeChecks goldenApple = new DedicatedGoldenAppleNativeChecks("all");
     private boolean goldenAppleChecked;
+    private boolean jizoNativeChecked;
     private boolean behaviorChecked;
     private final DedicatedPeriodicMealSchedulerChecks periodicScheduler = new DedicatedPeriodicMealSchedulerChecks();
     private boolean periodicSchedulerChecked;
@@ -84,6 +85,7 @@ public final class DedicatedAcceptanceSmoke {
         verifyMealFollowupSources();
         DedicatedPickupParityChecks.register();
         verifyPickupParitySources();
+        verifyJizoNativeSources();
         Path production = localJarSource(EntityMaid.class);
         Path controller = localJarSource(getClass());
         DedicatedPeriodicMealSchedulerChecks.registerItemsAndRules();
@@ -193,6 +195,29 @@ public final class DedicatedAcceptanceSmoke {
             .formatHex(
                 java.security.MessageDigest.getInstance("SHA-256")
                     .digest(Files.readAllBytes(path)));
+    }
+
+    private static void verifyJizoNativeSources() throws Exception {
+        Path production = localJarSource(EntityMaid.class);
+        Path controller = localJarSource(DedicatedAcceptanceSmoke.class);
+        require(!controller.equals(production), "Jizo native production/controller separation");
+        require(
+            localJarSource(DedicatedJizoNativeChecks.class).equals(controller),
+            "Jizo native helper in formal controller JAR");
+        for (String name : new String[] { "api.event.InteractMaidEvent", "entity.passive.MaidInteraction",
+            "event.maid.UseSubstituteJizoEvent", "item.ItemSubstituteJizo", "item.ModItems" }) {
+            require(
+                localJarSource(Class.forName("com.github.tartaricacid.touhoulittlemaid." + name)).equals(production),
+                "Jizo native production source " + name);
+        }
+        System.out.println(
+            "DEDICATED_JIZO_NATIVE_SOURCE_PASS helper=" + controller
+                + " production="
+                + production
+                + " helperSha256="
+                + mealRuleBoundarySha256(controller)
+                + " productionSha256="
+                + mealRuleBoundarySha256(production));
     }
 
     private static void verifyMealDispatchSources() throws Exception {
@@ -425,6 +450,12 @@ public final class DedicatedAcceptanceSmoke {
                         this.goldenAppleChecked = true;
                     } finally {
                         this.goldenApple.close();
+                    }
+                }
+                if ("write".equals(phase()) && !this.jizoNativeChecked) {
+                    try (DedicatedJizoNativeChecks checks = new DedicatedJizoNativeChecks()) {
+                        checks.run(world, "all");
+                        this.jizoNativeChecked = true;
                     }
                 }
                 if ("write".equals(phase()) && !this.bedPiston.step(world)) return;

@@ -2230,7 +2230,7 @@ dispatcher 重复调用自定义 hook，失败日志没有给出实际数量；�
 
 ### AUD-126：替身地藏在交互事件总线内提前销毁玩家手物
 
-- 阶段 P3，严重度低；2026-12-12 静态确认，尚未实施或动态验证。
+- 阶段 P3，严重度低；2026-12-12 已修复并通过独立原生交互专项；最终整包write/read仍待验收。
 - U `item/ItemSubstituteJizo#onEntityInteract` 只缩减原栈并取消交互；L
   `event/maid/UseSubstituteJizoEvent` 在生存末件时主动调用 `destroyCurrentEquippedItem`。
   真实 `MaidInteraction` 尚未结束发布 `InteractMaidEvent`，后续 LOWEST / receiveCanceled
@@ -2239,7 +2239,7 @@ dispatcher 重复调用自定义 hook，失败日志没有给出实际数量；�
   与现代Forge的完成阶段一致。晚监听器补回原栈数量时，原生还能保留它；提前清槽则不能。
   旧第204节只核最终数量，不覆盖该时序，不能作为豁免。
 - 真实源码与Forge补丁证据、最小候选在 `_work/audit-after125-resume-20261212/`；
-  需真实非Fake玩家原生入口、晚监听器和唯一销毁事件专项。
+  修复与负例 / 正例证据见 `TESTING.md` 第448节。
 
 ### AUD-127：主人喂药末件容器强制占手并绕过原生销毁
 
@@ -2252,3 +2252,13 @@ dispatcher 重复调用自定义 hook，失败日志没有给出实际数量；�
   耗尽槽位利用和原生引用完成，不能仅删除setter或提前手动销毁。保留目标原生药效与牛奶治愈规则。
 - 上游helper和原生交互证据同126目录；需药水 / 牛奶、末件 / 多件、创造、已有容器 / 空位 / 满包
   与晚监听器控制。旧第77节的最终容器数量不证明合并顺序与事件归属。
+
+### AUD-128：拾取事件回调后未重查目标状态及P点投掷冷却
+
+- 阶段 P3，严重度低；2026-12-12 静态确认，待实施与动态验证。
+- U `EntityMaid#pickupItem`、`pickupArrow` 和 `pickupPowerPoint` 先发布实际拾取事件，随后分别检查
+  目标 `isAlive()`；P点还要求 `throwTime == 0`。L 对物品、箭、P点先检查一次目标状态再发布事件，
+  回调若将目标销毁，方法仍会尝试入包 / 结算；P点入口没有投掷冷却门。
+- 该差异不同于AUD-123的 `simulate=true` 候选事件；XP的真实事件后 `isDead` 与 `ticksExisted` 检查
+  已由AUD-124对齐，本项不重复覆盖。需在真实服务端监听器内销毁目标，证明物品 / 箭不入包、P点不结算，
+  并核对事件取消、冷却边界及目标端 1.7.10 的物品 / 箭映射。

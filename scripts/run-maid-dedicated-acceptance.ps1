@@ -947,6 +947,9 @@ pause-when-empty-seconds=0
             if ([regex]::Matches($log, 'DEDICATED_PERIODIC_SCHEDULER_SOURCE_PASS(?:\s|$)').Count -ne 1) {
                 throw 'Dedicated phase lacks the actual shared natural scheduler/production source check'
             }
+            if ([regex]::Matches($log, 'DEDICATED_JIZO_NATIVE_SOURCE_PASS helper=[^\r\n]+ production=[^\r\n]+').Count -ne 1) {
+                throw 'Dedicated phase lacks unique Jizo native helper and production source evidence'
+            }
             if ($phase -eq 'write') {
                 Assert-PeriodicSchedulerEvidence $log 'PASS' $process.ExitCode 'all' $false | Out-Null
             } elseif ($log.Contains('MAID_PERIODIC_MEAL_SCHEDULER_PASS') -or $log.Contains('MAID_PERIODIC_MEAL_SCHEDULER_CASE_PASS')) {
@@ -972,6 +975,7 @@ pause-when-empty-seconds=0
                 'DEDICATED_STORED_MAID_MOTION_PASS cases=7 selection=all nativeCamera=true nativeBlockUse=true eventBeforeLoad=true joinImmediate=true filmAltarFresh=true actualSocket=false',
                 'MAID_XP_BOTTLING_NATIVE_PASS cases=8 checks=',
                 'MAID_GOLDEN_APPLE_NATIVE_PASS mode=all cases=14 foodCases=12 controls=2 checks=',
+                'MAID_JIZO_NATIVE_PASS mode=all cases=6 checks=',
                 'DEDICATED_CANCELED_ITEM_JOIN_PASS','DEDICATED_FAIRY_OFFSPRING_PASS',
                 'DEDICATED_MODEL_SPAWN_RELOAD_PASS command=/tlm pack reload added=true selectable=true existingStable=true removed=true',
                 'DEDICATED_VEHICLE_PICK_RECOVERY_PASS','DEDICATED_BROOM_BOARDING_BOUNDS_PASS',
@@ -988,6 +992,20 @@ pause-when-empty-seconds=0
                     'DEDICATED_PHOTO_CLICK_LOCATION_PASS',
                     'DEDICATED_NO_AI_CROSS_JVM_NBT_PASS') }
             if ($phase -eq 'write') {
+                $jizoSummary = '(?m)^.*MAID_JIZO_NATIVE_PASS mode=all cases=6 checks=[1-9][0-9]* nativeInteractions=6 busCallbacks=5 cancelledBusCallbacks=4 destroyEvents=1 manualWorldUpdates=0 nativePlayerCompletion=true cancelledLowestSnapshots=true schedulerDriven=false actualSocket=false\r?$'
+                $jizoNames = @('survival-depleted','survival-rescued','survival-stacked','creative-single','protected-control','stranger-control')
+                $jizoCases = [regex]::Matches($log, 'MAID_JIZO_NATIVE_CASE_PASS case=([^\r\n]+)')
+                if ([regex]::Matches($log, 'MAID_JIZO_NATIVE_PASS(?:\s|$)').Count -ne 1 -or
+                    [regex]::Matches($log, $jizoSummary).Count -ne 1 -or
+                    [regex]::Matches($log, 'MAID_JIZO_NATIVE_CASE_PASS(?:\s|$)').Count -ne 6 -or
+                    $jizoCases.Count -ne 6 -or $log.Contains('MAID_JIZO_NATIVE_FAIL')) {
+                    throw 'Dedicated write lacks the complete six-case Jizo native interaction suite'
+                }
+                for ($jizoIndex = 0; $jizoIndex -lt $jizoNames.Count; $jizoIndex++) {
+                    if ($jizoCases[$jizoIndex].Groups[1].Value -cne $jizoNames[$jizoIndex]) {
+                        throw 'Dedicated Jizo native cases are missing, duplicated or reordered'
+                    }
+                }
                 $nativeSummary = '(?m)^.*MAID_NATIVE_COMPLETION_PASS mode=all tamingCases=6 backpackCases=18 controls=10 checks=[1-9][0-9]* nativePlayerInteraction=true realDestroyEvents=true actualSocket=false\r?$'
                 if ([regex]::Matches($log, $nativeSummary).Count -ne 1) {
                     throw 'Dedicated write lacks one complete all-mode native completion summary'
@@ -1017,6 +1035,9 @@ pause-when-empty-seconds=0
                         throw 'Dedicated write has a missing, duplicate or reordered native completion case'
                     }
                 }
+            }
+            if ($phase -eq 'read' -and $log.Contains('MAID_JIZO_NATIVE_')) {
+                throw 'Dedicated read must not repeat the write-only Jizo native suite'
             }
             foreach ($marker in $extra) { if (!$log.Contains($marker)) { throw "Dedicated $phase lacks marker: $marker" } }
             Assert-MealDispatchFormalEvidence $log $phase $run $manifest | Out-Null

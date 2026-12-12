@@ -12573,3 +12573,38 @@ Java17.0.21旧包运行 `release-enchanted-priority-negative-negative-20261212-1
 checker报告 `owningChecks=24 syntheticChecks=29`；该检查器不启动JVM。最终合并发布包仍需完整GTNH
 Java17 / Java25及客户端visual验收。
 复跑结果保存在 `formal-build-final.log`（SHA-256 `606C14257163711C1D9773AAC96F8F86F70CC14CEA9E118811E09E67BCE3C04E`）。
+
+## 448. P3：替身地藏留待原生玩家交互完成末件（AUD-126）
+
+2026-12-12，修复 `UseSubstituteJizoEvent` 不再于 `InteractMaidEvent` 总线返回前调用
+`destroyCurrentEquippedItem`；成功时仅缩减玩家原栈，由真实 `EntityPlayer#interactWith`
+在实体交互后完成生存末件清槽及 `PlayerDestroyItemEvent`。这样 LOWEST / `receiveCanceled`
+监听器仍可观察原手持引用与事件栈，并有机会恢复原栈。
+
+冻结的未修生产包 `088D28640D4468050EB467010AA59B7740D06DADED3875EDEB295C5DF8CC70EB`
+来自当前前置提交 dafab07 的 AUD-126 fixture build；Java17.0.21 原生负例
+`release-depletion-negative-negative-20261212-115532-460/verification.json`
+精确复现断言 `AUD126 Jizo depletion remains in the native interaction completion phase`，
+`NEGATIVE_BASELINE_CONFIRMED`、零通过case / summary、唯一FAIL、runner退出0。
+
+JDK25完整命令：
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-jizo-native-smoke.gradle -I scripts/maid-dedicated-acceptance.gradle spotlessApply build packageMaidJizoNativeSmoke verifyMaidDedicatedAcceptanceJars
+```
+
+构建成功（47任务，7执行）；发布包SHA为
+`935C13437F916DC44DC0AE424A68DD5E6A989CBFB514AF4D0E910AA8F1381E5A`，正式专服controller
+SHA `7CE27A82E2952A548965BE9936B95089C04F529886408D0FF07C55C57606274A`、addon SHA
+`2B76465DB3DE359CDF08AFC02A20BF8265113F41BC6015D53747BB0F365640C9`；85个controller类与6个addon类
+均通过Java17 class-file隔离检查。`scripts/run-maid-dedicated-acceptance.ps1` 已增加写阶段六例顺序、
+唯一summary / 来源、read防重检查，Java17编译和PowerShell语法解析均通过。
+
+相同修后发布包及独立controller `A88A1B5B01C9753CF7DDF72BC68FB2C9F6C5DEB664866FC0F817D9A046A34DE1`
+运行Java17.0.21原生专项 `release-all-acceptance-20261212-121531-821`，通过6例 / 57检查、
+0手动World更新；使用真实 `EntityPlayerMP#interactWith`，检查取消事件后的晚监听器快照、
+生存末件 / 余栈 / 创造 / 已保护女仆 / 非主人控制，并仅在生存末件产生一次原生销毁事件。
+专项结果 `verification.json` 的生产SHA与本节修后SHA一致，`actualSocket=false`。
+
+以上是AUD-126独立专项和正式controller构建；当前尚未以最终合并输入执行正式专服runner双阶段，
+也未执行同一最终SHA的Java17 / Java25完整GTNH专服及242模组客户端视觉验收。性能优化仍按用户要求暂停。
