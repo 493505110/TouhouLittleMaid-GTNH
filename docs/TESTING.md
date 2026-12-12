@@ -12453,3 +12453,38 @@ Java17隔离通过，生产SHA仍76642334。新控制器
 Java17字节码及隔离通过，正常configuration cache保存。`check-actual-formal.ps1`
 提取实际runner唯一证据函数与phase guard，33项合成检查 / 函数逐字契约 / AST解析通过，
 见 `actual-formal-contract.json`。最终合并同SHA的完整GTNH双版本及客户端验收仍待后续。
+
+## 445. P3：呼吸食物分类及家园餐候选权重（AUD-121 / 122）
+
+2026-12-12，120已提交 `17ae0a2`，严格应用唯一共享fixture（5B5432B6），未先应用生产。
+验证根为 `_work/meal-followup-audit-20261212/current-validation/`。
+完整JDK25命令为
+`.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-meal-followup-smoke.gradle -I scripts/maid-dedicated-acceptance.gradle spotlessApply build packageMaidMealFollowupSmoke verifyMaidDedicatedAcceptanceJars`。
+`fixture-build.log` 成功1m59s、47任务（28执行），正式controller79类 / addon6类Java17隔离通过，
+正常configuration cache保存。停止daemon且无其它Java后冻结 `inputs/manifest.json`：
+未修121/122生产 `805B6F068FF01E6EB03BA12D1540898202CC3770A2102581F1A5FE3F9AA074C8`，
+唯一控制器 `BF05B7E5B68D402F61A5159CF6518A86C3CA86C35DA8F77226D47CAFED60156C`。
+Java17精简v2模板两个独立旧包负例均精确复现且 `NEGATIVE_BASELINE_CONFIRMED`：
+`release-breath-negative-negative-20261212-093340-549` 与
+`release-home-negative-negative-20261212-093446-672`。
+两者Java / runner退出0、completedCases=0、唯一指定FAIL、零case / summary、18保留输入及实际来源 / SHA通过。
+严格应用121生产片（6B78320F）；`after121-build.log` 完整构建成功2m15s、47任务（20执行），
+正式controller79类 / addon6类Java17隔离通过，正常configuration cache保存。
+停止daemon且无其它Java后冻结 `after121-inputs/manifest.json`：生产
+`958D3B4E13730136DEA0CC2A1D15E3199E111F0354939D11D13547F34C6712BC`，原BF05B7E5控制器不变。
+`release-breath-acceptance-20261212-094709-409` 通过3例 / 33检查 / 8手动实体tick，
+覆盖零概率选择及完成不施效、概率1正常施效、非水肺拒绝，实际Java17.0.21正常退出。
+随后严格应用122生产片（90519E1F）；`after122-build.log` 完整构建成功2m23s、47任务（20执行），
+相同Java17隔离及正常configuration cache通过；冻结 `after122-inputs/manifest.json`：生产
+`1771E6DFE2B4ABC4289AD88CF755D8201A7D7F3836486AA1DC1379FACDB03E9E`，原控制器不变。
+`release-all-acceptance-20261212-095643-375` 通过5例 / 67检查 / 16手动实体tick，
+包含前述breath3及重叠规则固定RNG选择 / 无重叠槽位均匀对照；来源 / SHA、18保留输入、
+完整有序case、唯一summary、零FAIL及Java17.0.21正常退出通过。
+随后严格应用刷新正式片（A3AB1A06），write复用唯一共享helper，read核来源且拒绝整个
+`MAID_MEAL_FOLLOWUP_` 前缀；正式构建和实际AST契约待终态核对。
+`formal-build.log` 成功49s、47任务（7执行），正式controller79类 / addon6类Java17隔离通过，
+正常configuration cache保存。原实际检查器44E2E81D在Spotless换行后的
+`" helperSha256=" + mealDispatchSha256(controller)` 文本匹配上误拒；已核实际调用未缺失，
+保留原检查器，另以仅容忍该表达式词间空白的 `check-actual-formal-formatted.ps1`（013F0E7B）复核。
+`actual-formal-contract.json` 记录真实runner C4B64E95、27项来源 / SHA / write完整 / read防重合成契约全过，
+并不执行主runner或游戏。最终同冻结完整GTNH双版本及客户端验收仍待后续。

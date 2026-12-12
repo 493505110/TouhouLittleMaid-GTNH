@@ -13,6 +13,7 @@ import net.minecraftforge.common.MinecraftForge;
 
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.DedicatedMealEquipChecks;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.DedicatedMealFollowupChecks;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.DedicatedMealRemainderChecks;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.DedicatedPeriodicMealSchedulerChecks;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.MaidHandLifecycleChecks;
@@ -78,6 +79,8 @@ public final class DedicatedAcceptanceSmoke {
         DedicatedMealRemainderChecks.registerItems();
         DedicatedMealDispatchChecks.register();
         verifyMealDispatchSources();
+        DedicatedMealFollowupChecks.register();
+        verifyMealFollowupSources();
         Path production = localJarSource(EntityMaid.class);
         Path controller = localJarSource(getClass());
         DedicatedPeriodicMealSchedulerChecks.registerItemsAndRules();
@@ -212,6 +215,30 @@ public final class DedicatedAcceptanceSmoke {
                 + mealDispatchSha256(production));
     }
 
+    private static void verifyMealFollowupSources() throws Exception {
+        Path production = localJarSource(EntityMaid.class);
+        Path controller = localJarSource(DedicatedAcceptanceSmoke.class);
+        require(!controller.equals(production), "meal followup production/controller separation");
+        require(
+            localJarSource(DedicatedMealFollowupChecks.class).equals(controller),
+            "meal followup helper in formal controller JAR");
+        for (String name : new String[] { "entity.passive.MaidUseItemState", "entity.task.meal.MaidMealManager",
+            "api.task.meal.IMaidMeal", "entity.ai.EntityAIMaidBreath", "entity.task.meal.MaidFoodEffects",
+            "entity.ai.MaidHomeMeal", "entity.passive.MaidInventory", "entity.item.EntitySit" }) {
+            require(
+                localJarSource(Class.forName("com.github.tartaricacid.touhoulittlemaid." + name)).equals(production),
+                "meal followup production source " + name);
+        }
+        System.out.println(
+            "DEDICATED_MEAL_FOLLOWUP_SOURCE_PASS helper=" + controller
+                + " production="
+                + production
+                + " helperSha256="
+                + mealDispatchSha256(controller)
+                + " productionSha256="
+                + mealDispatchSha256(production));
+    }
+
     private static String mealDispatchSha256(Path path) throws Exception {
         return java.util.HexFormat.of()
             .withUpperCase()
@@ -307,6 +334,9 @@ public final class DedicatedAcceptanceSmoke {
                     if ("write".equals(phase())) {
                         // Construct here so all six blacklist snapshots reflect the actual runtime configuration.
                         try (MaidMealRuleBoundaryChecks checks = new MaidMealRuleBoundaryChecks()) {
+                            checks.run(world, "all");
+                        }
+                        try (DedicatedMealFollowupChecks checks = new DedicatedMealFollowupChecks()) {
                             checks.run(world, "all");
                         }
                         int arrowCases = MaidArrowProtectionChecks.run(world);

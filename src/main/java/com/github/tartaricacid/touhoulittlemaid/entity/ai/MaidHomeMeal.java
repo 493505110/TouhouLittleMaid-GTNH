@@ -6,6 +6,7 @@ import java.util.List;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
 
+import com.github.tartaricacid.touhoulittlemaid.api.task.meal.IMaidMeal;
 import com.github.tartaricacid.touhoulittlemaid.api.task.meal.MaidMealType;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
@@ -50,10 +51,13 @@ final class MaidHomeMeal {
             return false;
         }
         List<Integer> candidates = new ArrayList<>();
+        List<IMaidMeal> rules = MaidMealManager.getMaidMeals(MaidMealType.HOME_MEAL);
         for (int slot = start; slot < inventory.getSizeInventory(); slot++) {
-            if (MaidMealManager.findMeal(MaidMealType.HOME_MEAL, maid, inventory.getStackInSlot(slot), chosenHand)
-                != null) {
-                candidates.add(slot);
+            ItemStack stack = inventory.getStackInSlot(slot);
+            if (stack == null || stack.stackSize <= 0) continue;
+            // PORT: MaidHomeMealTask adds this slot once for every matching registered rule.
+            for (IMaidMeal rule : rules) {
+                if (rule.canMaidEat(maid, stack, chosenHand)) candidates.add(slot);
             }
         }
         if (candidates.isEmpty()) {

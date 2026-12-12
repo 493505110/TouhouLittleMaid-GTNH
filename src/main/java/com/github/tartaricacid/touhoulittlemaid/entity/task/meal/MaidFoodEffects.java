@@ -15,7 +15,8 @@ public final class MaidFoodEffects {
     private MaidFoodEffects() {}
 
     public static boolean hasEffect(ItemFood food, int potionId) {
-        return effectId(food) == potionId && effectProbability(food) > 0.0F;
+        // PORT: MaidBreathAirTask selects an effect by type even when its application chance is zero.
+        return effectId(food) == potionId;
     }
 
     public static boolean hasHarmfulEffect(ItemFood food) {

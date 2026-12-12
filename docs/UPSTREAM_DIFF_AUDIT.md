@@ -2159,7 +2159,8 @@ dispatcher 重复调用自定义 hook，失败日志没有给出实际数量；�
 
 ### AUD-121：呼吸食物分类额外排除零概率水肺效果
 
-- 阶段 P3，严重度低；2026-12-12 静态确认，尚未实施、编译或动态验证。
+- 阶段 P3，严重度低；2026-12-12 已修复；独立旧包精确负例、JDK25完整构建及
+  Java17原控制器breath3 / 33检查、后继all5 / 67检查通过，见 `TESTING.md` 第445节。
 - U `MaidBreathAirTask#isBreatheFood` 遍历食物效果，仅比较 WATER_BREATHING 类型，不读取效果概率。
   L `EntityAIMaidBreath#isBreathingItem` 委托 `MaidFoodEffects.hasEffect`，后者额外要求概率大于0。
   目标 `ItemFood#setPotionEffect` 合法保存概率0，分类与实际完成时抽样是独立步骤。
@@ -2169,7 +2170,8 @@ dispatcher 重复调用自定义 hook，失败日志没有给出实际数量；�
 
 ### AUD-122：家园餐候选去重改变扩展规则的抽样权重
 
-- 阶段 P3，严重度低；2026-12-12 静态确认，尚未实施、编译或动态验证。
+- 阶段 P3，严重度低；2026-12-12 已修复；独立旧包精确负例、JDK25完整构建及
+  Java17原控制器all5 / 67检查 / 16手动实体tick通过，见 `TESTING.md` 第445节。
 - U `MaidHomeMealTask#start` 每槽遍历全部 HOME 规则，每条匹配都追加槽位，不 break；
   L `MaidHomeMeal#start` 每槽调用短路的 `findMeal`，只追加一次。
 - 默认规则接受面包和苹果，扩展规则另接受面包时，上游候选为 `[A,A,B]`，本端为 `[A,B]`；

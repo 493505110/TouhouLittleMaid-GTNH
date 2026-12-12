@@ -427,6 +427,138 @@ function Assert-MealDispatchFormalEvidence([string]$Log, [string]$Phase, [string
     } else { throw 'Explicit dedicated phase required' }
 }
 
+function Get-MealFollowupContract([string]$SelectedMode) {
+    $names = switch ($SelectedMode) {
+        'breath-negative' { 'breath-zero' }
+        'home-negative' { 'home-weight' }
+        'breath' { 'breath-zero'; 'breath-certain'; 'breath-nonwater' }
+        'home' { 'home-weight'; 'home-uniform' }
+        'all' { 'breath-zero'; 'breath-certain'; 'breath-nonwater'; 'home-weight'; 'home-uniform' }
+        default { throw "Unknown meal followup mode: $SelectedMode" }
+    }
+    $ticks = switch ($SelectedMode) {
+        'breath-negative' { 4 }
+        'home-negative' { 4 }
+        'breath' { 8 }
+        'home' { 8 }
+        'all' { 16 }
+    }
+    $message = switch ($SelectedMode) {
+        'breath-negative' { 'AUD121 zero-probability registered water-breathing food is selected' }
+        'home-negative' { 'AUD122 HOME preserves one candidate per matching rule' }
+        default { $null }
+    }
+    $assertion = if ($message) { 'java.lang.AssertionError: ' + $message } else { $null }
+    [pscustomobject]@{mode=$SelectedMode; cases=@($names).Count; manualEntityTicks=$ticks;
+        productionBreathGoal=$SelectedMode -cin @('breath-negative','breath','all');
+        productionHomeBorrow=$SelectedMode -cin @('home-negative','home','all');
+        caseMarkers=@($names | ForEach-Object { 'MAID_MEAL_FOLLOWUP_CASE_PASS case=' + $_ }); expectedAssertion=$assertion}
+}
+
+function Assert-MealFollowupEvidence([string]$Log, [string]$Result, [int]$ExitCode, [string]$SelectedMode, [bool]$Negative) {
+    $contract = Get-MealFollowupContract $SelectedMode
+    if ($Negative -and !$contract.expectedAssertion) { throw 'Negative baselines must select one independent defect mode' }
+    $summaryCount = [regex]::Matches($Log, 'MAID_MEAL_FOLLOWUP_PASS(?:\s|$)').Count
+    $caseCount = [regex]::Matches($Log, 'MAID_MEAL_FOLLOWUP_CASE_PASS(?:\s|$)').Count
+    $failureCount = [regex]::Matches($Log, 'MAID_MEAL_FOLLOWUP_FAIL(?:\s|$)').Count
+    $summaryMatches = [regex]::Matches($Log,
+        'MAID_MEAL_FOLLOWUP_PASS mode=([a-z-]+) cases=(\d+) checks=(\d+) manualEntityTicks=(\d+) productionBreathGoal=(true|false) productionHomeBorrow=(true|false) schedulerDriven=false actualSocket=false(?=\r?$)', [Text.RegularExpressions.RegexOptions]::Multiline)
+    $caseMatches = [regex]::Matches($Log, 'MAID_MEAL_FOLLOWUP_CASE_PASS case=[^\r\n]*')
+    $failureMatches = [regex]::Matches($Log, 'MAID_MEAL_FOLLOWUP_FAIL mode=([a-z-]+) completedCases=(\d+) [^\r\n]*')
+    $checks = $null
+    if ($Negative) {
+        $expected = 'MAID_MEAL_FOLLOWUP_FAIL mode=' + $SelectedMode + ' completedCases=0 ' + $contract.expectedAssertion
+        if ($ExitCode -ne 0 -or $Result -cne 'FAIL' -or $failureCount -ne 1 -or $failureMatches.Count -ne 1 -or
+            $failureMatches[0].Value -cne $expected -or !$Log.Contains($contract.expectedAssertion) -or
+            $summaryCount -ne 0 -or $caseCount -ne 0) {
+            throw "Expected meal followup defect not independently reproduced for mode=$SelectedMode"
+        }
+    } else {
+        if ($ExitCode -ne 0 -or $Result -cne 'PASS' -or $failureCount -ne 0 -or
+            $summaryCount -ne 1 -or $summaryMatches.Count -ne 1 -or
+            $summaryMatches[0].Groups[1].Value -cne $SelectedMode -or
+            [int]$summaryMatches[0].Groups[2].Value -ne $contract.cases -or
+            [int]$summaryMatches[0].Groups[3].Value -le 0 -or
+            [int]$summaryMatches[0].Groups[4].Value -ne $contract.manualEntityTicks -or
+            $summaryMatches[0].Groups[5].Value -cne $contract.productionBreathGoal.ToString().ToLowerInvariant() -or
+            $summaryMatches[0].Groups[6].Value -cne $contract.productionHomeBorrow.ToString().ToLowerInvariant() -or
+            $caseCount -ne $contract.caseMarkers.Count -or $caseMatches.Count -ne $contract.caseMarkers.Count) {
+            throw "Meal followup acceptance failed or reports different mode/counts: $SelectedMode"
+        }
+        for ($index = 0; $index -lt $contract.caseMarkers.Count; $index++) {
+            if ($caseMatches[$index].Value -cne $contract.caseMarkers[$index]) { throw 'Missing, duplicate or reordered followup case marker' }
+        }
+        $checks = [int]$summaryMatches[0].Groups[3].Value
+    }
+    [pscustomobject]@{mode=$SelectedMode; cases=$contract.cases; manualEntityTicks=$contract.manualEntityTicks;
+        caseMarkers=$caseCount; summaryMarkers=$summaryCount; failureMarkers=$failureCount; checks=$checks}
+}
+
+function Assert-MealFollowupRuntimeSources([string]$RunDirectory, $Manifest) {
+    $mods = Join-Path $RunDirectory 'mods'
+    $controller = Join-Path $mods 'tlm-dedicated-acceptance.jar'
+    $release = Join-Path $mods 'touhou_little_maid-current.jar'
+    $required = @{
+        'entity/ai/DedicatedMealFollowupChecks' = $controller
+        'entity/passive/EntityMaid' = $release
+        'entity/passive/MaidUseItemState' = $release
+        'entity/task/meal/MaidMealManager' = $release
+        'api/task/meal/IMaidMeal' = $release
+        'entity/ai/EntityAIMaidBreath' = $release
+        'entity/task/meal/MaidFoodEffects' = $release
+        'entity/ai/MaidHomeMeal' = $release
+        'entity/passive/MaidInventory' = $release
+        'entity/item/EntitySit' = $release
+    }
+    $sources = @{}
+    foreach ($name in $required.Keys) { $sources[$name] = [Collections.Generic.List[string]]::new() }
+    foreach ($file in Get-ChildItem -LiteralPath $mods -Recurse -File -Filter '*.jar') {
+        $zip = [IO.Compression.ZipFile]::OpenRead($file.FullName)
+        try {
+            foreach ($name in $required.Keys) {
+                if ($null -ne $zip.GetEntry('com/github/tartaricacid/touhoulittlemaid/' + $name + '.class')) {
+                    $sources[$name].Add($file.FullName)
+                }
+            }
+        } finally { $zip.Dispose() }
+    }
+    foreach ($name in $required.Keys) {
+        if ($sources[$name].Count -ne 1 -or !$sources[$name][0].Equals($required[$name], [StringComparison]::OrdinalIgnoreCase)) {
+            throw "Dedicated meal followup class needs one correct injected JAR source: $name"
+        }
+    }
+    foreach ($name in @('tlm-dedicated-acceptance.jar', 'touhou_little_maid-current.jar')) {
+        $inputs = @($Manifest | Where-Object { $_.injected -and $_.name -ceq $name })
+        if ($inputs.Count -ne 1 -or (Get-FileHash -LiteralPath (Join-Path $mods $name) -Algorithm SHA256).Hash -cne $inputs[0].sha256) {
+            throw "Dedicated meal followup runtime JAR differs from frozen injected input: $name"
+        }
+    }
+}
+
+function Assert-MealFollowupFormalEvidence([string]$Log, [string]$Phase, [string]$RunDirectory, $Manifest) {
+    Assert-MealFollowupRuntimeSources $RunDirectory $Manifest
+    $sources = [regex]::Matches($Log,
+        'DEDICATED_MEAL_FOLLOWUP_SOURCE_PASS helper=([^\r\n]+) production=([^\r\n]+) helperSha256=([0-9A-F]{64}) productionSha256=([0-9A-F]{64})(?=\r?$)',
+        [Text.RegularExpressions.RegexOptions]::Multiline)
+    if ($sources.Count -ne 1 -or [regex]::Matches($Log, 'DEDICATED_MEAL_FOLLOWUP_SOURCE_PASS(?:\s|$)').Count -ne 1) {
+        throw 'Dedicated phase lacks unique meal followup source provenance'
+    }
+    $source = $sources[0]
+    $controllerInputs = @($Manifest | Where-Object { $_.injected -and $_.name -ceq 'tlm-dedicated-acceptance.jar' })
+    $releaseInputs = @($Manifest | Where-Object { $_.injected -and $_.name -ceq 'touhou_little_maid-current.jar' })
+    if ($controllerInputs.Count -ne 1 -or $releaseInputs.Count -ne 1 -or
+        !$source.Groups[1].Value.Equals((Join-Path $RunDirectory 'mods/tlm-dedicated-acceptance.jar'), [StringComparison]::OrdinalIgnoreCase) -or
+        !$source.Groups[2].Value.Equals((Join-Path $RunDirectory 'mods/touhou_little_maid-current.jar'), [StringComparison]::OrdinalIgnoreCase) -or
+        $source.Groups[3].Value -cne $controllerInputs[0].sha256 -or $source.Groups[4].Value -cne $releaseInputs[0].sha256) {
+        throw 'Dedicated meal followup actual source/SHA differs from frozen injected JARs'
+    }
+    if ($Phase -ceq 'write') {
+        Assert-MealFollowupEvidence $Log 'PASS' 0 'all' $false | Out-Null
+    } elseif ($Phase -ceq 'read') {
+        if ($Log.Contains('MAID_MEAL_FOLLOWUP_')) { throw 'Dedicated read must not repeat meal followup suite' }
+    } else { throw 'Explicit dedicated phase required' }
+}
+
 Push-Location $repo
 try {
     $java = (Resolve-Path -LiteralPath $JavaExecutable).Path
@@ -521,6 +653,7 @@ pause-when-empty-seconds=0
         topLevelModJars=(Get-ChildItem -LiteralPath (Join-Path $run 'mods') -Filter '*.jar' -File).Count;
         allModDirectoryJars=(Get-ChildItem -LiteralPath (Join-Path $run 'mods') -Recurse -Filter '*.jar' -File).Count} | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $run 'runtime.json')
     foreach ($phase in @('write','read')) {
+        Assert-MealFollowupRuntimeSources $run $manifest
         # These arguments are generated constants or validated integer/enum values, with no
         # whitespace or user-provided paths. Start-Process therefore preserves them when
         # joining its ArgumentList; the executable and working directory use separate APIs.
@@ -615,6 +748,7 @@ pause-when-empty-seconds=0
             }
             foreach ($marker in $extra) { if (!$log.Contains($marker)) { throw "Dedicated $phase lacks marker: $marker" } }
             Assert-MealDispatchFormalEvidence $log $phase $run $manifest | Out-Null
+            Assert-MealFollowupFormalEvidence $log $phase $run $manifest | Out-Null
             if ($phase -eq 'write') {
                 $goldenSummary = '(?m)^.*MAID_GOLDEN_APPLE_NATIVE_PASS mode=all cases=14 foodCases=12 controls=2 checks=[1-9][0-9]* nativePlayerInteraction=true creativeRestore=true realRemainder=true listenerMutation=true itemDestroyEvents=true ownerStable=true actualSocket=false\r?$'
                 $goldenCaseMatches = [regex]::Matches($log, 'MAID_GOLDEN_APPLE_NATIVE_CASE_PASS (kind=food creative=(true|false) enchanted=(true|false) count=(1|3) mutate=(true|false)|kind=control owner=(true|false) sneaking=(true|false))')
