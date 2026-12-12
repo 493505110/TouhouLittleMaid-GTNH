@@ -1125,6 +1125,9 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
 
     /** PORT: upstream EntityMaid#canPickup, shared by collision, walking and the magnet. */
     public boolean canPickupItem(EntityItem item) {
+        if (!isTamed() || !isEntityAlive() || !isPickupEnabled() || !getPickupType().canPickItem()) {
+            return false;
+        }
         return pickupItem(item, true);
     }
 
@@ -1134,18 +1137,19 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
     }
 
     private boolean pickupItem(EntityItem item, boolean simulate) {
-        if (this.worldObj.isRemote || !isTamed()
-            || !isEntityAlive()
-            || !isPickupEnabled()
-            || !getPickupType().canPickItem()
-            || item == null
-            || item.isDead) {
-            return false;
-        }
+        if (item == null) return false;
         // Query listeners may provide storage beyond the ordinary backpack, including when it is full.
         MaidPickupEvent.ItemResultPre event = new MaidPickupEvent.ItemResultPre(this, item, simulate);
         if (MinecraftForge.EVENT_BUS.post(event)) {
             return event.isCanPickup();
+        }
+        // PORT: upstream posts ItemResultPre before checking server and current entity liveness.
+        if (this.worldObj.isRemote || !isTamed()
+            || !isEntityAlive()
+            || !isPickupEnabled()
+            || !getPickupType().canPickItem()
+            || item.isDead) {
+            return false;
         }
         ItemStack stack = item.getEntityItem();
         if (item.delayBeforeCanPickup > 0 || stack == null
@@ -1183,18 +1187,17 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
     }
 
     public boolean pickupExperience(EntityXPOrb orb) {
-        if (this.worldObj.isRemote || !isTamed()
-            || !isEntityAlive()
-            || !isPickupEnabled()
-            || !getPickupType().canPickXp()
-            || orb == null) {
-            return false;
-        }
+        if (orb == null) return false;
         // PORT: upstream pickupXPOrb posts the actual event before checking the orb's current age/alive state.
         if (MinecraftForge.EVENT_BUS.post(new MaidPickupEvent.ExperienceResult(this, orb, false))) {
             return false;
         }
-        if (orb.isDead || orb.ticksExisted <= 2) {
+        if (this.worldObj.isRemote || !isTamed()
+            || !isEntityAlive()
+            || !isPickupEnabled()
+            || !getPickupType().canPickXp()
+            || orb.isDead
+            || orb.ticksExisted <= 2) {
             return false;
         }
         onItemPickup(orb, 1);
@@ -1208,6 +1211,9 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
     }
 
     public boolean canPickupArrow(EntityArrow arrow) {
+        if (!isTamed() || !isEntityAlive() || !isPickupEnabled() || !getPickupType().canPickItem()) {
+            return false;
+        }
         return pickupArrow(arrow, true);
     }
 
@@ -1216,17 +1222,18 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
     }
 
     private boolean pickupArrow(EntityArrow arrow, boolean simulate) {
+        if (arrow == null) return false;
+        MaidPickupEvent.ArrowResult event = new MaidPickupEvent.ArrowResult(this, arrow, simulate);
+        if (MinecraftForge.EVENT_BUS.post(event)) {
+            return event.isCanPickup();
+        }
+        // PORT: upstream posts ArrowResult before checking server and current entity liveness.
         if (this.worldObj.isRemote || !isTamed()
             || !isEntityAlive()
             || !isPickupEnabled()
             || !getPickupType().canPickItem()
-            || arrow == null
             || arrow.isDead) {
             return false;
-        }
-        MaidPickupEvent.ArrowResult event = new MaidPickupEvent.ArrowResult(this, arrow, simulate);
-        if (MinecraftForge.EVENT_BUS.post(event)) {
-            return event.isCanPickup();
         }
         // Keep the existing 1.7.10 embedded-arrow and ordinary arrow-item mapping.
         if (!((ArrowAccessor) arrow).tlmInGround() || arrow.arrowShake > 0
@@ -1256,12 +1263,12 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
     }
 
     public void pickupPowerPoint(EntityPowerPoint point) {
-        if (this.worldObj.isRemote || !canPickupPowerPoint(point)) {
-            return;
-        }
+        if (point == null) return;
         if (MinecraftForge.EVENT_BUS.post(new MaidPickupEvent.PowerPointResult(this, point, false))) {
             return;
         }
+        // PORT: upstream posts PowerPointResult before server, liveness and throwTime checks.
+        if (this.worldObj.isRemote || !canPickupPowerPoint(point) || point.throwTime != 0) return;
         int experience = EntityPowerPoint.transPowerValueToXpValue(point.getValue());
         int remainingExperience = repairMendingEquipment(experience, true);
         if (remainingExperience > 0) {

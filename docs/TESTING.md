@@ -12608,3 +12608,44 @@ SHA `7CE27A82E2952A548965BE9936B95089C04F529886408D0FF07C55C57606274A`、addon S
 
 以上是AUD-126独立专项和正式controller构建；当前尚未以最终合并输入执行正式专服runner双阶段，
 也未执行同一最终SHA的Java17 / Java25完整GTNH专服及242模组客户端视觉验收。性能优化仍按用户要求暂停。
+
+## 449. P3：拾取事件后目标状态与P点严格零值冷却（AUD-128）
+
+2026-12-12，恢复后确认共享HEAD为 `5e12bb3`、工作树干净，原Java进程只是Gradle daemon。
+候选导出漏掉玩家碰撞门槛，且夹具引用不存在的 `TrackingPlayer`；修正交付保存在
+`_work/aud128-player-gate-review-20261212/`。生产实际事件先发布，再重查目标存活；P点新增公开
+临时 `throwTime`，仅正值逐tick递减，女仆与玩家收集均要求零值，玩家 `xpCooldown` 也要求严格零值。
+
+在JDK25.0.5.1+2执行：
+
+```powershell
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-pickup-parity-smoke.gradle -I scripts/maid-dedicated-acceptance.gradle spotlessApply build packageMaidPickupParitySmoke verifyMaidDedicatedAcceptanceJars
+```
+
+仅应用扩展夹具的 `fixture-build.log` 成功3m9s、47任务（28执行）；未修生产包冻结在
+`inputs-before128/manifest.json`，SHA `9C34F4FDBDB765B452BFEDF44F3760FE4A20640EC62CD09774A6F5EC4D146D15`。
+独立controller SHA `2AA7609A9402B5FA15AAD0965AC4D193644A4042C1589CAB0230E9EC6847F84B`。
+使用本地 `run-release.ps1`、Java17.0.21和 `_work/trimmed-release-template-20261212/v2/server`，
+四个独立旧包负例均为 `NEGATIVE_BASELINE_CONFIRMED`，分别为
+`release-item-listener-negative-negative-20261212-132540-054`、
+`release-arrow-listener-negative-negative-20261212-132651-804`、
+`release-power-listener-negative-negative-20261212-132752-609`、
+`release-power-throwtime-negative-negative-20261212-133351-139`。
+前三项精确失败于事件内销毁后的指定默认动作断言，第四项失败于旧包缺公开计时器；均零case / summary、
+唯一目标FAIL、Java与runner正常退出，并核对18个保留输入和实际来源/SHA。第四项不作为玩家冷却门的独立负例。
+首次连续负例脚本在三项完成后，因根并行启动构建而被runner的Java进程互斥检查拒绝第四项；
+该次没有启动第四个JVM，待构建结束、停止daemon后只补跑缺项，没有重跑前三项。
+
+应用生产与正式runner合同后，同命令 `after128-build.log` 成功4m15s、47任务（23执行）；
+正常保存configuration cache，正式controller86类 / addon6类通过Java17字节码隔离。
+修复生产包冻结在 `inputs-after128/manifest.json`，SHA
+`8E2C8B856A05E6E51F34A47095A2F03338E8817BA3E22FC91C9A2E93B2813E89`；同一原controller运行
+`release-all-acceptance-20261212-133458-479`，实际通过21例 / 158检查 / 10次 `World.updateEntity`。
+包含Item / Arrow / P点事件内销毁、P点倒计时、真实EntityPlayerMP的正负冷却与零值成功、
+原AUD-123模拟查询及AUD-124经验球真实保存重载回归。唯一summary、21有序case、零FAIL、实际生产/控制器
+来源与SHA、18保留输入、Java17正常退出通过；`actualSocket=false`。
+
+独立runner的181项AST/合成检查保存在 `runner-validation.json`，正式Get/Assert合同与其一致；
+正式controller SHA为 `D7745ECE8FB38A73BA1BACC0853EDE86E4DA45BC8D0300D82D47592A74953C75`。
+以上为独立专项及正式接线构建，尚未执行最终合并同冻结包的完整GTNH Java17 / Java25 write/read或
+242模组客户端visual。实际拾取入口重复女仆策略门的后继AUD-130另行处理；性能优化继续暂停。

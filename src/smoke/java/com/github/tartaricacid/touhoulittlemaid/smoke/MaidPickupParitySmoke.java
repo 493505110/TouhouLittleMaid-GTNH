@@ -24,7 +24,7 @@ import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
 
-/** MIT. Thin adapter for shared AUD123/AUD124 pickup parity checks. */
+/** MIT. Thin adapter for shared AUD123/AUD124/AUD128 pickup parity checks. */
 @Mod(
     modid = "tlm_pickup_parity_smoke",
     name = "Pickup parity",

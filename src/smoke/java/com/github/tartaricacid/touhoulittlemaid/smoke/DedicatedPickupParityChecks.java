@@ -1,38 +1,50 @@
 package com.github.tartaricacid.touhoulittlemaid.smoke;
 
+import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.item.EntityXPOrb;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.entity.projectile.EntityArrow;
 import net.minecraft.init.Items;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.network.NetHandlerPlayServer;
+import net.minecraft.network.NetworkManager;
+import net.minecraft.network.Packet;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.management.ItemInWorldManager;
 import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.MinecraftForge;
 
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidPickupEvent;
+import com.github.tartaricacid.touhoulittlemaid.capability.PowerCapability;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.sensor.MaidPickupEntitiesSensor;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityPowerPoint;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.PickType;
 import com.github.tartaricacid.touhoulittlemaid.mixin.accessor.ArrowAccessor;
+import com.mojang.authlib.GameProfile;
 
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.registry.GameRegistry;
+import io.netty.channel.embedded.EmbeddedChannel;
 
-/** MIT. Shared AUD123/124 checks of production queries, pickup events and the native world update clock. */
+/** MIT. Shared AUD123/124/128 checks of production queries, pickup events and native entity clocks. */
 public final class DedicatedPickupParityChecks implements AutoCloseable {
 
     private static final Item PROBE = new Item();
     private static final Item FILLER = new Item();
     private final List<Entity> fixtures = new ArrayList<>();
+    private final List<EmbeddedChannel> channels = new ArrayList<>();
     private WorldServer world;
     private EntityMaid observed;
     private Entity target;
@@ -67,10 +79,14 @@ public final class DedicatedPickupParityChecks implements AutoCloseable {
                 "arrow-negative",
                 "capacity-negative",
                 "nearby-negative",
+                "item-listener-negative",
+                "arrow-listener-negative",
                 "xp-negative",
                 "xp-candidate-negative",
                 "xp-event-negative",
                 "xp-zero-negative",
+                "power-listener-negative",
+                "power-throwtime-negative",
                 "pickup",
                 "xp",
                 "all")
@@ -89,6 +105,8 @@ public final class DedicatedPickupParityChecks implements AutoCloseable {
             ordinaryArrow();
             controls();
         }
+        if (pickup || mode.equals("item-listener-negative")) itemListenerKillsTarget();
+        if (pickup || mode.equals("arrow-listener-negative")) arrowListenerKillsTarget();
         if (pickup || mode.equals("nearby-negative")) nearby(false);
         if (pickup) nearby(true);
         if (xp || mode.equals("xp-candidate-negative")) experienceCandidate();
@@ -100,8 +118,11 @@ public final class DedicatedPickupParityChecks implements AutoCloseable {
             experience(true, true);
             powerControl();
         }
-        int expectedCases = mode.equals("all") ? 17 : mode.equals("pickup") ? 10 : mode.equals("xp") ? 7 : 1;
-        int expectedUpdates = mode.equals("all") || mode.equals("xp") ? 9 : mode.equals("xp-negative") ? 3 : 0;
+        if (xp || mode.equals("power-listener-negative")) powerPointListenerKillsTarget();
+        if (xp || mode.equals("power-throwtime-negative")) powerPointThrowTime();
+        int expectedCases = mode.equals("all") ? 21 : mode.equals("pickup") ? 12 : mode.equals("xp") ? 9 : 1;
+        int expectedUpdates = mode.equals("all") || mode.equals("xp") ? 10
+            : mode.equals("xp-negative") ? 3 : mode.equals("power-throwtime-negative") ? 1 : 0;
         check(
             this.cases == expectedCases && this.worldUpdates == expectedUpdates,
             "exact pickup parity case/update count");
@@ -265,6 +286,26 @@ public final class DedicatedPickupParityChecks implements AutoCloseable {
         passed("pickup-controls");
     }
 
+    private void itemListenerKillsTarget() {
+        EntityMaid maid = maid("kill-item");
+        EntityItem item = item(maid, 3, 2.0D);
+        this.target = item;
+        check(
+            !maid.pickupItem(item) && item.isDead && count(maid, PROBE) == 0 && this.actual == 1 && this.posted == 0,
+            "AUD128 actual item callback death is rechecked before default inventory insertion");
+        passed("item-listener-dead");
+    }
+
+    private void arrowListenerKillsTarget() {
+        EntityMaid maid = maid("kill-arrow");
+        EntityArrow arrow = arrow(maid);
+        this.target = arrow;
+        check(
+            !maid.pickupArrow(arrow) && arrow.isDead && count(maid, Items.arrow) == 0 && this.actual == 1,
+            "AUD128 actual arrow callback death is rechecked before default inventory insertion");
+        passed("arrow-listener-dead");
+    }
+
     private void nearby(boolean external) {
         EntityMaid maid = maid(external ? "external" : "deny-simulation");
         if (external) fill(maid);
@@ -419,6 +460,119 @@ public final class DedicatedPickupParityChecks implements AutoCloseable {
         passed("power-control");
     }
 
+    private void powerPointListenerKillsTarget() {
+        EntityMaid maid = maid("kill-power");
+        EntityPowerPoint point = new EntityPowerPoint(this.world, maid.posX + 2.0D, maid.posY, maid.posZ, 20);
+        point.forceSpawn = true;
+        check(this.world.spawnEntityInWorld(point), "P point enters a loaded real server chunk");
+        this.fixtures.add(point);
+        this.target = point;
+        maid.pickupPowerPoint(point);
+        check(
+            point.isDead && this.actual == 1 && maid.getExperience() == 0,
+            "AUD128 P-point callback death is rechecked before experience transfer");
+        passed("power-listener-dead");
+    }
+
+    private void powerPointThrowTime() {
+        EntityMaid maid = maid("observe");
+        EntityPowerPoint point = new EntityPowerPoint(this.world, maid.posX + 2.0D, maid.posY, maid.posZ, 20);
+        point.forceSpawn = true;
+        check(this.world.spawnEntityInWorld(point), "throw-time P point enters a loaded real server chunk");
+        this.fixtures.add(point);
+        this.target = point;
+        setThrowTime(point, 1);
+        maid.pickupPowerPoint(point);
+        check(
+            !point.isDead && getThrowTime(point) == 1 && this.actual == 1 && maid.getExperience() == 0,
+            "AUD128 P point remains uncollected while throwTime is active");
+        EntityPlayerMP player = player(maid.posX + 1.0D, maid.posY, maid.posZ + 1.0D);
+        PowerCapability.set(player, 0.0F);
+        point.onCollideWithPlayer(player);
+        check(
+            !point.isDead && PowerCapability.get(player) == 0.0F && player.xpCooldown == 0,
+            "AUD128 player contact waits for P-point throwTime to expire");
+        setThrowTime(point, -1);
+        point.onCollideWithPlayer(player);
+        check(
+            !point.isDead && PowerCapability.get(player) == 0.0F && player.xpCooldown == 0,
+            "upstream P-point contact requires throwTime to equal zero exactly");
+        setThrowTime(point, 1);
+        this.world.updateEntity(point);
+        ++this.worldUpdates;
+        check(getThrowTime(point) == 0, "native world update expires the P-point throwTime once");
+        player.xpCooldown = 1;
+        point.onCollideWithPlayer(player);
+        check(
+            !point.isDead && PowerCapability.get(player) == 0.0F && player.xpCooldown == 1,
+            "1.7.10 xpCooldown retains the upstream takeXpDelay contact gate");
+        player.xpCooldown = -1;
+        point.onCollideWithPlayer(player);
+        check(
+            !point.isDead && PowerCapability.get(player) == 0.0F && player.xpCooldown == -1,
+            "upstream takeXpDelay contact gate requires the native cooldown to equal zero exactly");
+        player.xpCooldown = 0;
+        point.onCollideWithPlayer(player);
+        check(
+            point.isDead && this.actual == 1 && PowerCapability.get(player) == 0.2F && player.xpCooldown == 2,
+            "player collects the P point after throwTime and xpCooldown reach zero");
+
+        EntityPowerPoint maidPoint = new EntityPowerPoint(this.world, maid.posX + 2.0D, maid.posY, maid.posZ, 20);
+        maidPoint.forceSpawn = true;
+        check(this.world.spawnEntityInWorld(maidPoint), "maid throw-time P point enters a loaded real server chunk");
+        this.fixtures.add(maidPoint);
+        this.target = maidPoint;
+        setThrowTime(maidPoint, 1);
+        maid.pickupPowerPoint(maidPoint);
+        check(
+            !maidPoint.isDead && this.actual == 2 && maid.getExperience() == 0,
+            "maid actual pickup event still observes a point during throwTime but cannot collect it");
+        setThrowTime(maidPoint, 0);
+        maid.pickupPowerPoint(maidPoint);
+        check(
+            maidPoint.isDead && this.actual == 3 && maid.getExperience() == 5,
+            "maid collects the P point once throwTime reaches zero");
+        passed("power-throwtime");
+    }
+
+    private EntityPlayerMP player(double x, double y, double z) {
+        MinecraftServer server = MinecraftServer.getServer();
+        EntityPlayerMP result = new EntityPlayerMP(
+            server,
+            this.world,
+            new GameProfile(UUID.randomUUID(), "PickupParity"),
+            new ItemInWorldManager(this.world));
+        result.setPosition(x, y, z);
+        NetworkManager network = new NetworkManager(false);
+        result.playerNetServerHandler = new NetHandlerPlayServer(server, network, result) {
+
+            @Override
+            public void sendPacket(Packet packet) {}
+        };
+        this.channels.add(new EmbeddedChannel(network));
+        check(this.world.spawnEntityInWorld(result), "real MP player enters the native WorldServer");
+        this.fixtures.add(result);
+        return result;
+    }
+
+    private void setThrowTime(EntityPowerPoint point, int value) {
+        try {
+            Field field = EntityPowerPoint.class.getField("throwTime");
+            field.setInt(point, value);
+        } catch (ReflectiveOperationException failure) {
+            throw new AssertionError("AUD128 EntityPowerPoint exposes the upstream throwTime gate", failure);
+        }
+    }
+
+    private int getThrowTime(EntityPowerPoint point) {
+        try {
+            return EntityPowerPoint.class.getField("throwTime")
+                .getInt(point);
+        } catch (ReflectiveOperationException failure) {
+            throw new AssertionError("AUD128 EntityPowerPoint exposes the upstream throwTime clock", failure);
+        }
+    }
+
     private EntityMaid maid(String policy) {
         cleanupEntities();
         int x = 1488 + this.cases * 16;
@@ -530,6 +684,8 @@ public final class DedicatedPickupParityChecks implements AutoCloseable {
                 event.setCanPickup(true);
                 event.setCanceled(true);
             } else if (this.policy.equals("deny-actual")) event.setCanceled(true);
+            else if (this.policy.equals("kill-item")) event.getEntityItem()
+                .setDead();
         }
     }
 
@@ -550,7 +706,8 @@ public final class DedicatedPickupParityChecks implements AutoCloseable {
                     .setDead();
                 event.setCanPickup(true);
                 event.setCanceled(true);
-            }
+            } else if (this.policy.equals("kill-arrow")) event.getArrow()
+                .setDead();
         }
     }
 
@@ -573,7 +730,11 @@ public final class DedicatedPickupParityChecks implements AutoCloseable {
 
     @SubscribeEvent
     public void powerPre(MaidPickupEvent.PowerPointResult event) {
-        if (event.getMaid() == this.observed && event.getPowerPoint() == this.target) ++this.actual;
+        if (event.getMaid() == this.observed && event.getPowerPoint() == this.target) {
+            ++this.actual;
+            if (this.policy.equals("kill-power")) event.getPowerPoint()
+                .setDead();
+        }
     }
 
     private void passed(String name) {
@@ -591,9 +752,13 @@ public final class DedicatedPickupParityChecks implements AutoCloseable {
         this.target = null;
         for (Entity entity : this.fixtures) {
             entity.setDead();
-            if (entity.addedToChunk) this.world.removeEntity(entity);
+            if (entity instanceof EntityPlayerMP) {
+                this.world.removePlayerEntityDangerously(entity);
+            } else if (entity.addedToChunk) this.world.removeEntity(entity);
         }
         this.fixtures.clear();
+        for (EmbeddedChannel channel : this.channels) channel.finish();
+        this.channels.clear();
     }
 
     @Override

@@ -30,6 +30,8 @@ public class EntityPowerPoint extends Entity {
 
     private int health = 5;
     private int age;
+    /** PORT: upstream EntityPowerPoint#throwTime delays collection without hiding candidates. */
+    public int throwTime;
     // PORT: upstream EntityPowerPoint hides Entity#tickCount and advances it after followingMovement.
     private int followClock;
     private int followingTicks;
@@ -95,6 +97,9 @@ public class EntityPowerPoint extends Entity {
     @Override
     public void onUpdate() {
         super.onUpdate();
+        if (this.throwTime > 0) {
+            --this.throwTime;
+        }
         this.prevPosX = this.posX;
         this.prevPosY = this.posY;
         this.prevPosZ = this.posZ;
@@ -160,7 +165,8 @@ public class EntityPowerPoint extends Entity {
 
     @Override
     public void onCollideWithPlayer(EntityPlayer player) {
-        if (this.worldObj.isRemote || this.isDead || player.xpCooldown > 0) {
+        // PORT: upstream also waits for throwTime; xpCooldown is the 1.7.10 takeXpDelay equivalent.
+        if (this.worldObj.isRemote || this.isDead || this.throwTime != 0 || player.xpCooldown != 0) {
             return;
         }
         float power = PowerCapability.get(player);

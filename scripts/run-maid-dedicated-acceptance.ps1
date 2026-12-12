@@ -560,32 +560,43 @@ function Assert-MealFollowupFormalEvidence([string]$Log, [string]$Phase, [string
 }
 
 function Get-PickupParityContract([string]$SelectedMode) {
-    $pickup = @('item-reject','arrow-reject','item-capacity','arrow-capacity','item-basic','item-partial','arrow-basic','pickup-controls','nearby-reject','nearby-capacity')
-    $xp = @('xp-candidate','xp-event-early','xp-zero','xp-reload','xp-new','xp-cancel','power-control')
+    $pickup = @('item-reject','arrow-reject','item-capacity','arrow-capacity','item-basic','item-partial','arrow-basic',
+        'pickup-controls','item-listener-dead','arrow-listener-dead','nearby-reject','nearby-capacity')
+    $xp = @('xp-candidate','xp-event-early','xp-zero','xp-reload','xp-new','xp-cancel','power-control',
+        'power-listener-dead','power-throwtime')
     $names = switch ($SelectedMode) {
         'item-negative' { 'item-reject' }
         'arrow-negative' { 'arrow-reject' }
         'capacity-negative' { 'item-capacity' }
         'nearby-negative' { 'nearby-reject' }
+        'item-listener-negative' { 'item-listener-dead' }
+        'arrow-listener-negative' { 'arrow-listener-dead' }
         'xp-negative' { 'xp-reload' }
         'xp-candidate-negative' { 'xp-candidate' }
         'xp-event-negative' { 'xp-event-early' }
         'xp-zero-negative' { 'xp-zero' }
+        'power-listener-negative' { 'power-listener-dead' }
+        'power-throwtime-negative' { 'power-throwtime' }
         'pickup' { $pickup }
         'xp' { $xp }
         'all' { $pickup; $xp }
         default { throw "Unknown pickup parity mode: $SelectedMode" }
     }
-    $ticks = if ($SelectedMode -cin @('all','xp')) {9} elseif ($SelectedMode -ceq 'xp-negative') {3} else {0}
+    $ticks = if ($SelectedMode -cin @('all','xp')) {10} elseif ($SelectedMode -ceq 'xp-negative') {3}
+        elseif ($SelectedMode -ceq 'power-throwtime-negative') {1} else {0}
     $message = switch ($SelectedMode) {
         'item-negative' { 'AUD123 simulated item refusal excludes the production sensor candidate' }
         'arrow-negative' { 'AUD123 simulated arrow refusal excludes the production sensor candidate' }
         'capacity-negative' { 'AUD123 full inventory item override reaches the production sensor candidate' }
         'nearby-negative' { 'AUD123 nearby collector respects simulated item refusal before actual pickup' }
+        'item-listener-negative' { 'AUD128 actual item callback death is rechecked before default inventory insertion' }
+        'arrow-listener-negative' { 'AUD128 actual arrow callback death is rechecked before default inventory insertion' }
         'xp-negative' { 'AUD124 reloaded XP orb waits for its new entity lifetime clock' }
         'xp-candidate-negative' { 'AUD124 young XP orb remains a public pickup candidate' }
         'xp-event-negative' { 'AUD124 actual XP event is delivered before the entity age gate' }
         'xp-zero-negative' { 'AUD124 zero-value XP orb remains a public pickup candidate' }
+        'power-listener-negative' { 'AUD128 P-point callback death is rechecked before experience transfer' }
+        'power-throwtime-negative' { 'AUD128 EntityPowerPoint exposes the upstream throwTime gate' }
         default { $null }
     }
     $assertion = if ($message) { 'java.lang.AssertionError: ' + $message } else { $null }
