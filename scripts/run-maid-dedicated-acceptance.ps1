@@ -1010,6 +1010,536 @@ function Assert-PotionContainerFormalEvidence([string]$Log, [string]$Phase, [str
     } else { throw 'Explicit dedicated phase required' }
 }
 
+function Get-PickupApiContract([string]$SelectedMode) {
+    $names = @()
+    if ($SelectedMode -ceq 'all') {
+        foreach ($kind in @('item','arrow','xp','power')) {
+            foreach ($policy in @('disabled','type','untamed','dead')) {
+                $names += "$kind-direct-$policy"
+                $names += "$kind-callback-$policy"
+                $names += "$kind-nearby-$policy"
+            }
+            $names += "$kind-cancel"
+        }
+    } elseif ($SelectedMode -cin @('item-negative','arrow-negative','xp-negative','power-negative')) {
+        $kind = $SelectedMode.Substring(0, $SelectedMode.IndexOf('-'))
+        $names = @("$kind-direct-disabled")
+    } else { throw "Unknown pickup API mode: $SelectedMode" }
+    $assertion = if ($SelectedMode -cne 'all') {
+        'java.lang.AssertionError: AUD130 ' + $kind + " actual pickup does not repeat the caller's disabled policy gate"
+    } else { $null }
+    [pscustomobject]@{mode=$SelectedMode; cases=$names.Count; manualWorldUpdates=0;
+        callbackPolicy=$SelectedMode -ceq 'all'; nativeNearby=$SelectedMode -ceq 'all';
+        caseMarkers=@($names | ForEach-Object { 'MAID_PICKUP_API_CASE_PASS case=' + $_ }); expectedAssertion=$assertion}
+}
+
+function Assert-PickupApiEvidence([string]$Log, [string]$Result, [int]$ExitCode, [string]$SelectedMode, [bool]$Negative) {
+    $contract = Get-PickupApiContract $SelectedMode
+    if ($Negative -and !$contract.expectedAssertion) { throw 'Negative baselines must select one independent defect mode' }
+    $summaryCount = [regex]::Matches($Log, 'MAID_PICKUP_API_PASS(?:\s|$)').Count
+    $caseCount = [regex]::Matches($Log, 'MAID_PICKUP_API_CASE_PASS(?:\s|$)').Count
+    $failureCount = [regex]::Matches($Log, 'MAID_PICKUP_API_FAIL(?:\s|$)').Count
+    $summaryMatches = [regex]::Matches($Log,
+        'MAID_PICKUP_API_PASS mode=([a-z-]+) cases=(\d+) checks=(\d+) actualEntry=true callbackPolicy=(true|false) nativeNearby=(true|false) schedulerDriven=false manualWorldUpdates=0 directGoalCalls=0(?=\r?$)',
+        [Text.RegularExpressions.RegexOptions]::Multiline)
+    $caseMatches = [regex]::Matches($Log, 'MAID_PICKUP_API_CASE_PASS case=[^\r\n]*')
+    $failureMatches = [regex]::Matches($Log, 'MAID_PICKUP_API_FAIL mode=([a-z-]+) completedCases=(\d+) [^\r\n]*')
+    $checks = $null
+    if ($Negative) {
+        $expected = 'MAID_PICKUP_API_FAIL mode=' + $SelectedMode + ' completedCases=0 ' + $contract.expectedAssertion
+        if ($ExitCode -ne 0 -or $Result -cne 'FAIL' -or $failureCount -ne 1 -or $failureMatches.Count -ne 1 -or
+            $failureMatches[0].Value -cne $expected -or !$Log.Contains($contract.expectedAssertion) -or
+            $summaryCount -ne 0 -or $caseCount -ne 0) {
+            throw "Expected pickup API defect not independently reproduced for mode=$SelectedMode"
+        }
+    } else {
+        if ($ExitCode -ne 0 -or $Result -cne 'PASS' -or $failureCount -ne 0 -or
+            $summaryCount -ne 1 -or $summaryMatches.Count -ne 1 -or
+            $summaryMatches[0].Groups[1].Value -cne $SelectedMode -or
+            [int]$summaryMatches[0].Groups[2].Value -ne $contract.cases -or
+            [int]$summaryMatches[0].Groups[3].Value -le 0 -or
+            $summaryMatches[0].Groups[4].Value -cne $contract.callbackPolicy.ToString().ToLowerInvariant() -or
+            $summaryMatches[0].Groups[5].Value -cne $contract.nativeNearby.ToString().ToLowerInvariant() -or
+            $caseCount -ne $contract.caseMarkers.Count -or $caseMatches.Count -ne $contract.caseMarkers.Count) {
+            throw "Pickup API acceptance failed or reports different mode/counts: $SelectedMode"
+        }
+        for ($index = 0; $index -lt $contract.caseMarkers.Count; $index++) {
+            if ($caseMatches[$index].Value -cne $contract.caseMarkers[$index]) { throw 'Missing, duplicate or reordered pickup API case marker' }
+        }
+        $checks = [int]$summaryMatches[0].Groups[3].Value
+    }
+    [pscustomobject]@{mode=$SelectedMode; cases=$contract.cases; manualWorldUpdates=$contract.manualWorldUpdates;
+        caseMarkers=$caseCount; summaryMarkers=$summaryCount; failureMarkers=$failureCount; checks=$checks}
+}
+
+function Assert-PickupApiRuntimeSources([string]$RunDirectory, $Manifest) {
+    $mods = Join-Path $RunDirectory 'mods'
+    $controller = Join-Path $mods 'tlm-dedicated-acceptance.jar'
+    $release = Join-Path $mods 'touhou_little_maid-current.jar'
+    $required = @{
+        'smoke/DedicatedPickupApiChecks' = $controller
+        'entity/passive/EntityMaid' = $release
+        'entity/passive/MaidInventory' = $release
+        'entity/ai/brain/sensor/MaidPickupEntitiesSensor' = $release
+        'entity/item/EntityPowerPoint' = $release
+        'api/event/MaidPickupEvent' = $release
+    }
+
+    $sources = @{}
+    foreach ($name in $required.Keys) { $sources[$name] = [Collections.Generic.List[string]]::new() }
+    foreach ($file in Get-ChildItem -LiteralPath $mods -Recurse -File -Filter '*.jar') {
+        $zip = [IO.Compression.ZipFile]::OpenRead($file.FullName)
+        try {
+            foreach ($name in $required.Keys) {
+                if ($null -ne $zip.GetEntry('com/github/tartaricacid/touhoulittlemaid/' + $name + '.class')) {
+                    $sources[$name].Add($file.FullName)
+                }
+            }
+        } finally { $zip.Dispose() }
+    }
+    foreach ($name in $required.Keys) {
+        if ($sources[$name].Count -ne 1 -or !$sources[$name][0].Equals($required[$name], [StringComparison]::OrdinalIgnoreCase)) {
+            throw "Dedicated pickup API class needs one correct injected JAR source: $name"
+        }
+    }
+    foreach ($name in @('tlm-dedicated-acceptance.jar', 'touhou_little_maid-current.jar')) {
+        $inputs = @($Manifest | Where-Object { $_.injected -and $_.name -ceq $name })
+        if ($inputs.Count -ne 1 -or (Get-FileHash -LiteralPath (Join-Path $mods $name) -Algorithm SHA256).Hash -cne $inputs[0].sha256) {
+            throw "Dedicated pickup API runtime JAR differs from frozen injected input: $name"
+        }
+    }
+}
+
+function Assert-PickupApiFormalEvidence([string]$Log, [string]$Phase, [string]$RunDirectory, $Manifest) {
+    Assert-PickupApiRuntimeSources $RunDirectory $Manifest
+    $sources = [regex]::Matches($Log,
+        'DEDICATED_PICKUP_API_SOURCE_PASS helper=([^\r\n]+) production=([^\r\n]+) helperSha256=([0-9A-F]{64}) productionSha256=([0-9A-F]{64})(?=\r?$)',
+        [Text.RegularExpressions.RegexOptions]::Multiline)
+    if ($sources.Count -ne 1 -or [regex]::Matches($Log, 'DEDICATED_PICKUP_API_SOURCE_PASS(?:\s|$)').Count -ne 1) {
+        throw 'Dedicated phase lacks unique pickup API source provenance'
+    }
+    $source = $sources[0]
+    $controllerInputs = @($Manifest | Where-Object { $_.injected -and $_.name -ceq 'tlm-dedicated-acceptance.jar' })
+    $releaseInputs = @($Manifest | Where-Object { $_.injected -and $_.name -ceq 'touhou_little_maid-current.jar' })
+    if ($controllerInputs.Count -ne 1 -or $releaseInputs.Count -ne 1 -or
+        !$source.Groups[1].Value.Equals((Join-Path $RunDirectory 'mods/tlm-dedicated-acceptance.jar'), [StringComparison]::OrdinalIgnoreCase) -or
+        !$source.Groups[2].Value.Equals((Join-Path $RunDirectory 'mods/touhou_little_maid-current.jar'), [StringComparison]::OrdinalIgnoreCase) -or
+        $source.Groups[3].Value -cne $controllerInputs[0].sha256 -or $source.Groups[4].Value -cne $releaseInputs[0].sha256) {
+        throw 'Dedicated pickup API actual source/SHA differs from frozen injected JARs'
+    }
+    if ($Phase -ceq 'write') {
+        Assert-PickupApiEvidence $Log 'PASS' 0 'all' $false | Out-Null
+    } elseif ($Phase -ceq 'read') {
+        if ($Log.Contains('MAID_PICKUP_API_')) { throw 'Dedicated read must not repeat pickup API suite' }
+    } else { throw 'Explicit dedicated phase required' }
+}
+
+function Assert-GoheiMainhandRuntimeSources([string]$RunDirectory, $Manifest) {
+    $mods = Join-Path $RunDirectory 'mods'
+    $controller = Join-Path $mods 'tlm-dedicated-acceptance.jar'
+    $release = Join-Path $mods 'touhou_little_maid-current.jar'
+    $required = @{
+        'smoke/DedicatedGoheiMainhandChecks' = $controller
+        'item/ItemGohei' = $release
+    }
+    $sources = @{}
+    foreach ($name in $required.Keys) { $sources[$name] = [Collections.Generic.List[string]]::new() }
+    $backhandSources = [Collections.Generic.List[string]]::new()
+    foreach ($file in Get-ChildItem -LiteralPath $mods -Recurse -File -Filter '*.jar') {
+        $zip = [IO.Compression.ZipFile]::OpenRead($file.FullName)
+        try {
+            foreach ($name in $required.Keys) {
+                if ($null -ne $zip.GetEntry('com/github/tartaricacid/touhoulittlemaid/' + $name + '.class')) {
+                    $sources[$name].Add($file.FullName)
+                }
+            }
+            if ($null -ne $zip.GetEntry('xonin/backhand/api/core/BackhandUtils.class')) {
+                $backhandSources.Add($file.FullName)
+            }
+        } finally { $zip.Dispose() }
+    }
+    foreach ($name in $required.Keys) {
+        if ($sources[$name].Count -ne 1 -or !$sources[$name][0].Equals($required[$name], [StringComparison]::OrdinalIgnoreCase)) {
+            throw "Dedicated gohei-mainhand class needs one correct injected JAR source: $name"
+        }
+    }
+    foreach ($name in @('tlm-dedicated-acceptance.jar', 'touhou_little_maid-current.jar')) {
+        $inputs = @($Manifest | Where-Object { $_.injected -and $_.name -ceq $name })
+        if ($inputs.Count -ne 1 -or (Get-FileHash -LiteralPath (Join-Path $mods $name) -Algorithm SHA256).Hash -cne $inputs[0].sha256) {
+            throw "Dedicated gohei-mainhand runtime JAR differs from frozen injected input: $name"
+        }
+    }
+    $backhandInputs = @($Manifest | Where-Object { [IO.Path]::GetFileName($_.name) -ceq 'backhand-1.8.18.jar' })
+    if ($backhandSources.Count -ne 1 -or [IO.Path]::GetFileName($backhandSources[0]) -cne 'backhand-1.8.18.jar' -or
+        $backhandInputs.Count -ne 1 -or !$backhandInputs[0].retained -or $backhandInputs[0].injected -or
+        (Get-FileHash -LiteralPath $backhandSources[0] -Algorithm SHA256).Hash -cne $backhandInputs[0].sha256) {
+        throw 'Backhand 1.8.18 API must have one retained source matching the manifest SHA'
+    }
+}
+
+function Assert-GoheiMainhandEvidence([string]$Log, [string]$Phase, [string]$RunDirectory, $Manifest) {
+    Assert-GoheiMainhandRuntimeSources $RunDirectory $Manifest
+    $source = [regex]::Matches($Log,
+        'DEDICATED_GOHEI_MAINHAND_SOURCE_PASS helper=([^\r\n]+) production=([^\r\n]+) helperSha256=([0-9A-F]{64}) productionSha256=([0-9A-F]{64}) backhandLoaded=true(?=\r?$)',
+        [Text.RegularExpressions.RegexOptions]::Multiline)
+    $controllerInputs = @($Manifest | Where-Object { $_.injected -and $_.name -ceq 'tlm-dedicated-acceptance.jar' })
+    $releaseInputs = @($Manifest | Where-Object { $_.injected -and $_.name -ceq 'touhou_little_maid-current.jar' })
+    if ($source.Count -ne 1 -or $controllerInputs.Count -ne 1 -or $releaseInputs.Count -ne 1 -or
+        !$source[0].Groups[1].Value.Equals((Join-Path $RunDirectory 'mods/tlm-dedicated-acceptance.jar'), [StringComparison]::OrdinalIgnoreCase) -or
+        !$source[0].Groups[2].Value.Equals((Join-Path $RunDirectory 'mods/touhou_little_maid-current.jar'), [StringComparison]::OrdinalIgnoreCase) -or
+        $source[0].Groups[3].Value -cne $controllerInputs[0].sha256 -or $source[0].Groups[4].Value -cne $releaseInputs[0].sha256) {
+        throw 'Gohei actual source/SHA or required Backhand 1.8.18 runtime evidence is missing'
+    }
+    if ($Phase -ceq 'read') {
+        if ($Log.Contains('DEDICATED_GOHEI_MAINHAND_CASE_PASS') -or $Log.Contains('DEDICATED_GOHEI_MAINHAND_PASS cases=')) {
+            throw 'Dedicated read must not repeat the write-only gohei interaction suite'
+        }
+        return
+    }
+    if ($Phase -cne 'write') { throw 'Explicit dedicated write/read phase required' }
+    $cases = [regex]::Matches($Log, 'DEDICATED_GOHEI_MAINHAND_CASE_PASS case=([^\r\n]+)')
+    $expectedCases = @('backhand-offhand-rejected', 'mainhand-builds')
+    $summary = [regex]::Matches($Log,
+        'DEDICATED_GOHEI_MAINHAND_PASS cases=2 checks=20 actualBackhandApi=true nativeBlockUse=true manualWorldUpdates=0 actualSocket=false(?=\r?$)',
+        [Text.RegularExpressions.RegexOptions]::Multiline)
+    if ($cases.Count -ne 2 -or [regex]::Matches($Log, 'DEDICATED_GOHEI_MAINHAND_CASE_PASS(?:\s|$)').Count -ne 2 -or
+        $summary.Count -ne 1 -or [regex]::Matches($Log, 'DEDICATED_GOHEI_MAINHAND_PASS(?:\s|$)').Count -ne 1 -or
+        $Log.Contains('DEDICATED_GOHEI_MAINHAND_FAIL')) {
+        throw 'Dedicated write lacks the exact two gohei hand cases or their unique summary'
+    }
+    for ($index = 0; $index -lt $expectedCases.Count; $index++) {
+        if ($cases[$index].Groups[1].Value -cne $expectedCases[$index]) {
+            throw 'Gohei hand cases are missing, duplicated or reordered'
+        }
+    }
+}
+
+
+function Get-FairyLookContract {
+    @('boundary', 'outside', 'priority', 'blocked-nearest', 'dead-nearest', 'invisible-nearest',
+        'eye-nearest', 'invisible-boundary', 'invisible-armored', 'sneaking-boundary',
+        'sneaking-outside', 'riding-player')
+}
+
+function Assert-FairyLookRuntimeSources([string]$RunDirectory, $Manifest) {
+    $mods = Join-Path $RunDirectory 'mods'
+    $controller = Join-Path $mods 'tlm-dedicated-acceptance.jar'
+    $release = Join-Path $mods 'touhou_little_maid-current.jar'
+    $required = @{
+        'smoke/DedicatedAcceptanceSmoke' = $controller
+        'smoke/DedicatedFairyLookChecks' = $controller
+        'smoke/DedicatedFairyLookChecks$Stage' = $controller
+        'smoke/DedicatedFairyLookChecks$FixturePosition' = $controller
+        'entity/monster/EntityFairy' = $release
+        'entity/monster/EntityFairy$FairyWatchClosest' = $release
+        'entity/passive/EntityMaid' = $release
+        'entity/passive/MaidInventory' = $release
+    }
+    $sources = @{}
+    foreach ($name in $required.Keys) { $sources[$name] = [Collections.Generic.List[string]]::new() }
+    foreach ($file in Get-ChildItem -LiteralPath $mods -Recurse -File -Filter '*.jar') {
+        $zip = [IO.Compression.ZipFile]::OpenRead($file.FullName)
+        try {
+            foreach ($name in $required.Keys) {
+                if ($null -ne $zip.GetEntry('com/github/tartaricacid/touhoulittlemaid/' + $name + '.class')) {
+                    $sources[$name].Add($file.FullName)
+                }
+            }
+        } finally { $zip.Dispose() }
+    }
+    foreach ($name in $required.Keys) {
+        if ($sources[$name].Count -ne 1 -or !$sources[$name][0].Equals($required[$name], [StringComparison]::OrdinalIgnoreCase)) {
+            throw "Dedicated fairy look class needs one correct injected JAR source: $name"
+        }
+    }
+    foreach ($name in @('tlm-dedicated-acceptance.jar', 'touhou_little_maid-current.jar')) {
+        $inputs = @($Manifest | Where-Object { $_.injected -and $_.name -ceq $name })
+        if ($inputs.Count -ne 1 -or (Get-FileHash -LiteralPath (Join-Path $mods $name) -Algorithm SHA256).Hash -cne $inputs[0].sha256) {
+            throw "Dedicated fairy look runtime JAR differs from frozen injected input: $name"
+        }
+    }
+}
+
+function Assert-FairyLookFormalEvidence([string]$Log, [string]$Phase, [string]$RunDirectory, $Manifest) {
+    Assert-FairyLookRuntimeSources $RunDirectory $Manifest
+    if ($Log.Contains('DEDICATED_FAIRY_MAID_LOOK_FAIL')) { throw 'Dedicated fairy look suite reports FAIL' }
+    foreach ($token in [regex]::Matches($Log, 'DEDICATED_FAIRY_MAID_LOOK_[A-Za-z0-9_]*')) {
+        if ($token.Value -cnotin @('DEDICATED_FAIRY_MAID_LOOK_SOURCE_PASS',
+            'DEDICATED_FAIRY_MAID_LOOK_CASE_PASS', 'DEDICATED_FAIRY_MAID_LOOK_PASS')) {
+            throw 'Dedicated fairy look suite has an unknown or malformed marker'
+        }
+    }
+    $sources = [regex]::Matches($Log,
+        'DEDICATED_FAIRY_MAID_LOOK_SOURCE_PASS helper=([^\r\n]+) production=([^\r\n]+) helperSha256=([0-9A-F]{64}) productionSha256=([0-9A-F]{64})(?=\r?$)',
+        [Text.RegularExpressions.RegexOptions]::Multiline)
+    if ($sources.Count -ne 1 -or [regex]::Matches($Log, 'DEDICATED_FAIRY_MAID_LOOK_SOURCE_PASS(?:\s|$)').Count -ne 1) {
+        throw 'Dedicated phase lacks unique fairy look source provenance'
+    }
+    $source = $sources[0]
+    $controllerInputs = @($Manifest | Where-Object { $_.injected -and $_.name -ceq 'tlm-dedicated-acceptance.jar' })
+    $releaseInputs = @($Manifest | Where-Object { $_.injected -and $_.name -ceq 'touhou_little_maid-current.jar' })
+    if ($controllerInputs.Count -ne 1 -or $releaseInputs.Count -ne 1 -or
+        !$source.Groups[1].Value.Equals((Join-Path $RunDirectory 'mods/tlm-dedicated-acceptance.jar'), [StringComparison]::OrdinalIgnoreCase) -or
+        !$source.Groups[2].Value.Equals((Join-Path $RunDirectory 'mods/touhou_little_maid-current.jar'), [StringComparison]::OrdinalIgnoreCase) -or
+        $source.Groups[3].Value -cne $controllerInputs[0].sha256 -or $source.Groups[4].Value -cne $releaseInputs[0].sha256) {
+        throw 'Dedicated fairy look actual source/SHA differs from frozen injected JARs'
+    }
+    if ($Phase -ceq 'write') {
+        $summaries = [regex]::Matches($Log,
+            'DEDICATED_FAIRY_MAID_LOOK_PASS cases=12 range=8 player=4 maid=5 idle=6 naturalWorldTicks=([1-9][0-9]*) fairyTicks=([1-9][0-9]*) actualSocket=false checks=([1-9][0-9]*)(?=\r?$)',
+            [Text.RegularExpressions.RegexOptions]::Multiline)
+        $cases = [regex]::Matches($Log,
+            'DEDICATED_FAIRY_MAID_LOOK_CASE_PASS case=([a-z-]+) naturalWorldTicks=true selectedExpected=true(?=\r?$)',
+            [Text.RegularExpressions.RegexOptions]::Multiline)
+        $expectedCases = @(Get-FairyLookContract)
+        if ($summaries.Count -ne 1 -or $cases.Count -ne $expectedCases.Count -or
+            [regex]::Matches($Log, 'DEDICATED_FAIRY_MAID_LOOK_PASS(?:\s|$)').Count -ne 1 -or
+            [regex]::Matches($Log, 'DEDICATED_FAIRY_MAID_LOOK_CASE_PASS(?:\s|$)').Count -ne $expectedCases.Count) {
+            throw 'Dedicated write lacks one complete fairy look behavior suite'
+        }
+        for ($index = 0; $index -lt $expectedCases.Count; $index++) {
+            if ($cases[$index].Groups[1].Value -cne $expectedCases[$index]) {
+                throw 'Dedicated write fairy look cases are missing, duplicated or reordered'
+            }
+        }
+    } elseif ($Phase -ceq 'read') {
+        if ($Log.Contains('DEDICATED_FAIRY_MAID_LOOK_PASS') -or $Log.Contains('DEDICATED_FAIRY_MAID_LOOK_CASE_PASS')) {
+            throw 'Dedicated read must not repeat the write-only fairy look suite'
+        }
+    } else { throw 'Explicit dedicated phase required' }
+}
+function Get-PickupBatchCaseMarkers {
+    $scenarios = @('order','actual-disable','actual-type','actual-untame','actual-dead',
+        'query-disable','query-type','query-untame','query-dead','cancel-sim','cancel-actual',
+        'kill-next','capacity','spawn-actual','sim-override')
+    $markers = @()
+    foreach ($collector in @('nearby','magnet','large')) {
+        foreach ($scenario in $scenarios) { $markers += 'MAID_PICKUP_BATCH_CASE_PASS case=' + $collector + '-' + $scenario }
+    }
+    return ,$markers
+}
+
+function Assert-PickupBatchRuntimeSources([string]$RunDirectory, $Manifest) {
+    $mods = Join-Path $RunDirectory 'mods'
+    $controller = Join-Path $mods 'tlm-dedicated-acceptance.jar'
+    $release = Join-Path $mods 'touhou_little_maid-current.jar'
+    $required = @{
+        'smoke/DedicatedPickupBatchChecks' = $controller
+        'entity/passive/EntityMaid' = $release
+        'util/MaidBaubleHelper' = $release
+        'entity/ai/brain/sensor/MaidPickupEntitiesSensor' = $release
+        'entity/passive/MaidInventory' = $release
+        'entity/item/EntityPowerPoint' = $release
+        'api/event/MaidPickupEvent' = $release
+    }
+    $sources = @{}
+    foreach ($name in $required.Keys) { $sources[$name] = [Collections.Generic.List[string]]::new() }
+    foreach ($file in Get-ChildItem -LiteralPath $mods -Recurse -File -Filter '*.jar') {
+        $zip = [IO.Compression.ZipFile]::OpenRead($file.FullName)
+        try {
+            foreach ($name in $required.Keys) {
+                if ($null -ne $zip.GetEntry('com/github/tartaricacid/touhoulittlemaid/' + $name + '.class')) {
+                    $sources[$name].Add($file.FullName)
+                }
+            }
+        } finally { $zip.Dispose() }
+    }
+    foreach ($name in $required.Keys) {
+        if ($sources[$name].Count -ne 1 -or !$sources[$name][0].Equals($required[$name], [StringComparison]::OrdinalIgnoreCase)) {
+            throw "Dedicated pickup batch class needs one correct injected JAR source: $name"
+        }
+    }
+    foreach ($name in @('tlm-dedicated-acceptance.jar','touhou_little_maid-current.jar')) {
+        $inputs = @($Manifest | Where-Object { $_.injected -and $_.name -ceq $name })
+        if ($inputs.Count -ne 1 -or (Get-FileHash -LiteralPath (Join-Path $mods $name) -Algorithm SHA256).Hash -cne $inputs[0].sha256) {
+            throw "Dedicated pickup batch runtime JAR differs from frozen injected input: $name"
+        }
+    }
+}
+
+function Assert-PickupBatchFormalEvidence([string]$Log, [string]$Phase, [string]$RunDirectory, $Manifest) {
+    Assert-PickupBatchRuntimeSources $RunDirectory $Manifest
+    $sourceMarkers = [regex]::Matches($Log, 'DEDICATED_PICKUP_BATCH_SOURCE_PASS helper=([^\r\n]+) production=([^\r\n]+) helperSha256=([0-9A-F]{64}) productionSha256=([0-9A-F]{64})(?=\r?$)', [Text.RegularExpressions.RegexOptions]::Multiline)
+    if ($sourceMarkers.Count -ne 1) { throw 'Dedicated phase lacks unique pickup batch source provenance' }
+    $source = $sourceMarkers[0]
+    $controllerInputs = @($Manifest | Where-Object { $_.injected -and $_.name -ceq 'tlm-dedicated-acceptance.jar' })
+    $releaseInputs = @($Manifest | Where-Object { $_.injected -and $_.name -ceq 'touhou_little_maid-current.jar' })
+    if ($controllerInputs.Count -ne 1 -or $releaseInputs.Count -ne 1 -or
+        !$source.Groups[1].Value.Equals((Join-Path $RunDirectory 'mods/tlm-dedicated-acceptance.jar'), [StringComparison]::OrdinalIgnoreCase) -or
+        !$source.Groups[2].Value.Equals((Join-Path $RunDirectory 'mods/touhou_little_maid-current.jar'), [StringComparison]::OrdinalIgnoreCase) -or
+        $source.Groups[3].Value -cne $controllerInputs[0].sha256 -or $source.Groups[4].Value -cne $releaseInputs[0].sha256) {
+        throw 'Dedicated pickup batch actual source/SHA differs from frozen injected JARs'
+    }
+    $markers = [regex]::Matches($Log, 'MAID_PICKUP_BATCH_(?:PASS|CASE_PASS|FAIL)(?:\s|$)').Count
+    if ($Phase -ceq 'read') {
+        if ($markers -ne 0) { throw 'Dedicated read must not repeat the write-only pickup batch suite' }
+        return
+    }
+    $cases = Get-PickupBatchCaseMarkers
+    $summaries = [regex]::Matches($Log,
+        'MAID_PICKUP_BATCH_PASS mode=all cases=(\d+) checks=(\d+) collectorInvocations=(\d+) nativeWorldSelection=true exactEventTrace=true mixedEntityOrder=true schedulerDriven=false manualWorldUpdates=0 directGoalCalls=0(?=\r?$)',
+        [Text.RegularExpressions.RegexOptions]::Multiline)
+    $caseMatches = [regex]::Matches($Log, 'MAID_PICKUP_BATCH_CASE_PASS case=[^\r\n]*')
+    if ([regex]::Matches($Log,'MAID_PICKUP_BATCH_FAIL(?:\s|$)').Count -ne 0 -or $summaries.Count -ne 1 -or
+        [int]$summaries[0].Groups[1].Value -ne $cases.Count -or [int]$summaries[0].Groups[2].Value -le 0 -or
+        [int]$summaries[0].Groups[3].Value -ne $cases.Count -or $caseMatches.Count -ne $cases.Count) {
+        throw 'Dedicated write lacks all ordered pickup batch cases or unique summary'
+    }
+    for ($index=0; $index -lt $cases.Count; $index++) {
+        if ($caseMatches[$index].Value -cne $cases[$index]) { throw 'Pickup batch cases are missing, duplicated or reordered' }
+    }
+}
+
+function Assert-ServantBellRuntimeSources([string]$RunDirectory, $Manifest) {
+    $mods = Join-Path $RunDirectory 'mods'
+    $controller = Join-Path $mods 'tlm-dedicated-acceptance.jar'
+    $release = Join-Path $mods 'touhou_little_maid-current.jar'
+    $required = @{
+        'smoke/DedicatedServantBellParityChecks' = $controller
+        'item/ItemServantBell' = $release
+        'item/TrackingPosition' = $release
+        'item/ModItems' = $release
+        'world/data/MaidWorldData' = $release
+        'util/MaidWorldHelper' = $release
+    }
+    $sources = @{}
+    foreach ($name in $required.Keys) { $sources[$name] = [Collections.Generic.List[string]]::new() }
+    foreach ($file in Get-ChildItem -LiteralPath $mods -Recurse -File -Filter '*.jar') {
+        $zip = [IO.Compression.ZipFile]::OpenRead($file.FullName)
+        try {
+            foreach ($name in $required.Keys) {
+                if ($null -ne $zip.GetEntry('com/github/tartaricacid/touhoulittlemaid/' + $name + '.class')) {
+                    $sources[$name].Add($file.FullName)
+                }
+            }
+        } finally { $zip.Dispose() }
+    }
+    foreach ($name in $required.Keys) {
+        if ($sources[$name].Count -ne 1 -or !$sources[$name][0].Equals($required[$name], [StringComparison]::OrdinalIgnoreCase)) {
+            throw "Dedicated servant bell class needs one correct injected JAR source: $name"
+        }
+    }
+    foreach ($name in @('tlm-dedicated-acceptance.jar','touhou_little_maid-current.jar')) {
+        $inputs = @($Manifest | Where-Object { $_.injected -and $_.name -ceq $name })
+        if ($inputs.Count -ne 1 -or (Get-FileHash -LiteralPath (Join-Path $mods $name) -Algorithm SHA256).Hash -cne $inputs[0].sha256) {
+            throw "Dedicated servant bell runtime JAR differs from frozen injected input: $name"
+        }
+    }
+}
+
+function Assert-ServantBellFormalEvidence([string]$Log, [string]$Phase, [string]$RunDirectory, $Manifest) {
+    Assert-ServantBellRuntimeSources $RunDirectory $Manifest
+    $sourceMarkers = [regex]::Matches($Log,
+        'DEDICATED_SERVANT_BELL_SOURCE_PASS helper=([^\r\n]+) production=([^\r\n]+) helperSha256=([0-9A-F]{64}) productionSha256=([0-9A-F]{64})(?=\r?$)',
+        [Text.RegularExpressions.RegexOptions]::Multiline)
+    if ($sourceMarkers.Count -ne 1) { throw 'Dedicated phase lacks unique servant bell source provenance' }
+    $source = $sourceMarkers[0]
+    $controllerInputs = @($Manifest | Where-Object { $_.injected -and $_.name -ceq 'tlm-dedicated-acceptance.jar' })
+    $releaseInputs = @($Manifest | Where-Object { $_.injected -and $_.name -ceq 'touhou_little_maid-current.jar' })
+    if ($controllerInputs.Count -ne 1 -or $releaseInputs.Count -ne 1 -or
+        !$source.Groups[1].Value.Equals((Join-Path $RunDirectory 'mods/tlm-dedicated-acceptance.jar'), [StringComparison]::OrdinalIgnoreCase) -or
+        !$source.Groups[2].Value.Equals((Join-Path $RunDirectory 'mods/touhou_little_maid-current.jar'), [StringComparison]::OrdinalIgnoreCase) -or
+        $source.Groups[3].Value -cne $controllerInputs[0].sha256 -or $source.Groups[4].Value -cne $releaseInputs[0].sha256) {
+        throw 'Dedicated servant bell actual source/SHA differs from frozen injected JARs'
+    }
+    $markers = [regex]::Matches($Log, 'MAID_SERVANT_BELL_(?:PASS|CASE_PASS)(?:\s|$)').Count
+    if ($Phase -ceq 'read') {
+        if ($markers -ne 0) { throw 'Dedicated read must not repeat the write-only servant bell suite' }
+        return
+    }
+    $expectedCases = @('MAID_SERVANT_BELL_CASE_PASS case=rebind-retains-position', 'MAID_SERVANT_BELL_CASE_PASS case=no-result-retains-position')
+    $cases = [regex]::Matches($Log, 'MAID_SERVANT_BELL_CASE_PASS case=[^\r\n]*')
+    $summaries = [regex]::Matches($Log,
+        'MAID_SERVANT_BELL_PASS cases=2 checks=([1-9][0-9]*) actualWorldServer=true actualSocket=false(?=\r?$)',
+        [Text.RegularExpressions.RegexOptions]::Multiline)
+    if ([regex]::Matches($Log, 'MAID_SERVANT_BELL_PASS(?:\s|$)').Count -ne 1 -or
+        [regex]::Matches($Log, 'MAID_SERVANT_BELL_FAIL(?:\s|$)').Count -ne 0 -or
+        $summaries.Count -ne 1 -or $cases.Count -ne 2) {
+        throw 'Dedicated write lacks both servant bell state-retention cases or unique summary'
+    }
+    for ($index = 0; $index -lt $expectedCases.Count; $index++) {
+        if ($cases[$index].Value -cne $expectedCases[$index]) { throw 'Servant bell cases are missing, duplicated or reordered' }
+    }
+}
+
+function Assert-TrumpetRuntimeSources([string]$RunDirectory, $Manifest) {
+    $mods = Join-Path $RunDirectory 'mods'
+    $controller = Join-Path $mods 'tlm-dedicated-acceptance.jar'
+    $release = Join-Path $mods 'touhou_little_maid-current.jar'
+    $required = @{
+        'smoke/DedicatedTrumpetParityChecks' = $controller
+        'smoke/DedicatedTrumpetParityChecks$TrackingPlayer' = $controller
+        'item/ItemTrumpet' = $release
+        'entity/passive/EntityMaid' = $release
+        'init/MaidAchievements' = $release
+        'util/MaidWorldHelper' = $release
+        'world/data/MaidWorldData' = $release
+    }
+    $sources = @{}
+    foreach ($name in $required.Keys) { $sources[$name] = [Collections.Generic.List[string]]::new() }
+    foreach ($file in Get-ChildItem -LiteralPath $mods -Recurse -File -Filter '*.jar') {
+        $zip = [IO.Compression.ZipFile]::OpenRead($file.FullName)
+        try {
+            foreach ($name in $required.Keys) {
+                if ($null -ne $zip.GetEntry('com/github/tartaricacid/touhoulittlemaid/' + $name + '.class')) {
+                    $sources[$name].Add($file.FullName)
+                }
+            }
+        } finally { $zip.Dispose() }
+    }
+    foreach ($name in $required.Keys) {
+        if ($sources[$name].Count -ne 1 -or !$sources[$name][0].Equals($required[$name], [StringComparison]::OrdinalIgnoreCase)) {
+            throw "Dedicated trumpet class needs one correct injected JAR source: $name"
+        }
+    }
+    foreach ($name in @('tlm-dedicated-acceptance.jar','touhou_little_maid-current.jar')) {
+        $inputs = @($Manifest | Where-Object { $_.injected -and $_.name -ceq $name })
+        if ($inputs.Count -ne 1 -or (Get-FileHash -LiteralPath (Join-Path $mods $name) -Algorithm SHA256).Hash -cne $inputs[0].sha256) {
+            throw "Dedicated trumpet runtime JAR differs from frozen injected input: $name"
+        }
+    }
+}
+
+function Assert-TrumpetFormalEvidence([string]$Log, [string]$Phase, [string]$RunDirectory, $Manifest) {
+    Assert-TrumpetRuntimeSources $RunDirectory $Manifest
+    $sources = [regex]::Matches($Log,
+        'DEDICATED_TRUMPET_SOURCE_PASS helper=([^\r\n]+) production=([^\r\n]+) helperSha256=([0-9A-F]{64}) productionSha256=([0-9A-F]{64})(?=\r?$)',
+        [Text.RegularExpressions.RegexOptions]::Multiline)
+    if ($sources.Count -ne 1) { throw 'Dedicated phase lacks unique trumpet source provenance' }
+    $source = $sources[0]
+    $controllerInputs = @($Manifest | Where-Object { $_.injected -and $_.name -ceq 'tlm-dedicated-acceptance.jar' })
+    $releaseInputs = @($Manifest | Where-Object { $_.injected -and $_.name -ceq 'touhou_little_maid-current.jar' })
+    if ($controllerInputs.Count -ne 1 -or $releaseInputs.Count -ne 1 -or
+        !$source.Groups[1].Value.Equals((Join-Path $RunDirectory 'mods/tlm-dedicated-acceptance.jar'), [StringComparison]::OrdinalIgnoreCase) -or
+        !$source.Groups[2].Value.Equals((Join-Path $RunDirectory 'mods/touhou_little_maid-current.jar'), [StringComparison]::OrdinalIgnoreCase) -or
+        $source.Groups[3].Value -cne $controllerInputs[0].sha256 -or $source.Groups[4].Value -cne $releaseInputs[0].sha256) {
+        throw 'Dedicated trumpet actual source/SHA differs from frozen injected JARs'
+    }
+    $markers = [regex]::Matches($Log, 'MAID_TRUMPET_(?:PASS|CASE_PASS)(?:\s|$)').Count
+    if ($Phase -ceq 'read') {
+        if ($markers -ne 0 -or $Log.Contains('DEDICATED_TRUMPET_PASS') -or $Log.Contains('MAID_TRUMPET_FAIL')) {
+            throw 'Dedicated read must not repeat the write-only trumpet suite'
+        }
+        return
+    }
+    $expectedCases = @(
+        'MAID_TRUMPET_CASE_PASS case=zero-recall-no-chat',
+        'MAID_TRUMPET_CASE_PASS case=loaded-cross-dimension-excluded',
+        'MAID_TRUMPET_CASE_PASS case=unloaded-cross-dimension-warning',
+        'MAID_TRUMPET_CASE_PASS case=current-dimension-recalled')
+    $cases = [regex]::Matches($Log, 'MAID_TRUMPET_CASE_PASS case=[^\r\n]*')
+    $summaries = [regex]::Matches($Log,
+        'DEDICATED_TRUMPET_PASS cases=4 checks=([1-9][0-9]*) actualWorldServer=true realChunkUnload=true loadedCrossDimension=true currentDimensionRecall=true actualSocket=false(?=\r?$)',
+        [Text.RegularExpressions.RegexOptions]::Multiline)
+    if ([regex]::Matches($Log, 'DEDICATED_TRUMPET_PASS(?:\s|$)').Count -ne 1 -or
+        [regex]::Matches($Log, 'MAID_TRUMPET_FAIL(?:\s|$)').Count -ne 0 -or
+        $summaries.Count -ne 1 -or $cases.Count -ne $expectedCases.Count) {
+        throw 'Dedicated write lacks the complete trumpet parity suite or reports a failure'
+    }
+    for ($index = 0; $index -lt $expectedCases.Count; $index++) {
+        if ($cases[$index].Value -cne $expectedCases[$index]) { throw 'Trumpet cases are missing, duplicated or reordered' }
+    }
+}
 Push-Location $repo
 try {
     $java = (Resolve-Path -LiteralPath $JavaExecutable).Path
@@ -1108,6 +1638,11 @@ pause-when-empty-seconds=0
         Assert-OwnerFeedPriorityRuntimeSources $run $manifest
         Assert-JizoNativeRuntimeSources $run $manifest
         Assert-PickupParityRuntimeSources $run $manifest
+        Assert-PickupApiRuntimeSources $run $manifest
+        Assert-FairyLookRuntimeSources $run $manifest
+        Assert-PickupBatchRuntimeSources $run $manifest
+        Assert-ServantBellRuntimeSources $run $manifest
+        Assert-GoheiMainhandRuntimeSources $run $manifest
         Assert-MealFollowupRuntimeSources $run $manifest
         # These arguments are generated constants or validated integer/enum values, with no
         # whitespace or user-provided paths. Start-Process therefore preserves them when
@@ -1153,11 +1688,16 @@ pause-when-empty-seconds=0
                 'DEDICATED_BROOM_TRANSFER_PASS','DEDICATED_JOY_PLAYER_TRANSFER_PASS cases=3 nativeBlockUse=true oldDetached=true targetMounted=true actualSocket=false pathfindable=true computerBlocked=true',
                 'DEDICATED_PATHFINDABILITY_PASS altar=false maidBedMetadata=0/8:false statue=false',
                 'DEDICATED_ALTAR_REBORN_PASS cases=2 selection=all builtIn=true ingredients=6 freshIdentity=true rootForgeIgnored=true owner=true livingState=true materialPowerConservation=true canceledThenRetry=true immutableFilm=true namesIgnored=true fullPhotoPreserved=true additionalLoadNames=true actualSocket=false',
+                'DEDICATED_GOHEI_MAINHAND_PASS cases=2 checks=20 actualBackhandApi=true nativeBlockUse=true manualWorldUpdates=0 actualSocket=false',
                 'DEDICATED_STORED_MAID_MOTION_PASS cases=7 selection=all nativeCamera=true nativeBlockUse=true eventBeforeLoad=true joinImmediate=true filmAltarFresh=true actualSocket=false',
                 'MAID_XP_BOTTLING_NATIVE_PASS cases=8 checks=',
                 'MAID_GOLDEN_APPLE_NATIVE_PASS mode=all cases=14 foodCases=12 controls=2 checks=',
                 'MAID_JIZO_NATIVE_PASS mode=all cases=6 checks=',
                 'DEDICATED_CANCELED_ITEM_JOIN_PASS','DEDICATED_FAIRY_OFFSPRING_PASS',
+                'DEDICATED_FAIRY_MAID_LOOK_SOURCE_PASS','DEDICATED_FAIRY_MAID_LOOK_PASS',
+                'DEDICATED_PICKUP_BATCH_SOURCE_PASS','MAID_PICKUP_BATCH_PASS',
+                'DEDICATED_SERVANT_BELL_SOURCE_PASS','MAID_SERVANT_BELL_PASS',
+                'DEDICATED_TRUMPET_SOURCE_PASS','DEDICATED_TRUMPET_PASS',
                 'DEDICATED_MODEL_SPAWN_RELOAD_PASS command=/tlm pack reload added=true selectable=true existingStable=true removed=true',
                 'DEDICATED_VEHICLE_PICK_RECOVERY_PASS','DEDICATED_BROOM_BOARDING_BOUNDS_PASS',
                 'DEDICATED_MAID_SPAWN_CONSUMPTION_PASS scenarios=9 nativeServer=true shrineLowHealth=true shrineCanceled=true shrineMalformed=true photo=true storedSlab=true initSlab=true successfulPhoto=true photoOverlap=true invalidEntityIds=true legacyFilm=true filmNewIdentity=true filmIntegerPosition=true',
@@ -1165,7 +1705,8 @@ pause-when-empty-seconds=0
                 'DEDICATED_SHRINE_INSERTION_PASS cases=4 survival=true creative=true consumed=true occupiedPreserved=true nativeBlockActivation=true actualSocket=false',
                 'DEDICATED_PHOTO_SUBTYPE_PASS scenarios=8 registeredAddon=true actualSubclass=true eventBeforeLoad=true eventData=true uuid=true owner=true clickPosition=true canceledConsumed=true constructorFailureRetained=true invalidIdsRetained=true filmExactId=true filmBaseId=true cameraBaseId=true backupActualSubclass=true cameraActualSubclass=true',
                 'DEDICATED_CAMERA_CAPTURE_PASS cases=2 nativePlayerInteraction=true originalCameraStack=true toItemHomeDisabled=true canceledDrop=true completeHome=true missingIdleRest=true callbackMutationRollback=true immediateRetry=true cameraOrdinaryItem=true actualSocket=false',
-                'DEDICATED_CHAIR_CONFIGURATION_PASS','DEDICATED_CHAIR_PASSENGER_GATE_PASS','DEDICATED_CHAIR_PETS_PASS','DEDICATED_JOY_SEAT_LIFECYCLE_PASS',
+                'DEDICATED_CHAIR_CONFIGURATION_PASS','DEDICATED_CHAIR_PASSENGER_GATE_PASS','DEDICATED_CHAIR_PETS_PASS',
+                'DEDICATED_JOY_SEAT_LIFECYCLE_PASS cases=8 idleAnyJoy=true workOptIn=true cadence=20 hurtNoHostile=true longBoardUpdates=6002 pureSchedule=true actualHostile=true rest=true',
                 'DEDICATED_SCARECROW_FACING_PASS directions=4 nativeItemBlock=true collision=true ray=true',
                 'DEDICATED_BED_PISTON_PASS cases=4 nativeRedstone=true naturalWorldTicks=true halves=head/foot pistons=normal/sticky singleDrop=true orphan=false retraction=true') }
                 else { @('MAID_BACKUP_RESTART_PHOTO_COMMAND_PLACE_PASS','MAID_BACKUP_UNLOADED_DUPLICATE_STALE_INDEX_PASS','DEDICATED_REAL_ENTITY_ANVIL_RELOAD_PASS',
@@ -1226,6 +1767,12 @@ pause-when-empty-seconds=0
             Assert-PotionContainerFormalEvidence $log $phase $run $manifest | Out-Null
             Assert-MealFollowupFormalEvidence $log $phase $run $manifest | Out-Null
             Assert-PickupParityFormalEvidence $log $phase $run $manifest | Out-Null
+            Assert-PickupApiFormalEvidence $log $phase $run $manifest | Out-Null
+            Assert-FairyLookFormalEvidence $log $phase $run $manifest
+            Assert-PickupBatchFormalEvidence $log $phase $run $manifest | Out-Null
+            Assert-ServantBellFormalEvidence $log $phase $run $manifest | Out-Null
+            Assert-TrumpetFormalEvidence $log $phase $run $manifest | Out-Null
+            Assert-GoheiMainhandEvidence $log $phase $run $manifest
             if ($phase -eq 'write') {
                 $goldenSummary = '(?m)^.*MAID_GOLDEN_APPLE_NATIVE_PASS mode=all cases=14 foodCases=12 controls=2 checks=[1-9][0-9]* nativePlayerInteraction=true creativeRestore=true realRemainder=true listenerMutation=true itemDestroyEvents=true ownerStable=true actualSocket=false\r?$'
                 $goldenCaseMatches = [regex]::Matches($log, 'MAID_GOLDEN_APPLE_NATIVE_CASE_PASS (kind=food creative=(true|false) enchanted=(true|false) count=(1|3) mutate=(true|false)|kind=control owner=(true|false) sneaking=(true|false))')

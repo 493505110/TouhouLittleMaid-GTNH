@@ -20,6 +20,7 @@ import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.api.block.IMultiBlock;
 import com.github.tartaricacid.touhoulittlemaid.block.multiblock.MultiBlockAltar;
 import com.github.tartaricacid.touhoulittlemaid.block.multiblock.MultiBlockManager;
+import com.github.tartaricacid.touhoulittlemaid.compat.backhand.BackhandCompat;
 import com.github.tartaricacid.touhoulittlemaid.init.PowerAchievements;
 import com.github.tartaricacid.touhoulittlemaid.util.MultiBlockStructure;
 import com.google.common.collect.ImmutableMultimap;
@@ -89,6 +90,9 @@ public class ItemGohei extends Item {
     @Override
     public boolean onItemUse(ItemStack stack, EntityPlayer player, World world, int x, int y, int z, int side,
         float hitX, float hitY, float hitZ) {
+        if (BackhandCompat.isLoaded() && BackhandCompat.isUsingOffhand(player)) {
+            return false;
+        }
         if (world.isRemote) {
             return false;
         }

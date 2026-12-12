@@ -12703,3 +12703,67 @@ addon6类通过Java17 class-file隔离。冻结输入在 `_work/aud127-final-can
 新证据 `actual39-contract-validation.json` 明确替代旧37例合同。静态检查不能替代正式双阶段运行。
 本节是精简发布模板独立专项与正式接线构建，最终合并同冻结包的完整GTNH Java17 / Java25 write/read及
 242模组客户端visual仍待其它切片完成后执行。性能优化继续暂停。
+
+## 451. P3：妖精注视女仆目标与上游获取过滤（AUD-129，待动态验收）
+
+上游 `EntityFairy` 同时注册玩家注视、女仆注视和随机张望，目标优先级为4 / 5 / 6，两个注视范围均为8格。
+当前实现补齐女仆目标及随机张望顺序，并在目标获取时对普通可视实体实施与上游一致的距离、存活、视线、隐身可见率、
+潜行缩距，并按双方脚底距离过滤后按观察者眼位选最近；玩家候选还排除骑在妖精上的乘客链。1.7.10 的 `EntityAIWatchClosest` 会在
+`continueExecuting` 才限制距离，因此实现另在获取阶段拒绝边界外目标，避免首个执行 tick 的短暂错误注视。
+
+正式专服夹具由实际 server END tick 推进，要求 `WorldServer` 时间与妖精 `ticksExisted` 都增长，不手动推进实体或世界。
+十二个有序场景覆盖8格内 / 外边界、玩家优先级、遮挡 / 死亡 / 隐身近目标竞争、观察者眼位排序、隐身护甲覆盖率、
+潜行缩距和玩家乘客排除。write 要求唯一来源 marker、全部场景及唯一 summary；read 只核生产 / 控制器来源并拒绝重跑行为。
+
+当前共享工作树基线为 `218f9c3`，AUD-129实现与正式控制器接线已应用。JDK 25完整build通过；正式专服十二例尚未运行，
+本节不记录动态通过。上游1.20.1距离语义及目标平台映射证据见 `_work/fairy-maid-look-20261212/upstream-look-targeting-javap.txt`、
+`upstream-living-javap.txt` 与 `upstream-selector-javap.txt`。完整候选的来源合同须另经静态变异检查、JDK25 构建、
+Java17 / 25 同冻结发布包 write/read 验收后才能关闭 AUD-129。性能优化继续暂停。
+
+## 452. P3：AUD-130–134 拾取、御币、仆人铃与 Trumpet（已接线，待运行）
+
+共享工作树已加入 AUD-130 拾取 API / 模拟事件、AUD-131 拾取候选批次、AUD-132 Backhand 御币主手，
+AUD-133 仆人铃旧定位保留，以及 AUD-134 Trumpet 聊天和跨维已加载统计修复。JDK 25 `build` 已通过；
+这只证明当前源码可构建，尚未产生下列正式发布包动态证据。
+
+实际 `scripts/run-maid-dedicated-acceptance.ps1` 已接入这些 suite 的真实生产 / controller class 来源唯一性、
+注入 JAR SHA、write 场景顺序 / 唯一 summary / FAIL 拒绝及 read 防重合同。AUD-130 有52例，AUD-131有45例，
+AUD-132有2例 / 20检查，AUD-133有2例，AUD-134有4例。AUD-129十二例亦已接入，定义和覆盖范围见第451节。
+正式 runner token 清单位于 `_work/final-merged-verification-20261212/required-runner-tokens.json`。
+
+截至本记录更新，AUD-129–134 正式 write/read 仍待按同一冻结输入完成 Java 17 和 Java 25 全量专服运行；
+尚无这些 suite 的完整运行 marker、receipt 或 verifier 结果。勿将 runner 文本合同、独立 helper 编译或 build 成功
+描述为动态验收通过。旧包独立负例 / 新包专项若执行，须将准确运行目录、JAR SHA、日志和通过 summary 追加于此。
+
+## 453. P3：Joy 方块重载后立即拆除座椅（AUD-135，待验收）
+
+本端 `TileEntityJoy` 不持久化运行期座椅实体 ID。重载后到 `EntitySit` 首次 tick 回写该 ID 前若拆除 Joy 方块，
+上游通过 TileEntity 保存的持久 UUID 清理座椅；本端此前按失效 ID 查询会漏掉仍载有乘客的座椅。
+`BlockJoy#breakBlock` 现先按运行期 ID 查询，失效时改用 `EntitySit.findSeat(world,x,y,z,type)` 回退。
+
+正式 `DedicatedBehaviorChecks#joySeatLifecycle` 新增 WorldServer 场景：建立真实键盘方块、座椅和女仆乘客，
+对 TileEntity 执行 NBT write/read 令运行时 ID 回到 -1，然后立即调用真实 `BlockJoy#breakBlock`，要求座椅死亡且
+乘客脱离。当前工作树已经接入该检查；JDK 25 构建、针对性专项和最终冻结发布包验收尚待记录。
+
+## 454. P5：祭坛占位物的配方名称和动态图标（AUD-136）
+
+`ItemEntityPlaceholder` 现按 NBT `RecipeId` 生成 `jei.<namespace>.altar_craft.<basename>.result` 名称键，
+Forge 物品 renderer 将上游生成式模型的 `layer0` 映射到 1.7.10 物品 atlas，并在模型缺失、配方贴图缺失或
+ID 非法时依序回退。三类内置结果图标及 `spawn_box` / `reborn_maid` 两帧动画元数据已从上游复制，
+保留 CC BY-NC-SA 4.0 许可、帧布局与两 tick 帧时长；客户端专属图标方法标记为 `SideOnly`。
+
+首轮默认 Mesa 24.1.0 客户端在 Angelica 的 Forge SplashProgress FFP shader 链接阶段退出，未执行检查；
+采用既有 Mesa 26.2.6 / llvmpipe 预加载环境后进入正常客户端。第一次专项暴露了夹具对嵌套生成模型纹理
+期望值的错误（将 `addon:item/nested/output` 错当成 `addon:output`）；修正为保留 `nested/output` 后复跑通过。
+执行命令为：
+
+```powershell
+.\gradlew.bat --offline -I scripts/maid-client-smoke.gradle -I _work/garage-kit-creative-inventory-smoke/mesa26.gradle -PclientMode=entity-placeholder runClient --no-problems-report
+```
+
+最终本地专项运行目录 `_work/maid-client-smoke/entity-placeholder-1797094502973/`，日志产生唯一
+`MAID_ENTITY_PLACEHOLDER_PASS recipes=3 names=true atlas=true model-precedence=true fallback=true animated=2 render=true reload=true`，
+Gradle `BUILD SUCCESSFUL`。实际 GPU framebuffer 绘制在资源重载前后均有可见像素；另外检查三个配方的本地化名、
+atlas 资源、生成模型优先级、未知 / 格式错误 ID、嵌套 addon 纹理路径及动画图像尺寸 / 元数据。
+这证明精简开发客户端专项通过；AUD-136 及 AUD-129–135 的最终同冻结发布包完整验收状态另见本节后续记录，
+不得以此专项替代 242 模组 visual/1 或专服 write/read。

@@ -7,7 +7,7 @@ gradle.beforeProject { p ->
             def runDir = p.file("_work/maid-client-smoke/${mode}-${System.currentTimeMillis()}")
             def smoke = p.sourceSets.create('maidClientRegression')
             smoke.java.srcDir(p.file('src/smoke/java'))
-            smoke.java.include('**/MaidClientSmoke.java', '**/MaidBroomHudSmoke.java', '**/GeckoKeyframeSmoke.java', '**/MaidContentSmoke.java', '**/MaidVisualSmoke.java', '**/MaidLocatorSmoke.java', '**/MaidAttachmentGallery.java', '**/MaidGarageKitParticleSmoke.java', '**/MaidReleaseParticleSmoke.java')
+            smoke.java.include('**/MaidClientSmoke.java', '**/MaidBroomHudSmoke.java', '**/GeckoKeyframeSmoke.java', '**/MaidContentSmoke.java', '**/MaidVisualSmoke.java', '**/MaidLocatorSmoke.java', '**/MaidAttachmentGallery.java', '**/MaidGarageKitParticleSmoke.java', '**/MaidReleaseParticleSmoke.java', '**/MaidEntityPlaceholderSmoke.java')
             def compatRuntime = p.configurations.create('maidClientCompatRuntime')
             (p.findProperty('compatJars') ?: '').toString().split(';').findAll { !it.isBlank() }.each { path ->
                 def jar = p.file(path)
@@ -64,6 +64,8 @@ gradle.beforeProject { p ->
                     def config = new File(runDir, 'config/angelica-options.json')
                     config.parentFile.mkdirs()
                     config.text = '{"advanced":{"multi_draw_mode":"DIRECT"}}\n'
+                    // Angelica's llvmpipe FFP shader can fail on Forge's threaded splash renderer before client tests start.
+                    new File(config.parentFile, 'splash.properties').text = 'enabled=false\n'
                     logger.lifecycle("Maid client smoke: mode=${mode}, directory=${runDir}")
                 }
                 doLast {

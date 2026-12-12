@@ -61,6 +61,7 @@ import com.github.tartaricacid.touhoulittlemaid.client.renderer.item.ChairItemRe
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.item.GarageKitItemRenderer;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.item.GeoBlockItemRenderer;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.item.HeldModelItemRenderer;
+import com.github.tartaricacid.touhoulittlemaid.client.renderer.item.ItemEntityPlaceholderRenderer;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.item.MaidBeaconItemRenderer;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.tileentity.BlockJoyRenderer;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.tileentity.TileEntityAltarRenderer;
@@ -394,6 +395,11 @@ public class ClientProxy extends CommonProxy {
             .bus()
             .register(new MaidCarryHint());
         ModelRegistry.registerModid(TouhouLittleMaid.MOD_ID);
+        ItemEntityPlaceholderRenderer placeholderRenderer = new ItemEntityPlaceholderRenderer();
+        MinecraftForge.EVENT_BUS.register(placeholderRenderer);
+        MinecraftForgeClient.registerItemRenderer(ModItems.ENTITY_PLACEHOLDER, placeholderRenderer);
+        ((IReloadableResourceManager) Minecraft.getMinecraft()
+            .getResourceManager()).registerReloadListener(placeholderRenderer);
         // Position 4 exists only for items since the two world metadata bits give positions 0 through 3.
         BlockPropertyRegistry.registerBlockItemProperty(ModBlocks.MAID_BEACON, BlockMaidBeacon.MODEL_POSITION, 4);
         BlockScarecrow.renderId = RenderingRegistry.getNextAvailableRenderId();

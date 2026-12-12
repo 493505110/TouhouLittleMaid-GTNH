@@ -1,6 +1,9 @@
 package com.github.tartaricacid.touhoulittlemaid.item;
 
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.EnumAction;
@@ -61,20 +64,25 @@ public class ItemTrumpet extends Item {
         }
         List<EntityMaid> maids = MaidWorldHelper.findAll(player);
         MaidWorldData index = MaidWorldData.get(world);
-        int remaining = index == null ? 0
-            : index.list(player, false)
-                .size();
-        int recalled = 0;
+        Set<UUID> loadedMaidIds = new HashSet<>();
         for (EntityMaid maid : maids) {
-            if (maid.isEntityAlive() && maid.isOwnedBy(player) && maid.worldObj == world) {
+            loadedMaidIds.add(maid.getUniqueID());
+        }
+        int remaining = 0;
+        if (index != null) {
+            for (MaidWorldData.Entry entry : index.list(player, false)) {
+                if (!loadedMaidIds.contains(entry.id())) {
+                    remaining++;
+                }
+            }
+        }
+        for (EntityMaid maid : maids) {
+            if (maid.worldObj == world) {
                 teleportToOwner(maid, player);
-                recalled++;
-                remaining--;
             }
         }
         player.getEntityData()
             .setLong("TlmTrumpetReady", world.getTotalWorldTime() + 200);
-        player.addChatMessage(new ChatComponentTranslation("message.touhou_little_maid.trumpet.recalled", recalled));
         if (remaining > 0) {
             ChatComponentTranslation message = new ChatComponentTranslation(
                 "message.touhou_little_maid.trumpet.unloaded_maid",

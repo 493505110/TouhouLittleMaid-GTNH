@@ -52,10 +52,6 @@ public class ItemServantBell extends Item {
                 stack.setTagCompound(new NBTTagCompound());
             }
             NBTTagCompound tag = stack.getTagCompound();
-            if (!maid.getUniqueID()
-                .equals(getMaidUuid(stack))) {
-                tag.removeTag(SHOW_TAG);
-            }
             tag.setString(
                 UUID_TAG,
                 maid.getUniqueID()
@@ -153,7 +149,6 @@ public class ItemServantBell extends Item {
                 }
             }
         }
-        clearLocation(bell, player);
         player.addChatMessage(new ChatComponentTranslation("message.touhou_little_maid.servant_bell.no_result"));
     }
 

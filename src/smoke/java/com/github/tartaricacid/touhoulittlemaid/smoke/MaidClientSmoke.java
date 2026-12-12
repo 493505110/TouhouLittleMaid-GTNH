@@ -61,6 +61,8 @@ public final class MaidClientSmoke {
     private int clientTicks;
     private volatile int worldTicks;
     private int guiPhase;
+    private MaidEntityPlaceholderSmoke entityPlaceholderSmoke;
+    private boolean entityPlaceholderSmokeDone;
     private long tickStart;
     private long totalTickNanos;
     private long peakTickNanos;
@@ -99,6 +101,12 @@ public final class MaidClientSmoke {
     @Mod.EventHandler
     public void init(FMLInitializationEvent event) {
         if ("broom-hud".equals(System.getProperty("tlm.client.mode"))) return;
+        if ("entity-placeholder".equals(System.getProperty("tlm.client.mode"))) {
+            FMLCommonHandler.instance()
+                .bus()
+                .register(this);
+            return;
+        }
         if ("alignment".equals(System.getProperty("tlm.client.mode"))) {
             FMLCommonHandler.instance()
                 .bus()
@@ -452,6 +460,13 @@ public final class MaidClientSmoke {
             mc.gameSettings.pauseOnLostFocus = false;
             mc.gameSettings.limitFramerate = 120;
             mc.gameSettings.renderDistanceChunks = 4;
+            if ("entity-placeholder".equals(System.getProperty("tlm.client.mode"))) {
+                if (++clientTicks < 80) return;
+                new MaidEntityPlaceholderSmoke().tick(mc);
+                Files.write(Paths.get("result.txt"), "PASS".getBytes(StandardCharsets.UTF_8));
+                mc.shutdown();
+                return;
+            }
             if (!performance && mc.theWorld != null) MaidReleaseParticleSmoke.install(mc);
             if (++clientTicks == 40) {
                 mc.launchIntegratedServer(
@@ -507,6 +522,12 @@ public final class MaidClientSmoke {
                         }
                         require(visualSyncTicks < 1200, "original visual target reaches the client before timeout");
                     } else if (!worldScreenshotPending && worldTicks >= 50 && clientTicks % 20 == 0) {
+                        if (!entityPlaceholderSmokeDone) {
+                            if (entityPlaceholderSmoke == null)
+                                entityPlaceholderSmoke = new MaidEntityPlaceholderSmoke();
+                            entityPlaceholderSmoke.tick(mc);
+                            entityPlaceholderSmokeDone = true;
+                        }
                         if (guiPhase > 0) ScreenShotHelper
                             .saveScreenshot(mc.mcDataDir, mc.displayWidth, mc.displayHeight, mc.getFramebuffer());
                         EntityMaid clientMaid = (EntityMaid) mc.theWorld.getEntityByID(entityId);

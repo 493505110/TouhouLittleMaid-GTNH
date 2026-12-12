@@ -18,6 +18,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.ai.DedicatedMealRemainder
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.DedicatedPeriodicMealSchedulerChecks;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.MaidHandLifecycleChecks;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.item.ItemGohei;
 import com.github.tartaricacid.touhoulittlemaid.world.backups.MaidBackupsManager;
 
 import cpw.mods.fml.common.FMLCommonHandler;
@@ -48,8 +49,12 @@ public final class DedicatedAcceptanceSmoke {
     private final DedicatedXpBottlingNativeChecks xpBottling = new DedicatedXpBottlingNativeChecks();
     private boolean xpBottlingChecked;
     private final DedicatedGoldenAppleNativeChecks goldenApple = new DedicatedGoldenAppleNativeChecks("all");
+    private final DedicatedFairyLookChecks fairyLook = new DedicatedFairyLookChecks();
+    private final DedicatedTrumpetParityChecks trumpet = new DedicatedTrumpetParityChecks();
     private boolean goldenAppleChecked;
     private boolean jizoNativeChecked;
+    private boolean fairyLookChecked;
+    private boolean trumpetChecked;
     private boolean behaviorChecked;
     private final DedicatedPeriodicMealSchedulerChecks periodicScheduler = new DedicatedPeriodicMealSchedulerChecks();
     private boolean periodicSchedulerChecked;
@@ -87,7 +92,13 @@ public final class DedicatedAcceptanceSmoke {
         verifyMealFollowupSources();
         DedicatedPickupParityChecks.register();
         verifyPickupParitySources();
+        verifyPickupApiSources();
+        verifyGoheiMainhandSources();
+        verifyPickupBatchSources();
+        DedicatedServantBellParityChecks.verifySources();
+        DedicatedTrumpetParityChecks.verifySources();
         verifyJizoNativeSources();
+        DedicatedFairyLookChecks.verifySources();
         Path production = localJarSource(EntityMaid.class);
         Path controller = localJarSource(getClass());
         DedicatedPeriodicMealSchedulerChecks.registerItemsAndRules();
@@ -269,6 +280,71 @@ public final class DedicatedAcceptanceSmoke {
                 + mealDispatchSha256(production));
     }
 
+    private static void verifyPickupApiSources() throws Exception {
+        Path production = localJarSource(EntityMaid.class);
+        Path controller = localJarSource(DedicatedAcceptanceSmoke.class);
+        require(!production.equals(controller), "pickup API production/controller separation");
+        require(localJarSource(DedicatedPickupApiChecks.class).equals(controller), "pickup API shared helper source");
+        for (String name : new String[] { "entity.passive.MaidInventory",
+            "entity.ai.brain.sensor.MaidPickupEntitiesSensor", "entity.item.EntityPowerPoint",
+            "api.event.MaidPickupEvent" }) {
+            require(
+                localJarSource(Class.forName("com.github.tartaricacid.touhoulittlemaid." + name)).equals(production),
+                "pickup API production source " + name);
+        }
+        System.out.println(
+            "DEDICATED_PICKUP_API_SOURCE_PASS helper=" + controller
+                + " production="
+                + production
+                + " helperSha256="
+                + mealDispatchSha256(controller)
+                + " productionSha256="
+                + mealDispatchSha256(production));
+    }
+
+    private static void verifyPickupBatchSources() throws Exception {
+        Path production = localJarSource(EntityMaid.class);
+        Path controller = localJarSource(DedicatedAcceptanceSmoke.class);
+        require(!production.equals(controller), "pickup batch production/controller separation");
+        require(
+            localJarSource(DedicatedPickupBatchChecks.class).equals(controller),
+            "pickup batch helper in formal controller JAR");
+        for (String name : new String[] { "util.MaidBaubleHelper", "entity.passive.MaidInventory",
+            "entity.ai.brain.sensor.MaidPickupEntitiesSensor", "entity.item.EntityPowerPoint",
+            "api.event.MaidPickupEvent" }) {
+            require(
+                localJarSource(Class.forName("com.github.tartaricacid.touhoulittlemaid." + name)).equals(production),
+                "pickup batch production source " + name);
+        }
+        System.out.println(
+            "DEDICATED_PICKUP_BATCH_SOURCE_PASS helper=" + controller
+                + " production="
+                + production
+                + " helperSha256="
+                + mealDispatchSha256(controller)
+                + " productionSha256="
+                + mealDispatchSha256(production));
+    }
+
+    private static void verifyGoheiMainhandSources() throws Exception {
+        Path production = localJarSource(ItemGohei.class);
+        Path controller = localJarSource(DedicatedAcceptanceSmoke.class);
+        require(Loader.isModLoaded("backhand"), "Backhand runtime loaded for gohei mainhand acceptance");
+        require(
+            localJarSource(DedicatedGoheiMainhandChecks.class).equals(controller),
+            "gohei mainhand helper source is the frozen controller JAR");
+        require(production.equals(localJarSource(EntityMaid.class)), "gohei production source matches release JAR");
+        System.out.println(
+            "DEDICATED_GOHEI_MAINHAND_SOURCE_PASS helper=" + controller
+                + " production="
+                + production
+                + " helperSha256="
+                + mealDispatchSha256(controller)
+                + " productionSha256="
+                + mealDispatchSha256(production)
+                + " backhandLoaded=true");
+    }
+
     private static void verifyPickupParitySources() throws Exception {
         Path production = localJarSource(EntityMaid.class);
         Path controller = localJarSource(DedicatedAcceptanceSmoke.class);
@@ -293,7 +369,7 @@ public final class DedicatedAcceptanceSmoke {
                 + mealDispatchSha256(production));
     }
 
-    private static String mealDispatchSha256(Path path) throws Exception {
+    static String mealDispatchSha256(Path path) throws Exception {
         return java.util.HexFormat.of()
             .withUpperCase()
             .formatHex(
@@ -457,6 +533,13 @@ public final class DedicatedAcceptanceSmoke {
                         try (DedicatedPickupParityChecks checks = new DedicatedPickupParityChecks()) {
                             checks.run(world, "all");
                         }
+                        try (DedicatedPickupApiChecks checks = new DedicatedPickupApiChecks()) {
+                            checks.run(world, "all");
+                        }
+                        try (DedicatedPickupBatchChecks checks = new DedicatedPickupBatchChecks()) {
+                            checks.run(world, "all");
+                        }
+                        new DedicatedServantBellParityChecks().run(world);
                         try (DedicatedOwnerFeedPriorityChecks checks = new DedicatedOwnerFeedPriorityChecks()) {
                             checks.run(world, "all");
                         }
@@ -466,6 +549,7 @@ public final class DedicatedAcceptanceSmoke {
                         }
                         System.out.println("DEDICATED_ARROW_PROTECTION_PASS cases=" + arrowCases);
                         DedicatedAltarRebornChecks.run(world);
+                        DedicatedGoheiMainhandChecks.run(world);
                         new MaidHandLifecycleChecks().run(world, "all");
                         new MaidHandLifecycleChecks().run(world, "aud114-equal-stack");
                         new MaidHandLifecycleChecks().run(world, "aud115-noai");
@@ -473,6 +557,14 @@ public final class DedicatedAcceptanceSmoke {
                     this.behaviorChecked = true;
                 }
                 if ("write".equals(phase()) && !this.storedMotion.step(world)) return;
+                if ("write".equals(phase()) && !this.fairyLookChecked) {
+                    if (!this.fairyLook.step(world)) return;
+                    this.fairyLookChecked = true;
+                }
+                if ("write".equals(phase()) && !this.trumpetChecked) {
+                    if (!this.trumpet.step(world)) return;
+                    this.trumpetChecked = true;
+                }
                 if ("write".equals(phase()) && !this.xpBottlingChecked) {
                     try {
                         this.xpBottling.run(world);
@@ -548,6 +640,7 @@ public final class DedicatedAcceptanceSmoke {
 
     private void stop() {
         this.goldenApple.close();
+        this.fairyLook.close();
         this.storedMotion.close();
         this.xpBottling.close();
         this.nativeCompletion.close();

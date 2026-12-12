@@ -1,5 +1,7 @@
 # 上游差异审计（2026-12-12 续查）
 
+本轮已实现 AUD-129–136；AUD-129–135 已接入正式专服 runner，AUD-136 的配方名称、图标、动画资源及资源重载适配已加入。JDK 25 完整构建、专服 controller/addon class-file 检查和 AUD-136 Mesa 26 客户端专项通过；AUD-129–135 的最终 Java 17 / 25 发布包 write/read 与完整客户端 visual/1 仍待同一冻结输入验收，本记录不把源码接线或普通构建视为最终整包通过。性能优化继续按用户要求暂缓。
+
 2026-12-12 收尾：AUD-93–100 最新固定生产 SHA `DF38BA768A76FC7EB4A462A77302F8937F9B7E650110A572292EF9B33ABF308B` 的 JDK 25 构建 / 结构、Java 17 / 25 专服 write / read 及完整客户端 visual 均通过；终态及实际截图审阅范围统一见 `TESTING.md` 第 426 节。此前版本阶段记录保留在下文，不用于替代最新输入的结果。
 系统 IME 和真人听测仍开放；大量同屏性能优化按用户要求暂缓，见 `TESTING.md` 第 428 节。
 固定包通过后继续审计确认 AUD-101 照片运动 / 落距及石板角度、AUD-102 罗盘额外归属限制、
@@ -15,7 +17,7 @@ AUD-108 已修复并通过完整构建和原生联合专项；AUD-107 也已完�
 用餐续查的 AUD-109 自主进食余栈事件与 AUD-110 家园普通餐额外回血已修复，
 同冻结发布包80场景 / 3,210项检查及正式接线完整构建通过；AUD-111、113–119已分别完成修复及专项，
 120装备事件也已修复并通过专项 / 既有回归；121–126、128已完成修复及独立专项；
-127、129、130候选及最终合并固定包整体验收仍待处理；
+127仍待最终整包验收；129–135已实现并接入正式runner但动态验收仍待处理；136已实现并通过Mesa 26客户端专项但待最终冻结包验收；
 不能据 AUD-93–100 的包验收宣称全部已知差异关闭。
 
 第十三、十四轮确认的 AUD-61–68 已逐片修复并完成对应构建 / 专项。
@@ -2276,3 +2278,91 @@ dispatcher 重复调用自定义 hook，失败日志没有给出实际数量；�
   四个旧包负例精确复现，修复包21例 / 158检查 / 10次真实实体更新通过，含玩家正负冷却边界及
   原AUD-123/124回归，见 `TESTING.md` 第449节。已发现的实际入口重复女仆策略门由后继AUD-130单独跟踪，
   本项不声明该后继范围或最终整包验收已完成。
+
+### AUD-129：妖精闲置女仆注视目标与获取过滤
+
+- 阶段 P3，严重度低；2026-12-12 已应用共享工作树并接入正式专服 write。JDK 25 build 通过；
+  十二例正式专服动态验收和最终双 Java 发布包 write/read 待执行，本项保持开放。
+- U `entity/monster/EntityFairy.java:89–96` 注册玩家、女仆、随机张望目标，优先级为 4 / 5 / 6，
+  两个注视目标范围均为 8 格；L 原先只有玩家优先级 4 与随机张望优先级 5，没有女仆注视目标。
+- 目标 1.7.10 `EntityAIWatchClosest#shouldExecute` 对非玩家只按扩展 AABB 查找，距离门在
+  `continueExecuting` 才执行；上游获取时就经 `TargetingConditions` 过滤。候选为普通可视目标补
+  获取距离门，防止范围外女仆在首个执行 tick 被短暂注视，并将随机张望移至优先级 6。
+- 本地 Mojang 官方 `_work/placement-1.20.1/client.jar` / `client-mappings.txt` 已核对
+  `LookAtPlayerGoal=bnd`、`TargetingConditions=bqm`、`EntityGetter=cmd`：构造时使用
+  `forNonCombat().range(lookDistance)`；`bqm#test` 仅当距离平方大于有效范围平方时拒绝，
+  普通可视目标恰好 8 格包含。证据在 `_work/fairy-maid-look-20261212/upstream-look-targeting-javap.txt`。
+- 同一字节码还确认 `canBeSeenByAnyone`、隐身可见率缩距、视线检查，以及按双方脚底距离过滤、按观察者眼位选最近；
+  上游非玩家分支的候选 AABB 精确按 `(range, 3, range)` 扩展，因此保留 3 格垂直查询半径；
+  `TargetingConditions#test` 的距离门使用双方脚底坐标；`EntityGetter` 仅在已过滤候选中以观察者眼高排序。
+  玩家另排除骑在观察者上的乘客链。原生 `EntityAIWatchClosest` 不提供同等获取语义，候选现均补入。
+  目标 1.7.10 `isEntityAlive`、`isSneaking` / `isInvisible`、`getEquipmentInSlot(1..4)` 与
+  `EntitySenses#canSee` 能表达这些条件；原生没有旁观者模式，创造模式仍合法。
+  上游头颅额外缩距只匹配指定原版观察者类型，妖精不匹配，无须凭平台差异省略可移植规则。
+  `LivingEntity` / `EntitySelector` 反汇编另在该目录 `upstream-living-javap.txt` / `upstream-selector-javap.txt`。
+- 实现位于 `EntityFairy.FairyWatchClosest`，正式控制器 `DedicatedFairyLookChecks` 在真实
+  `WorldServer` END tick 观察世界时间与妖精 `ticksExisted` 推进，以十二例检查普通女仆 8 / 8.01 格、
+  优先级、无效较近目标、眼位排序、隐身 / 潜行缩距和玩家乘客；待执行记录见 `TESTING.md` 第451节，
+  尚无构建或动态通过结论，不能据此关闭本项。
+- 正式来源合同已接入 helper / 必需生产 owner 的实际 CodeSource 与 SHA、启动前及验收时 mods 全量
+  唯一 owner 扫描、冻结注入输入匹配，以及 FAIL / 畸形 / 重复 / read 重跑拒绝；78项实际函数合成
+  检查通过，仅是静态合同证据，不能据此提前关闭本项。
+
+### AUD-130：拾取 API 的候选模拟事件与调用方策略边界
+
+- 阶段 P3，严重度低；已实现并接入正式专服 write，JDK 25 build 通过；独立旧包负例与正式发布包动态仍待执行。
+- 上游 `EntityMaid#canPickup` 对物品 / 箭调用带 `simulate=true` 的拾取入口，模拟前事件可决定候选；实际 `pickupItem`、`pickupArrow`、经验球和 PowerPoint 拾取入口发布真实事件后按目标状态 / 原生时序处理，不重复执行拾取类型、驯服、女仆存活等自动调用方策略门。
+- 本端已把模拟事件结果用于候选查询，并将自动拾取策略留在附近查询、磁铁及传感器调用方；实际拾取入口不再重复拒绝策略不满足的目标。`DedicatedPickupApiChecks` 覆盖物品、箭、经验球、P点的直接入口、事件回调、附近策略及取消控制；正式runner要求52个有序case、唯一summary、来源/SHA与read防重。
+- 静态正式接线与合成契约不替代旧生产包独立负例、修复包专项及最终同冻结包动态证据；完整范围见 `TESTING.md` 第452节。
+
+### AUD-131：拾取批次按完整候选快照处理
+
+- 阶段 P3，严重度低；已实现并接入正式专服 write，JDK 25 build 通过；正式发布包动态仍待执行。
+- 上游 `EntityMaid#pushEntities` 与 `ItemMagnetBauble#handlePickup` 先取完整范围候选并应用 `canPickup`，再按该候选批次执行实际拾取。本端原先按类别重复查询 / 立即处理，监听器改变后续目标或背包状态时，会影响当前批次范围与顺序；磁铁也独立实现相同循环。
+- 本端新增 `EntityMaid#pickupEntitiesInBounds`，先冻结附近实体、完整收集允许候选，再进入真实拾取；普通附近查询与磁铁共用该流程，大范围回退仍只扫描已加载实体。正式 `DedicatedPickupBatchChecks` 经真实服务端入口覆盖 nearby / magnet / large 三类collector，各15个有序情景，并验证真实来源及read防重。
+- 现有验收合同为静态接线；批次顺序、回调修改、容量 / 取消及目标变化尚待真实最终发布包运行。
+
+### AUD-132：御币副手不得触发主手鸟居使用
+
+- 阶段 P3，严重度低；已实现并接入正式专服 write，JDK 25 build 通过；正式发布包动态仍待执行。
+- 上游 `ItemHakureiGohei#useOn` 仅在 `InteractionHand.MAIN_HAND` 进入多方块检查；本端 Backhand 将选中副手映射到原生1.7.10当前槽，使御币副手可能走 `ItemGohei#onItemUse` 并构建祭坛。
+- 本端在Backhand已加载且当前操作来自副手时拒绝方块使用；正式夹具经原生玩家方块交互检查副手拒绝、鸟居方块 / metadata / 御币栈 / 成就保持不变，并用主手成功构建作为控制。正式合同为两例 / 20检查，运行证据尚待最终冻结包验收。
+
+### AUD-133：仆人铃换绑或查询失败清除旧定位
+
+- 阶段 P3，严重度低；已修复并接入正式专服 write，JDK 25 build 通过；正式发布包动态仍待执行。
+- 上游 `ItemServantBell#recordMaidInfo` 更新铃铛UUID / 提示时保留既有 `ServantBellShow`；释放后未找到女仆时只报告无结果，不清理旧定位。本端此前在换绑和查询失败路径清除此位置，展示的旧定位会被静默丢弃。
+- 本端现在保留这两个路径中的旧定位。正式 `DedicatedServantBellParityChecks` 覆盖重绑保留和无结果保留，runner有来源/SHA与read防重合同；真实专服动态仍待执行。
+
+### AUD-134：Trumpet 召回提示及跨维已加载女仆统计
+
+- 阶段 P3，严重度低；已修复并接入正式专服 write，JDK 25 build 通过；正式发布包动态仍待执行。
+- 上游 `ItemTrumpet#releaseUsing` 召回后不发送额外的召回数量聊天，只用主人女仆索引提示待定位数量；同时当前已加载女仆的全服实体查询与索引计数互不重复。本端此前发送额外 `trumpet.recalled`，并仅从本维玩家解析主人，导致已加载的跨维女仆可能被算作未加载。
+- 本端移除额外召回消息，`MaidWorldHelper#findAll` 按主人UUID搜索所有已加载维度实体；未加载计数再排除所有已加载主人女仆的UUID，而仅传送当前维度女仆。正式 `DedicatedTrumpetParityChecks` 覆盖零召回无聊天、跨维已加载排除、真实区块卸载后的未加载提示和本维召回，含来源/SHA与read防重；动态仍待执行。
+
+### AUD-135：Joy 方块重载后立即拆除未清理仍载客座椅
+
+- 阶段 P3，严重度低；2026-12-12 续审发现并应用修复。`TileEntityJoy#readFromNBT` 有意清空不持久化的运行时实体 ID；当方块实体和已保存 `EntitySit` 加载后、座椅第一次 tick 回写 ID 前拆块，本端 `BlockJoy#breakBlock` 原先只按 ID 删除，导致载客座椅和玩家遗留。
+- 上游 `ref/upstream-1.20/src/main/java/.../block/BlockJoy.java#onRemove` 通过方块实体保存的座椅 UUID 删除实体。本端沿用 1.7.10 运行时 ID，但在 ID 不存在或目标不是 `EntitySit` 时回退 `EntitySit.findSeat(world,x,y,z,type)`，使用座椅 NBT 已保存的关联方块坐标；存在 ID 的通常路径保持不变。
+- 新专项已接入正式 `DedicatedBehaviorChecks#joySeatLifecycle`：对真实 joy 方块、真实 WorldServer 座椅和女仆乘客执行 TileEntityJoy NBT write/read，确认 ID 重载后为 -1，再立即调用真实 `BlockJoy#breakBlock`，检查座椅死亡且女仆脱离。JDK 25 构建和动态正式包验收待重跑，见 `TESTING.md` 第453节。
+
+### AUD-136：祭坛实体占位物缺少按配方选择的名称与图标
+
+- 阶段 P5，严重度低；2026-12-12 静态确认后在当前切片实现。配方名、专属图标、模型纹理回退、动画元数据及 atlas 资源重载均已适配；JDK 25 完整构建 / controller 隔离与 Mesa 26 客户端专项通过，最终冻结 GTNH 发布包验收待完成。
+- U `item/ItemEntityPlaceholder.java#getName` 按 `RecipeId` 的 namespace 和末段路径选择
+  `jei.<namespace>.altar_craft.<basename>.result`；`initializeClient` 注册
+  `client/renderer/tileentity/TileEntityEntityPlaceholderRenderer.java`，依次选择配方同名 item 模型、
+  配方贴图及通用占位贴图。L 同物品仅有通用名称与图标，没有对应 renderer；三类内置配方
+  `spawn_box`、`spawn_lightning_bolt`、`reborn_maid` 的专属显示资源和翻译键也未引入。
+- 目标反编译源码已确认 `Item#getItemStackDisplayName(ItemStack)`、Forge `IItemRenderer`、
+  `MinecraftForgeClient#registerItemRenderer` 和 `IResourceManager#getResource` 可用于适配；
+  现有 `HeldModelItemRenderer` 已使用 GTNHLib JSON 模型及重载接口，不需新增现代依赖。
+  但 GTNHLib 0.11.54 不提供这三份上游模型依赖的 `item/generated` 父模型，不能直接复制 JSON；
+  `spawn_box` / `reborn_maid` 贴图另带动画元数据，须保留其帧语义并核对资源许可。
+- 本端 `ItemEntityPlaceholder` 使用 `RecipeId` 构造与上游一致的翻译键；`ItemEntityPlaceholderRenderer`
+  在 1.7.10 以 Forge `IItemRenderer` 将生成式模型 `layer0`、配方贴图和通用图标按序映射至物品 atlas，
+  并在资源重载时重建注册。内置三种上游图标和两份动画元数据已保留原许可、帧尺寸与两 tick 帧时长。
+- `MaidEntityPlaceholderSmoke` 在 Mesa 26 实际客户端检查三种配方名称 / atlas 图标、addon 嵌套纹理路径、
+  未知与非法 ID 回退、生成式模型优先级、动画资源、真实 framebuffer 绘制及资源重载后再次绘制；
+  对应日志和运行目录见 `TESTING.md` 第454节。本项仍须经最终冻结 242 模组 visual/1 包确认，不能把独立
+  开发实例专项外推为整包验收。

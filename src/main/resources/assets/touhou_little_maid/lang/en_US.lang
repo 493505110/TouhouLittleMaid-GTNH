@@ -535,6 +535,9 @@ tooltips.touhou_little_maid.bauble.desc=Active when equipped in the maid's baubl
 item.touhou_little_maid.fairy_spawn_egg.name=Fairy Maid Spawn Egg
 
 item.touhou_little_maid.entity_placeholder.name=Spawn ???
+jei.touhou_little_maid.altar_craft.spawn_box.result=Spawn New Maid
+jei.touhou_little_maid.altar_craft.spawn_lightning_bolt.result=Spawn Lightning Bolt
+jei.touhou_little_maid.altar_craft.reborn_maid.result=Reborn Maid From Film
 item.touhou_little_maid.gomoku_board_state.name=Gomoku Board State
 item.touhou_little_maid.cchess_board_state.name=Xiangqi Board State
 item.touhou_little_maid.wchess_board_state.name=Chess Board State

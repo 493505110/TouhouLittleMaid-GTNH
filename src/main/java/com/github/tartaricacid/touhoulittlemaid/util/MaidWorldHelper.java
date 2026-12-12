@@ -58,7 +58,11 @@ public final class MaidWorldHelper {
                     continue;
                 }
                 EntityMaid maid = (EntityMaid) obj;
-                if (maid.isEntityAlive() && maid.isOwnedBy(owner)) {
+                // EntityTameable#getOwner resolves through its own World.playerEntities list,
+                // so isOwnedBy(owner) is false when an owner is in another dimension.
+                if (maid.isEntityAlive() && owner.getUniqueID()
+                    .toString()
+                    .equals(maid.func_152113_b())) {
                     result.add(maid);
                 }
             }

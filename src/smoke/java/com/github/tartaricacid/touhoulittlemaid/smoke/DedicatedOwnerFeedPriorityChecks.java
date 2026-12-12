@@ -23,6 +23,8 @@ import com.github.tartaricacid.touhoulittlemaid.task.MaidTaskManager;
 import com.github.tartaricacid.touhoulittlemaid.task.TaskFeedOwner;
 import com.mojang.authlib.GameProfile;
 
+import io.netty.channel.embedded.EmbeddedChannel;
+
 /** MIT. Real registered owner-feeding task; public priorities and native player food completion. */
 public final class DedicatedOwnerFeedPriorityChecks implements AutoCloseable {
 
@@ -33,6 +35,7 @@ public final class DedicatedOwnerFeedPriorityChecks implements AutoCloseable {
     private TaskFeedOwner task;
     private EntityMaid maid;
     private FakePlayer owner;
+    private EmbeddedChannel ownerChannel;
     private EntityAIBase goal;
     private int cases;
     private int checks;
@@ -152,10 +155,14 @@ public final class DedicatedOwnerFeedPriorityChecks implements AutoCloseable {
                     "off-hand guard preserved");
             }
             if (fed) {
+                int actualFoodLevel = this.owner.getFoodStats()
+                    .getFoodLevel();
+                int expectedFoodLevel = Math.min(20, hunger + 4);
                 check(
-                    this.owner.getFoodStats()
-                        .getFoodLevel() == Math.min(20, hunger + 4),
-                    "native ItemAppleGold completion adds actual player nutrition");
+                    actualFoodLevel == expectedFoodLevel,
+                    "native ItemAppleGold completion adds actual player nutrition actual=" + actualFoodLevel
+                        + " expected="
+                        + expectedFoodLevel);
                 check(
                     this.owner.isPotionActive(Potion.regeneration.id)
                         && this.owner.isPotionActive(Potion.field_76444_x.id),
@@ -218,14 +225,13 @@ public final class DedicatedOwnerFeedPriorityChecks implements AutoCloseable {
         for (int slot = 0; slot < MaidInventory.SIZE; slot++) this.maid.getMaidInventory()
             .setInventorySlotContents(slot, null);
         this.owner = new FakePlayer(this.world, new GameProfile(UUID.randomUUID(), "PriorityOwner"));
-        this.owner.playerNetServerHandler = new NetHandlerPlayServer(
-            MinecraftServer.getServer(),
-            new NetworkManager(false),
-            this.owner) {
+        NetworkManager network = new NetworkManager(false);
+        this.owner.playerNetServerHandler = new NetHandlerPlayServer(MinecraftServer.getServer(), network, this.owner) {
 
             @Override
             public void sendPacket(Packet packet) {}
         };
+        this.ownerChannel = new EmbeddedChannel(network);
         this.owner.setPosition(X + 1.0D, Y, Z);
         this.owner.capabilities.isCreativeMode = false;
         this.owner.setHealth(health);
@@ -268,6 +274,10 @@ public final class DedicatedOwnerFeedPriorityChecks implements AutoCloseable {
         }
         this.owner = null;
         this.maid = null;
+        if (this.ownerChannel != null) {
+            this.ownerChannel.finish();
+            this.ownerChannel = null;
+        }
     }
 
     @Override

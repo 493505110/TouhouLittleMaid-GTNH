@@ -1,8 +1,8 @@
 package com.github.tartaricacid.touhoulittlemaid.entity.ai;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Random;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -202,19 +202,42 @@ public final class DedicatedMealFollowupChecks implements AutoCloseable {
         table.setInventorySlotContents(0, new ItemStack(HOME_A, 2));
         table.setInventorySlotContents(1, new ItemStack(HOME_B, 2));
         check(table.getStackInSlot(2) == null, "empty HOME slot is present");
+        List<Integer> baselineCandidates = candidateSlots(table, 0, MaidInventory.OFF_HAND, false);
+        List<Integer> weightedCandidates = candidateSlots(table, 0, MaidInventory.OFF_HAND, true);
+        List<Integer> withoutProbeRule = new ArrayList<>(weightedCandidates);
+        int probeCandidate = withoutProbeRule.lastIndexOf(0);
+        check(probeCandidate >= 0, "default HOME rule accepts both distinct food slots before extension weighting");
+        if (probeCandidate >= 0) withoutProbeRule.remove(probeCandidate);
         check(
-            new Random(0L).nextInt(3) == 0 && new Random(0L).nextInt(2) == 1,
-            "standard target RNG distinguishes candidate multiplicity");
+            withoutProbeRule.equals(baselineCandidates),
+            "test extension adds exactly one duplicate candidate for HOME_A");
+        List<Integer> expectedCandidates = weighted ? weightedCandidates : baselineCandidates;
+        check(!expectedCandidates.isEmpty(), "registered HOME rules produce expected source candidates");
+        long selectionSeed = weighted
+            ? findMultiplicitySeed(maid, weightedCandidates, new ArrayList<>(new LinkedHashSet<>(weightedCandidates)))
+            : 0L;
+        this.overlap = weighted;
+        this.ruleChecks = 0;
         maid.getRNG()
-            .setSeed(0L); // Set only after setup, immediately before the production candidate draw.
+            .setSeed(selectionSeed);
+        int expectedSlot = expectedCandidates.get(
+            maid.getRNG()
+                .nextInt(expectedCandidates.size()));
+        maid.getRNG()
+            .setSeed(selectionSeed); // Replay the same entity RNG at the production candidate draw.
         MaidHomeMeal borrowing = new MaidHomeMeal(maid);
         check(borrowing.start(table, 0), "real HOME borrowing starts native use");
         ItemStack portion = maid.getItemInHand(MaidInventory.OFF_HAND);
-        ItemFood expected = weighted ? HOME_A : HOME_B;
+        ItemFood expected = expectedSlot == 0 ? HOME_A : HOME_B;
         check(
             portion != null && portion.getItem() == expected,
-            weighted ? "AUD122 HOME preserves one candidate per matching rule"
-                : "nonoverlapping HOME candidates remain uniform by slot");
+            (weighted ? "AUD122 HOME preserves one candidate per matching rule"
+                : "nonoverlapping HOME candidates remain uniform by slot") + " seed="
+                + selectionSeed
+                + " expectedSlot="
+                + expectedSlot
+                + " actual="
+                + describe(portion));
         check(
             this.ruleChecks == 2 && this.addonEatCalls == 0,
             "candidate scan checks both nonempty slots while default rule alone handles the selected portion");
@@ -222,8 +245,8 @@ public final class DedicatedMealFollowupChecks implements AutoCloseable {
             maid.isUsingItem(portion) && portion.stackSize == 1 && this.eatEvents == 0,
             "selected HOME slot supplies exactly one timed portion");
         check(
-            table.getStackInSlot(0).stackSize == (weighted ? 1 : 2)
-                && table.getStackInSlot(1).stackSize == (weighted ? 2 : 1),
+            table.getStackInSlot(0).stackSize == (expectedSlot == 0 ? 1 : 2)
+                && table.getStackInSlot(1).stackSize == (expectedSlot == 1 ? 1 : 2),
             "only the selected source slot loses one item");
         check(
             maid.getHideInv()
@@ -251,6 +274,54 @@ public final class DedicatedMealFollowupChecks implements AutoCloseable {
             "one source item is consumed and extra matching rules never receive duplicate eat callbacks");
         borrowing.reset();
         passed(weighted ? "home-weight" : "home-uniform");
+    }
+
+    private List<Integer> candidateSlots(InventoryBasic inventory, int start, int hand, boolean includeProbeRule) {
+        boolean previousOverlap = this.overlap;
+        this.overlap = includeProbeRule;
+        try {
+            List<Integer> candidates = new ArrayList<>();
+            List<IMaidMeal> rules = MaidMealManager.getMaidMeals(MaidMealType.HOME_MEAL);
+            for (int slot = start; slot < inventory.getSizeInventory(); slot++) {
+                ItemStack stack = inventory.getStackInSlot(slot);
+                if (stack == null || stack.stackSize <= 0) continue;
+                for (IMaidMeal rule : rules) {
+                    if (rule.canMaidEat(this.observed, stack, hand)) candidates.add(slot);
+                }
+            }
+            return candidates;
+        } finally {
+            this.overlap = previousOverlap;
+        }
+    }
+
+    private long findMultiplicitySeed(EntityMaid maid, List<Integer> weighted, List<Integer> unique) {
+        for (long seed = 0; seed < 10000; seed++) {
+            maid.getRNG()
+                .setSeed(seed);
+            int weightedSlot = weighted.get(
+                maid.getRNG()
+                    .nextInt(weighted.size()));
+            maid.getRNG()
+                .setSeed(seed);
+            int uniqueSlot = unique.get(
+                maid.getRNG()
+                    .nextInt(unique.size()));
+            if (weightedSlot == 0 && uniqueSlot == 1) {
+                check(true, "actual entity RNG distinguishes weighted and uniform HOME candidates");
+                return seed;
+            }
+        }
+        check(false, "actual entity RNG exposes a seed distinguishing weighted and uniform candidates");
+        return 0L;
+    }
+
+    private static String describe(ItemStack stack) {
+        if (stack == null) return "null";
+        if (stack.getItem() == HOME_A) return "HOME_A";
+        if (stack.getItem() == HOME_B) return "HOME_B";
+        return stack.getItem()
+            .toString();
     }
 
     private EntityMaid maid(boolean water) {

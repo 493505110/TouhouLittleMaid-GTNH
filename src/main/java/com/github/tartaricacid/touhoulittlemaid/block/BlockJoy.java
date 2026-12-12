@@ -138,11 +138,18 @@ public abstract class BlockJoy extends Block {
         TileEntity tile = world.getTileEntity(x, y, z);
         if (tile instanceof TileEntityJoy) {
             int sitId = ((TileEntityJoy) tile).getSitEntityId();
+            Entity sit = null;
             if (sitId != -1) {
-                Entity sit = world.getEntityByID(sitId);
-                if (sit instanceof EntitySit) {
-                    sit.setDead();
-                }
+                sit = world.getEntityByID(sitId);
+            }
+            // PORT: the runtime id is deliberately not persisted across a 1.7.10
+            // world reload; use EntitySit's saved block coordinates as the same
+            // persistent association used by upstream's UUID lookup.
+            if (!(sit instanceof EntitySit)) {
+                sit = EntitySit.findSeat(world, x, y, z, getTypeName());
+            }
+            if (sit instanceof EntitySit) {
+                sit.setDead();
             }
         }
         super.breakBlock(world, x, y, z, block, meta);

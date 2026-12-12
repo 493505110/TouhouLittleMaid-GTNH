@@ -1089,8 +1089,38 @@ public final class DedicatedBehaviorChecks {
                 hostile.setDead();
                 this.world.removeEntity(hostile);
             }
+            int reloadBreakX = x + 7;
+            this.world.setBlock(reloadBreakX, Y, z, ModBlocks.KEYBOARD, 0, 2);
+            EntitySit reloadedSeat = new EntitySit(
+                this.world,
+                reloadBreakX + 0.5D,
+                Y + 0.25D,
+                z + 0.5D,
+                keyboard.joyType(),
+                reloadBreakX,
+                Y,
+                z);
+            require(this.world.spawnEntityInWorld(reloadedSeat), "spawn joy seat before tile reload");
+            this.fixtures.add(reloadedSeat);
+            EntityMaid reloadPassenger = maid(reloadBreakX + 0.5D, z + 0.5D);
+            reloadPassenger.mountEntity(reloadedSeat);
+            require(
+                reloadPassenger.ridingEntity == reloadedSeat && reloadedSeat.riddenByEntity == reloadPassenger,
+                "joy seat has its real maid passenger before tile reload");
+            com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityJoy reloadedTile = (com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityJoy) this.world
+                .getTileEntity(reloadBreakX, Y, z);
+            reloadedTile.setSitEntityId(reloadedSeat.getEntityId());
+            net.minecraft.nbt.NBTTagCompound savedTile = new net.minecraft.nbt.NBTTagCompound();
+            reloadedTile.writeToNBT(savedTile);
+            reloadedTile.readFromNBT(savedTile);
+            require(reloadedTile.getSitEntityId() == -1, "joy tile reload clears its nonpersistent runtime entity id");
+            keyboard.breakBlock(this.world, reloadBreakX, Y, z, ModBlocks.KEYBOARD, 0);
+            require(reloadedSeat.isDead, "joy block removal finds and kills its seat by associated coordinates");
+            require(
+                reloadPassenger.ridingEntity == null && reloadedSeat.riddenByEntity == null,
+                "removing the reloaded joy seat releases its passenger immediately");
             System.out.println(
-                "DEDICATED_JOY_SEAT_LIFECYCLE_PASS cases=7 idleAnyJoy=true workOptIn=true cadence=20"
+                "DEDICATED_JOY_SEAT_LIFECYCLE_PASS cases=8 idleAnyJoy=true workOptIn=true cadence=20"
                     + " hurtNoHostile=true longBoardUpdates=6002 pureSchedule=true actualHostile=true rest=true");
         } finally {
             this.world.setWorldTime(previousTime);

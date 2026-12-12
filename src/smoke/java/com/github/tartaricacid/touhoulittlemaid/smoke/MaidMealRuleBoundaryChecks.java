@@ -98,6 +98,11 @@ public final class MaidMealRuleBoundaryChecks implements AutoCloseable {
                 ++active.baubleCalls;
                 active.baubleType = type;
                 active.baubleMeal = meal;
+                if (type == MaidMealType.WORK_MEAL && "zero-duration-work".equals(active.action)) {
+                    // Keep this boundary probe deterministic if an installed callback used the RNG earlier.
+                    maid.getRNG()
+                        .setSeed(0L);
+                }
                 if (type == MaidMealType.HOME_MEAL && "home-bauble-potion".equals(active.action)) {
                     maid.startUsingItem(1);
                 }
@@ -199,10 +204,24 @@ public final class MaidMealRuleBoundaryChecks implements AutoCloseable {
             "AUD117 zero-duration HEAL fires start bauble");
         maid.getRNG()
             .setSeed(0L); // java.util.Random.nextInt(100) is 60: deterministic WORK point.
+        int workRoll = maid.getRNG()
+            .nextInt(100);
+        maid.getRNG()
+            .setSeed(0L);
+        this.action = "zero-duration-work";
         maid.startMeal(0, MaidMealType.WORK_MEAL);
+        int workFavorability = maid.getFavorability();
+        boolean workMealReady = maid.canTakeWorkMeal();
         check(
-            !maid.isUsingItem() && maid.getFavorability() == 1 && !maid.canTakeWorkMeal(),
-            "AUD117 zero-duration WORK still awards start point and cooldown");
+            !maid.isUsingItem() && workFavorability == (workRoll < 15 ? 0 : 1) && !workMealReady,
+            "AUD117 zero-duration WORK still awards start point and cooldown (favorability=" + workFavorability
+                + ", ready="
+                + workMealReady
+                + ", using="
+                + maid.isUsingItem()
+                + ", roll="
+                + workRoll
+                + ")");
         check(
             this.baubleCalls == 2 && this.baubleType == MaidMealType.WORK_MEAL,
             "AUD117 zero-duration WORK fires start bauble");
@@ -219,9 +238,18 @@ public final class MaidMealRuleBoundaryChecks implements AutoCloseable {
         this.fixtures.add(seat);
         maid.mountEntity(seat);
         maid.startMeal(0, MaidMealType.HOME_MEAL);
+        int homeFavorability = maid.getFavorability();
+        boolean picnicMealReady = maid.canTakePicnicMeal();
         check(
-            !maid.isUsingItem() && maid.getFavorability() == 2 && !maid.canTakePicnicMeal(),
-            "AUD117 zero-duration HOME still awards start point and cooldown");
+            !maid.isUsingItem() && homeFavorability == workFavorability + 1 && !picnicMealReady,
+            "AUD117 zero-duration HOME still awards start point and cooldown (favorability=" + homeFavorability
+                + ", expected="
+                + (workFavorability + 1)
+                + ", ready="
+                + picnicMealReady
+                + ", using="
+                + maid.isUsingItem()
+                + ")");
         check(
             this.baubleCalls == 3 && this.baubleType == MaidMealType.HOME_MEAL && this.baubleMeal == stack,
             "AUD117 zero-duration HOME fires start bauble");

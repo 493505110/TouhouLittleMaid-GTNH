@@ -535,6 +535,9 @@ tooltips.touhou_little_maid.bauble.desc=装备在女仆饰品栏中生效
 item.touhou_little_maid.fairy_spawn_egg.name=女仆妖精刷怪蛋
 
 item.touhou_little_maid.entity_placeholder.name=生成？？？
+jei.touhou_little_maid.altar_craft.spawn_box.result=生成女仆
+jei.touhou_little_maid.altar_craft.spawn_lightning_bolt.result=召唤雷电
+jei.touhou_little_maid.altar_craft.reborn_maid.result=用胶片复活女仆
 item.touhou_little_maid.gomoku_board_state.name=五子棋残局道具
 item.touhou_little_maid.cchess_board_state.name=中国象棋残局道具
 item.touhou_little_maid.wchess_board_state.name=国际象棋残局道具

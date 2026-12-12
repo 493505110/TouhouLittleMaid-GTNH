@@ -1143,12 +1143,8 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
         if (MinecraftForge.EVENT_BUS.post(event)) {
             return event.isCanPickup();
         }
-        // PORT: upstream posts ItemResultPre before checking server and current entity liveness.
-        if (this.worldObj.isRemote || !isTamed()
-            || !isEntityAlive()
-            || !isPickupEnabled()
-            || !getPickupType().canPickItem()
-            || item.isDead) {
+        // PORT: upstream pickupItem leaves maid policy to callers; recheck only server and target state.
+        if (this.worldObj.isRemote || item.isDead) {
             return false;
         }
         ItemStack stack = item.getEntityItem();
@@ -1192,12 +1188,7 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
         if (MinecraftForge.EVENT_BUS.post(new MaidPickupEvent.ExperienceResult(this, orb, false))) {
             return false;
         }
-        if (this.worldObj.isRemote || !isTamed()
-            || !isEntityAlive()
-            || !isPickupEnabled()
-            || !getPickupType().canPickXp()
-            || orb.isDead
-            || orb.ticksExisted <= 2) {
+        if (this.worldObj.isRemote || orb.isDead || orb.ticksExisted <= 2) {
             return false;
         }
         onItemPickup(orb, 1);
@@ -1227,12 +1218,8 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
         if (MinecraftForge.EVENT_BUS.post(event)) {
             return event.isCanPickup();
         }
-        // PORT: upstream posts ArrowResult before checking server and current entity liveness.
-        if (this.worldObj.isRemote || !isTamed()
-            || !isEntityAlive()
-            || !isPickupEnabled()
-            || !getPickupType().canPickItem()
-            || arrow.isDead) {
+        // PORT: upstream pickupArrow leaves maid policy to callers; recheck only server and target state.
+        if (this.worldObj.isRemote || arrow.isDead) {
             return false;
         }
         // Keep the existing 1.7.10 embedded-arrow and ordinary arrow-item mapping.
@@ -1268,7 +1255,7 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
             return;
         }
         // PORT: upstream posts PowerPointResult before server, liveness and throwTime checks.
-        if (this.worldObj.isRemote || !canPickupPowerPoint(point) || point.throwTime != 0) return;
+        if (this.worldObj.isRemote || point.isDead || point.throwTime != 0) return;
         int experience = EntityPowerPoint.transPowerValueToXpValue(point.getValue());
         int remainingExperience = repairMendingEquipment(experience, true);
         if (remainingExperience > 0) {
@@ -1330,49 +1317,55 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
 
     /** PORT: upstream EntityMaid#pushEntities collects nearby items independently of the selected task. */
     private void pickupNearbyItems() {
-        if (!isTamed() || !isEntityAlive() || !isPickupEnabled()) {
-            return;
-        }
+        if (!isTamed() || !isPickupEnabled()) return;
         double range = getEntityAttribute(MAID_PICKUP_RANGE).getAttributeValue();
-        AxisAlignedBB pickupBox = this.boundingBox.expand(range, range, range);
-        boolean scanLoadedEntities = range > MAX_LOCAL_PICKUP_QUERY_RANGE;
-        if (getPickupType().canPickItem()) {
-            List<EntityItem> items = findNearbyPickups(EntityItem.class, pickupBox, scanLoadedEntities);
-            for (EntityItem item : items) {
-                if (canPickupItem(item)) pickupItem(item);
-            }
-        }
-        if (getPickupType().canPickXp()) {
-            List<EntityXPOrb> experienceOrbs = findNearbyPickups(EntityXPOrb.class, pickupBox, scanLoadedEntities);
-            for (EntityXPOrb orb : experienceOrbs) {
-                pickupExperience(orb);
-            }
-            List<EntityPowerPoint> points = findNearbyPickups(EntityPowerPoint.class, pickupBox, scanLoadedEntities);
-            for (EntityPowerPoint point : points) {
-                pickupPowerPoint(point);
-            }
-        }
-        if (getPickupType().canPickItem()) {
-            List<EntityArrow> arrows = findNearbyPickups(EntityArrow.class, pickupBox, scanLoadedEntities);
-            for (EntityArrow arrow : arrows) {
-                if (canPickupArrow(arrow)) pickupArrow(arrow);
-            }
-        }
+        pickupEntitiesInBounds(this.boundingBox.expand(range, range, range), range > MAX_LOCAL_PICKUP_QUERY_RANGE);
     }
 
-    private <T extends Entity> List<T> findNearbyPickups(Class<T> type, AxisAlignedBB bounds,
-        boolean scanLoadedEntities) {
-        if (!scanLoadedEntities) {
-            return this.worldObj.getEntitiesWithinAABB(type, bounds);
+    /** PORT: upstream EntityMaid#pushEntities and ItemMagnetBauble#handlePickup query the complete batch first. */
+    public boolean pickupEntitiesInBounds(AxisAlignedBB bounds, boolean scanLoadedEntities) {
+        if (!isTamed() || !isPickupEnabled()) return false;
+        List<Entity> nearby;
+        if (scanLoadedEntities) {
+            // Keep the existing large-range loaded-entity fallback; freeze discovery before callbacks.
+            nearby = new ArrayList<>();
+            for (Entity entity : this.worldObj.loadedEntityList) {
+                if (entity != this && bounds.intersectsWith(entity.boundingBox)) nearby.add(entity);
+            }
+        } else {
+            nearby = this.worldObj.getEntitiesWithinAABBExcludingEntity(this, bounds);
         }
-        // 1.7.10 searches every chunk coordinate covered by the box, even when no chunk is loaded there.
-        List<T> matches = new ArrayList<>();
-        for (Entity entity : this.worldObj.loadedEntityList) {
-            if (type.isInstance(entity) && bounds.intersectsWith(entity.boundingBox)) {
-                matches.add(type.cast(entity));
+        // 1.7.10 exposes no predicate overload here; apply the upstream canPickup predicate to the frozen list.
+        List<Entity> candidates = new ArrayList<>();
+        for (Entity entity : nearby) {
+            if (canPickupInBatch(entity)) candidates.add(entity);
+        }
+        // Upstream tests maid liveness after the full candidate query, once for this batch.
+        if (candidates.isEmpty() || !isEntityAlive()) return false;
+        for (Entity entity : candidates) {
+            switch (entity) {
+                case EntityItem item -> pickupItem(item);
+                case EntityXPOrb orb -> pickupExperience(orb);
+                case EntityPowerPoint point -> pickupPowerPoint(point);
+                case EntityArrow arrow -> pickupArrow(arrow);
+                default -> {}
             }
         }
-        return matches;
+        return true;
+    }
+
+    /** PORT: upstream EntityMaid#canPickup; automatic caller policy is checked outside this query. */
+    private boolean canPickupInBatch(Entity entity) {
+        // 1.7.10 can retain dead entities in loaded chunks until the next world update.
+        if (entity.isDead || !isPickupEnabled()) return false;
+        PickType type = getPickupType();
+        return switch (entity) {
+            case EntityItem item -> type.canPickItem() && pickupItem(item, true);
+            case EntityArrow arrow -> type.canPickItem() && pickupArrow(arrow, true);
+            case EntityXPOrb orb -> type.canPickXp();
+            case EntityPowerPoint point -> type.canPickXp();
+            default -> false;
+        };
     }
 
     public boolean isRideable() {

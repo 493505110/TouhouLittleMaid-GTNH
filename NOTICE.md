@@ -69,6 +69,11 @@ read-only development reference.
   (the built-in maid / chair / TAC / ISS / Immersive Melodies clips merged into
   every model pack, taken from upstream `assets/touhou_little_maid/animation/`)
 - `assets/touhou_little_maid/textures/items/maid_spawn_egg.png`
+- `assets/touhou_little_maid/textures/items/{spawn_box,spawn_lightning_bolt,reborn_maid}.png`
+  and `spawn_box.png.mcmeta` / `reborn_maid.png.mcmeta` (three altar placeholder icons and their
+  two-frame animation metadata, copied from the pinned upstream `textures/item/` resources and
+  relocated to the 1.7.10 item atlas path; CC BY-NC-SA 4.0, copyright (c) 2019–2025 tartaric_acid
+  and the upstream asset authors credited above.)
 - `assets/touhou_little_maid/textures/items/hakurei_gohei.png`
 - `assets/touhou_little_maid/textures/items/tacz_gun_icon.png` (upstream advancement icon)
 - `assets/touhou_little_maid/models/item/{camera,extinguisher,hakurei_gohei,sanae_gohei,snack_cabinet}_in_hand.json`

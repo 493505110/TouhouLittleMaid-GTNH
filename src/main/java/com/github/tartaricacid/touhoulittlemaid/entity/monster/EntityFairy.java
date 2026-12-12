@@ -1,6 +1,9 @@
 package com.github.tartaricacid.touhoulittlemaid.entity.monster;
 
+import java.util.List;
+
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.IEntityLivingData;
 import net.minecraft.entity.SharedMonsterAttributes;
@@ -13,6 +16,7 @@ import net.minecraft.entity.monster.EntityMob;
 import net.minecraft.entity.passive.EntityTameable;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Items;
+import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.DamageSource;
 import net.minecraft.util.MathHelper;
@@ -20,6 +24,7 @@ import net.minecraft.world.World;
 
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityPowerPoint;
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.init.MaidAchievements;
 
 /**
@@ -49,8 +54,9 @@ public class EntityFairy extends EntityMob {
         setHealth(20.0F);
         this.tasks.addTask(0, new EntityAISwimming(this));
         this.tasks.addTask(3, new EntityAIWander(this, 1.0D));
-        this.tasks.addTask(4, new EntityAIWatchClosest(this, EntityPlayer.class, 8.0F));
-        this.tasks.addTask(5, new EntityAILookIdle(this));
+        this.tasks.addTask(4, new FairyWatchClosest(this, EntityPlayer.class, 8.0F));
+        this.tasks.addTask(5, new FairyWatchClosest(this, EntityMaid.class, 8.0F));
+        this.tasks.addTask(6, new EntityAILookIdle(this));
         this.targetTasks.addTask(1, new EntityAINearestAttackableTarget(this, EntityPlayer.class, 0, true));
         // PORT: upstream FairyNearestAttackableTargetGoal uses a server-side entity type tag.
         this.targetTasks.addTask(
@@ -317,5 +323,83 @@ public class EntityFairy extends EntityMob {
     @Override
     protected net.minecraft.item.Item getDropItem() {
         return Items.glowstone_dust;
+    }
+
+    /** PORT: upstream LookAtPlayerGoal applies non-combat visibility filters before nearest-target selection. */
+    private static final class FairyWatchClosest extends EntityAIWatchClosest {
+
+        private final EntityLiving watcher;
+        private final Class<? extends EntityLivingBase> watchedClass;
+        private final double maxDistance;
+
+        private FairyWatchClosest(EntityLiving watcher, Class<? extends EntityLivingBase> watchedClass,
+            float maxDistance) {
+            super(watcher, watchedClass, maxDistance);
+            this.watcher = watcher;
+            this.watchedClass = watchedClass;
+            this.maxDistance = maxDistance;
+        }
+
+        @Override
+        public boolean shouldExecute() {
+            if (this.watcher.getRNG()
+                .nextFloat() >= 0.02F) {
+                return false;
+            }
+            this.closestEntity = null;
+            double nearest = Double.MAX_VALUE;
+            // PORT: upstream non-player lookup inflates by (range, 3, range); the vertical radius is fixed at 3.
+            List<?> candidates = this.watchedClass == EntityPlayer.class ? this.watcher.worldObj.playerEntities
+                : this.watcher.worldObj.getEntitiesWithinAABB(
+                    this.watchedClass,
+                    this.watcher.boundingBox.expand(this.maxDistance, 3.0D, this.maxDistance));
+            for (Object value : candidates) {
+                EntityLivingBase candidate = (EntityLivingBase) value;
+                // 1.7.10 has no spectator mode; alive is the remaining canBeSeenByAnyone condition.
+                if (candidate == this.watcher || !candidate.isEntityAlive() || ridesWatcher(candidate)) {
+                    continue;
+                }
+                // PORT: TargetingConditions uses feet-to-feet range; nearest selection uses the observer eye Y.
+                double rangeDistance = candidate.getDistanceSq(this.watcher.posX, this.watcher.posY, this.watcher.posZ);
+                double eyeY = this.watcher.posY + this.watcher.getEyeHeight();
+                double distance = candidate.getDistanceSq(this.watcher.posX, eyeY, this.watcher.posZ);
+                double range = visibilityRange(candidate);
+                if (rangeDistance <= range * range && distance < nearest
+                    && this.watcher.getEntitySenses()
+                        .canSee(candidate)) {
+                    nearest = distance;
+                    this.closestEntity = candidate;
+                }
+            }
+            return this.closestEntity != null;
+        }
+
+        private boolean ridesWatcher(EntityLivingBase candidate) {
+            if (this.watchedClass != EntityPlayer.class) {
+                return false;
+            }
+            for (Entity vehicle = candidate.ridingEntity; vehicle != null; vehicle = vehicle.ridingEntity) {
+                if (vehicle == this.watcher) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private double visibilityRange(EntityLivingBase candidate) {
+            double visibility = candidate.isSneaking() ? 0.8D : 1.0D;
+            if (candidate.isInvisible()) {
+                int armor = 0;
+                for (int slot = 1; slot <= 4; slot++) {
+                    ItemStack stack = candidate.getEquipmentInSlot(slot);
+                    if (stack != null && stack.stackSize > 0) {
+                        armor++;
+                    }
+                }
+                visibility *= 0.7D * Math.max(0.1F, armor / 4.0F);
+            }
+            // Upstream's special head-item factors apply only to vanilla observer types, never a fairy.
+            return Math.max(2.0D, this.maxDistance * visibility);
+        }
     }
 }
