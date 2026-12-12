@@ -12488,3 +12488,60 @@ Java17精简v2模板两个独立旧包负例均精确复现且 `NEGATIVE_BASELIN
 保留原检查器，另以仅容忍该表达式词间空白的 `check-actual-formal-formatted.ps1`（013F0E7B）复核。
 `actual-formal-contract.json` 记录真实runner C4B64E95、27项来源 / SHA / write完整 / read防重合成契约全过，
 并不执行主runner或游戏。最终同冻结完整GTNH双版本及客户端验收仍待后续。
+
+## 446. P3：拾取候选事件及经验球本次存活时钟（AUD-123 / 124）
+
+2026-12-12，121/122已提交 `c891588`，严格应用v2共享fixture（ED826D31），保持123/124生产未修。
+证据根为 `_work/next-slices-execution-20261212/aud123124-v2/`。
+完整JDK25命令为
+`.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-pickup-parity-smoke.gradle -I scripts/maid-dedicated-acceptance.gradle spotlessApply build packageMaidPickupParitySmoke verifyMaidDedicatedAcceptanceJars`。
+`fixture-build.log` 成功2m21s、47任务（28执行），正式controller80类 / addon6类Java17隔离通过，
+正常configuration cache保存。停止daemon且无其它Java后冻结 `inputs-before123/manifest.json`：
+生产 `ED9A3C16406D301B3DAC7721E8BA825FFB283BA27014298B862419FB9251A4C7`，
+唯一控制器 `EFC5AF1E6BA704CEB8E902D539539D6235AD5A612F63D3B17C7E04FCE1460D47`。
+原v2 runner 9B09970E顶层负例守卫遗漏三个新增XP模式，函数合成未覆盖此入口；保留原冻结bundle，
+实际统一使用最小守卫修正版 `run-release.ps1`（23EC809C），31项真实入口及原100项合成通过。
+显式源模板为精简v2，冻结脚本记录其mods清单 / SHA，实际runner核真实保留输入 / 加载来源。
+`before123-runs.log` 四独立旧包负例全部 `NEGATIVE_BASELINE_CONFIRMED`：
+`release-item-negative-negative-20261212-101630-727`、
+`release-arrow-negative-negative-20261212-101733-201`、
+`release-capacity-negative-negative-20261212-101836-484`、
+`release-nearby-negative-negative-20261212-101942-317`。
+四轮Java / runner退出0、唯一精确目标FAIL、completedCases=0、零case / summary及18保留输入来源 / SHA通过。
+随后严格应用123生产片（7851E67F），单独完整构建和原控制器pickup10专项通过；124生产仍未改。
+`after123-build.log` 成功2m22s、47任务（19执行），正式controller80类 / addon6类Java17隔离通过，
+正常configuration cache保存。停止daemon后冻结 `inputs-after123/manifest.json`：生产
+`C4892B8D2918B2980DCF81B182D01652CF365A458E02D6A5FBF00639CAF996A7`，原EFC5AF1E控制器不变。
+`release-pickup-acceptance-20261212-103246-837` 通过10例 / 71检查 / 0世界更新，
+覆盖物品 / 箭模拟拒绝、满包扩展、普通 / 部分拾取、近身collector；18保留输入、实际来源 / SHA、
+10连续case / 唯一summary / 零FAIL与Java17.0.21正常退出通过。
+同一已修123 / 未修124冻结包正串行运行4个独立XP负例，待实际终态核对。
+`after123-runs.log` 的4个XP负例均 `NEGATIVE_BASELINE_CONFIRMED`：
+`release-xp-candidate-negative-negative-20261212-103357-460`、
+`release-xp-event-negative-negative-20261212-103500-702`、
+`release-xp-zero-negative-negative-20261212-103603-114`、
+`release-xp-negative-negative-20261212-103712-817`。
+候选、低龄事件、零值候选和真实NBT重载首tick四个指定断言均精确失败，零case / summary、唯一FAIL、
+Java / runner退出0及实际来源 / SHA通过，未用仅替换字段的合成场景代替重载证明。
+随后严格应用124生产片（608F93DC）及旧Mending时钟迁移（2C86FF14）。完整命令在前述123命令上
+另加 `-I scripts/maid-mending-smoke.gradle` 与 `compileMaidMendingRegressionJava`。
+首次 `after124-build.log` 在旧Mending夹具的Java8编译发现原有 `Set.of`（第216行）不可用，
+1m56s后失败；未进入任何修后动态运行，保留失败日志。仅改该单元素集合为Java8等价的
+`Collections.singleton`，不改生产或断言，重新完整构建成功。
+`after124-mending-java8-build.log` 完整构建成功1m13s、49任务（15执行），旧Mending源码Java8编译、
+正式controller80类 / addon6类Java17隔离及正常configuration cache通过。
+停止daemon后冻结 `inputs-after124/manifest.json`：生产
+`EE671F553D566E9F133311D8268BD2E3CDB8522DC17A4D1EAA911077EEDB0C08`，原EFC5AF1E控制器不变。
+`release-all-acceptance-20261212-105043-498` 通过17例 / 139检查 / 9真实 `World.updateEntity`，
+完整pickup10与XP7均通过，包含NBT重载、存活第2 / 第3tick边界、事件内杀球、零值球及P点对照。
+18保留输入、实际来源 / SHA、17连续case / 唯一summary / 零FAIL及Java17.0.21正常退出通过。
+随后将共享拾取helper、preInit来源核验与read防重接入正式专服controller及实际runner。
+`formal-build.log` 再次完整构建成功（47任务、7执行）；Java17 controller80类 / addon6类隔离通过；
+真实根runner的27项synthetic formal contract通过，核对唯一来源SHA、写阶段完整17例标记、
+read仅核来源、缺失 / 重复 / 漂移拒绝。正式共享helper沿用既有 `DedicatedAcceptanceSmoke` sourceSet，
+不把 standalone @Mod 测试包装器打入controller。
+Et Futurum与无兼容模组的Mending JDK25开发回归分别通过：
+`mending-etf-verification.json` / `mending-noetf-verification.json` 核对唯一精确摘要、独立新世界 `result.txt`
+及成功构建日志；它们仅为开发回归，不代表完整发布包验收。
+第446节所述负例、正例、冻结包、控制器与工具SHA均保存在该节所列证据根。
+AUD-123/124已完成；最终合并包仍需同冻结的Java17 / Java25完整GTNH及客户端视觉验收。

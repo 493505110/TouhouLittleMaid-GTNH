@@ -559,6 +559,149 @@ function Assert-MealFollowupFormalEvidence([string]$Log, [string]$Phase, [string
     } else { throw 'Explicit dedicated phase required' }
 }
 
+function Get-PickupParityContract([string]$SelectedMode) {
+    $pickup = @('item-reject','arrow-reject','item-capacity','arrow-capacity','item-basic','item-partial','arrow-basic','pickup-controls','nearby-reject','nearby-capacity')
+    $xp = @('xp-candidate','xp-event-early','xp-zero','xp-reload','xp-new','xp-cancel','power-control')
+    $names = switch ($SelectedMode) {
+        'item-negative' { 'item-reject' }
+        'arrow-negative' { 'arrow-reject' }
+        'capacity-negative' { 'item-capacity' }
+        'nearby-negative' { 'nearby-reject' }
+        'xp-negative' { 'xp-reload' }
+        'xp-candidate-negative' { 'xp-candidate' }
+        'xp-event-negative' { 'xp-event-early' }
+        'xp-zero-negative' { 'xp-zero' }
+        'pickup' { $pickup }
+        'xp' { $xp }
+        'all' { $pickup; $xp }
+        default { throw "Unknown pickup parity mode: $SelectedMode" }
+    }
+    $ticks = if ($SelectedMode -cin @('all','xp')) {9} elseif ($SelectedMode -ceq 'xp-negative') {3} else {0}
+    $message = switch ($SelectedMode) {
+        'item-negative' { 'AUD123 simulated item refusal excludes the production sensor candidate' }
+        'arrow-negative' { 'AUD123 simulated arrow refusal excludes the production sensor candidate' }
+        'capacity-negative' { 'AUD123 full inventory item override reaches the production sensor candidate' }
+        'nearby-negative' { 'AUD123 nearby collector respects simulated item refusal before actual pickup' }
+        'xp-negative' { 'AUD124 reloaded XP orb waits for its new entity lifetime clock' }
+        'xp-candidate-negative' { 'AUD124 young XP orb remains a public pickup candidate' }
+        'xp-event-negative' { 'AUD124 actual XP event is delivered before the entity age gate' }
+        'xp-zero-negative' { 'AUD124 zero-value XP orb remains a public pickup candidate' }
+        default { $null }
+    }
+    $assertion = if ($message) { 'java.lang.AssertionError: ' + $message } else { $null }
+    [pscustomobject]@{mode=$SelectedMode; cases=@($names).Count; manualWorldUpdates=$ticks;
+        productionSensor=$SelectedMode -cin @('item-negative','arrow-negative','capacity-negative','xp-candidate-negative','xp-zero-negative','pickup','xp','all');
+        productionNearby=$SelectedMode -cin @('nearby-negative','pickup','all');
+        nativeClockBoundary=$SelectedMode -cin @('xp-negative','xp','all');
+        experienceEventBeforeAge=$SelectedMode -cin @('xp-negative','xp-event-negative','xp','all');
+        xpCandidatePolicy=$SelectedMode -cin @('xp-candidate-negative','xp-zero-negative','xp','all');
+        caseMarkers=@($names | ForEach-Object { 'MAID_PICKUP_PARITY_CASE_PASS case=' + $_ }); expectedAssertion=$assertion}
+}
+
+function Assert-PickupParityEvidence([string]$Log, [string]$Result, [int]$ExitCode, [string]$SelectedMode, [bool]$Negative) {
+    $contract = Get-PickupParityContract $SelectedMode
+    if ($Negative -and !$contract.expectedAssertion) { throw 'Negative baselines must select one independent defect mode' }
+    $summaryCount = [regex]::Matches($Log, 'MAID_PICKUP_PARITY_PASS(?:\s|$)').Count
+    $caseCount = [regex]::Matches($Log, 'MAID_PICKUP_PARITY_CASE_PASS(?:\s|$)').Count
+    $failureCount = [regex]::Matches($Log, 'MAID_PICKUP_PARITY_FAIL(?:\s|$)').Count
+    $summaryMatches = [regex]::Matches($Log,
+        'MAID_PICKUP_PARITY_PASS mode=([a-z-]+) cases=(\d+) checks=(\d+) manualWorldUpdates=(\d+) productionSensor=(true|false) productionNearby=(true|false) nativeClockBoundary=(true|false) experienceEventBeforeAge=(true|false) xpCandidatePolicy=(true|false) schedulerDriven=false directGoalCalls=0 actualSocket=false(?=\r?$)', [Text.RegularExpressions.RegexOptions]::Multiline)
+    $caseMatches = [regex]::Matches($Log, 'MAID_PICKUP_PARITY_CASE_PASS case=[^\r\n]*')
+    $failureMatches = [regex]::Matches($Log, 'MAID_PICKUP_PARITY_FAIL mode=([a-z-]+) completedCases=(\d+) [^\r\n]*')
+    $checks = $null
+    if ($Negative) {
+        $expected = 'MAID_PICKUP_PARITY_FAIL mode=' + $SelectedMode + ' completedCases=0 ' + $contract.expectedAssertion
+        if ($ExitCode -ne 0 -or $Result -cne 'FAIL' -or $failureCount -ne 1 -or $failureMatches.Count -ne 1 -or
+            $failureMatches[0].Value -cne $expected -or !$Log.Contains($contract.expectedAssertion) -or
+            $summaryCount -ne 0 -or $caseCount -ne 0) {
+            throw "Expected pickup parity defect not independently reproduced for mode=$SelectedMode"
+        }
+    } else {
+        if ($ExitCode -ne 0 -or $Result -cne 'PASS' -or $failureCount -ne 0 -or
+            $summaryCount -ne 1 -or $summaryMatches.Count -ne 1 -or
+            $summaryMatches[0].Groups[1].Value -cne $SelectedMode -or
+            [int]$summaryMatches[0].Groups[2].Value -ne $contract.cases -or
+            [int]$summaryMatches[0].Groups[3].Value -le 0 -or
+            [int]$summaryMatches[0].Groups[4].Value -ne $contract.manualWorldUpdates -or
+            $summaryMatches[0].Groups[5].Value -cne $contract.productionSensor.ToString().ToLowerInvariant() -or
+            $summaryMatches[0].Groups[6].Value -cne $contract.productionNearby.ToString().ToLowerInvariant() -or
+            $summaryMatches[0].Groups[7].Value -cne $contract.nativeClockBoundary.ToString().ToLowerInvariant() -or
+            $summaryMatches[0].Groups[8].Value -cne $contract.experienceEventBeforeAge.ToString().ToLowerInvariant() -or
+            $summaryMatches[0].Groups[9].Value -cne $contract.xpCandidatePolicy.ToString().ToLowerInvariant() -or
+            $caseCount -ne $contract.caseMarkers.Count -or $caseMatches.Count -ne $contract.caseMarkers.Count) {
+            throw "Pickup parity acceptance failed or reports different mode/counts: $SelectedMode"
+        }
+        for ($index = 0; $index -lt $contract.caseMarkers.Count; $index++) {
+            if ($caseMatches[$index].Value -cne $contract.caseMarkers[$index]) { throw 'Missing, duplicate or reordered pickup parity case marker' }
+        }
+        $checks = [int]$summaryMatches[0].Groups[3].Value
+    }
+    [pscustomobject]@{mode=$SelectedMode; cases=$contract.cases; manualWorldUpdates=$contract.manualWorldUpdates;
+        caseMarkers=$caseCount; summaryMarkers=$summaryCount; failureMarkers=$failureCount; checks=$checks}
+}
+
+function Assert-PickupParityRuntimeSources([string]$RunDirectory, $Manifest) {
+    $mods = Join-Path $RunDirectory 'mods'
+    $controller = Join-Path $mods 'tlm-dedicated-acceptance.jar'
+    $release = Join-Path $mods 'touhou_little_maid-current.jar'
+    $required = @{
+        'smoke/DedicatedPickupParityChecks' = $controller
+        'entity/passive/EntityMaid' = $release
+        'entity/passive/MaidInventory' = $release
+        'entity/ai/brain/sensor/MaidPickupEntitiesSensor' = $release
+        'entity/item/EntityPowerPoint' = $release
+        'api/event/MaidPickupEvent' = $release
+    }
+
+    $sources = @{}
+    foreach ($name in $required.Keys) { $sources[$name] = [Collections.Generic.List[string]]::new() }
+    foreach ($file in Get-ChildItem -LiteralPath $mods -Recurse -File -Filter '*.jar') {
+        $zip = [IO.Compression.ZipFile]::OpenRead($file.FullName)
+        try {
+            foreach ($name in $required.Keys) {
+                if ($null -ne $zip.GetEntry('com/github/tartaricacid/touhoulittlemaid/' + $name + '.class')) {
+                    $sources[$name].Add($file.FullName)
+                }
+            }
+        } finally { $zip.Dispose() }
+    }
+    foreach ($name in $required.Keys) {
+        if ($sources[$name].Count -ne 1 -or !$sources[$name][0].Equals($required[$name], [StringComparison]::OrdinalIgnoreCase)) {
+            throw "Dedicated pickup parity class needs one correct injected JAR source: $name"
+        }
+    }
+    foreach ($name in @('tlm-dedicated-acceptance.jar', 'touhou_little_maid-current.jar')) {
+        $inputs = @($Manifest | Where-Object { $_.injected -and $_.name -ceq $name })
+        if ($inputs.Count -ne 1 -or (Get-FileHash -LiteralPath (Join-Path $mods $name) -Algorithm SHA256).Hash -cne $inputs[0].sha256) {
+            throw "Dedicated pickup parity runtime JAR differs from frozen injected input: $name"
+        }
+    }
+}
+
+function Assert-PickupParityFormalEvidence([string]$Log, [string]$Phase, [string]$RunDirectory, $Manifest) {
+    Assert-PickupParityRuntimeSources $RunDirectory $Manifest
+    $sources = [regex]::Matches($Log,
+        'DEDICATED_PICKUP_PARITY_SOURCE_PASS helper=([^\r\n]+) production=([^\r\n]+) helperSha256=([0-9A-F]{64}) productionSha256=([0-9A-F]{64})(?=\r?$)',
+        [Text.RegularExpressions.RegexOptions]::Multiline)
+    if ($sources.Count -ne 1 -or [regex]::Matches($Log, 'DEDICATED_PICKUP_PARITY_SOURCE_PASS(?:\s|$)').Count -ne 1) {
+        throw 'Dedicated phase lacks unique pickup parity source provenance'
+    }
+    $source = $sources[0]
+    $controllerInputs = @($Manifest | Where-Object { $_.injected -and $_.name -ceq 'tlm-dedicated-acceptance.jar' })
+    $releaseInputs = @($Manifest | Where-Object { $_.injected -and $_.name -ceq 'touhou_little_maid-current.jar' })
+    if ($controllerInputs.Count -ne 1 -or $releaseInputs.Count -ne 1 -or
+        !$source.Groups[1].Value.Equals((Join-Path $RunDirectory 'mods/tlm-dedicated-acceptance.jar'), [StringComparison]::OrdinalIgnoreCase) -or
+        !$source.Groups[2].Value.Equals((Join-Path $RunDirectory 'mods/touhou_little_maid-current.jar'), [StringComparison]::OrdinalIgnoreCase) -or
+        $source.Groups[3].Value -cne $controllerInputs[0].sha256 -or $source.Groups[4].Value -cne $releaseInputs[0].sha256) {
+        throw 'Dedicated pickup parity actual source/SHA differs from frozen injected JARs'
+    }
+    if ($Phase -ceq 'write') {
+        Assert-PickupParityEvidence $Log 'PASS' 0 'all' $false | Out-Null
+    } elseif ($Phase -ceq 'read') {
+        if ($Log.Contains('MAID_PICKUP_PARITY_')) { throw 'Dedicated read must not repeat pickup parity suite' }
+    } else { throw 'Explicit dedicated phase required' }
+}
+
 Push-Location $repo
 try {
     $java = (Resolve-Path -LiteralPath $JavaExecutable).Path
@@ -653,6 +796,7 @@ pause-when-empty-seconds=0
         topLevelModJars=(Get-ChildItem -LiteralPath (Join-Path $run 'mods') -Filter '*.jar' -File).Count;
         allModDirectoryJars=(Get-ChildItem -LiteralPath (Join-Path $run 'mods') -Recurse -Filter '*.jar' -File).Count} | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $run 'runtime.json')
     foreach ($phase in @('write','read')) {
+        Assert-PickupParityRuntimeSources $run $manifest
         Assert-MealFollowupRuntimeSources $run $manifest
         # These arguments are generated constants or validated integer/enum values, with no
         # whitespace or user-provided paths. Start-Process therefore preserves them when
@@ -749,6 +893,7 @@ pause-when-empty-seconds=0
             foreach ($marker in $extra) { if (!$log.Contains($marker)) { throw "Dedicated $phase lacks marker: $marker" } }
             Assert-MealDispatchFormalEvidence $log $phase $run $manifest | Out-Null
             Assert-MealFollowupFormalEvidence $log $phase $run $manifest | Out-Null
+            Assert-PickupParityFormalEvidence $log $phase $run $manifest | Out-Null
             if ($phase -eq 'write') {
                 $goldenSummary = '(?m)^.*MAID_GOLDEN_APPLE_NATIVE_PASS mode=all cases=14 foodCases=12 controls=2 checks=[1-9][0-9]* nativePlayerInteraction=true creativeRestore=true realRemainder=true listenerMutation=true itemDestroyEvents=true ownerStable=true actualSocket=false\r?$'
                 $goldenCaseMatches = [regex]::Matches($log, 'MAID_GOLDEN_APPLE_NATIVE_CASE_PASS (kind=food creative=(true|false) enchanted=(true|false) count=(1|3) mutate=(true|false)|kind=control owner=(true|false) sneaking=(true|false))')

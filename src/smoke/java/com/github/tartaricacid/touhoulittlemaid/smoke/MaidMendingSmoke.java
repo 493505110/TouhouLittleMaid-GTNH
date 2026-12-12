@@ -3,6 +3,7 @@ package com.github.tartaricacid.touhoulittlemaid.smoke;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
+import java.util.Collections;
 import java.util.Set;
 
 import net.minecraft.enchantment.Enchantment;
@@ -213,7 +214,7 @@ public final class MaidMendingSmoke {
     private void testConfiguredMendingBlocklist(EntityMaid maid, Enchantment mending) {
         Set<String> previousBlocklist = GeneralConfig.maidMendingBlocklist;
         try {
-            GeneralConfig.maidMendingBlocklist = Set.of("minecraft:iron_sword");
+            GeneralConfig.maidMendingBlocklist = Collections.singleton("minecraft:iron_sword");
             clearMaidItems(maid);
             ItemStack sword = enchanted(Items.iron_sword, mending, 3);
             maid.getMaidInventory()
@@ -302,7 +303,7 @@ public final class MaidMendingSmoke {
 
     private EntityXPOrb spawnOrb(EntityMaid maid, int value) {
         EntityXPOrb orb = new EntityXPOrb(maid.worldObj, maid.posX, maid.posY + 0.5D, maid.posZ, value);
-        orb.xpOrbAge = 3;
+        orb.ticksExisted = 3;
         require(maid.worldObj.spawnEntityInWorld(orb), "spawn XP orb");
         return orb;
     }

@@ -81,6 +81,8 @@ public final class DedicatedAcceptanceSmoke {
         verifyMealDispatchSources();
         DedicatedMealFollowupChecks.register();
         verifyMealFollowupSources();
+        DedicatedPickupParityChecks.register();
+        verifyPickupParitySources();
         Path production = localJarSource(EntityMaid.class);
         Path controller = localJarSource(getClass());
         DedicatedPeriodicMealSchedulerChecks.registerItemsAndRules();
@@ -239,6 +241,30 @@ public final class DedicatedAcceptanceSmoke {
                 + mealDispatchSha256(production));
     }
 
+    private static void verifyPickupParitySources() throws Exception {
+        Path production = localJarSource(EntityMaid.class);
+        Path controller = localJarSource(DedicatedAcceptanceSmoke.class);
+        require(!production.equals(controller), "pickup parity production/controller separation");
+        require(
+            localJarSource(DedicatedPickupParityChecks.class).equals(controller),
+            "pickup parity shared helper source");
+        for (String name : new String[] { "entity.passive.MaidInventory",
+            "entity.ai.brain.sensor.MaidPickupEntitiesSensor", "entity.item.EntityPowerPoint",
+            "api.event.MaidPickupEvent" }) {
+            require(
+                localJarSource(Class.forName("com.github.tartaricacid.touhoulittlemaid." + name)).equals(production),
+                "pickup parity production source " + name);
+        }
+        System.out.println(
+            "DEDICATED_PICKUP_PARITY_SOURCE_PASS helper=" + controller
+                + " production="
+                + production
+                + " helperSha256="
+                + mealDispatchSha256(controller)
+                + " productionSha256="
+                + mealDispatchSha256(production));
+    }
+
     private static String mealDispatchSha256(Path path) throws Exception {
         return java.util.HexFormat.of()
             .withUpperCase()
@@ -337,6 +363,9 @@ public final class DedicatedAcceptanceSmoke {
                             checks.run(world, "all");
                         }
                         try (DedicatedMealFollowupChecks checks = new DedicatedMealFollowupChecks()) {
+                            checks.run(world, "all");
+                        }
+                        try (DedicatedPickupParityChecks checks = new DedicatedPickupParityChecks()) {
                             checks.run(world, "all");
                         }
                         int arrowCases = MaidArrowProtectionChecks.run(world);

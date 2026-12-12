@@ -1125,29 +1125,39 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
 
     /** PORT: upstream EntityMaid#canPickup, shared by collision, walking and the magnet. */
     public boolean canPickupItem(EntityItem item) {
-        return isTamed() && isEntityAlive()
-            && isPickupEnabled()
-            && getPickupType().canPickItem()
-            && item != null
-            && !item.isDead
-            && item.delayBeforeCanPickup <= 0
-            && item.getEntityItem() != null
-            && item.getEntityItem().stackSize > 0
-            && this.maidInventory.canInsert(item.getEntityItem());
+        return pickupItem(item, true);
     }
 
     /** PORT: upstream EntityMaid#pickupItem; inventory insertion returns a copy of the remainder. */
     public boolean pickupItem(EntityItem item) {
-        if (this.worldObj.isRemote || !canPickupItem(item)) {
+        return pickupItem(item, false);
+    }
+
+    private boolean pickupItem(EntityItem item, boolean simulate) {
+        if (this.worldObj.isRemote || !isTamed()
+            || !isEntityAlive()
+            || !isPickupEnabled()
+            || !getPickupType().canPickItem()
+            || item == null
+            || item.isDead) {
             return false;
         }
-        MaidPickupEvent.ItemResultPre event = new MaidPickupEvent.ItemResultPre(this, item, false);
+        // Query listeners may provide storage beyond the ordinary backpack, including when it is full.
+        MaidPickupEvent.ItemResultPre event = new MaidPickupEvent.ItemResultPre(this, item, simulate);
         if (MinecraftForge.EVENT_BUS.post(event)) {
             return event.isCanPickup();
         }
-        ItemStack original = item.getEntityItem()
-            .copy();
-        ItemStack remaining = this.maidInventory.addItemStackToInventory(item.getEntityItem());
+        ItemStack stack = item.getEntityItem();
+        if (item.delayBeforeCanPickup > 0 || stack == null
+            || stack.stackSize <= 0
+            || !this.maidInventory.canInsert(stack)) {
+            return false;
+        }
+        if (simulate) {
+            return true;
+        }
+        ItemStack original = stack.copy();
+        ItemStack remaining = this.maidInventory.addItemStackToInventory(stack);
         int pickedUp = original.stackSize - (remaining == null ? 0 : remaining.stackSize);
         if (remaining == null) {
             onItemPickup(item, item.getEntityItem().stackSize);
@@ -1163,21 +1173,28 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
         return true;
     }
 
+    /** PORT: upstream EntityMaid#canPickup admits XP candidates without age or positive-value requirements. */
     public boolean canPickupExperience(EntityXPOrb orb) {
         return isTamed() && isEntityAlive()
             && isPickupEnabled()
             && getPickupType().canPickXp()
             && orb != null
-            && !orb.isDead
-            && orb.xpOrbAge > 2
-            && orb.xpValue > 0;
+            && !orb.isDead;
     }
 
     public boolean pickupExperience(EntityXPOrb orb) {
-        if (this.worldObj.isRemote || !canPickupExperience(orb)) {
+        if (this.worldObj.isRemote || !isTamed()
+            || !isEntityAlive()
+            || !isPickupEnabled()
+            || !getPickupType().canPickXp()
+            || orb == null) {
             return false;
         }
+        // PORT: upstream pickupXPOrb posts the actual event before checking the orb's current age/alive state.
         if (MinecraftForge.EVENT_BUS.post(new MaidPickupEvent.ExperienceResult(this, orb, false))) {
+            return false;
+        }
+        if (orb.isDead || orb.ticksExisted <= 2) {
             return false;
         }
         onItemPickup(orb, 1);
@@ -1191,24 +1208,34 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
     }
 
     public boolean canPickupArrow(EntityArrow arrow) {
-        return isTamed() && isEntityAlive()
-            && isPickupEnabled()
-            && getPickupType().canPickItem()
-            && arrow != null
-            && !arrow.isDead
-            && ((ArrowAccessor) arrow).tlmInGround()
-            && arrow.arrowShake <= 0
-            && arrow.canBePickedUp == 1
-            && this.maidInventory.canInsert(new ItemStack(Items.arrow));
+        return pickupArrow(arrow, true);
     }
 
     public boolean pickupArrow(EntityArrow arrow) {
-        if (this.worldObj.isRemote || !canPickupArrow(arrow)) {
+        return pickupArrow(arrow, false);
+    }
+
+    private boolean pickupArrow(EntityArrow arrow, boolean simulate) {
+        if (this.worldObj.isRemote || !isTamed()
+            || !isEntityAlive()
+            || !isPickupEnabled()
+            || !getPickupType().canPickItem()
+            || arrow == null
+            || arrow.isDead) {
             return false;
         }
-        MaidPickupEvent.ArrowResult event = new MaidPickupEvent.ArrowResult(this, arrow, false);
+        MaidPickupEvent.ArrowResult event = new MaidPickupEvent.ArrowResult(this, arrow, simulate);
         if (MinecraftForge.EVENT_BUS.post(event)) {
             return event.isCanPickup();
+        }
+        // Keep the existing 1.7.10 embedded-arrow and ordinary arrow-item mapping.
+        if (!((ArrowAccessor) arrow).tlmInGround() || arrow.arrowShake > 0
+            || arrow.canBePickedUp != 1
+            || !this.maidInventory.canInsert(new ItemStack(Items.arrow))) {
+            return false;
+        }
+        if (simulate) {
+            return true;
         }
         ItemStack remaining = this.maidInventory.addItemStackToInventory(new ItemStack(Items.arrow));
         if (remaining != null) {
@@ -1305,7 +1332,7 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
         if (getPickupType().canPickItem()) {
             List<EntityItem> items = findNearbyPickups(EntityItem.class, pickupBox, scanLoadedEntities);
             for (EntityItem item : items) {
-                pickupItem(item);
+                if (canPickupItem(item)) pickupItem(item);
             }
         }
         if (getPickupType().canPickXp()) {
@@ -1321,7 +1348,7 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
         if (getPickupType().canPickItem()) {
             List<EntityArrow> arrows = findNearbyPickups(EntityArrow.class, pickupBox, scanLoadedEntities);
             for (EntityArrow arrow : arrows) {
-                pickupArrow(arrow);
+                if (canPickupArrow(arrow)) pickupArrow(arrow);
             }
         }
     }
