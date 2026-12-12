@@ -196,19 +196,30 @@ final class MaidUseItemState {
         MaidFoodEffects.apply(maid, consumed);
         --stack.stackSize;
         MinecraftForge.EVENT_BUS.post(new MaidAfterEatEvent(maid, stack));
-        if (hand >= 0 && (food instanceof ItemSoup || maid.getItemInHand(hand) == stack)) {
-            // Normal food returns this same stack, so an event's hand replacement survives.
-            // BowlFoodItem instead returns a fresh bowl after eat, replacing even an event-edited hand.
-            // Keep the port's existing separate inventory return of the soup bowl below.
-            maid.getMaidInventory()
-                .setInventorySlotContents(hand, food instanceof ItemSoup || stack.stackSize <= 0 ? null : stack);
+        if (hand >= 0) {
+            if (food instanceof ItemSoup) {
+                // A fresh bowl is a different native result, so its hand assignment still fires Equip.
+                // Keep the port's existing separate inventory return of the soup bowl below.
+                maid.getMaidInventory()
+                    .setInventorySlotContents(hand, null);
+            } else {
+                // Same-result food never assigns a hand natively. Only normalize a consumed zero stack.
+                maid.getMaidInventory()
+                    .clearConsumedHand(hand, stack);
+            }
         }
         return consumed;
     }
 
     private void finishPotion(int hand, ItemPotion potion) {
-        ItemStack consumed = maid.getMaidInventory()
-            .decrStackSize(hand, 1);
+        ItemStack held = maid.getItemInHand(hand);
+        // A nonempty native potion result is this same stack and performs no hand assignment.
+        // Preserve the existing last-item result and container adapter when a fresh bottle is returned.
+        ItemStack consumed = held.stackSize > 1 ? held.splitStack(1)
+            : maid.getMaidInventory()
+                .decrStackSize(hand, 1);
+        maid.getMaidInventory()
+            .markDirty();
         applyDrinkingPotion(consumed, potion);
         maid.playSound("random.drink", 0.5F, 1.0F);
         returnUseContainer(consumed, Items.glass_bottle);

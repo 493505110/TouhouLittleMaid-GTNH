@@ -12398,3 +12398,58 @@ Java17精简v2模板的五个独立旧包负模式已串行完成：`dismount`�
 `check-actual-formal.ps1` 抽取实际正式runner唯一HOME snapshot验证块，32项合成检查及AST解析通过，
 包括缺失 / 重复 / 乱序case、错误summary及read重跑拒绝；证据 `actual-formal-contract.json`。
 本专项与合成契约不替代最终同SHA完整GTNH双版本write/read和客户端视觉验收。
+
+## 444. P3：同引用用物完成的装备事件（AUD-120）
+
+2026-12-12，119已提交 `a5bd8f5`，工作树干净后严格应用唯一fixture（8AA68FC5）。
+本节验证根为 `_work/meal-event-remainder-20261212/review-current/aud120/current-validation/`。
+完整JDK25命令为
+`.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-meal-equip-smoke.gradle -I scripts/maid-dedicated-acceptance.gradle spotlessApply build packageMaidMealEquipSmoke verifyMaidDedicatedAcceptanceJars`。
+`fixture-build.log` 成功2m7s、47任务（28执行），正式controller76类 / addon6类Java17隔离通过，
+正常configuration cache保存。停止daemon且无其它Java后冻结 `inputs/manifest.json`：
+未修120生产 `6FE997FF707642C0BF2F31293052C5578BB97DAA4FDCFA3F5CE2E8416BD899B6`，
+唯一controller `B814AEA20AA98F8B493A53A82A625DD50B78CD33AF2AC48E5958738344D3FDBB`。
+精简v2模板Java17独立 `food-negative` 在
+`adapter/release-food-negative-20261212-091144-004` 精确复现指定AssertionError：
+`same-result/WORK_MEAL/main/3: native food completion emits no main-hand equip event`。
+`negative-run.log` 和 `verification.json` 确认Java / runner退出0、completedCases=0、零case / summary、
+唯一FAIL、18保留输入及来源 / SHA通过。随后严格应用生产片（9FA2604A），修后构建与动态回归待终态核对。
+`after120-build.log` 完整构建成功2m21s、47任务（22执行），正式controller76类 / addon6类Java17隔离通过，
+正常configuration cache保存。停止daemon后冻结 `after120-inputs/manifest.json`：修后生产
+`7664233476450F31EB41493675595BA108945306FFF42F50C9600F1BD73519AB`，保持原B814AEA2控制器；
+111回归控制器187A3937、109/110迁移后控制器58FFA489均从旧不可变副本逐一核SHA后另存。
+首次修后all在 `adapter/release-all-20261212-091655-308` 完成前22例，精确失败于第23例
+`potion/off/3: existing potion completion consumes exactly one`，Java退出0，runner正确拒绝。
+检查原生 `ItemPotion` 最大堆叠1，`MaidHandItemMemory.finishUsingItem` 把副手余栈复制插入，
+`MaidInventory.addItemStackToInventory` 按原生上限把余下两瓶分为两个单瓶槽；夹具错误只要求首槽数量2。
+现仅把副手药水改为储物区总数守恒，另逐槽检查size1及原NBT；主手引用、全部装备事件、药效、
+空瓶及副手恢复断言保留，生产未变。111和109/110回归未在该失败后启动；待夹具完整构建后续跑。
+夹具修正后的完整构建 `after120-potion-fixture-build.log` 成功1m19s、47任务（13执行），
+Java17隔离通过，生产SHA仍76642334。新控制器
+`C237313C4A538A5C84A0DD28CC4A97DC7792B7CC1FD4FFC01834B16A0EF9B6FE` 冻结在
+`after120-potion-fixture-inputs/manifest.json`，保留原输入和失败目录。
+最小夹具增量 `potion-split-fixture.patch`（238C8281）按实际格式化源码反向严格check通过，
+只改药水方法，旧包负例首个普通食物场景正文未改。
+`after120-potion-fixture-runs.log` 中
+`adapter/release-all-20261212-092136-657` 通过24例 / 2,047检查 / 768手动实体tick，
+实际来源 / SHA、18保留输入、24连续case / 唯一summary / 零FAIL及Java17.0.21正常退出通过。
+随后111 all58首次在 `release-all-20261212-092239-429` 完成33例后，精确失败于旧
+`cancel/NoAI-policy: documented current NoAI transition clears proactive use`，Java正常退出、runner拒绝。
+原因是本次误选115修复前的187A3937控制器；当前源码和已通过115全回归的不可变
+`meal-hand-lifecycle-20261212/current-validation/aud115-inputs/tlm-hand-lifecycle-smoke.jar`
+均已采用“NoAI保留已开始计时”的新断言，SHA为
+`A45234FCCDAD3DAEC25E3D810663FC1951E809B70942DAAA16724A28FD33F0D7`。
+保留本次错误选择及失败证据；`after120-correct-controls-inputs/manifest.json` 固定该控制器与同76642334生产，
+只续跑111 all58、109/110 all80，不重复已通过24场景，不修改生产或当前夹具。
+`after120-correct-controls-runs.log` 两轮均正常退出并通过：
+111 `meal-hand-lifecycle-20261212/formal-shared/release-all-20261212-092455-695`
+为58例 / 3,815检查 / 2,637手动实体tick；109/110
+`meal-event-remainder-20261212/formal-shared/release-all-20261212-092605-025`
+为80例 / 3,342检查 / 2,560手动实体tick。
+两者实际Java17.0.21、同76642334生产SHA、各冻结controller来源 / SHA、18保留输入、
+完整有序case / 唯一summary / 零FAIL均通过，不等同自然Brain或实际socket验收。
+严格应用刷新正式片（D2138EAA）与read防重（0E174DDA），write复用同一共享helper，read拒绝重跑。
+相同完整命令 `formal-build.log` 成功49s、47任务（7执行），正式controller76类 / addon6类
+Java17字节码及隔离通过，正常configuration cache保存。`check-actual-formal.ps1`
+提取实际runner唯一证据函数与phase guard，33项合成检查 / 函数逐字契约 / AST解析通过，
+见 `actual-formal-contract.json`。最终合并同SHA的完整GTNH双版本及客户端验收仍待后续。

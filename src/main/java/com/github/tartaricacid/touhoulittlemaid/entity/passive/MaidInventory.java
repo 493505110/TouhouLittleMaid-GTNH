@@ -174,6 +174,16 @@ public class MaidInventory implements IInventory {
         setSlotContents(slot, stack, false);
     }
 
+    /** PORT: a same-result native food completion does not assign a hand or publish Equip. */
+    void clearConsumedHand(int hand, ItemStack expected) {
+        if (hand >= MAIN_HAND && hand <= OFF_HAND
+            && expected != null
+            && this.stacks[hand] == expected
+            && expected.stackSize <= 0) {
+            setSlotContents(hand, null, false);
+        }
+    }
+
     private void setSlotContents(int slot, ItemStack stack, boolean notifyEquipment) {
         if (slot >= 0 && slot < SIZE) {
             ItemStack previous = this.stacks[slot];

@@ -12,6 +12,7 @@ import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.MinecraftForge;
 
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.DedicatedMealEquipChecks;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.DedicatedMealRemainderChecks;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.DedicatedPeriodicMealSchedulerChecks;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.MaidHandLifecycleChecks;
@@ -96,7 +97,20 @@ public final class DedicatedAcceptanceSmoke {
         require(
             Files.isRegularFile(production) && !production.equals(controller),
             "production maid loaded from separate release JAR");
+        require(
+            localJarSource(DedicatedMealEquipChecks.class).equals(controller),
+            "meal equipment helper in formal controller JAR");
+        for (String className : new String[] {
+            "com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidUseItemState",
+            "com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory",
+            "com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidHandItemMemory" }) {
+            require(
+                localJarSource(Class.forName(className)).equals(production),
+                "meal equipment production source " + className);
+        }
+        System.out.println("DEDICATED_MEAL_EQUIP_SOURCE_PASS helper=" + controller + " production=" + production);
         verifyIndependentAddon();
+        DedicatedMealEquipChecks.registerItems();
         this.nativeCompletion.registerItems();
         this.nativeCompletion.registerBackpack();
         System.out.println(
@@ -312,6 +326,7 @@ public final class DedicatedAcceptanceSmoke {
                     try {
                         this.xpBottling.run(world);
                         new DedicatedMealRemainderChecks().run(world, "all");
+                        new DedicatedMealEquipChecks().run(world, "all");
                         this.xpBottlingChecked = true;
                     } finally {
                         this.xpBottling.close();

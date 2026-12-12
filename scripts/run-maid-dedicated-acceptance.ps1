@@ -15,6 +15,56 @@ param(
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 
+# MIT. Shared textual evidence contract; no Java or Minecraft execution.
+function Assert-MealEquipEvidence([string]$Log, [string]$Result, [int]$ExitCode, [string]$SelectedMode, [bool]$Negative) {
+    $expectedCases = switch ($SelectedMode) {
+        'food-negative' {1}
+        'all' {24}
+        default {throw "Unknown meal equip mode: $SelectedMode"}
+    }
+    if ($Negative -and $SelectedMode -cne 'food-negative') { throw 'Negative baseline selects food-negative only' }
+    $expectedAssignments = ($SelectedMode -ceq 'all').ToString().ToLowerInvariant()
+    $summaryCount = [regex]::Matches($Log, 'MAID_MEAL_EQUIP_PASS(?:\s|$)').Count
+    $caseCount = [regex]::Matches($Log, 'MAID_MEAL_EQUIP_CASE_PASS(?:\s|$)').Count
+    $failureCount = [regex]::Matches($Log, 'MAID_MEAL_EQUIP_FAIL(?:\s|$)').Count
+    $summaries = [regex]::Matches($Log,
+        'MAID_MEAL_EQUIP_PASS mode=([a-z-]+) cases=([1-9][0-9]*) checks=([1-9][0-9]*) manualEntityTicks=([1-9][0-9]*) sameResultEquipAbsent=true explicitAssignmentsPreserved=(true|false) handCleanup=true actualSocket=false(?=\r?$)',
+        [Text.RegularExpressions.RegexOptions]::Multiline)
+    $cases = [regex]::Matches($Log,
+        'MAID_MEAL_EQUIP_CASE_PASS mode=([a-z-]+) case=([1-9][0-9]*) label=[^\r\n]+(?=\r?$)',
+        [Text.RegularExpressions.RegexOptions]::Multiline)
+    $failures = [regex]::Matches($Log, 'MAID_MEAL_EQUIP_FAIL mode=([a-z-]+) completedCases=([0-9]+) [^\r\n]*')
+    if ($Negative) {
+        $assertion = 'java.lang.AssertionError: same-result/WORK_MEAL/main/3: native food completion emits no main-hand equip event'
+        $expectedFailure = 'MAID_MEAL_EQUIP_FAIL mode=food-negative completedCases=0 ' + $assertion
+        if ($ExitCode -ne 0 -or $Result -cne 'FAIL' -or $summaryCount -ne 0 -or $caseCount -ne 0 -or
+            $failureCount -ne 1 -or $failures.Count -ne 1 -or $failures[0].Value -cne $expectedFailure -or
+            !$Log.Contains($assertion)) {
+            throw 'Expected same-result food equipment defect was not independently reproduced'
+        }
+    } else {
+        if ($ExitCode -ne 0 -or $Result -cne 'PASS' -or $failureCount -ne 0 -or
+            $summaryCount -ne 1 -or $summaries.Count -ne 1 -or $caseCount -ne $expectedCases -or
+            $cases.Count -ne $expectedCases -or $summaries[0].Groups[1].Value -cne $SelectedMode -or
+            [int]$summaries[0].Groups[2].Value -ne $expectedCases -or
+            [int]$summaries[0].Groups[4].Value -ne $expectedCases * 32 -or
+            $summaries[0].Groups[5].Value -cne $expectedAssignments) {
+            throw 'Meal equipment acceptance failed or reports different mode/counts'
+        }
+        for ($index = 0; $index -lt $expectedCases; $index++) {
+            if ($cases[$index].Groups[1].Value -cne $SelectedMode -or
+                [int]$cases[$index].Groups[2].Value -ne $index + 1) {
+                throw 'Missing, duplicate or reordered meal equipment case'
+            }
+        }
+    }
+    [pscustomobject]@{result=if ($Negative) {'NEGATIVE_BASELINE_CONFIRMED'} else {'PASS'};
+        mode=$SelectedMode; caseMarkers=$caseCount; summaryMarkers=$summaryCount; failureMarkers=$failureCount;
+        checks=if ($Negative) {0} else {[int]$summaries[0].Groups[3].Value};
+        manualEntityTicks=if ($Negative) {0} else {[int]$summaries[0].Groups[4].Value}}
+}
+
+
 function Get-PeriodicSchedulerContract([string]$SelectedMode) {
     $cases = switch ($SelectedMode) {
         'heal' { 'heal' }
@@ -653,6 +703,14 @@ pause-when-empty-seconds=0
                 }
             } elseif ($log.Contains('MAID_HOME_MEAL_SNAPSHOT_')) {
                 throw 'Dedicated read must not repeat the write-only HOME start snapshot suite'
+            }
+            if ($phase -eq 'write') {
+                if ([regex]::Matches($log, 'DEDICATED_MEAL_EQUIP_SOURCE_PASS helper=[^\r\n]+ production=[^\r\n]+').Count -ne 1) {
+                    throw 'Dedicated meal equipment suite lacks unique source provenance'
+                }
+                Assert-MealEquipEvidence $log 'PASS' 0 'all' $false | Out-Null
+            } elseif ($log.Contains('MAID_MEAL_EQUIP_')) {
+                throw 'Dedicated read must not repeat the write-only meal equipment suite'
             }
             if ($phase -eq 'write' -and !$log.Contains('modelSpawnChecks=11')) {
                 throw 'Dedicated write lacks the server model-spawn checks'
