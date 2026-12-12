@@ -674,12 +674,17 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
 
     // PORT: upstream DefaultMaidHomeMeal. One point per 15 food/saturation with a random remainder.
     public void recordPicnicMeal(ItemStack meal, ItemFood food) {
-        float total = mealNutrition(meal, food);
+        recordPicnicMeal(mealNutrition(meal, food));
+    }
+
+    private int recordPicnicMeal(float total) {
         int points = Math.round(total) / PICNIC_NUTRITION_PER_POINT;
-        if (getRNG().nextInt(PICNIC_NUTRITION_PER_POINT) < total - points * PICNIC_NUTRITION_PER_POINT) {
+        float tail = total - points * PICNIC_NUTRITION_PER_POINT;
+        if (tail > 0.0F && getRNG().nextInt(PICNIC_NUTRITION_PER_POINT) < tail) {
             points++;
         }
         recordPicnicMeal(points);
+        return points;
     }
 
     public void recordPicnicMeal(int points) {
@@ -1888,14 +1893,13 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
             if (points > 0) {
                 this.workMealHeartDelay = meal.getMaxItemUseDuration();
             }
-        } else if (mealType == MaidMealType.HOME_MEAL && this.ridingEntity instanceof EntitySit seat
-            && EntitySit.HOME_MEAL.equals(seat.getJoyType())) {
-                int previous = getFavorability();
-                recordPicnicMeal(meal, food);
-                if (getFavorability() > previous) {
-                    this.workMealHeartDelay = meal.getMaxItemUseDuration();
-                }
+        } else if (mealType == MaidMealType.HOME_MEAL) {
+            // PORT: DefaultMaidHomeMeal uses the captured nutrition after baubles, even after dismount.
+            int points = recordPicnicMeal(total);
+            if (points > 0) {
+                this.workMealHeartDelay = meal.getMaxItemUseDuration();
             }
+        }
     }
 
     private static void checkHand(int hand) {

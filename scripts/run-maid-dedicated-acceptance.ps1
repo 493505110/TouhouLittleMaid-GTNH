@@ -635,6 +635,25 @@ pause-when-empty-seconds=0
             } elseif ($log.Contains('DEDICATED_BACKUP_POST_WRITE_CAPTURE_')) {
                 throw 'Dedicated read must not repeat the post-write automatic capture pause'
             }
+            if ($phase -eq 'write') {
+                $homeSnapshotSummary = '(?m)^.*MAID_HOME_MEAL_SNAPSHOT_PASS mode=all cases=5 checks=[1-9][0-9]* manualEntityTicks=8 realBaubleCallbacks=true nativeParticlePackets=true schedulerDriven=false actualSocket=false\r?$'
+                $homeSnapshotNames = @('dismount','snapshot','rng','capped-feedback','cooldown-feedback')
+                $homeSnapshotCases = [regex]::Matches($log, 'MAID_HOME_MEAL_SNAPSHOT_CASE_PASS case=[^\r\n]*')
+                if ([regex]::Matches($log, $homeSnapshotSummary).Count -ne 1 -or
+                    [regex]::Matches($log, 'MAID_HOME_MEAL_SNAPSHOT_PASS(?:\s|$)').Count -ne 1 -or
+                    [regex]::Matches($log, 'MAID_HOME_MEAL_SNAPSHOT_CASE_PASS(?:\s|$)').Count -ne 5 -or
+                    [regex]::Matches($log, 'DEDICATED_HOME_MEAL_SNAPSHOT_SOURCE_PASS(?:\s|$)').Count -ne 1 -or
+                    $homeSnapshotCases.Count -ne 5 -or $log.Contains('MAID_HOME_MEAL_SNAPSHOT_FAIL')) {
+                    throw 'Dedicated write lacks complete five-case HOME start snapshot checks or source evidence'
+                }
+                for ($homeSnapshotIndex = 0; $homeSnapshotIndex -lt 5; $homeSnapshotIndex++) {
+                    if ($homeSnapshotCases[$homeSnapshotIndex].Value -cne 'MAID_HOME_MEAL_SNAPSHOT_CASE_PASS case=' + $homeSnapshotNames[$homeSnapshotIndex]) {
+                        throw 'Dedicated HOME snapshot cases are missing, duplicated or reordered'
+                    }
+                }
+            } elseif ($log.Contains('MAID_HOME_MEAL_SNAPSHOT_')) {
+                throw 'Dedicated read must not repeat the write-only HOME start snapshot suite'
+            }
             if ($phase -eq 'write' -and !$log.Contains('modelSpawnChecks=11')) {
                 throw 'Dedicated write lacks the server model-spawn checks'
             }

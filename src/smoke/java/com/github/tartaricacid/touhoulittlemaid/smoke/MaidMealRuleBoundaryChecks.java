@@ -332,7 +332,7 @@ public final class MaidMealRuleBoundaryChecks implements AutoCloseable {
                 && stack.stackSize == 3
                 && !maid.isUsingItem()
                 && this.afterEat == 0
-                && maid.getFavorability() == 0,
+                && maid.getFavorability() == 1,
             "AUD118 default HOME adapter delegates actual non-food action to native potion completion");
         passed("home-bauble-potion");
     }

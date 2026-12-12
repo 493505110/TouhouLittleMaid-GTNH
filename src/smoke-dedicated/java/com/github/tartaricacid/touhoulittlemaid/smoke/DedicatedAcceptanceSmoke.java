@@ -61,6 +61,8 @@ public final class DedicatedAcceptanceSmoke {
         verifyMealRuleBoundarySources();
         int major = Runtime.version()
             .feature();
+        DedicatedHomeMealSnapshotChecks.register();
+        verifyHomeMealSnapshotSources();
         int expected = Integer.getInteger("tlm.dedicated.expectedJava", 0);
         MaidHandLifecycleChecks.registerItems();
         require(
@@ -336,6 +338,11 @@ public final class DedicatedAcceptanceSmoke {
                 MaidBackupsManager.awaitPendingWrites();
                 for (WorldServer loaded : MinecraftServer.getServer().worldServers)
                     if (loaded != null) loaded.saveAllChunks(true, null);
+                if ("write".equals(phase())) {
+                    try (DedicatedHomeMealSnapshotChecks checks = new DedicatedHomeMealSnapshotChecks()) {
+                        checks.run(world, "all");
+                    }
+                }
                 Files.write(Paths.get("dedicated-result-" + phase() + ".txt"), "PASS".getBytes(StandardCharsets.UTF_8));
                 System.out.println(
                     "DEDICATED_ACCEPTANCE_COMPLETE_PASS phase=" + phase()
@@ -370,6 +377,23 @@ public final class DedicatedAcceptanceSmoke {
         MinecraftServer.getServer()
             .initiateShutdown();
         this.periodicScheduler.close();
+    }
+
+    private void verifyHomeMealSnapshotSources() throws Exception {
+        Path production = localJarSource(EntityMaid.class);
+        Path controller = localJarSource(getClass());
+        require(
+            localJarSource(DedicatedHomeMealSnapshotChecks.class).equals(controller),
+            "HOME snapshot helper in formal controller");
+        for (String name : new String[] { "entity.passive.MaidUseItemState", "entity.task.meal.MaidMealManager",
+            "api.task.meal.IMaidMeal", "entity.item.EntitySit", "util.MaidBaubleHelper",
+            "entity.favorability.FavorabilityCooldowns" }) {
+            require(
+                localJarSource(Class.forName("com.github.tartaricacid.touhoulittlemaid." + name)).equals(production),
+                "HOME snapshot class in production: " + name);
+        }
+        System.out
+            .println("DEDICATED_HOME_MEAL_SNAPSHOT_SOURCE_PASS helper=" + controller + " production=" + production);
     }
 
     static String phase() {

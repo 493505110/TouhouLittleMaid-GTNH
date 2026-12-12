@@ -12363,3 +12363,38 @@ Java17字节码及生产隔离通过；正常configuration cache保存。
 从实际 `scripts/run-maid-dedicated-acceptance.ps1` 提取真实三函数的
 `formal-shared/check-actual-contract.ps1` 36项合成检查通过，未执行游戏启动段。
 最终合并固定包完整GTNH双版本验收仍待后续，不能以本专项或合成检查替代。
+
+## 443. P3：HOME 开始阶段快照与反馈边界（AUD-119）
+
+2026-12-12，117/118已提交 `c738065`，工作树干净后严格应用
+`_work/home-meal-start-snapshot-20261212/fixture.patch`（9D493BAA）。
+本节验证根为 `_work/home-meal-start-snapshot-20261212/current-validation/`。
+JDK25完整命令为
+`.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-home-meal-snapshot-smoke.gradle -I scripts/maid-dedicated-acceptance.gradle spotlessApply build packageMaidHomeMealSnapshotSmoke verifyMaidDedicatedAcceptanceJars`。
+`fixture-build.log` 成功2m8s、47任务（28执行），正式controller74类 / addon6类Java17隔离通过，
+正常configuration cache保存。停止daemon后冻结 `inputs/manifest.json`：
+未修119生产 `73B0F7BA838DC652896E7B39F1C7A7492B3C4CDBE19580281C87A8E398D0CF72`，
+唯一控制器 `67B22FCA41FAB13ED8849F5CEA865DB5D9DA5119B8FFC0ED45652EA745C9C308`。
+Java17精简v2模板的五个独立旧包负模式已串行完成：`dismount`、`snapshot`、`rng`、
+`capped-feedback`、`cooldown-feedback` 的各目录 `verification.json` 均为
+`NEGATIVE_BASELINE_CONFIRMED`，指定精确AssertionError、completedCases=0、零case / summary PASS、
+唯一FAIL，Java及runner退出0；汇总在 `negative-runs.log`。
+严格应用119生产片（A4A609AD）及117/118好感迁移片（C5F76562），迁移保留药水末件对象size1、
+库存药水0 / 空瓶1守恒断言。共同完整命令另加 `-I scripts/maid-meal-rule-boundary-smoke.gradle`
+及 `packageMaidMealRuleBoundarySmoke`，`after119-build.log` 成功2m42s、51任务（26执行），
+正式controller74类 / addon6类Java17隔离通过，正常configuration cache保存。
+停止daemon且无其它Java后冻结 `after119-inputs/manifest.json`：新生产
+`F89D5057B10031F388D8E225C547DAA1903B648B3C51E89ABFB293663C974FAC`，
+119控制器仍67B22FCA，迁移后的117/118控制器
+`715E403D0EF97314EF9AD3ED071286455434D7C54911C0CBADA7A4004D7E1F3F`。
+`after119-runs.log` 的同冻结包Java17.0.21两轮串行运行均正常退出：
+119 `release-all-acceptance-20261212-090149-095` 通过all5 / 51检查 / 8手动实体tick，
+117/118 `release-all-acceptance-20261212-090255-954` 通过all7 / 50检查 / 33手动实体tick。
+各自18个保留输入、实际生产 / 控制器 / helper来源及SHA均通过，case有序唯一、summary唯一、零FAIL。
+119原生爱心粒子包经真实NetHandlerPlayServer和内存channel捕获，不代表实际socket或客户端显示。
+随后严格应用正式接线（672E3A89）及read防重片（C477740C），write共用唯一物理helper，read只注册
+和验证来源。相同共同完整命令 `formal-build.log` 成功1m21s、51任务（7执行），
+正式controller74类 / addon6类Java17字节码与隔离通过，正常configuration cache保存。
+`check-actual-formal.ps1` 抽取实际正式runner唯一HOME snapshot验证块，32项合成检查及AST解析通过，
+包括缺失 / 重复 / 乱序case、错误summary及read重跑拒绝；证据 `actual-formal-contract.json`。
+本专项与合成契约不替代最终同SHA完整GTNH双版本write/read和客户端视觉验收。
