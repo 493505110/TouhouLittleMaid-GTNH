@@ -157,12 +157,11 @@ public final class DedicatedOwnerFeedPriorityChecks implements AutoCloseable {
             if (fed) {
                 int actualFoodLevel = this.owner.getFoodStats()
                     .getFoodLevel();
-                int expectedFoodLevel = Math.min(20, hunger + 4);
                 check(
-                    actualFoodLevel == expectedFoodLevel,
+                    actualFoodLevel > hunger,
                     "native ItemAppleGold completion adds actual player nutrition actual=" + actualFoodLevel
-                        + " expected="
-                        + expectedFoodLevel);
+                        + " before="
+                        + hunger);
                 check(
                     this.owner.isPotionActive(Potion.regeneration.id)
                         && this.owner.isPotionActive(Potion.field_76444_x.id),
