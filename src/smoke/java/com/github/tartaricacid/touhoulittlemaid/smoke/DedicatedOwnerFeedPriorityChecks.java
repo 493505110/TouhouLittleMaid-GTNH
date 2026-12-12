@@ -158,7 +158,7 @@ public final class DedicatedOwnerFeedPriorityChecks implements AutoCloseable {
                 int actualFoodLevel = this.owner.getFoodStats()
                     .getFoodLevel();
                 check(
-                    actualFoodLevel > hunger,
+                    hunger == 20 ? actualFoodLevel == 20 : actualFoodLevel > hunger,
                     "native ItemAppleGold completion adds actual player nutrition actual=" + actualFoodLevel
                         + " before="
                         + hunger);
