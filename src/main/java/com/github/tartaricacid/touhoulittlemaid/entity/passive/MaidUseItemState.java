@@ -26,6 +26,7 @@ final class MaidUseItemState {
     private IMaidMeal mealInUse;
     private int itemUseStartDuration;
     private int itemUseSequence;
+    private long actionId;
     private boolean continuousItemUse;
     private int clientTicksUsingItem;
     private int clientItemUseMarker;
@@ -37,8 +38,16 @@ final class MaidUseItemState {
         this.watcher = watcher;
     }
 
-    void setMeal(IMaidMeal meal) {
-        this.mealInUse = meal;
+    long getActionId() {
+        return this.actionId;
+    }
+
+    void bindNewMealAction(IMaidMeal meal, long previousActionId) {
+        // A rate check of an unchanged action cannot replace its completion rule. A nested rule
+        // that started the current action has already bound it and retains that ownership.
+        if (isUsingItem() && this.actionId != previousActionId && this.mealInUse == null) {
+            this.mealInUse = meal;
+        }
     }
 
     public boolean isUsingItem() {
@@ -78,6 +87,8 @@ final class MaidUseItemState {
         }
         int duration = Math.max(stack.getMaxItemUseDuration(), minimumDuration);
         if (duration > 0) {
+            ++this.actionId;
+            this.mealInUse = null;
             this.itemInUse = stack;
             this.itemUseStartDuration = Math.min(duration, MAX_ITEM_USE_DURATION);
             this.continuousItemUse = continuous;

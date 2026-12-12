@@ -57,6 +57,8 @@ public final class DedicatedAcceptanceSmoke {
 
     @Mod.EventHandler
     public void preInit(FMLPreInitializationEvent event) throws Exception {
+        MaidMealRuleBoundaryChecks.register();
+        verifyMealRuleBoundarySources();
         int major = Runtime.version()
             .feature();
         int expected = Integer.getInteger("tlm.dedicated.expectedJava", 0);
@@ -136,6 +138,39 @@ public final class DedicatedAcceptanceSmoke {
             this.backup.start();
             this.stage = 1;
         }
+    }
+
+    private static void verifyMealRuleBoundarySources() throws Exception {
+        Path production = localJarSource(EntityMaid.class);
+        Path controller = localJarSource(DedicatedAcceptanceSmoke.class);
+        require(!controller.equals(production), "meal rule boundary production/controller separation");
+        require(
+            localJarSource(MaidMealRuleBoundaryChecks.class).equals(controller),
+            "meal rule boundary helper in formal controller JAR");
+        for (String className : new String[] {
+            "com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidUseItemState",
+            "com.github.tartaricacid.touhoulittlemaid.entity.task.meal.MaidMealManager",
+            "com.github.tartaricacid.touhoulittlemaid.api.task.meal.IMaidMeal" }) {
+            require(
+                localJarSource(Class.forName(className)).equals(production),
+                "meal rule boundary production source " + className);
+        }
+        System.out.println(
+            "DEDICATED_MEAL_RULE_BOUNDARY_SOURCE_PASS helper=" + controller
+                + " production="
+                + production
+                + " helperSha256="
+                + mealRuleBoundarySha256(controller)
+                + " productionSha256="
+                + mealRuleBoundarySha256(production));
+    }
+
+    private static String mealRuleBoundarySha256(Path path) throws Exception {
+        return java.util.HexFormat.of()
+            .withUpperCase()
+            .formatHex(
+                java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(Files.readAllBytes(path)));
     }
 
     private static void verifyMealDispatchSources() throws Exception {
@@ -254,6 +289,10 @@ public final class DedicatedAcceptanceSmoke {
                 if (!this.behaviorChecked) {
                     this.behavior.check(world, phase());
                     if ("write".equals(phase())) {
+                        // Construct here so all six blacklist snapshots reflect the actual runtime configuration.
+                        try (MaidMealRuleBoundaryChecks checks = new MaidMealRuleBoundaryChecks()) {
+                            checks.run(world, "all");
+                        }
                         int arrowCases = MaidArrowProtectionChecks.run(world);
                         try (DedicatedMealDispatchChecks checks = new DedicatedMealDispatchChecks()) {
                             checks.run(world, "all");

@@ -362,7 +362,7 @@ public final class MaidHomeMealSmoke {
             HealCase full = create("full-health", HEAL_FOOD, 20.0F, 1, 32, 1, 0);
             HealCase failedRoll = create("failed-roll", HEAL_SMALL_FOOD, 10.0F, 1, 32, 1);
             HealCase nonFood = create("non-food", Items.stick, 10.0F, 1, -1, 0);
-            HealCase zeroDuration = create("zero-duration", HEAL_ZERO_DURATION_FOOD, 10.0F, 1, -1, 0);
+            HealCase zeroDuration = create("zero-duration", HEAL_ZERO_DURATION_FOOD, 10.0F, 1, -1, 1, 0);
             HealCase active = create("active-use-reevaluation", HEAL_FOOD, 10.0F, 1, 32, 2, 0, 0);
             HealCase baubleRejected = create("bauble-changed-hand", HEAL_FOOD, 10.0F, 1, -1, 1, 0);
             baubleRejected.rejectByBauble = true;
@@ -383,13 +383,18 @@ public final class MaidHomeMealSmoke {
                     .nextLong() == failedRandom.nextLong(),
                 "ordinary failed heal start draws exactly once");
             start(nonFood, 0L, 10.0F);
-            start(zeroDuration, 0L, 10.0F);
+            start(zeroDuration, 0L, 12.64F);
             require(
                 nonFood.maid.getRNG()
-                    .nextLong() == new Random(0L).nextLong()
-                    && zeroDuration.maid.getRNG()
-                        .nextLong() == new Random(0L).nextLong(),
-                "ordinary non-food and invalid-duration rejections never draw nutrition RNG");
+                    .nextLong() == new Random(0L).nextLong(),
+                "ordinary non-food rejection does not draw nutrition RNG");
+            Random zeroDurationRandom = new Random(0L);
+            require(zeroDurationRandom.nextInt(5) < 13.2F, "zero-duration default meal nutrition roll succeeds");
+            require(
+                zeroDuration.maid.getRNG()
+                    .nextLong() == zeroDurationRandom.nextLong() && !zeroDuration.maid.isUsingItem()
+                    && zeroDuration.originalMeal.stackSize == 2,
+                "accepted zero-duration meal applies start effects once without use or consumption");
             start(active, 0L, 12.64F);
             active.maid.getRNG()
                 .setSeed(417L);
@@ -434,7 +439,8 @@ public final class MaidHomeMealSmoke {
             System.out.println(
                 "MAID_HEAL_MEAL_SERVER_PASS cases=12 manualEntityTicks=42 messageTick=0 delay=32 consume=32 fastConsume=16"
                     + " restartMessages=0,5 sameTickMessages=0,0 interruptRetained=true fullHealthMessage=true"
-                    + " failedRollMessage=0 nonFoodMessage=0 activeMessages=0,0 changedHandMessage=0 mealCallbacks=true baubleCallbacks=true"
+                    + " failedRollMessage=0 nonFoodMessage=0 activeMessages=0,0 changedHandMessage=0 zeroDurationMessage=0 zeroDurationDelay=0"
+                    + " mealCallbacks=true baubleCallbacks=true"
                     + " legacyStatus65=0 outbound=realSendTo target=observer clientWallClock=separateAcceptance");
         }
 
@@ -488,11 +494,11 @@ public final class MaidHomeMealSmoke {
                                             .attr(FMLOutboundHandler.FML_MESSAGETARGETARGS)
                                             .get() == observer,
                                         "ordinary heal message targets the actual observer");
-                                    require(
-                                        heal.getDelayTicks() == 32,
-                                        "ordinary heal message retains original duration 32");
                                     HealCase probe = find(heal.getEntityId());
                                     require(probe != null, "ordinary heal message carries the real entity id");
+                                    require(
+                                        heal.getDelayTicks() == probe.originalMeal.getMaxItemUseDuration(),
+                                        "ordinary heal message retains the selected food's original duration");
                                     probe.messageTicks.add(elapsed);
                                 } catch (RuntimeException | Error failure) {
                                     captureFailure = failure;

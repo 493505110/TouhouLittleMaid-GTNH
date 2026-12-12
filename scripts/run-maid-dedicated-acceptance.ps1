@@ -189,6 +189,102 @@ function Copy-AcceptanceDirectory([string]$InputDirectory, [string]$OutputDirect
     } finally { $copyProcess.Dispose() }
 }
 
+function Get-MealRuleBoundaryContract([string]$SelectedMode) {
+    $names = switch ($SelectedMode) {
+        'zero-nutrition' { 'zero-nutrition' }
+        'zero-duration' { 'zero-duration' }
+        'restart' { 'restart' }
+        'nested' { 'nested' }
+        'bridge-controls' { 'unchanged-action'; 'cross-hand'; 'home-bauble-potion' }
+        'all' { 'zero-nutrition'; 'zero-duration'; 'restart'; 'nested'; 'unchanged-action'; 'cross-hand'; 'home-bauble-potion' }
+        default { throw "Unknown meal boundary mode: $SelectedMode" }
+    }
+    $ticks = switch ($SelectedMode) {
+        'zero-nutrition' { 4 }
+        'zero-duration' { 8 }
+        'restart' { 5 }
+        'nested' { 4 }
+        'bridge-controls' { 12 }
+        'all' { 33 }
+    }
+    $message = switch ($SelectedMode) {
+        'zero-nutrition' { 'AUD117 zero-nutrition is accepted by HEAL_MEAL' }
+        'zero-duration' { 'AUD117 zero-duration is accepted by HEAL_MEAL' }
+        'restart' { 'AUD118 restarted action receives custom completion callback' }
+        'nested' { 'AUD118 nested action keeps inner completion callback' }
+        default { $null }
+    }
+    $assertion = if ($message) { 'java.lang.AssertionError: ' + $message } else { $null }
+    [pscustomobject]@{mode=$SelectedMode; cases=@($names).Count; manualEntityTicks=$ticks;
+        caseMarkers=@($names | ForEach-Object { 'MAID_MEAL_RULE_BOUNDARY_CASE_PASS case=' + $_ }); expectedAssertion=$assertion}
+}
+
+function Assert-MealRuleBoundaryEvidence([string]$Log, [string]$Result, [int]$ExitCode, [string]$SelectedMode, [bool]$Negative) {
+    $contract = Get-MealRuleBoundaryContract $SelectedMode
+    if ($Negative -and !$contract.expectedAssertion) { throw 'Negative baselines must select one independent defect mode' }
+    $summaryCount = [regex]::Matches($Log, 'MAID_MEAL_RULE_BOUNDARY_PASS(?:\s|$)').Count
+    $caseCount = [regex]::Matches($Log, 'MAID_MEAL_RULE_BOUNDARY_CASE_PASS(?:\s|$)').Count
+    $failureCount = [regex]::Matches($Log, 'MAID_MEAL_RULE_BOUNDARY_FAIL(?:\s|$)').Count
+    $summaryMatches = [regex]::Matches($Log,
+        'MAID_MEAL_RULE_BOUNDARY_PASS mode=([a-z-]+) cases=(\d+) checks=(\d+) manualEntityTicks=(\d+) directMealCallbacks=true schedulerDriven=false actualSocket=false(?=\r?$)', [Text.RegularExpressions.RegexOptions]::Multiline)
+    $caseMatches = [regex]::Matches($Log, 'MAID_MEAL_RULE_BOUNDARY_CASE_PASS case=[^\r\n]*')
+    $failureMatches = [regex]::Matches($Log, 'MAID_MEAL_RULE_BOUNDARY_FAIL mode=([a-z-]+) completedCases=(\d+) [^\r\n]*')
+    $checks = $null
+    if ($Negative) {
+        $expected = 'MAID_MEAL_RULE_BOUNDARY_FAIL mode=' + $SelectedMode + ' completedCases=0 ' + $contract.expectedAssertion
+        if ($ExitCode -ne 0 -or $Result -cne 'FAIL' -or $failureCount -ne 1 -or $failureMatches.Count -ne 1 -or
+            $failureMatches[0].Value -cne $expected -or !$Log.Contains($contract.expectedAssertion) -or
+            $summaryCount -ne 0 -or $caseCount -ne 0) {
+            throw "Expected meal boundary defect not independently reproduced for mode=$SelectedMode"
+        }
+    } else {
+        if ($ExitCode -ne 0 -or $Result -cne 'PASS' -or $failureCount -ne 0 -or
+            $summaryCount -ne 1 -or $summaryMatches.Count -ne 1 -or
+            $summaryMatches[0].Groups[1].Value -cne $SelectedMode -or
+            [int]$summaryMatches[0].Groups[2].Value -ne $contract.cases -or
+            [int]$summaryMatches[0].Groups[3].Value -le 0 -or
+            [int]$summaryMatches[0].Groups[4].Value -ne $contract.manualEntityTicks -or
+            $caseCount -ne $contract.caseMarkers.Count -or $caseMatches.Count -ne $contract.caseMarkers.Count) {
+            throw "Meal boundary acceptance failed or reports different mode/counts: $SelectedMode"
+        }
+        for ($index = 0; $index -lt $contract.caseMarkers.Count; $index++) {
+            if ($caseMatches[$index].Value -cne $contract.caseMarkers[$index]) { throw 'Missing, duplicate or reordered boundary case marker' }
+        }
+        $checks = [int]$summaryMatches[0].Groups[3].Value
+    }
+    [pscustomobject]@{mode=$SelectedMode; cases=$contract.cases; manualEntityTicks=$contract.manualEntityTicks;
+        caseMarkers=$caseCount; summaryMarkers=$summaryCount; failureMarkers=$failureCount; checks=$checks}
+}
+
+function Assert-MealRuleBoundaryFormalEvidence([string]$Log, [string]$Phase, [string]$RunDirectory, $Manifest) {
+    $sources = [regex]::Matches($Log,
+        'DEDICATED_MEAL_RULE_BOUNDARY_SOURCE_PASS helper=([^\r\n]+) production=([^\r\n]+) helperSha256=([0-9A-F]{64}) productionSha256=([0-9A-F]{64})(?=\r?$)',
+        [Text.RegularExpressions.RegexOptions]::Multiline)
+    if ($sources.Count -ne 1 -or
+        [regex]::Matches($Log, 'DEDICATED_MEAL_RULE_BOUNDARY_SOURCE_PASS(?:\s|$)').Count -ne 1) {
+        throw 'Dedicated phase lacks unique meal rule boundary source provenance'
+    }
+    $source = $sources[0]
+    $controllerInputs = @($Manifest | Where-Object { $_.injected -and $_.name -ceq 'tlm-dedicated-acceptance.jar' })
+    $releaseInputs = @($Manifest | Where-Object { $_.injected -and $_.name -ceq 'touhou_little_maid-current.jar' })
+    if ($controllerInputs.Count -ne 1 -or $releaseInputs.Count -ne 1 -or
+        !$source.Groups[1].Value.Equals((Join-Path $RunDirectory 'mods/tlm-dedicated-acceptance.jar'), [StringComparison]::OrdinalIgnoreCase) -or
+        !$source.Groups[2].Value.Equals((Join-Path $RunDirectory 'mods/touhou_little_maid-current.jar'), [StringComparison]::OrdinalIgnoreCase) -or
+        $source.Groups[3].Value -cne $controllerInputs[0].sha256 -or
+        $source.Groups[4].Value -cne $releaseInputs[0].sha256) {
+        throw 'Dedicated meal rule boundary actual source/SHA differs from the frozen injected JARs'
+    }
+    if ($Phase -ceq 'write') {
+        Assert-MealRuleBoundaryEvidence $Log 'PASS' 0 'all' $false | Out-Null
+    } elseif ($Phase -ceq 'read') {
+        if ($Log.Contains('MAID_MEAL_RULE_BOUNDARY_')) {
+            throw 'Dedicated read must not repeat the write-only meal rule boundary suite'
+        }
+    } else {
+        throw 'Explicit dedicated phase required for meal rule boundary evidence'
+    }
+}
+
 function Get-MealDispatchContract([string]$SelectedMode) {
     $names = switch ($SelectedMode) {
         'custom' { 'custom' }
@@ -404,6 +500,7 @@ pause-when-empty-seconds=0
             foreach ($marker in @('DEDICATED_ACCEPTANCE_RUNTIME_PASS','DEDICATED_INDEPENDENT_ADDON_JAR_PASS',"MAID_BACKUP_COMPLETE_PASS phase=$phase", "DEDICATED_ACCEPTANCE_COMPLETE_PASS phase=$phase")) {
                 if (!$log.Contains($marker)) { throw "Dedicated $phase lacks marker: $marker" }
             }
+            Assert-MealRuleBoundaryFormalEvidence $log $phase $run $manifest | Out-Null
             $extra = if ($phase -eq 'write') { @('REAL_COMPAT_INDEPENDENT_ADDON_DISCOVERED','DEDICATED_INDEPENDENT_BACKPACK_COMPLETE_PASS',
                 'DEDICATED_BACKPACK_UNLOAD_PASS scenarios=10 furnace/tank=true survival/creative=true shears/replacement=true maidDrop=true pickupDelay=10 captureDrops=true joinCancel=true bodyReturnCancel=true deathTombstone=true actualSocket=false',
                 'DEDICATED_REAL_ENTITY_ALTAR_WRITE_PASS',

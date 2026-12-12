@@ -1859,12 +1859,9 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
     /** PORT: upstream meal tasks invoke the selected extension rule without an extra global bauble phase. */
     public void startMeal(IMaidMeal rule, ItemStack meal, int hand) {
         if (worldObj.isRemote) return;
-        boolean alreadyUsing = isUsingItem();
+        long previousActionId = this.itemUseState.getActionId();
         rule.onMaidEat(this, meal, hand);
-        // The completion adapter belongs to the action that actually started, not a later rate check.
-        if (!alreadyUsing && isUsingItem(meal) && getUsedItemHand() == hand) {
-            this.itemUseState.setMeal(rule);
-        }
+        this.itemUseState.bindNewMealAction(rule, previousActionId);
     }
 
     public void startDefaultMeal(int hand, MaidMealType mealType) {

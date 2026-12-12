@@ -2109,7 +2109,8 @@ dispatcher 重复调用自定义 hook，失败日志没有给出实际数量；�
 
 ### AUD-117：默认用餐分类额外排除零营养或零时长食物
 
-- 阶段 P3，严重度低；静态确认，候选尚未应用、编译或运行。
+- 阶段 P3，严重度低；2026-12-12 已实施，两个独立旧包负例、JDK25完整构建及
+  Java17固定包两个正例通过，旧HOME 5,221检查及后继all7通过，见第442节。
 - U `DefaultMaidHealSelfMeal`、`DefaultMaidWorkMeal`、`DefaultMaidHomeMeal` 只检查可食用与对应黑名单；
   官方 `Item#isEdible` 只检查 FoodProperties 是否存在。L `MaidMealManager.DefaultMeal` 额外要求
   营养和使用时长为正，使合法 ItemFood 无法触发开始饰品与开始效果。
@@ -2119,13 +2120,16 @@ dispatcher 重复调用自定义 hook，失败日志没有给出实际数量；�
 
 ### AUD-118：非玩家完成适配器的新动作与嵌套归属
 
-- 阶段 P3，严重度低；这是已落地 AUD-116 完成桥的后继适配问题，118候选尚未应用、编译或运行。
+- 阶段 P3，严重度低；这是已落地 AUD-116 完成桥的后继适配问题。2026-12-12 已实施，
+  restart / nested独立旧包负例、JDK25完整构建及Java17固定包all7 / 50检查 / 33手动tick通过。
 - U `IMaidMeal` 没有 `onMaidFinishEating`；该钩子是本端为 1.7.10 非玩家完成提供的适配器。
   116 仅记录 callback 前是否正在使用，并按请求手 / 栈绑定；扩展 stop / restart 后新动作会丢失
   适配器，外层嵌套 startMeal 又可能覆盖内层归属。不能把本端桥的缺陷称为缺失上游同名 API。
 - 候选只为实际新开始、仍 active 且未绑定的动作补适配器，保留嵌套内层及无新动作的重评估。
   HOME 适配器遇到饰品实际启动的非食物时返回原分派，避免新增 ItemFood 强转异常。
-  restart / nested 独立负例及控制组在 `_work/meal-rule-boundaries-20261212/`，静态检查不算行为通过。
+  restart / nested独立负例及控制组在 `_work/meal-rule-boundaries-20261212/`；正式write共用唯一helper，
+  read拒绝重跑，实际runner的36项合成契约通过。首次药水夹具误判decrStackSize末件对象已修正，
+  完整构建和真实回归记录见第442节；最终合并包完整GTNH验收仍待完成。
 
 ### AUD-119：HOME 开始阶段的营养快照、下座及反馈边界
 
@@ -2191,3 +2195,8 @@ dispatcher 重复调用自定义 hook，失败日志没有给出实际数量；�
 - 保存的旧球重新加载后Age仍可远大于2，本端首tick即可收取；上游仍等本次第3存活tick。
   需实际保存 / 重载、2 / 3边界及经验守恒，迁移仅设置Age的旧夹具，不以直接改字段当跨重载证据。
   原生及官方时钟归属证据在上述续查目录。
+- 2026-12-12 接续核对：上游 `canPickup` 对经验球候选不设年龄 / 正经验值门；实际
+  `pickupXPOrb` 先发布 `ExperienceResult`，再检查存活tick。本端把年龄和正经验值同时作为
+  候选及事件前硬门，使新球错过传感器刷新、低龄球监听器不可达。仅替换时钟字段不够；
+  本项还需对齐候选与实际事件顺序，并独立覆盖新生候选、低龄事件及零面值球。
+  候选bundle须同步更新，旧14例/5负模式尚不能证明该增补范围。

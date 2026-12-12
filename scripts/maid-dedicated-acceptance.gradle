@@ -8,6 +8,7 @@ gradle.beforeProject { p ->
             def controller = p.sourceSets.create('maidDedicatedController')
             controller.java.srcDir(p.file('src/smoke-dedicated/java'))
             controller.java.srcDir(p.file('src/smoke/java'))
+            controller.java.include('**/MaidMealRuleBoundaryChecks.java')
             controller.java.include('**/Dedicated*.java', '**/MaidArrowProtectionChecks.java', '**/MaidLandNodeEvaluatorProbe.java')
             controller.java.include('**/MaidHandLifecycleChecks.java')
             controller.compileClasspath += p.sourceSets.main.output + p.sourceSets.main.compileClasspath + addon.output

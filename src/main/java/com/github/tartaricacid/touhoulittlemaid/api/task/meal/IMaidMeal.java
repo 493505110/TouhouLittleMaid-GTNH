@@ -23,6 +23,9 @@ public interface IMaidMeal {
     /**
      * 1.7.10 item completion hooks require a player. Return true after providing
      * custom completion, or false to let the maid apply its food or potion completion.
+     * This adapter belongs to the use action started by the rule, including an explicit stop/restart.
+     * Rechecking a running action keeps its original adapter; a nested rule that starts the action
+     * keeps its own adapter when the outer callback returns.
      */
     default boolean onMaidFinishEating(EntityMaid maid, ItemStack stack, int hand) {
         return false;

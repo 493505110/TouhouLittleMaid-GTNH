@@ -66,16 +66,17 @@ public final class MaidMealManager {
 
         @Override
         public boolean canMaidEat(EntityMaid maid, ItemStack stack, int hand) {
-            return stack.getItem() instanceof ItemFood food && food.func_150905_g(stack) > 0 && switch (this.type) {
-                case WORK_MEAL -> stack.getMaxItemUseDuration() > 0 && !GeneralConfig.matchesMealBlacklist(
+            // PORT: upstream default meals test isEdible plus blacklists, without nutrition/duration thresholds.
+            return stack.getItem() instanceof ItemFood && switch (this.type) {
+                case WORK_MEAL -> !GeneralConfig.matchesMealBlacklist(
                     stack,
                     GeneralConfig.maidWorkMealsBlockList,
                     GeneralConfig.maidWorkMealsBlockListRegex);
-                case HEAL_MEAL -> stack.getMaxItemUseDuration() > 0 && !GeneralConfig.matchesMealBlacklist(
+                case HEAL_MEAL -> !GeneralConfig.matchesMealBlacklist(
                     stack,
                     GeneralConfig.maidHealMealsBlockList,
                     GeneralConfig.maidHealMealsBlockListRegex);
-                case HOME_MEAL -> stack.getMaxItemUseDuration() > 0 && !GeneralConfig.matchesMealBlacklist(
+                case HOME_MEAL -> !GeneralConfig.matchesMealBlacklist(
                     stack,
                     GeneralConfig.maidHomeMealsBlockList,
                     GeneralConfig.maidHomeMealsBlockListRegex);
@@ -89,10 +90,12 @@ public final class MaidMealManager {
 
         @Override
         public boolean onMaidFinishEating(EntityMaid maid, ItemStack stack, int hand) {
-            if (this.type != MaidMealType.HOME_MEAL) {
+            // A bauble may have started a different raw use action before the default rule's start.
+            // Keep non-food actions on their normal completion path, including potion consumption.
+            if (this.type != MaidMealType.HOME_MEAL || !(stack.getItem() instanceof ItemFood food)) {
                 return false;
             }
-            maid.consumeDefaultHomeMeal(stack, (ItemFood) stack.getItem());
+            maid.consumeDefaultHomeMeal(stack, food);
             return true;
         }
     }

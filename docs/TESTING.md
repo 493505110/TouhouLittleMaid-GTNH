@@ -12308,3 +12308,58 @@ BREATH真实WorldServer42tick、消费32 / 快速16 / 重启37、开始消息和
 `current-validation/formal-inputs/manifest.json` 保存本阶段输入；首次addon文件名写错而冻结中断，
 核对真实文件名后逐一比较已有副本SHA并补齐清单，无游戏启动或覆盖固定输入。
 本片不声明117–124或最终合并固定包完整验收已完成。
+
+## 442. P3：默认餐分类与完成动作归属（AUD-117 / 118）
+
+2026-12-12 113已提交 `674e919`。严格应用
+`_work/meal-rule-boundaries-20261212/fixture.patch`（BE610ED1）及
+`current-after113/fixture-passive-heal-isolation.patch`（F22536A9）：standalone及正式接线共用
+同一物理helper，每次手动实体tick前固定seed0，仅隔离与AI独立的被动随机回血；开始RNG及动作归属断言保留。
+以下验证根为 `_work/meal-rule-boundaries-20261212/`。
+完整命令为
+`.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-meal-rule-boundary-smoke.gradle -I scripts/maid-dedicated-acceptance.gradle spotlessApply build packageMaidMealRuleBoundarySmoke verifyMaidDedicatedAcceptanceJars`。
+`current-validation/fixture-build.log` 成功2m20s、47任务（27执行），正常configuration cache保存。
+停止daemon且无其它Java后，冻结 `current-validation/inputs/manifest.json`：未修117/118生产
+`5260E56A4833A90EC251D030207F4EBBB6785943209AB2131ACB3EF96E658130`，独立控制器
+`49106D8EC30E48B5AF100A246793761E85FDCA66941DC2FFF021757998954657`。
+四个独立旧包负模式已串行完成，`negative-runs.log` 及各新目录 `verification.json` 均确认：
+`zero-nutrition` / `zero-duration` / `restart` / `nested` 各为指定精确 AssertionError、
+completedCases=0、无 case / summary PASS、唯一 FAIL，Java及runner退出0。
+
+应用117生产片（9704202D）及旧HOME夹具迁移片（7BBB9B41），加入
+`-I scripts/maid-home-meal-smoke.gradle` 与 `compileMaidHomeMealRegressionJava` 的共同完整命令，
+`after117-build.log` 成功2m34s、49任务（21执行），正式controller64类 / addon6类Java17隔离通过。
+停止daemon后冻结 `after117-inputs/manifest.json`：修复后生产
+`0540E6840B1EBB5FD3F22543D4B5EAE6202A50C99EA8C0E963C9D7438C1574D4`，
+继续复用原49106D8E控制器。`after117-runs.log` 的两个Java17.0.21发布正例均通过：
+`release-zero-nutrition-acceptance-20261212-082014-930` 为1例 / 10检查 / 4手动实体tick，
+`release-zero-duration-acceptance-20261212-082152-963` 为1例 / 18检查 / 8手动实体tick。
+两者18个保留输入、实际JAR来源及SHA均通过；不代表自然调度或socket验收。
+旧HOME开发回归 `after117-home-regression.log` 成功2m16s、16任务（1执行），
+`MAID_HOME_MEAL_PASS checks=5221 eatEvents=13`；12治疗 / 2重载 / 8死亡场景通过，
+新增零时长开始反馈保留原时长0、无using / 无消耗，使用seed0场景目录
+`_work/maid-home-meal-smoke/seed-0-1797035078539`。这是JDK25开发回归，不是冻结发布包。
+已严格应用118生产片（E96AF411），`after118-build.log` 完整构建成功3m54s、49任务（26执行），
+正式controller64类 / addon6类Java17隔离通过。停止daemon后冻结 `after118-inputs/manifest.json`：
+生产 `7E2BED911DE30AE08B9BA8650052DCA5C081AE8AD3997106DB4CDD99D0C86099`，
+继续复用49106D8E控制器。`after118-runs.log` 的首次all在
+`release-all-acceptance-20261212-083205-461` 完成前六例后，精确失败于
+`AUD118 default HOME adapter delegates actual non-food action to native potion completion`，
+completedCases=6、result FAIL、Java退出0；runner正确拒绝，不记为通过。
+静态核对生产 `MaidInventory.decrStackSize` 的末件分支把原对象从槽中移除并返回，
+不会把已取出对象的stackSize改0；夹具错误要求该对象归零。现仅改末件对象仍1、
+库存药水总数0及空瓶1的断言，原食物保留 / 零食后事件 / using结束和HOME好感检查保留，
+生产未变。完整构建 `after118-container-fixture-build.log` 成功39s、49任务（7执行），
+生产SHA仍7E2BED91；新控制器冻结为
+`D21CE9267B11D57536D24158DD6E3116FCA923E9CCD4DB0A8CB74A23EBC17122`，
+见 `after118-container-fixture-inputs/manifest.json`（release继续引用先前after118不可变副本）。
+fixture增量保存为 `current-validation/potion-container-fixture.patch`，已按真实Spotless后源码反向严格check。
+`after118-container-fixture-runs.log` 在
+`release-all-acceptance-20261212-083611-545` 通过all7 / 50检查 / 33手动实体tick，
+七个case有序且唯一、summary唯一、零FAIL，Java17.0.21及runner退出0、18保留输入 / 来源 / SHA通过。
+随后严格应用117/118正式增量（F9FBC246），仍共享唯一物理helper；
+完整构建 `formal-build.log` 成功52s、49任务（7执行），正式controller新增helper后70类、addon6类
+Java17字节码及生产隔离通过；正常configuration cache保存。
+从实际 `scripts/run-maid-dedicated-acceptance.ps1` 提取真实三函数的
+`formal-shared/check-actual-contract.ps1` 36项合成检查通过，未执行游戏启动段。
+最终合并固定包完整GTNH双版本验收仍待后续，不能以本专项或合成检查替代。
