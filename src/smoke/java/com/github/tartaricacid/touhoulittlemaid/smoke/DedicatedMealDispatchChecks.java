@@ -34,6 +34,13 @@ public final class DedicatedMealDispatchChecks implements AutoCloseable {
     private static final int DURATION = 4;
     private static final Item CUSTOM = new Item();
     private static final Item BAUBLE = new Item();
+    private static final ItemFood WORK_FOOD = new ItemFood(0, 0.0F, false) {
+
+        @Override
+        public int getMaxItemUseDuration(ItemStack stack) {
+            return DURATION;
+        }
+    };
     private static final ItemFood FOOD = new ItemFood(15, 0.0F, false) {
 
         @Override
@@ -71,6 +78,7 @@ public final class DedicatedMealDispatchChecks implements AutoCloseable {
     public static void register() {
         GameRegistry.registerItem(CUSTOM, "meal_dispatch_custom");
         GameRegistry.registerItem(BAUBLE, "meal_dispatch_bauble");
+        GameRegistry.registerItem(WORK_FOOD, "meal_dispatch_work_food");
         GameRegistry.registerItem(FOOD, "meal_dispatch_food");
         BaubleManager.bind(BAUBLE, new IMaidBauble() {
 
@@ -227,7 +235,7 @@ public final class DedicatedMealDispatchChecks implements AutoCloseable {
     private void defaultMeal(MaidMealType type) {
         EntityMaid maid = maid();
         this.action = "default";
-        ItemStack food = new ItemStack(FOOD, 3);
+        ItemStack food = new ItemStack(type == MaidMealType.WORK_MEAL ? WORK_FOOD : FOOD, 3);
         maid.getMaidInventory()
             .setInventorySlotContents(0, food);
         float before = maid.getMaxHealth() - 7.0F;
@@ -259,9 +267,10 @@ public final class DedicatedMealDispatchChecks implements AutoCloseable {
             "default rule starts one native use without invoking the custom rule or consuming early");
         if (type == MaidMealType.HEAL_MEAL)
             check(maid.getHealth() > before, "default HEAL keeps its own start treatment");
-        if (type == MaidMealType.WORK_MEAL) check(
-            maid.getFavorability() == 1 && !maid.canTakeWorkMeal(),
-            "default WORK keeps its own reward and cooldown");
+        if (type == MaidMealType.WORK_MEAL) {
+            check(maid.getFavorability() == 1, "default WORK keeps its own reward");
+            check(!maid.canTakeWorkMeal(), "default WORK starts its own cooldown");
+        }
         if (type == MaidMealType.HOME_MEAL) check(
             maid.getFavorability() == 1 && !maid.canTakePicnicMeal(),
             "default HOME keeps its own reward and cooldown");

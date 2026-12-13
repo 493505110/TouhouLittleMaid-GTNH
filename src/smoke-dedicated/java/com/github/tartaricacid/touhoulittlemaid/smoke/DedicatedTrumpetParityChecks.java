@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.UUID;
 
 import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.init.Blocks;
 import net.minecraft.item.ItemStack;
 import net.minecraft.network.NetHandlerPlayServer;
 import net.minecraft.network.NetworkManager;
@@ -37,13 +38,14 @@ public final class DedicatedTrumpetParityChecks {
     private static final int Y = 120;
     private static final int UNLOADED_X = 4096;
     private static final int UNLOADED_Z = 4096;
-    private static final long MAX_UNLOAD_WAIT = 40L;
+    private static final long MAX_UNLOAD_WAIT = 1200L;
 
     private WorldServer world;
     private WorldServer foreignWorld;
     private EntityMaid unloadedMaid;
     private TrackingPlayer unloadedOwner;
     private long unloadStartedAt;
+    private int unloadServerTick;
     private int checks;
     private int cases;
     private boolean started;
@@ -97,10 +99,30 @@ public final class DedicatedTrumpetParityChecks {
         if (world != this.world) throw new AssertionError("trumpet checks keep the primary WorldServer");
         if (this.unloadedMaid == null) throw new AssertionError("pending real chunk-unload target exists");
 
-        long elapsed = this.foreignWorld.getTotalWorldTime() - this.unloadStartedAt;
+        long elapsed = (long) MinecraftServer.getServer()
+            .getTickCounter() - this.unloadServerTick;
         if (elapsed <= 0L) return false;
-        if (this.foreignWorld.loadedEntityList.contains(this.unloadedMaid)) {
-            check(elapsed < MAX_UNLOAD_WAIT, "the queued chunk unload completes on a natural server tick");
+        int chunkX = this.unloadedMaid.chunkCoordX;
+        int chunkZ = this.unloadedMaid.chunkCoordZ;
+        boolean chunkPresent = this.foreignWorld.theChunkProviderServer.chunkExists(chunkX, chunkZ);
+        boolean entityPresent = this.foreignWorld.loadedEntityList.contains(this.unloadedMaid);
+        if (elapsed == 1L || elapsed % 100L == 0L || (!chunkPresent && !entityPresent)) {
+            System.out.println(
+                "TRUMPET_FIXTURE_UNLOAD serverTicks=" + elapsed
+                    + " worldTicks="
+                    + (this.foreignWorld.getTotalWorldTime() - this.unloadStartedAt)
+                    + " chunkPresent="
+                    + chunkPresent
+                    + " entityPresent="
+                    + entityPresent
+                    + " alive="
+                    + !this.unloadedMaid.isDead);
+        }
+        check(!this.unloadedMaid.isDead, "queued chunk unload preserves its live maid");
+        if (chunkPresent || entityPresent) {
+            check(elapsed < MAX_UNLOAD_WAIT, "the queued chunk unload completes on natural server ticks");
+            // Hodgepodge protects new terrain for 600 server ticks. Keep the native queue and world ticking.
+            if (chunkPresent) this.foreignWorld.theChunkProviderServer.unloadChunksIfNotNearSpawn(chunkX, chunkZ);
             return false;
         }
         check(!this.unloadedMaid.isDead, "unloaded maid remains a live persisted target");
@@ -154,7 +176,7 @@ public final class DedicatedTrumpetParityChecks {
                     .isEmpty(),
                 "zero-recall owner starts with no indexed maids");
             ring(owner);
-            check(owner.messages.isEmpty(), "zero recall produces no extra success chat");
+            check(owner.messages.isEmpty(), "zero recall produces no extra success chat: " + owner.messages);
             check(!hasMessage(owner, UNLOADED_KEY), "zero recall has no unloaded prompt without an index record");
             pass("zero-recall-no-chat");
         } finally {
@@ -201,7 +223,16 @@ public final class DedicatedTrumpetParityChecks {
     private void beginUnloadedCrossDimensionCase() throws Exception {
         this.unloadedOwner = makePlayer(this.world, "TrumpetUnloadedCrossDimension");
         this.foreignWorld.theChunkProviderServer.loadChunk(UNLOADED_X >> 4, UNLOADED_Z >> 4);
-        this.unloadedMaid = makeMaid(this.foreignWorld, this.unloadedOwner, UNLOADED_X + 0.5D, UNLOADED_Z + 0.5D);
+        // The real Nether keeps ticking during the terrain protection period; provide a safe stationary cell.
+        int targetX = UNLOADED_X + 8;
+        int targetZ = UNLOADED_Z + 8;
+        for (int x = targetX - 1; x <= targetX + 1; x++) {
+            for (int z = targetZ - 1; z <= targetZ + 1; z++) {
+                this.foreignWorld.setBlock(x, Y - 1, z, Blocks.stone, 0, 2);
+                for (int y = Y; y <= Y + 2; y++) this.foreignWorld.setBlock(x, y, z, Blocks.air, 0, 2);
+            }
+        }
+        this.unloadedMaid = makeMaid(this.foreignWorld, this.unloadedOwner, targetX + 0.5D, targetZ + 0.5D);
         check(
             this.foreignWorld.loadedEntityList.contains(this.unloadedMaid),
             "unloaded-control maid is initially in a live foreign WorldServer");
@@ -220,14 +251,9 @@ public final class DedicatedTrumpetParityChecks {
                 .containsKey(new net.minecraft.world.ChunkCoordIntPair(chunkX, chunkZ)),
             "unloaded-control target chunk is not force-loaded");
         this.foreignWorld.theChunkProviderServer.unloadChunksIfNotNearSpawn(chunkX, chunkZ);
-        for (int attempt = 0; attempt < 10
-            && this.foreignWorld.theChunkProviderServer.chunkExists(chunkX, chunkZ); attempt++) {
-            this.foreignWorld.theChunkProviderServer.unloadQueuedChunks();
-        }
-        check(
-            !this.foreignWorld.theChunkProviderServer.chunkExists(chunkX, chunkZ),
-            "server chunk provider performs the real chunk unload");
         this.unloadStartedAt = this.foreignWorld.getTotalWorldTime();
+        this.unloadServerTick = MinecraftServer.getServer()
+            .getTickCounter();
     }
 
     private void runCurrentDimensionRecallCase() throws Exception {
@@ -293,6 +319,17 @@ public final class DedicatedTrumpetParityChecks {
     }
 
     private static void ring(TrackingPlayer owner) {
+        require(!owner.captureStarted, "one trumpet operation per capture player");
+        require(
+            owner.setupMessages.stream()
+                .noneMatch(
+                    message -> message instanceof ChatComponentTranslation translation
+                        && (RECALL_KEY.equals(translation.getKey()) || UNLOADED_KEY.equals(translation.getKey()))),
+            "fixture setup has no trumpet operation messages");
+        // Full GTNH join listeners send setup chat (for example AngerMod spawn protection).
+        // Keep it as evidence while capturing every message produced by the actual trumpet operation separately.
+        System.out.println("TRUMPET_FIXTURE_SETUP_MESSAGES " + owner.setupMessages);
+        owner.captureStarted = true;
         ((ItemTrumpet) ModItems.TRUMPET)
             .onPlayerStoppedUsing(new ItemStack(ModItems.TRUMPET), owner.worldObj, owner, 80);
     }
@@ -341,6 +378,8 @@ public final class DedicatedTrumpetParityChecks {
     private static final class TrackingPlayer extends EntityPlayerMP {
 
         private final List<IChatComponent> messages = new ArrayList<>();
+        private final List<IChatComponent> setupMessages = new ArrayList<>();
+        private boolean captureStarted;
         private EmbeddedChannel channel;
 
         private TrackingPlayer(MinecraftServer server, WorldServer world, GameProfile profile,
@@ -350,7 +389,8 @@ public final class DedicatedTrumpetParityChecks {
 
         @Override
         public void addChatMessage(IChatComponent message) {
-            this.messages.add(message);
+            if (this.captureStarted) this.messages.add(message);
+            else this.setupMessages.add(message);
         }
     }
 }

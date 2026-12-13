@@ -12720,20 +12720,38 @@ addon6类通过Java17 class-file隔离。冻结输入在 `_work/aud127-final-can
 `upstream-living-javap.txt` 与 `upstream-selector-javap.txt`。完整候选的来源合同须另经静态变异检查、JDK25 构建、
 Java17 / 25 同冻结发布包 write/read 验收后才能关闭 AUD-129。性能优化继续暂停。
 
-## 452. P3：AUD-130–134 拾取、御币、仆人铃与 Trumpet（已接线，待运行）
+## 452. P3：AUD-130–134 拾取、御币、仆人铃与 Trumpet（已接线，最终整包待运行）
 
 共享工作树已加入 AUD-130 拾取 API / 模拟事件、AUD-131 拾取候选批次、AUD-132 Backhand 御币主手，
 AUD-133 仆人铃旧定位保留，以及 AUD-134 Trumpet 聊天和跨维已加载统计修复。JDK 25 `build` 已通过；
-这只证明当前源码可构建，尚未产生下列正式发布包动态证据。
+这只证明当前源码可构建；AUD-130 后续独立发布包专项证据见本节追加记录，其余最终整包证据仍待完成。
 
 实际 `scripts/run-maid-dedicated-acceptance.ps1` 已接入这些 suite 的真实生产 / controller class 来源唯一性、
 注入 JAR SHA、write 场景顺序 / 唯一 summary / FAIL 拒绝及 read 防重合同。AUD-130 有52例，AUD-131有45例，
 AUD-132有2例 / 20检查，AUD-133有2例，AUD-134有4例。AUD-129十二例亦已接入，定义和覆盖范围见第451节。
 正式 runner token 清单位于 `_work/final-merged-verification-20261212/required-runner-tokens.json`。
 
-截至本记录更新，AUD-129–134 正式 write/read 仍待按同一冻结输入完成 Java 17 和 Java 25 全量专服运行；
-尚无这些 suite 的完整运行 marker、receipt 或 verifier 结果。勿将 runner 文本合同、独立 helper 编译或 build 成功
-描述为动态验收通过。旧包独立负例 / 新包专项若执行，须将准确运行目录、JAR SHA、日志和通过 summary 追加于此。
+AUD-129–134 正式 write/read 仍待按同一冻结输入完成 Java 17 和 Java 25 全量专服运行。
+勿将 runner 文本合同、独立 helper 编译、build 成功或下面的独立专项描述为最终合并包动态验收通过。
+
+2026-12-13 补核此前已完成的 AUD-130 动态证据：`_work/aud130-pickup-direct-api-candidate-20261212/` 下
+`release-item-negative-negative-20261212-141108-394/`、`release-arrow-negative-negative-20261212-141220-522/`、
+`release-xp-negative-negative-20261212-141343-708/`、`release-power-negative-negative-20261212-141456-800/`
+四个 `verification.json` 均为 `NEGATIVE_BASELINE_CONFIRMED`、Java 17.0.21、packaged=true、退出码0；
+每次准确捕获对应物品 / 箭 / 经验球 / P点实际拾取不应重复调用方策略门的断言。旧生产 SHA 为
+`3F17C8585EEB5665756B3397D5A738A9D05984A49C6D26A5870B47447CA0EFC1`，旧控制器 SHA 为
+`FE8276FB39B3B764755822E0EAC8282704DF997264292916C6C19D865A76CA62`。
+
+修复包运行 `release-all-acceptance-20261212-152015-732/verification.json` 为 PASS，实际 Java 17.0.21、
+52个有序case / 231项检查、221个保留文件、唯一summary、零FAIL、退出码0；生产 SHA 为
+`1C6CB5D3AA96B01F3D9FB877477536BB5CE7998510E8982698D08859AFE812F1`，控制器 SHA 为
+`2DC040C676D3ED35B0BCC82AF796892EA829E38392F503383B01D81EEB71FF46`。`stdout.log` 实际输出：
+
+```text
+MAID_PICKUP_API_PASS mode=all cases=52 checks=231 actualEntry=true callbackPolicy=true nativeNearby=true schedulerDriven=false manualWorldUpdates=0 directGoalCalls=0
+```
+
+这些证据关闭“旧包负例 / 修复专项尚未执行”的过时状态，不替代后续新冻结生产包的完整双版本 write/read 验收。
 
 ## 453. P3：Joy 方块重载后立即拆除座椅（AUD-135，待验收）
 
@@ -12767,3 +12785,614 @@ Gradle `BUILD SUCCESSFUL`。实际 GPU framebuffer 绘制在资源重载前后�
 atlas 资源、生成模型优先级、未知 / 格式错误 ID、嵌套 addon 纹理路径及动画图像尺寸 / 元数据。
 这证明精简开发客户端专项通过；AUD-136 及 AUD-129–135 的最终同冻结发布包完整验收状态另见本节后续记录，
 不得以此专项替代 242 模组 visual/1 或专服 write/read。
+
+## 455. P3：灭火剂加入世界取消时的耐久处理（AUD-137）
+
+2026-12-13 对照上游发现，旧第256节的专项将 Forge 取消灭火剂加入视为免费的重试：本端 `launchAt` 和近战附加攻击
+在 `spawnEntityInWorld` 返回 false 时提前退出；上游则在尝试加入后照常扣耐久。独立灭火分支还会照常挥动实际工具手，
+近战附加攻击没有额外挥手。本节记录的是修复后的边界，第256节和旧运行日志仍保留当时验证的历史结果。
+
+`MaidExtinguishLocalSmoke` 现在覆盖 13 组情景：取消的主人 / 自身 / 附近三次投放各消耗一格并挥动；11 次中间 goal update
+不重试，下一动作周期再尝试三次；取消的烈焰人近战附加攻击仍返回成功并消耗副手耐久，但不生成灭火剂，也不额外挥手。
+旧版零耐久、无挥动断言已替换为上游行为断言。
+
+在 Temurin JDK `25.0.5.1+2` 下执行：
+
+```powershell
+$env:GRADLE_USER_HOME = Join-Path (Get-Location) '_work/gradle-home'
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-extinguish-local-smoke.gradle -PextinguishLocalSmokeNativeJdk=true -PextinguishLocalCase=fixed runServer --offline --no-problems-report
+```
+
+运行目录 `_work/maid-extinguish-local-smoke/fixed-seed-0-1797101252305/` 的 `result.txt=PASS`，
+`observations.txt` 输出 `SUMMARY cases=13 failures=0 nativeWorldEntityUpdates=50` 和唯一
+`PASS cases=13 directGoal=true nativeWorldEntityUpdates=true`；Gradle `BUILD SUCCESSFUL in 42s`，
+16 项任务中 2 项执行、14 项 up-to-date，复用配置缓存。运行链实际重编专项夹具，生产类在本次进入 server 前为 up-to-date；
+此前同 JDK 的第一次运行已完成生产 `compileJava`，但新攻击夹具因主副手同为灭火器而将首次匹配手误判为主手，
+修正为主手木棍后重跑通过。该开发服务器专项不替代最终冻结 GTNH 发布包 Java 17 / 25 专服及 visual/1 验收。
+
+## 456. P3：Joy 座椅加入取消后的关联与挂载（AUD-138，待整包验收）
+
+上游 `BlockJoy#use` / `startMaidSit` 在尝试加入座椅后，继续记录座椅身份并挂载乘客，不以加入结果提前退出。
+本端共用的 `BlockJoy#trySit` 已按此顺序处理；正式 write 的两例通过真实 `EntityJoinWorldEvent` 分别取消
+玩家交互和女仆入口创建的 `EntitySit`，检查交互结果、座椅 ID、双向挂载引用及世界内没有加入成功的座椅。
+正式 runner 要求包含 marker `DEDICATED_JOY_SEAT_CANCEL_JOIN_PASS cases=2 nativeJoinCancel=true player=true maid=true phantomMount=true`。
+
+2026-12-13 的 r2 冻结生产 SHA 为 `49D3C4853A83B10AACACE6C0BFE8849460256B26F016D7B8507CBE01F77D04DA`，
+控制器 SHA 为 `9803D794F0DC150DAD765299A7D97FE152A2B7EBC6DF06CB891678437702DE0E`。
+Java 17 运行 `_work/maid-dedicated-acceptance/java17-20261213-050928-813/` 在 write stage 2 因
+`fairy look case BOUNDARY timed out after 180 world ticks` 失败，read 未开始；捕获收据的退出码为 1，
+`runnerCompleted=false`，输入 SHA 保持不变。证据保留于
+`_work/final-merged-verification-20261213-aud137-139-r2/evidence/dedicated17-capture/`。
+本次失败不构成 AUD-138 或整个发布包的验收通过，须修复失败原因后使用新冻结输入完成双版本与客户端验收。
+
+## 457. P3：普通灭火只使用主手（AUD-139，待整包验收）
+
+普通 `MaidExtinguishingTask` 只接受主手灭火器；本端已移除从副手启动或在主手损坏后转用副手的行为。
+近战 `TaskAttack#doExtraAttack` 仍按上游使用副手。第455节十三场景专项包含“仅副手不启动”及
+“主手末次耐久后不切副手”，正式专服另要求包含 marker
+`DEDICATED_EXTINGUISH_MAINHAND_ONLY_PASS cases=1 offhandIgnored=true noSpawn=true`。
+
+最新 r2 的 Java 17 write 在女妖注视 BOUNDARY 场景超时，未完成整包验收，运行及 SHA 见第456节。
+后续复审另发现实体加入回调内换手的取栈时机差异（AUD-140），须修复并扩展专项后重新冻结；
+十三场景结果仅证明当时已覆盖范围，不证明事件回调换手语义。
+
+## 458. P3：灭火加入事件回调内的手持栈语义（AUD-140，待验证）
+
+上游 `MaidExtinguishingTask#start` 的三个独立分支共用一次捕获的主手栈；本端此前每分支重新取栈，
+回调换手会使本轮剩余行为改变。上游 `TaskAttack#doExtraAttack` 则在加入实体后才读当前副手并扣耐久。
+本端现分别遵循这两个取栈时机，并在清除耗尽栈时检查当前槽仍指向该引用，避免删掉加入回调的替换物。
+已核对目标原生 `ItemStack#damageItem`：女仆工具耗尽会减数量并重置 damage，不自动清其手槽；
+因此普通任务另要求捕获栈数量为正，耗尽后停止后续分支。
+
+`MaidExtinguishLocalSmoke` 扩展为19例，新增主手快照、旧末次耐久替换保留，以及附加攻击副手替换为
+灭火器、空、普通工具和末次耐久工具六例。正式 `DedicatedBehaviorChecks` 加入对应六例 / 八次真实
+Forge 加入回调，强制取消实体加入并检查实体不在世界索引；write 要求六个有序 case 和唯一 summary：
+
+```text
+DEDICATED_EXTINGUISH_JOIN_HANDS_PASS cases=6 joinCallbacks=8 capturedMain=true rereadOffhand=true replacementPreserved=true nativeJoinCancel=true actualSocket=false
+```
+
+read 拒绝整个 `DEDICATED_EXTINGUISH_JOIN_HANDS_` 前缀，防止重复运行。
+
+2026-12-13 使用第455节相同 JDK 25 命令运行新版专项，目录
+`_work/maid-extinguish-local-smoke/fixed-seed-0-1797110911673/` 的 `result.txt=PASS`；
+`observations.txt` 有19个 `CASE_PASS`、零 `CASE_FAIL`、唯一 `SUMMARY cases=19 failures=0 nativeWorldEntityUpdates=50`
+和唯一总 PASS。Gradle 以0退出，`BUILD SUCCESSFUL in 4m 43s`，16项任务中5项执行、11项 up-to-date。
+完整日志为 `_work/final-merged-verification-20261213-aud140/extinguish-local.log`。
+合成 FakePlayer 未连接 Netty Channel，原生 tracking 同步产生异步发送异常；世界索引、加入事件、耐久与真实实体更新
+断言均执行完成，本专项不证明网络同步或零错误日志。后续包含AUD-141的二十例专项和完整构建见第460–461节；
+最终同冻结包整体验收仍待追加。
+
+## 459. P3 / P6：妖精注视夹具的自然 tick 回归（AUD-129）
+
+第456节 r2 的 BOUNDARY 超时来自夹具固定随机种子只适合旧的调用顺序：原生
+`EntityLiving#onEntityUpdate` 在 AI 前先消耗一次随机数，原种子令女仆注视 goal 每次都拒绝启动。
+夹具现选择能覆盖该次序的种子，并用世界内的活动玩家锚点维持自然实体 tick；锚点不进入 GTNH 在线玩家表，
+位置在8格注视范围外且每个 END tick 固定，结束时释放强制区块 ticket、实体和 channel。
+
+私有开发适配器直接编译当前 `DedicatedFairyLookChecks.java`，在真实 server END tick 调用同一 helper。
+初次适配器未注册 Forge ticket callback，在第一个观察点报 `Invalid ticket request`，已补齐 callback；
+随后快测发现眼位排序场景期望约 -54 度，超出原生每 tick 40 度的俯仰限制，已降低目标高度，仍保留眼位 / 脚底
+排序相反的竞争条件和原有角度断言。再一次运行发现 `1200.5 + 6.4` 的实际距离略大于6.4，已采用最邻近的范围内
+可表示坐标并输出实际距离；6.41格外侧拒绝和生产严格比较均未放宽。
+
+最终命令使用 JDK 25、`-I _work/fairy-look-current-20261213/fairy-look-current.gradle runServer --offline --no-problems-report`。
+运行 `_work/fairy-look-current-20261213/runs/natural-1797111557751/` 的 result 和 receipt 均为 PASS，
+唯一 summary 为 `DEDICATED_FAIRY_MAID_LOOK_PASS cases=12 range=8 player=4 maid=5 idle=6 naturalWorldTicks=44 fairyTicks=44 actualSocket=false checks=63`，
+十二个有序 case 全部通过，Gradle 以0退出、`BUILD SUCCESSFUL in 38s`，复用配置缓存。
+日志保留在 `_work/final-merged-verification-20261213-aud140/fairy-look-current-r3.log`，此前三次失败日志也保留。
+此快测使用开发类，receipt 明确 `packagedReleaseValidation=false`，最终仍须通过冻结发布包双版本专服验收。
+
+## 460. P3：主人灭火的严格两格边界（AUD-141，专项通过，待整包验收）
+
+上游 `MaidExtinguishingTask#start` 使用 `maid.closerThan(owner, 2)`，距离平方严格小于4才向主人投放灭火剂；
+恰好两格时只继续追赶。本端原先以 `distanceSq > REACH_SQ` 才导航，恰好两格会提前投放并消费工具。
+`EntityAIMaidExtinguish#updateTask` 已改为 `distanceSq >= REACH_SQ` 进入导航分支。
+
+开发专项新增 `owner_strict_two_block_boundary`：同一真实主人先置于精确2.0格，要求零加入 / 零耐久变化 / 无挥手；
+移动至1.9格后，在下一12次update行动周期要求一次主人位置投放、一格耐久及主手挥动。专项矩阵因此由19例增为20例，
+不额外推进灭火剂实体，原有50次真实世界实体更新合同保持。
+
+JDK 25 按第455节命令执行新版专项，运行目录
+`_work/maid-extinguish-local-smoke/fixed-seed-0-1797112035209/` 的 `result.txt=PASS`；
+`observations.txt` 有20个 `CASE_PASS`、零 `CASE_FAIL`、唯一
+`SUMMARY cases=20 failures=0 nativeWorldEntityUpdates=50` 和唯一总PASS。Gradle以0退出，
+`BUILD SUCCESSFUL in 1m 52s`，16项任务中5项执行、11项 up-to-date。
+完整日志为 `_work/final-merged-verification-20261213-aud140/extinguish-local-aud141.log`。
+第458节十九例PASS保留为此前输入结果，本次二十例覆盖新增严格边界及既有换手矩阵；
+开发专项的合成玩家网络证据边界仍按第458节，不能外推为实际socket或零错误日志通过。
+
+正式 `DedicatedBehaviorChecks` 已加入 `exact-two` / `inside-two` 两个有序场景、22项检查，
+通过真实加入回调控制投放，并由runner要求唯一summary：
+
+```text
+DEDICATED_EXTINGUISH_OWNER_REACH_PASS cases=2 checks=22 joinCallbacks=1 strictTwoBlocks=true nativeJoinCancel=true actualSocket=false
+```
+
+read拒绝 `DEDICATED_EXTINGUISH_OWNER_REACH_` 整个前缀。正式夹具及runner已编译入第461节冻结输入，
+最终同冻结包Java 17 / 25专服及完整客户端验收仍待完成。
+
+## 461. P3 / P6：AUD-129–141 合并构建与首轮冻结输入（Java17 write夹具失败）
+
+包含AUD-141及正式两例边界夹具的当前工作树在Temurin JDK `25.0.5.1+2` 下执行：
+
+```powershell
+$env:GRADLE_USER_HOME = Join-Path (Get-Location) '_work/gradle-home'
+.\gradlew.bat --system-prop=org.gradle.jvmargs=-Xmx2g -I scripts/maid-dedicated-acceptance.gradle -I scripts/maid-client-smoke.gradle -PdedicatedNativeJdk=true -PclientSmokeNativeJdk=true spotlessApply build verifyMaidDedicatedAcceptanceJars packageMaidClientSmoke --offline --no-problems-report
+```
+
+Gradle以0退出，`BUILD SUCCESSFUL in 53s`，47项任务中19项执行、28项 up-to-date；
+专服controller的108个类及独立addon的6个类均通过Java17 class-file检查。
+完整日志为 `_work/final-merged-verification-20261213-aud140/build-aud141.log`。
+冻结manifest为同目录 `frozen-inputs.json`，sourceHead为 `0e81cbcc8e206ebce838bd78d51e2d1f1b40d420`，
+同时记录工作树修改状态、来源文件哈希及runner哈希。四个只读副本的实际SHA与manifest一致：
+
+| 输入 | SHA-256 |
+| --- | --- |
+| 生产发布JAR | `2531AB5A29F6635F028D87FDC85236E33ABD68158153A1C6D1521F68975A7BFA` |
+| 专服controller | `0CC70CA4DA21A57548774BC79A354BE0AAC8F792888960C9DBE2EE88BCB8BCF3` |
+| 独立addon | `2B76465DB3DE359CDF08AFC02A20BF8265113F41BC6015D53747BB0F365640C9` |
+| 客户端controller | `3958720CBB5157232E47601D9212D3CE4F08FF0324F6B980F002FCA9475F128C` |
+
+该冻结生产JAR的 `evidence/jar-verified.json` 为PASS：完整读取6,851个归档项、4,396个类，
+校验27个必需项，base类最高Java8，Multi-Release选取的Java17 / 21 / 25最高class major分别为55 / 65 / 69。
+冻结时的 `evidence/source-inputs-verified.json` 为PASS，核对2,990个运行来源文件、两个runner、
+四个冻结输入及216个必需runner token，`javaExecuted=false`。这两项证明当时输入结构与来源一致，
+不证明Minecraft运行通过；后续夹具修改也不能复用该来源检查代表新控制器。
+
+Java17完整专服新隔离运行 `_work/maid-dedicated-acceptance/java17-20261213-055130-299/` 的
+`runtime.json` 记录Java17.0.21及上述生产SHA。write stage2在
+`DedicatedBehaviorChecks.extinguishCapturedMain` 加入主人（当时第1312行 `world.spawnEntityInWorld(owner)`）时失败：
+新建 `EntityPlayerMP` 的NetworkManager没有Channel，完整GTNH的实体加入 / tracking回调进入
+`FMLOutboundHandler` 后抛出 `Channel.attr` 的NullPointerException；随后输出
+`DEDICATED_ACCEPTANCE_FAIL phase=write stage=2`，read未开始。
+
+`evidence/dedicated17-capture/runner-receipt.json` 终态为 `status=EXITED`、`exitCode=1`、
+`runnerCompleted=false`、`frozenInputsUnchanged=true`；生产 / controller / addon SHA均保持上表值。
+原始异常栈保留于该运行的 `write.stdout.log`。此失败不改变第460节开发专项通过的历史事实，也不构成正式套件通过。
+后续仅修正 `DedicatedBehaviorChecks` 的合成玩家网络夹具，无生产改动；r2重建及新冻结输入见第463节。
+新输入仍须完成Java17 / 25完整专服write/read及242模组客户端visual/1，不能复用此次首轮失败的终态。
+更早r2的妖精BOUNDARY失败现场与SHA保留于第456节。
+
+## 462. P4 / P6：当前原生工具与游戏窗口核查（系统IME仍待实窗验收）
+
+2026-12-13 当前 `@oai/sky` 原生控制路径首次 `list_apps` 超时，重试仍超时；reset并重新初始化后，
+第三次 `list_apps` 也超时。随后备用 `mcp__cua_repl` 的 `cua.getState()` 成功枚举当前应用，
+可见窗口只有Codex与Taskmgr，没有Minecraft游戏窗口；当时未选择游戏窗口或发送输入。
+
+这些结果只说明上述枚举路径和当时窗口状态：不能据此判定系统IME功能失败，也不能把备用路径成功枚举
+写成全部原生工具不可用。系统IME组合、候选选择、焦点切换仍需在实际游戏窗口出现后继续验收；
+SDL文本注入和无游戏窗口的工具预检均不替代该验收。第427节及更早工具超时记录保留为各自时点的历史。
+有输出设备的真人音量、失真、空间感及声道听测仍开放，本次预检没有产生听测结果。
+
+## 463. P3 / P6：正式灭火夹具补齐主人Channel及r2冻结（灭火通过，妖精注视超时）
+
+第461节失败后，`DedicatedBehaviorChecks` 对AUD-140两例捕获主手场景及AUD-141两例严格主人距离场景，
+共四个新建主人均在 `world.spawnEntityInWorld(owner)` 之前为其真实NetworkManager安装 `EmbeddedChannel`。
+`finally` 先移除实体，再关闭容器、finish channel、释放进出队列引用并关闭channel、清理handler。
+这些主人仍只加入WorldServer的实体查询，不进入服务端在线玩家表；该夹具不构成实际socket连接，
+也不更改生产灭火逻辑或既有加入回调、工具引用、耐久及距离断言。
+
+Temurin JDK `25.0.5.1+2` 再次执行第461节完整构建及控制器打包命令，以0退出，
+`BUILD SUCCESSFUL in 1m 18s`，47项任务中8项执行、39项 up-to-date；
+专服controller的108个类及独立addon的6个类均通过Java17 class-file检查。
+日志为 `_work/final-merged-verification-20261213-aud140-r2/build.log`。
+同目录 `frozen-inputs.json` 再次记录sourceHead `0e81cbcc8e206ebce838bd78d51e2d1f1b40d420` 及工作树来源；
+四个实际只读副本均与manifest SHA一致，生产JAR、独立addon和客户端controller与首轮相同，仅专服controller改变：
+
+| 输入 | SHA-256 |
+| --- | --- |
+| 生产发布JAR | `2531AB5A29F6635F028D87FDC85236E33ABD68158153A1C6D1521F68975A7BFA` |
+| 专服controller | `4671E1060F8769E203E4FF006E042BD4BAFBBB13A5AF640D7CBE521080C99458` |
+| 独立addon | `2B76465DB3DE359CDF08AFC02A20BF8265113F41BC6015D53747BB0F365640C9` |
+| 客户端controller | `3958720CBB5157232E47601D9212D3CE4F08FF0324F6B980F002FCA9475F128C` |
+
+本次专服使用 `evidence/dedicated17-capture/` 的独立capture启动，核查时runner PID12144及其Java17 write子进程PID15844
+均真实存在。准确运行目录为 `_work/maid-dedicated-acceptance/java17-20261213-060519-279/`：
+其 `runtime.json` 明确引用本节r2冻结生产路径，运行目录专服controller实算SHA也等于本节新值；
+此归属未使用共享latest指针。初次观察时write仍在执行，随后取得以下实际终态。
+
+06:11:49，write日志实际输出AUD-140六个有序 `DEDICATED_EXTINGUISH_JOIN_HANDS_CASE_PASS`、
+AUD-141两个有序 `DEDICATED_EXTINGUISH_OWNER_REACH_CASE_PASS` 及各自唯一summary：
+
+```text
+DEDICATED_EXTINGUISH_JOIN_HANDS_PASS cases=6 joinCallbacks=8 capturedMain=true rereadOffhand=true replacementPreserved=true nativeJoinCancel=true actualSocket=false
+DEDICATED_EXTINGUISH_OWNER_REACH_PASS cases=2 checks=22 joinCallbacks=1 strictTwoBlocks=true nativeJoinCancel=true actualSocket=false
+```
+
+这证明本次Channel夹具修正使上述两套正式检查在完整GTNH的Java17 write中执行完成；
+不表示该进程全部套件、零错误日志或实际socket同步验收通过。
+
+06:12:04，妖精BOUNDARY场景再次报 `fairy look case BOUNDARY timed out after 180 world ticks`，
+随后 `DEDICATED_ACCEPTANCE_FAIL phase=write stage=2`；read未开始。最后观察marker记录
+`elapsed=181 worldTicks=181 fairyTicks=181 targetAlive=true distanceSq=64.0 visible=true yaw=0.0 bearing=-90.0`，
+因此不能把本次超时归因为没有世界 / 妖精tick，也不能以第459节精简开发快测推断完整包已通过。
+`evidence/dedicated17-capture/runner-receipt.json` 实际终态为 `status=EXITED`、`exitCode=1`、
+`runnerCompleted=false`、`frozenInputsUnchanged=true`；生产 / controller / addon仍为本节冻结SHA。
+
+后续按完整包专用诊断检查原生AI调度，定位及夹具修正见第464节；本次失败终态不因后续改动被覆盖。
+Java17 / 25完整专服write/read及242模组客户端visual/1仍须完成，第461节首轮失败保留不覆盖。
+
+## 464. P3 / P6：完整包RNG差异与妖精注视概率夹具（构建、合同及定向运行通过）
+
+完整GTNH的 `config/bugtorch/mixins.cfg` 启用 `replaceRandomInEntity=true`，Entity RNG被替换为
+`jss.util.RandomXoshiro256StarStar`。旧夹具假设原生Random调用序列，逐tick重置到种子453424；
+该种子在完整包替换算法下不命中watch启动概率门，因反复重置而持续拒绝目标注视。
+这与第459节精简开发环境的种子快测条件不同，解释了第463节世界 / 妖精自然tick正常但yaw始终0的现象。
+
+当前仅修改测试夹具：`DedicatedFairyLookChecks.LookProbabilityRandom#nextFloat` 在真实调用栈为
+`EntityFairy$FairyWatchClosest#shouldExecute` / `func_75250_a` 时返回0，在原生
+`EntityAILookIdle` 的同一启动门返回1以抑制其随机频率；其余调用执行 `super.nextFloat()`。
+夹具逐场景记录 `watchGateCalls`、`idleGateCalls`、`otherFloatCalls`，并要求真实watch门调用次数大于0。
+生产目标查找、过滤、4 / 5 / 6优先级、12个case及世界 / 妖精自然tick推进断言保持；
+本项控制的是目标获取专项的随机前置条件，不证明自然概率分布或空闲张望频率等价。
+
+正式runner已将该内部类加入实际来源与唯一owner检查，并对以下四类诊断marker约束格式、次数、场景顺序及位置，
+read拒绝重跑相关前缀：`DEDICATED_FAIRY_MAID_LOOK_RNG`、`DEDICATED_FAIRY_MAID_LOOK_RNG_CALLS`、
+`DEDICATED_FAIRY_MAID_LOOK_OBSERVATION`、`DEDICATED_FAIRY_MAID_LOOK_BOUNDARY_FIXTURE`。
+
+JDK25完整build、正式控制器和私有定向控制器打包以0退出，日志
+`_work/fairy-look-current-20261213/fullpack/build-probability.log` 为 `BUILD SUCCESSFUL in 45s`，
+51项任务中11项执行、40项 up-to-date；正式controller新增内部类后109个类、独立addon6个类均通过Java17 class-file检查。
+
+同目录 `check-formal-contract.ps1` 读取正式runner函数并执行合成日志检查；
+`check-formal-contract-result.json` 为PASS，PowerShell解析错误0，2个正例、11个write反例、50个read反例全部符合预期，
+来源映射形状检查覆盖9个类并包含新内部类断言。该报告明确 `runtimeSourcesStubbed=true`、
+`actualRuntimeJarsVerified=false`、`actualBehaviorVerified=false`，因此只证明日志合同及AST形状，
+不证明实际JAR来源或生产行为。检查时runner SHA为
+`189C51C1381FBF5C5C48D62482AD7BDCC07CE7CDCD2227271E2C6093B270D6EA`。
+
+真实完整包定向运行已启动于 `_work/maid-fairy-look-smoke/release-java17-20261213-062848-591/`；
+`runtime.json` 记录完整源目录 `_work/full-pack-smoke/server-2.9.0`、生产SHA
+`2531AB5A29F6635F028D87FDC85236E33ABD68158153A1C6D1521F68975A7BFA` 及私有定向controller SHA
+`A0208766F7AA9FF8B90F21977FCA4CD6AC9D6C2D0366CEB1ADE8C05F9FEBCBD2`。
+启动观察时PID15284真实存在且Java17启动参数与上述预期SHA一致；随后取得真实终态：
+`verification.json` 为PASS、退出码0，实际Java17.0.21，12个case / 75项检查、44个世界tick与44个妖精tick、
+`manualWorldUpdates=0`。日志各场景记录原RNG类确为 `jss.util.RandomXoshiro256StarStar`，唯一summary为：
+
+```text
+DEDICATED_FAIRY_MAID_LOOK_PASS cases=12 range=8 player=4 maid=5 idle=6 naturalWorldTicks=44 fairyTicks=44 actualSocket=false checks=75
+```
+
+该私有发布控制器从当前正式helper源码编译，其verification实际核对了生产 / controller及相关内部类来源；
+但JAR名称是 `tlm-fairy-look-smoke.jar`，不同于正式 `tlm-dedicated-acceptance.jar`。
+本次定向PASS不证明正式runner的来源、全suite、双JVM write/read或242模组visual/1；后续正式冻结状态见第465节。
+
+## 465. P3 / P6：概率夹具与正式runner收尾后的r3冻结（妖精通过，Trumpet断言失败）
+
+`_work/final-merged-verification-20261213-aud140-r3/frozen-inputs.json` 记录当前构建来源及四个只读输入，
+实际副本哈希均与manifest一致；生产、addon及客户端controller与第463节相同，正式专服controller更新为：
+
+| 输入 | SHA-256 |
+| --- | --- |
+| 生产发布JAR | `2531AB5A29F6635F028D87FDC85236E33ABD68158153A1C6D1521F68975A7BFA` |
+| 专服controller | `BF4E77C09049D35BB3B0745CA4A47BFC47C0101C7ADC822453D225F57F97F837` |
+| 独立addon | `2B76465DB3DE359CDF08AFC02A20BF8265113F41BC6015D53747BB0F365640C9` |
+| 客户端controller | `3958720CBB5157232E47601D9212D3CE4F08FF0324F6B980F002FCA9475F128C` |
+
+manifest SHA为 `A30C3B33ABED252DDA7FF1BEC06EB12BC9A18600D014C816458D59FD0AE76E8A`，
+`required-runner-tokens.json` SHA为 `238BA2D6FC3C9916EAA14D490938BA57951214DB47137F626F0270EB21608572`。
+同目录 `evidence/source-inputs-verified.json` 为PASS，核对四输入、2,990个来源文件、两个runner及233个必需token，
+`javaExecuted=false`；`evidence/jar-verified.json` 为PASS，实际读取6,851个归档项 / 4,396个类和27个必需项，
+base最高Java8，MR的Java17 / 21 / 25有效选择最高major为55 / 65 / 69。
+这是当前r3输入的结构与来源证据，不能据此预记Minecraft全套运行PASS。
+
+r3 Java17正式完整套件已通过独立 `evidence/dedicated17-capture/` 启动，观察时runner PID16060真实存在。
+准确运行目录为 `_work/maid-dedicated-acceptance/java17-20261213-063715-115/`，其runtime明确引用本节r3冻结路径；
+本次归属不使用共享latest指针。启动后取得的实际终态如下。
+
+06:43:44，实际正式 `tlm-dedicated-acceptance.jar` 中的妖精检查完成十二个case，并输出唯一summary：
+
+```text
+DEDICATED_FAIRY_MAID_LOOK_PASS cases=12 range=8 player=4 maid=5 idle=6 naturalWorldTicks=44 fairyTicks=44 actualSocket=false checks=75
+```
+
+这证明第464节概率夹具也在正式controller的完整包Java17 write中执行完成；
+不以该局部summary代表runner全部来源合同、完整write/read或其他suite通过。
+
+紧接着日志出现 `TrumpetZeroRecall... has just earned the achievement [Zun-pets]`，随后
+`DedicatedTrumpetParityChecks.runZeroRecallCase` 抛出 `AssertionError: zero recall produces no extra success chat`，
+输出 `DEDICATED_ACCEPTANCE_FAIL phase=write stage=2`；read未开始。
+当时继续诊断首次 `USE_TRUMPET` 成就广播是否混入夹具收集的messages；该相邻日志不自动证明因果，
+后继实际捕获结果见第466节，不据此预判生产逻辑仍发送了上游不存在的召回数量聊天。
+
+`evidence/dedicated17-capture/runner-receipt.json` 终态为 `status=EXITED`、`exitCode=1`、
+`runnerCompleted=false`、`frozenInputsUnchanged=true`，实际生产 / controller / addon仍为本节冻结SHA。
+本次正式全套验收失败；Java17 / 25完整专服及242模组客户端visual/1仍待完成，
+第461、463节失败与第464节私有专项边界均保留。
+
+## 466. P3 / P6：Trumpet加入提示污染实证与HOME实际RNG夹具（后续构建及定向结果见第467节）
+
+r3失败后，旧诊断运行 `_work/trumpet-home-current-20261213/runs/release-java17-20261213-065303-039/`
+在 `stdout.log` 第3292、3304行实际输出同一失败，零召回检查的消息列表只有一个
+`TranslatableComponent{key='yamcore.char.protection.give', ...}`。结果文件实际名为
+`trumpet-home-result.txt`，内容FAIL；外层runner以1退出。`process-state.json` 另记录Java PID16296
+已EXITED、exitCode=0：这是控制器捕获失败后正常停止游戏的退出码，不能与外层runner的失败码混淆。
+运行生产SHA为 `2531AB5A29F6635F028D87FDC85236E33ABD68158153A1C6D1521F68975A7BFA`，
+旧私有诊断controller SHA为 `6AB7C94D7486DC10BE80ECC9FFCE0C71AC34AC96805BF18BF618F155E815E241`。
+
+`_work/trumpet-home-current-20261213/chat-origin-review.md` 及其原始字节码审阅位于
+`_work/fairy-look-current-20261213/fullpack/trumpet-chat-review/`；这些只读文件保留诊断尚未出结果时的历史措辞。
+实际安装的 `AngerMod-1.0.7.jar` SHA为 `6FA83C2A23C5A43733F2DBCCFDD7A105966EC6C810138CA2562FD5415714A434`，
+其 `PlayerSpawnProtection#onPlayerSpawn(EntityJoinWorldEvent)` 经 `protectPlayer` 构造上述key，
+调用玩家虚方法 `func_145747_a`，可到达夹具 `TrackingPlayer#addChatMessage`。
+完整源包 `config/angermod.cfg` 启用spawn-protection、maxDuration=90，因此新生存玩家加入时会产生该setup提示。
+原生成就广播则从StatisticsFile经ServerConfigurationManager向在线玩家发包，不调用该覆盖方法；
+不能根据相邻 `[Zun-pets]` 日志去过滤 `chat.type.achievement`，也不能将这次失败登记为生产Trumpet额外召回聊天。
+
+当前仅修正消息夹具：TrackingPlayer初始将全部消息保存在setupMessages；调用原生
+`ItemTrumpet#onPlayerStoppedUsing` 前只允许一次切换到operation捕获，并检查setup中没有召回 / 未加载提示key，
+输出setup原消息作为证据。之后所有消息原样留在operation messages，不清空、不按key过滤。
+原零召回、跨维已加载、本维召回的零操作消息断言，以及真正卸载场景恰一条UNLOADED_KEY、参数1和无召回数量聊天
+断言均保留；原生ring、成就和完整GTNH监听器继续执行。
+
+同轮另修正 `DedicatedHomeMealSnapshotChecks#rng` 的期望来源：完整包BugTorch可替换女仆RNG，
+此前以 `new Random(seed)` 对照可能与实际算法不同。现对实际 `maid.getRNG()` 设置seed，先取期望nextInt后恢复同seed再执行HOME；
+正余数场景先从同一实际RNG取得nextInt(15)及后续nextInt，再恢复seed并执行原生开始链。
+因此仍严格验证整倍数 / 零营养不推进RNG、正余数恰推进一次、对应好感和冷却，未替换生产随机源或改断言为任意结果。
+
+上述setup / operation和HOME预采样修正后续已执行完整构建与定向运行，实际范围和新的失败见第467节。
+旧诊断FAIL保留；最终仍需新冻结输入的Java17 / 25完整专服write/read和242模组visual/1。
+
+## 467. P3 / P6：Trumpet捕获修正构建及真实区块卸载等待（定向前两例通过，后续失败）
+
+包含第466节消息捕获和HOME实际RNG预采样修正的JDK25完整构建以0退出，
+`_work/trumpet-home-current-20261213/build-capture.log` 为 `BUILD SUCCESSFUL in 49s`，
+51项任务中12项执行、39项 up-to-date；正式controller109个类及独立addon6个类均通过Java17 class-file检查。
+生产SHA仍为 `2531AB5A29F6635F028D87FDC85236E33ABD68158153A1C6D1521F68975A7BFA`，
+正式controller SHA为 `584CDF146B2706055C1B872B4FAD77457B8940523E809ACB99FC3A3BA935EDD0`。
+
+定向运行 `_work/trumpet-home-current-20261213/runs/release-java17-20261213-070223-541/` 使用同生产SHA，
+私有controller SHA为 `07D5BB8B9FE304B405A6708866F5E601530B6D6903D7959596E57DFCAEDA5142`。
+其 `stdout.log` 第3290、3293行实际将 `yamcore.char.protection.give` 留在 `TRUMPET_FIXTURE_SETUP_MESSAGES`，
+随后依次输出 `MAID_TRUMPET_CASE_PASS case=zero-recall-no-chat` 和
+`MAID_TRUMPET_CASE_PASS case=loaded-cross-dimension-excluded`。
+07:07:36再报 `AssertionError: server chunk provider performs the real chunk unload`，
+`trumpet-home-result.txt=FAIL`，外层runner以1退出；Java PID1548的 `process-state.json` 为EXITED、exitCode=0。
+HOME场景尚未执行，因此本次构建不能外推其动态断言通过。
+
+对完整包Hodgepodge 2.7.221配置与字节码的后继核查确认：`speedupChunkUnload=true`、
+`throttleChunkGeneration=true`；FastUnload路径调用 `ChunkGenScheduler#shouldProtectFromUnload`，
+DeferPopulation路径登记未完成地形，scheduler内部地形保护使用600个服务器tick。
+这为旧夹具连续手动调用10次 `unloadQueuedChunks` 后仍在provider中的失败提供强解释；
+但本次日志未直接读取失败瞬间scheduler的内部status，不能把字节码路径推断写成当时状态的直接观测。
+
+当前测试夹具已改为：begin只排入原生卸载队列，不再手动调用卸载10次；后续真实server END tick最多等待1200个
+`MinecraftServer#getTickCounter` tick，并在仍存在时维持原生queue。等待中记录server / world tick、provider和实体是否仍在，
+持续要求女仆存活；只有provider与loadedEntityList都移除后才继续原有持久索引、全维已加载查询及准确未加载提示检查。
+Nether目标区块中心另放安全地面、清空站位空间，防止自然等待期间跌落或窒息，不替代卸载断言。
+前述49秒构建不证明后续自然等待源码已编译；其新完整构建与动态结果见第468节。
+
+`_work/final-merged-verification-20261213-aud140-r4/` 已冻结上述旧controller输入，但未运行游戏、未完成静态verifier；
+后续卸载夹具改动使该冻结输入不能代表当前源码。r4保留不覆盖；新构建后的r5冻结见第468节，
+最终仍须正式同冻结包Java17 / 25完整专服write/read和242模组visual/1。
+
+## 468. P3 / P6：自然卸载及HOME定向通过、r5正式冻结（后续Java17完整结果见第469节）
+
+包含自然等待及安全站位修正的JDK25完整构建实际以0退出，
+`_work/trumpet-home-current-20261213/build-natural-unload.log` 为 `BUILD SUCCESSFUL in 54s`，
+51项任务中12项执行、39项 up-to-date；正式controller109个类及独立addon6个类通过Java17 class-file检查。
+
+私有完整包定向运行 `_work/trumpet-home-current-20261213/runs/release-java17-20261213-071559-792/` 的
+`trumpet-home-result.txt` 和 `verification.json` 均为PASS，外层runner以0退出，Java PID17284亦EXITED、exitCode=0。
+runtime记录生产SHA仍为 `2531AB5A29F6635F028D87FDC85236E33ABD68158153A1C6D1521F68975A7BFA`，
+私有controller SHA为 `64E56974B5C3289AE153E1D32DDFEDFB562E340CD24EB56623175311D46194F3`。
+`stdout.log` 第3299–3307行实际记录serverTicks与worldTicks同步推进1、100、200、300、400、500、600；
+前六个观察点provider / 实体仍在且存活，第600tick为 `chunkPresent=false entityPresent=false alive=true`。
+这是自然卸载结果的直接观察，与第467节600tick字节码保护解释一致；不追加未记录的scheduler内部状态断言。
+之后四个Trumpet case及五个HOME case依序通过，真实summary为：
+
+```text
+DEDICATED_TRUMPET_PASS cases=4 checks=1233 actualWorldServer=true realChunkUnload=true loadedCrossDimension=true currentDimensionRecall=true actualSocket=false
+MAID_HOME_MEAL_SNAPSHOT_PASS mode=all cases=5 checks=51 manualEntityTicks=8 realBaubleCallbacks=true nativeParticlePackets=true schedulerDriven=false actualSocket=false
+```
+
+HOME此次真正执行了包括实际RNG消费在内的五例，8次手动实体tick属于既有HOME延迟粒子反馈检查，
+不作为自然调度或真实socket证据。此私有 `tlm-trumpet-home-smoke.jar` 结果不替代正式controller来源、全suite及双JVM write/read验收。
+
+新正式冻结目录为 `_work/final-merged-verification-20261213-aud140-r5/`，四个只读副本实际SHA均与manifest一致：
+
+| 输入 | SHA-256 |
+| --- | --- |
+| 生产发布JAR | `2531AB5A29F6635F028D87FDC85236E33ABD68158153A1C6D1521F68975A7BFA` |
+| 专服controller | `863ACD9A52BE1F2C2CEC18EA44086A60CFF5A536302BF798C9D91680B29CA607` |
+| 独立addon | `2B76465DB3DE359CDF08AFC02A20BF8265113F41BC6015D53747BB0F365640C9` |
+| 客户端controller | `3958720CBB5157232E47601D9212D3CE4F08FF0324F6B980F002FCA9475F128C` |
+
+manifest SHA为 `6B7DECA992F492459CF93B8D8B64A2078DDF49F883E52A20DD955E45946FC00C`，
+requirements SHA为 `238BA2D6FC3C9916EAA14D490938BA57951214DB47137F626F0270EB21608572`。
+`evidence/source-inputs-verified.json` 为PASS：四输入、2,990个来源文件、两个runner及233个必需token，
+`javaExecuted=false`；`evidence/jar-verified.json` 为PASS，生产归档结构范围与第465节相同。
+这证明r5静态结构及来源一致，不代表正式动态验收通过。
+
+r5 Java17完整正式套件已通过独立 `evidence/dedicated17-capture/` 启动，观察时runner PID14956真实存在；
+准确运行目录为 `_work/maid-dedicated-acceptance/java17-20261213-072258-237/`，runtime精确引用r5冻结生产路径，
+不依赖共享latest指针。启动后取得的Java17完整write/read及正式verifier终态见第469节；
+当时同冻结包Java25完整专服及242模组客户端visual/1仍待完成，不外推为全目标PASS；后续Java25正式终态见第471节。
+
+## 469. P3 / P6：r5冻结发布包Java17完整GTNH正式write/read通过
+
+`_work/maid-dedicated-acceptance/java17-20261213-072258-237/` 的
+`dedicated-result-write.txt` 与 `dedicated-result-read.txt` 均为PASS；两阶段实际日志分别输出
+`DEDICATED_ACCEPTANCE_COMPLETE_PASS phase=write java=17.0.21` 和read对应marker，随后正常Stopping server。
+独立capture的 `evidence/dedicated17-capture/runner-receipt.json` 为EXITED、exitCode=0、
+`runnerCompleted=true`、`frozenInputsUnchanged=true`，准确run归属与第468节一致。
+
+`_work/final-merged-verification-20261213-aud140-r5/evidence/dedicated17-verified.json` 为PASS，
+verifier以0退出，检查正式runner全套write/read合同、来源与副本SHA、有序case / 唯一summary及read防重。
+实际完整GTNH源包保留217个来源JAR、运行副本220个、源输入221个，必需runner token为233个；
+实际Java17.0.21，`actualSocket=false`。生产SHA与第468节相同，正式controller SHA为
+`863ACD9A52BE1F2C2CEC18EA44086A60CFF5A536302BF798C9D91680B29CA607`，runner SHA为
+`189C51C1381FBF5C5C48D62482AD7BDCC07CE7CDCD2227271E2C6093B270D6EA`。
+write / read日志SHA分别为 `056A86C5A936D86EF77637935CCDEB730D3C739CCACEFAC9F28F4CFEF8E81DF2`、
+`F2EAF2211E6578040865ACFFB061787284693BECE3524FE250055875B2074268`。
+
+本轮相关正式summary实际包括：
+
+| 检查 | 实际证据 |
+| --- | --- |
+| 妖精注视 | 12例 / 75检查，44世界tick与44妖精tick，4 / 5 / 6优先级 |
+| 拾取API | 52例 / 231检查，真实入口 / 回调策略 / nearby，无手动世界更新 |
+| 拾取批次 | 45例 / 908检查，真实世界选择、精确事件轨迹和混合顺序 |
+| 御币主手 | 2例 / 20检查，实际Backhand API和原生方块使用 |
+| 仆人铃 | 2例 / 7检查，实际WorldServer |
+| Trumpet | 4例 / 1,311检查，实际区块卸载、跨维已加载排除及本维召回 |
+| HOME快照 | 5例 / 51检查 / 8手动实体tick，真实饰品回调及原生粒子包 |
+| 灭火换手 | 6例 / 8次真实加入回调，主手快照 / 副手重读 / 替换物保留 |
+| 灭火距离 | 2例 / 22检查 / 1次加入回调，严格两格边界 |
+
+Joy生命周期八例、座椅取消加入两例、灭火仅主手一例marker亦实际出现；read实际通过备份恢复及
+`DEDICATED_NO_AI_CROSS_JVM_NBT_PASS disabled=true xp=73 legacyDefault=true`，且正式runner拒绝write-only套件重跑。
+这些结果证明本节冻结输入的Java17完整正式验收通过；不是所有第三方、真实socket、零错误日志或所有动画帧的穷尽证明。
+当时同冻结包Java25完整专服正在运行，尚无终态；后续正式终态见第471节。242模组客户端visual/1亦未完成，不能据Java17提前关闭总目标。
+第461、463、465节旧失败和第464、468节私有专项均保留原范围。
+
+## 470. P4 / P6：Java17验收后CUA预检（未取得游戏目标、未输入）
+
+后续尝试恢复CUA文档时，`rewriteDocumentation` 因会话idle reset而未执行；随后 `cua.getState()` 的
+native list_apps路径超时，`listWindows` 也超时。未取得可操作游戏窗口，也未发送任何游戏输入。
+这只记录本次具体工具调用结果，不外推所有原生工具都失败，也不表明系统IME功能失败。
+系统IME组合、候选选择、焦点切换及有输出设备的真人听测仍开放，不能用该预检或既有自动化事件替代。
+
+## 471. P3 / P6：r5冻结发布包Java25完整GTNH正式write/read通过
+
+`_work/maid-dedicated-acceptance/java25-20261213-073531-684/` 的
+`dedicated-result-write.txt` 与 `dedicated-result-read.txt` 均为PASS；两阶段实际输出
+`DEDICATED_ACCEPTANCE_COMPLETE_PASS phase=write java=25.0.5.1` 和read对应marker，随后正常Stopping server。
+独立capture的 `evidence/dedicated25-capture/runner-receipt.json` 为EXITED、exitCode=0、
+`runnerCompleted=true`、`frozenInputsUnchanged=true`，实际runner PID21376。
+
+`_work/final-merged-verification-20261213-aud140-r5/evidence/dedicated25-verified.json` 为PASS，
+独立verifier以0退出，核对完整正式write/read合同、来源与副本SHA、有序case / 唯一summary及read防重。
+实际Java为Temurin25.0.5.1+2；220个运行副本、221个源输入、217个保留来源JAR及233个必需token均与正式合同一致。
+生产SHA为 `2531AB5A29F6635F028D87FDC85236E33ABD68158153A1C6D1521F68975A7BFA`，
+正式controller SHA为 `863ACD9A52BE1F2C2CEC18EA44086A60CFF5A536302BF798C9D91680B29CA607`，
+runner SHA为 `189C51C1381FBF5C5C48D62482AD7BDCC07CE7CDCD2227271E2C6093B270D6EA`；
+均与第468–469节的同一r5冻结输入一致。write / read日志SHA分别为
+`6A16FA2D105FD1370AFA2173A6CA51227D56A1351B287F1B1B5EB71945F430C7`、
+`3B196FDB4FD9C4F69BCF80BD308A13168639F1436EC83C9E208A3D1214BABF21`。
+
+本轮相关正式summary实际通过：妖精12例 / 75检查 / 44世界与妖精自然tick；拾取API52例 / 231检查；
+拾取批次45例 / 908检查；御币主手2例 / 20检查；仆人铃2例 / 7检查；Trumpet4例 / 1,311检查；
+HOME快照5例 / 51检查 / 8手动实体tick；灭火换手6例 / 8次真实加入回调；严格主人距离2例 / 22检查。
+座椅取消加入两例marker亦实际出现。Trumpet本次自然卸载日志在server / world第600tick记录
+`chunkPresent=false entityPresent=true alive=true`，第639tick才同时记录chunk / entity均移除且仍存活，
+没有以私有定向的第600tick结果替代本次真实观察。read实际通过
+`DEDICATED_NO_AI_CROSS_JVM_NBT_PASS disabled=true xp=73 legacyDefault=true`，且未重跑write-only套件。
+
+由第469及本节共同证明同冻结输入Java17和Java25完整正式专服write/read均通过；
+`actualSocket=false`、HOME手动tick及历史失败范围继续保留，不作真实socket或全系统穷尽等价证明。
+当时242模组客户端 `visual-1-20261213-074647-274` 已启动，尚无终态；后续自动验收终态见第472节。
+103张新图实审、系统IME及有输出设备真人听测仍待完成，不能据双版本专服提前关闭总目标。
+
+第470节后续在 `@oai/sky` 初始化完成后，`sky.list_apps()` 首次超时，按恢复流程重试成功返回应用 / 窗口列表；
+尚未选择或操作游戏窗口，未发送游戏输入。本次成功枚举不等同系统IME验收，也不覆盖第470节当时的超时记录。
+
+## 472. P5 / P6：r5冻结发布包完整GTNH客户端visual/1自动验收通过
+
+实际运行 `_work/maid-full-pack-smoke/visual-1-20261213-074647-274/` 的 `result.txt=PASS`，
+08:08:51输出 `MAID_CLIENT_COMPLETE_PASS mode=visual`；客户端runner及独立verifier均以0退出。
+独立capture的 `evidence/client-capture/runner-receipt.json` 为EXITED、exitCode=0、
+`runnerCompleted=true`、`frozenInputsUnchanged=true`，准确归档为
+`runs/20261213-075205-274/count-1/`，不依赖共享latest指针。
+
+`_work/final-merged-verification-20261213-aud140-r5/evidence/client-verified.json` 为PASS：
+核对243个运行JAR、241个保留来源、19个必需marker、103张截图及其逐图长度 / SHA；
+另核对430项粒子检查、2次Clay分派和128个碎片。实际Java17.0.21、Mesa26 llvmpipe；
+生产SHA为 `2531AB5A29F6635F028D87FDC85236E33ABD68158153A1C6D1521F68975A7BFA`，
+客户端controller SHA为 `3958720CBB5157232E47601D9212D3CE4F08FF0324F6B980F002FCA9475F128C`，
+runner SHA为 `7591AA5EF9B54AF51CBE04DECDA88DA533B962D529182E906B567CDE50BEEC95`。
+stdout SHA为 `B10C1BC8D93B308199C6B4F5E8FC394C3D381274B49C239598A25DE77A317356`，
+完整客户端报告SHA为 `DBA25DF9E6825483150C12F81F168248F8A56D4E6232DC994EF3D8BEAED1DCCD`。
+
+`evidence/client-placeholder-verified.json` 同为PASS，精确要求下列summary仅出现一次、无FAIL；
+实际stdout第6008行与报告均确认：
+
+```text
+MAID_ENTITY_PLACEHOLDER_PASS recipes=3 names=true atlas=true model-precedence=true fallback=true animated=2 render=true reload=true
+```
+
+这在最终冻结完整包中覆盖AUD-136的三种配方名称、atlas、模型优先级、回退、两种动画、实际绘制及资源重载，
+不再借用第454节的开发实例结果。附件实际输出41模型 / 82前后视图，另有16页图集、4张GUI与1张世界图，
+共103张；当时实际内容审阅另行进行，后续103张实审结果见第473节。报告的 `actualScreenshotReview=false` 不因哈希 / 数量通过而改变。
+
+皮肤选择页此次运行较慢。08:07:29的只读线程快照
+`_work/final-merged-verification-20261213-aud140-r5/client-thread-observation-0807.txt`
+显示Client thread为RUNNABLE，栈在 `GL11C#nglDrawElements`、`RenderMaid` 和 `GuiMaidSkin` 渲染路径；
+随后实际输出声音页及完整完成marker，不能将观察等待超时当作游戏失败，也不据该快照定位唯一性能原因。
+未修改生产渲染或声称性能优化完成，性能仍按用户要求暂缓。
+
+本次stdout第5813–5833行记录OpenAL无法打开默认ALC输出设备并进入Silent Mode；
+声音页、关键帧 / 播放事件通过不代表实际声音输出或真人听感通过。
+由第468–469、471及本节确认同冻结输入的构建 / 静态、双版本正式专服及完整客户端自动验收均通过；
+当时103张新图实际审阅仍待完成，后续结果见第473节；系统IME组合 / 候选 / 焦点、
+有输出设备真人音量 / 失真 / 声道 / 空间感验收仍开放，不据自动验收提前关闭总目标，
+也不宣称全部第三方、真实socket或所有动画帧穷尽等价。
+
+## 473. P5 / P6：r5客户端103张新截图实际审阅完成
+
+本次全部103张源图均已实际显示并查看，来自第472节唯一归档
+`visual-1-20261213-074647-274/runs/20261213-075205-274/count-1/screenshots/`，未借用旧轮图片。
+根代理查看四张完整图集联系表的16页图集，以及4张GUI和1张world原图；两名审阅代理分别查看
+`details-01.png`至`details-10.png`的40张来源、`details-11.png`至`details-21.png`的42张来源，
+并分别回看4张和5张1536×1280原图确认复杂遮挡及细线。详情共41模型的82张front/back视图。
+
+独立观察和汇总保存在 `_work/final-merged-verification-20261213-aud140-r5/evidence/screenshot-review/`：
+
+| 记录 | 实际范围 | SHA-256 |
+| --- | --- | --- |
+| `gallery-gui-world-review.md` | 16页图集 + 4 GUI + 1 world，21源图 | `68D1FDFFB09215D82DBCF4808559057BEB04BC40180F8EB24752EAA83F9E9AB1` |
+| `details-01-10-review.md` | 前20模型的40源视图 | `43CE4CEFD154D49D0D97B1789B90344C1105C92A52F1486805F237D6A769EA17` |
+| `details-11-21-review.md` | 后21模型的42源视图 | `491478E4412EE5E3B96674D1FF104CC9E74DB6CD526314243C0CD2149D6B0EDD` |
+| `aggregate-actual-review.md` | 独立核读上述记录与映射的103图汇总 | `7A4DD8AE2E8A9F96484C95FBB8068319BCE9696BD6AC776B341B1E642241F3EC` |
+
+汇总者核对21 + 40 + 42 = 103个不重名来源，精确覆盖第472节报告的全部图片，
+重新核对103张源图和25张联系表SHA均与准备manifest一致；manifest SHA为
+`88BB86DD700078C6FBA9914A7AC25056C54A627052CFC609F53DDE0332616B8B`。
+这些核对仅绑定材料身份；实际观看结论来自上述三份独立观察记录，而非计数或非空像素。
+
+在所审固定角度、时刻及尺度内，未确认新增生产实现缺陷：详情模型及外延造型完整入画，
+未确认图边截头截脚、翼尖裁断、紫黑missing纹理棋盘、整个人形消失或附件明显漂离。
+主界面、配置、皮肤与声音四张GUI的面板 / 字体 / 控件和预览可辨，world为GUI关闭后的实际世界场景。
+以下实际外观与边界继续保留，不能以“通过”概括为无遮挡或所有姿态无穿插：
+
+- 大翼、尾、火焰和光环在图集可跨格，图集缩略图不证明完整边界；详情图提供本次独立取景证据。
+- flower_candy薄翼外缘竖向点状亮线经原图确认，daiyousei翼缘也有细点线；未凭单帧断定透明边或三角面原因，
+  不声明无透明面伪影。pajinyi白色斜刃 / 紫发头饰与骷髅叠合，复杂背部遮挡背包；Junko紫焰遮住背剑部分。
+- Keiki弯曲部件遮背包下部，Ran九尾遮红背包主体而肩剑露出，Yukari斜带与人物 / 背包投影叠合；
+  Genjii龟形两个方向均不见人形附件。单张不可见未直接判为附件丢失。
+- Okina白色双线门框与人物前方相交，Kikuri金色圆盘 / 人物配饱和紫环，Utsuho背翼大面积纯白仅边缘少量深色；
+  均回原图确认，未将特殊颜色本身诊断为missing纹理，也未误写为羽纹全部可见或上游逐像素等价。
+- 声音页捕获时尚未选择包、预览列空白；皮肤页单帧不测加载 / 渲染等待，不作音频或性能通过依据。
+
+准备manifest及自动报告的pending / `actualScreenshotReview=false`保留为当时步骤记录，
+本节和独立汇总承载其后的实际审阅结论。由第468–469、471–473节确认本轮已知实现切片的构建、
+固定输入正式双版本专服、完整客户端自动验收及103张新图实际审阅完成；仅按所列覆盖范围关闭实现项。
+固定帧不覆盖全部动画、相机、坐姿 / 死亡或装备组合，也不证明任意附件无穿插、真实socket或全部第三方兼容。
+系统IME与有输出设备真人听测仍须各自实际验收；本次Silent Mode和截图审阅均不关闭它们，未提前结束总目标。
+
+## 474. P4 / P5 / P6：r5真实窗口已准备，IME工具调用与音频输出仍阻塞
+
+在第472节自动验收完成后，以其真实run准备隔离交互实例
+`_work/final-merged-verification-20261213-aud140-r5/manual-client-20261213-081355-215/`。
+`manual-preparation.json` 记录同生产SHA `2531AB5A29F6635F028D87FDC85236E33ABD68158153A1C6D1521F68975A7BFA`、
+243个手工运行JAR、排除唯一自动visual控制器、`headless=false`，保留Mesa26和Java17；
+该准备阶段的 `started=false` 是历史步骤，实际启动以独立 `manual-process.json` 为准：
+Java PID7012于08:17:58启动。后续实际进程检查仍存活，窗口标题为 `GT: New Horizons 2.9.0`；
+08:26–08:27的日志继续输出帧节奏记录，不能把工具观察失败当作游戏已停止。
+
+根代理的原生控制会话idle reset后重新初始化 `@oai/sky`；`sky.list_windows()` 初次及规定重试均超时，
+随后reset JS、重新初始化后再试仍超时，按恢复流程停止此次UI控制。没有取得工具返回的唯一游戏窗口对象，
+也没有发送游戏输入；进程窗口标题不能替代实际可操作窗口及IME组合 / 候选 / 焦点切换证据。
+第471节曾成功枚举应用的结果仍保留，不据本次失败宣称所有工具永久不可用，也不诊断IME功能损坏。
+
+本次手工实例 `manual.stdout.log` 在08:20:43和08:23:21均记录
+`Could not open ALC device: default`，随后进入Silent Mode；这是当前实例的实际输出设备失败，
+不是沿用旧visual推断。只读 `Win32_SoundDevice` 和MMDevices Audio Render注册表查询均返回0项，
+没有取得可用于验收的输出设备；不将该查询扩展为所有可能外部设备的永久不存在证明。
+真人音量、失真、声道与空间感仍未验收，等待的用户听测信息尚无回复，不把无回复当作通过或范围排除。
+
+本轮构建、专项、固定输入双版本专服、完整客户端自动验收和103张新图实审均已有证据；
+剩余系统IME须取得实际窗口操作记录，真人音频须有可用输出设备及真实听感反馈。
+性能优化继续暂缓；真实socket、穷尽第三方或所有动画帧等既有边界没有新增为本次人工门槛。
+目前证据不足以关闭这两项，不能宣称总goal完成。

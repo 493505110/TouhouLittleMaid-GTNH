@@ -122,9 +122,8 @@ public abstract class BlockJoy extends Block {
         }
         EntitySit sit = new EntitySit(world, x + 0.5D, y + sitY(), z + 0.5D, getTypeName(), x, y, z);
         sit.rotationYaw = sitYaw(world.getBlockMetadata(x, y, z));
-        if (!world.spawnEntityInWorld(sit)) {
-            return false;
-        }
+        // PORT: upstream BlockJoy continues to record and mount the seat even when a join listener cancels it.
+        world.spawnEntityInWorld(sit);
         joy.setSitEntityId(sit.getEntityId());
         passenger.mountEntity(sit);
         if (passenger instanceof EntityMaid maid && maid.ridingEntity == sit) {

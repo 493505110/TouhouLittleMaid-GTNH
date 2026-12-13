@@ -558,7 +558,7 @@ public final class DedicatedAcceptanceSmoke {
                 }
                 if ("write".equals(phase()) && !this.storedMotion.step(world)) return;
                 if ("write".equals(phase()) && !this.fairyLookChecked) {
-                    if (!this.fairyLook.step(world)) return;
+                    if (!this.fairyLook.step(world, this)) return;
                     this.fairyLookChecked = true;
                 }
                 if ("write".equals(phase()) && !this.trumpetChecked) {

@@ -1,9 +1,9 @@
-# 上游差异审计（2026-12-12 续查）
+# 上游差异审计（2026-12-13 续查）
 
-本轮已实现 AUD-129–136；AUD-129–135 已接入正式专服 runner，AUD-136 的配方名称、图标、动画资源及资源重载适配已加入。JDK 25 完整构建、专服 controller/addon class-file 检查和 AUD-136 Mesa 26 客户端专项通过；AUD-129–135 的最终 Java 17 / 25 发布包 write/read 与完整客户端 visual/1 仍待同一冻结输入验收，本记录不把源码接线或普通构建视为最终整包通过。性能优化继续按用户要求暂缓。
+本轮已实现 AUD-129–141；r5冻结生产SHA `2531AB5A29F6635F028D87FDC85236E33ABD68158153A1C6D1521F68975A7BFA` 的JDK25构建、结构 / 来源、Java17与Java25完整GTNH正式write/read及完整客户端visual/1自动验收均已通过。双版本专服各自核对220个运行副本、221个源输入及233个必需token；客户端核对243个运行JAR、19个marker和103张截图，runner和独立verifier均以0退出，AUD-136精确summary唯一，见 `TESTING.md` 第468–469、471–473节。103张新图实审已完成且无新增确认缺陷，系统IME及真人听测仍待完成，不据自动验收关闭总目标。旧失败与私有专项按第461、463–468节保留。性能优化继续按用户要求暂缓。
 
-2026-12-12 收尾：AUD-93–100 最新固定生产 SHA `DF38BA768A76FC7EB4A462A77302F8937F9B7E650110A572292EF9B33ABF308B` 的 JDK 25 构建 / 结构、Java 17 / 25 专服 write / read 及完整客户端 visual 均通过；终态及实际截图审阅范围统一见 `TESTING.md` 第 426 节。此前版本阶段记录保留在下文，不用于替代最新输入的结果。
-系统 IME 和真人听测仍开放；大量同屏性能优化按用户要求暂缓，见 `TESTING.md` 第 428 节。
+2026-12-12 收尾：AUD-93–100 历史固定生产 SHA `DF38BA768A76FC7EB4A462A77302F8937F9B7E650110A572292EF9B33ABF308B` 的 JDK 25 构建 / 结构、Java 17 / 25 专服 write / read 及完整客户端 visual 均通过；终态及实际截图审阅范围统一见 `TESTING.md` 第 426 节。此前版本阶段记录保留在下文，不用于替代最新输入的结果。
+系统IME和真人听测仍开放；r5真实交互窗口已启动，但本次原生窗口枚举按恢复流程仍超时、没有游戏输入，手工实例默认音频设备亦失败 / Silent Mode，未取得真人听测反馈。不计系统IME成功或功能失败，当前阻塞及历史边界见 `TESTING.md` 第462、470–471、474节。大量同屏性能优化按用户要求暂缓，见第428节。
 固定包通过后继续审计确认 AUD-101 照片运动 / 落距及石板角度、AUD-102 罗盘额外归属限制、
 AUD-103 罗盘清除日程的重置规则；AUD-101 已修复并通过 JDK 25 构建和 Java 17 发布包七场景专项，
 AUD-102 / 103 也已修复并通过两项独立负基线、42 场景 / 633 项检查及共享回归。续查另确认 AUD-104 装瓶末瓶绕过原生恢复 / 销毁、
@@ -17,14 +17,14 @@ AUD-108 已修复并通过完整构建和原生联合专项；AUD-107 也已完�
 用餐续查的 AUD-109 自主进食余栈事件与 AUD-110 家园普通餐额外回血已修复，
 同冻结发布包80场景 / 3,210项检查及正式接线完整构建通过；AUD-111、113–119已分别完成修复及专项，
 120装备事件也已修复并通过专项 / 既有回归；121–126、128已完成修复及独立专项；
-127仍待最终整包验收；129–135已实现并接入正式runner但动态验收仍待处理；136已实现并通过Mesa 26客户端专项但待最终冻结包验收；
+127及129–135、138–141已随r5完成Java17、Java25正式完整write/read与完整客户端自动回归；136已在最终冻结包客户端通过精确summary核验；103张新截图实审已完成且无新增确认缺陷，独立人工门槛仍待完成；
 不能据 AUD-93–100 的包验收宣称全部已知差异关闭。
 
 第十三、十四轮确认的 AUD-61–68 已逐片修复并完成对应构建 / 专项。
 第十五轮发现的 P 点独立计时、刷怪蛋实体碰撞面和载具命名牌入口（AUD-69–71）均已修复并通过专项。
 续查确认的扫帚换乘、投掷 P 点取消生成消费及载具放置取消生成消费（AUD-72–74）也已修复并通过专项；后续固定发布包整包证据见第 416、426 节。
 
-当前 AUD-93–100 固定生产包 SHA-256 为 `DF38BA768A76FC7EB4A462A77302F8937F9B7E650110A572292EF9B33ABF308B`；JDK 25 完整构建 / 包结构及同 SHA 的 Java 17、Java 25 专服 write / read 均通过。完整 GTNH 客户端 `visual-1-20261212-004351-320` 也已通过，runner 以 0 退出；独立 verifier 核对 243 个运行 JAR、19 个必需 marker 和 103 张截图。该终态对应 DF38 输入，不借用旧 SHA 结果；第 426 节记录运行证据及实际截图审阅范围。
+历史 AUD-93–100 固定生产包 SHA-256 为 `DF38BA768A76FC7EB4A462A77302F8937F9B7E650110A572292EF9B33ABF308B`；JDK 25 完整构建 / 包结构及同 SHA 的 Java 17、Java 25 专服 write / read 均通过。完整 GTNH 客户端 `visual-1-20261212-004351-320` 也已通过，runner 以 0 退出；独立 verifier 核对 243 个运行 JAR、19 个必需 marker 和 103 张截图。该终态对应 DF38 输入，不借用旧 SHA 结果；第 426 节记录运行证据及实际截图审阅范围。
 
 第十二轮在第十一轮修复期间续查网络 / 库存，新增 AUD-59–60：黑名单遗漏手部 / 炉输入，
 以及护甲槽拒绝原生头部装备和 Forge hook。两项已修复；AUD-60 也已补齐后续发现的原生热键入口。
@@ -2146,6 +2146,10 @@ dispatcher 重复调用自定义 hook，失败日志没有给出实际数量；�
 - 候选不改变选餐阶段的 HOME 资格、座椅、容量及冷却条件，仅对齐已选规则的开始效果。
   五组独立负例、真实原生粒子包捕获和正式接线证据位于
   `_work/home-meal-start-snapshot-20261212/`；内存 channel 捕获不代表实际 socket 客户端显示。
+- 完整GTNH的BugTorch可替换Entity RNG，正式HOME随机夹具此前用 `new Random(seed)` 推导期望，
+  与运行时算法可能不同。当前改用女仆实际RNG先采样再恢复相同seed，保留零 / 非正余数不抽样及正余数恰一次抽样断言；
+  此为夹具修正，无生产行为改动。首次后继定向在Trumpet卸载失败未执行HOME；自然等待修正后的JDK25完整构建及
+  私有完整包Java17定向HOME all5 / 51检查 / 8手动tick通过，正式冻结全套仍待完成，见 `TESTING.md` 第466–468节，既有历史专项结果不改写。
 
 ### AUD-120：同引用食物完成额外发布使用手装备事件
 
@@ -2282,7 +2286,7 @@ dispatcher 重复调用自定义 hook，失败日志没有给出实际数量；�
 ### AUD-129：妖精闲置女仆注视目标与获取过滤
 
 - 阶段 P3，严重度低；2026-12-12 已应用共享工作树并接入正式专服 write。JDK 25 build 通过；
-  十二例正式专服动态验收和最终双 Java 发布包 write/read 待执行，本项保持开放。
+  r5 Java17、Java25正式完整write/read均通过，十二例 / 75检查 / 44自然tick有实际证据；完整客户端自动验收及103张新截图实审已完成，未发现新增确认缺陷，按所列范围关闭本实现项。
 - U `entity/monster/EntityFairy.java:89–96` 注册玩家、女仆、随机张望目标，优先级为 4 / 5 / 6，
   两个注视目标范围均为 8 格；L 原先只有玩家优先级 4 与随机张望优先级 5，没有女仆注视目标。
 - 目标 1.7.10 `EntityAIWatchClosest#shouldExecute` 对非玩家只按扩展 AABB 查找，距离门在
@@ -2302,53 +2306,59 @@ dispatcher 重复调用自定义 hook，失败日志没有给出实际数量；�
   `LivingEntity` / `EntitySelector` 反汇编另在该目录 `upstream-living-javap.txt` / `upstream-selector-javap.txt`。
 - 实现位于 `EntityFairy.FairyWatchClosest`，正式控制器 `DedicatedFairyLookChecks` 在真实
   `WorldServer` END tick 观察世界时间与妖精 `ticksExisted` 推进，以十二例检查普通女仆 8 / 8.01 格、
-  优先级、无效较近目标、眼位排序、隐身 / 潜行缩距和玩家乘客；待执行记录见 `TESTING.md` 第451节，
-  尚无构建或动态通过结论，不能据此关闭本项。
+  优先级、无效较近目标、眼位排序、隐身 / 潜行缩距和玩家乘客；第451节保留最初接线状态，
+  最新r5 Java17、Java25正式完整通过见 `TESTING.md` 第469、471–473节，完整客户端自动验收及103张新截图实审亦已完成；独立IME和真人听测门槛仍不据此关闭。
 - 正式来源合同已接入 helper / 必需生产 owner 的实际 CodeSource 与 SHA、启动前及验收时 mods 全量
   唯一 owner 扫描、冻结注入输入匹配，以及 FAIL / 畸形 / 重复 / read 重跑拒绝；78项实际函数合成
   检查通过，仅是静态合同证据，不能据此提前关闭本项。
+- 完整包r2的BOUNDARY超时已定位到BugTorch `replaceRandomInEntity` 使用的Xoshiro RNG与旧固定种子假设不符；
+  夹具现仅控制实际watch / idle概率门，保留生产目标筛选、自然tick及优先级检查，并记录真实调用次数。
+  更新后的JDK25完整构建及2正例 / 11write反例 / 50read反例合成合同检查通过，实际来源在合成检查中被stub，
+  不证明运行行为。随后完整包Java17私有定向发布专项取得PASS，12例 / 75检查 / 44世界及妖精自然tick；
+  r3正式控制器亦已在完整包Java17 write实际通过同样十二例 / 75检查 / 44自然tick，但同次运行随后在Trumpet断言失败、read未开始；
+  后续r5正式完整Java17、Java25 write/read已通过；完整客户端自动验收已通过，103张新截图实审已完成，未发现新增确认缺陷，见 `TESTING.md` 第464–465、469、471–473节。
 
 ### AUD-130：拾取 API 的候选模拟事件与调用方策略边界
 
-- 阶段 P3，严重度低；已实现并接入正式专服 write，JDK 25 build 通过；独立旧包负例与正式发布包动态仍待执行。
+- 阶段 P3，严重度低；已实现并接入正式专服 write，JDK 25 build 通过；四个旧包负例及修复包专项通过，r5 Java17、Java25正式完整write/read亦通过52例 / 231检查，客户端自动验收已通过，103张新截图实审已完成，未发现新增确认缺陷，见 `TESTING.md` 第469、471–473节。
 - 上游 `EntityMaid#canPickup` 对物品 / 箭调用带 `simulate=true` 的拾取入口，模拟前事件可决定候选；实际 `pickupItem`、`pickupArrow`、经验球和 PowerPoint 拾取入口发布真实事件后按目标状态 / 原生时序处理，不重复执行拾取类型、驯服、女仆存活等自动调用方策略门。
 - 本端已把模拟事件结果用于候选查询，并将自动拾取策略留在附近查询、磁铁及传感器调用方；实际拾取入口不再重复拒绝策略不满足的目标。`DedicatedPickupApiChecks` 覆盖物品、箭、经验球、P点的直接入口、事件回调、附近策略及取消控制；正式runner要求52个有序case、唯一summary、来源/SHA与read防重。
-- 静态正式接线与合成契约不替代旧生产包独立负例、修复包专项及最终同冻结包动态证据；完整范围见 `TESTING.md` 第452节。
+- `_work/aud130-pickup-direct-api-candidate-20261212/` 的四个 `*-negative-negative-*` 运行均为 `NEGATIVE_BASELINE_CONFIRMED`、Java 17.0.21、退出码0；`release-all-acceptance-20261212-152015-732/verification.json` 为 PASS，52个case、231检查、零FAIL。生产 SHA `1C6CB5D3AA96B01F3D9FB877477536BB5CE7998510E8982698D08859AFE812F1`；此专项不替代新冻结输入的双版本完整专服，完整记录见 `TESTING.md` 第452节。
 
 ### AUD-131：拾取批次按完整候选快照处理
 
-- 阶段 P3，严重度低；已实现并接入正式专服 write，JDK 25 build 通过；正式发布包动态仍待执行。
+- 阶段 P3，严重度低；已实现并接入正式专服 write，JDK 25 build 通过；r5 Java17、Java25正式完整write/read通过，完整客户端自动验收已通过，103张新截图实审已完成，未发现新增确认缺陷。
 - 上游 `EntityMaid#pushEntities` 与 `ItemMagnetBauble#handlePickup` 先取完整范围候选并应用 `canPickup`，再按该候选批次执行实际拾取。本端原先按类别重复查询 / 立即处理，监听器改变后续目标或背包状态时，会影响当前批次范围与顺序；磁铁也独立实现相同循环。
 - 本端新增 `EntityMaid#pickupEntitiesInBounds`，先冻结附近实体、完整收集允许候选，再进入真实拾取；普通附近查询与磁铁共用该流程，大范围回退仍只扫描已加载实体。正式 `DedicatedPickupBatchChecks` 经真实服务端入口覆盖 nearby / magnet / large 三类collector，各15个有序情景，并验证真实来源及read防重。
-- 现有验收合同为静态接线；批次顺序、回调修改、容量 / 取消及目标变化尚待真实最终发布包运行。
+- r5 Java17、Java25完整包实际通过45例 / 908检查，含批次顺序、回调修改、容量 / 取消及目标变化；正式合同和剩余验收边界见 `TESTING.md` 第469、471–473节。
 
 ### AUD-132：御币副手不得触发主手鸟居使用
 
-- 阶段 P3，严重度低；已实现并接入正式专服 write，JDK 25 build 通过；正式发布包动态仍待执行。
+- 阶段 P3，严重度低；已实现并接入正式专服 write，JDK 25 build 通过；r5 Java17、Java25正式完整write/read通过，完整客户端自动验收已通过，103张新截图实审已完成，未发现新增确认缺陷。
 - 上游 `ItemHakureiGohei#useOn` 仅在 `InteractionHand.MAIN_HAND` 进入多方块检查；本端 Backhand 将选中副手映射到原生1.7.10当前槽，使御币副手可能走 `ItemGohei#onItemUse` 并构建祭坛。
-- 本端在Backhand已加载且当前操作来自副手时拒绝方块使用；正式夹具经原生玩家方块交互检查副手拒绝、鸟居方块 / metadata / 御币栈 / 成就保持不变，并用主手成功构建作为控制。正式合同为两例 / 20检查，运行证据尚待最终冻结包验收。
+- 本端在Backhand已加载且当前操作来自副手时拒绝方块使用；正式夹具经原生玩家方块交互检查副手拒绝、鸟居方块 / metadata / 御币栈 / 成就保持不变，并用主手成功构建作为控制。r5 Java17、Java25完整包两例 / 20检查通过，见 `TESTING.md` 第469、471–473节。
 
 ### AUD-133：仆人铃换绑或查询失败清除旧定位
 
-- 阶段 P3，严重度低；已修复并接入正式专服 write，JDK 25 build 通过；正式发布包动态仍待执行。
+- 阶段 P3，严重度低；已修复并接入正式专服 write，JDK 25 build 通过；r5 Java17、Java25正式完整write/read通过，完整客户端自动验收已通过，103张新截图实审已完成，未发现新增确认缺陷。
 - 上游 `ItemServantBell#recordMaidInfo` 更新铃铛UUID / 提示时保留既有 `ServantBellShow`；释放后未找到女仆时只报告无结果，不清理旧定位。本端此前在换绑和查询失败路径清除此位置，展示的旧定位会被静默丢弃。
-- 本端现在保留这两个路径中的旧定位。正式 `DedicatedServantBellParityChecks` 覆盖重绑保留和无结果保留，runner有来源/SHA与read防重合同；真实专服动态仍待执行。
+- 本端现在保留这两个路径中的旧定位。正式 `DedicatedServantBellParityChecks` 覆盖重绑保留和无结果保留，runner有来源/SHA与read防重合同；r5 Java17、Java25完整包两例 / 7检查通过，见 `TESTING.md` 第469、471–473节。
 
 ### AUD-134：Trumpet 召回提示及跨维已加载女仆统计
 
-- 阶段 P3，严重度低；已修复并接入正式专服 write，JDK 25 build 通过；正式发布包动态仍待执行。
+- 阶段 P3，严重度低；已修复并接入正式专服 write，JDK 25 build 通过；私有定向四例 / 1,233检查及r5正式Java17、Java25完整write/read四例 / 1,311检查均通过，完整客户端自动验收已通过，103张新截图实审已完成，未发现新增确认缺陷。
 - 上游 `ItemTrumpet#releaseUsing` 召回后不发送额外的召回数量聊天，只用主人女仆索引提示待定位数量；同时当前已加载女仆的全服实体查询与索引计数互不重复。本端此前发送额外 `trumpet.recalled`，并仅从本维玩家解析主人，导致已加载的跨维女仆可能被算作未加载。
-- 本端移除额外召回消息，`MaidWorldHelper#findAll` 按主人UUID搜索所有已加载维度实体；未加载计数再排除所有已加载主人女仆的UUID，而仅传送当前维度女仆。正式 `DedicatedTrumpetParityChecks` 覆盖零召回无聊天、跨维已加载排除、真实区块卸载后的未加载提示和本维召回，含来源/SHA与read防重；动态仍待执行。
+- 本端移除额外召回消息，`MaidWorldHelper#findAll` 按主人UUID搜索所有已加载维度实体；未加载计数再排除所有已加载主人女仆的UUID，而仅传送当前维度女仆。正式 `DedicatedTrumpetParityChecks` 覆盖零召回无聊天、跨维已加载排除、真实区块卸载后的未加载提示和本维召回，含来源/SHA与read防重。r3后继诊断确认AngerMod加入提示污染；严格分阶段捕获后的首次定向又暴露同步卸载假设。Hodgepodge字节码600tick保护是强解释，未直接观察旧失败瞬间内部状态；改为1200自然server tick上限后，私有定向实际在600tick记录provider / 实体均移除且仍存活，四例及原有索引 / 查询 / 提示检查通过。r5正式Java17、Java25完整write/read随后也通过；Java25本次第639tick才实际观察到chunk / entity均移除，完整客户端自动验收已通过，103张新截图实审已完成，未发现新增确认缺陷，见 `TESTING.md` 第465–469、471–473节。
 
 ### AUD-135：Joy 方块重载后立即拆除未清理仍载客座椅
 
 - 阶段 P3，严重度低；2026-12-12 续审发现并应用修复。`TileEntityJoy#readFromNBT` 有意清空不持久化的运行时实体 ID；当方块实体和已保存 `EntitySit` 加载后、座椅第一次 tick 回写 ID 前拆块，本端 `BlockJoy#breakBlock` 原先只按 ID 删除，导致载客座椅和玩家遗留。
 - 上游 `ref/upstream-1.20/src/main/java/.../block/BlockJoy.java#onRemove` 通过方块实体保存的座椅 UUID 删除实体。本端沿用 1.7.10 运行时 ID，但在 ID 不存在或目标不是 `EntitySit` 时回退 `EntitySit.findSeat(world,x,y,z,type)`，使用座椅 NBT 已保存的关联方块坐标；存在 ID 的通常路径保持不变。
-- 新专项已接入正式 `DedicatedBehaviorChecks#joySeatLifecycle`：对真实 joy 方块、真实 WorldServer 座椅和女仆乘客执行 TileEntityJoy NBT write/read，确认 ID 重载后为 -1，再立即调用真实 `BlockJoy#breakBlock`，检查座椅死亡且女仆脱离。JDK 25 构建和动态正式包验收待重跑，见 `TESTING.md` 第453节。
+- 新专项已接入正式 `DedicatedBehaviorChecks#joySeatLifecycle`：对真实 joy 方块、真实 WorldServer 座椅和女仆乘客执行 TileEntityJoy NBT write/read，确认 ID 重载后为 -1，再立即调用真实 `BlockJoy#breakBlock`，检查座椅死亡且女仆脱离。JDK25构建及r5 Java17、Java25完整正式write/read已通过，客户端自动验收已通过，103张新截图实审已完成，未发现新增确认缺陷，见 `TESTING.md` 第453、469、471–473节。
 
 ### AUD-136：祭坛实体占位物缺少按配方选择的名称与图标
 
-- 阶段 P5，严重度低；2026-12-12 静态确认后在当前切片实现。配方名、专属图标、模型纹理回退、动画元数据及 atlas 资源重载均已适配；JDK 25 完整构建 / controller 隔离与 Mesa 26 客户端专项通过，最终冻结 GTNH 发布包验收待完成。
+- 阶段 P5，严重度低；2026-12-12 静态确认后在当前切片实现。配方名、专属图标、模型纹理回退、动画元数据及 atlas 资源重载均已适配；JDK 25 完整构建 / controller 隔离、Mesa 26客户端专项及r5最终冻结完整客户端自动验收通过，103张新截图实审已完成，未发现新增确认缺陷，见 `TESTING.md` 第454、472–473节。
 - U `item/ItemEntityPlaceholder.java#getName` 按 `RecipeId` 的 namespace 和末段路径选择
   `jei.<namespace>.altar_craft.<basename>.result`；`initializeClient` 注册
   `client/renderer/tileentity/TileEntityEntityPlaceholderRenderer.java`，依次选择配方同名 item 模型、
@@ -2364,5 +2374,43 @@ dispatcher 重复调用自定义 hook，失败日志没有给出实际数量；�
   并在资源重载时重建注册。内置三种上游图标和两份动画元数据已保留原许可、帧尺寸与两 tick 帧时长。
 - `MaidEntityPlaceholderSmoke` 在 Mesa 26 实际客户端检查三种配方名称 / atlas 图标、addon 嵌套纹理路径、
   未知与非法 ID 回退、生成式模型优先级、动画资源、真实 framebuffer 绘制及资源重载后再次绘制；
-  对应日志和运行目录见 `TESTING.md` 第454节。本项仍须经最终冻结 242 模组 visual/1 包确认，不能把独立
-  开发实例专项外推为整包验收。
+  开发实例对应日志和运行目录见 `TESTING.md` 第454节；后续r5最终冻结242模组visual/1已取得唯一精确
+  `MAID_ENTITY_PLACEHOLDER_PASS recipes=3 names=true atlas=true model-precedence=true fallback=true animated=2 render=true reload=true`，
+  独立占位物及完整客户端报告均为PASS，见第472节。103张新截图实审已完成且无新增确认缺陷，独立人工门槛仍待完成，不据自动核验关闭总目标。
+
+### AUD-137：灭火剂加入世界被取消时仍应消耗工具
+
+- 阶段 P3，严重度低；2026-12-13 对照上游复审确认。本端此前仅在 `spawnEntityInWorld` 返回 true 时才扣灭火器耐久；
+  上游 `MaidExtinguishingTask#start` 与 `TaskAttack#doExtraAttack` 都在发起实体加入后无条件扣耐久。
+- 上游 `MaidExtinguishingTask.java:48–50,57–59,64–66` 每个独立投放分支均扣耐久并挥手；本端
+  `EntityAIMaidExtinguish#launchAt` 曾在 Forge 取消 `EntityJoinWorldEvent` 时提前返回。上游
+  `TaskAttack.java:90–98` 也无条件扣副手耐久并报告附加攻击完成；本端原先提前返回 false。
+- 现在两处生产代码都不再根据加入世界的布尔结果跳过后续耐久处理；goal 仍按实际工具手挥动，近战附加攻击保持上游没有额外挥手的行为。
+  专项要求取消的每次合法投放都消耗耐久，同时由 Forge 阻止灭火剂进入世界；覆盖连续重试和副手近战附加攻击。
+- 最终专项、JDK 25 构建及整包验收状态记录于 `TESTING.md` 第455节；本项不以专项通过代替冻结 GTNH 发布包验收。
+
+### AUD-138：Joy 座椅加入被取消时仍应记录并挂载座位
+
+- 阶段 P3，严重度低；对照上游 `BlockJoy#use` 与 `startMaidSit` 确认。本端此前在 `spawnEntityInWorld` 返回 false 时拒绝交互并提前返回，未写入座椅 ID，也未尝试挂载乘客；上游两个路径都忽略实体加入结果，继续记录座椅 UUID 并调用乘客挂载。
+- 本端 `BlockJoy#trySit` 是玩家交互和女仆 AI 共用入口。现已忽略实体加入的布尔结果，并保持上游的座位关联及挂载顺序；普通未取消路径不变。
+- `DedicatedBehaviorChecks#joySeatCancelledJoin` 通过原生玩家方块交互及女仆 AI 入口，分别取消 `EntitySit` 的真实 Forge 加入事件，检查交互结果、座位 ID 和双向挂载引用；正式 runner 要求包含 `DEDICATED_JOY_SEAT_CANCEL_JOIN_PASS` marker。最终双版本冻结包结果见 `TESTING.md` 第456节。
+
+### AUD-139：普通灭火任务错误地使用副手灭火器
+
+- 阶段 P3，严重度低；2026-12-13 复审发现。上游 `MaidExtinguishingTask#start` 只读取主手，并在主手灭火器损坏后停止后续分支。本端此前使用 `MaidInventory#findHand`，会从副手启动灭火任务，也会在主手消耗后改用副手继续本轮投放。
+- `EntityAIMaidExtinguish` 现在只检查主手灭火器，末次耐久损坏后不会转用副手；单次行动的栈引用后续按 AUD-140 进一步修正为同一主手快照。`TaskAttack#doExtraAttack` 明确使用副手，二者入口分开。
+- `MaidExtinguishLocalSmoke` 的十三场景矩阵现覆盖“仅副手不启动”及“主手末次耐久后不切副手”；正式专服控制器也检查副手门控并要求 `DEDICATED_EXTINGUISH_MAINHAND_ONLY_PASS`。专项和最终冻结包结果见 `TESTING.md` 第455、457节。
+
+### AUD-140：实体加入回调换手后的灭火工具引用
+
+- 阶段 P3，严重度低；2026-12-13 复审确认，已修复并扩展专项。上游 `entity/ai/brain/task/MaidExtinguishingTask#start` 只捕获一次主手栈，主人、自身及附近三个分支使用同一引用；本端此前每个分支重新读取主手，加入回调替换物品时会跳过后续分支或改扣新工具。
+- 上游 `entity/task/TaskAttack#doExtraAttack` 则在加入实体之后读取当前副手并扣耐久；本端此前捕获加入前的副手，扣减对象不同。两条路径在旧栈损坏后直接清槽，还可能删除回调刚放入的替换物。
+- 本端现分别按上游取栈时机适配，并在清除耗尽工具时要求槽仍指向该引用。十九场景及加入 AUD-141 后二十场景开发专项均已通过，包含六个新增换手 / 耗尽场景；正式 write 已接六例 / 八次真实 `EntityJoinWorldEvent` 回调及 read 防重。首轮合并包Java17 write在正式夹具加入无Channel主人时失败；补齐Channel后的r2 JDK25完整构建通过，Java17完整包write实际输出六个有序case及唯一PASS。该运行随后妖精BOUNDARY超时、read未开始，局部通过不代替最终整包验收。第455节旧十三场景结果保留为历史范围，新专项及网络证据边界见 `TESTING.md` 第458、460–461、463节。
+- 后续r5正式Java17、Java25完整write/read已通过，同冻结输入中六例 / 八次回调和read防重均由正式runner验收；客户端自动验收已通过，103张新截图实审已完成，未发现新增确认缺陷，见 `TESTING.md` 第469、471–473节。
+
+### AUD-141：主人灭火投放距离须严格小于两格
+
+- 阶段 P3，严重度低；2026-12-13 续审确认并修复。上游 `entity/ai/brain/task/MaidExtinguishingTask#start` 使用 `maid.closerThan(owner, 2)`；其距离平方严格小于4，恰好两格时只设置导航。本端原先以 `distanceSq > REACH_SQ` 判断追赶，导致恰好两格就投放、扣耐久并挥手。
+- `EntityAIMaidExtinguish#updateTask` 现以 `distanceSq >= REACH_SQ` 进入导航分支；距离仍按双方实体位置计算，不改变自身及附近灭火的独立分支。`MaidExtinguishLocalSmoke` 已新增同一主人2.0格拒绝 / 1.9格允许的控制场景，总数扩为20例。
+- 新版二十例开发专项已通过，正式专服两例 / 22检查及 runner 唯一summary、有序case和read防重已接线；首次合并运行的无Channel主人夹具已修正，r2 JDK25完整构建通过并冻结四个输入。r2 Java17完整包write实际输出两例及唯一PASS，但同次运行随后妖精BOUNDARY超时、read未开始；当时最终同冻结包双版本专服及完整客户端仍待验收，见 `TESTING.md` 第460–461、463节。
+- 后续r5正式Java17、Java25完整write/read已通过，两例 / 22检查和read防重均由正式runner验收；客户端自动验收已通过，103张新截图实审已完成，未发现新增确认缺陷，见 `TESTING.md` 第469、471–473节。

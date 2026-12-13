@@ -154,45 +154,48 @@ public final class DedicatedHomeMealSnapshotChecks implements AutoCloseable {
     private void rng() {
         EntityMaid maid = maid(0);
         long seed = 119001L;
-        Random expected = new Random(seed);
-        maid.getRNG()
-            .setSeed(seed);
+        Random actual = maid.getRNG();
+        actual.setSeed(seed);
+        int expectedNext = actual.nextInt();
+        actual.setSeed(seed);
         maid.startMeal(0, MaidMealType.HOME_MEAL);
         check(
             maid.getFavorability() == 1 && !maid.canTakePicnicMeal(),
             "HOME exact-multiple nutrition still grants its deterministic point");
         check(
             maid.getRNG()
-                .nextInt() == expected.nextInt(),
+                .nextInt() == expectedNext,
             "AUD119 HOME exact-multiple nutrition does not advance RNG");
 
         maid = maid(1);
         seed = 119002L;
-        expected = new Random(seed);
-        maid.getRNG()
-            .setSeed(seed);
+        actual = maid.getRNG();
+        actual.setSeed(seed);
+        expectedNext = actual.nextInt();
+        actual.setSeed(seed);
         maid.startMeal(0, MaidMealType.HOME_MEAL);
         check(
             this.baubleCalls == 1 && maid.isUsingItem() && maid.getFavorability() == 0 && !maid.canTakePicnicMeal(),
             "HOME accepted zero-nutrition start still applies zero-point cooldown");
         check(
             maid.getRNG()
-                .nextInt() == expected.nextInt(),
+                .nextInt() == expectedNext,
             "HOME zero nutrition also skips nonpositive-tail RNG");
 
         maid = maid(2);
         seed = 119003L;
-        expected = new Random(seed);
-        int roll = expected.nextInt(15);
-        maid.getRNG()
-            .setSeed(seed);
+        actual = maid.getRNG();
+        actual.setSeed(seed);
+        int roll = actual.nextInt(15);
+        expectedNext = actual.nextInt();
+        actual.setSeed(seed);
         maid.startMeal(0, MaidMealType.HOME_MEAL);
         check(
             maid.getFavorability() == (roll < 14 ? 1 : 0) && !maid.canTakePicnicMeal(),
             "HOME positive tail still applies one probability roll");
         check(
             maid.getRNG()
-                .nextInt() == expected.nextInt(),
+                .nextInt() == expectedNext,
             "HOME positive tail advances RNG exactly once");
         passed("rng");
     }

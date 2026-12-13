@@ -17,8 +17,11 @@ import net.minecraft.entity.ai.EntityAIBase;
 import net.minecraft.entity.ai.EntityAITasks;
 import net.minecraft.entity.ai.EntityAITempt;
 import net.minecraft.entity.item.EntityItem;
+import net.minecraft.entity.monster.EntityBlaze;
 import net.minecraft.entity.monster.EntityCreeper;
 import net.minecraft.entity.passive.EntityCow;
+import net.minecraft.entity.passive.EntityTameable;
+import net.minecraft.entity.passive.EntityWolf;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.entity.projectile.EntityArrow;
 import net.minecraft.init.Blocks;
@@ -59,6 +62,7 @@ import com.github.tartaricacid.touhoulittlemaid.block.ModBlocks;
 import com.github.tartaricacid.touhoulittlemaid.block.properties.GomokuPart;
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidEdible;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidExtinguish;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidHome;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidActivity;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidBrain;
@@ -71,6 +75,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackTank;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.AbstractEntityFromItem;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityBroom;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityChair;
+import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityExtinguishingAgent;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityPowerPoint;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
@@ -86,6 +91,7 @@ import com.github.tartaricacid.touhoulittlemaid.item.ItemMaidBed;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemPicnicBasket;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 import com.github.tartaricacid.touhoulittlemaid.model.DedicatedMaidModelSpawnChecks;
+import com.github.tartaricacid.touhoulittlemaid.task.TaskAttack;
 import com.github.tartaricacid.touhoulittlemaid.task.TaskBoardGames;
 import com.github.tartaricacid.touhoulittlemaid.task.TaskIdle;
 import com.github.tartaricacid.touhoulittlemaid.task.TaskNormalFarm;
@@ -94,8 +100,10 @@ import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityMaidBed;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityPicnicMat;
 import com.mojang.authlib.GameProfile;
 
+import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import io.netty.channel.embedded.EmbeddedChannel;
+import io.netty.util.ReferenceCountUtil;
 
 /** MIT. Current release behavior through native player, command and navigation entry points. */
 public final class DedicatedBehaviorChecks {
@@ -109,7 +117,15 @@ public final class DedicatedBehaviorChecks {
     private boolean cancelPlacement;
     private boolean cancelPowerJoin;
     private boolean cancelVehicleJoin;
+    private boolean cancelJoySeatJoin;
     private Entity canceledJoin;
+    private final List<EntityExtinguishingAgent> extinguishJoinAttempts = new ArrayList<>();
+    private EntityMaid extinguishJoinMaid;
+    private ItemStack extinguishJoinOriginal;
+    private ItemStack extinguishJoinReplacement;
+    private int extinguishJoinHand;
+    private boolean extinguishOwnerReachActive;
+    private int extinguishOwnerReachChecks;
     private int placeEvents;
     private int nativeUpdates;
     private int sensorTicks;
@@ -137,6 +153,10 @@ public final class DedicatedBehaviorChecks {
             navigationAndFood();
             landEvaluator();
             joySeatLifecycle();
+            joySeatCancelledJoin();
+            extinguishMainhandOnly();
+            extinguishJoinHandReferences();
+            extinguishOwnerReach();
             new DedicatedScarecrowChecks().check(world, this.player);
             upstreamRound7Wiring();
             upstreamRound8Wiring();
@@ -184,12 +204,38 @@ public final class DedicatedBehaviorChecks {
     @SubscribeEvent
     public void canceledItemJoin(EntityJoinWorldEvent event) {
         if (event.world != this.world) return;
+        if (this.cancelJoySeatJoin && event.entity instanceof EntitySit) {
+            require(this.canceledJoin == null, "release canceled joy seat attempts exactly one native join");
+            this.canceledJoin = event.entity;
+            event.setCanceled(true);
+            return;
+        }
         if (this.cancelPowerJoin && event.entity instanceof EntityThrowPowerPoint
             || this.cancelVehicleJoin && event.entity instanceof AbstractEntityFromItem) {
             require(this.canceledJoin == null, "release canceled item use attempts exactly one native join");
             this.canceledJoin = event.entity;
             event.setCanceled(true);
         }
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
+    public void extinguishJoinHandMutation(EntityJoinWorldEvent event) {
+        if (event.world != this.world || !(event.entity instanceof EntityExtinguishingAgent agent)) return;
+        if (this.extinguishOwnerReachActive) {
+            this.extinguishJoinAttempts.add(agent);
+            event.setCanceled(true);
+            return;
+        }
+        if (this.extinguishJoinMaid == null) return;
+        if (this.extinguishJoinAttempts.isEmpty()) {
+            require(
+                this.extinguishJoinMaid.getItemInHand(this.extinguishJoinHand) == this.extinguishJoinOriginal,
+                "first native extinguishing join observes the original hand reference");
+            this.extinguishJoinMaid.getMaidInventory()
+                .setInventorySlotContents(this.extinguishJoinHand, this.extinguishJoinReplacement);
+        }
+        this.extinguishJoinAttempts.add(agent);
+        event.setCanceled(true);
     }
 
     private void vehicleTransfer() {
@@ -1127,6 +1173,382 @@ public final class DedicatedBehaviorChecks {
             this.world.setBlockToAir(x, Y, z);
             this.world.setBlockToAir(x + 4, Y, z);
         }
+    }
+
+    private void joySeatCancelledJoin() {
+        final int x = 646, z = 606;
+        BlockJoy keyboard = (BlockJoy) ModBlocks.KEYBOARD;
+        EntityPlayerMP player = this.player;
+        int selectedSlot = player.inventory.currentItem;
+        ItemStack previousHand = player.getHeldItem();
+        Entity previousVehicle = player.ridingEntity;
+        double previousX = player.posX, previousY = player.posY, previousZ = player.posZ;
+        float previousYaw = player.rotationYaw, previousPitch = player.rotationPitch;
+        boolean previousSneaking = player.isSneaking();
+        EntityMaid maid = null;
+        EntitySit playerSeat = null, maidSeat = null;
+        floor(x - 2, x + 2, z - 2, z + 2);
+        try {
+            player.mountEntity(null);
+            player.inventory.setInventorySlotContents(selectedSlot, null);
+            player.setPosition(x + 0.5D, Y, z + 2.5D);
+            player.setSneaking(false);
+            this.world.setBlock(x, Y, z, ModBlocks.KEYBOARD, 0, 2);
+            TileEntityJoy playerTile = (TileEntityJoy) this.world.getTileEntity(x, Y, z);
+            require(playerTile != null, "player join-cancel joy fixture exposes its tile");
+            this.canceledJoin = null;
+            this.cancelJoySeatJoin = true;
+            boolean playerActivated = player.theItemInWorldManager
+                .activateBlockOrUseItem(player, this.world, null, x, Y, z, 1, 0.5F, 1.0F, 0.5F);
+            this.cancelJoySeatJoin = false;
+            verifyCanceledJoin(EntitySit.class);
+            require(playerActivated, "native player joy interaction succeeds despite seat join cancellation");
+            playerSeat = (EntitySit) this.canceledJoin;
+            this.fixtures.add(playerSeat);
+            require(
+                playerTile.getSitEntityId() == playerSeat.getEntityId(),
+                "player joy interaction records the rejected seat runtime id like upstream");
+            require(
+                player.ridingEntity == playerSeat && playerSeat.riddenByEntity == player,
+                "player remains mounted on the canceled seat instance like upstream");
+
+            player.mountEntity(null);
+            playerSeat.setDead();
+            playerTile.setSitEntityId(-1);
+            this.world.setBlockToAir(x, Y, z);
+
+            this.world.setBlock(x, Y, z, ModBlocks.KEYBOARD, 0, 2);
+            TileEntityJoy maidTile = (TileEntityJoy) this.world.getTileEntity(x, Y, z);
+            require(maidTile != null, "maid join-cancel joy fixture exposes its tile");
+            maid = maid(x + 0.5D, z + 2.5D);
+            this.canceledJoin = null;
+            this.cancelJoySeatJoin = true;
+            boolean maidSat = keyboard.trySit(this.world, x, Y, z, maid);
+            this.cancelJoySeatJoin = false;
+            require(maidSat, "maid joy entry succeeds despite seat join cancellation");
+            verifyCanceledJoin(EntitySit.class);
+            maidSeat = (EntitySit) this.canceledJoin;
+            this.fixtures.add(maidSeat);
+            require(
+                maidTile.getSitEntityId() == maidSeat.getEntityId(),
+                "maid joy entry records the rejected seat runtime id like upstream");
+            require(
+                maid.ridingEntity == maidSeat && maidSeat.riddenByEntity == maid,
+                "maid remains mounted on the canceled seat instance like upstream");
+            maid.mountEntity(null);
+            maidSeat.setDead();
+            maidTile.setSitEntityId(-1);
+            System.out.println(
+                "DEDICATED_JOY_SEAT_CANCEL_JOIN_PASS cases=2 nativeJoinCancel=true player=true maid=true phantomMount=true");
+        } finally {
+            Entity canceledSeat = this.canceledJoin;
+            this.cancelJoySeatJoin = false;
+            this.canceledJoin = null;
+            if (maid != null) maid.mountEntity(null);
+            if (playerSeat != null) playerSeat.setDead();
+            if (maidSeat != null) maidSeat.setDead();
+            if (canceledSeat instanceof EntitySit entitySit) entitySit.setDead();
+            player.mountEntity(null);
+            if (previousVehicle != null && !previousVehicle.isDead) player.mountEntity(previousVehicle);
+            player.setPosition(previousX, previousY, previousZ);
+            player.rotationYaw = previousYaw;
+            player.rotationPitch = previousPitch;
+            player.setSneaking(previousSneaking);
+            player.inventory.setInventorySlotContents(selectedSlot, previousHand);
+            this.world.setBlockToAir(x, Y, z);
+            for (int floorX = x - 2; floorX <= x + 2; floorX++)
+                for (int floorZ = z - 2; floorZ <= z + 2; floorZ++) this.world.setBlockToAir(floorX, Y - 1, floorZ);
+        }
+    }
+
+    private void extinguishMainhandOnly() {
+        EntityMaid probe = new EntityMaid(this.world);
+        probe.setFire(60);
+        ItemStack unrelatedMain = new ItemStack(Items.stick);
+        ItemStack offhandExtinguisher = new ItemStack(ModItems.EXTINGUISHER);
+        probe.getMaidInventory()
+            .setInventorySlotContents(MaidInventory.MAIN_HAND, unrelatedMain);
+        probe.getMaidInventory()
+            .setInventorySlotContents(MaidInventory.OFF_HAND, offhandExtinguisher);
+
+        EntityAIMaidExtinguish goal = new EntityAIMaidExtinguish(probe);
+        require(!goal.shouldExecute(), "ordinary extinguishing task requires the upstream main-hand tool");
+        require(!goal.continueExecuting(), "offhand extinguisher alone cannot keep ordinary extinguishing active");
+        require(
+            probe.getItemInHand(MaidInventory.MAIN_HAND) == unrelatedMain
+                && probe.getItemInHand(MaidInventory.OFF_HAND) == offhandExtinguisher
+                && offhandExtinguisher.getItemDamage() == 0,
+            "offhand-only gate preserves both hand stacks and durability");
+        require(!probe.isSwingInProgress && probe.isBurning(), "offhand-only gate does not launch or swing");
+        System.out.println("DEDICATED_EXTINGUISH_MAINHAND_ONLY_PASS cases=1 offhandIgnored=true noSpawn=true");
+        probe.setDead();
+    }
+
+    private void extinguishJoinHandReferences() {
+        int joins = extinguishCapturedMain(false);
+        System.out.println("DEDICATED_EXTINGUISH_JOIN_HANDS_CASE_PASS case=main-captured");
+        joins += extinguishCapturedMain(true);
+        System.out.println("DEDICATED_EXTINGUISH_JOIN_HANDS_CASE_PASS case=main-break-replaced");
+        String[] attackCases = { "attack-extinguisher", "attack-empty", "attack-tool", "attack-broken-tool" };
+        for (int index = 0; index < attackCases.length; index++) {
+            joins += extinguishRereadOffhand(index);
+            System.out.println("DEDICATED_EXTINGUISH_JOIN_HANDS_CASE_PASS case=" + attackCases[index]);
+        }
+        require(joins == 8, "six release hand-reference cases perform eight native canceled joins");
+        System.out.println(
+            "DEDICATED_EXTINGUISH_JOIN_HANDS_PASS cases=6 joinCallbacks=8 capturedMain=true rereadOffhand=true replacementPreserved=true nativeJoinCancel=true actualSocket=false");
+    }
+
+    private int extinguishCapturedMain(boolean breakSource) {
+        final double x = 652.5D, z = 614.5D;
+        floor(650, 655, 612, 617);
+        EntityMaid probe = maid(x, z);
+        EntityPlayerMP owner = player(this.world);
+        // Full-pack player-join listeners use the real NetworkManager channel before world insertion returns.
+        EmbeddedChannel ownerChannel = new EmbeddedChannel(owner.playerNetServerHandler.netManager);
+        EntityWolf pet = new EntityWolf(this.world);
+        ItemStack original = new ItemStack(ModItems.EXTINGUISHER);
+        ItemStack replacement = new ItemStack(breakSource ? ModItems.EXTINGUISHER : Items.stick);
+        if (breakSource) original.setItemDamage(original.getMaxDamage());
+        try {
+            owner.setPosition(x + 1.0D, Y, z);
+            require(this.world.spawnEntityInWorld(owner), "extinguishing owner joins actual WorldServer lookup");
+            this.fixtures.add(owner);
+            probe.setMaidOwner(owner);
+            require(probe.getOwner() == owner, "ordinary extinguishing resolves its native player owner");
+            pet.setPosition(x + 1.0D, Y, z + 1.0D);
+            require(this.world.spawnEntityInWorld(pet), "nearby burning tameable joins actual WorldServer query");
+            this.fixtures.add(pet);
+            owner.setFire(60);
+            probe.setFire(60);
+            pet.setFire(60);
+            probe.getMaidInventory()
+                .setInventorySlotContents(MaidInventory.MAIN_HAND, original);
+            EntityAIMaidExtinguish goal = new EntityAIMaidExtinguish(probe);
+            require(goal.shouldExecute(), "captured main-hand case starts the actual ordinary extinguishing goal");
+            beginExtinguishHandJoin(probe, MaidInventory.MAIN_HAND, original, replacement);
+            goal.startExecuting();
+            goal.updateTask();
+            int joins = verifyExtinguishHandJoins(breakSource ? 1 : 3);
+            require(
+                probe.getItemInHand(MaidInventory.MAIN_HAND) == replacement && replacement.stackSize == 1
+                    && replacement.getItemDamage() == 0,
+                "native join replacement survives without consuming or clearing the current main-hand stack");
+            require(
+                breakSource ? original.stackSize == 0 : original.stackSize == 1 && original.getItemDamage() == 3,
+                "all ordinary branches consume the original captured reference until that reference breaks");
+            require(
+                owner.isBurning() && probe.isBurning() && pet.isBurning() && probe.isSwingInProgress,
+                "canceled native joins leave all fire unchanged but still swing the main hand");
+            if (!breakSource) {
+                EntityExtinguishingAgent first = this.extinguishJoinAttempts.get(0);
+                require(
+                    first.posX == owner.posX && first.posY == owner.posY && first.posZ == owner.posZ,
+                    "captured main-hand owner branch attempts the owner position first");
+                for (int index = 1; index < 3; index++) {
+                    EntityExtinguishingAgent local = this.extinguishJoinAttempts.get(index);
+                    require(
+                        local.posX == probe.posX && local.posY == probe.posY && local.posZ == probe.posZ,
+                        "captured main-hand self and nearby branches attempt the local position");
+                }
+            }
+            goal.resetTask();
+            return joins;
+        } finally {
+            clearExtinguishHandJoin();
+            try {
+                this.world.removeEntity(owner);
+                this.world.removeEntity(pet);
+                this.world.removeEntity(probe);
+            } finally {
+                closeExtinguishOwnerChannel(owner, ownerChannel);
+            }
+        }
+    }
+
+    private int extinguishRereadOffhand(int replacementKind) {
+        EntityMaid probe = maid(664.5D, 614.5D);
+        EntityBlaze target = new EntityBlaze(this.world);
+        ItemStack original = new ItemStack(ModItems.EXTINGUISHER);
+        original.setItemDamage(original.getMaxDamage());
+        int originalDamage = original.getItemDamage();
+        ItemStack replacement = switch (replacementKind) {
+            case 0 -> new ItemStack(ModItems.EXTINGUISHER);
+            case 1 -> null;
+            default -> new ItemStack(Items.iron_pickaxe);
+        };
+        if (replacementKind == 3) replacement.setItemDamage(replacement.getMaxDamage());
+        try {
+            target.setPosition(665.5D, Y, 614.5D);
+            target.forceSpawn = true;
+            require(this.world.spawnEntityInWorld(target), "extra-attack fire-immune target joins actual WorldServer");
+            this.fixtures.add(target);
+            probe.getMaidInventory()
+                .setInventorySlotContents(MaidInventory.MAIN_HAND, new ItemStack(Items.stick));
+            probe.getMaidInventory()
+                .setInventorySlotContents(MaidInventory.OFF_HAND, original);
+            TaskAttack task = new TaskAttack();
+            require(task.hasExtraAttack(probe, target), "original offhand validates the actual extra-attack entry");
+            beginExtinguishHandJoin(probe, MaidInventory.OFF_HAND, original, replacement);
+            require(task.doExtraAttack(probe, target), "extra attack succeeds after its native join is canceled");
+            int joins = verifyExtinguishHandJoins(1);
+            require(
+                original.stackSize == 1 && original.getItemDamage() == originalDamage,
+                "extra attack does not damage or exhaust the original replaced offhand reference");
+            if (replacementKind == 1) {
+                require(probe.getItemInHand(MaidInventory.OFF_HAND) == null, "empty replacement remains empty");
+            } else if (replacementKind == 3) {
+                require(
+                    replacement.stackSize == 0 && probe.getItemInHand(MaidInventory.OFF_HAND) == null,
+                    "post-join ordinary tool receives its last damage and clears only its current hand reference");
+            } else {
+                require(
+                    replacement.stackSize == 1 && replacement.getItemDamage() == 1
+                        && probe.getItemInHand(MaidInventory.OFF_HAND) == replacement,
+                    "extra attack re-reads and damages the current offhand even when it is an ordinary tool");
+            }
+            require(!probe.isSwingInProgress, "extra extinguishing attack adds no independent swing");
+            return joins;
+        } finally {
+            clearExtinguishHandJoin();
+            this.world.removeEntity(target);
+            this.world.removeEntity(probe);
+        }
+    }
+
+    private void beginExtinguishHandJoin(EntityMaid probe, int hand, ItemStack original, ItemStack replacement) {
+        require(
+            this.extinguishJoinMaid == null && this.extinguishJoinAttempts.isEmpty(),
+            "native hand-reference join fixture starts without stale callbacks");
+        this.extinguishJoinMaid = probe;
+        this.extinguishJoinHand = hand;
+        this.extinguishJoinOriginal = original;
+        this.extinguishJoinReplacement = replacement;
+    }
+
+    private int verifyExtinguishHandJoins(int expected) {
+        require(this.extinguishJoinAttempts.size() == expected, "actual native extinguishing join callback count");
+        for (EntityExtinguishingAgent agent : this.extinguishJoinAttempts) {
+            require(
+                !agent.addedToChunk && !this.world.loadedEntityList.contains(agent)
+                    && this.world.getEntityByID(agent.getEntityId()) != agent,
+                "canceled native extinguishing joins remain outside world entity indexes");
+        }
+        return this.extinguishJoinAttempts.size();
+    }
+
+    private void clearExtinguishHandJoin() {
+        this.extinguishJoinMaid = null;
+        this.extinguishJoinOriginal = null;
+        this.extinguishJoinReplacement = null;
+        for (EntityExtinguishingAgent agent : this.extinguishJoinAttempts) agent.setDead();
+        this.extinguishJoinAttempts.clear();
+    }
+
+    private void extinguishOwnerReach() {
+        this.extinguishOwnerReachChecks = 0;
+        extinguishOwnerReachCase(false);
+        System.out.println(
+            "DEDICATED_EXTINGUISH_OWNER_REACH_CASE_PASS case=exact-two distance=2.0 joins=0 damage=0 swing=false");
+        extinguishOwnerReachCase(true);
+        System.out.println(
+            "DEDICATED_EXTINGUISH_OWNER_REACH_CASE_PASS case=inside-two distance=1.9 joins=1 damage=1 swing=true");
+        require(this.extinguishOwnerReachChecks == 22, "complete strict owner reach assertion count");
+        System.out.println(
+            "DEDICATED_EXTINGUISH_OWNER_REACH_PASS cases=2 checks=22 joinCallbacks=1 strictTwoBlocks=true nativeJoinCancel=true actualSocket=false");
+    }
+
+    private void extinguishOwnerReachCase(boolean inside) {
+        final double x = 674.5D, z = 623.5D;
+        floor(673, 678, 622, 625);
+        EntityMaid probe = maid(x, z);
+        EntityPlayerMP owner = player(this.world);
+        EmbeddedChannel ownerChannel = new EmbeddedChannel(owner.playerNetServerHandler.netManager);
+        ItemStack tool = new ItemStack(ModItems.EXTINGUISHER);
+        try {
+            require(
+                this.extinguishJoinMaid == null && this.extinguishJoinAttempts.isEmpty(),
+                "owner reach fixture starts without a stale join listener or previous attempts");
+            owner.setPosition(x + (inside ? 1.9D : 2.0D), Y, z);
+            ownerReachCheck(this.world.spawnEntityInWorld(owner), "owner reach player joins native WorldServer lookup");
+            this.fixtures.add(owner);
+            probe.setMaidOwner(owner);
+            ownerReachCheck(probe.getOwner() == owner, "owner reach goal resolves the actual native player");
+            double distanceSq = probe.getDistanceSqToEntity(owner);
+            ownerReachCheck(
+                inside ? Math.abs(distanceSq - 3.61D) < 0.00000001D : distanceSq == 4.0D,
+                "owner reach fixture is at its exact two-block boundary or 1.9-block inside control");
+            owner.setFire(60);
+            boolean localFire = false;
+            for (Object candidate : this.world
+                .getEntitiesWithinAABB(EntityTameable.class, probe.boundingBox.expand(2.0D, 1.0D, 2.0D))) {
+                EntityTameable tameable = (EntityTameable) candidate;
+                if (tameable.isEntityAlive() && tameable.isBurning()) localFire = true;
+            }
+            ownerReachCheck(!probe.isBurning() && !localFire, "only the native player owner needs extinguishing");
+            probe.getMaidInventory()
+                .setInventorySlotContents(MaidInventory.MAIN_HAND, tool);
+            EntityAIMaidExtinguish goal = new EntityAIMaidExtinguish(probe);
+            ownerReachCheck(goal.shouldExecute(), "both owner reach fixtures start the actual extinguishing goal");
+            ownerReachCheck(goal.continueExecuting(), "exact boundary still permits owner pursuit work");
+            this.extinguishOwnerReachActive = true;
+            goal.startExecuting();
+            goal.updateTask();
+            this.extinguishOwnerReachActive = false;
+            ownerReachCheck(
+                this.extinguishJoinAttempts.size() == (inside ? 1 : 0),
+                "owner at exactly two blocks rejects a launch while the 1.9-block control attempts one native join");
+            ownerReachCheck(
+                probe.getItemInHand(MaidInventory.MAIN_HAND) == tool && tool.stackSize == 1
+                    && tool.getItemDamage() == (inside ? 1 : 0),
+                "strict owner reach preserves the tool at the boundary and consumes only the inside attempt");
+            ownerReachCheck(probe.isSwingInProgress == inside, "only the strictly inside owner launch swings");
+            ownerReachCheck(owner.isBurning(), "rejected or canceled owner launch leaves native fire unchanged");
+            if (inside) {
+                EntityExtinguishingAgent agent = this.extinguishJoinAttempts.get(0);
+                ownerReachCheck(
+                    agent.posX == owner.posX && agent.posY == owner.posY && agent.posZ == owner.posZ,
+                    "strictly inside owner launch uses the owner position");
+                ownerReachCheck(
+                    !agent.addedToChunk && !this.world.loadedEntityList.contains(agent)
+                        && this.world.getEntityByID(agent.getEntityId()) != agent,
+                    "canceled inside control join remains outside the native world entity indexes");
+            }
+            goal.resetTask();
+        } finally {
+            this.extinguishOwnerReachActive = false;
+            clearExtinguishHandJoin();
+            try {
+                this.world.removeEntity(owner);
+                this.world.removeEntity(probe);
+            } finally {
+                closeExtinguishOwnerChannel(owner, ownerChannel);
+            }
+        }
+    }
+
+    private static void closeExtinguishOwnerChannel(EntityPlayerMP owner, EmbeddedChannel channel) {
+        try {
+            owner.closeContainer();
+        } finally {
+            try {
+                channel.finish();
+            } finally {
+                try {
+                    Object packet;
+                    while ((packet = channel.readOutbound()) != null) ReferenceCountUtil.release(packet);
+                    while ((packet = channel.readInbound()) != null) ReferenceCountUtil.release(packet);
+                } finally {
+                    channel.close();
+                    owner.playerNetServerHandler = null;
+                }
+            }
+        }
+    }
+
+    private void ownerReachCheck(boolean value, String message) {
+        this.extinguishOwnerReachChecks++;
+        require(value, message);
     }
 
     private EntitySit mountJoySeat(EntityMaid maid, int x, int z, String joyType) {

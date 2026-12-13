@@ -1,5 +1,5 @@
 // MIT. Direct production goal calls and actual WorldServer updates of native extinguishing agents.
-// baseline/fixed is only a run label; every label executes the identical twelve-case acceptance matrix.
+// baseline/fixed is only a run label; every label executes the identical twenty-case acceptance matrix.
 
 gradle.beforeProject { p ->
     p.afterEvaluate {

@@ -8,6 +8,7 @@ import net.minecraft.util.MathHelper;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityExtinguishingAgent;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 
 // PORT: upstream MaidExtinguishingTask — owner pursuit and independent local area actions share one vanilla goal.
@@ -65,12 +66,11 @@ public class EntityAIMaidExtinguish extends EntityAIBase {
     }
 
     private boolean hasTool() {
-        return findToolHand() >= 0;
+        return isExtinguisher(maid.getItemInHand(MaidInventory.MAIN_HAND));
     }
 
-    private int findToolHand() {
-        return maid.getMaidInventory()
-            .findHand(stack -> stack.getItem() == ModItems.EXTINGUISHER);
+    private boolean isExtinguisher(ItemStack tool) {
+        return tool != null && tool.stackSize > 0 && tool.getItem() == ModItems.EXTINGUISHER;
     }
 
     private boolean needsHelp(EntityLivingBase entity) {
@@ -86,7 +86,9 @@ public class EntityAIMaidExtinguish extends EntityAIBase {
 
     @Override
     public void updateTask() {
-        if (!hasTool()) {
+        // PORT: upstream MaidExtinguishingTask#start shares one main-hand stack across all three branches.
+        ItemStack tool = maid.getItemInHand(MaidInventory.MAIN_HAND);
+        if (!isExtinguisher(tool)) {
             return;
         }
         boolean performActions = --actionCooldown <= 0;
@@ -95,7 +97,7 @@ public class EntityAIMaidExtinguish extends EntityAIBase {
         }
 
         EntityLivingBase owner = ownerNeedingHelp();
-        if (owner != null && maid.getDistanceSqToEntity(owner) > REACH_SQ) {
+        if (owner != null && maid.getDistanceSqToEntity(owner) >= REACH_SQ) {
             if (--pathCooldown <= 0) {
                 pathCooldown = 10;
                 maid.getNavigator()
@@ -108,7 +110,7 @@ public class EntityAIMaidExtinguish extends EntityAIBase {
                 .clearPathEntity();
             pathCooldown = 0;
             if (owner != null && performActions) {
-                launchAt(owner.posX, owner.posY, owner.posZ);
+                launchAt(tool, owner.posX, owner.posY, owner.posZ);
             }
         }
 
@@ -118,26 +120,21 @@ public class EntityAIMaidExtinguish extends EntityAIBase {
         // Upstream uses independent owner, self and nearby-tameable branches in that order.
         // A remote burning owner must not prevent immediate local area protection.
         if (maid.isBurning()) {
-            launchAt(maid.posX, maid.posY, maid.posZ);
+            launchAt(tool, maid.posX, maid.posY, maid.posZ);
         }
         if (hasNearbyBurningTameable()) {
-            launchAt(maid.posX, maid.posY, maid.posZ);
+            launchAt(tool, maid.posX, maid.posY, maid.posZ);
         }
     }
 
-    private void launchAt(double x, double y, double z) {
-        // Resolve the hand for every branch: an earlier successful launch may break its tool.
-        int hand = findToolHand();
-        if (hand < 0) {
-            return;
-        }
-        ItemStack tool = maid.getItemInHand(hand);
+    private void launchAt(ItemStack tool, double x, double y, double z) {
+        int hand = MaidInventory.MAIN_HAND;
+        if (!isExtinguisher(tool)) return;
         EntityExtinguishingAgent agent = new EntityExtinguishingAgent(this.maid.worldObj, x, y, z);
-        if (!this.maid.worldObj.spawnEntityInWorld(agent)) {
-            return;
-        }
+        // Upstream consumes and swings after every launch attempt, even when Forge cancels entity joining.
+        this.maid.worldObj.spawnEntityInWorld(agent);
         tool.damageItem(1, maid);
-        if (tool.stackSize <= 0) {
+        if (tool.stackSize <= 0 && maid.getItemInHand(hand) == tool) {
             maid.getMaidInventory()
                 .setInventorySlotContents(hand, null);
         }

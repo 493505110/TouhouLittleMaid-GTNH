@@ -1230,6 +1230,7 @@ function Assert-FairyLookRuntimeSources([string]$RunDirectory, $Manifest) {
         'smoke/DedicatedFairyLookChecks' = $controller
         'smoke/DedicatedFairyLookChecks$Stage' = $controller
         'smoke/DedicatedFairyLookChecks$FixturePosition' = $controller
+        'smoke/DedicatedFairyLookChecks$LookProbabilityRandom' = $controller
         'entity/monster/EntityFairy' = $release
         'entity/monster/EntityFairy$FairyWatchClosest' = $release
         'entity/passive/EntityMaid' = $release
@@ -1265,7 +1266,9 @@ function Assert-FairyLookFormalEvidence([string]$Log, [string]$Phase, [string]$R
     if ($Log.Contains('DEDICATED_FAIRY_MAID_LOOK_FAIL')) { throw 'Dedicated fairy look suite reports FAIL' }
     foreach ($token in [regex]::Matches($Log, 'DEDICATED_FAIRY_MAID_LOOK_[A-Za-z0-9_]*')) {
         if ($token.Value -cnotin @('DEDICATED_FAIRY_MAID_LOOK_SOURCE_PASS',
-            'DEDICATED_FAIRY_MAID_LOOK_CASE_PASS', 'DEDICATED_FAIRY_MAID_LOOK_PASS')) {
+            'DEDICATED_FAIRY_MAID_LOOK_CASE_PASS', 'DEDICATED_FAIRY_MAID_LOOK_PASS',
+            'DEDICATED_FAIRY_MAID_LOOK_OBSERVATION', 'DEDICATED_FAIRY_MAID_LOOK_BOUNDARY_FIXTURE',
+            'DEDICATED_FAIRY_MAID_LOOK_RNG', 'DEDICATED_FAIRY_MAID_LOOK_RNG_CALLS')) {
             throw 'Dedicated fairy look suite has an unknown or malformed marker'
         }
     }
@@ -1292,18 +1295,67 @@ function Assert-FairyLookFormalEvidence([string]$Log, [string]$Phase, [string]$R
             'DEDICATED_FAIRY_MAID_LOOK_CASE_PASS case=([a-z-]+) naturalWorldTicks=true selectedExpected=true(?=\r?$)',
             [Text.RegularExpressions.RegexOptions]::Multiline)
         $expectedCases = @(Get-FairyLookContract)
+        $rng = [regex]::Matches($Log,
+            'DEDICATED_FAIRY_MAID_LOOK_RNG case=([a-z-]+) original=([A-Za-z0-9_.$]+) controlled=com\.github\.tartaricacid\.touhoulittlemaid\.smoke\.DedicatedFairyLookChecks\$LookProbabilityRandom probabilityOnly=true idleProbabilitySuppressed=true(?=\r?$)',
+            [Text.RegularExpressions.RegexOptions]::Multiline)
+        $rngCalls = [regex]::Matches($Log,
+            'DEDICATED_FAIRY_MAID_LOOK_RNG_CALLS case=([a-z-]+) watchGateCalls=([1-9][0-9]*) idleGateCalls=([0-9]+) otherFloatCalls=([0-9]+) probabilityOnly=true idleProbabilitySuppressed=true(?=\r?$)',
+            [Text.RegularExpressions.RegexOptions]::Multiline)
+        if ($rng.Count -ne $expectedCases.Count -or $rngCalls.Count -ne $expectedCases.Count -or
+            [regex]::Matches($Log, 'DEDICATED_FAIRY_MAID_LOOK_RNG(?:\s|$)').Count -ne $expectedCases.Count -or
+            [regex]::Matches($Log, 'DEDICATED_FAIRY_MAID_LOOK_RNG_CALLS(?:\s|$)').Count -ne $expectedCases.Count) {
+            throw 'Dedicated write lacks the controlled probability provenance and actual watch gate calls for all fairy cases'
+        }
         if ($summaries.Count -ne 1 -or $cases.Count -ne $expectedCases.Count -or
             [regex]::Matches($Log, 'DEDICATED_FAIRY_MAID_LOOK_PASS(?:\s|$)').Count -ne 1 -or
             [regex]::Matches($Log, 'DEDICATED_FAIRY_MAID_LOOK_CASE_PASS(?:\s|$)').Count -ne $expectedCases.Count) {
             throw 'Dedicated write lacks one complete fairy look behavior suite'
         }
         for ($index = 0; $index -lt $expectedCases.Count; $index++) {
-            if ($cases[$index].Groups[1].Value -cne $expectedCases[$index]) {
+            if ($cases[$index].Groups[1].Value -cne $expectedCases[$index] -or
+                $rng[$index].Groups[1].Value -cne $expectedCases[$index] -or
+                $rngCalls[$index].Groups[1].Value -cne $expectedCases[$index] -or
+                $rng[$index].Index -ge $rngCalls[$index].Index -or $rngCalls[$index].Index -ge $cases[$index].Index) {
                 throw 'Dedicated write fairy look cases are missing, duplicated or reordered'
             }
         }
+        $number = '-?[0-9]+(?:\.[0-9]+)?(?:[Ee][+-]?[0-9]+)?'
+        $observations = [regex]::Matches($Log,
+            ('DEDICATED_FAIRY_MAID_LOOK_OBSERVATION case=([a-z-]+) elapsed=([1-9][0-9]*) worldTicks=([1-9][0-9]*) fairyTicks=([1-9][0-9]*) probabilityCalls=([0-9]+) targetAlive=(?:true|false) distanceSq=' + $number +
+                ' visible=(?:true|false) yaw=' + $number + ' bearing=' + $number + ' pitch=' + $number +
+                ' expectedPitch=' + $number + ' anchorDistanceSq=' + $number + '(?=\r?$)'),
+            [Text.RegularExpressions.RegexOptions]::Multiline)
+        if ($observations.Count -ne [regex]::Matches($Log, 'DEDICATED_FAIRY_MAID_LOOK_OBSERVATION(?:\s|$)').Count) {
+            throw 'Dedicated fairy look observations are malformed'
+        }
+        foreach ($observation in $observations) {
+            $caseIndex = [Array]::IndexOf($expectedCases, $observation.Groups[1].Value)
+            if ($caseIndex -lt 0 -or $observation.Index -le $rng[$caseIndex].Index -or
+                $observation.Index -ge $rngCalls[$caseIndex].Index) {
+                throw 'Dedicated fairy look observation is outside its case'
+            }
+        }
+        $boundary = [regex]::Matches($Log,
+            ('DEDICATED_FAIRY_MAID_LOOK_BOUNDARY_FIXTURE case=sneaking-boundary idealRange=6\.4 originX=(' + $number +
+                ') actualX=(' + $number + ') actualRange=(' + $number + ') actualDistanceSq=(' + $number + ')(?=\r?$)'),
+            [Text.RegularExpressions.RegexOptions]::Multiline)
+        if ($boundary.Count -ne 1 -or
+            [regex]::Matches($Log, 'DEDICATED_FAIRY_MAID_LOOK_BOUNDARY_FIXTURE(?:\s|$)').Count -ne 1) {
+            throw 'Dedicated fairy look lacks the unique representable sneaking boundary fixture'
+        }
+        $culture = [Globalization.CultureInfo]::InvariantCulture
+        $boundaryRange = [double]::Parse($boundary[0].Groups[3].Value, $culture)
+        $boundarySq = [double]::Parse($boundary[0].Groups[4].Value, $culture)
+        $boundaryIndex = [Array]::IndexOf($expectedCases, 'sneaking-boundary')
+        if ($boundaryRange -gt 6.4 -or [Math]::Abs($boundaryRange - 6.4) -gt 1.0E-8 -or
+            $boundarySq -gt (6.4 * 6.4) -or [Math]::Abs($boundarySq - (6.4 * 6.4)) -gt 1.0E-8 -or
+            $boundary[0].Index -le $rng[$boundaryIndex].Index -or $boundary[0].Index -ge $rngCalls[$boundaryIndex].Index) {
+            throw 'Dedicated fairy look sneaking fixture is outside the tested representable boundary'
+        }
     } elseif ($Phase -ceq 'read') {
-        if ($Log.Contains('DEDICATED_FAIRY_MAID_LOOK_PASS') -or $Log.Contains('DEDICATED_FAIRY_MAID_LOOK_CASE_PASS')) {
+        if ($Log.Contains('DEDICATED_FAIRY_MAID_LOOK_PASS') -or $Log.Contains('DEDICATED_FAIRY_MAID_LOOK_CASE_PASS') -or
+            $Log.Contains('DEDICATED_FAIRY_MAID_LOOK_OBSERVATION') -or $Log.Contains('DEDICATED_FAIRY_MAID_LOOK_BOUNDARY_FIXTURE') -or
+            $Log.Contains('DEDICATED_FAIRY_MAID_LOOK_RNG')) {
             throw 'Dedicated read must not repeat the write-only fairy look suite'
         }
     } else { throw 'Explicit dedicated phase required' }
@@ -1561,9 +1613,9 @@ try {
     } finally { $versionProcess.Dispose() }
     if ($javaVersion -notmatch 'version "(\d+)\.') { throw 'Cannot parse selected actual JVM' }
     if ([int]$Matches[1] -ne $JavaMajor) { throw "Selected Java differs from $JavaMajor" }
-    $release = (Resolve-Path -LiteralPath $ReleaseJar).Path
     $mods = @(Get-ChildItem -LiteralPath $sourceMods -Recurse -File -Filter '*.jar')
     if ($PlanOnly) {
+        $release = (Resolve-Path -LiteralPath $ReleaseJar).Path
         [ordered]@{java=$java; javaMajor=$JavaMajor; javaVersion=$javaVersion; source=$source; sourceJarCount=$mods.Count;
             release=$release; controller=$ControllerJar; addon=$AddonJar; stages=@('write','read'); world='DedicatedAcceptance'; sourceCopied=$false} | ConvertTo-Json -Depth 5
         return
@@ -1573,6 +1625,18 @@ try {
         if ($NativeJdkSmoke) { $arguments += '-PdedicatedNativeJdk=true' }
         & .\gradlew.bat @arguments
         if ($LASTEXITCODE -ne 0) { throw 'Dedicated acceptance packaging/build failed' }
+    }
+    if ($SkipBuild) {
+        $release = (Resolve-Path -LiteralPath $ReleaseJar).Path
+    } else {
+        # The build can create a new dirty-versioned filename. Resolve it only after
+        # Gradle finishes so an older path supplied by the caller cannot be injected.
+        $builtRelease = @(Get-ChildItem -LiteralPath (Join-Path $repo 'build/libs') -File -Filter 'touhou_little_maid-*.jar' |
+            Where-Object { $_.Name -notmatch '-(api|dev|dev-preshadow|predowngrade|sources)\.jar$' } |
+            Sort-Object LastWriteTimeUtc -Descending)
+        if ($builtRelease.Count -eq 0) { throw 'Dedicated acceptance build produced no production release JAR' }
+        $release = $builtRelease[0].FullName
+        Write-Host "Using production JAR after build: $release"
     }
     $controller = (Resolve-Path -LiteralPath $ControllerJar).Path
     $addon = (Resolve-Path -LiteralPath $AddonJar).Path
@@ -1707,6 +1771,10 @@ pause-when-empty-seconds=0
                 'DEDICATED_CAMERA_CAPTURE_PASS cases=2 nativePlayerInteraction=true originalCameraStack=true toItemHomeDisabled=true canceledDrop=true completeHome=true missingIdleRest=true callbackMutationRollback=true immediateRetry=true cameraOrdinaryItem=true actualSocket=false',
                 'DEDICATED_CHAIR_CONFIGURATION_PASS','DEDICATED_CHAIR_PASSENGER_GATE_PASS','DEDICATED_CHAIR_PETS_PASS',
                 'DEDICATED_JOY_SEAT_LIFECYCLE_PASS cases=8 idleAnyJoy=true workOptIn=true cadence=20 hurtNoHostile=true longBoardUpdates=6002 pureSchedule=true actualHostile=true rest=true',
+                'DEDICATED_JOY_SEAT_CANCEL_JOIN_PASS cases=2 nativeJoinCancel=true player=true maid=true phantomMount=true',
+                'DEDICATED_EXTINGUISH_MAINHAND_ONLY_PASS cases=1 offhandIgnored=true noSpawn=true',
+                'DEDICATED_EXTINGUISH_JOIN_HANDS_PASS cases=6 joinCallbacks=8 capturedMain=true rereadOffhand=true replacementPreserved=true nativeJoinCancel=true actualSocket=false',
+                'DEDICATED_EXTINGUISH_OWNER_REACH_PASS cases=2 checks=22 joinCallbacks=1 strictTwoBlocks=true nativeJoinCancel=true actualSocket=false',
                 'DEDICATED_SCARECROW_FACING_PASS directions=4 nativeItemBlock=true collision=true ray=true',
                 'DEDICATED_BED_PISTON_PASS cases=4 nativeRedstone=true naturalWorldTicks=true halves=head/foot pistons=normal/sticky singleDrop=true orphan=false retraction=true') }
                 else { @('MAID_BACKUP_RESTART_PHOTO_COMMAND_PLACE_PASS','MAID_BACKUP_UNLOADED_DUPLICATE_STALE_INDEX_PASS','DEDICATED_REAL_ENTITY_ANVIL_RELOAD_PASS',
@@ -1714,6 +1782,35 @@ pause-when-empty-seconds=0
                     'DEDICATED_PHOTO_CLICK_LOCATION_PASS',
                     'DEDICATED_NO_AI_CROSS_JVM_NBT_PASS') }
             if ($phase -eq 'write') {
+                $extinguishHandSummary = 'DEDICATED_EXTINGUISH_JOIN_HANDS_PASS cases=6 joinCallbacks=8 capturedMain=true rereadOffhand=true replacementPreserved=true nativeJoinCancel=true actualSocket=false'
+                $extinguishHandNames = @('main-captured','main-break-replaced','attack-extinguisher','attack-empty','attack-tool','attack-broken-tool')
+                $extinguishHandCases = [regex]::Matches($log, 'DEDICATED_EXTINGUISH_JOIN_HANDS_CASE_PASS case=([a-z-]+)(?=\r?$)', [Text.RegularExpressions.RegexOptions]::Multiline)
+                if ([regex]::Matches($log, 'DEDICATED_EXTINGUISH_JOIN_HANDS_PASS(?:\s|$)').Count -ne 1 -or
+                    [regex]::Matches($log, '(?m)^.*' + [regex]::Escape($extinguishHandSummary) + '\r?$').Count -ne 1 -or
+                    [regex]::Matches($log, 'DEDICATED_EXTINGUISH_JOIN_HANDS_CASE_PASS(?:\s|$)').Count -ne 6 -or
+                    $extinguishHandCases.Count -ne 6 -or $log.Contains('DEDICATED_EXTINGUISH_JOIN_HANDS_FAIL')) {
+                    throw 'Dedicated write lacks the complete six-case native extinguishing hand-reference suite'
+                }
+                for ($extinguishHandIndex = 0; $extinguishHandIndex -lt $extinguishHandNames.Count; $extinguishHandIndex++) {
+                    if ($extinguishHandCases[$extinguishHandIndex].Groups[1].Value -cne $extinguishHandNames[$extinguishHandIndex]) {
+                        throw 'Dedicated extinguishing hand-reference cases are missing, duplicated or reordered'
+                    }
+                }
+                $extinguishReachSummary = 'DEDICATED_EXTINGUISH_OWNER_REACH_PASS cases=2 checks=22 joinCallbacks=1 strictTwoBlocks=true nativeJoinCancel=true actualSocket=false'
+                $extinguishReachNames = @('case=exact-two distance=2.0 joins=0 damage=0 swing=false',
+                    'case=inside-two distance=1.9 joins=1 damage=1 swing=true')
+                $extinguishReachCases = [regex]::Matches($log, 'DEDICATED_EXTINGUISH_OWNER_REACH_CASE_PASS (case=[^\r\n]+)')
+                if ([regex]::Matches($log, 'DEDICATED_EXTINGUISH_OWNER_REACH_PASS(?:\s|$)').Count -ne 1 -or
+                    [regex]::Matches($log, '(?m)^.*' + [regex]::Escape($extinguishReachSummary) + '\r?$').Count -ne 1 -or
+                    [regex]::Matches($log, 'DEDICATED_EXTINGUISH_OWNER_REACH_CASE_PASS(?:\s|$)').Count -ne 2 -or
+                    $extinguishReachCases.Count -ne 2 -or $log.Contains('DEDICATED_EXTINGUISH_OWNER_REACH_FAIL')) {
+                    throw 'Dedicated write lacks the complete strict owner extinguishing reach suite'
+                }
+                for ($extinguishReachIndex = 0; $extinguishReachIndex -lt $extinguishReachNames.Count; $extinguishReachIndex++) {
+                    if ($extinguishReachCases[$extinguishReachIndex].Groups[1].Value -cne $extinguishReachNames[$extinguishReachIndex]) {
+                        throw 'Dedicated owner extinguishing reach cases are missing, duplicated, reordered or malformed'
+                    }
+                }
                 $jizoSummary = '(?m)^.*MAID_JIZO_NATIVE_PASS mode=all cases=6 checks=[1-9][0-9]* nativeInteractions=6 busCallbacks=5 cancelledBusCallbacks=4 destroyEvents=1 manualWorldUpdates=0 nativePlayerCompletion=true cancelledLowestSnapshots=true schedulerDriven=false actualSocket=false\r?$'
                 $jizoNames = @('survival-depleted','survival-rescued','survival-stacked','creative-single','protected-control','stranger-control')
                 $jizoCases = [regex]::Matches($log, 'MAID_JIZO_NATIVE_CASE_PASS case=([^\r\n]+)')
@@ -1760,6 +1857,12 @@ pause-when-empty-seconds=0
             }
             if ($phase -eq 'read' -and $log.Contains('MAID_JIZO_NATIVE_')) {
                 throw 'Dedicated read must not repeat the write-only Jizo native suite'
+            }
+            if ($phase -eq 'read' -and $log.Contains('DEDICATED_EXTINGUISH_JOIN_HANDS_')) {
+                throw 'Dedicated read must not repeat the write-only native extinguishing hand-reference suite'
+            }
+            if ($phase -eq 'read' -and $log.Contains('DEDICATED_EXTINGUISH_OWNER_REACH_')) {
+                throw 'Dedicated read must not repeat the write-only owner extinguishing reach suite'
             }
             foreach ($marker in $extra) { if (!$log.Contains($marker)) { throw "Dedicated $phase lacks marker: $marker" } }
             Assert-MealDispatchFormalEvidence $log $phase $run $manifest | Out-Null

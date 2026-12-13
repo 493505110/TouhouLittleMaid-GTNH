@@ -86,13 +86,15 @@ public class TaskAttack implements IAttackTask {
             target.posX,
             target.posY,
             target.posZ);
-        if (!maid.worldObj.spawnEntityInWorld(agent)) {
-            return false;
-        }
-        offhand.damageItem(1, maid);
-        if (offhand.stackSize <= 0) {
-            maid.getMaidInventory()
-                .setInventorySlotContents(MaidInventory.OFF_HAND, null);
+        // PORT: upstream TaskAttack#doExtraAttack reads the current offhand after entity joining callbacks.
+        maid.worldObj.spawnEntityInWorld(agent);
+        offhand = maid.getItemInHand(MaidInventory.OFF_HAND);
+        if (offhand != null && offhand.stackSize > 0) {
+            offhand.damageItem(1, maid);
+            if (offhand.stackSize <= 0 && maid.getItemInHand(MaidInventory.OFF_HAND) == offhand) {
+                maid.getMaidInventory()
+                    .setInventorySlotContents(MaidInventory.OFF_HAND, null);
+            }
         }
         return true;
     }

@@ -9,6 +9,7 @@ import java.util.UUID;
 
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.entity.monster.EntityBlaze;
 import net.minecraft.entity.passive.EntityCow;
 import net.minecraft.entity.passive.EntityTameable;
 import net.minecraft.entity.passive.EntityWolf;
@@ -33,6 +34,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityExtinguishingA
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
+import com.github.tartaricacid.touhoulittlemaid.task.TaskAttack;
 import com.mojang.authlib.GameProfile;
 
 import cpw.mods.fml.common.FMLCommonHandler;
@@ -64,9 +66,11 @@ public final class MaidExtinguishLocalSmoke {
     private WorldServer world;
     private EntityMaid maid;
     private String activeCase;
+    private Runnable joinMutation;
     private boolean rejectAgents;
     private boolean done;
     private int rejectedAttempts;
+    private int joinMutations;
     private int serverTicks;
     private int cases;
     private int nativeEntityUpdates;
@@ -89,6 +93,12 @@ public final class MaidExtinguishLocalSmoke {
             Integer.valueOf(
                 this.maid.getMaidInventory()
                     .findHand(stack -> stack.getItem() == ModItems.EXTINGUISHER)));
+        if (this.joinMutation != null) {
+            Runnable mutation = this.joinMutation;
+            this.joinMutation = null;
+            ++this.joinMutations;
+            mutation.run();
+        }
         if (this.rejectAgents) {
             event.setCanceled(true);
             ++this.rejectedAttempts;
@@ -118,13 +128,21 @@ public final class MaidExtinguishLocalSmoke {
             runCase("independent_owner_self_and_nearby", this::independentBranches);
             runCase("owner_home_entry_and_pet_exemption", this::ownerHomeEntry);
             runCase("owner_home_exit_does_not_starve_local", this::ownerHomeExit);
-            runCase("offhand_source_and_swing", this::offhandSource);
+            runCase("offhand_tool_does_not_start_extinguishing", this::offhandSource);
             runCase("last_main_hand_charge", this::lastMainCharge);
-            runCase("broken_main_then_offhand_branch", this::mainBreakOffhandFallback);
+            runCase("broken_main_stops_remaining_branches", this::mainBreakOffhandFallback);
             runCase("canceled_independent_branches_and_retry", this::cancelAndRetry);
+            runCase("canceled_attack_extra_still_consumes", this::attackExtraCancellation);
+            runCase("join_replacement_keeps_mainhand_snapshot", this::mainhandJoinSnapshot);
+            runCase("broken_snapshot_preserves_join_replacement", this::mainhandJoinBreak);
+            runCase("attack_join_replacement_tool_is_consumed", this::attackExtraReplacedTool);
+            runCase("attack_join_empty_hand_keeps_original_tool", this::attackExtraEmptiedHand);
+            runCase("attack_join_other_tool_is_consumed", this::attackExtraNonExtinguisher);
+            runCase("attack_join_last_charge_breaks_replacement", this::attackExtraBreaksReplacement);
             runCase("type_range_fire_and_missing_tool_filters", this::filters);
+            runCase("owner_strict_two_block_boundary", this::ownerStrictBoundary);
             runCase("near_owner_original_branch", this::nearOwner);
-            require(this.cases == 12, "complete twelve-case independent branch matrix");
+            require(this.cases == 20, "complete extinguishing and attack extra case matrix");
             record(
                 "SUMMARY cases=" + this.cases
                     + " failures="
@@ -133,7 +151,7 @@ public final class MaidExtinguishLocalSmoke {
                     + this.nativeEntityUpdates);
             require(this.failures.isEmpty(), "independent extinguishing failures: " + this.failures);
             require(this.nativeEntityUpdates >= 5, "native World entity updates actually exercised");
-            System.out.println("MAID_EXTINGUISH_LOCAL_PASS cases=12 directGoal=true nativeWorldEntityUpdates=true");
+            System.out.println("MAID_EXTINGUISH_LOCAL_PASS cases=20 directGoal=true nativeWorldEntityUpdates=true");
             finish(null);
         } catch (Throwable failure) {
             finish(failure);
@@ -381,20 +399,16 @@ public final class MaidExtinguishLocalSmoke {
             .setInventorySlotContents(MaidInventory.MAIN_HAND, main);
         ItemStack off = equip(MaidInventory.OFF_HAND, 7);
         wolf(1.6D, 1.6D, true, false);
-        EntityAIMaidExtinguish goal = startGoal();
-        checkAgents(1, 1, 0, null);
+        EntityAIMaidExtinguish goal = new EntityAIMaidExtinguish(this.maid);
+        require(!goal.shouldExecute(), "upstream extinguishing task does not start from an offhand-only extinguisher");
+        require(this.attempts.isEmpty(), "offhand-only extinguisher never reaches the join event");
         require(
             this.maid.getItemInHand(MaidInventory.MAIN_HAND) == main && main.stackSize == 3,
             "unrelated main-hand item preserved");
         require(
-            this.maid.getItemInHand(MaidInventory.OFF_HAND) == off && off.getItemDamage() == 8,
-            "only actual offhand extinguisher loses one charge");
-        require(
-            this.attemptHands.size() == 1 && this.attemptHands.get(0)
-                .intValue() == MaidInventory.OFF_HAND,
-            "Forge attempt observes offhand source");
-        checkSwing(MaidInventory.OFF_HAND);
-        goal.resetTask();
+            this.maid.getItemInHand(MaidInventory.OFF_HAND) == off && off.getItemDamage() == 7,
+            "offhand extinguisher remains untouched by the ordinary extinguishing task");
+        require(!this.maid.isSwingInProgress, "offhand-only extinguisher causes no swing");
     }
 
     private void lastMainCharge() {
@@ -423,21 +437,19 @@ public final class MaidExtinguishLocalSmoke {
         main.setItemDamage(main.getMaxDamage());
         ItemStack off = equip(MaidInventory.OFF_HAND, 0);
         EntityAIMaidExtinguish goal = startGoal();
-        checkAgents(2, 2, 0, null);
+        checkAgents(1, 1, 0, null);
         require(
             main.stackSize == 0 && this.maid.getItemInHand(MaidInventory.MAIN_HAND) == null,
             "first independent branch consumes last main-hand charge");
         require(
-            this.maid.getItemInHand(MaidInventory.OFF_HAND) == off && off.getItemDamage() == 1,
-            "next branch re-resolves remaining offhand tool");
+            this.maid.getItemInHand(MaidInventory.OFF_HAND) == off && off.getItemDamage() == 0,
+            "later branches do not fall back to the offhand extinguisher");
         require(
-            this.attemptHands.size() == 2 && this.attemptHands.get(0)
-                .intValue() == MaidInventory.MAIN_HAND
-                && this.attemptHands.get(1)
-                    .intValue() == MaidInventory.OFF_HAND,
-            "real spawn events witness main-to-offhand transition");
+            this.attemptHands.size() == 1 && this.attemptHands.get(0)
+                .intValue() == MaidInventory.MAIN_HAND,
+            "the only attempted join uses the upstream main hand");
         require(this.maid.isSwingInProgress, "successful independent launches start real hand swing state");
-        // Swing animation coalescing is not a per-branch counter; the offhand-only case checks exact hand state.
+        require(!goal.continueExecuting(), "broken main-hand tool ends the extinguishing goal despite an offhand tool");
         goal.resetTask();
     }
 
@@ -453,8 +465,8 @@ public final class MaidExtinguishLocalSmoke {
         require(
             this.attempts.size() == 3 && this.rejectedAttempts == 3,
             "all three independent Forge joins were canceled");
-        checkDamage(MaidInventory.MAIN_HAND, 0);
-        require(!this.maid.isSwingInProgress, "canceled joins cannot start a hand swing");
+        checkDamage(MaidInventory.MAIN_HAND, 3);
+        checkSwing(MaidInventory.MAIN_HAND);
         this.rejectAgents = false;
         for (int update = 1; update <= 11; update++) {
             require(goal.continueExecuting(), "unresolved fire keeps canceled goal eligible");
@@ -462,17 +474,149 @@ public final class MaidExtinguishLocalSmoke {
             require(
                 this.attempts.size() == 3 && liveAgents().isEmpty(),
                 "active goal does not retry every tick " + update);
-            checkDamage(MaidInventory.MAIN_HAND, 0);
-            require(!this.maid.isSwingInProgress, "waiting retry keeps swing untouched");
+            checkDamage(MaidInventory.MAIN_HAND, 3);
+            checkSwing(MaidInventory.MAIN_HAND);
         }
         goal.updateTask();
         checkAgents(3, 2, 1, owner);
         require(
             this.attempts.size() == 6 && this.rejectedAttempts == 3,
             "next action period retries each independent branch");
-        checkDamage(MaidInventory.MAIN_HAND, 3);
+        checkDamage(MaidInventory.MAIN_HAND, 6);
         checkSwing(MaidInventory.MAIN_HAND);
         goal.resetTask();
+    }
+
+    private void attackExtraCancellation() {
+        EntityBlaze target = new EntityBlaze(this.world);
+        target.setPosition(X + 1.0D, Y, Z);
+        spawn(target);
+        ItemStack mainhand = new ItemStack(Items.stick, 3);
+        this.maid.getMaidInventory()
+            .setInventorySlotContents(MaidInventory.MAIN_HAND, mainhand);
+        ItemStack offhand = equip(MaidInventory.OFF_HAND, 0);
+        this.rejectAgents = true;
+        boolean launched = new TaskAttack().doExtraAttack(this.maid, target);
+        this.rejectAgents = false;
+        require(launched, "valid extra attack reports its launch despite Forge cancellation");
+        require(this.attempts.size() == 1 && this.rejectedAttempts == 1, "extra attack reaches canceled join event");
+        require(
+            this.attemptHands.size() == 1 && this.attemptHands.get(0)
+                .intValue() == MaidInventory.OFF_HAND,
+            "extra attack uses its offhand extinguisher");
+        require(offhand.getItemDamage() == 1, "canceled extra attack still consumes one offhand charge");
+        require(
+            this.maid.getItemInHand(MaidInventory.MAIN_HAND) == mainhand && mainhand.stackSize == 3,
+            "extra attack leaves the unrelated main-hand item unchanged");
+        require(!this.maid.isSwingInProgress, "extra attack does not add an upstream-absent swing");
+        require(liveAgents().isEmpty(), "Forge cancellation still prevents the attack agent from entering the world");
+    }
+
+    private void mainhandJoinSnapshot() {
+        FakePlayer owner = owner(1.0D);
+        owner.setFire(60);
+        this.maid.setFire(60);
+        wolf(1.6D, 1.6D, true, false);
+        ItemStack original = this.maid.getItemInHand(MaidInventory.MAIN_HAND);
+        ItemStack replacement = new ItemStack(Items.stick, 3);
+        this.joinMutation = () -> this.maid.getMaidInventory()
+            .setInventorySlotContents(MaidInventory.MAIN_HAND, replacement);
+        this.rejectAgents = true;
+        EntityAIMaidExtinguish goal = startGoal();
+        require(this.joinMutations == 1, "first native join callback replaces the main hand exactly once");
+        require(
+            this.attempts.size() == 3 && this.rejectedAttempts == 3 && liveAgents().isEmpty(),
+            "owner self and nearby branches all use the captured tool despite join replacement and cancellation");
+        require(original.stackSize == 1 && original.getItemDamage() == 3, "all branches damage the original snapshot");
+        require(
+            this.maid.getItemInHand(MaidInventory.MAIN_HAND) == replacement && replacement.stackSize == 3
+                && replacement.getItemDamage() == 0,
+            "join replacement remains in hand without taking snapshot durability");
+        checkSwing(MaidInventory.MAIN_HAND);
+        require(!goal.continueExecuting(), "the next goal eligibility check sees the replaced current hand");
+        goal.resetTask();
+    }
+
+    private void mainhandJoinBreak() {
+        FakePlayer owner = owner(1.0D);
+        owner.setFire(60);
+        this.maid.setFire(60);
+        wolf(1.6D, 1.6D, true, false);
+        ItemStack original = this.maid.getItemInHand(MaidInventory.MAIN_HAND);
+        original.setItemDamage(original.getMaxDamage());
+        ItemStack replacement = new ItemStack(ModItems.EXTINGUISHER);
+        replacement.setItemDamage(7);
+        this.joinMutation = () -> this.maid.getMaidInventory()
+            .setInventorySlotContents(MaidInventory.MAIN_HAND, replacement);
+        EntityAIMaidExtinguish goal = startGoal();
+        require(this.joinMutations == 1 && this.attempts.size() == 1, "exhausted snapshot stops later native joins");
+        checkAgents(1, 0, 1, owner);
+        require(original.stackSize == 0, "the detached original snapshot consumes its last charge");
+        require(
+            this.maid.getItemInHand(MaidInventory.MAIN_HAND) == replacement && replacement.stackSize == 1
+                && replacement.getItemDamage() == 7,
+            "exhausting the detached snapshot neither removes nor consumes the join replacement");
+        require(goal.continueExecuting(), "replacement extinguisher is available for the next action period");
+        goal.resetTask();
+    }
+
+    private void attackExtraReplacedTool() {
+        ItemStack replacement = new ItemStack(ModItems.EXTINGUISHER);
+        replacement.setItemDamage(7);
+        attackExtraJoinMutation(replacement, true);
+        require(
+            this.maid.getItemInHand(MaidInventory.OFF_HAND) == replacement && replacement.stackSize == 1
+                && replacement.getItemDamage() == 8,
+            "canceled attack launch damages the current replacement extinguisher");
+    }
+
+    private void attackExtraEmptiedHand() {
+        attackExtraJoinMutation(null, false);
+        require(this.maid.getItemInHand(MaidInventory.OFF_HAND) == null, "attack join callback may empty the offhand");
+    }
+
+    private void attackExtraNonExtinguisher() {
+        ItemStack replacement = new ItemStack(Items.iron_sword);
+        replacement.setItemDamage(11);
+        attackExtraJoinMutation(replacement, false);
+        require(
+            this.maid.getItemInHand(MaidInventory.OFF_HAND) == replacement && replacement.stackSize == 1
+                && replacement.getItemDamage() == 12,
+            "attack completion damages a replacement tool even when it is not an extinguisher");
+    }
+
+    private void attackExtraBreaksReplacement() {
+        ItemStack replacement = new ItemStack(Items.iron_sword);
+        replacement.setItemDamage(replacement.getMaxDamage());
+        attackExtraJoinMutation(replacement, false);
+        require(
+            replacement.stackSize == 0 && this.maid.getItemInHand(MaidInventory.OFF_HAND) == null,
+            "attack completion breaks and clears its current replacement tool");
+    }
+
+    private void attackExtraJoinMutation(ItemStack replacement, boolean canceled) {
+        EntityBlaze target = new EntityBlaze(this.world);
+        target.setPosition(X + 1.0D, Y, Z);
+        spawn(target);
+        ItemStack mainhand = new ItemStack(Items.stick, 3);
+        this.maid.getMaidInventory()
+            .setInventorySlotContents(MaidInventory.MAIN_HAND, mainhand);
+        ItemStack original = equip(MaidInventory.OFF_HAND, 5);
+        this.joinMutation = () -> this.maid.getMaidInventory()
+            .setInventorySlotContents(MaidInventory.OFF_HAND, replacement);
+        this.rejectAgents = canceled;
+        boolean launched = new TaskAttack().doExtraAttack(this.maid, target);
+        this.rejectAgents = false;
+        require(launched && this.joinMutations == 1, "attack succeeds after its real join callback replaces the hand");
+        require(
+            this.attempts.size() == 1 && this.rejectedAttempts == (canceled ? 1 : 0)
+                && liveAgents().size() == (canceled ? 0 : 1),
+            "attack mutation uses one actual native join with the requested cancellation outcome");
+        require(original.stackSize == 1 && original.getItemDamage() == 5, "detached original offhand is not damaged");
+        require(
+            this.maid.getItemInHand(MaidInventory.MAIN_HAND) == mainhand && mainhand.stackSize == 3,
+            "attack replacement leaves the main-hand stack unchanged");
+        require(!this.maid.isSwingInProgress, "attack replacement adds no upstream-absent swing");
     }
 
     private void filters() {
@@ -497,6 +641,31 @@ public final class MaidExtinguishLocalSmoke {
             !new EntityAIMaidExtinguish(this.maid).shouldExecute(),
             "local fire without any extinguisher cannot start");
         require(this.attempts.isEmpty(), "missing-tool refusal has no effect entity");
+    }
+
+    private void ownerStrictBoundary() {
+        FakePlayer owner = owner(2.0D);
+        owner.setFire(60);
+        require(this.maid.getDistanceSqToEntity(owner) == 4.0D, "owner fixture starts exactly two blocks away");
+        EntityAIMaidExtinguish goal = startGoal();
+        checkAgents(0, 0, 0, owner);
+        require(this.attempts.isEmpty(), "exactly two blocks does not attempt an extinguishing launch");
+        checkDamage(MaidInventory.MAIN_HAND, 0);
+        require(
+            owner.isBurning() && !this.maid.isSwingInProgress,
+            "two-block boundary leaves fire and tool swing unchanged");
+
+        move(owner, X + 1.9D, Y, Z);
+        require(this.maid.getDistanceSqToEntity(owner) < 4.0D, "control owner is strictly inside two blocks");
+        for (int update = 1; update <= 12; update++) {
+            require(goal.continueExecuting(), "burning owner remains eligible while moving inside the action radius");
+            goal.updateTask();
+        }
+        require(this.attempts.size() == 1, "inside-radius control launches once at the next action period");
+        checkAgents(1, 0, 1, owner);
+        checkDamage(MaidInventory.MAIN_HAND, 1);
+        checkSwing(MaidInventory.MAIN_HAND);
+        goal.resetTask();
     }
 
     private void nearOwner() {
@@ -721,6 +890,7 @@ public final class MaidExtinguishLocalSmoke {
 
     private void cleanupCase() {
         this.rejectAgents = false;
+        this.joinMutation = null;
         if (this.world != null) {
             for (EntityExtinguishingAgent agent : this.attempts) {
                 if (this.world.loadedEntityList.contains(agent)) this.world.removePlayerEntityDangerously(agent);
@@ -734,6 +904,7 @@ public final class MaidExtinguishLocalSmoke {
         this.attempts.clear();
         this.attemptHands.clear();
         this.rejectedAttempts = 0;
+        this.joinMutations = 0;
         this.maid = null;
         this.activeCase = null;
     }
@@ -753,7 +924,7 @@ public final class MaidExtinguishLocalSmoke {
         try {
             cleanupCase();
             MinecraftForge.EVENT_BUS.unregister(this);
-            if (failure == null) record("PASS cases=12 directGoal=true nativeWorldEntityUpdates=true");
+            if (failure == null) record("PASS cases=20 directGoal=true nativeWorldEntityUpdates=true");
             Files.write(Paths.get("observations.txt"), this.observations, StandardCharsets.UTF_8);
             Files.write(Paths.get("result.txt"), (failure == null ? "PASS" : "FAIL").getBytes(StandardCharsets.UTF_8));
         } catch (Throwable cleanupFailure) {
