@@ -121,8 +121,20 @@ public final class MaidCChessAlignmentSmoke {
         Framebuffer frame = new Framebuffer(SIZE, SIZE, true);
         try {
             for (int facing = 0; facing < 4; facing++) {
-                board.setFacingFromYaw(-90 * facing);
+                int yaw = (facing - 2) * 90;
+                board.setFacingFromYaw(yaw);
                 require(board.getFacing() == facing, "facing setter " + facing);
+                double dx = -Math.sin(Math.toRadians(yaw));
+                double dz = Math.cos(Math.toRadians(yaw));
+                Vec3 seat = board.getMaidSeatPosition();
+                require(
+                    Math.abs(seat.xCoord - board.xCoord - 0.5 - 2 * dx) < 1e-6
+                        && Math.abs(seat.zCoord - board.zCoord - 0.5 - 2 * dz) < 1e-6,
+                    "maid across from placer " + facing);
+                // The reset strip shifts the general's file 0.149 blocks left of center.
+                Vec3 near = board.localHit(-1.37 * dx + 0.149 * dz, -1.37 * dz - 0.149 * dx);
+                int square = CChessUtil.getClickPosition(near.xCoord, near.zCoord);
+                require(square >= 0 && CChessUtil.isRed(initial[square]), "red on placer side " + facing);
                 verifyClicks(board, facing);
                 Arrays.fill(board.getChessData().squares, (byte) 0);
                 board.setSelectChessPoint(0);

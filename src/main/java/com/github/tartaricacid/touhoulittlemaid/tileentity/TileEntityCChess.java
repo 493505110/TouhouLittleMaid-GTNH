@@ -33,6 +33,18 @@ public class TileEntityCChess extends TileEntityBoard {
         this.chessData.fromFen(CChessUtil.INIT);
     }
 
+    @Override
+    protected int placementFacing(int yawQuarterTurns) {
+        // Local +Z is red. At yaw zero the placer looks south from the north edge.
+        return yawQuarterTurns + 2;
+    }
+
+    @Override
+    protected int maidSeatSide() {
+        // Black occupies local -Z, which rotates north, east, south, west.
+        return (1 - getFacing()) & 3;
+    }
+
     public void setEndgame(Position endgame) {
         reset();
         this.chessData = endgame;

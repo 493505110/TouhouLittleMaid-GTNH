@@ -37,8 +37,12 @@ public abstract class TileEntityBoard extends TileEntity {
     }
 
     public void setFacingFromYaw(float yaw) {
-        facing = -MathHelper.floor_double(yaw / 90.0F + 0.5D) & 3;
+        facing = placementFacing(MathHelper.floor_double(yaw / 90.0F + 0.5D)) & 3;
         markDirty();
+    }
+
+    protected int placementFacing(int yawQuarterTurns) {
+        return -yawQuarterTurns;
     }
 
     public int getFacing() {
@@ -77,10 +81,15 @@ public abstract class TileEntityBoard extends TileEntity {
         return true;
     }
 
+    // World sides in order: east, north, west, south.
+    protected int maidSeatSide() {
+        return facing;
+    }
+
     public Vec3 getMaidSeatPosition() {
-        // Upstream seats the maid on the clockwise side of the board facing.
-        int dx = facing == 0 ? 2 : facing == 2 ? -2 : 0;
-        int dz = facing == 1 ? -2 : facing == 3 ? 2 : 0;
+        int side = maidSeatSide();
+        int dx = side == 0 ? 2 : side == 2 ? -2 : 0;
+        int dz = side == 1 ? -2 : side == 3 ? 2 : 0;
         return Vec3.createVectorHelper(xCoord + dx + 0.5D, yCoord, zCoord + dz + 0.5D);
     }
 
@@ -115,7 +124,7 @@ public abstract class TileEntityBoard extends TileEntity {
             xCoord,
             yCoord,
             zCoord);
-        seat.rotationYaw = 90.0F - facing * 90.0F;
+        seat.rotationYaw = 90.0F - maidSeatSide() * 90.0F;
         if (worldObj.spawnEntityInWorld(seat)) {
             maid.getNavigator()
                 .clearPathEntity();

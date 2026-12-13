@@ -82,6 +82,8 @@ public class TileEntityCChessRenderer extends TileEntitySpecialRenderer {
                                 -0.865F + (file - Position.FILE_LEFT) * CELL,
                                 0.125F,
                                 -0.87F + (rank - Position.RANK_TOP) * CELL);
+                            // Turn the glyph toward red around the piece's own center.
+                            GL11.glRotatef(180.0F, 0.0F, 1.0F, 0.0F);
                             StaticGeoModelRenderer
                                 .renderBone(pieces, BONES[piece], StaticGeoModelLoader.texture("cchess_pieces"));
                             if (square == chess.getSelectChessPoint()) {
