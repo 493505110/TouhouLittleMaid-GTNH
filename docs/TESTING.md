@@ -13396,3 +13396,31 @@ Java PID7012于08:17:58启动。后续实际进程检查仍存活，窗口标题
 剩余系统IME须取得实际窗口操作记录，真人音频须有可用输出设备及真实听感反馈。
 性能优化继续暂缓；真实socket、穷尽第三方或所有动画帧等既有边界没有新增为本次人工门槛。
 目前证据不足以关闭这两项，不能宣称总goal完成。
+
+## 475. P4 / P5 / P6：提交推送后窗口恢复错误与断开会话核对
+
+本轮15文件实现 / 验收记录已提交为 `ab3a030d4188dc3f845b778ab1382adea21822bf`
+（`P3: 对齐座椅与灭火回调并完成冻结包验收`），并推送至 `origin/master`。
+推送后 `git ls-remote origin refs/heads/master` 返回同一完整SHA；新增本节前 `git status --short` 无输出。
+这证明该次提交和远端对齐，不表示仍开放的系统IME与真人听测已通过；本节是提交后的独立文档补充。
+
+第474节后再次恢复时，`sky.list_apps()` 已成功返回Java17游戏窗口，ID658194、标题
+`GT: New Horizons 2.9.0`，`get_window` 成功。随后 `activate_window` 报
+`GetCursorPos failed: 拒绝访问 (0x80070005)`；重新枚举 / 选择后，`get_window_state` 报
+`IGraphicsCaptureItemInterop.CreateForMonitor failed`，参数错误 `0x80070057`。
+根代理按恢复流程停止，没有取得可用截图或发送游戏输入。此次已取得返回窗口对象，
+不沿用第474节“没有取得窗口”的旧阶段状态，但仍无组合、候选选择或焦点切换的实际验收证据。
+
+只读 `query user` / `query session` 实际显示：用户zhou2008在会话1、状态Disc（已断开），
+console会话4为Conn且没有用户；Java PID7012及当前PowerShell进程均在SessionId1。
+Java仍有上述游戏窗口标题。断开会话为激活 / 捕获失败提供环境线索，未据此断言两个错误的唯一原因，
+也未将错误诊断为IME功能损坏或全部原生工具永久不可用。
+
+同期 `Audiosrv` 与 `AudioEndpointBuilder` 均为Running，但 `Win32_SoundDevice` 及MMDevices Audio Render
+端点查询各0项；第474节当前手工实例的默认ALC设备失败 / Silent Mode证据仍有效。
+服务运行不等同输出设备可用，查询0项也不证明系统永久没有声卡。
+已异步请用户重新连接该会话并启用可用音频输出，当前尚无回复；等待不视为通过、取消门槛或范围排除。
+
+下一步在可交互会话恢复后，继续既定三个输入框（铃铛备注、空白名牌、模型切换器预设名）的
+真实系统IME组合 / 候选 / 焦点与保存 / 取消检查，并在实际输出设备可用后取得真人音量、失真、声道和空间感反馈。
+已有冻结包自动验收与103图实审不因此重跑，性能优化仍暂缓；这两项未完成前goal保持active，不标complete。
