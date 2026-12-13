@@ -20,11 +20,14 @@ import net.minecraft.client.renderer.tileentity.TileEntitySpecialRenderer;
 import net.minecraft.client.resources.Language;
 import net.minecraft.client.shader.Framebuffer;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.init.Items;
+import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.IChatComponent;
 import net.minecraft.util.StringUtils;
+import net.minecraft.util.Vec3;
 import net.minecraft.world.WorldServer;
 import net.minecraft.world.WorldSettings;
 import net.minecraft.world.WorldType;
@@ -34,6 +37,8 @@ import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
 
 import com.github.tartaricacid.touhoulittlemaid.api.game.chess.Position;
+import com.github.tartaricacid.touhoulittlemaid.api.game.gomoku.Point;
+import com.github.tartaricacid.touhoulittlemaid.block.BlockGomoku;
 import com.github.tartaricacid.touhoulittlemaid.block.BlockWChess;
 import com.github.tartaricacid.touhoulittlemaid.block.ModBlocks;
 import com.github.tartaricacid.touhoulittlemaid.block.properties.GomokuPart;
@@ -48,6 +53,7 @@ import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityBoard;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityCChess;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityGomoku;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityWChess;
+import com.github.tartaricacid.touhoulittlemaid.util.WChessUtil;
 import com.mojang.authlib.GameProfile;
 
 import cpw.mods.fml.common.FMLCommonHandler;
@@ -121,6 +127,7 @@ public final class MaidBoardResultSmoke {
                         "place authoritative board " + i);
                     this.serverBoards[i] = (TileEntityBoard) world.getTileEntity(this.x + i * 4, this.y, this.z);
                 }
+                verifySetup(world, (TileEntityGomoku) this.serverBoards[0], (TileEntityCChess) this.serverBoards[1]);
                 verifyChat(world, (TileEntityWChess) this.serverBoards[2]);
                 this.ready = true;
             }
@@ -330,6 +337,102 @@ public final class MaidBoardResultSmoke {
         return image;
     }
 
+    private void verifySetup(WorldServer world, TileEntityGomoku gomoku, TileEntityCChess chess) {
+        CapturePlayer player = new CapturePlayer(world);
+        player.capabilities.isCreativeMode = true;
+        player.inventory.mainInventory[0] = new ItemStack(Items.stick);
+        gomoku.setChessData(7, 7, Point.BLACK);
+        gomoku.setChessData(8, 7, Point.WHITE);
+        String data = BlockGomoku.encodeBoard(gomoku);
+        require(world.setBlock(gomoku.xCoord + 1, y, z - 1, ModBlocks.GOMOKU, GomokuPart.RIGHT_UP.ordinal(), 3), "box");
+        require(
+            ModBlocks.GOMOKU.onBlockActivated(world, gomoku.xCoord + 1, y, z - 1, player, 1, .7F, .1F, .8F),
+            "export");
+        require(
+            player.messages.size() == 1 && data.equals(
+                player.messages.get(0)
+                    .getUnformattedText())
+                && data.equals(BlockGomoku.encodeBoard(gomoku))
+                && gomoku.isPlayerTurn(),
+            "export without mutation");
+        gomoku.reset();
+        player.inventory.mainInventory[0] = null;
+        chess.getChessData().sdPlayer = 1;
+        require(
+            world.setBlock(chess.xCoord + 1, y, z + 1, ModBlocks.CCHESS, GomokuPart.RIGHT_DOWN.ordinal(), 3),
+            "reset strip");
+        require(
+            ModBlocks.CCHESS.onBlockActivated(world, chess.xCoord + 1, y, z + 1, player, 1, .8F, .1F, .25F)
+                && chess.isPlayerTurn(),
+            "reset while waiting without a maid");
+    }
+
+    private void verifyTurn(WorldServer world, TileEntityWChess board, EntityMaid maid, EntitySit seat) {
+        for (int turn = 0; turn < 4; turn++) {
+            board.setFacingFromYaw(90 * turn);
+            int dx = new int[] { 0, -1, 0, 1 }[turn];
+            int dz = new int[] { 1, 0, -1, 0 }[turn];
+            Vec3 pos = board.getMaidSeatPosition();
+            Vec3 hit = board.localHit(-dx * .875, -dz * .875);
+            int square = WChessUtil.getClickPosition(hit.xCoord, hit.zCoord);
+            require(
+                pos.xCoord == board.xCoord + .5 + 2 * dx && pos.zCoord == board.zCoord + .5 + 2 * dz
+                    && WChessUtil.isWhite(board.getChessData().squares[square]),
+                "black seat and white near side " + turn);
+        }
+        board.setFacingFromYaw(180);
+        EntityPlayer player = (EntityPlayer) world.playerEntities.get(0);
+        player.inventory.setInventorySlotContents(player.inventory.currentItem, null);
+        maid.setMaidOwner(player);
+        Position position = board.getChessData();
+        position.fromFen("7k/4p3/8/8/8/8/8/K7 b - - 0 1");
+        position.moveNum = 100;
+        BoardGameAiResponseMessage reply = new BoardGameAiResponseMessage(
+            (byte) 2,
+            board.xCoord,
+            y,
+            z,
+            position.toFen(),
+            move("e7", "e6"),
+            0,
+            0,
+            0,
+            false,
+            false);
+        maid.mountEntity(null);
+        BlockWChess.applyAiMove(board, player, reply);
+        require(position.moveNum == 100 && !board.isPlayerTurn(), "unseated reply ignored");
+        maid.mountEntity(seat);
+        require(board.canPlay(player), "re-seated owner can play");
+        require(
+            player.getHeldItem() == null && world.getTileEntity(board.xCoord, y, z) == board,
+            "empty hand at center");
+        require(
+            ModBlocks.WCHESS.onBlockActivated(world, board.xCoord, y, z, player, 1, .5F, .1F, .5F),
+            "request retry");
+        require(
+            !ModBlocks.WCHESS.onBlockActivated(world, board.xCoord, y, z, player, 1, .5F, .1F, .5F),
+            "retry throttled");
+        maid.isSwingInProgress = false;
+        BlockWChess.applyAiMove(board, player, reply);
+        require(
+            board.isPlayerTurn() && maid.isSwingInProgress && position.moveNum == 1 && !board.isMoveNumberLimit(),
+            "non-capturing pawn resets clock and ordinary move swings");
+        board.reset();
+        position.moveNum = 100;
+        board.setSelectChessPoint(square("e2"));
+        require(
+            ModBlocks.WCHESS.onBlockActivated(world, board.xCoord, y, z, player, 1, .625F, .1F, .625F)
+                && !board.isPlayerTurn()
+                && position.moveNum == 1,
+            "player pawn resets clock");
+        require(
+            ModBlocks.WCHESS.onBlockActivated(world, board.xCoord + 1, y, z, player, 1, .8F, .1F, .5F)
+                && board.isPlayerTurn(),
+            "reset while AI computes");
+        System.out.println("MAID_BOARD_TURN_PASS facing=4 pawn=2 retry=true swing=true export=true reset=2");
+    }
+
     private void verifyChat(WorldServer world, TileEntityWChess board) {
         CapturePlayer owner = new CapturePlayer(world);
         world.playerEntities.add(owner);
@@ -384,6 +487,8 @@ public final class MaidBoardResultSmoke {
                 require(position.makeMove(move(cycle[i % 4][0], cycle[i % 4][1])), "prepare real repeat move " + i);
             applyChat(board, owner, move("g8", "h8"), false, "cchess.draw");
             require(board.isRepeat(), "real threefold repetition settlement");
+            board.reset();
+            verifyTurn(world, board, maid, seat);
             System.out
                 .println("MAID_BOARD_RESULT_CHESS_CHAT_PASS cases=6 win=1 lose=1 stalemate=2 moveLimit=1 repeat=1");
         } finally {

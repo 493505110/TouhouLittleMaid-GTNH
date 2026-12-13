@@ -14,13 +14,10 @@ import com.github.tartaricacid.touhoulittlemaid.api.game.xqwlight.Position;
 import com.github.tartaricacid.touhoulittlemaid.block.properties.GomokuPart;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
-import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 import com.github.tartaricacid.touhoulittlemaid.init.MaidAchievements;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemBoardState;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
-import com.github.tartaricacid.touhoulittlemaid.network.BoardGameAiRequestMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.BoardGameAiResponseMessage;
-import com.github.tartaricacid.touhoulittlemaid.proxy.CommonProxy;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityCChess;
 import com.github.tartaricacid.touhoulittlemaid.util.CChessUtil;
 
@@ -92,12 +89,10 @@ public class BlockCChess extends BlockMaidBoard {
             return false;
         }
         TileEntityCChess chess = (TileEntityCChess) tile;
-        if (!chess.isPlayerTurn() && !chess.isCheckmate()) {
-            return false;
-        }
         ItemStack held = player.getHeldItem();
         net.minecraft.util.Vec3 local = chess.localHit(hitX + part.getPosX() - 0.5D, hitZ + part.getPosY() - 0.5D);
         if (held != null && held.getItem() == ModItems.CCHESS_BOARD_STATE) {
+            if (!chess.isPlayerTurn() && !chess.isCheckmate()) return false;
             return ItemBoardState.apply(held, chess, player);
         }
 
@@ -122,17 +117,23 @@ public class BlockCChess extends BlockMaidBoard {
         if (!chess.canPlay(player)) {
             return false;
         }
-        int nowClick = CChessUtil.getClickPosition(localX, localZ);
-        if (nowClick < 0 || !Position.IN_BOARD(nowClick)) {
-            return false;
-        }
         if (chess.isCheckmate() || chess.isMoveNumberLimit() || chess.isRepeat()) {
             return false;
         }
         if (!chess.isPlayerTurn()) {
-            return false;
+            return chess.requestMove(
+                player,
+                (byte) 1,
+                0,
+                chess.getChessData()
+                    .toFen(),
+                true);
         }
 
+        int nowClick = CChessUtil.getClickPosition(localX, localZ);
+        if (nowClick < 0 || !Position.IN_BOARD(nowClick)) {
+            return false;
+        }
         Position chessData = chess.getChessData();
         byte[] squares = chessData.squares;
         int preClick = chess.getSelectChessPoint();
@@ -174,14 +175,14 @@ public class BlockCChess extends BlockMaidBoard {
 
         String position = chessData.toFen();
         chess.syncToClients();
-        CommonProxy.NETWORK.sendTo(
-            new BoardGameAiRequestMessage((byte) 1, chess.xCoord, chess.yCoord, chess.zCoord, 0, position),
-            (net.minecraft.entity.player.EntityPlayerMP) player);
-        return true;
+        return chess.requestMove(player, (byte) 1, 0, position, false);
     }
 
     public static void applyAiMove(TileEntityCChess chess, EntityPlayer player, BoardGameAiResponseMessage message) {
         if (chess.isInvalid() || chess.isPlayerTurn()
+            || chess.isCheckmate()
+            || chess.isRepeat()
+            || chess.isMoveNumberLimit()
             || !chess.getChessData()
                 .toFen()
                 .equals(message.position)
@@ -213,18 +214,12 @@ public class BlockCChess extends BlockMaidBoard {
             if (position.isMate() && CChessUtil.isPlayer(position)) {
                 chess.setCheckmate(true);
                 player.addChatComponentMessage(new ChatComponentTranslation("message.touhou_little_maid.cchess.lose"));
-                EntitySit seat = EntitySit
-                    .findSeat(chess.getWorldObj(), chess.xCoord, chess.yCoord, chess.zCoord, EntitySit.BOARD_GAME);
-                if (seat != null && seat.riddenByEntity instanceof EntityMaid maid) {
-                    maid.markGameStatue(true);
-                    maid.swingHand(MaidInventory.MAIN_HAND);
-                }
             } else if (CChessUtil.reachMoveLimit(position) || CChessUtil.isRepeat(position)) {
                 chess.setMoveNumberLimit(CChessUtil.reachMoveLimit(position));
                 chess.setRepeat(CChessUtil.isRepeat(position));
                 player.addChatComponentMessage(new ChatComponentTranslation("message.touhou_little_maid.cchess.draw"));
             }
-            chess.playMoveSound();
+            chess.onMaidMove(chess.isCheckmate());
         }
         chess.syncToClients();
     }

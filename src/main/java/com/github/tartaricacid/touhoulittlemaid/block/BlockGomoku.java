@@ -9,6 +9,7 @@ import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.AxisAlignedBB;
+import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.util.Vec3;
@@ -23,11 +24,9 @@ import com.github.tartaricacid.touhoulittlemaid.block.properties.GomokuPart;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.MaidGomokuAI;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
-import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 import com.github.tartaricacid.touhoulittlemaid.init.MaidAchievements;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemBoardState;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
-import com.github.tartaricacid.touhoulittlemaid.network.BoardGameAiRequestMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.BoardGameAiResponseMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.GomokuRankUpMessage;
 import com.github.tartaricacid.touhoulittlemaid.proxy.CommonProxy;
@@ -141,9 +140,6 @@ public class BlockGomoku extends BlockMaidBoard {
     @Override
     public boolean onBlockActivated(World world, int x, int y, int z, EntityPlayer player, int side, float hitX,
         float hitY, float hitZ) {
-        if (world.isRemote) {
-            return true;
-        }
         GomokuPart part = GomokuPart.byOrdinal(world.getBlockMetadata(x, y, z));
         int centerX = x - part.getPosX();
         int centerZ = z - part.getPosY();
@@ -154,6 +150,15 @@ public class BlockGomoku extends BlockMaidBoard {
         TileEntityGomoku gomoku = (TileEntityGomoku) tile;
 
         ItemStack held = player.getHeldItem();
+        boolean setup = player.capabilities.isCreativeMode && held != null
+            && held.getItem() == net.minecraft.init.Items.stick;
+        if (setup && isClickChessBox(hitX, hitZ, part, gomoku.getFacing())) {
+            String data = encodeBoard(gomoku);
+            if (world.isRemote) TouhouLittleMaid.PROXY.copyToClipboard(data);
+            else player.addChatComponentMessage(new ChatComponentText(data));
+            return true;
+        }
+        if (world.isRemote) return true;
         net.minecraft.util.Vec3 local = gomoku.localHit(hitX + part.getPosX() - 0.5D, hitZ + part.getPosY() - 0.5D);
         if (held != null && held.getItem() == ModItems.GOMOKU_BOARD_STATE) {
             return ItemBoardState.apply(held, gomoku, player);
@@ -168,7 +173,7 @@ public class BlockGomoku extends BlockMaidBoard {
         }
 
         // Creative setup: preset a position with a stick, alternating colours.
-        if (held != null && held.getItem() == net.minecraft.init.Items.stick && player.capabilities.isCreativeMode) {
+        if (setup) {
             int[] click = getChessPos(local.xCoord, local.zCoord);
             if (click != null) {
                 int type = gomoku.isPlayerTurn() ? Point.BLACK : Point.WHITE;
@@ -195,16 +200,15 @@ public class BlockGomoku extends BlockMaidBoard {
             return true;
         }
 
-        if (!gomoku.canPlay(player) || !gomoku.isPlayerTurn()) {
-            return false;
-        }
+        if (!gomoku.canPlay(player) || gomoku.getStatue() != Statue.IN_PROGRESS) return false;
+        if (!gomoku.isPlayerTurn()) return requestMove(gomoku, player, true);
         int[] click = getChessPos(local.xCoord, local.zCoord);
         if (click == null) {
             return false;
         }
         Point playerPoint = new Point(click[0], click[1], Point.BLACK);
         int[][] chessData = gomoku.getChessData();
-        if (gomoku.getStatue() != Statue.IN_PROGRESS || chessData[playerPoint.x][playerPoint.y] != Point.EMPTY) {
+        if (chessData[playerPoint.x][playerPoint.y] != Point.EMPTY) {
             return false;
         }
 
@@ -232,21 +236,19 @@ public class BlockGomoku extends BlockMaidBoard {
         }
 
         if (statue == Statue.IN_PROGRESS) {
-            EntitySit seat = EntitySit.findSeat(world, centerX, y, centerZ, EntitySit.BOARD_GAME);
-            if (!(seat != null && seat.riddenByEntity instanceof EntityMaid maid)) {
-                return false;
-            }
             gomoku.setPlayerTurn(false);
-            String position = GomokuCodec.encode(gomoku.getStateData());
             gomoku.syncToClients();
-            CommonProxy.NETWORK.sendTo(
-                new BoardGameAiRequestMessage((byte) 0, centerX, y, centerZ, maid.getGomokuWinCount(), position),
-                (net.minecraft.entity.player.EntityPlayerMP) player);
-        } else {
-            gomoku.syncToClients();
+            return requestMove(gomoku, player, false);
         }
-
+        gomoku.syncToClients();
         return true;
+    }
+
+    private static boolean requestMove(TileEntityGomoku board, EntityPlayer player, boolean retry) {
+        EntitySit seat = EntitySit
+            .findSeat(board.getWorldObj(), board.xCoord, board.yCoord, board.zCoord, EntitySit.BOARD_GAME);
+        return seat != null && seat.riddenByEntity instanceof EntityMaid maid
+            && board.requestMove(player, (byte) 0, maid.getGomokuWinCount(), encodeBoard(board), retry);
     }
 
     private static boolean isClickChessBox(double x, double z, GomokuPart part, int facing) {
@@ -293,16 +295,10 @@ public class BlockGomoku extends BlockMaidBoard {
             gomoku.setPlayerTurn(true);
         } else if (gomoku.getStatue() == Statue.WIN) {
             player.addChatComponentMessage(new ChatComponentTranslation("message.touhou_little_maid.gomoku.lose"));
-            EntitySit seat = EntitySit
-                .findSeat(gomoku.getWorldObj(), gomoku.xCoord, gomoku.yCoord, gomoku.zCoord, EntitySit.BOARD_GAME);
-            if (seat != null && seat.riddenByEntity instanceof EntityMaid maid) {
-                maid.markGameStatue(true);
-                maid.swingHand(MaidInventory.MAIN_HAND);
-            }
         } else if (gomoku.getStatue() == Statue.DRAW) {
             player.addChatComponentMessage(new ChatComponentTranslation("message.touhou_little_maid.gomoku.draw"));
         }
-        gomoku.playMoveSound();
+        gomoku.onMaidMove(gomoku.getStatue() == Statue.WIN);
         gomoku.syncToClients();
     }
 

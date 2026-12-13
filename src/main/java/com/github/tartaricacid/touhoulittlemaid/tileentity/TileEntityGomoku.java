@@ -25,6 +25,16 @@ public class TileEntityGomoku extends TileEntityBoard {
     private static final String CHESS_COUNTER = "ChessCounter";
     private static final String LATEST_CHESS_POINT = "LatestChessPoint";
 
+    @Override
+    protected int placementFacing(int yawQuarterTurns) {
+        return -yawQuarterTurns;
+    }
+
+    @Override
+    protected int maidSeatSide() {
+        return getFacing();
+    }
+
     private int[][] chessData = new int[15][15];
     private int statue = Statue.IN_PROGRESS.ordinal();
     private boolean playerTurn = true;

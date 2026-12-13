@@ -13485,3 +13485,21 @@ JDK `25.0.5.1` 执行以下命令，保留默认配置缓存：
   `MAID_BEACON_STORAGE_PASS`，覆盖碰撞、射线、上下半采收、储量及 NBT 读回。
 - `_work/multi-board.log` 记录 `MAID_BOARD_SEARCH_PASS cases=8`，使用已注册棋盘任务和原生寻路，
   未运行完整 AI 调度器。三个测试目录的 `result.txt` 均为 `PASS`。
+
+## 479. P2 / P3 棋盘朝向、回合恢复、棋谱与走兵计数
+
+2026-12-13，JDK 25，保留默认配置缓存。
+
+```powershell
+.\gradlew.bat -I scripts/maid-board-search-smoke.gradle -PboardSearchSmokeNativeJdk=true -PboardSearchCase=fixed build runServer --offline --console=plain
+.\gradlew.bat -I scripts/maid-board-result-smoke.gradle -PboardResultDir=_work/board-turn-03 spotlessApply build runClient --offline --console=plain
+```
+
+- `_work/board-turn-server.log` 记录 `MAID_BOARD_SEARCH_PASS cases=8`，覆盖三种棋盘的原生寻路。
+- 首次客户端未完成登录，停止该测试进程。第二次在重试点击断言失败。测试显式清空玩家当前槽并检查座位与中心方块后，
+  `_work/board-turn-run3.log` 记录 `MAID_BOARD_TURN_PASS facing=4 pawn=2 retry=true swing=true export=true reset=2`。
+  覆盖国际象棋四向白方与黑方座位、离座拒绝回复、再入座请求和同刻节流、主手挥动、双方非吃子走兵清零、
+  两种象棋等待中重置及创造木棍导出五子棋聊天文本且棋局不变。回复由测试直接调用生产处理函数，
+  未计时等待客户端搜索回包，未读取系统剪贴板。
+- 同次 `MAID_BOARD_RESULT_PASS checks=456 cases=15 languages=2 screenshots=24 nativeTesr=true realS35=true chessChat=6`，
+  `_work/board-turn-03/result.txt` 为 `PASS`。

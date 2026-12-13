@@ -1,6 +1,7 @@
 package com.github.tartaricacid.touhoulittlemaid.tileentity;
 
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.AxisAlignedBB;
@@ -12,13 +13,37 @@ import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidActivity;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 import com.github.tartaricacid.touhoulittlemaid.init.InitSounds;
 import com.github.tartaricacid.touhoulittlemaid.init.MaidAchievements;
+import com.github.tartaricacid.touhoulittlemaid.network.BoardGameAiRequestMessage;
+import com.github.tartaricacid.touhoulittlemaid.proxy.CommonProxy;
 import com.github.tartaricacid.touhoulittlemaid.task.TaskBoardGames;
 
 public abstract class TileEntityBoard extends TileEntity {
 
     private int facing;
+    // Transient so a saved game awaiting a disconnected client can be resumed immediately.
+    private long retryAfter;
+
+    public boolean requestMove(EntityPlayer player, byte game, int wins, String position, boolean retry) {
+        if (!(player instanceof EntityPlayerMP serverPlayer)) return false;
+        long now = worldObj.getTotalWorldTime();
+        if (retry && now < retryAfter) return false;
+        retryAfter = now + 100;
+        CommonProxy.NETWORK
+            .sendTo(new BoardGameAiRequestMessage(game, xCoord, yCoord, zCoord, wins, position), serverPlayer);
+        return true;
+    }
+
+    public void onMaidMove(boolean won) {
+        EntitySit seat = EntitySit.findSeat(worldObj, xCoord, yCoord, zCoord, EntitySit.BOARD_GAME);
+        if (seat != null && seat.riddenByEntity instanceof EntityMaid maid) {
+            maid.swingHand(MaidInventory.MAIN_HAND);
+            if (won) maid.markGameStatue(true);
+        }
+        playMoveSound();
+    }
 
     public abstract void syncToClients();
 
@@ -42,7 +67,7 @@ public abstract class TileEntityBoard extends TileEntity {
     }
 
     protected int placementFacing(int yawQuarterTurns) {
-        return -yawQuarterTurns;
+        return yawQuarterTurns + 2; // White/red occupies local +Z, nearest the placer.
     }
 
     public int getFacing() {
@@ -83,7 +108,7 @@ public abstract class TileEntityBoard extends TileEntity {
 
     // World sides in order: east, north, west, south.
     protected int maidSeatSide() {
-        return facing;
+        return (1 - facing) & 3; // Black occupies local -Z.
     }
 
     public Vec3 getMaidSeatPosition() {
