@@ -25,12 +25,13 @@ import cpw.mods.fml.client.registry.ISimpleBlockRenderingHandler;
 /** Renders the upstream Blockbench model and its per-face UVs in the chunk mesh. */
 public class ScarecrowRenderer implements ISimpleBlockRenderingHandler {
 
-    private static final double[][][] FACE_CORNERS = { { { 0, 1, 0 }, { 1, 1, 0 }, { 1, 0, 0 }, { 0, 0, 0 } }, // north
-        { { 1, 1, 1 }, { 0, 1, 1 }, { 0, 0, 1 }, { 1, 0, 1 } }, // south
-        { { 0, 1, 1 }, { 0, 1, 0 }, { 0, 0, 0 }, { 0, 0, 1 } }, // west
-        { { 1, 1, 0 }, { 1, 1, 1 }, { 1, 0, 1 }, { 1, 0, 0 } }, // east
-        { { 0, 1, 1 }, { 0, 1, 0 }, { 1, 1, 0 }, { 1, 1, 1 } }, // up
-        { { 0, 0, 0 }, { 0, 0, 1 }, { 1, 0, 1 }, { 1, 0, 0 } } // down
+    // Match the block model's corner order for UV indices (0,0), (0,1), (1,1), (1,0).
+    private static final double[][][] FACE_CORNERS = { { { 1, 1, 0 }, { 1, 0, 0 }, { 0, 0, 0 }, { 0, 1, 0 } }, // north
+        { { 0, 1, 1 }, { 0, 0, 1 }, { 1, 0, 1 }, { 1, 1, 1 } }, // south
+        { { 0, 1, 0 }, { 0, 0, 0 }, { 0, 0, 1 }, { 0, 1, 1 } }, // west
+        { { 1, 1, 1 }, { 1, 0, 1 }, { 1, 0, 0 }, { 1, 1, 0 } }, // east
+        { { 0, 1, 0 }, { 0, 1, 1 }, { 1, 1, 1 }, { 1, 1, 0 } }, // up
+        { { 0, 0, 1 }, { 0, 0, 0 }, { 1, 0, 0 }, { 1, 0, 1 } } // down
     };
     private static final double[][] FACE_NORMALS = { { 0, 0, -1 }, { 0, 0, 1 }, { -1, 0, 0 }, { 1, 0, 0 }, { 0, 1, 0 },
         { 0, -1, 0 } };
@@ -134,7 +135,13 @@ public class ScarecrowRenderer implements ISimpleBlockRenderingHandler {
             : rotation.get("angle")
                 .getAsDouble();
         double[] origin = rotation == null ? new double[] { 8, 8, 8 } : vector(rotation.getAsJsonArray("origin"));
-        boolean reverseWinding = (to[0] - from[0]) * (to[1] - from[1]) * (to[2] - from[2]) < 0;
+        // The upper model uses reversed bounds for inward-facing shell elements.
+        double dx = to[0] - from[0];
+        double dy = to[1] - from[1];
+        double dz = to[2] - from[2];
+        double xSign = Math.signum(dx);
+        double ySign = Math.signum(dy);
+        double zSign = Math.signum(dz);
         JsonObject faces = element.getAsJsonObject("faces");
         String[] directions = { "north", "south", "west", "east", "up", "down" };
         for (int face = 0; face < directions.length; face++) {
@@ -152,17 +159,16 @@ public class ScarecrowRenderer implements ISimpleBlockRenderingHandler {
             double v1 = uvRect.get(3)
                 .getAsDouble();
             double[][] corners = new double[4][3];
-            double[][] uv = { { u0, v0 }, { u1, v0 }, { u1, v1 }, { u0, v1 } };
+            double[][] uv = { { u0, v0 }, { u0, v1 }, { u1, v1 }, { u1, v0 } };
             for (int i = 0; i < 4; i++) {
                 double[] corner = FACE_CORNERS[face][i];
-                corners[i] = new double[] { from[0] + (to[0] - from[0]) * corner[0],
-                    from[1] + (to[1] - from[1]) * corner[1], from[2] + (to[2] - from[2]) * corner[2] };
+                corners[i] = new double[] { from[0] + dx * corner[0], from[1] + dy * corner[1],
+                    from[2] + dz * corner[2] };
             }
-            if (reverseWinding) {
-                swap(corners, 1, 3);
-                swap(uv, 1, 3);
-            }
-            quads.add(new Quad(corners, uv, FACE_NORMALS[face], angle, axis, origin));
+            double[] nominalNormal = FACE_NORMALS[face];
+            double[] normal = { nominalNormal[0] * ySign * zSign, nominalNormal[1] * xSign * zSign,
+                nominalNormal[2] * xSign * ySign };
+            quads.add(new Quad(corners, uv, normal, angle, axis, origin));
         }
     }
 
@@ -181,12 +187,6 @@ public class ScarecrowRenderer implements ISimpleBlockRenderingHandler {
             case "y" -> 1;
             default -> 2;
         };
-    }
-
-    private static void swap(double[][] values, int first, int second) {
-        double[] value = values[first];
-        values[first] = values[second];
-        values[second] = value;
     }
 
     private static double[] rotate(double[] point, double degrees, int axis, double[] origin) {

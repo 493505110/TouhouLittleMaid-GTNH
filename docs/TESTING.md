@@ -13424,3 +13424,25 @@ Java仍有上述游戏窗口标题。断开会话为激活 / 捕获失败提供�
 下一步在可交互会话恢复后，继续既定三个输入框（铃铛备注、空白名牌、模型切换器预设名）的
 真实系统IME组合 / 候选 / 焦点与保存 / 取消检查，并在实际输出设备可用后取得真人音量、失真、声道和空间感反馈。
 已有冻结包自动验收与103图实审不因此重跑，性能优化仍暂缓；这两项未完成前goal保持active，不标complete。
+
+## 476. P3 / P5：麻石狐像底座缺面与腿部共面条纹
+
+2026-12-13，按用户截图修正 `ScarecrowRenderer` 的逐面顶点 / UV 顺序。
+顶面及底面改为朝外绕序，保留上游上半模型反向坐标定义的朝内外壳，
+使腿部共面的内外层在背面剔除下不会同时朝向观察者；着色法线按各轴反向情况同步调整。
+
+JDK `25.0.5.1` 执行以下命令，保留默认配置缓存：
+
+```powershell
+.\gradlew.bat -I scripts/maid-scarecrow-facing-smoke.gradle -PscarecrowFacingDir=_work/scarecrow-render-fix spotlessApply build runClient --offline --console=plain
+```
+
+`BUILD SUCCESSFUL in 2m 57s`，39 任务（26 执行、13 up-to-date），配置缓存保存。
+`_work/scarecrow-render-fix/result.txt` 为 `PASS`，
+`logs/fml-client-latest.log` 包含 `MAID_SCARECROW_PLACEMENT_PASS cases=4` 和
+`MAID_SCARECROW_FACING_PASS checks=167`，覆盖四向原生放置、碰撞、射线及八份注册渲染网格。
+专项新增底座上下法线、双腿内外层相反绕序检查，四张截图均启用 `GL_BACK` 背面剔除。
+逐张查看 `screenshots/scarecrow-yaw-0.png`、`scarecrow-yaw-90.png`、
+`scarecrow-yaw-180.png`、`scarecrow-yaw-270.png`，底座表面完整，腿部未见截图中的共面条纹。
+本次为 Intel UHD Graphics P630 / Angelica 2.2.43 开发客户端受控帧缓冲验收，
+实际游玩实例的区块网格画面仍需重新加载修复后的 jar 验证。

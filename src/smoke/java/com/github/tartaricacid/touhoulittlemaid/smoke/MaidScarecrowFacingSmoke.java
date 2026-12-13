@@ -229,7 +229,9 @@ public final class MaidScarecrowFacingSmoke {
                     GL11.glTranslatef(-.5F, 0, -.5F);
                     GL11.glEnable(GL11.GL_TEXTURE_2D);
                     GL11.glDisable(GL11.GL_LIGHTING);
-                    GL11.glDisable(GL11.GL_CULL_FACE);
+                    GL11.glFrontFace(GL11.GL_CCW);
+                    GL11.glCullFace(GL11.GL_BACK);
+                    GL11.glEnable(GL11.GL_CULL_FACE);
                     GL11.glDisable(GL11.GL_BLEND);
                     GL11.glDisable(GL11.GL_FOG);
                     GL11.glColor4f(1, 1, 1, 1);
@@ -259,8 +261,9 @@ public final class MaidScarecrowFacingSmoke {
                         require(
                             count > 24 && stride >= 8,
                             "actual tessellator mesh is nonempty with native vertex layout");
+                        checkWinding(data, stride, half);
                         // First north-face vertex comes directly from the shipped model's first element.
-                        double[] point = half == 0 ? new double[] { 1, 4, 1 } : upperFirstVertex();
+                        double[] point = half == 0 ? new double[] { 15, 4, 1 } : upperFirstVertex();
                         double[] rotated = resourceRotation(point, yaw);
                         require(
                             close(Float.intBitsToFloat(data[0]), x + rotated[0] / 16)
@@ -312,17 +315,49 @@ public final class MaidScarecrowFacingSmoke {
             }
             System.out.println(
                 "MAID_SCARECROW_FACING_PASS checks=" + checks
-                    + " nativePlacement=4 registeredMeshes=8 worldCollision=true worldRay=true modelVertex=true axisShade=true screenshots=4");
+                    + " nativePlacement=4 registeredMeshes=8 worldCollision=true worldRay=true modelVertex=true axisShade=true winding=true backFaceCull=true screenshots=4");
             finish(mc, null);
         } catch (Throwable failure) {
             finish(mc, failure);
         }
     }
 
+    private void checkWinding(int[] data, int stride, int half) {
+        if (half == 0) {
+            for (int element = 0; element < 4; element++) {
+                require(
+                    faceNormal(data, stride, element * 6 + 4).yCoord > 0
+                        && faceNormal(data, stride, element * 6 + 5).yCoord < 0,
+                    "base top and bottom face outward for element " + element);
+            }
+            return;
+        }
+        // Each leg is a solid box followed by its inward-facing shell in the model JSON.
+        for (int leg = 18; leg <= 20; leg += 2) {
+            for (int side = 0; side < 2; side++) {
+                Vec3 legFace = faceNormal(data, stride, leg * 6 + side);
+                Vec3 shellFace = faceNormal(data, stride, (leg + 1) * 6 + side);
+                require(legFace.dotProduct(shellFace) < 0, "shell and leg faces have opposite winding for leg " + leg);
+            }
+        }
+    }
+
+    private static Vec3 faceNormal(int[] data, int stride, int quad) {
+        int first = quad * 4 * stride;
+        return edge(data, first, first + stride).crossProduct(edge(data, first, first + 2 * stride));
+    }
+
+    private static Vec3 edge(int[] data, int from, int to) {
+        return Vec3.createVectorHelper(
+            Float.intBitsToFloat(data[to]) - Float.intBitsToFloat(data[from]),
+            Float.intBitsToFloat(data[to + 1]) - Float.intBitsToFloat(data[from + 1]),
+            Float.intBitsToFloat(data[to + 2]) - Float.intBitsToFloat(data[from + 2]));
+    }
+
     private static double[] upperFirstVertex() {
         // Resource: from(4.9,-8.75,11.45), to(11.1,1.25,5.05), x=-22.5 around(8,-2.75,5.75).
         double angle = Math.toRadians(-22.5);
-        return new double[] { 4.9, -2.75 + 4 * Math.cos(angle) - 5.7 * Math.sin(angle),
+        return new double[] { 11.1, -2.75 + 4 * Math.cos(angle) - 5.7 * Math.sin(angle),
             5.75 + 4 * Math.sin(angle) + 5.7 * Math.cos(angle) };
     }
 
