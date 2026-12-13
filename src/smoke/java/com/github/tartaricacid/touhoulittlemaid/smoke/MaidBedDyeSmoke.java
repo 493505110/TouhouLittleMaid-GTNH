@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
+import net.minecraft.block.Block;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.init.Blocks;
@@ -22,8 +23,11 @@ import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.world.WorldServer;
 import net.minecraft.world.WorldSettings;
 
+import com.github.tartaricacid.touhoulittlemaid.block.BlockMaidBed;
 import com.github.tartaricacid.touhoulittlemaid.block.ModBlocks;
+import com.github.tartaricacid.touhoulittlemaid.item.ItemMaidBeacon;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemMaidBed;
+import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityBoard;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityMaidBed;
 import com.mojang.authlib.GameProfile;
 
@@ -70,6 +74,7 @@ public final class MaidBedDyeSmoke {
                 .setOrCreateGameRule("doMobSpawning", "false");
             this.world.theChunkProviderServer.loadChunk(0, 0);
             this.player = player(this.world);
+            verifyMultiBlockPlacement();
             record("START entry=ItemInWorldManager.activateBlockOrUseItem java=" + System.getProperty("java.version"));
             for (int i = 0; i < COLORS.length; i++) {
                 final int index = i;
@@ -180,9 +185,92 @@ public final class MaidBedDyeSmoke {
         require(bed().getColor() == color, "placement preserves BedColor input");
     }
 
-    private boolean place(ItemStack stack) {
+    private void verifyMultiBlockPlacement() {
+        for (Block board : new Block[] { ModBlocks.GOMOKU, ModBlocks.CCHESS, ModBlocks.WCHESS }) {
+            reset();
+            this.world.setBlock(X - 3, Y - 1, Z, Blocks.stone);
+            ItemStack first = new ItemStack(board);
+            this.player.inventory.setInventorySlotContents(0, first);
+            require(place(first) && first.stackSize == 0, "place board");
+            TileEntityBoard center = (TileEntityBoard) this.world.getTileEntity(X, Y, Z);
+            require(center != null, "board center tile created");
+            // The old metadata-zero rollback treated X-2 as LEFT_UP and reached into the first board.
+            verifyBlocked(board, X - 2);
+            require(this.world.getTileEntity(X, Y, Z) == center, "blocked placement preserves board tile");
+            this.player.theItemInWorldManager.setGameType(WorldSettings.GameType.SURVIVAL);
+            ItemStack second = new ItemStack(board);
+            this.player.inventory.setInventorySlotContents(0, second);
+            require(placeAt(second, X - 3) && second.stackSize == 0, "adjacent board");
+            this.world.setBlockToAir(X - 2, Y, Z);
+            for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
+                require(this.world.isAirBlock(X - 3 + dx, Y, Z + dz), "removed all nine parts");
+                require(
+                    this.world.getBlock(X + dx, Y, Z + dz) == board
+                        && this.world.getBlockMetadata(X + dx, Y, Z + dz) == 4 + dx + dz * 3,
+                    "preserved adjacent part");
+            }
+            require(this.world.getTileEntity(X, Y, Z) == center, "neighbor removal preserves board tile");
+        }
+        reset();
+        this.world.setBlock(X, Y, Z + 1, Blocks.stone);
+        verifyBlocked(ModBlocks.MAID_BED, X);
+        require(this.world.getBlock(X, Y, Z + 1) == Blocks.stone, "bed obstruction unchanged");
+        reset();
+        this.world.setBlock(X, Y + 1, Z, Blocks.stone);
+        verifyBlocked(ModBlocks.MAID_BEACON, X);
+        require(this.world.getBlock(X, Y + 1, Z) == Blocks.stone, "beacon obstruction unchanged");
+        require(!ModBlocks.MAID_BEACON.canPlaceBlockAt(this.world, X, this.world.getHeight() - 1, Z), "ceiling");
+        reset();
+        placeBed(11);
+        for (boolean occupied : new boolean[] { true, false }) {
+            BlockMaidBed.setOccupied(this.world, X, Y, Z + 1, occupied);
+            require(
+                this.world.getBlockMetadata(X, Y, Z) == (occupied ? 5 : 1)
+                    && this.world.getBlockMetadata(X, Y, Z + 1) == (occupied ? 13 : 9),
+                "occupied on both halves");
+            require(bed().getColor() == 11, "occupancy preserves bed color");
+        }
+        reset();
+        for (Block block : new Block[] { ModBlocks.MAID_BED, ModBlocks.MAID_BEACON }) {
+            for (int meta : new int[] { 0, 8 }) {
+                this.world.setBlock(X, Y, Z, block, meta, 2);
+                this.world.notifyBlockOfNeighborChange(X, Y, Z, Blocks.stone);
+                require(this.world.isAirBlock(X, Y, Z), "orphan removed");
+            }
+        }
+        System.out.println("MAID_MULTIBLOCK_PASS blocked=10 adjacentBoards=3 occupied=true orphans=4");
+    }
+
+    private void verifyBlocked(Block block, int x) {
+        AxisAlignedBB area = AxisAlignedBB.getBoundingBox(X - 5, Y - 2, Z - 3, X + 4, Y + 3, Z + 5);
+        for (WorldSettings.GameType mode : new WorldSettings.GameType[] { WorldSettings.GameType.SURVIVAL,
+            WorldSettings.GameType.CREATIVE }) {
+            this.player.theItemInWorldManager.setGameType(mode);
+            ItemStack stack = new ItemStack(block);
+            if (block == ModBlocks.MAID_BED) ItemMaidBed.setColor(stack, 11);
+            if (block == ModBlocks.MAID_BEACON) ItemMaidBeacon.setStoragePower(stack, 32.5F);
+            this.player.inventory.setInventorySlotContents(0, stack);
+            ItemStack before = stack.copy();
+            int drops = this.world.getEntitiesWithinAABB(EntityItem.class, area)
+                .size();
+            require(!placeAt(stack, x), "blocked use refused " + block + " " + mode);
+            require(
+                this.world.isAirBlock(x, Y, Z) && ItemStack.areItemStacksEqual(before, this.player.getHeldItem()),
+                "blocked placement preserves stack and NBT");
+            require(
+                this.world.getEntitiesWithinAABB(EntityItem.class, area)
+                    .size() == drops,
+                "no extra drops");
+        }
+    }
+
+    private boolean placeAt(ItemStack stack, int x) {
         return this.player.theItemInWorldManager
-            .activateBlockOrUseItem(this.player, this.world, stack, X, Y - 1, Z, 1, 0.5F, 1.0F, 0.5F);
+            .activateBlockOrUseItem(this.player, this.world, stack, x, Y - 1, Z, 1, 0.5F, 1.0F, 0.5F);
+    }
+
+    private boolean place(ItemStack stack) {
+        return placeAt(stack, X);
     }
 
     private boolean activate(boolean head) {

@@ -7,7 +7,6 @@ import net.minecraft.block.Block;
 import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.ai.attributes.AttributeModifier;
 import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.item.ItemBlock;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.StatCollector;
@@ -19,7 +18,7 @@ import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityMaidBeacon;
  * settings; the port keeps power, selected potion and overflow handling in
  * top-level item NBT tags.
  */
-public class ItemMaidBeacon extends ItemBlock {
+public class ItemMaidBeacon extends ItemMultiBlock {
 
     private static final String STORAGE_POWER_TAG = TileEntityMaidBeacon.STORAGE_POWER_TAG;
     // PORT: upstream ItemMaidBeacon uses the modern main-hand attack-speed modifier.

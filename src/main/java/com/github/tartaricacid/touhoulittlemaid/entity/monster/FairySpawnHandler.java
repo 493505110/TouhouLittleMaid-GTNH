@@ -23,11 +23,24 @@ public final class FairySpawnHandler {
             if (biome == null) {
                 continue;
             }
+            // WeightedRandom sums weights into a signed int. Leave room for the other entries.
+            long remaining = Integer.MAX_VALUE;
+            boolean hasZombie = false;
             for (Object entry : biome.getSpawnableList(EnumCreatureType.monster)) {
-                if (((SpawnListEntry) entry).entityClass == EntityZombie.class) {
-                    EntityRegistry.addSpawn(EntityFairy.class, weight, 2, 4, EnumCreatureType.monster, biome);
-                    break;
+                SpawnListEntry spawn = (SpawnListEntry) entry;
+                hasZombie |= spawn.entityClass == EntityZombie.class;
+                if (spawn.entityClass != EntityFairy.class) {
+                    remaining -= Math.max(0, spawn.itemWeight);
                 }
+            }
+            if (hasZombie && remaining > 0) {
+                EntityRegistry.addSpawn(
+                    EntityFairy.class,
+                    (int) Math.min(weight, remaining),
+                    2,
+                    4,
+                    EnumCreatureType.monster,
+                    biome);
             }
         }
     }

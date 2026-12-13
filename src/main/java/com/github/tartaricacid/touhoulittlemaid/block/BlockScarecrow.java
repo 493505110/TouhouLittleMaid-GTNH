@@ -31,7 +31,7 @@ import cpw.mods.fml.relauncher.SideOnly;
  *
  * <p>
  * Upstream also registers a POI type so the fairy maid avoids spawning near
- * it. 1.7.10 indexes scarecrows by loaded chunk.
+ * it. 1.7.10 persists a per-dimension index of lower halves.
  * </p>
  */
 public class BlockScarecrow extends Block {
@@ -94,19 +94,49 @@ public class BlockScarecrow extends Block {
     }
 
     @Override
+    public boolean canPlaceBlockAt(World world, int x, int y, int z) {
+        return super.canPlaceBlockAt(world, x, y, z) && hasRoomAbove(world, x, y, z);
+    }
+
+    private boolean hasRoomAbove(World world, int x, int y, int z) {
+        return y < world.getHeight() - 1 && world.getBlock(x, y + 1, z)
+            .isReplaceable(world, x, y + 1, z);
+    }
+
+    @Override
     public void onBlockPlacedBy(World world, int x, int y, int z, EntityLivingBase placer, ItemStack stack) {
         int yawIndex = MathHelper.floor_double(placer.rotationYaw * 4.0F / 360.0F + 0.5D) & 3;
         // PORT: upstream placement uses the player's horizontal direction, without the usual opposite-facing rule.
         int[] facing = { 1, 2, 0, 3 };
         int meta = facing[yawIndex];
-        if (y + 1 < world.getHeight() && world.getBlock(x, y + 1, z)
-            .isReplaceable(world, x, y + 1, z)) {
-            world.setBlock(x, y + 1, z, this, meta | UPPER_BIT, 2);
-            world.setBlockMetadataWithNotify(x, y, z, meta, 2);
-        } else {
-            // No room for the upper half: undo the placement and drop the item.
+        world.setBlockMetadataWithNotify(x, y, z, meta, 2);
+        if (!hasRoomAbove(world, x, y, z) || !world.setBlock(x, y + 1, z, this, meta | UPPER_BIT, 3)) {
+            // ItemBlock reports failure and keeps the stack if a callback obstructed the upper half.
             world.setBlockToAir(x, y, z);
-            dropBlockAsItem(world, x, y, z, 0, 0);
+        }
+    }
+
+    private int otherY(int y, int meta) {
+        return (meta & UPPER_BIT) == 0 ? y + 1 : y - 1;
+    }
+
+    private boolean hasPartner(World world, int x, int y, int z, int meta) {
+        int adjacent = otherY(y, meta);
+        return world.getBlock(x, adjacent, z) == this
+            && ((world.getBlockMetadata(x, adjacent, z) ^ meta) & UPPER_BIT) != 0;
+    }
+
+    @Override
+    public void onNeighborBlockChange(World world, int x, int y, int z, Block changed) {
+        if (world.isRemote || world.restoringBlockSnapshots) return;
+        int meta = world.getBlockMetadata(x, y, z);
+        if (!hasPartner(world, x, y, z, meta)) {
+            world.setBlockToAir(x, y, z);
+            return;
+        }
+        int facing = world.getBlockMetadata(x, otherY(y, meta), z) & 3;
+        if ((meta & 3) != facing) {
+            world.setBlockMetadataWithNotify(x, y, z, (meta & UPPER_BIT) | facing, 2);
         }
     }
 
@@ -119,12 +149,8 @@ public class BlockScarecrow extends Block {
     public void breakBlock(World world, int x, int y, int z, Block block, int meta) {
         ScarecrowIndex.blockChanged(world, x, y, z, false);
         // Remove the other half without spawning a second item.
-        if ((meta & UPPER_BIT) == 0) {
-            if (world.getBlock(x, y + 1, z) == this) {
-                world.setBlockToAir(x, y + 1, z);
-            }
-        } else if (world.getBlock(x, y - 1, z) == this) {
-            world.setBlockToAir(x, y - 1, z);
+        if (!world.restoringBlockSnapshots && hasPartner(world, x, y, z, meta)) {
+            world.setBlockToAir(x, otherY(y, meta), z);
         }
         super.breakBlock(world, x, y, z, block, meta);
     }

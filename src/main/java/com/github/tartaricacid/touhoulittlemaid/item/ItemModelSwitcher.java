@@ -87,8 +87,6 @@ public class ItemModelSwitcher extends ItemBlock {
                 storage.setTag(FORGE_DATA_TAG, forgeData);
                 stack.getTagCompound()
                     .setTag(STORAGE_DATA_TAG, storage);
-                player.addChatMessage(
-                    new net.minecraft.util.ChatComponentTranslation("message.touhou_little_maid.model_switcher.bound"));
             }
             return true;
         }

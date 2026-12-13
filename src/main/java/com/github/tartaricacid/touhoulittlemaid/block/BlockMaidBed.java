@@ -111,25 +111,46 @@ public class BlockMaidBed extends Block {
         return new TileEntityMaidBed();
     }
 
+    private static int facingFor(EntityLivingBase placer) {
+        return FACING_BY_YAW[MathHelper.floor_double(placer.rotationYaw * 4.0F / 360.0F + 0.5D) & 3];
+    }
+
+    public static boolean hasRoomForHead(World world, int x, int y, int z, EntityLivingBase placer) {
+        int facing = facingFor(placer);
+        int hx = x + DX[facing];
+        int hz = z + DZ[facing];
+        return world.getBlock(hx, y, hz)
+            .isReplaceable(world, hx, y, hz);
+    }
+
     @Override
     public void onBlockPlacedBy(World world, int x, int y, int z, EntityLivingBase placer, ItemStack stack) {
-        int yawIndex = MathHelper.floor_double(placer.rotationYaw * 4.0F / 360.0F + 0.5D) & 3;
-        int facing = FACING_BY_YAW[yawIndex];
+        int facing = facingFor(placer);
         int headX = x + DX[facing];
         int headZ = z + DZ[facing];
-        if (world.getBlock(headX, y, headZ)
-            .isReplaceable(world, headX, y, headZ)) {
-            world.setBlock(headX, y, headZ, this, facing | HEAD_BIT, 3);
-            world.setBlockMetadataWithNotify(x, y, z, facing, 3);
-            TileEntity head = world.getTileEntity(headX, y, headZ);
-            if (head instanceof TileEntityMaidBed) {
-                ((TileEntityMaidBed) head).setColor(ItemMaidBed.getColor(stack));
-            }
-        } else {
+        world.setBlockMetadataWithNotify(x, y, z, facing, 2);
+        if (!hasRoomForHead(world, x, y, z, placer) || !world.setBlock(headX, y, headZ, this, facing | HEAD_BIT, 3)) {
             world.setBlockToAir(x, y, z);
-            ItemStack drop = new ItemStack(this);
-            ItemMaidBed.setColor(drop, ItemMaidBed.getColor(stack));
-            dropBlockAsItem(world, x, y, z, drop);
+            return;
+        }
+        if (world.getTileEntity(headX, y, headZ) instanceof TileEntityMaidBed head) {
+            head.setColor(ItemMaidBed.getColor(stack));
+        }
+    }
+
+    @Override
+    public void onNeighborBlockChange(World world, int x, int y, int z, Block changed) {
+        if (world.isRemote || world.restoringBlockSnapshots) return;
+        int meta = world.getBlockMetadata(x, y, z);
+        int facing = meta & 3;
+        int step = (meta & HEAD_BIT) == 0 ? 1 : -1;
+        int px = x + step * DX[facing];
+        int pz = z + step * DZ[facing];
+        int partner = world.getBlockMetadata(px, y, pz);
+        if (world.getBlock(px, y, pz) != this || (partner & ~OCCUPIED_BIT) != ((meta ^ HEAD_BIT) & ~OCCUPIED_BIT)) {
+            world.setBlockToAir(x, y, z);
+        } else if (isOccupied(meta) != isOccupied(partner)) {
+            world.setBlockMetadataWithNotify(x, y, z, meta ^ OCCUPIED_BIT, 2);
         }
     }
 
@@ -163,6 +184,10 @@ public class BlockMaidBed extends Block {
 
     @Override
     public void breakBlock(World world, int x, int y, int z, Block block, int meta) {
+        if (world.restoringBlockSnapshots) {
+            super.breakBlock(world, x, y, z, block, meta);
+            return;
+        }
         int facing = meta & 3;
         if ((meta & HEAD_BIT) == 0) {
             int headX = x + DX[facing];
@@ -242,7 +267,7 @@ public class BlockMaidBed extends Block {
         if (world.blockExists(x, y, z) && world.getBlock(x, y, z) == ModBlocks.MAID_BED) {
             int meta = world.getBlockMetadata(x, y, z);
             if ((meta & HEAD_BIT) != 0 && isOccupied(meta) != occupied) {
-                world.setBlockMetadataWithNotify(x, y, z, occupied ? meta | OCCUPIED_BIT : meta & ~OCCUPIED_BIT, 2);
+                world.setBlockMetadataWithNotify(x, y, z, occupied ? meta | OCCUPIED_BIT : meta & ~OCCUPIED_BIT, 3);
             }
         }
     }

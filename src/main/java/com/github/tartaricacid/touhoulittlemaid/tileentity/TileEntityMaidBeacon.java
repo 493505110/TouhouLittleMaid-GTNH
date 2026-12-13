@@ -136,11 +136,11 @@ public class TileEntityMaidBeacon extends TileEntity {
     }
 
     public float getMaxStorage() {
-        return GeneralConfig.shrineLampMaxStorage;
+        return (float) GeneralConfig.shrineLampMaxStorage;
     }
 
     public float getEffectCost() {
-        return GeneralConfig.shrineLampEffectCost / 900.0F;
+        return (float) (GeneralConfig.shrineLampEffectCost / 900.0D);
     }
 
     public boolean isOverflowDelete() {

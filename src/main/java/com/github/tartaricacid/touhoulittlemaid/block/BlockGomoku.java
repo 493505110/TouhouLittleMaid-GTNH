@@ -3,7 +3,6 @@ package com.github.tartaricacid.touhoulittlemaid.block;
 import java.util.List;
 
 import net.minecraft.block.Block;
-import net.minecraft.block.material.Material;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
@@ -47,7 +46,7 @@ import cpw.mods.fml.relauncher.SideOnly;
  * maid's move while the server validates it against the current board state.
  * </p>
  */
-public class BlockGomoku extends Block {
+public class BlockGomoku extends BlockMaidBoard {
 
     private static final BlockCollisionShape[][] SHAPES = new BlockCollisionShape[2][GomokuPart.values().length];
     static {
@@ -70,7 +69,6 @@ public class BlockGomoku extends Block {
     }
 
     public BlockGomoku() {
-        super(Material.wood);
         setHardness(2.0F);
         setResistance(3.0F);
         setStepSound(Block.soundTypeWood);
@@ -138,73 +136,6 @@ public class BlockGomoku extends Block {
     @Override
     public TileEntity createTileEntity(World world, int metadata) {
         return new TileEntityGomoku();
-    }
-
-    @Override
-    public void onBlockPlacedBy(World world, int x, int y, int z, net.minecraft.entity.EntityLivingBase placer,
-        ItemStack stack) {
-        if (world.isRemote) {
-            return;
-        }
-        for (int dx = -1; dx < 2; dx++) {
-            for (int dz = -1; dz < 2; dz++) {
-                // Skip the block that was just placed; it is not replaceable.
-                if (dx == 0 && dz == 0) {
-                    continue;
-                }
-                if (!world.getBlock(x + dx, y, z + dz)
-                    .isReplaceable(world, x + dx, y, z + dz)) {
-                    world.setBlockToAir(x, y, z);
-                    dropBlockAsItem(world, x, y, z, new ItemStack(this));
-                    return;
-                }
-            }
-        }
-        world.setBlockMetadataWithNotify(x, y, z, GomokuPart.CENTER.ordinal(), 3);
-        if (world.getTileEntity(x, y, z) instanceof TileEntityGomoku board) {
-            board.setFacingFromYaw(placer.rotationYaw);
-            board.syncToClients();
-        }
-        for (int dx = -1; dx < 2; dx++) {
-            for (int dz = -1; dz < 2; dz++) {
-                GomokuPart part = GomokuPart.getPartByPos(dx, dz);
-                if (part != null && !part.isCenter()) {
-                    world.setBlock(x + dx, y, z + dz, this, part.ordinal(), 3);
-                }
-            }
-        }
-    }
-
-    @Override
-    public void breakBlock(World world, int x, int y, int z, Block block, int meta) {
-        if (world.isRemote) {
-            super.breakBlock(world, x, y, z, block, meta);
-            return;
-        }
-        GomokuPart part = GomokuPart.byOrdinal(meta);
-        int centerX = x - part.getPosX();
-        int centerZ = z - part.getPosY();
-        for (int dx = -1; dx < 2; dx++) {
-            for (int dz = -1; dz < 2; dz++) {
-                int px = centerX + dx;
-                int pz = centerZ + dz;
-                if (world.getBlock(px, y, pz) == this) {
-                    world.setBlockToAir(px, y, pz);
-                }
-            }
-        }
-        super.breakBlock(world, x, y, z, block, meta);
-    }
-
-    @Override
-    public void dropBlockAsItemWithChance(World world, int x, int y, int z, int meta, float chance, int fortune) {
-        if (world.isRemote) {
-            return;
-        }
-        GomokuPart part = GomokuPart.byOrdinal(meta);
-        int centerX = x - part.getPosX();
-        int centerZ = z - part.getPosY();
-        dropBlockAsItem(world, centerX, y, centerZ, new ItemStack(this));
     }
 
     @Override

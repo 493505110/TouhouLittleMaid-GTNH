@@ -13446,3 +13446,42 @@ JDK `25.0.5.1` 执行以下命令，保留默认配置缓存：
 `scarecrow-yaw-180.png`、`scarecrow-yaw-270.png`，底座表面完整，腿部未见截图中的共面条纹。
 本次为 Intel UHD Graphics P630 / Angelica 2.2.43 开发客户端受控帧缓冲验收，
 实际游玩实例的区块网格画面仍需重新加载修复后的 jar 验证。
+
+## 477. P3 麻石狐像放置、双块同步与水平保护范围
+
+2026-12-13，JDK `25.0.5.1` 执行
+
+```powershell
+.\gradlew.bat -I scripts/maid-scarecrow-facing-smoke.gradle -PscarecrowFacingDir=_work/fox-lifecycle-01 spotlessApply build runClient --offline --console=plain
+```
+
+`BUILD SUCCESSFUL in 1m 13s`，保留默认配置缓存。`_work/fox-lifecycle-01/result.txt` 为 `PASS`。
+`_work/fox-lifecycle-run.log` 包含 `MAID_SCARECROW_LIFECYCLE_PASS`、
+`MAID_SCARECROW_PLACEMENT_PASS cases=4` 和 `MAID_SCARECROW_FACING_PASS checks=188`。
+
+- 集成服务端通过原生玩家交互验证生存及创造模式上方受阻时返回失败，手持物、方块及掉落数量不变。
+  另查高度上限、上下双向同步、破坏任一半、孤块清理和相邻完整双块保留。
+- 直接查询保护索引，覆盖跨高度方形角点、范围外一格、零范围同列、整数最大范围。
+  用合成 NBT 验证未加载区块的存储位置可查且不引起加载。退出后解压测试世界的
+  `data/touhou_little_maid_scarecrows.dat`，确认仅保存四座下半块，X 为 8、11、14、17，Y 为 90，Z 为 8。
+  本次未重启读档或统计妖精自然生成频率。
+
+## 478. P2 三种棋盘、女仆床及庭灯的多方块放置
+
+2026-12-13，JDK 25，以下三个命令均通过完整构建和开发专服专项，保留默认配置缓存。
+
+```powershell
+.\gradlew.bat -I scripts/maid-beacon-collision-smoke.gradle -PbeaconCollisionSmokeNativeJdk=true spotlessApply build runServer --offline --console=plain
+.\gradlew.bat -I scripts/maid-bed-dye-smoke.gradle -PbedDyeSmokeNativeJdk=true spotlessApply build runServer --offline --console=plain
+.\gradlew.bat -I scripts/maid-board-search-smoke.gradle -PboardSearchSmokeNativeJdk=true -PboardSearchCase=fixed build runServer --offline --console=plain
+```
+
+- `_work/multi-bed.log` 记录 `MAID_MULTIBLOCK_PASS blocked=10 adjacentBoards=3 occupied=true orphans=4`。
+  通过原生玩家入口分别验证五种方块在生存和创造模式受阻时返回失败、手持栈及 NBT 不变、
+  无额外掉落。三种棋盘均在已有棋盘中心西侧两格尝试重叠放置，再在西侧三格正常放置并拆除边块，
+  核对原盘九格编号及中心实体身份。另验庭灯高度上限、床头与床脚占用和释放、床色、四种孤块清理。
+  原有 `MAID_BED_DYE_PASS cases=21` 染色及采收重放矩阵通过。
+- `_work/multi-beacon.log` 记录 `MAID_BEACON_COLLISION_PASS checks=196` 及
+  `MAID_BEACON_STORAGE_PASS`，覆盖碰撞、射线、上下半采收、储量及 NBT 读回。
+- `_work/multi-board.log` 记录 `MAID_BOARD_SEARCH_PASS cases=8`，使用已注册棋盘任务和原生寻路，
+  未运行完整 AI 调度器。三个测试目录的 `result.txt` 均为 `PASS`。

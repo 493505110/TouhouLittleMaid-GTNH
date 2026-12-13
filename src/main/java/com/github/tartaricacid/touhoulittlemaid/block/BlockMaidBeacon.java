@@ -139,26 +139,35 @@ public class BlockMaidBeacon extends Block {
     }
 
     @Override
+    public boolean canPlaceBlockAt(World world, int x, int y, int z) {
+        return super.canPlaceBlockAt(world, x, y, z) && hasRoomAbove(world, x, y, z);
+    }
+
+    private boolean hasRoomAbove(World world, int x, int y, int z) {
+        return y < world.getHeight() - 1 && world.getBlock(x, y + 1, z)
+            .isReplaceable(world, x, y + 1, z);
+    }
+
+    @Override
     public void onBlockPlacedBy(World world, int x, int y, int z, EntityLivingBase placer, ItemStack stack) {
         int yawIndex = MathHelper.floor_double(placer.rotationYaw * 4.0F / 360.0F + 0.5D) & 3;
         int wide = (yawIndex % 2 == 0) ? 0 : WIDE_BIT;
-        if (y + 1 < world.getHeight() && world.getBlock(x, y + 1, z)
-            .isReplaceable(world, x, y + 1, z)) {
-            world.setBlock(x, y + 1, z, this, UPPER_BIT | wide, 3);
-            world.setBlockMetadataWithNotify(x, y, z, 0, 3);
-            TileEntity tile = world.getTileEntity(x, y + 1, z);
-            if (tile instanceof TileEntityMaidBeacon) {
-                ItemMaidBeacon.loadSettings(stack, (TileEntityMaidBeacon) tile);
-            }
-        } else {
+        if (!hasRoomAbove(world, x, y, z) || !world.setBlock(x, y + 1, z, this, UPPER_BIT | wide, 3)) {
             world.setBlockToAir(x, y, z);
-            ItemStack drop = new ItemStack(this);
-            if (stack.hasTagCompound()) {
-                drop.setTagCompound(
-                    (net.minecraft.nbt.NBTTagCompound) stack.getTagCompound()
-                        .copy());
-            }
-            dropBlockAsItem(world, x, y, z, drop);
+            return;
+        }
+        if (world.getTileEntity(x, y + 1, z) instanceof TileEntityMaidBeacon tile) {
+            ItemMaidBeacon.loadSettings(stack, tile);
+        }
+    }
+
+    @Override
+    public void onNeighborBlockChange(World world, int x, int y, int z, Block changed) {
+        if (world.isRemote || world.restoringBlockSnapshots) return;
+        int meta = world.getBlockMetadata(x, y, z);
+        int otherY = (meta & UPPER_BIT) == 0 ? y + 1 : y - 1;
+        if (world.getBlock(x, otherY, z) != this || ((world.getBlockMetadata(x, otherY, z) ^ meta) & UPPER_BIT) == 0) {
+            world.setBlockToAir(x, y, z);
         }
     }
 
@@ -186,6 +195,10 @@ public class BlockMaidBeacon extends Block {
 
     @Override
     public void breakBlock(World world, int x, int y, int z, Block block, int meta) {
+        if (world.restoringBlockSnapshots) {
+            super.breakBlock(world, x, y, z, block, meta);
+            return;
+        }
         if ((meta & UPPER_BIT) == 0) {
             if (world.getBlock(x, y + 1, z) == this && (world.getBlockMetadata(x, y + 1, z) & UPPER_BIT) != 0) {
                 world.setBlockToAir(x, y + 1, z);

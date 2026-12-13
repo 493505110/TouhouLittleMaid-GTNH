@@ -234,7 +234,7 @@ public final class MaidBeaconCollisionSmoke {
     }
 
     private void checkStoredPower(WorldServer world) {
-        float oldCapacity = GeneralConfig.shrineLampMaxStorage;
+        double oldCapacity = GeneralConfig.shrineLampMaxStorage;
         EntityPlayerMP player = createPlayer(world);
         int x = X + 8;
         try {

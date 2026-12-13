@@ -189,13 +189,12 @@ public class EntityFairy extends EntityMob {
             return false;
         }
         int range = GeneralConfig.scarecrowRange;
-        return worldObj.isRemote || range <= 0
-            || !ScarecrowIndex.isProtected(
-                worldObj,
-                MathHelper.floor_double(posX),
-                MathHelper.floor_double(posY),
-                MathHelper.floor_double(posZ),
-                range);
+        return worldObj.isRemote || !ScarecrowIndex.isProtected(
+            worldObj,
+            MathHelper.floor_double(posX),
+            MathHelper.floor_double(posY),
+            MathHelper.floor_double(posZ),
+            range);
     }
 
     @Override

@@ -96,8 +96,8 @@ public final class GeneralConfig {
     public static boolean givePatchouliBook = true;
     public static double maidFairyPowerPoint = 0.16D;
     public static float playerDeathLossPowerPoint = 1.0F;
-    public static float shrineLampEffectCost = 0.9F;
-    public static float shrineLampMaxStorage = 100.0F;
+    public static double shrineLampEffectCost = 0.9D;
+    public static double shrineLampMaxStorage = 100.0D;
     public static int shrineLampMaxRange = 6;
     public static int scarecrowRange = 48;
     public static int speedyEnchantmentId = 240;
@@ -275,15 +275,15 @@ public final class GeneralConfig {
             CATEGORY_GENERAL,
             70,
             0,
-            10000,
+            Integer.MAX_VALUE,
             "Fairy spawn weight in areas that can spawn zombies");
         scarecrowRange = configuration.getInt(
             "scarecrowRange",
             CATEGORY_GENERAL,
             48,
             0,
-            128,
-            "Scarecrow protection radius in blocks (0 disables it)");
+            Integer.MAX_VALUE,
+            "Scarecrow horizontal protection radius in blocks");
         giveSmartSlab = configuration
             .getBoolean("GiveSoulSpell", CATEGORY_GENERAL, true, "Give an owner-bound soul spell once per player");
         givePatchouliBook = configuration
@@ -292,7 +292,7 @@ public final class GeneralConfig {
             .get(CATEGORY_GENERAL, "MaidFairyPowerPoint", 0.16D, "Power dropped by an adult maid fairy", 0, 5)
             .getDouble();
         normalizeNumericProperty("PlayerDeathLossPowerPoint", null, Property.Type.DOUBLE);
-        playerDeathLossPowerPoint = readNonnegativeFloat(
+        playerDeathLossPowerPoint = (float) readNonnegativeDouble(
             "PlayerDeathLossPowerPoint",
             1.0,
             5,
@@ -300,15 +300,15 @@ public final class GeneralConfig {
         normalizeNumericProperty("ShrineLampEffectCost", "shrineLampEffectCost", Property.Type.DOUBLE);
         normalizeNumericProperty("ShrineLampMaxStorage", "shrineLampMaxStorage", Property.Type.DOUBLE);
         normalizeNumericProperty("ShrineLampMaxRange", "shrineLampMaxRange", Property.Type.INTEGER);
-        shrineLampEffectCost = readNonnegativeFloat(
+        shrineLampEffectCost = readNonnegativeDouble(
             "ShrineLampEffectCost",
             0.9,
-            Float.MAX_VALUE,
+            Double.MAX_VALUE,
             "Power spent per hour of effect");
-        shrineLampMaxStorage = readNonnegativeFloat(
+        shrineLampMaxStorage = readNonnegativeDouble(
             "ShrineLampMaxStorage",
             100,
-            Float.MAX_VALUE,
+            Double.MAX_VALUE,
             "Maximum shrine lamp storage");
         shrineLampMaxRange = configuration
             .getInt("ShrineLampMaxRange", CATEGORY_GENERAL, 6, 0, Integer.MAX_VALUE, "Shrine lamp absorption range");
@@ -401,10 +401,10 @@ public final class GeneralConfig {
         }
     }
 
-    private static float readNonnegativeFloat(String name, double fallback, double max, String comment) {
+    private static double readNonnegativeDouble(String name, double fallback, double max, String comment) {
         double value = configuration.get(CATEGORY_GENERAL, name, fallback, comment, 0.0, max)
             .getDouble(fallback);
-        return (float) (Double.isFinite(value) ? Math.max(0, Math.min(max, value)) : fallback);
+        return Double.isFinite(value) ? Math.max(0, Math.min(max, value)) : fallback;
     }
 
     private static Set<String> readList(String name, String comment, List<String> defaults) {

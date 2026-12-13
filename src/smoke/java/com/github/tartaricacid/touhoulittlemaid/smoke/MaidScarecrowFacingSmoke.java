@@ -18,9 +18,11 @@ import net.minecraft.client.renderer.RenderBlocks;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.texture.TextureMap;
 import net.minecraft.client.shader.Framebuffer;
+import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.init.Blocks;
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.network.NetHandlerPlayServer;
 import net.minecraft.network.NetworkManager;
 import net.minecraft.network.Packet;
@@ -38,6 +40,7 @@ import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
 
 import com.github.tartaricacid.touhoulittlemaid.block.ModBlocks;
+import com.github.tartaricacid.touhoulittlemaid.entity.monster.ScarecrowIndex;
 import com.mojang.authlib.GameProfile;
 
 import cpw.mods.fml.client.registry.RenderingRegistry;
@@ -115,6 +118,7 @@ public final class MaidScarecrowFacingSmoke {
                 @Override
                 public void sendPacket(Packet packet) {}
             };
+            verifyPlacementAndProtection(world, player);
             for (int yaw = 0; yaw < 4; yaw++) {
                 int x = X + yaw * 3;
                 world.setBlockToAir(x, Y, Z);
@@ -181,6 +185,78 @@ public final class MaidScarecrowFacingSmoke {
         } catch (Throwable failure) {
             serverFailure = failure;
         }
+    }
+
+    private void verifyPlacementAndProtection(WorldServer world, EntityPlayerMP player) {
+        world.setBlock(X, Y - 1, Z, Blocks.stone);
+        world.setBlock(X, Y + 1, Z, Blocks.stone);
+        player.setPosition(X + .5, Y, Z - 3);
+        AxisAlignedBB area = AxisAlignedBB.getBoundingBox(X - 2, Y - 2, Z - 2, X + 3, Y + 3, Z + 3);
+        int drops = world.getEntitiesWithinAABB(EntityItem.class, area)
+            .size();
+        for (WorldSettings.GameType mode : new WorldSettings.GameType[] { WorldSettings.GameType.CREATIVE,
+            WorldSettings.GameType.SURVIVAL }) {
+            player.theItemInWorldManager.setGameType(mode);
+            ItemStack stack = new ItemStack(ModBlocks.SCARECROW);
+            player.inventory.currentItem = 0;
+            player.inventory.setInventorySlotContents(0, stack);
+            require(
+                !player.theItemInWorldManager.activateBlockOrUseItem(player, world, stack, X, Y - 1, Z, 1, .5F, 1, .5F),
+                "reject obstructed placement " + mode);
+            require(
+                stack.stackSize == 1 && world.isAirBlock(X, Y, Z) && world.getBlock(X, Y + 1, Z) == Blocks.stone,
+                "no mutation " + mode);
+            require(
+                world.getEntitiesWithinAABB(EntityItem.class, area)
+                    .size() == drops,
+                "no drops " + mode);
+        }
+        require(!ModBlocks.SCARECROW.canPlaceBlockAt(world, X, world.getHeight() - 1, Z), "height limit");
+        world.setBlockToAir(X, Y + 1, Z);
+        world.setBlock(X, Y, Z, ModBlocks.SCARECROW, 0, 2);
+        world.setBlock(X, Y + 1, Z, ModBlocks.SCARECROW, 8, 2);
+        world.setBlockMetadataWithNotify(X, Y, Z, 3, 3);
+        require(world.getBlockMetadata(X, Y + 1, Z) == 11, "lower rotates upper");
+        world.setBlockMetadataWithNotify(X, Y + 1, Z, 9, 3);
+        require(world.getBlockMetadata(X, Y, Z) == 1, "upper rotates lower");
+        require(ScarecrowIndex.isProtected(world, X - 48, 250, Z + 48, 48), "inclusive horizontal corner");
+        require(!ScarecrowIndex.isProtected(world, X - 49, Y, Z, 48), "outside square");
+        require(ScarecrowIndex.isProtected(world, X, 1, Z, 0), "zero range protects its column");
+        require(!ScarecrowIndex.isProtected(world, X, Y, Z + 1, 0), "zero range excludes neighbor");
+        require(ScarecrowIndex.isProtected(world, X, Y, Z, Integer.MAX_VALUE), "large range");
+
+        ScarecrowIndex index = (ScarecrowIndex) world.perWorldStorage
+            .loadData(ScarecrowIndex.class, "touhou_little_maid_scarecrows");
+        NBTTagCompound saved = new NBTTagCompound();
+        index.writeToNBT(saved);
+        require(saved.getIntArray("Positions").length == 3, "one lower half saved");
+        NBTTagCompound remote = new NBTTagCompound();
+        remote.setIntArray("Positions", new int[] { -10000, 10000, (Y << 8) | (Z << 4) | X });
+        try {
+            index.readFromNBT(remote);
+            require(
+                ScarecrowIndex.isProtected(world, -160000 + X, 255, 160000 + Z, 0) && !world.getChunkProvider()
+                    .chunkExists(-10000, 10000),
+                "saved position without chunk load");
+        } finally {
+            index.readFromNBT(saved);
+        }
+        world.setBlockToAir(X, Y + 1, Z);
+        require(world.isAirBlock(X, Y, Z) && !ScarecrowIndex.isProtected(world, X, Y, Z, 0), "upper break");
+        world.setBlock(X, Y, Z, ModBlocks.SCARECROW, 0, 2);
+        world.setBlock(X, Y + 1, Z, ModBlocks.SCARECROW, 0, 2);
+        world.setBlock(X, Y + 2, Z, ModBlocks.SCARECROW, 8, 2);
+        world.notifyBlockOfNeighborChange(X, Y, Z, Blocks.stone);
+        require(
+            world.isAirBlock(X, Y, Z) && world.getBlock(X, Y + 1, Z) == ModBlocks.SCARECROW
+                && world.getBlock(X, Y + 2, Z) == ModBlocks.SCARECROW,
+            "orphan cannot remove a neighboring pair");
+        world.setBlockToAir(X, Y + 1, Z);
+        require(world.isAirBlock(X, Y + 2, Z) && !ScarecrowIndex.isProtected(world, X, Y, Z, 0), "lower break");
+        world.setBlock(X, Y, Z, ModBlocks.SCARECROW, 8, 2);
+        world.notifyBlockOfNeighborChange(X, Y, Z, Blocks.stone);
+        require(world.isAirBlock(X, Y, Z), "orphan upper cleanup");
+        System.out.println("MAID_SCARECROW_LIFECYCLE_PASS obstruction=true sync=true horizontal=true persisted=true");
     }
 
     @SubscribeEvent
