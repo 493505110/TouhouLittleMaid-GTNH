@@ -177,6 +177,11 @@ public class BackpackTank extends InventoryBasic {
         }
     }
 
+    public static boolean hasStoredFluidTag(ItemStack item) {
+        return item.hasTagCompound() && item.getTagCompound()
+            .hasKey(FLUID_TAG, 10);
+    }
+
     public static FluidStack getStoredFluid(ItemStack item) {
         return item.hasTagCompound() ? readFluid(item.getTagCompound()) : null;
     }

@@ -16,7 +16,8 @@ gradle.beforeProject { p ->
                     sourceCompatibility = '1.8'
                     targetCompatibility = '1.8'
                 } else {
-                    options.release.set(8)
+                    // The production IMaidTask.Condition record requires java.lang.Record.
+                    options.release.set(17)
                 }
                 options.compilerArgs.add('-Xlint:-options')
             }

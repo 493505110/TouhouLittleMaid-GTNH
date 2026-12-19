@@ -4,6 +4,7 @@ import java.util.List;
 
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StatCollector;
 import net.minecraftforge.fluids.FluidStack;
 
@@ -21,10 +22,15 @@ public class ItemTankBackpack extends ItemMaidBackpack {
     @Override
     @SuppressWarnings("unchecked")
     public void addInformation(ItemStack stack, EntityPlayer player, List list, boolean advanced) {
-        FluidStack fluid = BackpackTank.getStoredFluid(stack);
-        list.add(
-            fluid == null ? StatCollector.translateToLocal("tooltips.touhou_little_maid.tank_backpack.empty_fluid")
-                : fluid.getLocalizedName() + " (" + fluid.amount + " / " + BackpackTank.CAPACITY + " mB)");
-        super.addInformation(stack, player, list, advanced);
+        if (BackpackTank.hasStoredFluidTag(stack)) {
+            FluidStack fluid = BackpackTank.getStoredFluid(stack);
+            String info = fluid == null || fluid.amount <= 0
+                ? StatCollector.translateToLocal("tooltips.touhou_little_maid.tank_backpack.empty_fluid")
+                : StatCollector.translateToLocalFormatted(
+                    "tooltips.touhou_little_maid.tank_backpack.fluid",
+                    fluid.getLocalizedName(),
+                    fluid.amount);
+            list.add(EnumChatFormatting.GRAY + info);
+        }
     }
 }

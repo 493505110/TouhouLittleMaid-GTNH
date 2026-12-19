@@ -30,11 +30,7 @@ public class TaskExtinguishing implements IMaidTask {
 
     @Override
     public List<Condition> getConditions(EntityMaid maid) {
-        return List.of(
-            new Condition(
-                "has_extinguisher",
-                maid.getMaidInventory()
-                    .findHand(stack -> stack.getItem() == ModItems.EXTINGUISHER) >= 0));
+        return List.of(new Condition("has_extinguisher", EntityAIMaidExtinguish.hasTool(maid)));
     }
 
     @Override

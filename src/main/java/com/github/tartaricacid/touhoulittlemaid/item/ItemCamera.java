@@ -74,8 +74,12 @@ public class ItemCamera extends Item {
         if (world instanceof WorldServer && camera.stackSize > 0
             && world.getTotalWorldTime() >= readyAt.getOrDefault(player, 0L)
             && maid.isEntityAlive()
-            && maid.isOwnedBy(player)
-            && !maid.isSleeping()) {
+            && maid.isOwnedBy(player)) {
+            // Selecting a sleeping maid still triggers the shutter, without starting a capture.
+            world.playSoundEffect(player.posX, player.posY, player.posZ, InitSounds.CAMERA_USE, 1.0F, 1.0F);
+            if (maid.isSleeping()) {
+                return;
+            }
             ItemStack photo = new ItemStack(ModItems.PHOTO);
             // Captured maids resume following after release instead of returning to their old home.
             boolean previousHomeMode = maid.isHomeMode();
@@ -115,7 +119,6 @@ public class ItemCamera extends Item {
             if (!player.capabilities.isCreativeMode) {
                 camera.damageItem(1, player);
             }
-            world.playSoundEffect(player.posX, player.posY, player.posZ, InitSounds.CAMERA_USE, 1.0F, 1.0F);
             MaidAchievements.PHOTO_MAID.award(player);
         }
     }

@@ -36,7 +36,7 @@ public class BlockModelSwitcher extends Block {
         setBlockName("touhou_little_maid.model_switcher");
         setBlockTextureName(TouhouLittleMaid.MOD_ID + ":model_switcher");
         setHardness(50.0F);
-        setResistance(1200.0F);
+        setResistance(ModBlocks.legacyResistance(1200.0F));
         setStepSound(Block.soundTypeStone);
         // ItemBlock#getCreativeTab delegates to the block on 1.7.10.
         setCreativeTab(ModItems.TAB);

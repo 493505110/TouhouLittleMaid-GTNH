@@ -72,7 +72,7 @@ public class ItemChisel extends Item {
             if (!player.capabilities.isCreativeMode) {
                 stack.damageItem(i + 1, player);
             }
-            world.playSoundEffect(x + 0.5D, y + 0.5D, z + 0.5D, "random.anvil_land", 0.5F, 1.5F);
+            world.playSoundEffect(player.posX, player.posY, player.posZ, "random.anvil_land", 0.5F, 1.5F);
             MaidAchievements.CHISEL_STATUE.award(player);
             return true;
         }

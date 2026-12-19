@@ -37,6 +37,11 @@ import cpw.mods.fml.common.registry.GameRegistry;
  */
 public final class ModBlocks {
 
+    // 1.7.10 setResistance stores 3x its argument and getExplosionResistance returns 1/5 of that.
+    static float legacyResistance(float blastResistance) {
+        return blastResistance * 5.0F / 3.0F;
+    }
+
     public static Block KEYBOARD;
     public static Block BOOKSHELF;
     public static Block COMPUTER;

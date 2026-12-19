@@ -15,14 +15,18 @@ import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.ScreenShotHelper;
 import net.minecraft.world.WorldServer;
 import net.minecraft.world.WorldSettings;
 import net.minecraft.world.WorldType;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.fluids.FluidRegistry;
+import net.minecraftforge.fluids.FluidStack;
 
 import com.github.tartaricacid.touhoulittlemaid.api.event.client.RenderMaidEvent;
 import com.github.tartaricacid.touhoulittlemaid.client.resource.MaidModelPacks;
+import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackTank;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidSchedule;
@@ -30,6 +34,7 @@ import com.github.tartaricacid.touhoulittlemaid.gui.GuiMaid;
 import com.github.tartaricacid.touhoulittlemaid.gui.GuiMaidConfig;
 import com.github.tartaricacid.touhoulittlemaid.gui.GuiMaidSkin;
 import com.github.tartaricacid.touhoulittlemaid.gui.GuiMaidSound;
+import com.github.tartaricacid.touhoulittlemaid.item.ItemKappaCompass;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 
 import cpw.mods.fml.common.FMLCommonHandler;
@@ -598,6 +603,7 @@ public final class MaidClientSmoke {
                 if (failure == null) {
                     if (!performance) {
                         MaidReleaseParticleSmoke.requirePassed();
+                        checkItemTooltips(mc);
                         require(packReloadPassed, "pack command reloads client model metadata");
                     }
                     Files.write(Paths.get("result.txt"), "PASS".getBytes(StandardCharsets.UTF_8));
@@ -623,6 +629,47 @@ public final class MaidClientSmoke {
         System.out.println("MAID_CLIENT_FAIL worldTicks=" + worldTicks + " guiPhase=" + guiPhase);
         failure = error;
         done = true;
+    }
+
+    private static void checkItemTooltips(Minecraft mc) {
+        List<String> lines = new ArrayList<>();
+        ModItems.CHAIR.addInformation(new ItemStack(ModItems.CHAIR), mc.thePlayer, lines, false);
+        require(
+            lines.size() == 3 && !lines.get(2)
+                .contains("tooltips."),
+            "translated chair GUI hint");
+        lines.clear();
+        ItemStack tank = new ItemStack(ModItems.TANK_BACKPACK);
+        ModItems.TANK_BACKPACK.addInformation(tank, mc.thePlayer, lines, false);
+        require(lines.isEmpty() && !tank.hasTagCompound(), "untagged tank has no fluid line");
+        BackpackTank.writeToItem(tank, new FluidStack(FluidRegistry.WATER, 2500));
+        ModItems.TANK_BACKPACK.addInformation(tank, mc.thePlayer, lines, false);
+        require(
+            lines.size() == 1 && lines.get(0)
+                .contains("2500")
+                && !lines.get(0)
+                    .contains("/"),
+            "tank amount");
+        lines.clear();
+        ItemStack compass = new ItemStack(ModItems.KAPPA_COMPASS);
+        ItemKappaCompass.addDimension(0, compass);
+        ItemKappaCompass.addPoint(ItemKappaCompass.WORK, 1, 2, 3, compass);
+        ItemKappaCompass.addPoint(ItemKappaCompass.IDLE, 4, 5, 6, compass);
+        ItemKappaCompass.addPoint(ItemKappaCompass.REST, 7, 8, 9, compass);
+        ModItems.KAPPA_COMPASS.addInformation(compass, mc.thePlayer, lines, false);
+        require(
+            lines.size() == 9 && lines.get(4)
+                .isEmpty(),
+            "compass separator");
+        int index = 0;
+        for (EnumChatFormatting color : new EnumChatFormatting[] { EnumChatFormatting.GOLD, EnumChatFormatting.RED,
+            EnumChatFormatting.GREEN, EnumChatFormatting.BLUE }) {
+            require(
+                lines.get(index++)
+                    .startsWith(color.toString()),
+                "compass row color " + color);
+        }
+        System.out.println("MAID_ITEM_TOOLTIPS_PASS chair=true tank=true compass=true");
     }
 
     private static void require(boolean result, String message) {

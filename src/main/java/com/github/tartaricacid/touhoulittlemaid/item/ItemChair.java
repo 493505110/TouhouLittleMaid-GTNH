@@ -2,11 +2,13 @@ package com.github.tartaricacid.touhoulittlemaid.item;
 
 import java.util.List;
 
+import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.MathHelper;
 import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
@@ -14,6 +16,9 @@ import net.minecraftforge.common.util.ForgeDirection;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityChair;
+
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
 
 /**
  * PORT: upstream {@code item/ItemChair}. Upstream fills the creative tab from
@@ -115,12 +120,20 @@ public class ItemChair extends Item {
 
     @Override
     @SuppressWarnings("unchecked")
+    @SideOnly(Side.CLIENT)
     public void addInformation(ItemStack stack, EntityPlayer player, List list, boolean advanced) {
-        list.add(StatCollector.translateToLocal("tooltips.touhou_little_maid.chair.place.desc"));
-        list.add(StatCollector.translateToLocal("tooltips.touhou_little_maid.chair.destroy.desc"));
-        if (advanced) {
+        list.add(
+            EnumChatFormatting.GRAY + StatCollector.translateToLocal("tooltips.touhou_little_maid.chair.place.desc"));
+        list.add(
+            EnumChatFormatting.GRAY + StatCollector.translateToLocal("tooltips.touhou_little_maid.chair.destroy.desc"));
+        list.add(
+            EnumChatFormatting.GRAY + StatCollector.translateToLocal("tooltips.touhou_little_maid.chair.gui.desc"));
+        if (advanced && GuiScreen.isShiftKeyDown()) {
             Data data = getData(stack);
-            list.add(StatCollector.translateToLocalFormatted("tooltips.touhou_little_maid.chair.model", data.modelId));
+            list.add(EnumChatFormatting.GRAY + "Model Id: " + data.getModelId());
+            list.add(EnumChatFormatting.GRAY + "Mounted Height: " + data.getHeight());
+            list.add(EnumChatFormatting.GRAY + "Tameable Can Ride: " + data.isCanRide());
+            list.add(EnumChatFormatting.GRAY + "Is No Gravity: " + data.isNoGravity());
         }
     }
 

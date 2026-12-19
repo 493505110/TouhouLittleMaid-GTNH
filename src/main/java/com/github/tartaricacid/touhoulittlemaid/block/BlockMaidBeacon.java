@@ -45,7 +45,7 @@ public class BlockMaidBeacon extends Block {
     public BlockMaidBeacon() {
         super(Material.wood);
         setHardness(2.0F);
-        setResistance(2.0F);
+        setResistance(ModBlocks.legacyResistance(2.0F));
         setStepSound(Block.soundTypeWood);
         setCreativeTab(ModItems.TAB);
         setLightOpacity(0);

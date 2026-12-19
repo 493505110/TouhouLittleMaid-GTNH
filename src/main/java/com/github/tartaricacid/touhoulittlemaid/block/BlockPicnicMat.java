@@ -44,7 +44,7 @@ public class BlockPicnicMat extends Block {
     public BlockPicnicMat() {
         super(Material.cloth);
         setHardness(2.0F);
-        setResistance(3.0F);
+        setResistance(ModBlocks.legacyResistance(3.0F));
         setStepSound(soundTypeWood);
         setBlockName("touhou_little_maid.picnic_mat");
         setBlockTextureName("minecraft:wool_colored_red");

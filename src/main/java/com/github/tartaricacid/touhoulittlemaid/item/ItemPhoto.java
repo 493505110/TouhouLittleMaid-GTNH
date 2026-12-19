@@ -27,18 +27,18 @@ public class ItemPhoto extends AbstractStoreMaidItem {
     @Override
     public boolean onItemUse(ItemStack stack, EntityPlayer player, World world, int x, int y, int z, int side,
         float hitX, float hitY, float hitZ) {
-        if (side != 1) {
+        if (player == null) {
             return false;
         }
-        if (PlaceHelper.notSuitableForPlaceMaid(world, x, y, z)) {
-            if (!world.isRemote) {
+        if (side != 1 || PlaceHelper.notSuitableForPlaceMaid(world, x, y, z)) {
+            if (world.isRemote) {
                 player.addChatMessage(
                     new ChatComponentTranslation("message.touhou_little_maid.photo.not_suitable_for_place_maid"));
             }
             return false;
         }
         if (!hasMaidData(stack)) {
-            if (!world.isRemote) {
+            if (world.isRemote) {
                 player
                     .addChatMessage(new ChatComponentTranslation("message.touhou_little_maid.photo.have_no_nbt_data"));
             }
@@ -53,9 +53,9 @@ public class ItemPhoto extends AbstractStoreMaidItem {
             // PORT: upstream UseOnContext#getClickLocation; 1.7.10 supplies the same relative hit coordinates.
             // Upstream consumes a valid photo after attempting addFreshEntity, regardless of Forge rejection.
             addMaidToWorld(maid);
-            stack.stackSize--;
         }
         spawnMaidReleaseParticles(world, x + hitX, y + hitY, z + hitZ);
+        stack.stackSize--;
         return true;
     }
 

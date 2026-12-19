@@ -69,7 +69,7 @@ public class BlockGomoku extends BlockMaidBoard {
 
     public BlockGomoku() {
         setHardness(2.0F);
-        setResistance(3.0F);
+        setResistance(ModBlocks.legacyResistance(3.0F));
         setStepSound(Block.soundTypeWood);
         setCreativeTab(ModItems.TAB);
         setLightOpacity(0);

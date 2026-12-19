@@ -6,6 +6,7 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.EnumRarity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StatCollector;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
@@ -37,6 +38,8 @@ public class ItemSubstituteJizo extends Item {
     @Override
     @SuppressWarnings("unchecked")
     public void addInformation(ItemStack stack, EntityPlayer player, List list, boolean advanced) {
-        list.add(StatCollector.translateToLocal("tooltips.touhou_little_maid.substitute_jizo.desc"));
+        list.add(
+            EnumChatFormatting.GRAY
+                + StatCollector.translateToLocal("tooltips.touhou_little_maid.substitute_jizo.desc"));
     }
 }

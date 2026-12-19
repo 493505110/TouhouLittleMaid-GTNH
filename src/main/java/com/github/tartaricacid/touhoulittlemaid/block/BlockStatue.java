@@ -35,7 +35,7 @@ public class BlockStatue extends Block {
         setBlockName("touhou_little_maid.statue");
         setBlockTextureName(TouhouLittleMaid.MOD_ID + ":statue");
         setHardness(1.0F);
-        setResistance(2.0F);
+        setResistance(ModBlocks.legacyResistance(2.0F));
         setStepSound(Block.soundTypeGravel);
         setTickRandomly(true);
     }

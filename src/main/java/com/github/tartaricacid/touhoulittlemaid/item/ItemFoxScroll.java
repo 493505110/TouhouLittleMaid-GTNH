@@ -66,7 +66,7 @@ public class ItemFoxScroll extends Item {
         TrackingPosition target = getTrackingPosition(stack);
         if (target != null) {
             list.add(
-                StatCollector
+                EnumChatFormatting.GOLD + StatCollector
                     .translateToLocalFormatted("tooltips.touhou_little_maid.fox_scroll.dimension", target.dimension()));
             list.add(
                 EnumChatFormatting.RED + StatCollector.translateToLocalFormatted(

@@ -5,6 +5,7 @@ import java.util.List;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StatCollector;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
@@ -25,6 +26,7 @@ public class ItemChairShow extends Item {
     @Override
     @SuppressWarnings("unchecked")
     public void addInformation(ItemStack stack, EntityPlayer player, List list, boolean advanced) {
-        list.add(StatCollector.translateToLocal("tooltips.touhou_little_maid.chair_show.desc"));
+        list.add(
+            EnumChatFormatting.GRAY + StatCollector.translateToLocal("tooltips.touhou_little_maid.chair_show.desc"));
     }
 }

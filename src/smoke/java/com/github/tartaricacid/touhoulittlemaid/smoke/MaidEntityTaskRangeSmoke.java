@@ -6,6 +6,7 @@ import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 
+import net.minecraft.block.Block;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.ai.EntityAIBase;
 import net.minecraft.entity.monster.EntityZombie;
@@ -21,15 +22,24 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.ChunkCoordIntPair;
 import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.ForgeChunkManager;
+import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.common.util.FakePlayerFactory;
+import net.minecraftforge.event.entity.EntityJoinWorldEvent;
 
+import com.github.tartaricacid.touhoulittlemaid.block.ModBlocks;
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidFeedAnimal;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidBrain;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidSchedule;
+import com.github.tartaricacid.touhoulittlemaid.entity.projectile.EntityDanmaku;
+import com.github.tartaricacid.touhoulittlemaid.entity.projectile.EntityMaidArrow;
+import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 import com.github.tartaricacid.touhoulittlemaid.task.TaskAttack;
+import com.github.tartaricacid.touhoulittlemaid.task.TaskBowAttack;
+import com.github.tartaricacid.touhoulittlemaid.task.TaskDanmakuAttack;
+import com.github.tartaricacid.touhoulittlemaid.task.TaskExtinguishing;
 import com.github.tartaricacid.touhoulittlemaid.task.TaskMilk;
 import com.github.tartaricacid.touhoulittlemaid.task.TaskShears;
 
@@ -94,6 +104,7 @@ public final class MaidEntityTaskRangeSmoke {
             checkHomeMeleeDistance();
             checkRidingAttack();
             checkCullingRange();
+            checkShotConditions();
             System.out.println(
                 "MAID_ENTITY_TASK_RANGE_PASS cases=" + this.cases
                     + " actualBrain=true nativePaths=true productionGoals=true naturalTravel=false");
@@ -110,9 +121,111 @@ public final class MaidEntityTaskRangeSmoke {
         }
     }
 
+    private void checkShotConditions() {
+        fixture("attack", 16, false, 5, false, 0.0D);
+        MaidInventory inventory = this.maid.getMaidInventory();
+        TaskExtinguishing extinguish = new TaskExtinguishing();
+        inventory.setInventorySlotContents(MaidInventory.OFF_HAND, new ItemStack(ModItems.EXTINGUISHER));
+        require(
+            !extinguish.getConditions(this.maid)
+                .get(0)
+                .met(),
+            "offhand cannot start extinguishing");
+        inventory.setInventorySlotContents(MaidInventory.MAIN_HAND, new ItemStack(ModItems.EXTINGUISHER));
+        TaskBowAttack bow = new TaskBowAttack();
+        ItemStack arrows = new ItemStack(Items.arrow, 2);
+        inventory.setInventorySlotContents(MaidInventory.OFF_HAND, arrows);
+        require(
+            extinguish.getConditions(this.maid)
+                .get(0)
+                .met(),
+            "main hand extinguisher");
+        require(
+            !bow.getConditions(this.maid)
+                .get(1)
+                .met(),
+            "arrows without bow");
+        ItemStack weapon = new ItemStack(Items.bow);
+        inventory.setInventorySlotContents(MaidInventory.MAIN_HAND, weapon);
+        require(
+            bow.getConditions(this.maid)
+                .get(1)
+                .met(),
+            "bow and arrows");
+        ShotListener listener = new ShotListener();
+        MinecraftForge.EVENT_BUS.register(listener);
+        try {
+            bow.performRangedAttack(this.maid, this.target, 1.0F);
+            require(listener.arrows == 1 && arrows.stackSize == 1 && weapon.getItemDamage() == 1, "cancelled bow");
+            require(
+                inventory.getStackInSlot(MaidInventory.OFF_HAND) == listener.replacement
+                    && listener.replacement.stackSize == 3,
+                "replacement ammunition untouched");
+            TaskDanmakuAttack task = new TaskDanmakuAttack();
+            ItemStack gohei = new ItemStack(ModItems.HAKUREI_GOHEI);
+            gohei.setItemDamage(gohei.getMaxDamage());
+            inventory.setInventorySlotContents(MaidInventory.MAIN_HAND, gohei);
+            task.performRangedAttack(this.maid, this.target, 1.0F);
+            require(listener.shots == 1 && gohei.stackSize == 0, "cancelled danmaku breaks gohei");
+            require(this.maid.getHeldItem() == listener.newWeapon, "replacement weapon untouched");
+            this.maid.getBrain()
+                .eraseMemory(MaidBrain.NEARBY_LIVING);
+            task.performRangedAttack(this.maid, this.target, 1.0F);
+            require(listener.shots == 1 && listener.newWeapon.getItemDamage() == 0, "no shot without memory");
+            record("task_conditions_and_cancelled_shots");
+        } finally {
+            MinecraftForge.EVENT_BUS.unregister(listener);
+        }
+    }
+
+    public final class ShotListener {
+
+        final ItemStack replacement = new ItemStack(Items.arrow, 3);
+        final ItemStack newWeapon = new ItemStack(ModItems.SANAE_GOHEI);
+        int arrows;
+        int shots;
+
+        @SubscribeEvent
+        public void onJoin(EntityJoinWorldEvent event) {
+            if (event.entity instanceof EntityMaidArrow) {
+                ++arrows;
+                event.setCanceled(true);
+                maid.getMaidInventory()
+                    .setInventorySlotContents(MaidInventory.OFF_HAND, replacement);
+            } else if (event.entity instanceof EntityDanmaku) {
+                ++shots;
+                event.setCanceled(true);
+                maid.getMaidInventory()
+                    .setInventorySlotContents(MaidInventory.MAIN_HAND, newWeapon);
+            }
+        }
+    }
+
+    private void checkResistance(float expected, Block... blocks) {
+        for (Block block : blocks) {
+            float actual = block.getExplosionResistance(null, this.world, 32, 79, 32, X, Y, Z);
+            require(actual == expected, block + " resistance=" + actual + " expected=" + expected);
+        }
+    }
+
     private void setup() {
         this.world = MinecraftServer.getServer()
             .worldServerForDimension(0);
+        checkResistance(0.2F, ModBlocks.MAID_BED, ModBlocks.SCARECROW);
+        checkResistance(2, ModBlocks.ALTAR, ModBlocks.MAID_BEACON, ModBlocks.GARAGE_KIT, ModBlocks.STATUE);
+        checkResistance(
+            3,
+            ModBlocks.KEYBOARD,
+            ModBlocks.COMPUTER,
+            ModBlocks.BOOKSHELF,
+            ModBlocks.GOMOKU,
+            ModBlocks.CCHESS,
+            ModBlocks.WCHESS,
+            ModBlocks.PICNIC_MAT,
+            ModBlocks.SHRINE,
+            ModBlocks.SNACK_CABINET);
+        checkResistance(1200, ModBlocks.MODEL_SWITCHER);
+        record("registered_block_resistance");
         this.world.getGameRules()
             .setOrCreateGameRule("doMobSpawning", "false");
         this.world.getGameRules()

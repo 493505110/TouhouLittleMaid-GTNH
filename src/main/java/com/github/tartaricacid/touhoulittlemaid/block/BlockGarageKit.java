@@ -40,7 +40,7 @@ public class BlockGarageKit extends Block {
         setBlockName("touhou_little_maid.garage_kit");
         setBlockTextureName(TouhouLittleMaid.MOD_ID + ":statue");
         setHardness(1.0F);
-        setResistance(2.0F);
+        setResistance(ModBlocks.legacyResistance(2.0F));
         setStepSound(Block.soundTypeGravel);
         setBlockBounds(0.25F, 0.0F, 0.25F, 0.75F, 1.0F, 0.75F);
         // 1.7.10 ItemBlock#getCreativeTab delegates to the block, so the block

@@ -33,6 +33,9 @@ public class EntityAIMaidBowAttack extends EntityAIBase {
     }
 
     public static int findArrowSlot(EntityMaid maid) {
+        if (!hasBow(maid)) {
+            return -1;
+        }
         MaidInventory inventory = maid.getMaidInventory();
         ItemStack offhand = inventory.getStackInSlot(MaidInventory.OFF_HAND);
         if (offhand != null && offhand.stackSize > 0 && offhand.getItem() == Items.arrow) {

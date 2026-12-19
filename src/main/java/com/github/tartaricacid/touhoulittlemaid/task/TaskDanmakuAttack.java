@@ -62,7 +62,13 @@ public class TaskDanmakuAttack implements IRangedAttackTask {
         float inaccuracy = 1.0F - MathHelper.clamp_float(distance / 100.0F, 0.0F, 0.8F);
         float attackDamage = (float) maid.getEntityAttribute(SharedMonsterAttributes.attackDamage)
             .getBaseValue();
-        long enemies = countNearbyTargets(maid, target);
+        List<EntityLivingBase> nearby = maid.getBrain()
+            .getMemory(MaidBrain.NEARBY_LIVING)
+            .orElse(null);
+        if (nearby == null) {
+            return;
+        }
+        long enemies = countNearbyTargets(maid, target, nearby);
         boolean multishot = enemies <= 1 && ModEnchantments.level(gohei, ModEnchantments.MULTISHOT) > 0;
         int count = enemies > 5 ? 32 : enemies > 1 ? 8 : multishot ? 3 : 1;
         double spread = enemies > 5 ? 2.0D * Math.PI / 3.0D : multishot ? Math.PI / 12.0D : Math.PI / 3.0D;
@@ -70,23 +76,20 @@ public class TaskDanmakuAttack implements IRangedAttackTask {
         if (!multishot) {
             inaccuracy /= 5.0F;
         }
-        if (!EntityDanmaku.fire(maid, target, count, spread, speed, damage, inaccuracy, gohei)) {
-            return;
-        }
+        boolean fired = EntityDanmaku.fire(maid, target, count, spread, speed, damage, inaccuracy, gohei);
         gohei.damageItem(1, maid);
-        if (gohei.stackSize <= 0) {
+        if (gohei.stackSize <= 0 && maid.getItemInHand(hand) == gohei) {
             maid.getMaidInventory()
                 .setInventorySlotContents(hand, null);
         }
-        maid.swingHand(hand);
-        maid.worldObj.playSoundAtEntity(maid, "random.bow", 1.0F, 0.8F);
+        if (fired) {
+            maid.swingHand(hand);
+            maid.worldObj.playSoundAtEntity(maid, "random.bow", 1.0F, 0.8F);
+        }
     }
 
-    private long countNearbyTargets(EntityMaid maid, EntityLivingBase target) {
-        return maid.getBrain()
-            .getMemory(MaidBrain.NEARBY_LIVING)
-            .orElse(List.of())
-            .stream()
+    private long countNearbyTargets(EntityMaid maid, EntityLivingBase target, List<EntityLivingBase> nearby) {
+        return nearby.stream()
             .filter(entity -> entity.getClass() == target.getClass())
             .filter(maid::canAttackTarget)
             .filter(entity -> canSee(maid, entity))

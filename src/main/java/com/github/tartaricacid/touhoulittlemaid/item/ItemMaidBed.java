@@ -7,6 +7,7 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Blocks;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
@@ -70,7 +71,7 @@ public class ItemMaidBed extends ItemMultiBlock {
     public void addInformation(ItemStack stack, EntityPlayer player, List list, boolean advanced) {
         String name = COLOR_NAMES[getColor(stack)];
         list.add(
-            StatCollector.translateToLocalFormatted(
+            EnumChatFormatting.GRAY + StatCollector.translateToLocalFormatted(
                 "item.color",
                 StatCollector.translateToLocal("color.touhou_little_maid." + name)));
     }

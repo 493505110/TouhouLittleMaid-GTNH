@@ -17,6 +17,7 @@ import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.item.AbstractStoreMaidItem;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemFilm;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 
@@ -67,6 +68,16 @@ public final class MaidReleaseParticleSmoke {
             || mc.theWorld.getChunkFromBlockCoords(CAMERA_X, CAMERA_Z)
                 .isEmpty()
             || mc.thePlayer.getDistanceSq(0.5D, Y, 0.5D) > 4.0D) return;
+        EntityMaid clientMaid = new EntityMaid(mc.theWorld);
+        clientMaid.setMaidOwner(mc.thePlayer);
+        clientMaid.setPosition(CAMERA_X, Y, CAMERA_Z);
+        ItemStack photo = new ItemStack(ModItems.PHOTO);
+        AbstractStoreMaidItem.storeMaidData(photo, clientMaid);
+        require(
+            ModItems.PHOTO.onItemUse(photo, mc.thePlayer, mc.theWorld, CAMERA_X, Y - 1, CAMERA_Z, 1, 0.5F, 1, 0.5F)
+                && photo.stackSize == 0,
+            "valid client photo predicts consumption");
+        System.out.println("MAID_PHOTO_PREDICTION_PASS");
         original = mc.effectRenderer;
         originalParticleSetting = mc.gameSettings.particleSetting;
         mc.gameSettings.particleSetting = 0;
@@ -76,9 +87,6 @@ public final class MaidReleaseParticleSmoke {
         recorder = new RecordingRenderer(mc.theWorld, mc.getTextureManager());
         mc.effectRenderer = recorder;
 
-        EntityMaid clientMaid = new EntityMaid(mc.theWorld);
-        clientMaid.setMaidOwner(mc.thePlayer);
-        clientMaid.setPosition(CAMERA_X, Y, CAMERA_Z);
         ItemStack camera = new ItemStack(ModItems.CAMERA);
         float yaw = mc.thePlayer.rotationYaw;
         float pitch = mc.thePlayer.rotationPitch;

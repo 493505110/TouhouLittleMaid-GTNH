@@ -44,7 +44,7 @@ public class BlockShrine extends Block {
         setBlockName("touhou_little_maid.shrine");
         setBlockTextureName(TouhouLittleMaid.MOD_ID + ":shrine");
         setHardness(2.0F);
-        setResistance(3.0F);
+        setResistance(ModBlocks.legacyResistance(3.0F));
         setStepSound(Block.soundTypeWood);
         // ItemBlock#getCreativeTab delegates to the block on 1.7.10.
         setCreativeTab(ModItems.TAB);

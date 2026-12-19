@@ -107,7 +107,10 @@ public class ItemTrumpet extends Item {
     @Override
     @SuppressWarnings("unchecked")
     public void addInformation(ItemStack stack, EntityPlayer player, List list, boolean advanced) {
-        list.add(StatCollector.translateToLocal("tooltips.touhou_little_maid.trumpet.desc.usage"));
-        list.add(StatCollector.translateToLocal("tooltips.touhou_little_maid.trumpet.desc.note"));
+        list.add(
+            EnumChatFormatting.GRAY + StatCollector.translateToLocal("tooltips.touhou_little_maid.trumpet.desc.usage"));
+        list.add(
+            EnumChatFormatting.DARK_RED
+                + StatCollector.translateToLocal("tooltips.touhou_little_maid.trumpet.desc.note"));
     }
 }

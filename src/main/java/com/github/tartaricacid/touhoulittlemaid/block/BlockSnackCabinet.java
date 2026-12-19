@@ -54,7 +54,7 @@ public class BlockSnackCabinet extends BlockContainer {
     public BlockSnackCabinet() {
         super(Material.wood);
         setHardness(2.0F);
-        setResistance(3.0F);
+        setResistance(ModBlocks.legacyResistance(3.0F));
         setStepSound(BlockSnackCabinet.soundTypeWood);
         setCreativeTab(ModItems.TAB);
         setBlockName("touhou_little_maid.snack_cabinet");

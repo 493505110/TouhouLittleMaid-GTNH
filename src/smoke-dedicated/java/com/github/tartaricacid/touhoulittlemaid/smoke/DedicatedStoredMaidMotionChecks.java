@@ -270,6 +270,11 @@ public final class DedicatedStoredMaidMotionChecks {
         this.observeJoin = true;
         this.rewriteRestoreData = !legacy;
         this.player.inventory.setInventorySlotContents(0, photo);
+        check(!ModItems.PHOTO.onItemUse(photo, null, this.world, x, Y - 1, Z, 1, 0.25F, 1, 0.75F), "no player");
+        check(
+            !ModItems.PHOTO.onItemUse(photo, this.player, this.world, x, Y - 1, Z, 3, 0.25F, 1, 0.75F),
+            "side face rejected");
+        check(photo.stackSize == 1 && this.transformEvents == 0, "rejected photo unchanged");
         check(use(photo, x, 0.25F, 0.75F), "native block use dispatches a manually authored stored photo");
         check(this.transformEvents == 1, "photo transform occurs exactly once before loading");
         verifyJoined(legacy ? ZERO : EVENT, x + 0.25D, Y, Z + 0.75D, 73.0F, -19.0F);

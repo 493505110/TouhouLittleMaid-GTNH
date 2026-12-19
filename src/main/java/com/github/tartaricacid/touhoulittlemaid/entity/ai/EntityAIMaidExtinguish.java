@@ -29,7 +29,7 @@ public class EntityAIMaidExtinguish extends EntityAIBase {
 
     @Override
     public boolean shouldExecute() {
-        if (--scanCooldown > 0 || !hasTool()) {
+        if (--scanCooldown > 0 || !hasTool(maid)) {
             return false;
         }
         scanCooldown = CHECK_INTERVAL;
@@ -43,7 +43,7 @@ public class EntityAIMaidExtinguish extends EntityAIBase {
 
     @Override
     public boolean continueExecuting() {
-        return hasTool() && hasWork();
+        return hasTool(maid) && hasWork();
     }
 
     private boolean hasWork() {
@@ -65,11 +65,11 @@ public class EntityAIMaidExtinguish extends EntityAIBase {
         return false;
     }
 
-    private boolean hasTool() {
+    public static boolean hasTool(EntityMaid maid) {
         return isExtinguisher(maid.getItemInHand(MaidInventory.MAIN_HAND));
     }
 
-    private boolean isExtinguisher(ItemStack tool) {
+    private static boolean isExtinguisher(ItemStack tool) {
         return tool != null && tool.stackSize > 0 && tool.getItem() == ModItems.EXTINGUISHER;
     }
 

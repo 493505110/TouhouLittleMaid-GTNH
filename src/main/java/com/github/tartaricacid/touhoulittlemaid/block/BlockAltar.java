@@ -50,7 +50,7 @@ public class BlockAltar extends Block {
         setBlockName("touhou_little_maid.altar");
         setBlockTextureName("wool_colored_red");
         setHardness(2.0F);
-        setResistance(2.0F);
+        setResistance(ModBlocks.legacyResistance(2.0F));
         setStepSound(Block.soundTypeStone);
     }
 

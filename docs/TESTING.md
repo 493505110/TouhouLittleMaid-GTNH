@@ -13592,3 +13592,34 @@ JDK 25，使用默认配置缓存。
 遮挡、移除遮挡后距离平方 72 的目标、取消掉落与重试。客户端相机预测和胶片网络粒子
 各 20 个，visual 通过。未单独跑专服日程回滚和子类专项，未实测多个候选的顺序。
 Gradle 构建成功，退出码 0。日志末尾仍有无堆栈的 Client Shutdown Thread 异常。
+
+## 485. P2 方块抗性、任务条件与射击结算
+
+JDK 25，默认配置缓存。首次扩充测试时，Java 8 的 `--release` 无法读取
+`IMaidTask.Condition` 的基类 `java.lang.Record`。专项默认改用 Java 17 API 编译。
+
+```powershell
+.\gradlew.bat -I scripts/maid-entity-task-range-smoke.gradle build runServer --offline --console=plain
+```
+
+`_work/aligned-tasks.log` 记录 39 个场景通过。通过 Forge 抗性接口读取 16 种注册方块，
+覆盖共用 BlockJoy 的三个子类及两种按硬度推导抗性的方块。验证主副手灭火器、无弓有箭、
+主手弓配副手箭、取消箭实体并替换箭栈、取消弹幕并替换即将损坏的御币，以及清空近邻
+记忆后不发射。没有通过实际爆炸范围推算抗性。
+
+## 486. P2 照片放置与相机回归
+
+```powershell
+.\gradlew.bat -I scripts/maid-stored-motion-smoke.gradle -I scripts/maid-client-smoke.gradle spotlessApply build runServer runClient --offline --console=plain
+```
+
+`_work/aligned-photo.log` 记录专服 7 场景、122 项断言通过，包含空玩家、非顶面拒绝及有效
+照片释放。客户端验证有效照片预测扣除一张、相机预测和胶片网络粒子各 20 个，visual 通过。
+未对睡眠目标快门、凿子及扫帚音源做听测。
+
+## 487. P2 / P5 物品提示
+
+复用第 486 节命令。`_work/aligned-tooltips.log` 中专服 7 场景、122 项断言再次通过。
+客户端 `MAID_ITEM_TOOLTIPS_PASS` 覆盖坐垫普通提示第三行翻译、无标签流体背包、
+2500 mB 水的用量显示及罗盘四行颜色和分隔行。未模拟高级提示下按住 Shift。
+visual 通过，Gradle 构建成功并以 0 退出。日志末尾再次出现无堆栈的 Client Shutdown Thread 异常。

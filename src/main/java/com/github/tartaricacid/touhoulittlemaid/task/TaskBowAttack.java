@@ -94,15 +94,13 @@ public class TaskBowAttack implements IRangedAttackTask {
         }
         boolean infinite = EnchantmentHelper.getEnchantmentLevel(Enchantment.infinity.effectId, bow) > 0;
         arrow.canBePickedUp = infinite ? 0 : 1;
-        if (!maid.worldObj.spawnEntityInWorld(arrow)) {
-            return;
-        }
+        // Upstream consumes the shot before Forge can cancel the spawn or replace inventory slots.
         if (!infinite) {
             maid.getMaidInventory()
                 .decrStackSize(slot, 1);
         }
         bow.damageItem(1, maid);
-        if (bow.stackSize <= 0) {
+        if (bow.stackSize <= 0 && maid.getHeldItem() == bow) {
             maid.getMaidInventory()
                 .setInventorySlotContents(MaidInventory.MAIN_HAND, null);
         }
@@ -111,6 +109,7 @@ public class TaskBowAttack implements IRangedAttackTask {
             1.0F,
             1.0F / (maid.getRNG()
                 .nextFloat() * 0.4F + 0.8F));
+        maid.worldObj.spawnEntityInWorld(arrow);
         maid.swingItem();
     }
 

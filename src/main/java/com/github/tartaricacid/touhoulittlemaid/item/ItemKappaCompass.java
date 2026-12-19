@@ -8,6 +8,7 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.ChatComponentTranslation;
+import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 
@@ -213,13 +214,24 @@ public class ItemKappaCompass extends Item {
         if (hasKappaCompassData(stack)) {
             if (hasDimension(stack)) {
                 list.add(
-                    StatCollector.translateToLocalFormatted(
+                    EnumChatFormatting.GOLD + StatCollector.translateToLocalFormatted(
                         "tooltips.touhou_little_maid.fox_scroll.dimension",
                         getDimension(stack)));
             }
-            addPointTooltip(list, stack, WORK, "message.touhou_little_maid.kappa_compass.work");
-            addPointTooltip(list, stack, IDLE, "message.touhou_little_maid.kappa_compass.idle");
-            addPointTooltip(list, stack, REST, "message.touhou_little_maid.kappa_compass.sleep");
+            addPointTooltip(list, stack, WORK, "message.touhou_little_maid.kappa_compass.work", EnumChatFormatting.RED);
+            addPointTooltip(
+                list,
+                stack,
+                IDLE,
+                "message.touhou_little_maid.kappa_compass.idle",
+                EnumChatFormatting.GREEN);
+            addPointTooltip(
+                list,
+                stack,
+                REST,
+                "message.touhou_little_maid.kappa_compass.sleep",
+                EnumChatFormatting.BLUE);
+            list.add("");
         }
         list.add(StatCollector.translateToLocal("message.touhou_little_maid.kappa_compass.usage.set_pos"));
         list.add(StatCollector.translateToLocal("message.touhou_little_maid.kappa_compass.usage.clear_pos"));
@@ -228,10 +240,11 @@ public class ItemKappaCompass extends Item {
     }
 
     @SuppressWarnings("unchecked")
-    private static void addPointTooltip(List list, ItemStack stack, String type, String langKey) {
+    private static void addPointTooltip(List list, ItemStack stack, String type, String langKey,
+        EnumChatFormatting color) {
         int[] point = getPoint(type, stack);
         if (point != null) {
-            list.add(StatCollector.translateToLocalFormatted(langKey, point[0], point[1], point[2]));
+            list.add(color + StatCollector.translateToLocalFormatted(langKey, point[0], point[1], point[2]));
         }
     }
 

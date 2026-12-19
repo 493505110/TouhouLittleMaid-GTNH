@@ -9,6 +9,7 @@ import net.minecraft.entity.ai.attributes.AttributeModifier;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StatCollector;
 
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityMaidBeacon;
@@ -77,7 +78,7 @@ public class ItemMaidBeacon extends ItemMultiBlock {
     @SuppressWarnings("unchecked")
     public void addInformation(ItemStack stack, EntityPlayer player, List list, boolean advanced) {
         list.add(
-            StatCollector.translateToLocalFormatted(
+            EnumChatFormatting.GRAY + StatCollector.translateToLocalFormatted(
                 "tooltips.touhou_little_maid.maid_beacon.desc",
                 String.format("%.2f", getStoragePower(stack))));
     }
