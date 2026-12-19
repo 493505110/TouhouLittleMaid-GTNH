@@ -7,10 +7,21 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.world.World;
 
 import com.github.tartaricacid.touhoulittlemaid.block.properties.GomokuPart;
+import com.github.tartaricacid.touhoulittlemaid.init.InitSounds;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityBoard;
 
 // PORT: upstream BlockGomoku, BlockCChess and BlockWChess share a 3x3 placement footprint.
 public abstract class BlockMaidBoard extends Block {
+
+    protected static void playCheckBell(World world, int x, int y, int z) {
+        world.playSoundEffect(
+            x + 0.5D,
+            y + 0.5D,
+            z + 0.5D,
+            InitSounds.CHESS_CHECK,
+            1.0F,
+            0.8F + world.rand.nextFloat() * 0.4F);
+    }
 
     protected BlockMaidBoard() {
         super(Material.wood);

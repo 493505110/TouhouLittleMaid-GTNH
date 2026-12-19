@@ -164,6 +164,7 @@ public class BlockCChess extends BlockMaidBoard {
         }
         if (!chessData.makeMove(move)) {
             player.addChatComponentMessage(new ChatComponentTranslation("message.touhou_little_maid.cchess.check"));
+            playCheckBell(world, x, y, z);
             return false;
         }
         if (chessData.captured()) {

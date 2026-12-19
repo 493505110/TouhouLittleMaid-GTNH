@@ -7,6 +7,7 @@ public final class InitSounds {
 
     public static final String CAMERA_USE = TouhouLittleMaid.MOD_ID + ":item.camera_use";
     public static final String ALTAR_CRAFT = TouhouLittleMaid.MOD_ID + ":block.altar_craft";
+    public static final String CHESS_CHECK = TouhouLittleMaid.MOD_ID + ":block.chess_check";
     public static final String GOMOKU = TouhouLittleMaid.MOD_ID + ":block.gomoku";
     public static final String GOMOKU_RESET = TouhouLittleMaid.MOD_ID + ":block.gomoku_reset";
     public static final String GAME_WIN = TouhouLittleMaid.MOD_ID + ":maid.touhou_little_maid.ai.game_win";

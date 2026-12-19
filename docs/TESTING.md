@@ -13503,3 +13503,22 @@ JDK `25.0.5.1` 执行以下命令，保留默认配置缓存：
   未计时等待客户端搜索回包，未读取系统剪贴板。
 - 同次 `MAID_BOARD_RESULT_PASS checks=456 cases=15 languages=2 screenshots=24 nativeTesr=true realS35=true chessChat=6`，
   `_work/board-turn-03/result.txt` 为 `PASS`。
+
+## 480. P2 / P3 五子棋世界坐标、末手、棋子距离与自陷将军提示音
+
+2026-12-19，JDK 25，默认配置缓存。
+
+```powershell
+.\gradlew.bat spotlessApply build --offline --console=plain
+.\gradlew.bat -I scripts/maid-board-result-smoke.gradle -PboardResultDir=_work/board-align-02 build runClient --offline --console=plain
+```
+
+- 完整构建通过。首次客户端在第二种语言的远处棋子检查失败，测试通过 NBT 共享棋盘行数组。
+  测试摆子前调用 reset 分配独立数组，并增加近处棋子可见断言。重跑结果为 PASS，见
+  `_work/board-align-client2.log` 与 `_work/board-align-02/result.txt`。
+- `MAID_GOMOKU_AXES_PASS facing=4 legacy=4 marker=true far=true` 覆盖木棍四向点击、旧档棋子与末手转换、
+  再次保存读取不重复旋转，以及真实 TESR 的末手像素、近处棋子和移远 64 格后隐藏。
+  未单测恰好 24 格的边界或两种象棋的远景。
+- `MAID_BOARD_RESULT_PASS checks=470 cases=15 languages=2 screenshots=24 nativeTesr=true realS35=true chessChat=6`。
+  正式 JAR 内的 sounds.json 及 chess_check.ogg 与源注册和音频匹配，FFmpeg 解码通过。
+  两种象棋的自陷将军提示音仅核对代码分支与资源，未做实机触发听测。

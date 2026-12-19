@@ -263,6 +263,21 @@ public final class MaidBoardResultSmoke {
             baseline.setWorldObj(mc.theWorld);
             baseline.readFromNBT(tag);
             BufferedImage blank = capture(frame, baseline);
+            if (index == 0 && baseline instanceof TileEntityGomoku g) {
+                // NBTTagIntArray can share rows with the live board. Allocate independent rows before placing.
+                g.reset();
+                g.setChessData(7, 7, Point.BLACK);
+                BufferedImage marked = capture(frame, g);
+                g.writeToNBT(tag);
+                tag.setTag("LatestChessPoint", Point.toTag(Point.NULL));
+                g.readFromNBT(tag);
+                BufferedImage stone = capture(frame, g);
+                require(changedPixels(stone, marked, 310, 270, 20, 16) > 20, "latest move triangle");
+                require(changedPixels(blank, stone, 0, 0, WIDTH, HEIGHT) > 0, "near stone visible");
+                g.xCoord += 64;
+                require(changedPixels(blank, capture(frame, g), 0, 0, WIDTH, HEIGHT) == 0, "far stone hidden");
+                System.out.println("MAID_GOMOKU_AXES_PASS facing=4 legacy=4 marker=true far=true");
+            }
             int changed = changedPixels(blank, actual, 0, 120, WIDTH, 150);
             require(
                 RESULTS[index] == null ? changed == 0 : changed > 70,
@@ -341,6 +356,30 @@ public final class MaidBoardResultSmoke {
         CapturePlayer player = new CapturePlayer(world);
         player.capabilities.isCreativeMode = true;
         player.inventory.mainInventory[0] = new ItemStack(Items.stick);
+        int[][] expected = { { 4, 4 }, { 10, 4 }, { 10, 10 }, { 4, 10 } };
+        for (int turn = 0; turn < 4; turn++) {
+            gomoku.setFacingFromYaw(-90 * turn);
+            require(
+                ModBlocks.GOMOKU.onBlockActivated(world, gomoku.xCoord, y, z, player, 1, .125F, .1F, .125F)
+                    && gomoku.getChessData()[4][4] == Point.BLACK,
+                "world-axis placement " + turn);
+            NBTTagCompound tag = new NBTTagCompound();
+            gomoku.writeToNBT(tag);
+            tag.removeTag("WorldAxes");
+            TileEntityGomoku saved = new TileEntityGomoku();
+            saved.readFromNBT(tag);
+            int px = expected[turn][0], pz = expected[turn][1];
+            for (int pass = 0; pass < 2; pass++) {
+                require(
+                    saved.getChessData()[px][pz] == Point.BLACK && saved.getLatestChessPoint()
+                        .equals(new Point(px, pz, Point.BLACK)) && saved.getChessCounter() == 1,
+                    "legacy world point " + turn + " pass " + pass);
+                saved.writeToNBT(tag);
+                saved.readFromNBT(tag);
+            }
+            gomoku.reset();
+        }
+        gomoku.setFacingFromYaw(0);
         gomoku.setChessData(7, 7, Point.BLACK);
         gomoku.setChessData(8, 7, Point.WHITE);
         String data = BlockGomoku.encodeBoard(gomoku);

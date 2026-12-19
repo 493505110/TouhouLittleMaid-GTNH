@@ -55,6 +55,7 @@ public class TileEntityGomoku extends TileEntityBoard {
 
     private void writeBoard(NBTTagCompound compound) {
         writeFacing(compound);
+        compound.setBoolean("WorldAxes", true);
         NBTTagList list = new NBTTagList();
         for (int[] row : this.chessData) {
             list.appendTag(new NBTTagIntArray(row));
@@ -82,6 +83,18 @@ public class TileEntityGomoku extends TileEntityBoard {
         this.latestChessPoint = compound.hasKey(LATEST_CHESS_POINT)
             ? Point.fromTag(compound.getCompoundTag(LATEST_CHESS_POINT))
             : Point.NULL;
+        // Older saves stored model-local points. Preserve world positions, including the last move.
+        if (!compound.getBoolean("WorldAxes")) {
+            for (int turn = 0; turn < getFacing(); turn++) {
+                int[][] rotated = new int[15][15];
+                for (int x = 0; x < 15; x++) {
+                    for (int z = 0; z < 15; z++) rotated[14 - z][x] = chessData[x][z];
+                }
+                chessData = rotated;
+                Point last = latestChessPoint;
+                if (!Point.NULL.equals(last)) latestChessPoint = new Point(14 - last.y, last.x, last.type);
+            }
+        }
     }
 
     @Override

@@ -159,7 +159,6 @@ public class BlockGomoku extends BlockMaidBoard {
             return true;
         }
         if (world.isRemote) return true;
-        net.minecraft.util.Vec3 local = gomoku.localHit(hitX + part.getPosX() - 0.5D, hitZ + part.getPosY() - 0.5D);
         if (held != null && held.getItem() == ModItems.GOMOKU_BOARD_STATE) {
             return ItemBoardState.apply(held, gomoku, player);
         }
@@ -174,7 +173,7 @@ public class BlockGomoku extends BlockMaidBoard {
 
         // Creative setup: preset a position with a stick, alternating colours.
         if (setup) {
-            int[] click = getChessPos(local.xCoord, local.zCoord);
+            int[] click = getChessPos(hitX, hitZ, part);
             if (click != null) {
                 int type = gomoku.isPlayerTurn() ? Point.BLACK : Point.WHITE;
                 gomoku.setChessData(click[0], click[1], type);
@@ -202,7 +201,7 @@ public class BlockGomoku extends BlockMaidBoard {
 
         if (!gomoku.canPlay(player) || gomoku.getStatue() != Statue.IN_PROGRESS) return false;
         if (!gomoku.isPlayerTurn()) return requestMove(gomoku, player, true);
-        int[] click = getChessPos(local.xCoord, local.zCoord);
+        int[] click = getChessPos(hitX, hitZ, part);
         if (click == null) {
             return false;
         }
@@ -300,14 +299,6 @@ public class BlockGomoku extends BlockMaidBoard {
         }
         gomoku.onMaidMove(gomoku.getStatue() == Statue.WIN);
         gomoku.syncToClients();
-    }
-
-    /** Upstream {@code getChessPos}: converts a local hit position to a board point. */
-    private static int[] getChessPos(double x, double z) {
-        int dx = (int) Math.floor(x + 0.5D);
-        int dz = (int) Math.floor(z + 0.5D);
-        GomokuPart part = GomokuPart.getPartByPos(dx, dz);
-        return part == null ? null : getChessPos(x + 0.5D - dx, z + 0.5D - dz, part);
     }
 
     private static int[] getChessPos(double x, double y, GomokuPart part) {

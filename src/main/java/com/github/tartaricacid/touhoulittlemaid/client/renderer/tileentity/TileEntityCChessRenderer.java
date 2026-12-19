@@ -68,7 +68,7 @@ public class TileEntityCChessRenderer extends TileEntitySpecialRenderer {
         StaticGeoModelRenderer.render(board, StaticGeoModelLoader.texture("cchess"));
         GL11.glPopMatrix();
 
-        if (pieces != null) {
+        if (pieces != null && BoardResultRenderer.inPieceRange(chess)) {
             byte[] squares = chess.getChessData().squares;
             for (int rank = Position.RANK_TOP; rank <= Position.RANK_BOTTOM; rank++) {
                 for (int file = Position.FILE_LEFT; file <= Position.FILE_RIGHT; file++) {
@@ -138,9 +138,11 @@ public class TileEntityCChessRenderer extends TileEntitySpecialRenderer {
         }
         tessellator.draw();
 
-        byte[] squares = chess.getChessData().squares;
-        drawPieces(tessellator, squares, true);
-        drawPieces(tessellator, squares, false);
+        if (BoardResultRenderer.inPieceRange(chess)) {
+            byte[] squares = chess.getChessData().squares;
+            drawPieces(tessellator, squares, true);
+            drawPieces(tessellator, squares, false);
+        }
 
         GL11.glDisable(GL11.GL_BLEND);
         GL11.glEnable(GL11.GL_TEXTURE_2D);

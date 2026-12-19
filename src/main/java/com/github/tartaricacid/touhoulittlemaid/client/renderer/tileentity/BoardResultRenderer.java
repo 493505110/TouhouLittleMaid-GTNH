@@ -87,6 +87,12 @@ public final class BoardResultRenderer {
                 + StatCollector.translateToLocal(MESSAGE + reset) };
     }
 
+    static boolean inPieceRange(TileEntityBoard board) {
+        Minecraft mc = Minecraft.getMinecraft();
+        return mc.renderViewEntity != null
+            && mc.renderViewEntity.getDistanceSq(board.xCoord, board.yCoord, board.zCoord) < 24 * 24;
+    }
+
     public static void render(TileEntityBoard board, double x, double y, double z) {
         Minecraft mc = Minecraft.getMinecraft();
         if (mc.renderViewEntity == null || mc.renderViewEntity.getDistanceSq(board.xCoord, board.yCoord, board.zCoord)

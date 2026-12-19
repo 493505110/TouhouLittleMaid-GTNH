@@ -1,6 +1,7 @@
 package com.github.tartaricacid.touhoulittlemaid.client.renderer.tileentity;
 
 import net.minecraft.client.renderer.Tessellator;
+import net.minecraft.client.renderer.entity.RenderManager;
 import net.minecraft.client.renderer.tileentity.TileEntitySpecialRenderer;
 import net.minecraft.tileentity.TileEntity;
 
@@ -32,14 +33,16 @@ public class TileEntityGomokuRenderer extends TileEntitySpecialRenderer {
         TileEntityGomoku gomoku = (TileEntityGomoku) tile;
         GeoModel board = StaticGeoModelLoader.get("gomoku");
         GeoModel piece = StaticGeoModelLoader.get("gomoku_piece");
+        boolean visible = BoardResultRenderer.inPieceRange(gomoku);
         if (board == null) {
-            renderPlaceholder(gomoku, x, y, z);
+            renderPlaceholder(gomoku, x, y, z, visible);
+            if (visible) renderLatest(gomoku.getLatestChessPoint(), x, y, z);
             BoardResultRenderer.render(gomoku, x, y, z);
             return;
         }
 
         GL11.glPushMatrix();
-        BoardRenderTransform.apply(x, y, z, gomoku.getFacing());
+        GL11.glTranslated(x, y, z);
         GL11.glDisable(GL11.GL_LIGHTING);
         GL11.glEnable(GL11.GL_ALPHA_TEST);
         GL11.glAlphaFunc(GL11.GL_GREATER, 0.1F);
@@ -48,10 +51,11 @@ public class TileEntityGomokuRenderer extends TileEntitySpecialRenderer {
 
         GL11.glPushMatrix();
         GL11.glTranslated(0.5D, 0, 0.5D);
+        GL11.glRotatef(-gomoku.getFacing() * 90.0F, 0, 1, 0);
         StaticGeoModelRenderer.render(board, StaticGeoModelLoader.texture("gomoku"));
         GL11.glPopMatrix();
 
-        if (piece != null) {
+        if (visible && piece != null) {
             int[][] data = gomoku.getChessData();
             for (int i = 0; i < data.length; i++) {
                 for (int j = 0; j < data[i].length; j++) {
@@ -76,12 +80,37 @@ public class TileEntityGomokuRenderer extends TileEntitySpecialRenderer {
         GL11.glEnable(GL11.GL_CULL_FACE);
         GL11.glEnable(GL11.GL_LIGHTING);
         GL11.glPopMatrix();
+        if (visible) renderLatest(gomoku.getLatestChessPoint(), x, y, z);
         BoardResultRenderer.render(gomoku, x, y, z);
     }
 
-    private void renderPlaceholder(TileEntityGomoku gomoku, double x, double y, double z) {
+    // PORT: renderLatestChessTips — draw the red triangle independently of the active font.
+    private static void renderLatest(Point last, double x, double y, double z) {
+        if (Point.NULL.equals(last)) return;
+        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT);
         GL11.glPushMatrix();
-        BoardRenderTransform.apply(x, y + 0.13D, z, gomoku.getFacing());
+        try {
+            GL11.glTranslated(x - 0.42D + last.x * CELL, y + 0.25D, z - 0.42D + last.y * CELL);
+            GL11.glRotatef(-RenderManager.instance.playerViewY, 0, 1, 0);
+            GL11.glDisable(GL11.GL_LIGHTING);
+            GL11.glDisable(GL11.GL_TEXTURE_2D);
+            GL11.glDisable(GL11.GL_CULL_FACE);
+            Tessellator t = Tessellator.instance;
+            t.startDrawing(GL11.GL_TRIANGLES);
+            t.setColorRGBA_F(1, 0, 0, 1);
+            t.addVertex(-0.05D, 0.025D, 0);
+            t.addVertex(0.05D, 0.025D, 0);
+            t.addVertex(0, -0.065D, 0);
+            t.draw();
+        } finally {
+            GL11.glPopMatrix();
+            GL11.glPopAttrib();
+        }
+    }
+
+    private void renderPlaceholder(TileEntityGomoku gomoku, double x, double y, double z, boolean visible) {
+        GL11.glPushMatrix();
+        GL11.glTranslated(x, y + 0.13D, z);
         GL11.glDisable(GL11.GL_LIGHTING);
         GL11.glDisable(GL11.GL_TEXTURE_2D);
         GL11.glEnable(GL11.GL_BLEND);
@@ -108,9 +137,11 @@ public class TileEntityGomokuRenderer extends TileEntitySpecialRenderer {
         }
         tessellator.draw();
 
-        int[][] data = gomoku.getChessData();
-        drawPieces(tessellator, data, Point.BLACK, 0.05F, 0.05F, 0.05F);
-        drawPieces(tessellator, data, Point.WHITE, 0.95F, 0.95F, 0.95F);
+        if (visible) {
+            int[][] data = gomoku.getChessData();
+            drawPieces(tessellator, data, Point.BLACK, 0.05F, 0.05F, 0.05F);
+            drawPieces(tessellator, data, Point.WHITE, 0.95F, 0.95F, 0.95F);
+        }
 
         GL11.glDisable(GL11.GL_BLEND);
         GL11.glEnable(GL11.GL_TEXTURE_2D);
