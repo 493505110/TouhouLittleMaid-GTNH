@@ -1,5 +1,14 @@
 # 上游差异审计
 
+## 召唤奖励复查 c0769f93
+
+上游生成的 `spawn_maid` 使用 `loot_tables/advancement/cake.json`，奖励 1 个蛋糕。按两版默认堆叠上限 1、背包无空位、无其他模组拦截分析：
+
+- 1.20.1 官方映射及字节码中，`AdvancementRewards.grant` 经 `Player.addItem` 调用 `Inventory.add`。创造模式下无法插入时清空余量并返回成功，不走掉落分支。Forge [1.20.1 分支的 Inventory 补丁](https://github.com/MinecraftForge/MinecraftForge/blob/1.20.1/patches/minecraft/net/minecraft/world/entity/player/Inventory.java.patch)在该方法仅补充异常报告。未取得 47.2.0 的精确源码包。
+- 本端 [MaidAchievements.award](../src/main/java/com/github/tartaricacid/touhoulittlemaid/init/MaidAchievements.java) 在 c0769f93 中先判断空位，满包时直接尝试掉落蛋糕。后续已移除空位预判，改由背包插入结果决定是否掉落，创造模式满包时不再掉落。生存模式满包时两端均尝试掉落。首次搭建祭坛的 P 点奖励走另一条路径，不受此判断影响。
+
+本端已使用红色羊毛和四项挑战特殊边框。下方 cc58480e 的实体追踪表是历史值，当前 [CommonProxy](../src/main/java/com/github/tartaricacid/touhoulittlemaid/proxy/CommonProxy.java) 中女仆、坐垫追踪距离均为 160 格，弹幕为 96 格、更新间隔 10 tick。
+
 ## 成就与奖励复查（本端 47a6ea94）
 
 对照[锁定上游](UPSTREAM.md)的生成 JSON、生成器调用链、战利品表和本端注册代码。以下为静态核查，未实测多人同步、背包溢出和客户端显示。

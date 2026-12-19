@@ -130,9 +130,7 @@ public enum MaidAchievements {
             }
             if (itemReward != null) {
                 ItemStack reward = itemReward.get();
-                // Creative inventories can report a successful insert while discarding an unstackable item.
-                if ((reward.getMaxStackSize() == 1 && player.inventory.getFirstEmptyStack() < 0)
-                    || !player.inventory.addItemStackToInventory(reward)) {
+                if (!player.inventory.addItemStackToInventory(reward)) {
                     player.dropPlayerItemWithRandomChoice(reward, false);
                 }
             }
