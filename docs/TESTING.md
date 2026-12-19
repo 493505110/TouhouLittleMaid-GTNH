@@ -13547,3 +13547,17 @@ JDK `25.0.5.1` 执行以下命令，保留默认配置缓存：
 - `_work/align-board-search2.log` 中 13 个场景通过，但与家庭用餐并行构建时
   `checkstyleMain` 转换 XML 报“前言中不允许有内容”。单独重跑构建成功，见 `_work/align-board-final.log`。
   13 个场景再次通过，包括按中心距离选择空盘、五子棋四向实际入座及 2 格边界。
+
+## 482. P2 扫帚碰撞、登座与提示
+
+JDK 25，使用默认配置缓存。
+
+```powershell
+.\gradlew.bat -I scripts/maid-broom-name-smoke.gradle spotlessApply build runClient --offline --console=plain
+```
+
+`_work/broom-align.log` 记录 `MAID_BROOM_NAME_PASS checks=55`，构建成功，退出码 0。
+`_work/maid-broom-name-smoke/run-1797676457477/result.txt` 为 PASS。
+验证世界碰撞查询、低顶登座、女仆座高、单乘通过和双乘受阻、驾驶时不可选取、
+单行灰色说明及既有放置、名称和渲染用例。未手测改键提示、组合键、失焦和鼠标捕获，
+未单独测量阴影。退出末尾再次出现 `Exception in thread "Client Shutdown Thread"`，无后续堆栈。

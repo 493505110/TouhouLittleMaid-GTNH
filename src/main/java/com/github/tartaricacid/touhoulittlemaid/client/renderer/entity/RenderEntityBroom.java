@@ -28,6 +28,10 @@ public class RenderEntityBroom extends Render {
         TouhouLittleMaid.MOD_ID,
         "textures/bedrock/entity/broom.png");
 
+    public RenderEntityBroom() {
+        shadowSize = 0.5F;
+    }
+
     @Override
     public void doRender(Entity entity, double x, double y, double z, float yaw, float partialTicks) {
         if (!(entity instanceof EntityBroom broom)) {

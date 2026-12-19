@@ -449,7 +449,6 @@ tooltips.touhou_little_maid.picnic_basket.count=存储食物：%s 组
 tooltips.touhou_little_maid.picnic_basket.desc=右击方块放置野餐垫，右击空气打开野餐篮。
 item.touhou_little_maid.broom.name=魔理沙的扫帚
 tooltips.touhou_little_maid.broom.desc=右击方块放置扫帚。
-tooltips.touhou_little_maid.broom.control=与女仆共乘才能起飞。WASD 移动，鼠标俯仰或空格控制高度，潜行键下车。
 
 item.touhou_little_maid.smart_slab_init.name=魂符
 item.touhou_little_maid.smart_slab_empty.name=魂符（空）

@@ -5,6 +5,7 @@ import java.awt.image.BufferedImage;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
@@ -27,6 +28,7 @@ import net.minecraft.network.Packet;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.management.ItemInWorldManager;
 import net.minecraft.util.AxisAlignedBB;
+import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.world.WorldServer;
 import net.minecraft.world.WorldSettings;
 import net.minecraft.world.WorldType;
@@ -132,6 +134,35 @@ public final class MaidBroomNameSmoke {
                     .equals(broom.getOwner())) throw new AssertionError("native name and owner copied from item " + n);
                 result[n] = new NBTTagCompound();
                 broom.writeToNBT(result[n]);
+                if (n == 1) {
+                    require(
+                        world.getCollidingBoundingBoxes(player, broom.boundingBox)
+                            .contains(broom.boundingBox),
+                        "native movement sees broom");
+                    world.setBlock(x, 91, 8, Blocks.stone);
+                    EntityMaid maid = new EntityMaid(world);
+                    maid.setMaidOwner(player);
+                    maid.setSitting(false);
+                    maid.setPosition(x + .5, 90, 8.5);
+                    require(world.spawnEntityInWorld(maid), "spawn maid");
+                    broom.onUpdate();
+                    require(broom.getMaidPassenger() == maid, "board under low ceiling");
+                    require(maid.posY == broom.posY + maid.getYOffset(), "zero seat offset");
+                    world.setBlockToAir(x, 91, 8);
+                    world.setBlock(x + 2, 91, 8, Blocks.stone);
+                    broom.motionX = 1.5;
+                    broom.onUpdate();
+                    require(broom.posX > x + 1.5, "maid alone passes low overhang");
+                    broom.setPosition(x + .5, 90, 8.5);
+                    player.mountEntity(broom);
+                    require(
+                        !broom.canBeCollidedWith() && broom.getBoundingBox() != null,
+                        "occupied collision without picking");
+                    broom.motionX = 2;
+                    broom.onUpdate();
+                    require(broom.posX < x + 1.5 && broom.isCollidedHorizontally, "two riders blocked by overhang");
+                    player.mountEntity(null);
+                }
             }
             this.placed = result;
         } catch (Throwable failure) {
@@ -155,6 +186,12 @@ public final class MaidBroomNameSmoke {
     }
 
     private void verify(Minecraft mc) throws Exception {
+        List<String> tooltip = new ArrayList<>();
+        ModItems.BROOM.addInformation(new ItemStack(ModItems.BROOM), mc.thePlayer, tooltip, false);
+        require(
+            tooltip.size() == 1 && tooltip.get(0)
+                .startsWith(EnumChatFormatting.GRAY.toString()),
+            "single gray description");
         require(OpenGlHelper.isFramebufferEnabled(), "native framebuffer supported");
         EntityBroom broom = new EntityBroom(mc.theWorld);
         broom.readFromNBT(this.placed[0]);

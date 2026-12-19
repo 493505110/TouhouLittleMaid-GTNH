@@ -6,6 +6,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
 
@@ -87,8 +88,8 @@ public class EntityBroom extends AbstractEntityFromItem {
             tickPassenger();
             EntityMaid maid = getMaidPassenger();
             updateMovement(maid);
-            if (maid != null) {
-                // The upper section must clear ceilings when carrying a maid.
+            if (maid != null && riddenByEntity instanceof EntityPlayer) {
+                // Only a full broom uses the taller box during movement.
                 boundingBox.maxY += 1.0D;
                 try {
                     moveEntity(motionX, motionY, motionZ);
@@ -181,9 +182,7 @@ public class EntityBroom extends AbstractEntityFromItem {
                 && !maid.isBoardingOnCooldown()
                 && !maid.isSitting()
                 && !maid.isSleeping()
-                && !maid.getLeashed()
-                && worldObj.getCollidingBoundingBoxes(this, boundingBox.addCoord(0, 1.0D, 0))
-                    .isEmpty()) {
+                && !maid.getLeashed()) {
                 EntityBroomSeat seat = new EntityBroomSeat(this, maid);
                 if (worldObj.spawnEntityInWorld(seat)) {
                     passengerSeat = seat;
@@ -284,7 +283,7 @@ public class EntityBroom extends AbstractEntityFromItem {
 
     @Override
     public double getMountedYOffset() {
-        return 0.1D;
+        return 0.0D;
     }
 
     @Override
@@ -312,8 +311,14 @@ public class EntityBroom extends AbstractEntityFromItem {
     }
 
     @Override
+    public AxisAlignedBB getBoundingBox() {
+        // World#getCollidingBoundingBoxes uses this independently of ray picking.
+        return isEntityAlive() ? boundingBox : null;
+    }
+
+    @Override
     public boolean canBeCollidedWith() {
-        return this.riddenByEntity == null;
+        return isEntityAlive() && riddenByEntity == null;
     }
 
     @Override

@@ -5,6 +5,7 @@ import java.util.List;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
@@ -68,7 +69,6 @@ public class ItemBroom extends Item {
     @Override
     @SuppressWarnings("unchecked")
     public void addInformation(ItemStack stack, EntityPlayer player, List tooltip, boolean advanced) {
-        tooltip.add(StatCollector.translateToLocal("tooltips.touhou_little_maid.broom.desc"));
-        tooltip.add(StatCollector.translateToLocal("tooltips.touhou_little_maid.broom.control"));
+        tooltip.add(EnumChatFormatting.GRAY + StatCollector.translateToLocal("tooltips.touhou_little_maid.broom.desc"));
     }
 }
