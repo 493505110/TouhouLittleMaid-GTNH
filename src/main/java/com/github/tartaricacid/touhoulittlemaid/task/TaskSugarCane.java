@@ -98,6 +98,6 @@ public class TaskSugarCane implements IFarmTask {
     }
 
     private static boolean isSoil(Block block) {
-        return block == Blocks.grass || block == Blocks.dirt || block == Blocks.sand;
+        return block == Blocks.grass || block == Blocks.dirt || block == Blocks.mycelium || block == Blocks.sand;
     }
 }

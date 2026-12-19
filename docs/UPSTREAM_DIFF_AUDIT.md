@@ -1,5 +1,98 @@
 # 上游差异审计
 
+## 68c8da37 复查后的修复结果
+
+本轮 18 项的逐项结论见[移植待办](PORTING_TODO.md)。下文各次审计保留当时的代码位置、抽样计数和修复前结果。
+
+- 钓鱼选点后跳过 5 次更新再复核，保留本端视线和上方空气检查。默认落点离水暂停计时，自定义类型沿用各自判定。畜牧选取目标要求完整路径，扫描冷却按实体 tick 计算，仍受旧版任务调度影响。挤奶和收杆采用旧版替代音效。
+- 原版三种成熟作物按上游计算掉落。甘蔗菌丝存活规则也影响玩家种植。统一八处耐久边界，修复创造模式满包返还。临时合成格在外部模组拒绝掉落时仍有遗失风险。
+- 修正手办、P 点、雷击及饰品触发条件。核对发布包中的三个新增类、凋灵头颅 Mixin 注册及三个方法映射。
+- JDK 25 完整构建通过。另行编译农作时运、钓鱼和剪毛三个冒烟测试类通过。行为检查使用提取的方法和替身，未启动游戏，未验证实际 Mixin 注入、寻路或整包兼容性。
+
+## 钓鱼与畜牧复查 68c8da37
+
+对照锁定上游、1.20.1 官方字节码和 1.7.10 Forge 源码。以下本地检查提取 Java 方法或分支，以世界、导航、随机数和实体替身隔离条件，没有运行游戏。
+
+### 钓鱼
+
+- **抛竿距离**。上游 MaidRideFindWaterTask 找到水点后设置检查计数 5，下一次检查以女仆到水格整数坐标的三维距离平方严格小于 36 为条件。[本端找水](../src/main/java/com/github/tartaricacid/touhoulittlemaid/entity/ai/EntityAIMaidFishing.java#L138) 当轮即抛竿，缺少此项复核。提取 findFishingSpot 和上游 posCheck，女仆设在 (0,64,0)，无家园限制、全加载、无遮挡，每次只有一个合格点。枚举 X、Z 各 -5 至 5、Y 为 60 至 66，本端选中全部 847 点，176 点未通过上游复核，包括 (4,62,4)。这是位置计数，不是实际误选率。两端在钩存续时的 16 格限制不能替代抛竿检查。
+- **离水**。上游 MaidFishingHook 只在水面调用 bitingTick 和 catchingFish。[本端鱼钩](../src/main/java/com/github/tartaricacid/touhoulittlemaid/entity/projectile/MaidFishingHook.java#L102) 在允许短暂离水时继续推进计时。提取默认空气容忍和计时分支，固定晴天露天，等待 90 tick 时连续离水 10 tick 后剩 80，第 11 tick 清理。另从 biteTicks 等于 1 开始，离水首 tick 调用 retrieve。检查只记录是否进入收杆，未生成真实鱼获。
+- **等待与接近**。上游从 100 至 600 等概率取整数，减去饵钓等级乘 100。非正值下次重新抽取，本端最低截到 20。枚举 501 个取值，饵钓 III 上游最终正值均值为 150.5，本端为 98.52，未计重抽开销、天气及抛竿间隔。两端接近阶段初值均为 20 至 80，上游此阶段仍受降雨和天空遮挡影响，本端固定每 tick 减 1。
+- **咬钩和重抛**。上游初值 20 至 40，每 tick 先减 1 再与新抽取的 2 至 10 比较，剩余值不大于随机阈值即收杆。按每次独立抽取计算，平均约 22.46 tick。本端直接倒数 2 至 10，平均 6 tick。上游有钩时仍推进找水检查计数，本端有钩时冻结冷却。普通有效鱼获两端每栈产生 1 至 6 经验，物品在女仆上方 0.5 格生成。
+
+### 畜牧和调度
+
+- **挤奶**。上游 MaidMilkTask 执行动作前从可见、成年且可达的牛中重新选择。[本端](../src/main/java/com/github/tartaricacid/touhoulittlemaid/entity/ai/EntityAIMaidMilk.java#L51) 启动时严格检查路径，但追踪期间仅要求目标存活且在范围内。提取 continueExecuting 和 updateTask，固定目标恰好 2 格、导航始终失败，连续 600 次更新后仍可继续。改为 1.9 格后进入一次扣桶分支，途中未复核视线。未模拟其他高优先级任务打断。
+- **动作音效**。上游挤奶从女仆位置播放 COW_MILK。本端从牛位置播放 mob.cow.milk，核查原版 1.7.10 资源索引对应的 sounds.json，仅有 mob.cow.hurt、mob.cow.say 和 mob.cow.step。本端 mode.milk 是任务语音。上游收杆播放 FISHING_BOBBER_RETRIEVE，本端仅挥手。未核对外部资源包。
+- **喂动物与剪毛**。上游 MaidFeedAnimalTask 用 closerThan(maid, 2)，[本端](../src/main/java/com/github/tartaricacid/touhoulittlemaid/entity/ai/EntityAIMaidFeedAnimal.java#L153) 仅在距离平方大于 4 时继续接近。上游喂动物、数量控制选取攻击目标和剪毛均要求 canPathReach。本端允许近处跳过路径检查，远处只要路径终点进入操作范围。剪毛两端实际操作均要求小于 2 格，掉落由目标实体在上方 1 格生成。本端支持副手剪刀，上游只查主手。
+- **计数单位**。上游 MaidCheckRateTask 抽到 N 后跳过 N 次符合条件的检查。本端相关 shouldExecute 使用前置递减，默认 EntityAITasks 每 3 tick 检查新任务。以连续空扫、无冲突、每游戏 tick 调度一次为例，剪毛、喂动物和寻座间隔为 36 至 69 tick，挤奶为 120 至 237，喂主人为 60 至 117。实际运行还受任务占用、记忆条件及整包调度修改影响。此推算不适用于在 updateTask 内递减的骑乘找水。
+
+## 农作与采集复查 68c8da37
+
+静态对照上游 TaskNormalFarm、EntityMaid 的掉落调用、Minecraft 1.20.1 原版战利品表和 ApplyBonusCount 字节码，以及本端 [TaskNormalFarm](../src/main/java/com/github/tartaricacid/touhoulittlemaid/task/TaskNormalFarm.java#L96) 与 Forge 1.7.10 BlockCrops.getDrops。下表是每株成熟作物入库和补种前的理论平均掉落量，不含整包修改或扩展处理器。
+
+| 产物 | 上游无时运 | 本端无时运 | 上游时运 III | 本端时运 III |
+|---|---:|---:|---:|---:|
+| 小麦种子 | 2.71 | 1.60 | 4.43 | 3.20 |
+| 胡萝卜或普通马铃薯 | 3.71 | 2.60 | 5.43 | 4.20 |
+
+两端额外抽取次数均为 3 加有效时运等级。上游 wheat、carrots、potatoes 的成熟掉落池从 1 份开始，每次以 0.5714286 的概率再加 1 份。本端 metadata 7 时从 0 份开始，每次命中概率为 8/15。两端另给 1 份小麦、胡萝卜或马铃薯，毒马铃薯概率均为 2%。持锄破坏按无时运处理，时运 III 列仅适用于主手带时运的非破坏收割。若原先没有种子，持锄收割单株成熟小麦时，本端约有 10.16% 的概率得不到补种所需的种子，上游保底 1 粒。
+
+上游 TaskSugarCane 接受 dirt 和 sand 方块标签，1.20.1 的 dirt 包含 mycelium。本端 [TaskSugarCane](../src/main/java/com/github/tartaricacid/touhoulittlemaid/task/TaskSugarCane.java) 仅接受草方块、泥土和沙子。1.7.10 的 Block.canSustainPlant 在 Beach 分支同样排除菌丝，[霜冰兼容](../src/main/java/com/github/tartaricacid/touhoulittlemaid/mixin/BlockReedMixin.java)也有相同限制。单改任务判定不能保证甘蔗存活。
+
+另核对主手持铲清雪，两端 1 至 8 层均对应 1 至 8 个雪球。下界疣走单独处理器，两端非破坏收割均返还 1 个并重置生长阶段。
+
+## 背包与工具复查 68c8da37
+
+静态检查两端调用点、1.20.1 官方映射和字节码、1.7.10 Forge 本地源码。
+
+- **关闭工作台背包**。上游 CraftingTableBackpackContainer.removed 调用 AbstractContainerMenu.clearContainer。在线存活玩家经 Inventory.placeItemBackInInventory 逐次寻找可合并槽或空位，无空间时掉落余量。死亡或断线时直接尝试掉落。本端 [MaidBackpackContainer.onContainerClosed](../src/main/java/com/github/tartaricacid/touhoulittlemaid/gui/MaidBackpackContainer.java#L166) 逐格取出后调用 addItemStackToInventory，未区分死亡和断线。创造模式下，关闭前若已把玩家背包装满，合成格装不下的部分会消失。该结论来自插入分支和关窗代码，未实测界面。
+- **拆换背包和喂药**。[背包本体返还](../src/main/java/com/github/tartaricacid/touhoulittlemaid/entity/passive/MaidBackpackInteraction.java) 先检查是否能全部装入，容量不足时直接尝试掉落，失败可保留原背包。两端喂药和喂牛奶仅在非创造模式返还容器。上述路径不适用创造模式清空插入余量的结论。
+- **破损边界**。两版原版剪刀的最大损伤均为 238。无附魔且实际扣损 1 点时，1.20.1 ItemStack.hurt 在 237 → 238 时返回破损，1.7.10 attemptDamageItem 需超过 238。当前 [剪毛测试](../src/smoke/java/com/github/tartaricacid/touhoulittlemaid/smoke/MaidShearToolSmoke.java#L149) 从 238 开始测破损，无法区分两个边界。
+- **仍直接调用 damageItem 的八处**。MaidBackpackInteraction、EntityAIMaidShears、TaskMelon、TaskSnow、TaskBowAttack、MaidFishingHook、MaidShield、TaskAttack 均有上游 hurtAndBreak 对应调用。尤其是 TaskAttack 对免火目标使用副手灭火器的额外攻击，损伤从 127 到 128 时仍保留物品。此前 P2 对齐的灭火器常规使用路径不覆盖此处。鱼竿和盾牌可能一次扣多点，只有恰好到达上限才会出现这个边界差异。
+
+## 物品返还复查 68c8da37
+
+上游以下四处使用 Forge [ItemHandlerHelper.giveItemToPlayer](https://github.com/MinecraftForge/MinecraftForge/blob/1.20.1/src/main/java/net/minecraftforge/items/ItemHandlerHelper.java)，通过 PlayerMainInvWrapper 插入主背包，余量在玩家位置上方 0.5 格尝试掉落，拾取延迟 40 tick。此处核对的是 Forge 1.20.1 分支。原版进度奖励走 Player.addItem，创造模式清空余量的行为应单独保留。
+
+| 本端入口 | 创造模式主背包满且无法合并时的结果 |
+|---|---|
+| [神龛潜行取回](../src/main/java/com/github/tartaricacid/touhoulittlemaid/block/BlockShrine.java#L128) | 先清空神龛，胶片未入包也未掉落 |
+| [祭坛潜行取物](../src/main/java/com/github/tartaricacid/touhoulittlemaid/block/BlockAltar.java#L274) | 祭坛取出 1 件，未入包也未掉落 |
+| [墓碑潜行强取](../src/main/java/com/github/tartaricacid/touhoulittlemaid/entity/item/EntityTombstone.java#L126) | 剩余栈被清零，跳过掉落和失败保护，可清空墓碑 |
+| [备份照片交付](../src/main/java/com/github/tartaricacid/touhoulittlemaid/item/ItemCamera.java#L181) | 返回成功，BackupCommand 提示成功，未交付照片。普通拍照直接生成掉落物，不受影响 |
+
+本地抽取 1.7.10 InventoryPlayer 的空位查找、不可堆叠插入和返回值分支，使用玩家和物品栈替身验证单件物品。两模式有空位均入包 1 件。满包时生存返回 false、余 1 件，创造返回 true、入包 0 件、余 0 件。四个调用方按源码核对，未运行游戏。野餐垫取回食物要求空手，未计入上述满包路径。
+
+另核对神龛复活。两端非创造玩家均要求生命至少为最大生命的一半加 1，通过后先将生命设为 0.25，再调用胶片复活。调用正常返回就尝试授予成就。胶片缺少女仆数据时本端保留胶片，合法胶片在实体加入被拒时仍消耗。祭坛生成失败保留材料与 P 点、相机掉落被拒时回滚均为本端已有保护。
+
+## 饰品触发复查 68c8da37
+
+静态核对锁定上游、Minecraft 1.20.1 官方字节码和伤害标签、Forge 1.7.10 本地源码。以下比较限于进入相应回调的攻击，未运行游戏。
+
+- **凋灵头颅直击**。1.20.1 的 WitherSkull 有生物射手时造成 8 点基础伤害，使用属于 is_projectile 的 wither_skull。1.7.10 的 EntityWitherSkull.onImpact 使用 causeMobDamage(shootingEntity)，伤害源不保留头颅实体，也不标为投射物。[MaidBaubleHelper](../src/main/java/com/github/tartaricacid/touhoulittlemaid/util/MaidBaubleHelper.java#L136) 的灵巧布和投射物保护均检查 isProjectile()，因而漏掉直击。仅凭攻击者是凋灵无法区分伤害来源。无射手时两版均走 5 点魔法伤害。后续爆炸单独结算。普通和困难难度下，1.7.10 尝试附加凋零效果不检查直击是否成功，1.20.1 检查伤害返回值。
+- **无敌与灵巧布**。上游 ItemSubstituteJizo 设置无敌。EntityMaid.hurt 入口先发布 MaidAttackEvent，NimbleFabricBauble 以 HIGH 优先级处理投射物，不检查无敌。本端 [攻击入口](../src/main/java/com/github/tartaricacid/touhoulittlemaid/entity/passive/EntityMaid.java#L2613) 在事件返回后调用 onInjured，若无敌则跳过灵巧布。正常触发时两端都先尝试扣 1 耐久，最多尝试传送 16 次，仅成功时触发成就，传送失败仍拦截攻击。
+- **物品磁铁**。两端均每 60 tick 查询外扩 6 格的范围，要求已驯服并开启拾取。女仆存活且候选列表非空时，处理整批后尝试授予成就，不要求每个候选实际入包。
+- **不死饰品**。绀珠之药回复至最大生命。不死图腾消耗 1 个，生命设为 1，清除药效，再给予再生 II、伤害吸收 II、抗火 I，分别持续 900、100、800 tick。两端均在生效后触发不死饰品成就。
+
+## 拾取与交互复查 68c8da37
+
+静态对照上游生成进度、1.20.1 官方映射和字节码、Forge 1.20.1 分支补丁及本端源码。未运行游戏。
+
+- **手办**。上游 `pickup_garage_kit.json` 使用 `minecraft:thrown_item_picked_up_by_player`。`ServerPlayer.onItemPickup` 仅在 `ItemEntity.getOwner()` 非空时触发。该方法按投掷者 UUID 在当前服务端世界找实体，不要求拾取者与投掷者不同。上游 `BlockGarageKit.onRemove` 调用 `Block.popResource`，默认不设置投掷者。本端 [GarageKitPickupEvent](../src/main/java/com/github/tartaricacid/touhoulittlemaid/event/GarageKitPickupEvent.java#L13) 只检查物品类型，直接拾取拆下的手办也能解锁。1.7.10 的 `EntityItem.func_145800_j()` 读取 Thrower 名称，不能完全表达新版实体 UUID。
+- **P 点球**。两端从 NBT 的 Value 读取有符号 short。上游 `EntityPowerPoint.playerTouch` 仅对正值进行数值结算。本端 [onCollideWithPlayer](../src/main/java/com/github/tartaricacid/touhoulittlemaid/entity/item/EntityPowerPoint.java#L167) 直接传给 PowerCapability.add。例如玩家有 1 点时拾取 Value 为 -50 的球会降至 0.5。未发现正常掉落会产生负值。两端均要求投掷等待和玩家经验冷却结束。
+- **经验装瓶**。每瓶 12 经验，潜行时按经验和瓶数取较小值。上游先扣资源，再调用 Containers.dropItemStack，未以生成结果作为成就条件。本端 [GetExpBottleEvent](../src/main/java/com/github/tartaricacid/touhoulittlemaid/event/maid/GetExpBottleEvent.java) 在生成失败时不扣资源也不授予成就，保留既有保护。
+- **喂食与鞍**。两端均在调用喂食主人逻辑后、成功骑上玩家后分别触发相应成就。喂动物时上游调用 setInLove 后即触发，本端额外检查 isInLove()。此区别仅在调用后未进入求偶状态时影响成就。
+
+## 挑战成就复查 68c8da37
+
+对照锁定上游 1.5.3 与本端的 Java 回调及生成进度，未运行游戏。
+
+- **首次雷击直接致死**。上游 `EntityMaid.thunderHit` 在父类处理后仅检查首次雷击，基础最大生命加 20，并为在线主人触发雷击进度，最大生命达到 100 时再触发健康进度。本端 [EntityMaid.onStruckByLightning](../src/main/java/com/github/tartaricacid/touhoulittlemaid/entity/passive/EntityMaid.java#L619) 额外要求存活。若满级女仆基础最大生命为 80、当前生命很低且死亡未被取消，主人可能少解锁两项。两端死亡流程都可能在父类雷击回调返回前生成胶片，不能由成就差异推断复活后应保留加成。
+- **好感与属性**。两端升级阈值均为 64、192、384。四档基础最大生命为 20、30、40、80，攻击力为 2、3、4、6。升级和首次雷击都检查最大生命。若一次升级同时满足多个条件，上游先触发健康进度，本端先触发好感成就。
+- **击杀**。两端按女仆累计，门槛为总击杀 100、史莱姆 300，各奖励 50 经验。上游 `MaidKillRecordManager` 写入 KillRecord.KillRecord 却读取 KillRecord.TotalCount。本端写入 TotalCount，兼容读取旧键，保留读档后的累计进度。
+- **护甲**。上游按下界合金材质判断，本端 [MaidInventory](../src/main/java/com/github/tartaricacid/touhoulittlemaid/entity/passive/MaidInventory.java#L231) 逐槽匹配 Et Futurum 四件套，其他模组同材质装备不会自动计入。
+
 ## 召唤奖励复查 c0769f93
 
 上游生成的 `spawn_maid` 使用 `loot_tables/advancement/cake.json`，奖励 1 个蛋糕。按两版默认堆叠上限 1、背包无空位、无其他模组拦截分析：

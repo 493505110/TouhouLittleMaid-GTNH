@@ -352,7 +352,8 @@ public final class MaidFishingSmoke {
         String message) {
         EntityAIMaidFishing fishing = new EntityAIMaidFishing(maid);
         require(fishing.shouldExecute(), "mounted maid starts the fishing task");
-        fishing.updateTask();
+        // First update finds the water cell, five checks wait, then the seventh revalidates and casts.
+        for (int tick = 0; tick < 7; tick++) fishing.updateTask();
 
         MaidFishingHook found = null;
         for (Object value : maid.worldObj.loadedEntityList) {

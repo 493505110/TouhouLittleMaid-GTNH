@@ -14,6 +14,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityExtinguishingA
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
+import com.github.tartaricacid.touhoulittlemaid.item.ToolDurability;
 import com.github.tartaricacid.touhoulittlemaid.util.SoundUtil;
 
 /**
@@ -90,7 +91,7 @@ public class TaskAttack implements IAttackTask {
         maid.worldObj.spawnEntityInWorld(agent);
         offhand = maid.getItemInHand(MaidInventory.OFF_HAND);
         if (offhand != null && offhand.stackSize > 0) {
-            offhand.damageItem(1, maid);
+            ToolDurability.hurtAndBreak(offhand, 1, maid);
             if (offhand.stackSize <= 0 && maid.getItemInHand(MaidInventory.OFF_HAND) == offhand) {
                 maid.getMaidInventory()
                     .setInventorySlotContents(MaidInventory.OFF_HAND, null);

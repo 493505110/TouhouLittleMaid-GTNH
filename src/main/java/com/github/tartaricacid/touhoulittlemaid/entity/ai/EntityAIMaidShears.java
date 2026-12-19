@@ -11,13 +11,13 @@ import net.minecraft.entity.item.EntityItem;
 import net.minecraft.item.ItemShears;
 import net.minecraft.item.ItemStack;
 import net.minecraft.pathfinding.PathEntity;
-import net.minecraft.pathfinding.PathPoint;
 import net.minecraft.util.MathHelper;
 import net.minecraftforge.common.IShearable;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidBrain;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
+import com.github.tartaricacid.touhoulittlemaid.item.ToolDurability;
 
 // PORT: upstream MaidShearTask; 1.7.10 uses IShearable and the Brain-visible entity snapshot.
 public class EntityAIMaidShears extends EntityAIBase {
@@ -27,7 +27,7 @@ public class EntityAIMaidShears extends EntityAIBase {
     private final EntityMaid maid;
     private EntityLivingBase target;
     private PathEntity initialPath;
-    private int scanCooldown;
+    private int nextScanTick;
     private int targetTicks;
 
     public EntityAIMaidShears(EntityMaid maid) {
@@ -48,11 +48,12 @@ public class EntityAIMaidShears extends EntityAIBase {
 
     @Override
     public boolean shouldExecute() {
-        if (--this.scanCooldown > 0) {
+        if (this.maid.ticksExisted < this.nextScanTick) {
             return false;
         }
-        this.scanCooldown = 12 + this.maid.getRNG()
-            .nextInt(12);
+        this.nextScanTick = maid.ticksExisted + 13
+            + this.maid.getRNG()
+                .nextInt(12);
         int hand = shearsHand();
         if (hand < 0) {
             return false;
@@ -81,29 +82,14 @@ public class EntityAIMaidShears extends EntityAIBase {
             if (distanceSq >= nearestDistanceSq) {
                 continue;
             }
-            PathEntity path = distanceSq < REACH_SQ ? null
-                : this.maid.getNavigator()
-                    .getPathToEntityLiving(candidate);
-            if (distanceSq >= REACH_SQ && !pathEndsWithinReach(path, candidate)) {
-                continue;
-            }
+            PathEntity path = MaidAnimalPath.find(maid, candidate);
+            if (path == null) continue;
             this.target = candidate;
             this.initialPath = path;
             nearestDistanceSq = distanceSq;
         }
         this.targetTicks = 0;
         return this.target != null;
-    }
-
-    private boolean pathEndsWithinReach(PathEntity path, EntityLivingBase candidate) {
-        if (path == null || path.getCurrentPathLength() == 0 || path.getFinalPathPoint() == null) {
-            return false;
-        }
-        PathPoint endpoint = path.getFinalPathPoint();
-        double dx = candidate.posX - (endpoint.xCoord + 0.5D);
-        double dy = candidate.boundingBox.minY - endpoint.yCoord;
-        double dz = candidate.posZ - (endpoint.zCoord + 0.5D);
-        return dx * dx + dy * dy + dz * dz < REACH_SQ;
     }
 
     @Override
@@ -129,8 +115,7 @@ public class EntityAIMaidShears extends EntityAIBase {
             return;
         }
         if (this.maid.getDistanceSqToEntity(this.target) >= REACH_SQ) {
-            this.maid.getNavigator()
-                .tryMoveToEntityLiving(this.target, EntityMaid.TASK_SPEED);
+            if (!MaidAnimalPath.follow(maid, target)) resetTask();
             return;
         }
         this.maid.getNavigator()
@@ -167,8 +152,8 @@ public class EntityAIMaidShears extends EntityAIBase {
                 }
             }
         }
-        shears.damageItem(1, this.maid);
-        if (shears.stackSize <= 0) {
+        ToolDurability.hurtAndBreak(shears, 1, this.maid);
+        if (shears.stackSize <= 0 && this.maid.getItemInHand(hand) == shears) {
             this.maid.getMaidInventory()
                 .setInventorySlotContents(hand, null);
         }

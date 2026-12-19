@@ -24,6 +24,7 @@ import com.github.tartaricacid.touhoulittlemaid.compat.backhand.BackhandCompat;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.init.InitSounds;
 import com.github.tartaricacid.touhoulittlemaid.init.MaidAchievements;
+import com.github.tartaricacid.touhoulittlemaid.util.PlayerItemReturn;
 
 /**
  * PORT: upstream {@code item/ItemCamera.java}. Right-clicking photographs a
@@ -178,11 +179,14 @@ public class ItemCamera extends Item {
         if (photo == null) {
             return false;
         }
-        if (player.inventory.addItemStackToInventory(photo)) {
+        PlayerItemReturn.insert(player, photo);
+        if (photo.stackSize <= 0) {
             return true;
         }
         EntityItem dropped = new EntityItem(world, player.posX, player.posY + 0.5D, player.posZ, photo);
-        dropped.delayBeforeCanPickup = 10;
+        dropped.delayBeforeCanPickup = 40;
+        dropped.motionX = 0;
+        dropped.motionZ = 0;
         return world.spawnEntityInWorld(dropped);
     }
 

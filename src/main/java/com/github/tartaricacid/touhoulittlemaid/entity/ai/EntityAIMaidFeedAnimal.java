@@ -6,7 +6,6 @@ import net.minecraft.entity.ai.EntityAIBase;
 import net.minecraft.entity.passive.EntityAnimal;
 import net.minecraft.pathfinding.PathEntity;
 import net.minecraft.pathfinding.PathNavigate;
-import net.minecraft.util.Vec3;
 
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidBrain;
@@ -26,7 +25,7 @@ public class EntityAIMaidFeedAnimal extends EntityAIBase {
     private final boolean culling;
     private EntityAnimal target;
     private PathEntity initialPath;
-    private int scanCooldown;
+    private int nextScanTick;
     private int targetTicks;
     private long nextAttackTick;
 
@@ -62,12 +61,13 @@ public class EntityAIMaidFeedAnimal extends EntityAIBase {
 
     @Override
     public boolean shouldExecute() {
-        if (!maid.isTamed() || (culling ? !TaskAttack.hasAssaultWeapon(maid) : --scanCooldown > 0)) {
+        if (!maid.isTamed() || (culling ? !TaskAttack.hasAssaultWeapon(maid) : maid.ticksExisted < nextScanTick)) {
             return false;
         }
         if (!culling) {
-            scanCooldown = 12 + maid.getRNG()
-                .nextInt(12);
+            nextScanTick = maid.ticksExisted + 13
+                + maid.getRNG()
+                    .nextInt(12);
         }
         List<EntityAnimal> animals = maid.getBrain()
             .getMemory(MaidBrain.NEARBY_LIVING)
@@ -86,17 +86,14 @@ public class EntityAIMaidFeedAnimal extends EntityAIBase {
             return false;
         }
         double distance = culling ? CULL_DISTANCE_SQ : Double.MAX_VALUE;
-        double reachSq = reachSquared();
         for (EntityAnimal animal : animals) {
             double nextDistance = maid.getDistanceSqToEntity(animal);
             // PORT: TaskFeedAnimal also requests food while acquiring a population-control target.
             if (nextDistance > distance || !readyToBreed(animal) || requestFoodSlot(animal) < 0) {
                 continue;
             }
-            PathEntity path = nextDistance <= reachSq ? null
-                : maid.getNavigator()
-                    .getPathToEntityLiving(animal);
-            if (nextDistance <= reachSq || pathEndsWithinReach(path, animal, reachSq)) {
+            PathEntity path = MaidAnimalPath.find(maid, animal);
+            if (path != null) {
                 target = animal;
                 initialPath = path;
                 distance = nextDistance;
@@ -108,14 +105,6 @@ public class EntityAIMaidFeedAnimal extends EntityAIBase {
 
     private double reachSquared() {
         return culling ? maid.getMeleeAttackReachSquared() : FEED_REACH_SQ;
-    }
-
-    private boolean pathEndsWithinReach(PathEntity path, EntityAnimal animal, double reachSq) {
-        if (path == null || path.getCurrentPathLength() == 0 || path.getFinalPathPoint() == null) {
-            return false;
-        }
-        Vec3 endPosition = path.getVectorFromIndex(maid, path.getCurrentPathLength() - 1);
-        return animal.getDistanceSq(endPosition.xCoord, endPosition.yCoord, endPosition.zCoord) <= reachSq;
     }
 
     @Override
@@ -150,13 +139,9 @@ public class EntityAIMaidFeedAnimal extends EntityAIBase {
             .setLookPositionWithEntity(target, 10.0F, maid.getVerticalFaceSpeed());
         PathNavigate navigator = maid.getNavigator();
         double reachSq = reachSquared();
-        if (maid.getDistanceSqToEntity(target) > reachSq) {
-            if (navigator.noPath() || !pathEndsWithinReach(navigator.getPath(), target, reachSq)) {
-                PathEntity path = navigator.getPathToEntityLiving(target);
-                if (!pathEndsWithinReach(path, target, reachSq) || !navigator.setPath(path, EntityMaid.TASK_SPEED)) {
-                    resetTask();
-                }
-            }
+        double distanceSq = maid.getDistanceSqToEntity(target);
+        if (culling ? distanceSq > reachSq : distanceSq >= reachSq) {
+            if (!MaidAnimalPath.follow(maid, target)) resetTask();
             return;
         }
         navigator.clearPathEntity();

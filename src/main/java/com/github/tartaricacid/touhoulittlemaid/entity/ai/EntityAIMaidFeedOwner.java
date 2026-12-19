@@ -24,7 +24,7 @@ public class EntityAIMaidFeedOwner extends EntityAIBase {
     private final EntityMaid maid;
     private final IFeedTask task;
     private EntityPlayer owner;
-    private int scanCooldown;
+    private int nextScanTick;
     private int repathCooldown;
     private boolean finished;
 
@@ -41,11 +41,12 @@ public class EntityAIMaidFeedOwner extends EntityAIBase {
     @Override
     public boolean shouldExecute() {
         EntityLivingBase ownerBase = this.maid.getOwner();
-        if (--this.scanCooldown > 0) {
+        if (this.maid.ticksExisted < this.nextScanTick) {
             return false;
         }
-        this.scanCooldown = 20 + this.maid.getRNG()
-            .nextInt(20);
+        this.nextScanTick = maid.ticksExisted + 21
+            + this.maid.getRNG()
+                .nextInt(20);
         if (!(ownerBase instanceof EntityPlayer) || !ownerBase.isEntityAlive()
             || ownerBase.dimension != this.maid.dimension
             || !this.maid.isWithinHome(ownerBase)) {
@@ -112,7 +113,7 @@ public class EntityAIMaidFeedOwner extends EntityAIBase {
         ItemStack result = this.task.feed(food, this.owner);
         this.maid.getMaidInventory()
             .setInventorySlotContents(slot, result == null || result.stackSize <= 0 ? null : result);
-        this.scanCooldown = 5;
+        this.nextScanTick = maid.ticksExisted + 6;
         MaidAchievements.MAID_FEED_PLAYER.award(this.owner);
     }
 

@@ -9,6 +9,7 @@ import com.github.tartaricacid.touhoulittlemaid.api.task.IFarmTask;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidFarm;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
+import com.github.tartaricacid.touhoulittlemaid.item.ToolDurability;
 import com.github.tartaricacid.touhoulittlemaid.util.SoundUtil;
 
 // PORT: upstream entity/task/TaskSnow — snow layers use metadata and ItemSpade in 1.7.10.
@@ -47,7 +48,7 @@ public class TaskSnow implements IFarmTask {
         ItemStack tool = maid.getHeldItem();
         boolean hasShovel = tool != null && tool.stackSize > 0 && tool.getItem() instanceof ItemSpade;
         if (EntityAIMaidFarm.removeBlock(maid, x, y, z, hasShovel) && hasShovel) {
-            tool.damageItem(1, maid);
+            ToolDurability.hurtAndBreak(tool, 1, maid);
             if (tool.stackSize <= 0 && maid.getHeldItem() == tool) {
                 maid.getMaidInventory()
                     .setInventorySlotContents(MaidInventory.MAIN_HAND, null);

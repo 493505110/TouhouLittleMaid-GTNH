@@ -28,6 +28,7 @@ import com.github.tartaricacid.touhoulittlemaid.crafting.AltarRecipes;
 import com.github.tartaricacid.touhoulittlemaid.init.InitSounds;
 import com.github.tartaricacid.touhoulittlemaid.init.MaidAchievements;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityAltar;
+import com.github.tartaricacid.touhoulittlemaid.util.PlayerItemReturn;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -271,8 +272,9 @@ public class BlockAltar extends Block {
         if (!world.isRemote) {
             ItemStack extracted = altar.decrStackSize(0, 1);
             if (extracted != null) {
-                if (!player.inventory.addItemStackToInventory(extracted)) {
-                    player.dropPlayerItemWithRandomChoice(extracted, false);
+                if (!PlayerItemReturn.giveOrDrop(player, extracted)) {
+                    altar.setInventorySlotContents(0, extracted);
+                    return true;
                 }
                 world.playSoundEffect(x + 0.5D, y + 0.5D, z + 0.5D, "random.pop", 1.0F, 1.0F);
                 altarCraft(world, altar, player, x, y, z);

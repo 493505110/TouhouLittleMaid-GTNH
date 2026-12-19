@@ -16,6 +16,7 @@ import com.github.tartaricacid.touhoulittlemaid.api.backpack.IMaidBackpack;
 import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackManager;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityTombstone;
 import com.github.tartaricacid.touhoulittlemaid.init.MaidAchievements;
+import com.github.tartaricacid.touhoulittlemaid.item.ToolDurability;
 
 /** MIT. PORT: upstream event/maid/HandleBackpackEvent — per-maid equipment and item cooldowns. */
 final class MaidBackpackInteraction {
@@ -67,7 +68,7 @@ final class MaidBackpackInteraction {
         }
         cooldowns.setLong(cooldown, now + BACKPACK_COOLDOWN_TICKS);
         if (shears) {
-            held.damageItem(1, player);
+            ToolDurability.hurtAndBreak(held, 1, player);
         } else {
             equipBackpack(player, held, replacement);
         }

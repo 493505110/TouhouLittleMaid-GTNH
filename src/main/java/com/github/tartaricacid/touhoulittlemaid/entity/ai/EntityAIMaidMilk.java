@@ -7,9 +7,6 @@ import net.minecraft.entity.ai.EntityAIBase;
 import net.minecraft.entity.passive.EntityCow;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
-import net.minecraft.pathfinding.PathEntity;
-import net.minecraft.pathfinding.PathPoint;
-import net.minecraft.util.MathHelper;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidBrain;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
@@ -26,7 +23,8 @@ public class EntityAIMaidMilk extends EntityAIBase {
 
     private final EntityMaid maid;
     private EntityCow target;
-    private int scanCooldown;
+    private int nextScanTick;
+    private int targetTicks;
 
     public EntityAIMaidMilk(EntityMaid maid) {
         this.maid = maid;
@@ -35,21 +33,26 @@ public class EntityAIMaidMilk extends EntityAIBase {
 
     @Override
     public boolean shouldExecute() {
-        if (--this.scanCooldown > 0) {
+        if (this.maid.ticksExisted < this.nextScanTick) {
             return false;
         }
-        this.scanCooldown = 40 + this.maid.getRNG()
-            .nextInt(40);
+        this.nextScanTick = maid.ticksExisted + 41
+            + this.maid.getRNG()
+                .nextInt(40);
         if (findBucket() == null || !hasEmptyAvailableSlot()) {
             return false;
         }
+        this.targetTicks = 0;
         this.target = findCow();
         return this.target != null;
     }
 
     @Override
     public boolean continueExecuting() {
-        return this.target != null && this.maid.isWithinHome(this.target) && this.target.isEntityAlive();
+        return this.target != null && this.maid.isWithinHome(this.target)
+            && this.target.isEntityAlive()
+            && !this.target.isChild()
+            && ++targetTicks < 300;
     }
 
     @Override
@@ -58,17 +61,18 @@ public class EntityAIMaidMilk extends EntityAIBase {
             return;
         }
         if (this.maid.getDistanceSqToEntity(this.target) >= REACH_SQ) {
-            this.maid.getNavigator()
-                .tryMoveToEntityLiving(this.target, EntityMaid.TASK_SPEED);
+            if (!MaidAnimalPath.follow(maid, target)) resetTask();
             return;
         }
-        if (consumeBucket()) {
+        if (maid.getEntitySenses()
+            .canSee(target) && consumeBucket()) {
             ItemStack milk = new ItemStack(Items.milk_bucket);
             ItemStack remaining = storeMilk(milk);
             if (remaining != null) {
                 this.target.entityDropItem(remaining, 0.5F);
             }
-            this.maid.worldObj.playSoundAtEntity(this.target, "mob.cow.milk", 1.0F, 1.0F);
+            // 1.7.10 has no cow milking event. Use the item pickup sound at the maid.
+            this.maid.playSound("random.pop", 1.0F, 1.0F);
         }
         this.target = null;
     }
@@ -95,24 +99,12 @@ public class EntityAIMaidMilk extends EntityAIBase {
                 continue;
             }
             double distanceSq = this.maid.getDistanceSqToEntity(cow);
-            if (distanceSq < bestDistanceSq && canPathReach(cow)) {
+            if (distanceSq < bestDistanceSq && MaidAnimalPath.find(maid, cow) != null) {
                 bestDistanceSq = distanceSq;
                 best = cow;
             }
         }
         return best;
-    }
-
-    // PORT: upstream MaidMilkTask#start / EntityMaid#canPathReach require the complete target-cell path.
-    private boolean canPathReach(EntityCow cow) {
-        int x = MathHelper.floor_double(cow.posX);
-        int y = MathHelper.floor_double(cow.boundingBox.minY);
-        int z = MathHelper.floor_double(cow.posZ);
-        // The XYZ overload avoids 1.7.10's entity-path width offset for non-centred targets.
-        PathEntity path = this.maid.getNavigator()
-            .getPathToXYZ(x, y, z);
-        PathPoint end = path == null ? null : path.getFinalPathPoint();
-        return end != null && end.xCoord == x && end.yCoord == y && end.zCoord == z;
     }
 
     private boolean hasEmptyAvailableSlot() {

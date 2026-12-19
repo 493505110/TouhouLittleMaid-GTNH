@@ -24,7 +24,9 @@ public class EntityAIMaidFishing extends EntityAIBase {
     private final EntityMaid maid;
     private Entity seat;
     private MaidFishingHook hook;
-    private int cooldown;
+    private int nextSeatScan;
+    private int waterCooldown;
+    private Vec3 fishingSpot;
     private int targetTicks;
 
     public EntityAIMaidFishing(EntityMaid maid) {
@@ -56,11 +58,12 @@ public class EntityAIMaidFishing extends EntityAIBase {
             seat = maid.ridingEntity;
             return usableSeat(seat);
         }
-        if (--cooldown > 0) {
+        if (maid.ticksExisted < nextSeatScan) {
             return false;
         }
-        cooldown = 12 + maid.getRNG()
-            .nextInt(12);
+        nextSeatScan = maid.ticksExisted + 13
+            + maid.getRNG()
+                .nextInt(12);
         List<Entity> candidates = maid.worldObj.getEntitiesWithinAABBExcludingEntity(
             maid,
             maid.getTask()
@@ -99,7 +102,7 @@ public class EntityAIMaidFishing extends EntityAIBase {
                 maid.getNavigator()
                     .clearPathEntity();
                 maid.mountEntity(seat);
-                cooldown = 5;
+                waterCooldown = 0;
             } else {
                 maid.getNavigator()
                     .tryMoveToEntityLiving(seat, EntityMaid.TASK_SPEED);
@@ -108,31 +111,66 @@ public class EntityAIMaidFishing extends EntityAIBase {
         }
         maid.getNavigator()
             .clearPathEntity();
-        if (hook != null && !hook.isDead) {
+        boolean fishing = hook != null && !hook.isDead;
+        if (fishing) {
             maid.getLookHelper()
                 .setLookPositionWithEntity(hook, 30.0F, maid.getVerticalFaceSpeed());
+        }
+        // PORT: MaidRideFindWaterTask advances its check rate even with a live hook.
+        if (waterCooldown > 0) {
+            waterCooldown--;
             return;
         }
-        if (--cooldown > 0) {
-            return;
-        }
-        cooldown = 100 + maid.getRNG()
+        waterCooldown = 100 + maid.getRNG()
             .nextInt(100);
+        if (fishing) return;
         ItemStack rod = maid.getHeldItem();
         IFishingType type = FishingTypeManager.getFishingType(rod);
-        if (type == null) {
+        if (type == null) return;
+        if (fishingSpot == null) {
+            fishingSpot = findFishingSpot(maid, rod, type);
+            if (fishingSpot != null) {
+                waterCooldown = 5;
+                maid.getLookHelper()
+                    .setLookPosition(
+                        fishingSpot.xCoord,
+                        fishingSpot.yCoord,
+                        fishingSpot.zCoord,
+                        30.0F,
+                        maid.getVerticalFaceSpeed());
+            }
             return;
         }
-        Vec3 position = findFishingSpot(maid, rod, type);
-        if (position != null) {
-            hook = type.getFishingHook(maid, maid.worldObj, rod, position);
-            if (maid.worldObj.spawnEntityInWorld(hook)) {
-                maid.swingItem();
-                maid.playSound("random.bow", 0.5F, 0.5F);
-            } else {
-                hook.setDead();
-            }
+        int x = MathHelper.floor_double(fishingSpot.xCoord);
+        int y = MathHelper.floor_double(fishingSpot.yCoord);
+        int z = MathHelper.floor_double(fishingSpot.zCoord);
+        if (!canCastAt(rod, type, x, y, z)) {
+            fishingSpot = null;
+            return;
         }
+        hook = type.getFishingHook(maid, maid.worldObj, rod, fishingSpot);
+        if (maid.worldObj.spawnEntityInWorld(hook)) {
+            maid.swingItem();
+            maid.playSound(
+                "random.bow",
+                0.5F,
+                0.4F / (maid.getRNG()
+                    .nextFloat() * 0.4F + 0.8F));
+        } else {
+            hook.setDead();
+        }
+    }
+
+    private boolean canCastAt(ItemStack rod, IFishingType type, int x, int y, int z) {
+        // The upstream distance check uses the integer block position, not the bobber centre.
+        if (maid.getDistanceSq(x, y, z) >= 36.0D || !maid.worldObj.blockExists(x, y, z)
+            || !maid.isWithinHomeDistance(x, y, z)
+            || !type.suitableFishingHook(maid, maid.worldObj, rod, x, y, z)) {
+            return false;
+        }
+        Vec3 eye = Vec3.createVectorHelper(maid.posX, maid.posY + maid.getEyeHeight(), maid.posZ);
+        Vec3 surface = Vec3.createVectorHelper(x + 0.5D, y + 1.05D, z + 0.5D);
+        return maid.worldObj.rayTraceBlocks(eye, surface) == null;
     }
 
     private Vec3 findFishingSpot(Entity center, ItemStack rod, IFishingType type) {
@@ -150,7 +188,6 @@ public class EntityAIMaidFishing extends EntityAIBase {
             y = MathHelper.floor_double(center.posY);
             z = MathHelper.floor_double(center.posZ);
         }
-        Vec3 eye = Vec3.createVectorHelper(center.posX, center.posY + center.getEyeHeight(), center.posZ);
         for (int dy = 0; dy <= 3; dy = dy > 0 ? -dy : 1 - dy) {
             for (int ring = 0; ring < 6; ring++) {
                 for (int dx = 0; dx <= ring; dx = dx > 0 ? -dx : 1 - dx) {
@@ -159,12 +196,7 @@ public class EntityAIMaidFishing extends EntityAIBase {
                         int wx = x + dx;
                         int wy = y + dy - 1;
                         int wz = z + dz;
-                        if (!maid.worldObj.blockExists(wx, wy, wz) || !maid.isWithinHomeDistance(wx, wy, wz)
-                            || !type.suitableFishingHook(maid, maid.worldObj, rod, wx, wy, wz)) {
-                            continue;
-                        }
-                        Vec3 surface = Vec3.createVectorHelper(wx + 0.5D, wy + 1.05D, wz + 0.5D);
-                        if (maid.worldObj.rayTraceBlocks(eye, surface) == null) {
+                        if (canCastAt(rod, type, wx, wy, wz)) {
                             return Vec3.createVectorHelper(wx + 0.5D, wy + 0.5D, wz + 0.5D);
                         }
                     }
@@ -181,6 +213,8 @@ public class EntityAIMaidFishing extends EntityAIBase {
             hook = null;
         }
         seat = null;
+        fishingSpot = null;
+        waterCooldown = 0;
         maid.getNavigator()
             .clearPathEntity();
     }

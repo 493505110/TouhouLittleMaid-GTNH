@@ -4,7 +4,6 @@ import java.util.Arrays;
 
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.effect.EntityLightningBolt;
-import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
@@ -14,6 +13,7 @@ import net.minecraft.util.DamageSource;
 import net.minecraft.world.World;
 
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
+import com.github.tartaricacid.touhoulittlemaid.util.PlayerItemReturn;
 
 /**
  * PORT: upstream {@code entity/item/EntityTombstone}. 1.7.10 has no
@@ -123,14 +123,9 @@ public class EntityTombstone extends Entity {
                 if (stack == null) {
                     continue;
                 }
-                player.inventory.addItemStackToInventory(stack);
-                if (stack.stackSize > 0) {
-                    EntityItem dropped = player.dropPlayerItemWithRandomChoice(stack.copy(), false);
-                    // Either ItemTossEvent or EntityJoinWorldEvent can reject the forced drop.
-                    if (dropped == null || dropped.isDead || !this.worldObj.loadedEntityList.contains(dropped)) {
-                        emptied = false;
-                        continue;
-                    }
+                if (!PlayerItemReturn.giveOrDrop(player, stack)) {
+                    emptied = false;
+                    continue;
                 }
                 this.items[i] = null;
             }
@@ -154,28 +149,9 @@ public class EntityTombstone extends Entity {
             if (stack == null || stack.stackSize <= 0) {
                 continue;
             }
-            int remaining = stack.stackSize;
-            for (ItemStack existing : inventory) {
-                if (existing != null && existing.isStackable()
-                    && existing.getItem() == stack.getItem()
-                    && (!existing.getHasSubtypes() || existing.getItemDamage() == stack.getItemDamage())
-                    && ItemStack.areItemStackTagsEqual(existing, stack)) {
-                    int capacity = Math.min(existing.getMaxStackSize(), player.inventory.getInventoryStackLimit());
-                    int move = Math.min(remaining, Math.max(0, capacity - existing.stackSize));
-                    existing.stackSize += move;
-                    remaining -= move;
-                }
-            }
-            for (int slot = 0; slot < inventory.length && remaining > 0; slot++) {
-                if (inventory[slot] == null) {
-                    ItemStack inserted = stack.copy();
-                    inserted.stackSize = Math
-                        .min(remaining, Math.min(stack.getMaxStackSize(), player.inventory.getInventoryStackLimit()));
-                    inventory[slot] = inserted;
-                    remaining -= inserted.stackSize;
-                }
-            }
-            if (remaining > 0) {
+            ItemStack remaining = stack.copy();
+            PlayerItemReturn.insert(inventory, player.inventory.getInventoryStackLimit(), remaining);
+            if (remaining.stackSize > 0) {
                 return false;
             }
         }

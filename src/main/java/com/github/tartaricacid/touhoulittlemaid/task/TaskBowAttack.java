@@ -22,6 +22,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidBowAttack;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 import com.github.tartaricacid.touhoulittlemaid.entity.projectile.EntityMaidArrow;
+import com.github.tartaricacid.touhoulittlemaid.item.ToolDurability;
 import com.github.tartaricacid.touhoulittlemaid.util.SoundUtil;
 
 // PORT: upstream entity/task/TaskBowAttack — use the 1.7.10 EntityArrow implementation.
@@ -99,7 +100,7 @@ public class TaskBowAttack implements IRangedAttackTask {
             maid.getMaidInventory()
                 .decrStackSize(slot, 1);
         }
-        bow.damageItem(1, maid);
+        ToolDurability.hurtAndBreak(bow, 1, maid);
         if (bow.stackSize <= 0 && maid.getHeldItem() == bow) {
             maid.getMaidInventory()
                 .setInventorySlotContents(MaidInventory.MAIN_HAND, null);

@@ -22,6 +22,7 @@ import com.github.tartaricacid.touhoulittlemaid.init.MaidAchievements;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemFilm;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityShrine;
+import com.github.tartaricacid.touhoulittlemaid.util.PlayerItemReturn;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -125,8 +126,9 @@ public class BlockShrine extends Block {
             if (!shrine.isEmpty()) {
                 if (!world.isRemote) {
                     ItemStack storage = shrine.extractStorageItem();
-                    if (!player.inventory.addItemStackToInventory(storage)) {
-                        player.dropPlayerItemWithRandomChoice(storage, false);
+                    if (!PlayerItemReturn.giveOrDrop(player, storage)) {
+                        shrine.insertStorageItem(storage);
+                        return true;
                     }
                     world.playSoundEffect(x + 0.5D, y + 0.5D, z + 0.5D, "random.pop", 1.0F, 1.0F);
                 }

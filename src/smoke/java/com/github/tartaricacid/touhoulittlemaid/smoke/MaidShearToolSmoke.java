@@ -146,7 +146,7 @@ public final class MaidShearToolSmoke {
         tool.addEnchantment(Enchantment.fortune, fortune);
         tool.getTagCompound()
             .setString(TOOL_MARKER, marker);
-        int damageBefore = breaking ? tool.getMaxDamage() : 7;
+        int damageBefore = breaking ? tool.getMaxDamage() - 1 : 7;
         tool.setItemDamage(damageBefore);
         this.maid.getMaidInventory()
             .setInventorySlotContents(hand, tool);

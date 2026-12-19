@@ -17,6 +17,7 @@ import com.github.tartaricacid.touhoulittlemaid.api.task.IFarmTask;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidFarm;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
+import com.github.tartaricacid.touhoulittlemaid.item.ToolDurability;
 import com.github.tartaricacid.touhoulittlemaid.util.SoundUtil;
 
 /**
@@ -88,7 +89,7 @@ public class TaskMelon implements IFarmTask {
             int metadata = world.getBlockMetadata(x, y, z);
             if (world.setBlockToAir(x, y, z)) {
                 world.playAuxSFX(2001, x, y, z, Block.getIdFromBlock(block) | (metadata << 12));
-                tool.damageItem(1, maid);
+                ToolDurability.hurtAndBreak(tool, 1, maid);
                 MaidInventory inventory = maid.getMaidInventory();
                 if (tool.stackSize <= 0 && maid.getHeldItem() == tool) {
                     inventory.setInventorySlotContents(MaidInventory.MAIN_HAND, null);

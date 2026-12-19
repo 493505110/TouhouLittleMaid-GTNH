@@ -1,6 +1,7 @@
 package com.github.tartaricacid.touhoulittlemaid.gui;
 
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.entity.player.InventoryPlayer;
 import net.minecraft.init.Items;
 import net.minecraft.inventory.ICrafting;
@@ -20,6 +21,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackFurnace;
 import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackTank;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
+import com.github.tartaricacid.touhoulittlemaid.util.PlayerItemReturn;
 
 // PORT: upstream inventory/container/backpack — 1.7.10 shares the maid layout and vanilla slots.
 public class MaidBackpackContainer extends MaidContainer {
@@ -168,7 +170,14 @@ public class MaidBackpackContainer extends MaidContainer {
         if (grid != null && !player.worldObj.isRemote) {
             for (int i = 0; i < grid.getSizeInventory(); i++) {
                 ItemStack item = grid.getStackInSlotOnClosing(i);
-                if (item != null && !player.inventory.addItemStackToInventory(item)) {
+                if (item == null) continue;
+                // PORT: AbstractContainerMenu.clearContainer drops directly on death or disconnect.
+                if (player.isEntityAlive() && player instanceof EntityPlayerMP serverPlayer
+                    && serverPlayer.playerNetServerHandler != null
+                    && serverPlayer.playerNetServerHandler.netManager.isChannelOpen()) {
+                    PlayerItemReturn.insert(player, item);
+                }
+                if (item.stackSize > 0) {
                     player.dropPlayerItemWithRandomChoice(item, false);
                 }
             }

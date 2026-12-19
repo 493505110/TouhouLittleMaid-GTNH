@@ -169,14 +169,17 @@ public class EntityPowerPoint extends Entity {
         if (this.worldObj.isRemote || this.isDead || this.throwTime != 0 || player.xpCooldown != 0) {
             return;
         }
-        float power = PowerCapability.get(player);
-        float add = getValue() / 100.0F;
-        if (power + add > PowerCapability.MAX_POWER) {
-            PowerCapability.set(player, PowerCapability.MAX_POWER);
-            // Upstream computes the XP after capping Power, so it uses the full orb value.
-            player.addExperience(transPowerValueToXpValue(getValue()));
-        } else {
-            PowerCapability.add(player, add);
+        int value = getValue();
+        if (value > 0) {
+            float power = PowerCapability.get(player);
+            float add = value / 100.0F;
+            if (power + add > PowerCapability.MAX_POWER) {
+                PowerCapability.set(player, PowerCapability.MAX_POWER);
+                // Upstream computes the XP after capping Power, so it uses the full orb value.
+                player.addExperience(transPowerValueToXpValue(value));
+            } else {
+                PowerCapability.add(player, add);
+            }
         }
         player.xpCooldown = 2;
         collect(player);

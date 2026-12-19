@@ -17,6 +17,7 @@ import net.minecraftforge.event.entity.living.LivingAttackEvent;
 import com.github.tartaricacid.touhoulittlemaid.compat.battlegear.BattlegearShieldCompat;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
+import com.github.tartaricacid.touhoulittlemaid.item.ToolDurability;
 import com.github.tartaricacid.touhoulittlemaid.task.TaskAttack;
 
 import cpw.mods.fml.common.eventhandler.EventPriority;
@@ -137,8 +138,8 @@ public final class MaidShield {
     private void damageShield(ItemStack shield, float amount) {
         if (amount >= 3.0F) {
             int damage = 1 + (int) Math.min(amount, Integer.MAX_VALUE - (double) shield.getItemDamage() - 1.0D);
-            shield.damageItem(damage, maid);
-            if (shield.stackSize <= 0) {
+            ToolDurability.hurtAndBreak(shield, damage, maid);
+            if (shield.stackSize <= 0 && maid.getItemInHand(MaidInventory.OFF_HAND) == shield) {
                 maid.getMaidInventory()
                     .setInventorySlotContents(MaidInventory.OFF_HAND, null);
                 lower();

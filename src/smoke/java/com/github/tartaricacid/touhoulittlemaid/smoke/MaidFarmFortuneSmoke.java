@@ -76,7 +76,7 @@ public final class MaidFarmFortuneSmoke {
             for (Block crop : new Block[] { Blocks.wheat, Blocks.carrots, Blocks.potatoes }) testCrop(crop);
             testOriginalHandler();
             record(
-                "PASS crops=3 cases=" + this.cases + " nativeDrops=true registeredCallback=true dropSeed=" + DROP_SEED);
+                "PASS crops=3 cases=" + this.cases + " modernDrops=true registeredCallback=true dropSeed=" + DROP_SEED);
             System.out.println("MAID_FARM_FORTUNE_PASS crops=3 cases=" + this.cases);
             finish(null);
         } catch (Throwable failure) {
@@ -87,8 +87,8 @@ public final class MaidFarmFortuneSmoke {
     private void testCrop(Block crop) {
         require(SpecialCropManager.getBlockCropHandler(crop) == null, "vanilla crop reaches normal-farm default");
         place(crop, 7);
-        Map<String, Integer> plain = vanillaDrops(crop, 7, 0);
-        Map<String, Integer> fortune = vanillaDrops(crop, 7, 3);
+        Map<String, Integer> plain = expectedDrops(crop, 2);
+        Map<String, Integer> fortune = expectedDrops(crop, 3);
         require(!plain.equals(fortune), "fixed seed exposes Fortune yield difference for " + crop);
         runCase(crop, "empty-hand", null, null, plain, false);
         runCase(crop, "plain-main-tool", new ItemStack(Items.diamond_pickaxe), null, plain, false);
@@ -160,10 +160,15 @@ public final class MaidFarmFortuneSmoke {
         require(this.world.setBlock(X, Y, Z, crop, metadata, 3), "native mature crop placed");
     }
 
-    private Map<String, Integer> vanillaDrops(Block crop, int metadata, int fortune) {
-        this.world.rand.setSeed(DROP_SEED);
+    // Seed 0 hits rolls 3 and 6. Neither subsequent poison roll (4 or 7) succeeds.
+    private Map<String, Integer> expectedDrops(Block crop, int seedCount) {
         Map<String, Integer> result = new TreeMap<String, Integer>();
-        for (ItemStack stack : crop.getDrops(this.world, X, Y, Z, metadata, fortune)) add(result, stack);
+        if (crop == Blocks.wheat) {
+            add(result, new ItemStack(Items.wheat));
+            add(result, new ItemStack(Items.wheat_seeds, seedCount));
+        } else {
+            add(result, new ItemStack(crop == Blocks.carrots ? Items.carrot : Items.potato, seedCount + 1));
+        }
         return result;
     }
 

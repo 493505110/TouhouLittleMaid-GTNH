@@ -133,9 +133,6 @@ public final class MaidBaubleHelper {
      * cancelled the hit (damage is not applied).
      */
     public static boolean onInjured(EntityMaid maid, DamageSource source) {
-        if (maid.isEntityInvulnerable()) {
-            return false;
-        }
         // Upstream NimbleFabricBauble intercepts the attack before the injury protection hooks run.
         if (source.isProjectile()) {
             int nimble = maid.getBaubleInventory()

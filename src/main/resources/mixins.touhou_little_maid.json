@@ -16,6 +16,7 @@
     "PathNavigateMixin",
     "StructureChestMixin",
     "WeightedChestLootMixin",
+    "WitherSkullImpactMixin",
     "accessor.ArrowAccessor",
     "accessor.EntityAITemptAccessor"
   ],

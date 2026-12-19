@@ -1,5 +1,6 @@
 package com.github.tartaricacid.touhoulittlemaid.task;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import net.minecraft.block.Block;
@@ -94,7 +95,10 @@ public class TaskNormalFarm implements IFarmTask {
         // PORT: upstream TaskNormalFarm#harvest supplies the main-hand tool only for regrowth.
         boolean destroyMode = isDestroyMode(maid);
         int fortune = destroyMode ? 0 : EnchantmentHelper.getFortuneModifier(maid);
-        List<ItemStack> drops = block.getDrops(world, x, y, z, meta, fortune);
+        List<ItemStack> drops = meta == 7
+            && (block == Blocks.wheat || block == Blocks.carrots || block == Blocks.potatoes)
+                ? matureDrops(world, block, fortune)
+                : block.getDrops(world, x, y, z, meta, fortune);
         world.playAuxSFX(2001, x, y, z, Block.getIdFromBlock(block) | (meta << 12));
         if (destroyMode) {
             world.setBlockToAir(x, y, z);
@@ -103,6 +107,25 @@ public class TaskNormalFarm implements IFarmTask {
             world.setBlockMetadataWithNotify(x, y, z, 0, 3);
         }
         EntityAIMaidFarm.storeDrops(maid, x, y, z, drops);
+    }
+
+    // PORT: 1.20.1 wheat, carrots and potatoes loot tables use binomial_with_bonus_count.
+    private static List<ItemStack> matureDrops(World world, Block crop, int fortune) {
+        List<ItemStack> drops = new ArrayList<>(2);
+        int count = 1;
+        for (int i = 0; i < 3 + fortune; i++) {
+            if (world.rand.nextFloat() < 0.5714286F) count++;
+        }
+        if (crop == Blocks.wheat) {
+            drops.add(new ItemStack(Items.wheat));
+            drops.add(new ItemStack(Items.wheat_seeds, count));
+        } else {
+            drops.add(new ItemStack(crop == Blocks.carrots ? Items.carrot : Items.potato, count + 1));
+            if (crop == Blocks.potatoes && world.rand.nextFloat() < 0.02F) {
+                drops.add(new ItemStack(Items.poisonous_potato));
+            }
+        }
+        return drops;
     }
 
     @Override

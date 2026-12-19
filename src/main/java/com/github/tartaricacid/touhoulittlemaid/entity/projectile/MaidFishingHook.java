@@ -25,6 +25,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.ai.fishing.FishingTypeMan
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 import com.github.tartaricacid.touhoulittlemaid.init.MaidAchievements;
+import com.github.tartaricacid.touhoulittlemaid.item.ToolDurability;
 import com.github.tartaricacid.touhoulittlemaid.loot.PowerPointLoot;
 import com.github.tartaricacid.touhoulittlemaid.task.TaskFishing;
 
@@ -58,7 +59,6 @@ public class MaidFishingHook extends Entity {
         fishingType = FishingTypeManager.getFishingType(castRod);
         lure = EnchantmentHelper.func_151387_h(maid);
         luck = EnchantmentHelper.func_151386_g(maid);
-        waitTicks = Math.max(20, 100 + rand.nextInt(501) - lure * 100);
     }
 
     @Override
@@ -105,25 +105,33 @@ public class MaidFishingHook extends Entity {
             return;
         }
         updateOutOfWaterTicks(onWaterSurface);
+        // Only a tolerated dry tick pauses the hook. Custom fishing surfaces remain active.
+        if (!suitable) return;
+        tickFishing(maid, x, y, z);
+    }
+
+    // PORT: upstream MaidFishingHook#catchingFish and #onNibble.
+    private void tickFishing(EntityMaid maid, int x, int y, int z) {
         if (biteTicks > 0) {
-            if (--biteTicks == 0) {
-                retrieve(maid);
-            }
-        } else if (approachTicks > 0) {
-            if (--approachTicks == 0) {
+            if (--biteTicks <= 2 + rand.nextInt(9)) retrieve(maid);
+            return;
+        }
+        if (approachTicks <= 0 && waitTicks <= 0) {
+            waitTicks = 100 + rand.nextInt(501) - lure * 100;
+            return;
+        }
+        int speed = worldObj.canLightningStrikeAt(x, y + 1, z) && rand.nextFloat() < 0.25F ? 2 : 1;
+        if (!worldObj.canBlockSeeTheSky(x, y + 1, z) && rand.nextFloat() < 0.5F) speed--;
+        if (approachTicks > 0) {
+            approachTicks -= speed;
+            if (approachTicks <= 0) {
                 dataWatcher.updateObject(DATA_BITING, (byte) 1);
                 playSound("random.splash", 0.25F, 1.0F);
-                biteTicks = 2 + rand.nextInt(9);
+                biteTicks = 20 + rand.nextInt(21);
             }
         } else {
-            int speed = worldObj.canLightningStrikeAt(x, y + 1, z) && rand.nextFloat() < 0.25F ? 2 : 1;
-            if (!worldObj.canBlockSeeTheSky(x, y + 1, z) && rand.nextFloat() < 0.5F) {
-                speed--;
-            }
             waitTicks -= speed;
-            if (waitTicks <= 0) {
-                approachTicks = 20 + rand.nextInt(61);
-            }
+            if (waitTicks <= 0) approachTicks = 20 + rand.nextInt(61);
         }
     }
 
@@ -222,6 +230,7 @@ public class MaidFishingHook extends Entity {
         }
         hurtRod(maid, castRod, event.getRodDamage());
         maid.swingItem();
+        maid.playSound("random.bow", 1.0F, 0.4F / (rand.nextFloat() * 0.4F + 0.8F));
         setDead();
     }
 
@@ -260,7 +269,7 @@ public class MaidFishingHook extends Entity {
         if (damage <= 0 || rod.stackSize <= 0) {
             return;
         }
-        rod.damageItem(Math.min(damage, Integer.MAX_VALUE - Math.max(0, rod.getItemDamage())), maid);
+        ToolDurability.hurtAndBreak(rod, Math.min(damage, Integer.MAX_VALUE - Math.max(0, rod.getItemDamage())), maid);
         if (rod.stackSize <= 0 && maid.getHeldItem() == rod) {
             maid.getMaidInventory()
                 .setInventorySlotContents(MaidInventory.MAIN_HAND, null);

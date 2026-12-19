@@ -618,7 +618,7 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
     @Override
     public void onStruckByLightning(EntityLightningBolt bolt) {
         super.onStruckByLightning(bolt);
-        if (!this.worldObj.isRemote && isEntityAlive() && !isStruckByLightning()) {
+        if (!this.worldObj.isRemote && !isStruckByLightning()) {
             var health = getEntityAttribute(SharedMonsterAttributes.maxHealth);
             health.setBaseValue(health.getBaseValue() + LIGHTNING_HEALTH_BONUS);
             setMaidFlag(FLAG_LIGHTNING, true);
