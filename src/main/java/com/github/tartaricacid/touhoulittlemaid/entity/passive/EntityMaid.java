@@ -23,6 +23,7 @@ import net.minecraft.entity.ai.attributes.AttributeModifier;
 import net.minecraft.entity.ai.attributes.IAttribute;
 import net.minecraft.entity.ai.attributes.RangedAttribute;
 import net.minecraft.entity.effect.EntityLightningBolt;
+import net.minecraft.entity.item.EntityBoat;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.item.EntityXPOrb;
 import net.minecraft.entity.passive.EntityTameable;
@@ -102,6 +103,8 @@ import com.github.tartaricacid.touhoulittlemaid.entity.chatbubble.RandomEmoji;
 import com.github.tartaricacid.touhoulittlemaid.entity.data.MaidTaskDataMaps;
 import com.github.tartaricacid.touhoulittlemaid.entity.data.inner.AttackListData;
 import com.github.tartaricacid.touhoulittlemaid.entity.favorability.FavorabilityCooldowns;
+import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityChair;
+import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityChairMount;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityPowerPoint;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
 import com.github.tartaricacid.touhoulittlemaid.entity.projectile.MaidFishingHook;
@@ -200,6 +203,9 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
     private static final byte STATUS_GAME_LOST = 63;
     private static final byte STATUS_GAME_RESET = 64;
     private static final byte STATUS_HEAL_MEAL_PARTICLES = 65;
+    public static final byte STATUS_BAUBLE_HEART = 66;
+    public static final byte STATUS_BAUBLE_BUBBLE = 67;
+    public static final byte STATUS_BAUBLE_CLOUD = 68;
     private int swingingHand = MaidInventory.MAIN_HAND;
     private byte gameStatue;
     private final MaidBackpackInteraction backpackInteraction = new MaidBackpackInteraction(this);
@@ -1792,8 +1798,35 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
             gameStatue = 0;
         } else if (status == STATUS_HEAL_MEAL_PARTICLES) {
             spawnHealParticles();
+        } else if (status == STATUS_BAUBLE_CLOUD) {
+            com.github.tartaricacid.touhoulittlemaid.item.AbstractStoreMaidItem
+                .spawnMaidReleaseParticles(worldObj, posX, posY, posZ);
+        } else if (status == STATUS_BAUBLE_BUBBLE || status == STATUS_BAUBLE_HEART) {
+            spawnBaubleParticles(status == STATUS_BAUBLE_BUBBLE);
         } else {
             super.handleHealthUpdate(status);
+        }
+    }
+
+    @SideOnly(Side.CLIENT)
+    private void spawnBaubleParticles(boolean bubbles) {
+        for (int i = 0; i < 8; i++) {
+            double radius = bubbles ? 1 : width;
+            double x = posX + (2 * rand.nextDouble() - 1) * radius;
+            double y = posY + (bubbles ? rand.nextDouble() / 2 : rand.nextDouble() * height + 0.5D);
+            double z = posZ + (2 * rand.nextDouble() - 1) * radius;
+            if (bubbles) {
+                worldObj.spawnParticle("bubble", x, y, z, 0, 0.1D, 0);
+            } else {
+                worldObj.spawnParticle(
+                    "heart",
+                    x,
+                    y,
+                    z,
+                    rand.nextGaussian() * 0.02D,
+                    rand.nextGaussian() * 0.02D,
+                    rand.nextGaussian() * 0.02D);
+            }
         }
     }
 
@@ -2665,6 +2698,11 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
 
     @Override
     public void mountEntity(Entity vehicle) {
+        // PORT: MaidMountEvent leaves boarding to the chair. Vanilla has only one passenger slot.
+        if (vehicle instanceof EntityBoat && vehicle.riddenByEntity instanceof EntityChair
+            || vehicle != null && EntityChairMount.hasEmptyChair(vehicle)) {
+            return;
+        }
         if (vehicle != null && !(vehicle instanceof EntitySit) && !isRideable()) {
             return;
         }

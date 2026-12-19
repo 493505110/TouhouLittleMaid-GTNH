@@ -11,6 +11,7 @@ import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
+import com.github.tartaricacid.touhoulittlemaid.compat.backhand.BackhandCompat;
 import com.github.tartaricacid.touhoulittlemaid.init.MaidAchievements;
 import com.github.tartaricacid.touhoulittlemaid.network.FoxScrollListMessage;
 import com.github.tartaricacid.touhoulittlemaid.proxy.CommonProxy;
@@ -39,6 +40,9 @@ public class ItemFoxScroll extends Item {
 
     @Override
     public ItemStack onItemRightClick(ItemStack stack, World world, EntityPlayer player) {
+        if (BackhandCompat.isOffhandUse(player)) {
+            return stack;
+        }
         if (!world.isRemote && player instanceof EntityPlayerMP serverPlayer && MaidWorldData.get(world) != null) {
             CommonProxy.NETWORK.sendTo(new FoxScrollListMessage(player, !red, 0), serverPlayer);
             (red ? MaidAchievements.USE_RED_FOX_SCROLL : MaidAchievements.USE_WHITE_FOX_SCROLL).award(serverPlayer);

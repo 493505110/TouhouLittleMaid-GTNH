@@ -105,6 +105,12 @@ public final class MaidBoxSmoke {
                     tag.setLong("UUIDLeast", id.getLeastSignificantBits());
                     restored = new EntityBox(world);
                     restored.readFromNBT(tag);
+                    require(restored.getCollapseProgress(0) == 0 && !tag.hasKey("CollapseTicks"), "reload resets age");
+                    // Exercise legacy progress migration and a late tracker at the live box's age.
+                    tag.removeTag("TextureIndex");
+                    tag.setInteger("Color", box.getColorIndex());
+                    tag.setInteger("CollapseTicks", Math.round(box.getCollapseProgress(0) * 60));
+                    restored.readFromNBT(tag);
                     require(
                         Math.abs(restored.getCollapseProgress(0) - box.getCollapseProgress(0)) < 0.0001F,
                         "NBT preserves in-progress unfolding");
@@ -261,6 +267,7 @@ public final class MaidBoxSmoke {
                     EntityBox preview = new EntityBox(mc.theWorld);
                     NBTTagCompound tag = new NBTTagCompound();
                     preview.writeToNBT(tag);
+                    tag.removeTag("TextureIndex");
                     tag.setInteger("OpenStage", Math.min(stage, EntityBox.COLLAPSED));
                     tag.setInteger("Color", color);
                     tag.setInteger("CollapseTicks", stage == 2 ? 30 : stage == 3 ? 60 : 0);

@@ -1,6 +1,7 @@
 package com.github.tartaricacid.touhoulittlemaid.entity.item;
 
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.effect.EntityLightningBolt;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.DamageSource;
@@ -181,6 +182,9 @@ public class EntitySit extends Entity {
     protected boolean canTriggerWalking() {
         return false;
     }
+
+    @Override
+    public void onStruckByLightning(EntityLightningBolt lightningBolt) {}
 
     @Override
     public boolean attackEntityFrom(DamageSource source, float amount) {

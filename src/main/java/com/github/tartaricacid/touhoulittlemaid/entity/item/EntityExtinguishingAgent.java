@@ -52,7 +52,7 @@ public final class EntityExtinguishingAgent extends Entity {
         if (this.worldObj.isRemote) {
             spawnCloudParticles();
         }
-        playSound("step.cloth", 2.0F - 1.8F * this.ticksExisted / MAX_AGE, 0.1F);
+        playSound("dig.cloth", 2.0F - 1.8F * this.ticksExisted / MAX_AGE, 0.1F);
     }
 
     private void removeBlockFire() {

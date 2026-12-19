@@ -4,6 +4,8 @@ import java.util.List;
 
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.creativetab.CreativeTabs;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.item.EntityBoat;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -12,10 +14,15 @@ import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.MathHelper;
 import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
+import net.minecraftforge.event.entity.player.EntityInteractEvent;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
+import com.github.tartaricacid.touhoulittlemaid.compat.backhand.BackhandCompat;
+import com.github.tartaricacid.touhoulittlemaid.compat.etfuturum.EtFuturumBoatCompat;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityChair;
+import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityChairMount;
 
+import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 
@@ -81,12 +88,7 @@ public class ItemChair extends Item {
             return false;
         }
         if (!world.isRemote) {
-            Data data = getData(stack);
-            chair.copyNameFrom(stack);
-            chair.applyModelData(data);
-            chair.setOwner(
-                player.getUniqueID()
-                    .toString());
+            configure(chair, player, stack);
             // PORT: upstream ItemChair#useOn ignores addFreshEntity's return value;
             // Forge cancellation still consumes the successful use below.
             world.spawnEntityInWorld(chair);
@@ -96,6 +98,65 @@ public class ItemChair extends Item {
             }
         }
         return true;
+    }
+
+    private static void configure(EntityChair chair, EntityPlayer player, ItemStack stack) {
+        chair.copyNameFrom(stack);
+        chair.applyModelData(getData(stack));
+        chair.setOwner(
+            player.getUniqueID()
+                .toString());
+    }
+
+    // PORT: event/InstallChairEvent — vanilla boats have one slot, Et Futurum requires a living passenger.
+    @SubscribeEvent
+    public void installOnBoat(EntityInteractEvent event) {
+        Entity boat = event.target;
+        EntityPlayer player = event.entityPlayer;
+        if (boat instanceof EntityBoat && boat.riddenByEntity instanceof EntityChair chair) {
+            // Vanilla interactFirst would evict the chair.
+            event.setCanceled(true);
+            chair.interactFirst(player);
+            return;
+        }
+        ItemStack stack = player.getHeldItem();
+        if (stack == null || stack.getItem() != this
+            || stack.stackSize <= 0
+            || BackhandCompat.isOffhandUse(player)
+            || boat.isDead
+            || boat.riddenByEntity != null
+            || (!(boat instanceof EntityBoat) && !EtFuturumBoatCompat.isEmptyBoat(boat))) {
+            return;
+        }
+        event.setCanceled(true);
+        if (boat.worldObj.isRemote) {
+            return;
+        }
+        EntityChair chair = new EntityChair(
+            boat.worldObj,
+            boat.posX,
+            boat.posY,
+            boat.posZ,
+            chairYaw(boat.rotationPitch));
+        configure(chair, player, stack);
+        if (!boat.worldObj.spawnEntityInWorld(chair)) {
+            return;
+        }
+        if (boat instanceof EntityBoat) {
+            chair.mountEntity(boat);
+        } else {
+            EntityChairMount mount = new EntityChairMount(boat.worldObj);
+            mount.setPosition(boat.posX, boat.posY, boat.posZ);
+            if (!boat.worldObj.spawnEntityInWorld(mount) || !EtFuturumBoatCompat.addChairMount(boat, mount)) {
+                mount.setDead();
+                chair.setDead();
+                return;
+            }
+            chair.mountEntity(mount);
+        }
+        if (--stack.stackSize == 0) {
+            player.inventory.setInventorySlotContents(player.inventory.currentItem, null);
+        }
     }
 
     public static float chairYaw(float rotation) {

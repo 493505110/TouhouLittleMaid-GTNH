@@ -17,6 +17,7 @@ import net.minecraftforge.common.util.ForgeDirection;
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.block.BlockPicnicMat;
 import com.github.tartaricacid.touhoulittlemaid.block.ModBlocks;
+import com.github.tartaricacid.touhoulittlemaid.compat.backhand.BackhandCompat;
 import com.github.tartaricacid.touhoulittlemaid.gui.MaidGuiHandler;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityPicnicMat;
 
@@ -79,6 +80,9 @@ public class ItemPicnicBasket extends ItemBlock {
 
     @Override
     public ItemStack onItemRightClick(ItemStack stack, World world, EntityPlayer player) {
+        if (BackhandCompat.isOffhandUse(player)) {
+            return stack;
+        }
         if (!world.isRemote && isBasket(stack)) {
             player.openGui(
                 TouhouLittleMaid.INSTANCE,

@@ -87,6 +87,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityBox;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityBroom;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityBroomSeat;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityChair;
+import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityChairMount;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityPowerPoint;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityTombstone;
@@ -427,6 +428,7 @@ public class ClientProxy extends CommonProxy {
             new RenderEntitySit());
         RenderingRegistry.registerEntityRenderingHandler(EntityBroom.class, new RenderEntityBroom());
         RenderingRegistry.registerEntityRenderingHandler(EntityBroomSeat.class, new RenderEntitySit());
+        RenderingRegistry.registerEntityRenderingHandler(EntityChairMount.class, new RenderEntitySit());
         RenderingRegistry.registerEntityRenderingHandler(EntityBox.class, new RenderEntityBox());
         RenderingRegistry.registerEntityRenderingHandler(EntityDanmaku.class, new RenderDanmaku());
         RenderingRegistry.registerEntityRenderingHandler(EntityMaidArrow.class, new RenderArrow());

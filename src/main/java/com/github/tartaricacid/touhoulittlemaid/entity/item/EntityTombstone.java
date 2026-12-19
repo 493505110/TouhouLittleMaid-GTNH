@@ -3,6 +3,7 @@ package com.github.tartaricacid.touhoulittlemaid.entity.item;
 import java.util.Arrays;
 
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.effect.EntityLightningBolt;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
@@ -200,6 +201,9 @@ public class EntityTombstone extends Entity {
         }
         super.setDead();
     }
+
+    @Override
+    public void onStruckByLightning(EntityLightningBolt lightningBolt) {}
 
     @Override
     public boolean attackEntityFrom(DamageSource source, float amount) {

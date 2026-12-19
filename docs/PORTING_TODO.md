@@ -3,6 +3,24 @@
 规则：任何发现的 API 降级、依赖缺失、行为差异都记录在这里，并标注阶段。
 完成的条目不删除，改为 `[x]` 并备注验证方式。
 
+### P2–P6 全目录复查（本端 cc58480e）
+
+对照 [锁定上游](UPSTREAM.md) 的 `src/main` 和 `src/generated/resources`。各项先列 `cc58480e` 的原始发现，再列本轮处理结果。勾选表示实现已通过 JDK 25 构建，整包待测项另注。注册项、配方、资源和覆盖边界见 [本轮审计](UPSTREAM_DIFF_AUDIT.md#全目录复查-cc58480e)。
+
+- [x] P2 祭坛材料：上游 `recipes/altar/reborn_maid.json` 和 `spawn_box.json` 均指定 `minecraft:coal`。本端 `crafting/AltarRecipes` 的复活配方用 `of(Items.coal)`，经 `AltarIngredient.anyMeta` 也接受木炭（1）。召唤箱用 `ofStack(new ItemStack(Items.coal))`，只接受煤炭（0）。两条配方分别验证煤炭成功、木炭拒绝及失败时原料和 P 点不变。 **处理结果** 复活与召唤箱均精确匹配煤炭 0。已核对匹配器，整包失败扣费待测。
+- [x] P2 / P6 狐像（稻草人）材料可获得性待核实：上游 `craft_scarecrow.json` 要两份 `minecraft:granite`，本端精确匹配 `Blocks.stone` 元数据 1。1.7.10 原版石头没有这一花岗岩变种。检查 GTNH 生存来源及 NEI 展示，不能仅凭元数据断定整包无法合成。 **处理结果** 配方和 NEI 共用延迟解析。GTNH 选 gregtech:gt.blockgranites:8 红花岗岩原石，已核对 GT 注册、语言表和 SuperGTStones.json。缺失时依次回退 Et Futurum stone:1 和原版石头 0。生存采集和 NEI 待实测。
+- [x] P2 / P3 空船安装坐垫：上游 `event/InstallChairEvent` 主手持坐垫右击空船，创建带模型、名字和主人的坐垫并登船，扣减物品、取消原交互。`event/maid/MaidMountEvent` 让女仆优先坐上船内空椅。本端仅查到乘船、船上钓鱼及 Et Futurum 载具适配。分别验证原版船和 Et Futurum 船、已有乘客、女仆登座及重载。 **处理结果** 主手安装复用坐垫配置，成功后含创造模式扣一，生成被取消则保留物品。原版船单座直接承载坐垫，点击转交坐垫。Et Futurum 仅接受生物乘客，用不可见 EntityChairMount 转接。阻止女仆抢占空椅所在船位。新版船换座、女仆登座与区块重载待整包验证。
+- [x] P2 / P6 主手限制：上游 `item/ItemCamera.use`、`ItemFoxScroll.use`、`ItemPicnicBasket.use`、`ItemServantBell.interactLivingEntity` 和 `ItemWirelessIO.useOn/use` 明确要求主手。本端这些入口未显式检查 Backhand 副手。1.8.18 可临时切换 `currentItem`，仅比较 `getHeldItem()` 无法区分。分别实测副手是否能拍照、打开卷轴或野餐篮、打开仆人铃绑定页、绑定箱子或打开隙间界面。限制不应扩大到野餐垫放置和已绑定仆人铃响铃。 **处理结果** 上述入口按 Backhand 的副手使用状态分流。保留野餐垫放置和响铃。已核对调用路径，双手实测待做。
+- [x] P2 召唤箱物理：上游 `entity/item/EntityBox` 宽高 2 × 2，存活时参与实体碰撞，离地且有重力时按当前速度加 Y 偏移 −0.1 移动。本端宽高 1.6 × 1.6，提供射线选取但未提供 1.7.10 实体阻挡箱，每 tick 累减 0.08 至 −0.8 且仅沿 Y 移动。核对玩家穿行、祭坛净空、落地及开箱释放。若增加阻挡，需防止本端 `releaseMaid` 的碰撞检查把箱子自身判作障碍。 **处理结果** 已改为 2 × 2、存活阻挡和上游离地位移。释放仅排除箱子自身碰撞箱。客户端回归已验证首击召唤一名女仆，玩家穿行与祭坛净空待测。
+- [x] P2 / P5 召唤箱阶段与外观：上游 `setTextureIndex` 将 0–7 夹到 1–7，故 0 不出现，1 概率 2/8。本端 0–7 等概率。上游折叠后第 101 tick 清理且不存进度，本端第 100 tick 清理且保存 `CollapseTicks`。消失粒子上游 20 个、各轴散布 1、速度 0.2，本端 12 个、散布 0.5/0.25/0.5、速度 0.03。两端均掉一张纸。调整前区分旧档兼容与新生成规则。 **处理结果** 新箱颜色夹到 1–7，新存档不写进度，兼读旧 Color（含 0）和 CollapseTicks。第 101 tick 清理并采用上游粒子参数。客户端回归通过新旧档、32 帧渲染、动画同步与两种清理各掉一张纸。
+- [x] P2 / P3 雷击遗漏：上游 `EntityTombstone.thunderHit`、`EntitySit.thunderHit` 均为空，本端二者直接继承 `Entity`，没有经过已修复的 `AbstractEntityFromItem`。拒绝伤害仍会让旧版雷击回调改变燃烧计时。隔离地面火焰，检查墓碑和座位。女仆本体有专属雷击奖励，应独立保留。 **处理结果** 墓碑和临时座位均忽略直接雷击。已核对女仆专属逻辑未改，地火隔离实测待做。
+- [x] P3 弹幕存档：上游 `entity/projectile/EntityDanmaku.TYPE` 指定 `noSave()`。本端写入伤害、年龄、附魔和外观且未像 `MaidFishingHook` 一样拒绝常规区块保存。核对卸载后弹幕是否继续命中，区分停止新写入与兼容旧存档读取。 **处理结果** 弹幕拒绝 writeToNBTOptional，保留旧档读取。已核对区块保存路径，跨卸载命中待测。
+- [x] P3 / P5 实体追踪：9 种实体注册距离低于上游折算值，见本轮审计表。优先复测坐垫和临时座位在 10 格边界的乘客同步，并核对扫帚和辅助乘客座的同步范围。记录服务端视距、实际追踪及渲染剔除，避免把注册值直接当成可见距离。 **处理结果** 九种实体已按表对齐，扫帚辅助座位和坐垫转接实体均为 160 格，弹幕更新间隔 10 tick。已复查注册参数，多客户端边界待测。
+- [x] P5 音效与粒子：`EntityExtinguishingAgent` 仍用 `step.cloth`，上游 `WOOL_PLACE` 对应旧版 `dig.cloth`。上游 `ExtraLifeBauble` 经 `SpawnParticleMessage.HEART` 在客户端生成 8 个爱心，本端 `MaidBaubleHelper.useElixir` 发 5 个。溺水防护气泡均为 8 个，但上游在水平 ±1、脚底以上 0–0.5 格内生成并给向上 0.1 的速度，本端按身体中心和宽高散布。 **处理结果** 灭火剂使用 dig.cloth。饰品通过实体状态触发客户端粒子，爱心和气泡各 8 个，气泡按上游脚底范围及初速度生成。已核对参数，整包视听待测。
+- [x] P5 / P6 首次赠书：上游 `grant_book_on_first_join` 通过进度发放手册，配置触发器不检查已有手册。本端 `GiveGuideBookEvent` 已持书时直接标记领取，满包且无书时未发放也未标记，留待再次登录。验证启用赠书前已有手册、满包首次登录和重复登录，并保留本端内置手册实现。 **处理结果** 按领取标记发放，已有书不影响，满包掉落，发放失败可重试。已核对与魂符共用发放路径，重登待测。
+
+### 此前对齐与回归
+
 - [x] P2 扫帚拒绝登座时仍清路：按上游 `EntityBroom.pushEntities` 与 `MaidMountEvent` 只尝试首名候选，关闭骑乘时在生成临时座位前退出。确认登座后才同步座位和清路，登座失败则移除临时座位。模拟验证两名候选、连续 20 次拒绝、生成取消、登座失败和重新开启后成功登座。
 
 - [x] P2 坐垫与扫帚冲刺攻击：按上游 `AbstractEntityFromItem.skipAttackInteraction` 和 `knockback`，在 `hitByEntity` 及直接伤害入口检查交互权限。1.7.10 冲刺击退直接调用 `addVelocity`，两种载具共用空实现，保留已有运动速度。模拟验证保护区拦截、冲刺速度、无回收权限和允许回收掉落。

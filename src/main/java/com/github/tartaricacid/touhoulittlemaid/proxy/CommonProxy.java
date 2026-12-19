@@ -20,6 +20,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityBox;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityBroom;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityBroomSeat;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityChair;
+import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityChairMount;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityPowerPoint;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityTombstone;
@@ -160,6 +161,7 @@ public class CommonProxy {
         registerEntities();
         com.github.tartaricacid.touhoulittlemaid.item.enchantment.ModEnchantments.register();
         ModItems.register();
+        MinecraftForge.EVENT_BUS.register(ModItems.CHAIR);
         MinecraftForge.EVENT_BUS.register(ModItems.ENTITY_ID_COPY);
         ModBlocks.register();
         MaidChestLoot.register();
@@ -281,11 +283,10 @@ public class CommonProxy {
     }
 
     protected void registerEntities() {
-        // 80 blocks tracking range, 3 updates per second, send velocity.
-        EntityRegistry.registerModEntity(EntityMaid.class, "maid", 0, TouhouLittleMaid.INSTANCE, 80, 3, true);
-        // Seats are tiny and short-lived; a small tracking range is enough.
-        EntityRegistry.registerModEntity(EntitySit.class, "sit", 1, TouhouLittleMaid.INSTANCE, 10, 1, false);
-        EntityRegistry.registerModEntity(EntityChair.class, "chair", 2, TouhouLittleMaid.INSTANCE, 10, 1, false);
+        // Forge 1.7.10 uses blocks. Upstream clientTrackingRange is in chunks.
+        EntityRegistry.registerModEntity(EntityMaid.class, "maid", 0, TouhouLittleMaid.INSTANCE, 160, 3, true);
+        EntityRegistry.registerModEntity(EntitySit.class, "sit", 1, TouhouLittleMaid.INSTANCE, 160, 1, false);
+        EntityRegistry.registerModEntity(EntityChair.class, "chair", 2, TouhouLittleMaid.INSTANCE, 160, 1, false);
         // Forge 1.7.10 tracks in blocks; the upstream power entities use 6 and 4 chunks.
         EntityRegistry
             .registerModEntity(EntityPowerPoint.class, "power_point", 3, TouhouLittleMaid.INSTANCE, 96, 20, true);
@@ -297,14 +298,14 @@ public class CommonProxy {
             64,
             10,
             true);
-        EntityRegistry.registerModEntity(EntityBroom.class, "broom", 5, TouhouLittleMaid.INSTANCE, 80, 3, true);
+        EntityRegistry.registerModEntity(EntityBroom.class, "broom", 5, TouhouLittleMaid.INSTANCE, 160, 3, true);
         EntityRegistry
-            .registerModEntity(EntityBroomSeat.class, "broom_seat", 11, TouhouLittleMaid.INSTANCE, 80, 3, false);
-        EntityRegistry.registerModEntity(EntityFairy.class, "fairy", 6, TouhouLittleMaid.INSTANCE, 64, 3, true);
+            .registerModEntity(EntityBroomSeat.class, "broom_seat", 11, TouhouLittleMaid.INSTANCE, 160, 3, false);
+        EntityRegistry.registerModEntity(EntityFairy.class, "fairy", 6, TouhouLittleMaid.INSTANCE, 160, 3, true);
         EntityRegistry
-            .registerModEntity(EntityTombstone.class, "tombstone", 7, TouhouLittleMaid.INSTANCE, 80, 20, false);
-        EntityRegistry.registerModEntity(EntityBox.class, "box", 8, TouhouLittleMaid.INSTANCE, 64, 3, true);
-        EntityRegistry.registerModEntity(EntityDanmaku.class, "danmaku", 9, TouhouLittleMaid.INSTANCE, 64, 1, true);
+            .registerModEntity(EntityTombstone.class, "tombstone", 7, TouhouLittleMaid.INSTANCE, 160, 20, false);
+        EntityRegistry.registerModEntity(EntityBox.class, "box", 8, TouhouLittleMaid.INSTANCE, 160, 3, true);
+        EntityRegistry.registerModEntity(EntityDanmaku.class, "danmaku", 9, TouhouLittleMaid.INSTANCE, 96, 10, true);
         EntityRegistry.registerModEntity(
             com.github.tartaricacid.touhoulittlemaid.entity.projectile.MaidFishingHook.class,
             "fishing_hook",
@@ -320,11 +321,13 @@ public class CommonProxy {
             "extinguishing_agent",
             13,
             TouhouLittleMaid.INSTANCE,
-            32,
+            160,
             5,
             false);
         EntityRegistry
             .registerModEntity(EntityMaidArrow.class, "maid_arrow", 14, TouhouLittleMaid.INSTANCE, 64, 1, true);
+        EntityRegistry
+            .registerModEntity(EntityChairMount.class, "chair_mount", 15, TouhouLittleMaid.INSTANCE, 160, 3, false);
     }
 
     public void init(FMLInitializationEvent event) {}

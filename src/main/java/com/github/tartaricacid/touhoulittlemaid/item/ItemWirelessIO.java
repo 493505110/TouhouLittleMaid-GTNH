@@ -15,6 +15,7 @@ import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
+import com.github.tartaricacid.touhoulittlemaid.compat.backhand.BackhandCompat;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 import com.github.tartaricacid.touhoulittlemaid.gui.MaidGuiHandler;
 import com.github.tartaricacid.touhoulittlemaid.inventory.chest.ChestManager;
@@ -183,6 +184,9 @@ public class ItemWirelessIO extends Item {
     @Override
     public boolean onItemUse(ItemStack stack, EntityPlayer player, World world, int x, int y, int z, int side,
         float hitX, float hitY, float hitZ) {
+        if (BackhandCompat.isOffhandUse(player)) {
+            return false;
+        }
         TileEntity tile = world.getTileEntity(x, y, z);
         var chestType = ChestManager.INSTANCE.find(tile);
         if (chestType == null || chestType.getInventory(world, x, y, z, tile) == null
@@ -205,6 +209,9 @@ public class ItemWirelessIO extends Item {
 
     @Override
     public ItemStack onItemRightClick(ItemStack stack, World world, EntityPlayer player) {
+        if (BackhandCompat.isOffhandUse(player)) {
+            return stack;
+        }
         if (player instanceof EntityPlayerMP serverPlayer && player.getHeldItem() == stack) {
             int handSlot = player.inventory.currentItem;
             ItemStack beforeUse = stack.copy();

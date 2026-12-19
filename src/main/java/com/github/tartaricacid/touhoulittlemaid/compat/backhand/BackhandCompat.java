@@ -15,6 +15,10 @@ public final class BackhandCompat {
         return Loader.isModLoaded("backhand");
     }
 
+    public static boolean isOffhandUse(EntityPlayer player) {
+        return isLoaded() && isUsingOffhand(player);
+    }
+
     @Optional.Method(modid = "backhand")
     public static int getOffhandSlot(EntityPlayer player) {
         return BackhandUtils.getOffhandSlot(player);

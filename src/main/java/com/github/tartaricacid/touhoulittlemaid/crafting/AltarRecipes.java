@@ -13,6 +13,8 @@ import net.minecraft.item.ItemStack;
 import com.github.tartaricacid.touhoulittlemaid.block.ModBlocks;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 
+import cpw.mods.fml.common.registry.GameRegistry;
+
 /**
  * PORT: the altar recipes from
  * {@code data/touhou_little_maid/recipes/altar/*.json}. Forge item tags are
@@ -367,8 +369,8 @@ public final class AltarRecipes {
                 block(ModBlocks.SCARECROW),
                 ofBlock(Blocks.hay_block),
                 ofBlock(Blocks.hay_block),
-                ofStack(new ItemStack(Blocks.stone, 1, 1)),
-                ofStack(new ItemStack(Blocks.stone, 1, 1)),
+                granite(),
+                granite(),
                 ore("dustRedstone"),
                 ore("dustRedstone")));
         add(
@@ -440,7 +442,7 @@ public final class AltarRecipes {
                 ore("ingotGold"),
                 ore("dustRedstone"),
                 ore("ingotIron"),
-                of(Items.coal)));
+                ofStack(new ItemStack(Items.coal))));
         add(
             AltarRecipe.ofItem(
                 "servant_bell",
@@ -543,6 +545,21 @@ public final class AltarRecipes {
 
     private static AltarIngredient ofStack(ItemStack stack) {
         return AltarIngredient.of(stack);
+    }
+
+    // PORT: craft_scarecrow.json — GTNH disables Et Futurum stones. Resolve after mod pre-init,
+    // and avoid stoneGraniteRed which includes bricks and other processed variants.
+    private static AltarIngredient granite() {
+        return AltarIngredient.matching(stack -> stack.isItemEqual(graniteStack()), () -> List.of(graniteStack()));
+    }
+
+    private static ItemStack graniteStack() {
+        Block redGranite = GameRegistry.findBlock("gregtech", "gt.blockgranites");
+        if (redGranite != null) {
+            return new ItemStack(redGranite, 1, 8);
+        }
+        Block stone = GameRegistry.findBlock("etfuturum", "stone");
+        return stone == null ? new ItemStack(Blocks.stone) : new ItemStack(stone, 1, 1);
     }
 
     private static AltarIngredient wool(int meta) {

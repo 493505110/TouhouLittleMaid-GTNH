@@ -19,6 +19,7 @@ import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
+import com.github.tartaricacid.touhoulittlemaid.compat.backhand.BackhandCompat;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.init.MaidAchievements;
 import com.github.tartaricacid.touhoulittlemaid.util.MaidWorldHelper;
@@ -82,6 +83,9 @@ public class ItemServantBell extends Item {
 
     @Override
     public boolean itemInteractionForEntity(ItemStack stack, EntityPlayer player, EntityLivingBase target) {
+        if (BackhandCompat.isOffhandUse(player)) {
+            return false;
+        }
         if (target instanceof EntityMaid && ((EntityMaid) target).isOwnedBy(player)) {
             if (player.worldObj.isRemote) {
                 TouhouLittleMaid.PROXY.openServantBellSetGui((EntityMaid) target);

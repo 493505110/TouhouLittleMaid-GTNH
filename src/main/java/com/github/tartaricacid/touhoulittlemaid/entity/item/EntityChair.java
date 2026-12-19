@@ -89,7 +89,7 @@ public class EntityChair extends AbstractEntityFromItem {
             }
             return;
         }
-        if (!isNoGravity()) {
+        if (ridingEntity == null && !isNoGravity()) {
             motionY -= 0.04D;
             moveEntity(0, motionY, 0);
             motionY *= 0.98D;

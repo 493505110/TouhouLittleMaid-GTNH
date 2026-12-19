@@ -12,7 +12,6 @@ import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.DamageSource;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
-import net.minecraft.world.WorldServer;
 
 import org.apache.commons.lang3.mutable.MutableFloat;
 
@@ -163,9 +162,7 @@ public final class MaidBaubleHelper {
     private static void useElixir(EntityMaid maid, int slot) {
         damageBauble(maid, slot);
         maid.setHealth(maid.getMaxHealth());
-        if (maid.worldObj instanceof WorldServer server) {
-            server.func_147487_a("heart", maid.posX, maid.posY + 1.0D, maid.posZ, 5, 0.3D, 0.4D, 0.3D, 0.0D);
-        }
+        maid.worldObj.setEntityState(maid, EntityMaid.STATUS_BAUBLE_HEART);
         maid.worldObj.playSoundEffect(maid.posX, maid.posY, maid.posZ, "dig.glass", 1.0F, 1.0F);
         MaidAchievements.USE_UNDEAD_BAUBLE.award(maid.getOwner());
     }
@@ -208,27 +205,12 @@ public final class MaidBaubleHelper {
         } else if (item == ModItems.DROWN_PROTECT_BAUBLE) {
             // EntityLivingBase resets native 1.7.10 air to 300; there is no maximum-air attribute.
             maid.setAir(300);
-            spawnProtectionParticle(maid, "bubble");
+            maid.worldObj.setEntityState(maid, EntityMaid.STATUS_BAUBLE_BUBBLE);
         } else if (item == ModItems.MAGIC_PROTECT_BAUBLE) {
             maid.clearPotionEffectsFromProtection();
-            spawnProtectionParticle(maid, "cloud");
+            maid.worldObj.setEntityState(maid, EntityMaid.STATUS_BAUBLE_CLOUD);
         } else if (item == ModItems.FALL_PROTECT_BAUBLE || item == ModItems.PROJECTILE_PROTECT_BAUBLE) {
-            spawnProtectionParticle(maid, "cloud");
-        }
-    }
-
-    private static void spawnProtectionParticle(EntityMaid maid, String particle) {
-        if (maid.worldObj instanceof WorldServer server) {
-            server.func_147487_a(
-                particle,
-                maid.posX,
-                maid.posY + maid.height * 0.5D,
-                maid.posZ,
-                "bubble".equals(particle) ? 8 : 20,
-                maid.width * 0.5D,
-                maid.height * 0.5D,
-                maid.width * 0.5D,
-                0.02D);
+            maid.worldObj.setEntityState(maid, EntityMaid.STATUS_BAUBLE_CLOUD);
         }
     }
 

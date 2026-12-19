@@ -7,6 +7,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
+import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityChairMount;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 
 import cpw.mods.fml.common.Loader;
@@ -42,9 +43,25 @@ public final class EtFuturumBoatCompat {
         return boatType.isInstance(boat) ? (Entity) boat : null;
     }
 
+    public static boolean isEmptyBoat(Entity boat) {
+        return boat != null && getBoat(boat) == boat
+            && boat.riddenByEntity == null
+            && invoke(getPassengers, boat) instanceof List<?>passengers
+            && passengers.isEmpty();
+    }
+
+    public static boolean addChairMount(Entity boat, EntityChairMount mount) {
+        if (!isEmptyBoat(boat)) {
+            return false;
+        }
+        invoke(addToBoat, boat, mount);
+        return mount.ridingEntity == boat && boat.riddenByEntity == mount;
+    }
+
     public static boolean canAddMaid(Entity boat) {
         resolveMethods();
         if (boat == null || boatType == null
+            || EntityChairMount.hasEmptyChair(boat)
             || !boatType.isInstance(boat)
             || !Boolean.TRUE.equals(invoke(hasSeat, boat))) {
             return false;

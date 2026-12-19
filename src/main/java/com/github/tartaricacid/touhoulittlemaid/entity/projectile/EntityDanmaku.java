@@ -203,6 +203,12 @@ public class EntityDanmaku extends EntityThrowable {
     }
 
     @Override
+    public boolean writeToNBTOptional(NBTTagCompound tag) {
+        // PORT: EntityDanmaku.TYPE.noSave(). Keep reading existing chunks and explicit NBT snapshots.
+        return false;
+    }
+
+    @Override
     public void writeEntityToNBT(NBTTagCompound tag) {
         super.writeEntityToNBT(tag);
         tag.setFloat("DanmakuDamage", damage);

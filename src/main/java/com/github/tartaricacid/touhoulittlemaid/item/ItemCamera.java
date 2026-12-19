@@ -20,6 +20,7 @@ import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
+import com.github.tartaricacid.touhoulittlemaid.compat.backhand.BackhandCompat;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.init.InitSounds;
 import com.github.tartaricacid.touhoulittlemaid.init.MaidAchievements;
@@ -47,6 +48,9 @@ public class ItemCamera extends Item {
 
     @Override
     public ItemStack onItemRightClick(ItemStack stack, World world, EntityPlayer player) {
+        if (BackhandCompat.isOffhandUse(player)) {
+            return stack;
+        }
         EntityMaid maid = rayTraceMaid(player, SEARCH_DISTANCE);
         if (maid != null) {
             takePhoto(stack, world, player, maid);
@@ -56,6 +60,9 @@ public class ItemCamera extends Item {
 
     @Override
     public boolean itemInteractionForEntity(ItemStack stack, EntityPlayer player, EntityLivingBase target) {
+        if (BackhandCompat.isOffhandUse(player)) {
+            return false;
+        }
         if (stack.getItem() == this && target instanceof EntityMaid maid
             && maid.isEntityAlive()
             && maid.isOwnedBy(player)) {

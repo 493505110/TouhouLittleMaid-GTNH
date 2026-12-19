@@ -33,11 +33,7 @@ public final class GiveGuideBookEvent {
         if (!GeneralConfig.givePatchouliBook || persisted.getBoolean(RECEIVED_BOOK)) {
             return;
         }
-        if (!player.inventory.hasItem(ModItems.MEMORIZABLE_GENSOKYO)) {
-            player.inventory.addItemStackToInventory(new ItemStack(ModItems.MEMORIZABLE_GENSOKYO));
-        }
-        // Creative-mode inventories can consume a stack and report success even when full.
-        if (player.inventory.hasItem(ModItems.MEMORIZABLE_GENSOKYO)) {
+        if (giveReward(player, new ItemStack(ModItems.MEMORIZABLE_GENSOKYO))) {
             persisted.setBoolean(RECEIVED_BOOK, true);
             data.setTag(EntityPlayer.PERSISTED_NBT_TAG, persisted);
         }
@@ -49,6 +45,10 @@ public final class GiveGuideBookEvent {
             stack,
             player.getUniqueID()
                 .toString());
+        return giveReward(player, stack);
+    }
+
+    private static boolean giveReward(EntityPlayerMP player, ItemStack stack) {
         int slot = player.inventory.getFirstEmptyStack();
         if (slot >= 0) {
             player.inventory.setInventorySlotContents(slot, stack);

@@ -5,6 +5,7 @@ import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.UUID;
 
+import net.minecraft.entity.item.EntityBoat;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.init.Blocks;
 import net.minecraft.item.ItemStack;
@@ -89,6 +90,9 @@ public final class VehiclePlaceCancelSmoke {
             }
             for (boolean broom : new boolean[] { false, true }) blockInteractionCanceled(broom);
             require(scenarios == 18, "all vehicle placement cancellation cases completed");
+            installChair(false, false);
+            installChair(true, false);
+            installChair(false, true);
             System.out.println(
                 "VEHICLE_PLACE_CANCEL_PASS scenarios=" + scenarios
                     + " checks="
@@ -212,6 +216,48 @@ public final class VehiclePlaceCancelSmoke {
                 + " canceled="
                 + canceled
                 + " PASS");
+    }
+
+    private void installChair(boolean creative, boolean canceled) {
+        reset(false, creative, true);
+        EntityBoat boat = new EntityBoat(world, 72, 92, 72);
+        require(world.spawnEntityInWorld(boat), "spawn boat");
+        cancelJoin = canceled;
+        active = true;
+        try {
+            require(!player.interactWith(boat), "Forge consumes boat interaction");
+            require(joins == 1 && player.ridingEntity == null, "one chair attempted, player stays outside");
+            if (canceled) {
+                require(boat.riddenByEntity == null && source.stackSize == 1, "canceled join preserves chair");
+                return;
+            }
+            EntityChair chair = (EntityChair) joined;
+            require(boat.riddenByEntity == chair && chair.ridingEntity == boat, "mounted chair");
+            require(player.getHeldItem() == null && source.stackSize == 0, "both modes spend last chair");
+            require(
+                chair.getCustomName()
+                    .equals(source.getDisplayName()) && chair.getMountedHeight() == .375F
+                    && chair.getOwner()
+                        .equals(
+                            player.getUniqueID()
+                                .toString())
+                    && !chair.isTameableCanRide()
+                    && chair.isNoGravity(),
+                "chair settings and ownership");
+            NBTTagCompound saved = new NBTTagCompound();
+            require(chair.writeToNBTOptional(saved) && saved.hasKey("Riding"), "chair saves boat chain");
+            player.inventory.setInventorySlotContents(0, new ItemStack(ModItems.CHAIR));
+            player.interactWith(boat);
+            require(
+                joins == 1 && player.ridingEntity == chair
+                    && boat.riddenByEntity == chair
+                    && player.getHeldItem().stackSize == 1,
+                "occupied boat preserves chair and held stack");
+            player.mountEntity(null);
+        } finally {
+            active = false;
+            world.removeEntity(boat);
+        }
     }
 
     private void blockInteractionCanceled(boolean broom) {

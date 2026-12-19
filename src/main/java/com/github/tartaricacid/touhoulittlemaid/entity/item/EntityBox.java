@@ -4,6 +4,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Items;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
@@ -30,10 +31,10 @@ public class EntityBox extends Entity {
 
     public EntityBox(World world) {
         super(world);
-        setSize(1.6F, 1.6F);
+        setSize(2.0F, 2.0F);
         this.preventEntitySpawning = true;
         if (!world.isRemote) {
-            this.dataWatcher.updateObject(DATA_COLOR, (byte) this.rand.nextInt(8));
+            this.dataWatcher.updateObject(DATA_COLOR, (byte) Math.max(1, this.rand.nextInt(8)));
         }
     }
 
@@ -52,7 +53,7 @@ public class EntityBox extends Entity {
         return this.dataWatcher.getWatchableObjectByte(DATA_COLOR);
     }
 
-    /** PORT: upstream thirdStageTimeStamp; synchronized tick age also handles late tracking and saved boxes. */
+    /** PORT: synchronized tick age for late tracking, reset on reload like upstream thirdStageTicks. */
     public float getCollapseProgress(float partialTicks) {
         if (getStage() != COLLAPSED) {
             return 0;
@@ -89,11 +90,12 @@ public class EntityBox extends Entity {
             this.clientStage = stage;
             return;
         }
-        this.motionY = Math.max(this.motionY - 0.08D, -0.8D);
-        moveEntity(0, this.motionY, 0);
+        if (!onGround) {
+            moveEntity(motionX, motionY - 0.1D, motionZ);
+        }
         if (getStage() == COLLAPSED) {
             this.dataWatcher.updateObject(DATA_COLLAPSE_TICKS, ++this.collapseTicks);
-            if (this.collapseTicks >= CLEANUP_TICKS) {
+            if (this.collapseTicks > CLEANUP_TICKS) {
                 disappear();
             }
         }
@@ -128,8 +130,13 @@ public class EntityBox extends Entity {
     private boolean releaseMaid() {
         EntityMaid maid = new EntityMaid(this.worldObj);
         maid.setPosition(this.posX, this.posY, this.posZ);
-        return this.worldObj.getCollidingBoundingBoxes(maid, maid.boundingBox)
-            .isEmpty() && this.worldObj.spawnEntityInWorld(maid);
+        // The port creates the passenger on opening. Ignore only this box, not other obstructions.
+        for (AxisAlignedBB obstacle : worldObj.getCollidingBoundingBoxes(maid, maid.boundingBox)) {
+            if (obstacle != boundingBox) {
+                return false;
+            }
+        }
+        return worldObj.spawnEntityInWorld(maid);
     }
 
     private void disappear() {
@@ -138,7 +145,7 @@ public class EntityBox extends Entity {
         }
         setDead();
         if (this.worldObj instanceof WorldServer server) {
-            server.func_147487_a("explode", this.posX, this.posY + 0.25D, this.posZ, 12, 0.5D, 0.25D, 0.5D, 0.03D);
+            server.func_147487_a("explode", this.posX, this.posY + 0.25D, this.posZ, 20, 1, 1, 1, 0.2D);
             // PORT: upstream loot_tables/entities/box.json — one paper on either cleanup path.
             dropItem(Items.paper, 1);
         }
@@ -151,6 +158,11 @@ public class EntityBox extends Entity {
     }
 
     @Override
+    public AxisAlignedBB getBoundingBox() {
+        return isDead ? null : boundingBox;
+    }
+
+    @Override
     public boolean canBeCollidedWith() {
         return !this.isDead;
     }
@@ -158,15 +170,19 @@ public class EntityBox extends Entity {
     @Override
     protected void readEntityFromNBT(NBTTagCompound tag) {
         setStage(MathHelper.clamp_int(tag.getInteger("OpenStage"), CLOSED, COLLAPSED));
-        this.dataWatcher.updateObject(DATA_COLOR, (byte) MathHelper.clamp_int(tag.getInteger("Color"), 0, 7));
-        this.collapseTicks = MathHelper.clamp_int(tag.getInteger("CollapseTicks"), 0, CLEANUP_TICKS);
-        this.dataWatcher.updateObject(DATA_COLLAPSE_TICKS, this.collapseTicks);
+        if (tag.hasKey("TextureIndex")) {
+            dataWatcher.updateObject(DATA_COLOR, (byte) MathHelper.clamp_int(tag.getInteger("TextureIndex"), 1, 7));
+        } else if (tag.hasKey("Color")) {
+            // Preserve legacy color zero and finish any already saved animation once.
+            dataWatcher.updateObject(DATA_COLOR, (byte) MathHelper.clamp_int(tag.getInteger("Color"), 0, 7));
+            collapseTicks = MathHelper.clamp_int(tag.getInteger("CollapseTicks"), 0, CLEANUP_TICKS);
+            dataWatcher.updateObject(DATA_COLLAPSE_TICKS, collapseTicks);
+        }
     }
 
     @Override
     protected void writeEntityToNBT(NBTTagCompound tag) {
         tag.setInteger("OpenStage", getStage());
-        tag.setInteger("Color", getColorIndex());
-        tag.setInteger("CollapseTicks", this.collapseTicks);
+        tag.setInteger(getColorIndex() == 0 ? "Color" : "TextureIndex", getColorIndex());
     }
 }
