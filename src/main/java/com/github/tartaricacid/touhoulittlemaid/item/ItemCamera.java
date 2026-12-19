@@ -14,7 +14,6 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.EnumChatFormatting;
-import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.util.StatCollector;
 import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
@@ -27,8 +26,8 @@ import com.github.tartaricacid.touhoulittlemaid.init.MaidAchievements;
 
 /**
  * PORT: upstream {@code item/ItemCamera.java}. Right-clicking photographs a
- * nearby owned maid into an {@link ItemPhoto}. Upstream uses a ray trace
- * helper; 1.7.10 reimplements it with {@link AxisAlignedBB#calculateIntercept}.
+ * nearby owned maid into an {@link ItemPhoto}. Both entry points use the
+ * upstream util/MaidRayTraceHelper angle and visibility checks.
  */
 public class ItemCamera extends Item {
 
@@ -57,8 +56,10 @@ public class ItemCamera extends Item {
 
     @Override
     public boolean itemInteractionForEntity(ItemStack stack, EntityPlayer player, EntityLivingBase target) {
-        if (target instanceof EntityMaid && ((EntityMaid) target).isOwnedBy(player)) {
-            takePhoto(stack, player.worldObj, player, (EntityMaid) target);
+        if (stack.getItem() == this && target instanceof EntityMaid maid
+            && maid.isEntityAlive()
+            && maid.isOwnedBy(player)) {
+            onItemRightClick(stack, player.worldObj, player);
             return true;
         }
         return false;
@@ -74,8 +75,6 @@ public class ItemCamera extends Item {
             && world.getTotalWorldTime() >= readyAt.getOrDefault(player, 0L)
             && maid.isEntityAlive()
             && maid.isOwnedBy(player)
-            && player.getDistanceSqToEntity(maid) <= SEARCH_DISTANCE * SEARCH_DISTANCE
-            && player.canEntityBeSeen(maid)
             && !maid.isSleeping()) {
             ItemStack photo = new ItemStack(ModItems.PHOTO);
             // Captured maids resume following after release instead of returning to their old home.
@@ -179,30 +178,30 @@ public class ItemCamera extends Item {
         return world.spawnEntityInWorld(dropped);
     }
 
-    /** Closest owned maid whose hitbox the player's look vector crosses. */
+    /** PORT: upstream util/MaidRayTraceHelper — first angular match in world query order. */
     private static EntityMaid rayTraceMaid(EntityPlayer player, double distance) {
-        Vec3 start = Vec3.createVectorHelper(player.posX, player.posY + player.getEyeHeight(), player.posZ);
-        Vec3 look = player.getLook(1.0F);
-        Vec3 end = start.addVector(look.xCoord * distance, look.yCoord * distance, look.zCoord * distance);
+        Vec3 look = player.getLook(1.0F)
+            .normalize();
+        // Local players already include the camera offset in posY on 1.7.10.
+        double eyeY = player.posY + player.getEyeHeight();
         AxisAlignedBB search = player.boundingBox.expand(distance, distance, distance);
-        EntityMaid best = null;
-        double bestDistance = distance * distance;
         for (Object obj : player.worldObj.getEntitiesWithinAABB(EntityMaid.class, search)) {
             EntityMaid maid = (EntityMaid) obj;
-            if (!maid.isEntityAlive() || !maid.isOwnedBy(player) || !player.canEntityBeSeen(maid)) {
+            if (!maid.isEntityAlive() || !maid.isOwnedBy(player)) {
                 continue;
             }
-            MovingObjectPosition hit = maid.boundingBox.expand(0.15D, 0.15D, 0.15D)
-                .calculateIntercept(start, end);
-            if (hit != null) {
-                double squared = start.squareDistanceTo(hit.hitVec);
-                if (squared < bestDistance) {
-                    bestDistance = squared;
-                    best = maid;
-                }
+            Vec3 direction = Vec3.createVectorHelper(
+                maid.posX - player.posX,
+                maid.boundingBox.minY + maid.getEyeHeight() * 2.0D / 3.0D - eyeY,
+                maid.posZ - player.posZ);
+            if (look.dotProduct(direction.normalize()) > 1.0D - 0.075D / direction.lengthVector()
+                // 1.7.10 can skip a solid voxel when a negative diagonal crosses two grid planes at once.
+                && player.canEntityBeSeen(maid)
+                && maid.canEntityBeSeen(player)) {
+                return maid;
             }
         }
-        return best;
+        return null;
     }
 
     @Override

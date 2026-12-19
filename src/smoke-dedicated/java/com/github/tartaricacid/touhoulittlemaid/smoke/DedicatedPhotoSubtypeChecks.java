@@ -353,6 +353,8 @@ public final class DedicatedPhotoSubtypeChecks {
                 this.world.spawnEntityInWorld(maid) && maid.isOwnedBy(owner),
                 "actual subclass camera target joins its owner's world");
             ItemStack camera = new ItemStack(ModItems.CAMERA);
+            owner.rotationYaw = 90.0F;
+            owner.rotationPitch = 15.0F;
             owner.inventory.setInventorySlotContents(0, camera);
             require(owner.interactWith(maid), "real camera entity interaction accepts its owned subclass");
             require(

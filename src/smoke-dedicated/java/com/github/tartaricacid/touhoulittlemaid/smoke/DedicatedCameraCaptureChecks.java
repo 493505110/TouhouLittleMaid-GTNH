@@ -135,6 +135,8 @@ public final class DedicatedCameraCaptureChecks {
         tag.setString("CameraFixture", allPoints ? "complete" : "partial");
         camera.setTagCompound(tag);
         ItemStack originalCamera = camera.copy();
+        owner.rotationYaw = 90.0F;
+        owner.rotationPitch = 15.0F;
         owner.inventory.setInventorySlotContents(0, camera);
         this.activeMaid = maid;
         this.cancelPhoto = true;

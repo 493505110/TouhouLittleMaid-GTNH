@@ -13577,3 +13577,18 @@ JDK 25，使用默认配置缓存。
 `run-1797678745755` 和 `run-1797678793270`。
 7 个场景共 111 项断言。魂符在实际收回并等待 20 tick 后拒绝缺失、空白和他人的主人字段，
 原主可正常释放。初始魂符拒绝他人锁定，全零 UUID 可用。未实测客户端提示颜色和显示名称。
+
+## 484. P2 相机瞄准与遮挡
+
+JDK 25，使用默认配置缓存。
+
+```powershell
+.\gradlew.bat -I scripts/maid-stored-motion-smoke.gradle -I scripts/maid-client-smoke.gradle spotlessApply build runServer runClient --offline --console=plain
+```
+
+首轮负 X、负 Z 对角线单方块遮挡失败，加入反向视线判定后保留原例和正面遮挡例。
+客户端等待真实区块加载，按实际眼位瞄准，并在移除测试实体前检查存活。
+`_work/camera-final4.log` 记录专服 7 场景、116 项断言通过，包括背向右击、正面和对角线
+遮挡、移除遮挡后距离平方 72 的目标、取消掉落与重试。客户端相机预测和胶片网络粒子
+各 20 个，visual 通过。未单独跑专服日程回滚和子类专项，未实测多个候选的顺序。
+Gradle 构建成功，退出码 0。日志末尾仍有无堆栈的 Client Shutdown Thread 异常。

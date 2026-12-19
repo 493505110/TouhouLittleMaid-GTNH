@@ -192,6 +192,30 @@ public final class DedicatedStoredMaidMotionChecks {
         ItemStack camera = new ItemStack(ModItems.CAMERA);
         this.player.inventory.setInventorySlotContents(0, camera);
         this.cancelPhotoDrop = true;
+        this.player.rotationYaw = -90.0F;
+        this.player.rotationPitch = 0.0F;
+        check(this.player.interactWith(source), "owned interaction consumes the click even facing away");
+        check(this.photoDrop == null && this.itemEventData == null, "direct interaction cannot bypass aim");
+        this.player.rotationYaw = 90.0F;
+        this.player.rotationPitch = 15.0F;
+        this.world.setBlock(x + 1, Y + 1, Z, Blocks.stone);
+        try {
+            ModItems.CAMERA.onItemRightClick(camera, this.world, this.player);
+            check(this.photoDrop == null && this.itemEventData == null, "wall blocks the camera");
+        } finally {
+            this.world.setBlockToAir(x + 1, Y + 1, Z);
+        }
+        this.player.setPosition(x + 6.5D, Y, Z + 6.5D);
+        this.player.rotationYaw = 135.0F;
+        this.player.rotationPitch = 4.0F;
+        check(this.player.getDistanceSqToEntity(source) > 64, "diagonal target beyond eight-block sphere");
+        this.world.setBlock(x + 3, Y + 1, Z + 3, Blocks.stone);
+        try {
+            ModItems.CAMERA.onItemRightClick(camera, this.world, this.player);
+            check(this.photoDrop == null && this.itemEventData == null, "diagonal wall blocks the camera");
+        } finally {
+            this.world.setBlockToAir(x + 3, Y + 1, Z + 3);
+        }
         check(this.player.interactWith(source), "native player interaction dispatches the camera");
         check(
             this.photoDrop != null && !this.world.loadedEntityList.contains(this.photoDrop),
@@ -202,6 +226,9 @@ public final class DedicatedStoredMaidMotionChecks {
         this.photoDrop = null;
         this.itemEventData = null;
         this.cancelPhotoDrop = false;
+        this.player.setPosition(x + 2.5D, Y, Z + 0.5D);
+        this.player.rotationYaw = 90.0F;
+        this.player.rotationPitch = 15.0F;
         check(this.player.interactWith(source), "same native camera retries immediately after canceled drop");
         check(this.photoDrop != null && source.isDead, "successful camera emits a photo and removes source");
         check(this.itemEventData != null, "camera ToItem event observed");

@@ -30,7 +30,8 @@ public final class MaidReleaseParticleSmoke {
     private static final int X = 8;
     private static final int Y = 80;
     private static final int Z = 10;
-    private static final int CAMERA_X = -8;
+    private static final int CAMERA_X = 0;
+    private static final int CAMERA_Z = 5;
     private static final MaidReleaseParticleSmoke INSTANCE = new MaidReleaseParticleSmoke();
     private static RecordingRenderer recorder;
     private static RecordingAccess observer;
@@ -63,6 +64,8 @@ public final class MaidReleaseParticleSmoke {
             || mc.thePlayer == null
             || mc.effectRenderer == null
             || mc.renderViewEntity == null
+            || mc.theWorld.getChunkFromBlockCoords(CAMERA_X, CAMERA_Z)
+                .isEmpty()
             || mc.thePlayer.getDistanceSq(0.5D, Y, 0.5D) > 4.0D) return;
         original = mc.effectRenderer;
         originalParticleSetting = mc.gameSettings.particleSetting;
@@ -75,16 +78,31 @@ public final class MaidReleaseParticleSmoke {
 
         EntityMaid clientMaid = new EntityMaid(mc.theWorld);
         clientMaid.setMaidOwner(mc.thePlayer);
-        clientMaid.setPosition(CAMERA_X, Y, Z);
+        clientMaid.setPosition(CAMERA_X, Y, CAMERA_Z);
         ItemStack camera = new ItemStack(ModItems.CAMERA);
-        require(
-            ModItems.CAMERA.itemInteractionForEntity(camera, mc.thePlayer, clientMaid),
-            "camera accepts an owned client maid without a server capture");
-        observer.verifyAt(CAMERA_X, Y, Z);
-        recorder.verifyAt(CAMERA_X, Y, Z);
-        require(
-            clientMaid.isEntityAlive() && camera.getItemDamage() == 0,
-            "camera client prediction leaves the maid and camera unchanged");
+        float yaw = mc.thePlayer.rotationYaw;
+        float pitch = mc.thePlayer.rotationPitch;
+        mc.theWorld.addEntityToWorld(-900012, clientMaid);
+        try {
+            require(clientMaid.addedToChunk, "camera target in loaded chunk");
+            double dx = CAMERA_X - mc.thePlayer.posX;
+            double dz = CAMERA_Z - mc.thePlayer.posZ;
+            double dy = mc.thePlayer.posY + mc.thePlayer.getEyeHeight() - Y - clientMaid.getEyeHeight() * 2.0D / 3;
+            mc.thePlayer.rotationYaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+            mc.thePlayer.rotationPitch = (float) Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz)));
+            require(
+                ModItems.CAMERA.itemInteractionForEntity(camera, mc.thePlayer, clientMaid),
+                "camera accepts an owned client maid without a server capture");
+            require(
+                clientMaid.isEntityAlive() && camera.getItemDamage() == 0,
+                "camera client prediction leaves the maid and camera unchanged");
+        } finally {
+            mc.thePlayer.rotationYaw = yaw;
+            mc.thePlayer.rotationPitch = pitch;
+            mc.theWorld.removeEntityFromWorld(-900012);
+        }
+        observer.verifyAt(CAMERA_X, Y, CAMERA_Z);
+        recorder.verifyAt(CAMERA_X, Y, CAMERA_Z);
         cameraPassed = true;
         System.out.println("MAID_CAMERA_CLOUD_PASS clouds=20 clientPrediction=true");
         // Publish readiness only after both client observers are installed. The server request
@@ -152,9 +170,9 @@ public final class MaidReleaseParticleSmoke {
             passed && cameraPassed,
             "camera prediction and integrated server film release create 20 client clouds each");
         observer.verifyAt(X, Y, Z);
-        observer.verifyAt(CAMERA_X, Y, Z);
+        observer.verifyAt(CAMERA_X, Y, CAMERA_Z);
         recorder.verifyAt(X, Y, Z);
-        recorder.verifyAt(CAMERA_X, Y, Z);
+        recorder.verifyAt(CAMERA_X, Y, CAMERA_Z);
     }
 
     static void restore(Minecraft mc) {
@@ -191,7 +209,7 @@ public final class MaidReleaseParticleSmoke {
         @Override
         public synchronized void addEffect(EntityFX particle) {
             if (particle instanceof EntityCloudFX && (at(particle.posX, particle.posY, particle.posZ, X, Y, Z)
-                || at(particle.posX, particle.posY, particle.posZ, CAMERA_X, Y, Z))) {
+                || at(particle.posX, particle.posY, particle.posZ, CAMERA_X, Y, CAMERA_Z))) {
                 clouds.add(new ParticleSample(particle.posX, particle.posY, particle.posZ, 0, 0, 0));
             }
             super.addEffect(particle);
@@ -221,7 +239,7 @@ public final class MaidReleaseParticleSmoke {
         @Override
         public synchronized void spawnParticle(String name, double x, double y, double z, double motionX,
             double motionY, double motionZ) {
-            if ("cloud".equals(name) && (at(x, y, z, X, Y, Z) || at(x, y, z, CAMERA_X, Y, Z))) {
+            if ("cloud".equals(name) && (at(x, y, z, X, Y, Z) || at(x, y, z, CAMERA_X, Y, CAMERA_Z))) {
                 clouds.add(new ParticleSample(x, y, z, motionX, motionY, motionZ));
             }
         }
