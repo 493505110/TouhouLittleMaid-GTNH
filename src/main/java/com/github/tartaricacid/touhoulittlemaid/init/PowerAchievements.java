@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.init.Blocks;
 import net.minecraft.item.ItemStack;
 import net.minecraft.stats.Achievement;
 import net.minecraftforge.common.AchievementPage;
@@ -24,7 +25,7 @@ public final class PowerAchievements {
             "touhou_little_maid.build_altar",
             0,
             0,
-            ModItems.HAKUREI_GOHEI,
+            new ItemStack(Blocks.wool, 1, 14),
             null).registerStat();
         pickupPowerPoint = new Achievement(
             "achievement.touhou_little_maid.pickup_power_point",

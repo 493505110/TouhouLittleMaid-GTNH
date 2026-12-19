@@ -104,7 +104,13 @@ public enum MaidAchievements {
                 entry.column,
                 entry.row,
                 entry.icon.get(),
-                null).registerStat();
+                null);
+            switch (entry) {
+                case ALL_NETHERITE_EQUIPMENT, KILL_SLIME_300, KILL_WITHER, KILL_DRAGON -> entry.achievement
+                    .setSpecial();
+                default -> {}
+            }
+            entry.achievement.registerStat();
             page.add(entry.achievement);
         }
     }
