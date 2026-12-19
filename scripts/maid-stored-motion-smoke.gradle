@@ -39,8 +39,11 @@ gradle.beforeProject { p ->
                 javaLauncher.set(p.javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) })
                 systemProperty('gradlestart.bouncerServer', 'com.gtnewhorizons.retrofuturabootstrap.Main')
                 systemProperty('tlm.storedMotion.case', (p.findProperty('storedMotionCase') ?: 'all').toString())
+                def requestedDir = p.findProperty('storedMotionDir')
+                def customDir = requestedDir ? p.file(requestedDir) : null
+                def smokeRoot = p.file('_work/maid-stored-motion-smoke')
                 doFirst {
-                    def run = p.file(p.findProperty('storedMotionDir') ?: "_work/maid-stored-motion-smoke/run-${System.currentTimeMillis()}")
+                    def run = customDir ?: new File(smokeRoot, "run-${System.currentTimeMillis()}")
                     if (run.exists()) throw new GradleException('Stored motion smoke requires a fresh world: ' + run)
                     run.mkdirs()
                     workingDir(run)

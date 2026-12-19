@@ -13561,3 +13561,19 @@ JDK 25，使用默认配置缓存。
 验证世界碰撞查询、低顶登座、女仆座高、单乘通过和双乘受阻、驾驶时不可选取、
 单行灰色说明及既有放置、名称和渲染用例。未手测改键提示、组合键、失焦和鼠标捕获，
 未单独测量阴影。退出末尾再次出现 `Exception in thread "Client Shutdown Thread"`，无后续堆栈。
+
+## 483. P2 魂符归属与释放
+
+JDK 25，使用默认配置缓存。
+
+```powershell
+.\gradlew.bat -I scripts/maid-stored-motion-smoke.gradle spotlessApply build runServer --offline --console=plain
+```
+
+首次专服断言通过，但 `:runServer` 的 doFirst 捕获 DefaultProject，Gradle 报
+`cannot serialize object of type 'org.gradle.api.internal.project.DefaultProject'`。
+将项目路径解析移到配置阶段，运行时仍生成新目录。重跑和复用缓存均通过，
+见 `_work/slab-final.log`、`_work/slab-reuse.log`，世界目录分别为
+`run-1797678745755` 和 `run-1797678793270`。
+7 个场景共 111 项断言。魂符在实际收回并等待 20 tick 后拒绝缺失、空白和他人的主人字段，
+原主可正常释放。初始魂符拒绝他人锁定，全零 UUID 可用。未实测客户端提示颜色和显示名称。

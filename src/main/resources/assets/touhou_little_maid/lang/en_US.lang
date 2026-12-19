@@ -451,7 +451,7 @@ item.touhou_little_maid.broom.name=Marisa's Broom
 tooltips.touhou_little_maid.broom.desc=Right click a block to place the broom.
 
 item.touhou_little_maid.smart_slab_init.name=Soul Spell
-item.touhou_little_maid.smart_slab_empty.name=Soul Spell (Empty)
+item.touhou_little_maid.smart_slab_empty.name=Soul Spell
 item.touhou_little_maid.smart_slab_has_maid.name=Soul Spell
 item.touhou_little_maid.photo.name=Photo
 item.touhou_little_maid.film.name=Film

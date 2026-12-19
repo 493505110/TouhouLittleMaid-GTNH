@@ -1,6 +1,7 @@
 package com.github.tartaricacid.touhoulittlemaid.item;
 
 import java.util.List;
+import java.util.UUID;
 
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.EnumRarity;
@@ -25,7 +26,7 @@ import com.github.tartaricacid.touhoulittlemaid.util.PlaceHelper;
  *
  * <p>
  * The altar locks INIT slabs to the crafting player UUID. Stored maids
- * keep their owner, and failed restoration preserves the slab.
+ * require a matching owner before attempting restoration.
  * </p>
  */
 public class ItemSmartSlab extends AbstractStoreMaidItem {
@@ -35,6 +36,7 @@ public class ItemSmartSlab extends AbstractStoreMaidItem {
         return EnumRarity.rare;
     }
 
+    private static final String NIL_UUID = new UUID(0L, 0L).toString();
     private static final String INIT_MAID_OWNER = "InitMaidOwner";
     private static final String EMPTY_SLAB_READY = "TlmEmptySlabReady";
     private static final String FILLED_SLAB_READY = "TlmFilledSlabReady";
@@ -108,11 +110,11 @@ public class ItemSmartSlab extends AbstractStoreMaidItem {
     @Override
     public boolean onItemUse(ItemStack stack, EntityPlayer player, World world, int x, int y, int z, int side,
         float hitX, float hitY, float hitZ) {
-        if (side != 1) {
+        if (player == null) {
             return false;
         }
-        if (PlaceHelper.notSuitableForPlaceMaid(world, x, y, z)) {
-            if (!world.isRemote) {
+        if (side != 1 || PlaceHelper.notSuitableForPlaceMaid(world, x, y, z)) {
+            if (world.isRemote) {
                 player.addChatMessage(
                     new ChatComponentTranslation("message.touhou_little_maid.photo.not_suitable_for_place_maid"));
             }
@@ -120,14 +122,8 @@ public class ItemSmartSlab extends AbstractStoreMaidItem {
         }
         if (type == Type.INIT) {
             String initOwner = getInitMaidOwner(stack);
-            if (!initOwner.isEmpty() && !initOwner.equals(
-                player.getUniqueID()
-                    .toString())) {
-                if (!world.isRemote) {
-                    player.addChatMessage(
-                        new ChatComponentTranslation("tooltips.touhou_little_maid.smart_slab.not_your_maid"));
-                }
-                return false;
+            if (!initOwner.isEmpty() && !NIL_UUID.equals(initOwner) && !isOwner(player, initOwner)) {
+                return denyRelease(player);
             }
             if (!world.isRemote) {
                 if (!MaidNumCapability.checkLimit(player)) {
@@ -151,14 +147,8 @@ public class ItemSmartSlab extends AbstractStoreMaidItem {
             }
             NBTTagCompound data = getMaidData(stack);
             String owner = data.getString("OwnerUUID");
-            if (!owner.isEmpty() && !owner.equals(
-                player.getUniqueID()
-                    .toString())) {
-                if (!world.isRemote) {
-                    player.addChatMessage(
-                        new ChatComponentTranslation("tooltips.touhou_little_maid.smart_slab.not_your_maid"));
-                }
-                return false;
+            if (!isOwner(player, owner)) {
+                return denyRelease(player);
             }
             if (!world.isRemote) {
                 // PORT: upstream spawnFromStore replaces the slab after attempting addFreshEntity, regardless of
@@ -168,6 +158,23 @@ public class ItemSmartSlab extends AbstractStoreMaidItem {
             }
             spawnEffects(world, x + 0.5D, y + 1.0D, z + 0.5D);
             return true;
+        }
+        return false;
+    }
+
+    private static boolean isOwner(EntityPlayer player, String owner) {
+        return player.getUniqueID()
+            .toString()
+            .equalsIgnoreCase(owner);
+    }
+
+    private static boolean denyRelease(EntityPlayer player) {
+        if (!player.worldObj.isRemote) {
+            ChatComponentTranslation message = new ChatComponentTranslation(
+                "tooltips.touhou_little_maid.smart_slab.not_your_maid");
+            message.getChatStyle()
+                .setColor(EnumChatFormatting.DARK_RED);
+            player.addChatMessage(message);
         }
         return false;
     }

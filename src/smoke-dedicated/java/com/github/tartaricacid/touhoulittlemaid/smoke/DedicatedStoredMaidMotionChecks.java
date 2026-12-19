@@ -30,6 +30,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.item.AbstractStoreMaidItem;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemCamera;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemFilm;
+import com.github.tartaricacid.touhoulittlemaid.item.ItemSmartSlab;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 import com.mojang.authlib.GameProfile;
 
@@ -283,6 +284,23 @@ public final class DedicatedStoredMaidMotionChecks {
         this.expectedJoinId = this.slabId;
         this.observeJoin = true;
         check(this.player.getHeldItem() == this.slab, "stored slab remains held across actual cooldown ticks");
+        for (String owner : new String[] { null, "", UUID.randomUUID()
+            .toString() }) {
+            ItemStack invalid = this.slab.copy();
+            NBTTagCompound snapshot = invalid.getTagCompound()
+                .getCompoundTag(AbstractStoreMaidItem.MAID_INFO);
+            if (owner == null) {
+                snapshot.removeTag("OwnerUUID");
+            } else {
+                snapshot.setString("OwnerUUID", owner);
+            }
+            this.player.inventory.setInventorySlotContents(0, invalid);
+            check(!use(invalid, x, 0.5F, 0.5F), "reject missing, empty or foreign owner");
+            check(
+                this.player.getHeldItem() == invalid && this.joined == null && this.transformEvents == 0,
+                "rejected slab stays held without transformation or join");
+        }
+        this.player.inventory.setInventorySlotContents(0, this.slab);
         check(use(this.slab, x, 0.5F, 0.5F), "native block use releases actual captured slab after cooldown");
         check(this.transformEvents == 1, "stored slab transformation precedes full load");
         verifyJoined(STORED, x + 0.5D, Y, Z + 0.5D, 0, 0);
@@ -295,6 +313,18 @@ public final class DedicatedStoredMaidMotionChecks {
             this.player.getHeldItem()
                 .getItem() == ModItems.SMART_SLAB_EMPTY,
             "release replaces slab with empty variant");
+        ItemStack initial = new ItemStack(ModItems.SMART_SLAB_INIT);
+        this.player.inventory.setInventorySlotContents(0, initial);
+        ItemSmartSlab.setInitMaidOwner(
+            initial,
+            UUID.randomUUID()
+                .toString());
+        check(!use(initial, x, 0.5F, 0.5F) && this.player.getHeldItem() == initial, "foreign initial lock");
+        ItemSmartSlab.setInitMaidOwner(initial, new UUID(0, 0).toString());
+        check(
+            use(initial, x, 0.5F, 0.5F) && this.player.getHeldItem()
+                .getItem() == ModItems.SMART_SLAB_EMPTY,
+            "nil initial owner permits summoning");
     }
 
     private void film(int x) {

@@ -451,7 +451,7 @@ item.touhou_little_maid.broom.name=魔理沙的扫帚
 tooltips.touhou_little_maid.broom.desc=右击方块放置扫帚。
 
 item.touhou_little_maid.smart_slab_init.name=魂符
-item.touhou_little_maid.smart_slab_empty.name=魂符（空）
+item.touhou_little_maid.smart_slab_empty.name=魂符
 item.touhou_little_maid.smart_slab_has_maid.name=魂符
 item.touhou_little_maid.photo.name=照片
 item.touhou_little_maid.film.name=胶片
