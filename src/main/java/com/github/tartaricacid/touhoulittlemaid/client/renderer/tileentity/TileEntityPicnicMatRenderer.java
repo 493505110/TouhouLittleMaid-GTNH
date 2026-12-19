@@ -4,10 +4,9 @@ import java.util.HashSet;
 import java.util.Set;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.entity.RenderItem;
-import net.minecraft.client.renderer.entity.RenderManager;
+import net.minecraft.client.renderer.ItemRenderer;
+import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.tileentity.TileEntitySpecialRenderer;
-import net.minecraft.entity.item.EntityItem;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 
@@ -24,13 +23,13 @@ import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityPicnicMat;
  * bedrock mat covers the full 5x5 footprint. Baskets, bread and cake model
  * parts hide while their storage slots are empty, mirroring upstream's
  * {@code getPart(...).visible} toggles. Food in slots 3-8 is rendered as
- * dropped items through {@link RenderItem}.
+ * fixed, extruded icons without entity bobbing or automatic stack copies.
  */
 public class TileEntityPicnicMatRenderer extends TileEntitySpecialRenderer {
 
     private static final String MODEL = "picnic_mat";
 
-    private EntityItem dummy;
+    private static final float[] YAW = { 0, 180, 270, 90 }; // North, south, west, east.
 
     @Override
     public void renderTileEntityAt(TileEntity tile, double x, double y, double z, float partialTicks) {
@@ -48,12 +47,13 @@ public class TileEntityPicnicMatRenderer extends TileEntitySpecialRenderer {
         TileEntityPicnicMat mat = (TileEntityPicnicMat) tile;
         int facing = meta & BlockPicnicMat.META_FACING_MASK;
 
+        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_TEXTURE_BIT);
         GL11.glPushMatrix();
         try {
             GL11.glTranslated(x, y, z);
             GL11.glTranslatef(0.5F, 1.5F, 0.5F);
             GL11.glRotatef(180.0F, 0.0F, 0.0F, 1.0F);
-            GL11.glRotatef(180.0F - facing * 90.0F, 0.0F, 1.0F, 0.0F);
+            GL11.glRotatef(YAW[facing], 0.0F, 1.0F, 0.0F);
 
             GL11.glDisable(GL11.GL_LIGHTING);
             GL11.glEnable(GL11.GL_ALPHA_TEST);
@@ -76,10 +76,9 @@ public class TileEntityPicnicMatRenderer extends TileEntitySpecialRenderer {
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
             StaticGeoModelRenderer.renderBedrock(model, StaticGeoModelLoader.texture(MODEL), hidden);
 
-            GL11.glEnable(GL11.GL_CULL_FACE);
-            GL11.glEnable(GL11.GL_LIGHTING);
         } finally {
             GL11.glPopMatrix();
+            GL11.glPopAttrib();
         }
     }
 
@@ -102,39 +101,43 @@ public class TileEntityPicnicMatRenderer extends TileEntitySpecialRenderer {
             GL11.glRotatef(-90.0F, 1.0F, 0.0F, 0.0F);
             GL11.glTranslatef(fx, fy, fz);
             GL11.glScalef(0.4F, 0.4F, 0.4F);
-            renderSingleItem(stack, 0);
-            // Upstream fakes a pile: one extra item per ten in the stack.
-            int pile = Math.min(stack.stackSize / 10, 5);
-            for (int i = 0; i < pile; i++) {
-                GL11.glPushMatrix();
-                try {
-                    GL11.glTranslatef((float) Math.sin(i) * 0.05F, (float) Math.cos(i) * 0.03F, -0.07F);
-                    GL11.glRotatef((float) Math.cos(i) * 60.0F, 0.0F, 0.0F, 1.0F);
-                    renderSingleItem(stack, i + 1);
-                } finally {
-                    GL11.glPopMatrix();
-                }
+            renderFixedItem(stack);
+            for (int i = 0; i < stack.stackSize / 10; i++) {
+                GL11.glTranslated(Math.sin(i) * 0.05D, Math.cos(i) * 0.03D, -0.07D);
+                GL11.glRotatef((float) Math.cos(i) * 60.0F, 0.0F, 0.0F, -1.0F);
+                renderFixedItem(stack);
             }
         } finally {
             GL11.glPopMatrix();
-            GL11.glEnable(GL11.GL_TEXTURE_2D);
-            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
         }
     }
 
-    private void renderSingleItem(ItemStack stack, int variant) {
-        if (Minecraft.getMinecraft().theWorld == null) {
-            return;
+    private void renderFixedItem(ItemStack stack) {
+        var textures = Minecraft.getMinecraft()
+            .getTextureManager();
+        textures.bindTexture(textures.getResourceLocation(stack.getItemSpriteNumber()));
+        var item = stack.getItem();
+        int passes = item.getRenderPasses(stack.getItemDamage());
+        GL11.glPushMatrix();
+        try {
+            GL11.glTranslatef(-0.5F, -0.5F, 0.03125F);
+            for (int pass = 0; pass < passes; pass++) {
+                var icon = item.getIcon(stack, pass);
+                if (icon == null) continue;
+                int rgb = item.getColorFromItemStack(stack, pass);
+                GL11.glColor3f((rgb >> 16 & 255) / 255F, (rgb >> 8 & 255) / 255F, (rgb & 255) / 255F);
+                ItemRenderer.renderItemIn2D(
+                    Tessellator.instance,
+                    icon.getMaxU(),
+                    icon.getMinV(),
+                    icon.getMinU(),
+                    icon.getMaxV(),
+                    icon.getIconWidth(),
+                    icon.getIconHeight(),
+                    0.0625F);
+            }
+        } finally {
+            GL11.glPopMatrix();
         }
-        ItemStack single = stack.copy();
-        single.stackSize = 1;
-        if (this.dummy == null || this.dummy.worldObj != Minecraft.getMinecraft().theWorld) {
-            this.dummy = new EntityItem(Minecraft.getMinecraft().theWorld, 0.0D, 0.0D, 0.0D, single);
-        }
-        this.dummy.setEntityItemStack(single);
-        this.dummy.hoverStart = variant * 0.7F;
-        this.dummy.age = variant * 9;
-        RenderManager.instance.getEntityRenderObject(this.dummy)
-            .doRender(this.dummy, 0.0D, 0.0D, 0.0D, 0.0F, 0.0F);
     }
 }

@@ -23,6 +23,7 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.network.play.server.S35PacketUpdateTileEntity;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.IChatComponent;
@@ -31,6 +32,8 @@ import net.minecraft.util.Vec3;
 import net.minecraft.world.WorldServer;
 import net.minecraft.world.WorldSettings;
 import net.minecraft.world.WorldType;
+import net.minecraftforge.client.IItemRenderer.ItemRenderType;
+import net.minecraftforge.client.MinecraftForgeClient;
 import net.minecraftforge.common.util.FakePlayer;
 
 import org.lwjgl.BufferUtils;
@@ -42,16 +45,21 @@ import com.github.tartaricacid.touhoulittlemaid.block.BlockGomoku;
 import com.github.tartaricacid.touhoulittlemaid.block.BlockWChess;
 import com.github.tartaricacid.touhoulittlemaid.block.ModBlocks;
 import com.github.tartaricacid.touhoulittlemaid.block.properties.GomokuPart;
+import com.github.tartaricacid.touhoulittlemaid.client.renderer.item.PicnicBasketItemRenderer;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.tileentity.BoardResultRenderer;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.tileentity.TileEntityCChessRenderer;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.tileentity.TileEntityGomokuRenderer;
+import com.github.tartaricacid.touhoulittlemaid.client.renderer.tileentity.TileEntityPicnicMatRenderer;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.tileentity.TileEntityWChessRenderer;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.item.ItemBoardState;
+import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 import com.github.tartaricacid.touhoulittlemaid.network.BoardGameAiResponseMessage;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityBoard;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityCChess;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityGomoku;
+import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityPicnicMat;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityWChess;
 import com.github.tartaricacid.touhoulittlemaid.util.WChessUtil;
 import com.mojang.authlib.GameProfile;
@@ -206,7 +214,7 @@ public final class MaidBoardResultSmoke {
             setLanguage(mc, this.originalLanguage);
             System.out.println(
                 "MAID_BOARD_RESULT_PASS checks=" + this.checks
-                    + " cases=15 languages=2 screenshots=24 nativeTesr=true realS35=true chessChat=6");
+                    + " cases=15 languages=2 screenshots=24 nativeTesr=true realS35=true chessChat=7");
             finish(mc, "PASS");
         } catch (Throwable failure) {
             fail(mc, failure);
@@ -265,6 +273,7 @@ public final class MaidBoardResultSmoke {
             BufferedImage blank = capture(frame, baseline);
             if (index == 0 && baseline instanceof TileEntityGomoku g) {
                 // NBTTagIntArray can share rows with the live board. Allocate independent rows before placing.
+                if (language.equals("en_US")) verifyPicnic(frame);
                 g.reset();
                 g.setChessData(7, 7, Point.BLACK);
                 BufferedImage marked = capture(frame, g);
@@ -316,7 +325,51 @@ public final class MaidBoardResultSmoke {
         }
     }
 
+    private void verifyPicnic(Framebuffer frame) {
+        TileEntityPicnicMat mat = new TileEntityPicnicMat();
+        TileEntityPicnicMatRenderer renderer = new TileEntityPicnicMatRenderer();
+        Runnable draw = () -> {
+            GL11.glTranslatef(0, 1, 0);
+            GL11.glRotatef(45, 1, 0, 0);
+            renderer.renderTileEntityAt(mat, -0.5, 0, -0.5, 0);
+        };
+        BufferedImage previous = null;
+        for (int facing = 0; facing < 4; facing++) {
+            mat.blockMetadata = 8 | facing;
+            mat.setInventorySlotContents(3, null);
+            BufferedImage empty = capture(frame, draw);
+            mat.setInventorySlotContents(3, new ItemStack(Items.apple, 1));
+            BufferedImage one = capture(frame, draw);
+            mat.setInventorySlotContents(3, new ItemStack(Items.apple, 64));
+            BufferedImage pile = capture(frame, draw);
+            require(changedPixels(empty, one, 0, 0, WIDTH, HEIGHT) > 20, "visible apple " + facing);
+            require(changedPixels(one, pile, 0, 0, WIDTH, HEIGHT) > 20, "visible pile " + facing);
+            if (previous != null) require(changedPixels(previous, pile, 0, 0, WIDTH, HEIGHT) > 100, "mat turns");
+            previous = pile;
+        }
+        ItemStack basket = new ItemStack(ModItems.PICNIC_BASKET);
+        BufferedImage blank = capture(frame, () -> {});
+        for (ItemRenderType type : new ItemRenderType[] { ItemRenderType.EQUIPPED, ItemRenderType.EQUIPPED_FIRST_PERSON,
+            ItemRenderType.ENTITY }) {
+            var itemRenderer = MinecraftForgeClient.getItemRenderer(basket, type);
+            require(itemRenderer instanceof PicnicBasketItemRenderer, "basket registration " + type);
+            BufferedImage image = capture(frame, () -> {
+                GL11.glDisable(GL11.GL_LIGHTING);
+                itemRenderer.renderItem(type, basket);
+            });
+            require(changedPixels(blank, image, 0, 0, WIDTH, HEIGHT) > 100, "basket visible " + type);
+        }
+        require(GL11.glGetError() == GL11.GL_NO_ERROR, "picnic GL state");
+        System.out.println("MAID_PICNIC_RENDER_PASS facings=4 stacks=1,64 basket=3");
+    }
+
     private BufferedImage capture(Framebuffer frame, TileEntityBoard board) {
+        TileEntitySpecialRenderer renderer = board instanceof TileEntityGomoku ? new TileEntityGomokuRenderer()
+            : board instanceof TileEntityCChess ? new TileEntityCChessRenderer() : new TileEntityWChessRenderer();
+        return capture(frame, () -> renderer.renderTileEntityAt(board, -0.5, 0, -0.5, 0));
+    }
+
+    private BufferedImage capture(Framebuffer frame, Runnable draw) {
         GL11.glDisable(GL11.GL_SCISSOR_TEST);
         GL11.glDepthMask(true);
         GL11.glColorMask(true, true, true, true);
@@ -336,9 +389,7 @@ public final class MaidBoardResultSmoke {
         OpenGlHelper.setActiveTexture(OpenGlHelper.defaultTexUnit);
         GL11.glEnable(GL11.GL_TEXTURE_2D);
         GL11.glColor4f(1, 1, 1, 1);
-        TileEntitySpecialRenderer renderer = board instanceof TileEntityGomoku ? new TileEntityGomokuRenderer()
-            : board instanceof TileEntityCChess ? new TileEntityCChessRenderer() : new TileEntityWChessRenderer();
-        renderer.renderTileEntityAt(board, -0.5, 0, -0.5, 0);
+        draw.run();
         ByteBuffer pixels = BufferUtils.createByteBuffer(WIDTH * HEIGHT * 4);
         GL11.glReadPixels(0, 0, WIDTH, HEIGHT, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, pixels);
         BufferedImage image = new BufferedImage(WIDTH, HEIGHT, BufferedImage.TYPE_INT_ARGB);
@@ -359,6 +410,12 @@ public final class MaidBoardResultSmoke {
         int[][] expected = { { 4, 4 }, { 10, 4 }, { 10, 10 }, { 4, 10 } };
         for (int turn = 0; turn < 4; turn++) {
             gomoku.setFacingFromYaw(-90 * turn);
+            Vec3 seat = gomoku.getMaidSeatPosition();
+            require(
+                seat.xCoord == gomoku.xCoord + .5D + new double[] { 1.5, 0, -1.5, 0 }[turn]
+                    && seat.zCoord == gomoku.zCoord + .5D + new double[] { 0, -1.5, 0, 1.5 }[turn]
+                    && seat.yCoord == gomoku.yCoord + .1D,
+                "gomoku seat " + turn);
             require(
                 ModBlocks.GOMOKU.onBlockActivated(world, gomoku.xCoord, y, z, player, 1, .125F, .1F, .125F)
                     && gomoku.getChessData()[4][4] == Point.BLACK,
@@ -415,7 +472,8 @@ public final class MaidBoardResultSmoke {
             Vec3 hit = board.localHit(-dx * .875, -dz * .875);
             int square = WChessUtil.getClickPosition(hit.xCoord, hit.zCoord);
             require(
-                pos.xCoord == board.xCoord + .5 + 2 * dx && pos.zCoord == board.zCoord + .5 + 2 * dz
+                pos.yCoord == board.yCoord + .1D && pos.xCoord == board.xCoord + .5 + 2 * dx
+                    && pos.zCoord == board.zCoord + .5 + 2 * dz
                     && WChessUtil.isWhite(board.getChessData().squares[square]),
                 "black seat and white near side " + turn);
         }
@@ -493,6 +551,19 @@ public final class MaidBoardResultSmoke {
         maid.mountEntity(seat);
         require(board.canPlay(owner), "real seated maid accepts chess settlement player");
         try {
+            ItemStack state = new ItemStack(ModItems.WCHESS_BOARD_STATE);
+            String fen = "8/8/2k5/8/8/5NB1/4K3/8 w - -";
+            for (String data : new String[] { fen, fen + " 0 1", fen + " 0", fen.replace(" w ", " b ") }) {
+                board.reset();
+                ItemBoardState.setState(state, data, "", "");
+                ItemBoardState.apply(state, board, owner);
+                require(
+                    fen.equals(
+                        board.getChessData()
+                            .toFen())
+                        == (data.equals(fen) || data.equals(fen + " 0 1")),
+                    "board-state FEN " + data);
+            }
             chat(board, owner, "7k/6Q1/6K1/8/8/8/8/8 b - - 0 1", 0, true, "cchess.win");
             chat(board, owner, "7k/5Q2/6K1/8/8/8/8/8 b - - 0 1", 0, true, "cchess.draw");
             require(!board.isPlayerTurn() && board.isStalemate(), "maid-to-move stalemate before reset click");
@@ -527,9 +598,22 @@ public final class MaidBoardResultSmoke {
             applyChat(board, owner, move("g8", "h8"), false, "cchess.draw");
             require(board.isRepeat(), "real threefold repetition settlement");
             board.reset();
+            position = board.getChessData();
+            position.fromFen("7k/8/8/8/8/8/8/K7 w - - 0 1");
+            for (int i = 0; i < 99; i++)
+                require(position.makeMove(move(cycle[i % 4][0], cycle[i % 4][1])), "prepare simultaneous draw " + i);
+            applyChat(board, owner, move("g8", "h8"), false, "cchess.draw");
+            require(WChessUtil.isRepeat(position) && WChessUtil.reachMoveLimit(position), "both draw conditions");
+            NBTTagCompound saved = new NBTTagCompound();
+            board.writeToNBT(saved);
+            NBTTagCompound packet = ((S35PacketUpdateTileEntity) board.getDescriptionPacket()).func_148857_g();
+            for (NBTTagCompound tag : new NBTTagCompound[] { saved, packet }) {
+                require(tag.getBoolean("MoveNumberLimit") && !tag.getBoolean("Repeat"), "limit takes priority");
+            }
+            board.reset();
             verifyTurn(world, board, maid, seat);
-            System.out
-                .println("MAID_BOARD_RESULT_CHESS_CHAT_PASS cases=6 win=1 lose=1 stalemate=2 moveLimit=1 repeat=1");
+            System.out.println(
+                "MAID_BOARD_RESULT_CHESS_CHAT_PASS cases=7 win=1 lose=1 stalemate=2 moveLimit=1 repeat=1 both=1");
         } finally {
             world.playerEntities.remove(owner);
             seat.setDead();

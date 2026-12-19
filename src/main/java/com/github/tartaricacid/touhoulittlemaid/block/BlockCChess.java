@@ -93,7 +93,7 @@ public class BlockCChess extends BlockMaidBoard {
         net.minecraft.util.Vec3 local = chess.localHit(hitX + part.getPosX() - 0.5D, hitZ + part.getPosY() - 0.5D);
         if (held != null && held.getItem() == ModItems.CCHESS_BOARD_STATE) {
             if (!chess.isPlayerTurn() && !chess.isCheckmate()) return false;
-            return ItemBoardState.apply(held, chess, player);
+            return ItemBoardState.apply(held, chess, player, x, z);
         }
 
         if (held != null) {
@@ -147,14 +147,14 @@ public class BlockCChess extends BlockMaidBoard {
             if (CChessUtil.isRed(nowPiece)) {
                 chess.setSelectChessPoint(nowClick);
                 chess.syncToClients();
-                chess.playMoveSound();
+                chess.playMoveSound(x, z);
             }
             return true;
         }
         if (CChessUtil.isRed(prePiece) && CChessUtil.isRed(nowPiece)) {
             chess.setSelectChessPoint(nowClick);
             chess.syncToClients();
-            chess.playMoveSound();
+            chess.playMoveSound(x, z);
             return true;
         }
 
@@ -172,7 +172,7 @@ public class BlockCChess extends BlockMaidBoard {
         }
         chess.addChessCounter();
         chess.setSelectChessPoint(nowClick);
-        chess.playMoveSound();
+        chess.playMoveSound(x, z);
 
         String position = chessData.toFen();
         chess.syncToClients();
@@ -217,7 +217,7 @@ public class BlockCChess extends BlockMaidBoard {
                 player.addChatComponentMessage(new ChatComponentTranslation("message.touhou_little_maid.cchess.lose"));
             } else if (CChessUtil.reachMoveLimit(position) || CChessUtil.isRepeat(position)) {
                 chess.setMoveNumberLimit(CChessUtil.reachMoveLimit(position));
-                chess.setRepeat(CChessUtil.isRepeat(position));
+                chess.setRepeat(!chess.isMoveNumberLimit());
                 player.addChatComponentMessage(new ChatComponentTranslation("message.touhou_little_maid.cchess.draw"));
             }
             chess.onMaidMove(chess.isCheckmate());

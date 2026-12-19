@@ -5,7 +5,6 @@ import java.util.List;
 import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
 import net.minecraft.entity.Entity;
-import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
@@ -14,6 +13,7 @@ import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 
+import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemPicnicBasket;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityPicnicMat;
@@ -45,7 +45,7 @@ public class BlockPicnicMat extends Block {
         super(Material.cloth);
         setHardness(2.0F);
         setResistance(3.0F);
-        setStepSound(soundTypeCloth);
+        setStepSound(soundTypeWood);
         setBlockName("touhou_little_maid.picnic_mat");
         setBlockTextureName("minecraft:wool_colored_red");
         setCreativeTab(ModItems.TAB);
@@ -144,7 +144,11 @@ public class BlockPicnicMat extends Block {
             if (slot < 0) {
                 return false;
             }
-            ItemStack food = center.decrStackSize(slot, center.getInventoryStackLimit());
+            ItemStack food = center.getMealInventory()
+                .decrStackSize(
+                    slot,
+                    center.getMealInventory()
+                        .getInventoryStackLimit());
             if (food != null) {
                 if (!player.inventory.addItemStackToInventory(food)) {
                     player.dropPlayerItemWithRandomChoice(food, false);
@@ -157,40 +161,45 @@ public class BlockPicnicMat extends Block {
 
     @Override
     public void breakBlock(World world, int x, int y, int z, Block block, int meta) {
-        if (removing || world.restoringBlockSnapshots) {
-            return;
-        }
-        TileEntityPicnicMat center = findCenter(world, x, y, z);
-        if (center == null) {
-            return;
-        }
-        removing = true;
         try {
-            dropBasket(world, center);
-            removeCells(world, center.getCenterX(), center.getCenterY(), center.getCenterZ());
+            if (world.isRemote || world.restoringBlockSnapshots) return;
+            // Recover food left by hoppers in peripheral cells of older saves, including the first cell broken.
+            if ((meta & META_CENTER) == 0 && world.getTileEntity(x, y, z) instanceof TileEntityPicnicMat side) {
+                for (ItemStack stack : side.getStacks()) {
+                    if (stack != null) dropBlockAsItem(world, x, y, z, stack);
+                }
+            }
+            if (removing) return;
+            TileEntityPicnicMat center = (meta & META_CENTER) != 0
+                && world.getTileEntity(x, y, z) instanceof TileEntityPicnicMat mat ? mat : findCenter(world, x, y, z);
+            if (center == null) return;
+            removing = true;
+            try {
+                int cx = center.xCoord;
+                int cy = center.yCoord;
+                int cz = center.zCoord;
+                EntitySit seat;
+                while ((seat = EntitySit.findSeat(world, cx, cy, cz, EntitySit.HOME_MEAL)) != null) {
+                    seat.setDead();
+                }
+                ItemStack basket = new ItemStack(ModItems.PICNIC_BASKET);
+                ItemPicnicBasket.writeContainer(basket, center.getStacks());
+                dropBlockAsItem(world, cx, cy, cz, basket);
+                removeCells(world, cx, cy, cz);
+            } finally {
+                removing = false;
+            }
         } finally {
-            removing = false;
+            super.breakBlock(world, x, y, z, block, meta);
         }
     }
 
-    /**
-     * 1.7.10 calls {@code harvestBlock} after {@code breakBlock}; the basket is
-     * already dropped there, so no extra block drop is produced.
-     */
+    // Both harvesting and explosions must leave the single inventory-bearing drop to breakBlock.
+    @Override
+    public void dropBlockAsItemWithChance(World world, int x, int y, int z, int meta, float chance, int fortune) {}
+
     @Override
     public void harvestBlock(World world, EntityPlayer player, int x, int y, int z, int meta) {}
-
-    private static void dropBasket(World world, TileEntityPicnicMat center) {
-        ItemStack basket = new ItemStack(ModItems.PICNIC_BASKET);
-        ItemPicnicBasket.writeContainer(basket, center.getStacks());
-        EntityItem entityItem = new EntityItem(
-            world,
-            center.getCenterX() + 0.5D,
-            center.getCenterY() + 0.5D,
-            center.getCenterZ() + 0.5D,
-            basket);
-        world.spawnEntityInWorld(entityItem);
-    }
 
     private static void removeCells(World world, int centerX, int centerY, int centerZ) {
         for (int dx = -RADIUS; dx <= RADIUS; dx++) {

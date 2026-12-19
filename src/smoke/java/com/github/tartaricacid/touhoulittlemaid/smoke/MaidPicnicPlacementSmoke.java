@@ -12,6 +12,7 @@ import net.minecraft.entity.passive.EntityCow;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
+import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.network.NetHandlerPlayServer;
@@ -20,6 +21,8 @@ import net.minecraft.network.Packet;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.management.ItemInWorldManager;
 import net.minecraft.util.AxisAlignedBB;
+import net.minecraft.world.ChunkPosition;
+import net.minecraft.world.Explosion;
 import net.minecraft.world.WorldServer;
 import net.minecraft.world.WorldSettings;
 import net.minecraftforge.common.MinecraftForge;
@@ -27,6 +30,8 @@ import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.event.world.BlockEvent;
 
 import com.github.tartaricacid.touhoulittlemaid.block.ModBlocks;
+import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
+import com.github.tartaricacid.touhoulittlemaid.gui.PicnicBasketContainer;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemPicnicBasket;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityPicnicMat;
@@ -92,10 +97,14 @@ public final class MaidPicnicPlacementSmoke {
             runCase("upper_slab_support_accepted", () -> slabPlacement(true));
             runCase("edit_hook_denial_preserves_source", () -> deniedEdit());
             runCase("native_entity_collision_preserves_source", () -> collision());
+            runCase("shift_food_only", this::shiftFood);
+            runCase("explode_center", () -> explode(0, true));
+            runCase("explode_side", () -> explode(2, true));
+            runCase("no_tile_drops", () -> explode(-2, false));
             record("SUMMARY cases=" + this.cases + " failures=" + this.failures.size());
-            require(this.cases == 16 && this.failures.isEmpty(), "complete picnic placement matrix: " + this.failures);
+            require(this.cases == 20 && this.failures.isEmpty(), "complete picnic placement matrix: " + this.failures);
             System.out.println(
-                "MAID_PICNIC_PLACEMENT_PASS cases=16 nativePlayerEntry=true nineFoodSlots=true forgeRollback=true sixFaces=true support=true editHook=true collision=true");
+                "MAID_PICNIC_PLACEMENT_PASS cases=20 nativePlayerEntry=true nineFoodSlots=true forgeRollback=true sixFaces=true support=true editHook=true collision=true");
             finish(null);
         } catch (Throwable failure) {
             finish(failure);
@@ -170,6 +179,61 @@ public final class MaidPicnicPlacementSmoke {
                 + " returned="
                 + returned.stackSize
                 + " foodSlots=9");
+    }
+
+    private void shiftFood() {
+        ItemStack basket = new ItemStack(ModItems.PICNIC_BASKET);
+        this.player.inventory.setInventorySlotContents(0, basket);
+        PicnicBasketContainer menu = new PicnicBasketContainer(this.player.inventory, basket, 0);
+        ItemStack stick = new ItemStack(Items.stick);
+        this.player.inventory.setInventorySlotContents(9, stick);
+        require(menu.transferStackInSlot(this.player, 9) == null && stick.stackSize == 1, "reject non-food");
+        require(ItemPicnicBasket.readContainer(basket)[0] == null, "no non-food in basket");
+        this.player.inventory.setInventorySlotContents(9, new ItemStack(Items.apple, 3));
+        require(menu.transferStackInSlot(this.player, 9) != null, "accept food");
+        require(ItemPicnicBasket.readContainer(basket)[0].stackSize == 3, "food persists");
+    }
+
+    private void explode(int offset, boolean drops) {
+        ItemStack original = prepareSource();
+        require(place(), "place before explosion");
+        TileEntityPicnicMat center = (TileEntityPicnicMat) this.world.getTileEntity(X, Y, Z);
+        for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
+            require(!(this.world.getTileEntity(X + dx, Y, Z + dz) instanceof IInventory), "no hopper inventory");
+        }
+        List<EntitySit> seats = new ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            int[] pos = center.findFreeSeat();
+            require(
+                pos != null && Math.abs(pos[0] - X - 0.5D) == 1.5D && Math.abs(pos[1] - Z - 0.5D) == 1.5D,
+                "diagonal seat");
+            EntitySit seat = new EntitySit(this.world, pos[0], Y + 0.0625D, pos[1], EntitySit.HOME_MEAL, X, Y, Z);
+            require(this.world.spawnEntityInWorld(seat), "spawn seat");
+            seats.add(seat);
+        }
+        require(center.findFreeSeat() == null, "four seats occupied");
+        boolean saved = this.world.getGameRules()
+            .getGameRuleBooleanValue("doTileDrops");
+        try {
+            this.world.getGameRules()
+                .setOrCreateGameRule("doTileDrops", Boolean.toString(drops));
+            Explosion explosion = new Explosion(this.world, null, X + offset, Y, Z, 1.0F);
+            explosion.affectedBlockPositions.add(new ChunkPosition(X + offset, Y, Z));
+            explosion.doExplosionB(false);
+        } finally {
+            this.world.getGameRules()
+                .setOrCreateGameRule("doTileDrops", Boolean.toString(saved));
+        }
+        for (EntitySit seat : seats) require(seat.isDead, "seat removed immediately");
+        require(matCount() == 0 && basketDrops().size() == (drops ? 1 : 0), "explosion drop count");
+        if (drops) {
+            ItemStack[] expected = ItemPicnicBasket.readContainer(original);
+            ItemStack[] actual = ItemPicnicBasket.readContainer(
+                basketDrops().get(0)
+                    .getEntityItem());
+            for (int i = 0; i < expected.length; i++)
+                require(ItemStack.areItemStacksEqual(expected[i], actual[i]), "explosion slot " + i);
+        }
     }
 
     private void cancellation(boolean creative) {

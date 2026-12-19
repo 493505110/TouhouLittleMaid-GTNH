@@ -987,6 +987,9 @@ public final class MaidHomeMealSmoke {
         goal.startExecuting();
         goal.updateTask();
         require(maid.ridingEntity instanceof EntitySit && maid.isUsingItem(), "picnic sits and holds meal");
+        require(
+            maid.ridingEntity.posX == 34 && maid.ridingEntity.posY == 80.0625D && maid.ridingEntity.posZ == 34,
+            "first meal seat is on the diagonal at mat height");
         maid.getBrain()
             .tick();
         require(goal.continueExecuting(), "mounted idle activity keeps picnic meal active");

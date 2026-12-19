@@ -93,7 +93,7 @@ public class BlockWChess extends BlockMaidBoard {
         net.minecraft.util.Vec3 local = chess.localHit(hitX + part.getPosX() - 0.5D, hitZ + part.getPosY() - 0.5D);
         if (held != null && held.getItem() == ModItems.WCHESS_BOARD_STATE) {
             if (!chess.isPlayerTurn() && !chess.isCheckmate() && !chess.isStalemate()) return false;
-            return ItemBoardState.apply(held, chess, player);
+            return ItemBoardState.apply(held, chess, player, x, z);
         }
 
         if (held != null) {
@@ -147,14 +147,14 @@ public class BlockWChess extends BlockMaidBoard {
             if (WChessUtil.isWhite(nowPiece)) {
                 chess.setSelectChessPoint(nowClick);
                 chess.syncToClients();
-                chess.playMoveSound();
+                chess.playMoveSound(x, z);
             }
             return true;
         }
         if (WChessUtil.isWhite(prePiece) && WChessUtil.isWhite(nowPiece)) {
             chess.setSelectChessPoint(nowClick);
             chess.syncToClients();
-            chess.playMoveSound();
+            chess.playMoveSound(x, z);
             return true;
         }
 
@@ -169,7 +169,7 @@ public class BlockWChess extends BlockMaidBoard {
         }
         chess.addChessCounter();
         chess.setSelectChessPoint(nowClick);
-        chess.playMoveSound();
+        chess.playMoveSound(x, z);
 
         String position = chessData.toFen();
         chess.syncToClients();
@@ -232,7 +232,7 @@ public class BlockWChess extends BlockMaidBoard {
                 }
             } else if (WChessUtil.reachMoveLimit(position) || WChessUtil.isRepeat(position)) {
                 chess.setMoveNumberLimit(WChessUtil.reachMoveLimit(position));
-                chess.setRepeat(WChessUtil.isRepeat(position));
+                chess.setRepeat(!chess.isMoveNumberLimit());
                 player.addChatComponentMessage(new ChatComponentTranslation("message.touhou_little_maid.cchess.draw"));
             }
             chess.onMaidMove(chess.isCheckmate());

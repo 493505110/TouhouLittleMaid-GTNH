@@ -13522,3 +13522,28 @@ JDK `25.0.5.1` 执行以下命令，保留默认配置缓存：
 - `MAID_BOARD_RESULT_PASS checks=470 cases=15 languages=2 screenshots=24 nativeTesr=true realS35=true chessChat=6`。
   正式 JAR 内的 sounds.json 及 chess_check.ogg 与源注册和音频匹配，FFmpeg 解码通过。
   两种象棋的自陷将军提示音仅核对代码分支与资源，未做实机触发听测。
+
+## 481. P2 / P3 棋盘选盘、残局、野餐库存与渲染
+
+2026-12-19，JDK 25，默认配置缓存，分别执行以下命令。
+
+```powershell
+.\gradlew.bat -I scripts/maid-board-search-smoke.gradle -PboardSearchSmokeNativeJdk=true -PboardSearchCase=fixed spotlessApply build runServer --offline --console=plain
+.\gradlew.bat -I scripts/maid-picnic-placement-smoke.gradle -PpicnicPlacementSmokeNativeJdk=true spotlessApply build runServer --offline --console=plain
+.\gradlew.bat -I scripts/maid-home-meal-smoke.gradle -PhomeMealSmokeNativeJdk=true -PhomeMealSeed=0 build runServer --offline --console=plain
+.\gradlew.bat -I scripts/maid-board-result-smoke.gradle -PboardResultDir=_work/board-picnic-align spotlessApply build runClient --offline --console=plain
+```
+
+- `_work/align-picnic.log` 中 20 个场景通过。新增 Shift 拒绝木棍、接受苹果并核对 NBT，
+  中心与外围爆炸、禁止掉落。检查 25 格均不实现 IInventory，四个对角座位占满后无空位，
+  拆垫立即清除座椅。未实际搭建漏斗或载入有外围库存的旧档。
+- `_work/align-home.log` 中 `MAID_HOME_MEAL_PASS checks=5222 eatEvents=13`，含首个野餐座位实际骑乘坐标。
+- `_work/align-client.log` 中 `MAID_BOARD_RESULT_PASS checks=603 cases=15 languages=2 screenshots=24`。
+  检查国际象棋四、六字段 FEN 和拒绝五字段、黑先，重复与限着同时成立时存档及 S35 只有限着。
+  `MAID_PICNIC_RENDER_PASS` 比较四向空盘、1 和 64 个苹果的像素变化，检查手持两种视角和掉落物可见。
+  未逐像素对照上游，未听测音源位置，未实测展示框、中国象棋同时和棋条件或四名女仆同时进食。
+  `_work/board-picnic-align/result.txt` 为 PASS，Gradle 退出码 0。日志末尾出现
+  `Exception in thread "Client Shutdown Thread"`，无后续堆栈，未定位原因。
+- `_work/align-board-search2.log` 中 13 个场景通过，但与家庭用餐并行构建时
+  `checkstyleMain` 转换 XML 报“前言中不允许有内容”。单独重跑构建成功，见 `_work/align-board-final.log`。
+  13 个场景再次通过，包括按中心距离选择空盘、五子棋四向实际入座及 2 格边界。

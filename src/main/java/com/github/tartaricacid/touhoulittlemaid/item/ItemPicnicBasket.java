@@ -143,7 +143,7 @@ public class ItemPicnicBasket extends ItemBlock {
                 }
             }
         }
-        world.playSoundEffect(x + 0.5D, y + 0.5D, z + 0.5D, "dig.cloth", 1.0F, 0.8F);
+        world.playSoundEffect(x + 0.5D, y + 0.5D, z + 0.5D, "dig.wood", 1.0F, 0.8F);
         // Match ItemBlock: Forge rolls back cancellation; ItemInWorldManager restores creative stack counts.
         --stack.stackSize;
         return true;

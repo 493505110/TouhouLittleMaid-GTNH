@@ -33,11 +33,11 @@ public class EntityAIMaidBoardGame extends EntityAIBase {
             return false;
         }
         cooldown = 20;
-        ChunkCoordinates center = maid.hasHome() ? maid.getHomePosition()
-            : new ChunkCoordinates(
-                MathHelper.floor_double(maid.posX),
-                MathHelper.floor_double(maid.posY),
-                MathHelper.floor_double(maid.posZ));
+        ChunkCoordinates origin = new ChunkCoordinates(
+            MathHelper.floor_double(maid.posX),
+            MathHelper.floor_double(maid.posY),
+            MathHelper.floor_double(maid.posZ));
+        ChunkCoordinates center = maid.hasHome() ? maid.getHomePosition() : origin;
         int radius = (int) maid.getTask()
             .searchRadius(maid);
         double distance = Double.POSITIVE_INFINITY;
@@ -49,17 +49,14 @@ public class EntityAIMaidBoardGame extends EntityAIBase {
                 || EntitySit.hasSeat(maid.worldObj, board.xCoord, board.yCoord, board.zCoord, EntitySit.BOARD_GAME)) {
                 continue;
             }
-            Vec3 seat = board.getMaidSeatPosition();
-            double nextDistance = maid.getDistanceSq(seat.xCoord, seat.yCoord, seat.zCoord);
+            Vec3 seat = board.getSeatClearanceCell();
+            double nextDistance = origin.getDistanceSquared(board.xCoord, board.yCoord, board.zCoord);
             if (nextDistance < distance
                 && maid.isWithinHomeDistance(
                     MathHelper.floor_double(seat.xCoord),
                     MathHelper.floor_double(seat.yCoord),
                     MathHelper.floor_double(seat.zCoord))
-                && (nextDistance <= 9.0D || reachesSeat(
-                    maid.getNavigator()
-                        .getPathToXYZ(seat.xCoord, seat.yCoord, seat.zCoord),
-                    seat))) {
+                && (board.canReachBoard(maid) || pathToBoard(board) != null)) {
                 target = board;
                 distance = nextDistance;
             }
@@ -81,7 +78,6 @@ public class EntityAIMaidBoardGame extends EntityAIBase {
 
     @Override
     public void updateTask() {
-        Vec3 seat = target.getMaidSeatPosition();
         maid.getLookHelper()
             .setLookPosition(
                 target.xCoord + 0.5D,
@@ -89,28 +85,29 @@ public class EntityAIMaidBoardGame extends EntityAIBase {
                 target.zCoord + 0.5D,
                 10.0F,
                 maid.getVerticalFaceSpeed());
-        if (maid.getDistanceSq(seat.xCoord, seat.yCoord, seat.zCoord) <= 9.0D) {
+        if (target.canReachBoard(maid)) {
             finished = true;
             target.trySeatMaid(maid);
         } else if (maid.getNavigator()
             .noPath()) {
-                PathEntity path = maid.getNavigator()
-                    .getPathToXYZ(seat.xCoord, seat.yCoord, seat.zCoord);
-                if (!reachesSeat(path, seat) || !maid.getNavigator()
+                PathEntity path = pathToBoard(target);
+                if (path == null || !maid.getNavigator()
                     .setPath(path, EntityMaid.TASK_SPEED)) {
                     finished = true;
                 }
             }
     }
 
-    private static boolean reachesSeat(PathEntity path, Vec3 seat) {
-        if (path == null || path.isFinished()) {
-            return false;
-        }
+    private PathEntity pathToBoard(TileEntityBoard board) {
+        PathEntity path = maid.getNavigator()
+            .getPathToXYZ(board.xCoord + 0.5D, board.yCoord, board.zCoord + 0.5D);
+        if (path == null || path.isFinished()) return null;
         PathPoint end = path.getFinalPathPoint();
-        return end != null && end.xCoord == MathHelper.floor_double(seat.xCoord)
-            && end.yCoord == MathHelper.floor_double(seat.yCoord)
-            && end.zCoord == MathHelper.floor_double(seat.zCoord);
+        if (end == null) return null;
+        double dx = end.xCoord - board.xCoord;
+        double dy = end.yCoord - board.yCoord - 0.5D;
+        double dz = end.zCoord - board.zCoord;
+        return dx * dx + dy * dy + dz * dz < 4.0D ? path : null;
     }
 
     @Override

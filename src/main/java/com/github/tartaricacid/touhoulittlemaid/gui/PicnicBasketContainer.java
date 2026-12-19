@@ -66,9 +66,10 @@ public class PicnicBasketContainer extends Container {
             if (!mergeItemStack(stack, ItemPicnicBasket.SLOT_COUNT, this.inventorySlots.size(), true)) {
                 return null;
             }
-        } else if (!mergeItemStack(stack, 0, ItemPicnicBasket.SLOT_COUNT, false)) {
-            return null;
-        }
+        } else
+            if (!TileEntityPicnicMat.isFood(stack) || !mergeItemStack(stack, 0, ItemPicnicBasket.SLOT_COUNT, false)) {
+                return null;
+            }
         if (stack.stackSize == 0) {
             slot.putStack(null);
         } else {

@@ -57,6 +57,10 @@ public class ItemBoardState extends Item {
     }
 
     public static boolean apply(ItemStack stack, TileEntityBoard board, EntityPlayer player) {
+        return apply(stack, board, player, board.xCoord, board.zCoord);
+    }
+
+    public static boolean apply(ItemStack stack, TileEntityBoard board, EntityPlayer player, int x, int z) {
         String[] state = getState(stack);
         if (state == null || state[0].length() > 1024) {
             return invalid(player);
@@ -87,7 +91,7 @@ public class ItemBoardState extends Item {
             return invalid(player);
         }
         board.syncToClients();
-        board.playResetSound();
+        board.playResetSound(x, z);
         return true;
     }
 
@@ -117,10 +121,9 @@ public class ItemBoardState extends Item {
         if (fields.length < 2 || !fields[1].equals("w")) {
             return false;
         }
-        if (width == 8 && (fields.length != 6 || !fields[2].matches("-|K?Q?k?q?")
+        if (width == 8 && ((fields.length != 4 && fields.length != 6) || !fields[2].matches("-|K?Q?k?q?")
             || !fields[3].matches("-|[a-h]6")
-            || !fields[4].matches("[0-9]{1,8}")
-            || !fields[5].matches("[1-9][0-9]{0,7}"))) {
+            || fields.length == 6 && (!fields[4].matches("[0-9]{1,8}") || !fields[5].matches("[1-9][0-9]{0,7}")))) {
             return false;
         }
         String[] ranks = fields[0].split("/", -1);

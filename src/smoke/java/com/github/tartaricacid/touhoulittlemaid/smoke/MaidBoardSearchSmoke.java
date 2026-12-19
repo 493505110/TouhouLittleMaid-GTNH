@@ -22,6 +22,7 @@ import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.ForgeChunkManager;
 
 import com.github.tartaricacid.touhoulittlemaid.block.ModBlocks;
+import com.github.tartaricacid.touhoulittlemaid.block.properties.GomokuPart;
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidBoardGame;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
@@ -84,10 +85,19 @@ public final class MaidBoardSearchSmoke {
             runCase("outside_home", () -> negative(24, 34, true));
             runCase("home_cchess", () -> positive(ModBlocks.CCHESS, 0, 20, true));
             runCase("home_wchess", () -> positive(ModBlocks.WCHESS, 0, 20, true));
+            runCase("nearest_center", () -> {
+                createMaid(0, true);
+                board(ModBlocks.GOMOKU, -6);
+                selectAndRoute(board(ModBlocks.GOMOKU, 5));
+            });
+            for (int turn = 0; turn < 4; turn++) {
+                final int facing = turn;
+                runCase("seat_" + turn, () -> seatAtEdge(facing));
+            }
             record("SUMMARY cases=" + this.cases + " failures=" + this.failures.size());
-            require(this.cases == 8 && this.failures.isEmpty(), "complete board matrix: " + this.failures);
+            require(this.cases == 13 && this.failures.isEmpty(), "complete board matrix: " + this.failures);
             System.out
-                .println("MAID_BOARD_SEARCH_PASS cases=8 registeredTask=true nativePath=true schedulerDriven=false");
+                .println("MAID_BOARD_SEARCH_PASS cases=13 registeredTask=true nativePath=true schedulerDriven=false");
             finish(null);
         } catch (Throwable failure) {
             finish(failure);
@@ -174,7 +184,9 @@ public final class MaidBoardSearchSmoke {
     }
 
     private TileEntityBoard board(Block block, int x) {
-        require(this.world.setBlock(x, Y, 0, block, 0, 3), "actual registered board block placed");
+        require(
+            this.world.setBlock(x, Y, 0, block, GomokuPart.CENTER.ordinal(), 3),
+            "actual registered board block placed");
         block.onBlockPlacedBy(this.world, x, Y, 0, this.maid, new ItemStack(block));
         TileEntity tile = this.world.getTileEntity(x, Y, 0);
         require(tile instanceof TileEntityBoard, "real board tile created by block");
@@ -201,6 +213,25 @@ public final class MaidBoardSearchSmoke {
             "rejected board does not create route");
     }
 
+    private void seatAtEdge(int facing) {
+        createMaid(0, true);
+        this.maid.getBrain()
+            .tick();
+        TileEntityBoard board = board(ModBlocks.GOMOKU, 2);
+        board.setFacingFromYaw(-90 * facing);
+        this.maid.setPosition(0.5D, Y + 0.5D, 0.5D);
+        require(!board.trySeatMaid(this.maid), "exactly two blocks away");
+        this.maid.setPosition(0.6D, Y + 0.5D, 0.5D);
+        require(this.goal.shouldExecute(), "within seating range");
+        this.goal.startExecuting();
+        this.goal.updateTask();
+        Vec3 expected = board.getMaidSeatPosition();
+        Entity seat = this.maid.ridingEntity;
+        require(seat instanceof EntitySit, "mounted at board edge");
+        this.entities.add(seat);
+        require(seat.posX == expected.xCoord && seat.posY == Y + 0.1D && seat.posZ == expected.zCoord, "seat position");
+    }
+
     private void occupied() {
         createMaid(0, true);
         TileEntityBoard near = board(ModBlocks.GOMOKU, 2);
@@ -209,7 +240,7 @@ public final class MaidBoardSearchSmoke {
         EntitySit seat = new EntitySit(
             this.world,
             position.xCoord,
-            position.yCoord + 0.25D,
+            position.yCoord,
             position.zCoord,
             EntitySit.BOARD_GAME,
             near.xCoord,
@@ -238,12 +269,12 @@ public final class MaidBoardSearchSmoke {
             .getPath();
         require(path != null && path.getCurrentPathLength() > 0, "actual native route starts");
         PathPoint end = path.getFinalPathPoint();
-        Vec3 expected = board.getMaidSeatPosition();
+        Vec3 expected = Vec3.createVectorHelper(board.xCoord, Y, board.zCoord);
         require(
             end != null && Math.abs(end.xCoord - MathHelper.floor_double(expected.xCoord)) <= 1
                 && Math.abs(end.yCoord - Y) <= 1
                 && Math.abs(end.zCoord - MathHelper.floor_double(expected.zCoord)) <= 1,
-            "native route endpoint belongs to selected actual board seat");
+            "native route endpoint belongs to selected board center");
         record(
             "ROUTE board=" + board.getClass()
                 .getSimpleName()
@@ -271,7 +302,7 @@ public final class MaidBoardSearchSmoke {
         require(
             this.world.checkChunksExist(x - reach, Y - reach, z - reach, x + reach, Y + reach, z + reach),
             "complete native XYZ search box remains loaded");
-        Vec3 seat = board.getMaidSeatPosition();
+        Vec3 seat = Vec3.createVectorHelper(board.xCoord + 0.5D, Y, board.zCoord + 0.5D);
         PathEntity path = this.maid.getNavigator()
             .getPathToXYZ(seat.xCoord, seat.yCoord, seat.zCoord);
         record(

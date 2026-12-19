@@ -24,7 +24,7 @@ import net.minecraft.util.AxisAlignedBB;
  * runtime entity IDs do not become stale after saving and loading.
  * </p>
  */
-public class TileEntityPicnicMat extends TileEntity implements IInventory {
+public class TileEntityPicnicMat extends TileEntity {
 
     public static final int SLOT_COUNT = 9;
 
@@ -68,8 +68,10 @@ public class TileEntityPicnicMat extends TileEntity implements IInventory {
         return this.hasCenter;
     }
 
+    public static final double SEAT_HEIGHT = 0.0625D;
+
     public int[] findFreeSeat() {
-        int[][] offsets = { { 0, 1 }, { 1, 0 }, { 0, -1 }, { -1, 0 } };
+        int[][] offsets = { { 2, 2 }, { -1, 2 }, { -1, -1 }, { 2, -1 } };
         AxisAlignedBB area = AxisAlignedBB
             .getBoundingBox(xCoord - 2, yCoord, zCoord - 2, xCoord + 3, yCoord + 2, zCoord + 3);
         java.util.List<com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit> seats = worldObj
@@ -79,7 +81,7 @@ public class TileEntityPicnicMat extends TileEntity implements IInventory {
             int sz = zCoord + offset[1];
             boolean occupied = false;
             for (var seat : seats) {
-                if (!seat.isDead && seat.getDistanceSq(sx + 0.5D, yCoord + 0.28D, sz + 0.5D) < 0.1D) {
+                if (!seat.isDead && seat.getDistanceSq(sx, yCoord + SEAT_HEIGHT, sz) < 0.1D) {
                     occupied = true;
                     break;
                 }
@@ -119,7 +121,7 @@ public class TileEntityPicnicMat extends TileEntity implements IInventory {
             return food == null ? 0 : food.stackSize;
         }
         int remainder = food.stackSize;
-        int limit = Math.min(getInventoryStackLimit(), food.getMaxStackSize());
+        int limit = Math.min(mealInventory.getInventoryStackLimit(), food.getMaxStackSize());
         // Top up existing stacks first so the display slots stay tidy.
         for (int i = 0; i < SLOT_COUNT && remainder > 0; i++) {
             ItemStack existing = this.items[i];
@@ -264,83 +266,102 @@ public class TileEntityPicnicMat extends TileEntity implements IInventory {
         return super.getRenderBoundingBox();
     }
 
-    // ---------------------------------------------------------------- IInventory
+    // Only the meal AI needs IInventory. Implementing it on the tile exposes every cell to hoppers.
+    private final IInventory mealInventory = new IInventory() {
 
-    @Override
-    public int getSizeInventory() {
-        return SLOT_COUNT;
-    }
-
-    @Override
-    public ItemStack getStackInSlot(int index) {
-        return index >= 0 && index < SLOT_COUNT ? this.items[index] : null;
-    }
-
-    @Override
-    public ItemStack decrStackSize(int index, int count) {
-        ItemStack stack = this.items[index];
-        if (stack == null) {
-            return null;
+        @Override
+        public int getSizeInventory() {
+            return SLOT_COUNT;
         }
-        if (stack.stackSize <= count) {
-            this.items[index] = null;
+
+        @Override
+        public ItemStack getStackInSlot(int index) {
+            return index >= 0 && index < SLOT_COUNT ? items[index] : null;
+        }
+
+        @Override
+        public ItemStack decrStackSize(int index, int count) {
+            ItemStack stack = items[index];
+            if (stack == null) {
+                return null;
+            }
+            if (stack.stackSize <= count) {
+                items[index] = null;
+                markDirty();
+                return stack;
+            }
+            ItemStack split = stack.splitStack(count);
+            if (stack.stackSize == 0) {
+                items[index] = null;
+            }
             markDirty();
+            return split;
+        }
+
+        @Override
+        public ItemStack getStackInSlotOnClosing(int index) {
+            ItemStack stack = items[index];
+            items[index] = null;
             return stack;
         }
-        ItemStack split = stack.splitStack(count);
-        if (stack.stackSize == 0) {
-            this.items[index] = null;
+
+        @Override
+        public void setInventorySlotContents(int index, ItemStack stack) {
+            items[index] = stack;
+            if (stack != null && stack.stackSize > getInventoryStackLimit()) {
+                stack.stackSize = getInventoryStackLimit();
+            }
+            markDirty();
         }
-        markDirty();
-        return split;
+
+        @Override
+        public String getInventoryName() {
+            return "container.touhou_little_maid.picnic_basket";
+        }
+
+        @Override
+        public boolean hasCustomInventoryName() {
+            return false;
+        }
+
+        @Override
+        public int getInventoryStackLimit() {
+            return 64;
+        }
+
+        @Override
+        public boolean isUseableByPlayer(EntityPlayer player) {
+            return worldObj.getTileEntity(xCoord, yCoord, zCoord) == TileEntityPicnicMat.this
+                && player.getDistanceSq(xCoord + 0.5D, yCoord + 0.5D, zCoord + 0.5D) <= 64.0D;
+        }
+
+        @Override
+        public void openInventory() {}
+
+        @Override
+        public void closeInventory() {}
+
+        @Override
+        public boolean isItemValidForSlot(int index, ItemStack stack) {
+            return isFood(stack);
+        }
+
+        @Override
+        public void markDirty() {
+            TileEntityPicnicMat.this.markDirty();
+        }
+    };
+
+    public IInventory getMealInventory() {
+        return mealInventory;
     }
 
-    @Override
-    public ItemStack getStackInSlotOnClosing(int index) {
-        ItemStack stack = this.items[index];
-        this.items[index] = null;
-        return stack;
+    public ItemStack getStackInSlot(int index) {
+        return mealInventory.getStackInSlot(index);
     }
 
-    @Override
     public void setInventorySlotContents(int index, ItemStack stack) {
-        this.items[index] = stack;
-        if (stack != null && stack.stackSize > getInventoryStackLimit()) {
-            stack.stackSize = getInventoryStackLimit();
-        }
-        markDirty();
-    }
-
-    @Override
-    public String getInventoryName() {
-        return "container.touhou_little_maid.picnic_basket";
-    }
-
-    @Override
-    public boolean hasCustomInventoryName() {
-        return false;
-    }
-
-    @Override
-    public int getInventoryStackLimit() {
-        return 64;
-    }
-
-    @Override
-    public boolean isUseableByPlayer(EntityPlayer player) {
-        return this.worldObj.getTileEntity(this.xCoord, this.yCoord, this.zCoord) == this
-            && player.getDistanceSq(this.xCoord + 0.5D, this.yCoord + 0.5D, this.zCoord + 0.5D) <= 64.0D;
-    }
-
-    @Override
-    public void openInventory() {}
-
-    @Override
-    public void closeInventory() {}
-
-    @Override
-    public boolean isItemValidForSlot(int index, ItemStack stack) {
-        return isFood(stack);
+        mealInventory.setInventorySlotContents(index, stack);
     }
 
     @Override

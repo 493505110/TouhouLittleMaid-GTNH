@@ -31,6 +31,11 @@ public class TileEntityGomoku extends TileEntityBoard {
     }
 
     @Override
+    protected double maidSeatDistance() {
+        return 1.5D;
+    }
+
+    @Override
     protected int maidSeatSide() {
         return getFacing();
     }

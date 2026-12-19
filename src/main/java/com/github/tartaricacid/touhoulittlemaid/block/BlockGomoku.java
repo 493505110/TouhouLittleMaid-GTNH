@@ -160,7 +160,7 @@ public class BlockGomoku extends BlockMaidBoard {
         }
         if (world.isRemote) return true;
         if (held != null && held.getItem() == ModItems.GOMOKU_BOARD_STATE) {
-            return ItemBoardState.apply(held, gomoku, player);
+            return ItemBoardState.apply(held, gomoku, player, x, z);
         }
 
         // Creative debug: fill the board with the gohei.
@@ -178,7 +178,7 @@ public class BlockGomoku extends BlockMaidBoard {
                 int type = gomoku.isPlayerTurn() ? Point.BLACK : Point.WHITE;
                 gomoku.setChessData(click[0], click[1], type);
                 gomoku.setPlayerTurn(!gomoku.isPlayerTurn());
-                gomoku.playMoveSound();
+                gomoku.playMoveSound(x, z);
                 gomoku.syncToClients();
             }
             return true;
@@ -213,7 +213,7 @@ public class BlockGomoku extends BlockMaidBoard {
 
         gomoku.setChessData(playerPoint.x, playerPoint.y, Point.BLACK);
         gomoku.setStatue(MaidGomokuAI.getStatue(chessData, playerPoint));
-        gomoku.playMoveSound();
+        gomoku.playMoveSound(x, z);
 
         Statue statue = gomoku.getStatue();
         if (statue == Statue.WIN && playerPoint.type == Point.BLACK) {

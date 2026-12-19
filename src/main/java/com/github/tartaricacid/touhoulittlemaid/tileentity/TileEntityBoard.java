@@ -48,16 +48,24 @@ public abstract class TileEntityBoard extends TileEntity {
     public abstract void syncToClients();
 
     public void playMoveSound() {
-        playBoardSound(InitSounds.GOMOKU, 0.8F + worldObj.rand.nextFloat() * 0.4F);
+        playMoveSound(xCoord, zCoord);
+    }
+
+    public void playMoveSound(int x, int z) {
+        playBoardSound(x, z, InitSounds.GOMOKU, 0.8F + worldObj.rand.nextFloat() * 0.4F);
     }
 
     public void playResetSound() {
-        playBoardSound(InitSounds.GOMOKU_RESET, 1.0F);
+        playResetSound(xCoord, zCoord);
     }
 
-    private void playBoardSound(String name, float pitch) {
+    public void playResetSound(int x, int z) {
+        playBoardSound(x, z, InitSounds.GOMOKU_RESET, 1.0F);
+    }
+
+    private void playBoardSound(int x, int z, String name, float pitch) {
         if (!worldObj.isRemote) {
-            worldObj.playSoundEffect(xCoord + 0.5D, yCoord + 0.5D, zCoord + 0.5D, name, 1.0F, pitch);
+            worldObj.playSoundEffect(x + 0.5D, yCoord + 0.5D, z + 0.5D, name, 1.0F, pitch);
         }
     }
 
@@ -112,17 +120,41 @@ public abstract class TileEntityBoard extends TileEntity {
     }
 
     public Vec3 getMaidSeatPosition() {
+        return seatPosition(maidSeatDistance());
+    }
+
+    protected double maidSeatDistance() {
+        return 2.0D;
+    }
+
+    // The outer cell stays clear of the board even when the seat lies on its edge.
+    public Vec3 getSeatClearanceCell() {
+        return seatPosition(2.0D);
+    }
+
+    public boolean canReachBoard(EntityMaid maid) {
+        return maid.getDistanceSq(xCoord + 0.5D, yCoord + 0.5D, zCoord + 0.5D) < 4.0D;
+    }
+
+    private Vec3 seatPosition(double offset) {
         int side = maidSeatSide();
-        int dx = side == 0 ? 2 : side == 2 ? -2 : 0;
-        int dz = side == 1 ? -2 : side == 3 ? 2 : 0;
-        return Vec3.createVectorHelper(xCoord + dx + 0.5D, yCoord, zCoord + dz + 0.5D);
+        double dx = side == 0 ? offset : side == 2 ? -offset : 0;
+        double dz = side == 1 ? -offset : side == 3 ? offset : 0;
+        return Vec3.createVectorHelper(xCoord + dx + 0.5D, yCoord + 0.1D, zCoord + dz + 0.5D);
     }
 
     public boolean trySeatMaid(EntityMaid maid) {
         Vec3 position = getMaidSeatPosition();
-        int seatX = MathHelper.floor_double(position.xCoord);
-        int seatZ = MathHelper.floor_double(position.zCoord);
-        AxisAlignedBB room = AxisAlignedBB.getBoundingBox(seatX, yCoord, seatZ, seatX + 1, yCoord + 2, seatZ + 1);
+        Vec3 cell = getSeatClearanceCell();
+        int seatX = MathHelper.floor_double(cell.xCoord);
+        int seatZ = MathHelper.floor_double(cell.zCoord);
+        AxisAlignedBB room = AxisAlignedBB.getBoundingBox(
+            position.xCoord - 0.5D,
+            yCoord,
+            position.zCoord - 0.5D,
+            position.xCoord + 0.5D,
+            yCoord + 2,
+            position.zCoord + 0.5D);
         if (worldObj.isRemote || !maid.isEntityAlive()
             || !maid.isTamed()
             || maid.isSitting()
@@ -132,7 +164,7 @@ public abstract class TileEntityBoard extends TileEntity {
             || maid.getBrain()
                 .getActivity() != MaidActivity.WORK
             || !maid.isWithinHomeDistance(seatX, yCoord, seatZ)
-            || maid.getDistanceSq(position.xCoord, position.yCoord, position.zCoord) > 9.0D
+            || !canReachBoard(maid)
             || EntitySit.hasSeat(worldObj, xCoord, yCoord, zCoord, EntitySit.BOARD_GAME)
             || !worldObj.blockExists(seatX, yCoord, seatZ)
             || !worldObj.isAirBlock(seatX, yCoord, seatZ)
@@ -142,9 +174,9 @@ public abstract class TileEntityBoard extends TileEntity {
         }
         EntitySit seat = new EntitySit(
             worldObj,
-            seatX + 0.5D,
-            yCoord + 0.25D,
-            seatZ + 0.5D,
+            position.xCoord,
+            position.yCoord,
+            position.zCoord,
             EntitySit.BOARD_GAME,
             xCoord,
             yCoord,

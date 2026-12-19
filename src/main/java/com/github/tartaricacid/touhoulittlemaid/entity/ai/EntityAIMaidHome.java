@@ -307,13 +307,14 @@ public class EntityAIMaidHome extends EntityAIBase {
             return;
         }
         if (target instanceof TileEntityMaidBed) {
-            sit(EntitySit.MAID_BED, target.xCoord, target.yCoord + 0.82D, target.zCoord);
+            sit(EntitySit.MAID_BED, target.xCoord + 0.5D, target.yCoord + 0.82D, target.zCoord + 0.5D);
         } else if (target instanceof TileEntityJoy && target.getBlockType() instanceof BlockJoy joy) {
             joy.trySit(maid.worldObj, target.xCoord, target.yCoord, target.zCoord, maid);
         } else if (target instanceof TileEntityPicnicMat mat) {
             int[] seat = mat.findFreeSeat();
-            if (seat != null && sit(EntitySit.HOME_MEAL, seat[0], mat.yCoord + 0.28D, seat[1])) {
-                eat(mat, TileEntityPicnicMat.FIRST_FOOD_SLOT);
+            if (seat != null
+                && sit(EntitySit.HOME_MEAL, seat[0], mat.yCoord + TileEntityPicnicMat.SEAT_HEIGHT, seat[1])) {
+                eat(mat.getMealInventory(), TileEntityPicnicMat.FIRST_FOOD_SLOT);
             }
         } else if (target instanceof TileEntitySnackCabinet cabinet) {
             if (maid.canTakeHomeMeal() && maid.getHealth() < maid.getMaxHealth()) {
@@ -322,23 +323,15 @@ public class EntityAIMaidHome extends EntityAIBase {
         }
     }
 
-    private boolean sit(String kind, int seatX, double seatY, int seatZ) {
+    private boolean sit(String kind, double seatX, double seatY, double seatZ) {
         if (maid.isBoardingOnCooldown()) {
             return false;
         }
         World world = maid.worldObj;
-        EntitySit seat = new EntitySit(
-            world,
-            seatX + 0.5D,
-            seatY,
-            seatZ + 0.5D,
-            kind,
-            target.xCoord,
-            target.yCoord,
-            target.zCoord);
+        EntitySit seat = new EntitySit(world, seatX, seatY, seatZ, kind, target.xCoord, target.yCoord, target.zCoord);
         int meta = world.getBlockMetadata(target.xCoord, target.yCoord, target.zCoord);
         seat.rotationYaw = EntitySit.MAID_BED.equals(kind) ? BlockMaidBed.sleepYaw(meta)
-            : (float) (Math.atan2(target.zCoord - seatZ, target.xCoord - seatX) * 180 / Math.PI) - 90;
+            : (float) (Math.atan2(target.zCoord + 0.5D - seatZ, target.xCoord + 0.5D - seatX) * 180 / Math.PI) - 90;
         if (!world.spawnEntityInWorld(seat)) {
             return false;
         }

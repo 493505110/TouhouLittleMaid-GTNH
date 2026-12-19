@@ -63,6 +63,7 @@ import com.github.tartaricacid.touhoulittlemaid.client.renderer.item.GeoBlockIte
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.item.HeldModelItemRenderer;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.item.ItemEntityPlaceholderRenderer;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.item.MaidBeaconItemRenderer;
+import com.github.tartaricacid.touhoulittlemaid.client.renderer.item.PicnicBasketItemRenderer;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.tileentity.BlockJoyRenderer;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.tileentity.TileEntityAltarRenderer;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.tileentity.TileEntityCChessRenderer;
@@ -467,7 +468,7 @@ public class ClientProxy extends CommonProxy {
         registerBlockItemIcon(ModBlocks.WCHESS, "items/wchess");
         registerBlockItemIcon(ModBlocks.MAID_BED, "blocks/maid_bed");
         registerBlockItemIcon(ModBlocks.SCARECROW, "blocks/scarecrow");
-        registerBlockItemIcon(ModBlocks.PICNIC_MAT, "items/picnic_basket");
+        MinecraftForgeClient.registerItemRenderer(ModItems.PICNIC_BASKET, new PicnicBasketItemRenderer());
     }
 
     @Override
