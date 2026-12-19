@@ -183,13 +183,21 @@ public class EntityBroom extends AbstractEntityFromItem {
                 && !maid.isSitting()
                 && !maid.isSleeping()
                 && !maid.getLeashed()) {
+                // MaidMountEvent cancels the first candidate's ride, without trying the next maid.
+                if (!maid.isRideable()) {
+                    break;
+                }
                 EntityBroomSeat seat = new EntityBroomSeat(this, maid);
                 if (worldObj.spawnEntityInWorld(seat)) {
+                    maid.mountEntity(seat);
+                    if (maid.ridingEntity != seat) {
+                        seat.setDead();
+                        break;
+                    }
                     passengerSeat = seat;
                     dataWatcher.updateObject(DATA_SEAT, seat.getEntityId());
                     maid.getNavigator()
                         .clearPathEntity();
-                    maid.mountEntity(seat);
                 }
                 break;
             }

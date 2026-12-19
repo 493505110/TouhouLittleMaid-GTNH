@@ -12,7 +12,6 @@ import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.MathHelper;
 import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
-import net.minecraftforge.common.util.ForgeDirection;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityChair;
@@ -77,23 +76,8 @@ public class ItemChair extends Item {
         if (side <= 0 || side > 5) {
             return false;
         }
-        if (!world.getBlock(x, y, z)
-            .isReplaceable(world, x, y, z)) {
-            ForgeDirection face = ForgeDirection.getOrientation(side);
-            x += face.offsetX;
-            y += face.offsetY;
-            z += face.offsetZ;
-        }
-        if (!player.canPlayerEdit(x, y, z, side, stack)) {
-            return false;
-        }
-        double spawnX = x + 0.5D;
-        double spawnZ = z + 0.5D;
-        EntityChair chair = new EntityChair(world, spawnX, y, spawnZ, chairYaw(player.rotationYaw));
-        if (!world.getCollidingBoundingBoxes(chair, chair.boundingBox)
-            .isEmpty()
-            || !world.getEntitiesWithinAABBExcludingEntity(null, chair.boundingBox)
-                .isEmpty()) {
+        EntityChair chair = new EntityChair(world, x, y, z, chairYaw(player.rotationYaw));
+        if (!MountPlacement.prepare(chair, player, stack, x, y, z, side)) {
             return false;
         }
         if (!world.isRemote) {
@@ -106,7 +90,7 @@ public class ItemChair extends Item {
             // PORT: upstream ItemChair#useOn ignores addFreshEntity's return value;
             // Forge cancellation still consumes the successful use below.
             world.spawnEntityInWorld(chair);
-            world.playSoundEffect(spawnX, y, spawnZ, "step.cloth", 0.75F, 0.8F);
+            world.playSoundEffect(chair.posX, chair.posY, chair.posZ, "dig.cloth", 0.75F, 0.8F);
             if (!player.capabilities.isCreativeMode) {
                 --stack.stackSize;
             }
@@ -157,10 +141,10 @@ public class ItemChair extends Item {
         }
 
         static Data read(NBTTagCompound tag) {
-            String modelId = tag.hasKey(MODEL_ID_TAG) ? tag.getString(MODEL_ID_TAG) : DEFAULT_MODEL_ID;
-            float height = tag.hasKey(MOUNTED_HEIGHT_TAG) ? tag.getFloat(MOUNTED_HEIGHT_TAG) : 0.0F;
-            boolean canRide = !tag.hasKey(TAMEABLE_CAN_RIDE_TAG) || tag.getBoolean(TAMEABLE_CAN_RIDE_TAG);
-            boolean noGravity = tag.hasKey(IS_NO_GRAVITY_TAG) && tag.getBoolean(IS_NO_GRAVITY_TAG);
+            String modelId = tag.hasKey(MODEL_ID_TAG, 8) ? tag.getString(MODEL_ID_TAG) : DEFAULT_MODEL_ID;
+            float height = tag.hasKey(MOUNTED_HEIGHT_TAG, 5) ? tag.getFloat(MOUNTED_HEIGHT_TAG) : 0.0F;
+            boolean canRide = !tag.hasKey(TAMEABLE_CAN_RIDE_TAG, 1) || tag.getBoolean(TAMEABLE_CAN_RIDE_TAG);
+            boolean noGravity = tag.hasKey(IS_NO_GRAVITY_TAG, 1) && tag.getBoolean(IS_NO_GRAVITY_TAG);
             return new Data(modelId, height, canRide, noGravity);
         }
 

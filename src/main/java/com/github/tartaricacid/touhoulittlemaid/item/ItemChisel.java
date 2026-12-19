@@ -69,9 +69,7 @@ public class ItemChisel extends Item {
                 continue;
             }
             placeStatue(world, x, y, z, size, facing, blocks, data);
-            if (!player.capabilities.isCreativeMode) {
-                stack.damageItem(i + 1, player);
-            }
+            ToolDurability.hurtAndBreak(stack, i + 1, player);
             world.playSoundEffect(player.posX, player.posY, player.posZ, "random.anvil_land", 0.5F, 1.5F);
             MaidAchievements.CHISEL_STATUE.award(player);
             return true;

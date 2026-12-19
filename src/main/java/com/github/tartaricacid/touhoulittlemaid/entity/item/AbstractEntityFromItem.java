@@ -1,6 +1,7 @@
 package com.github.tartaricacid.touhoulittlemaid.entity.item;
 
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.effect.EntityLightningBolt;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemNameTag;
 import net.minecraft.item.ItemStack;
@@ -58,18 +59,32 @@ public abstract class AbstractEntityFromItem extends Entity {
     protected abstract boolean canRecover(EntityPlayer player);
 
     @Override
+    public boolean hitByEntity(Entity attacker) {
+        // PORT: skipAttackInteraction runs before the player's attack and its side effects.
+        return attacker instanceof EntityPlayer player && !worldObj.canMineBlock(
+            player,
+            MathHelper.floor_double(posX),
+            MathHelper.floor_double(posY),
+            MathHelper.floor_double(posZ));
+    }
+
+    // 1.7.10 sprint attacks call addVelocity directly, bypassing canBePushed.
+    @Override
+    public void addVelocity(double x, double y, double z) {}
+
+    @Override
+    public void onStruckByLightning(EntityLightningBolt lightningBolt) {}
+
+    @Override
     public boolean attackEntityFrom(DamageSource source, float amount) {
         if (worldObj.isRemote || isDead
             || isEntityInvulnerable()
             || source.getSourceOfDamage() != source.getEntity()
-            || !(source.getEntity() instanceof EntityPlayer player)) {
+            || !(source.getEntity() instanceof EntityPlayer player)
+            || hitByEntity(player)) {
             return false;
         }
-        if (player.isSneaking() && worldObj.canMineBlock(
-            player,
-            MathHelper.floor_double(posX),
-            MathHelper.floor_double(posY),
-            MathHelper.floor_double(posZ))) {
+        if (player.isSneaking()) {
             if (riddenByEntity != null) {
                 riddenByEntity.mountEntity(null);
             }

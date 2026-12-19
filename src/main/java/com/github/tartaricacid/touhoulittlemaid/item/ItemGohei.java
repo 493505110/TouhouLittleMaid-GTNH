@@ -154,7 +154,7 @@ public class ItemGohei extends Item {
 
     @Override
     public boolean hitEntity(ItemStack stack, EntityLivingBase target, EntityLivingBase attacker) {
-        stack.damageItem(2, attacker);
+        ToolDurability.hurtAndBreak(stack, 2, attacker);
         return true;
     }
 

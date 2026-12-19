@@ -116,9 +116,7 @@ public class ItemCamera extends Item {
                 maid.mountEntity(null);
             }
             maid.setDead();
-            if (!player.capabilities.isCreativeMode) {
-                camera.damageItem(1, player);
-            }
+            ToolDurability.hurtAndBreak(camera, 1, player);
             MaidAchievements.PHOTO_MAID.award(player);
         }
     }

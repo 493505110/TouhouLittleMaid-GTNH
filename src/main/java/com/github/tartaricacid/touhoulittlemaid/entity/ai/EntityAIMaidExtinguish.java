@@ -10,6 +10,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityExtinguishingA
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
+import com.github.tartaricacid.touhoulittlemaid.item.ToolDurability;
 
 // PORT: upstream MaidExtinguishingTask — owner pursuit and independent local area actions share one vanilla goal.
 public class EntityAIMaidExtinguish extends EntityAIBase {
@@ -133,7 +134,7 @@ public class EntityAIMaidExtinguish extends EntityAIBase {
         EntityExtinguishingAgent agent = new EntityExtinguishingAgent(this.maid.worldObj, x, y, z);
         // Upstream consumes and swings after every launch attempt, even when Forge cancels entity joining.
         this.maid.worldObj.spawnEntityInWorld(agent);
-        tool.damageItem(1, maid);
+        ToolDurability.hurtAndBreak(tool, 1, maid);
         if (tool.stackSize <= 0 && maid.getItemInHand(hand) == tool) {
             maid.getMaidInventory()
                 .setInventorySlotContents(hand, null);

@@ -18,6 +18,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.projectile.EntityDanmaku;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemGohei;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
+import com.github.tartaricacid.touhoulittlemaid.item.ToolDurability;
 import com.github.tartaricacid.touhoulittlemaid.item.enchantment.ModEnchantments;
 
 // PORT: upstream entity/task/TaskDanmakuAttack — launch through the 1.7.10 EntityThrowable implementation.
@@ -77,7 +78,7 @@ public class TaskDanmakuAttack implements IRangedAttackTask {
             inaccuracy /= 5.0F;
         }
         boolean fired = EntityDanmaku.fire(maid, target, count, spread, speed, damage, inaccuracy, gohei);
-        gohei.damageItem(1, maid);
+        ToolDurability.hurtAndBreak(gohei, 1, maid);
         if (gohei.stackSize <= 0 && maid.getItemInHand(hand) == gohei) {
             maid.getMaidInventory()
                 .setInventorySlotContents(hand, null);

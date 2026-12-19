@@ -8,7 +8,6 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
-import net.minecraftforge.common.util.ForgeDirection;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityBroom;
@@ -32,21 +31,8 @@ public class ItemBroom extends Item {
         if (side <= 0 || side > 5) {
             return false;
         }
-        if (!world.getBlock(x, y, z)
-            .isReplaceable(world, x, y, z)) {
-            ForgeDirection face = ForgeDirection.getOrientation(side);
-            x += face.offsetX;
-            y += face.offsetY;
-            z += face.offsetZ;
-        }
-        if (!player.canPlayerEdit(x, y, z, side, stack)) {
-            return false;
-        }
-        EntityBroom broom = new EntityBroom(world, x + 0.5D, y, z + 0.5D);
-        if (!world.getCollidingBoundingBoxes(broom, broom.boundingBox)
-            .isEmpty()
-            || !world.getEntitiesWithinAABBExcludingEntity(null, broom.boundingBox)
-                .isEmpty()) {
+        EntityBroom broom = new EntityBroom(world);
+        if (!MountPlacement.prepare(broom, player, stack, x, y, z, side)) {
             return false;
         }
         if (world.isRemote) {

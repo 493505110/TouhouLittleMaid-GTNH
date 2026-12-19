@@ -197,13 +197,13 @@ public class EntityChair extends AbstractEntityFromItem {
     @Override
     protected void readEntityFromNBT(NBTTagCompound tag) {
         super.readEntityFromNBT(tag);
-        if (tag.hasKey(MODEL_ID_TAG)) {
+        if (tag.hasKey(MODEL_ID_TAG, 8)) {
             setModelId(tag.getString(MODEL_ID_TAG));
         }
-        if (tag.hasKey(MOUNTED_HEIGHT_TAG)) {
+        if (tag.hasKey(MOUNTED_HEIGHT_TAG, 5)) {
             setMountedHeight(tag.getFloat(MOUNTED_HEIGHT_TAG));
         }
-        if (tag.hasKey(TAMEABLE_CAN_RIDE_TAG)) {
+        if (tag.hasKey(TAMEABLE_CAN_RIDE_TAG, 1)) {
             setTameableCanRide(tag.getBoolean(TAMEABLE_CAN_RIDE_TAG));
         }
         if (tag.hasKey(NO_GRAVITY_TAG)) {
