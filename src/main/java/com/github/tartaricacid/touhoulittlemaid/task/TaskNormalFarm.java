@@ -171,11 +171,6 @@ public class TaskNormalFarm implements IFarmTask {
         return MaidBlockPlacement.plant(maid.worldObj, x, y, z, seed);
     }
 
-    @Override
-    public double getCloseEnoughDist() {
-        return 2.5D;
-    }
-
     private static boolean isDestroyMode(EntityMaid maid) {
         ItemStack held = maid.getHeldItem();
         return held != null && held.getItem() instanceof ItemHoe;

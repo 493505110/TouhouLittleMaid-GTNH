@@ -345,6 +345,7 @@ public final class MaidMolangCommonQuerySmoke {
         var inventory = mc.thePlayer.inventory;
         int main = inventory.currentItem;
         int off = BackhandCompat.isLoaded() ? BackhandCompat.getOffhandSlot(mc.thePlayer) : -1;
+        require(!Boolean.getBoolean("tlm.overlay.requireOffhand") || off >= 0, true, "requested Backhand slot");
         ItemStack previous = inventory.getStackInSlot(main);
         ItemStack secondary = off < 0 ? null : inventory.getStackInSlot(off);
         int dimension = mc.theWorld.provider.dimensionId;
@@ -367,7 +368,12 @@ public final class MaidMolangCommonQuerySmoke {
                 ItemKappaCompass.addDimension(dimension, compass);
                 inventory.setInventorySlotContents(off, compass);
                 require(primitives(mc, query) == count, true, "offhand rings");
+                ItemKappaCompass.addDimension(dimension + 1, compass);
+                require(primitives(mc, query) == 0, true, "offhand other dimension");
+                compass.setTagCompound(null);
+                require(primitives(mc, query) == 0, true, "offhand cleared points");
                 inventory.setInventorySlotContents(off, null);
+                require(primitives(mc, query) == 0, true, "empty hands");
             }
             var io = new ItemStack(ModItems.WIRELESS_IO);
             inventory.setInventorySlotContents(main, io);

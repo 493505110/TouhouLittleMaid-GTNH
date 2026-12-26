@@ -57,8 +57,10 @@ public abstract class BlockMaidBoard extends Block {
             world.setBlockToAir(x, y, z);
             return;
         }
+        int facing = 0;
         if (world.getTileEntity(x, y, z) instanceof TileEntityBoard board) {
             board.setFacingFromYaw(placer.rotationYaw);
+            facing = board.getFacing();
             board.syncToClients();
         }
         for (GomokuPart part : GomokuPart.values()) {
@@ -66,24 +68,32 @@ public abstract class BlockMaidBoard extends Block {
             int px = x + part.getPosX();
             int pz = z + part.getPosY();
             if (!world.getBlock(px, y, pz)
-                .isReplaceable(world, px, y, pz) || !world.setBlock(px, y, pz, this, part.ordinal(), 3)) {
+                .isReplaceable(world, px, y, pz) || !world.setBlock(px, y, pz, this, partMetadata(part, facing), 3)) {
                 world.setBlockToAir(x, y, z);
                 return;
             }
         }
     }
 
+    protected int partMetadata(GomokuPart part, int facing) {
+        return part.ordinal();
+    }
+
+    protected GomokuPart partFromMetadata(int meta) {
+        return GomokuPart.byOrdinal(meta);
+    }
+
     @Override
     public void breakBlock(World world, int x, int y, int z, Block block, int meta) {
         if (!world.isRemote && !world.restoringBlockSnapshots) {
-            GomokuPart removed = GomokuPart.byOrdinal(meta);
+            GomokuPart removed = partFromMetadata(meta);
             int cx = x - removed.getPosX();
             int cz = z - removed.getPosY();
             for (GomokuPart part : GomokuPart.values()) {
                 if (part == removed) continue;
                 int px = cx + part.getPosX();
                 int pz = cz + part.getPosY();
-                if (world.getBlock(px, y, pz) == this && world.getBlockMetadata(px, y, pz) == part.ordinal()) {
+                if (world.getBlock(px, y, pz) == this && partFromMetadata(world.getBlockMetadata(px, y, pz)) == part) {
                     world.setBlockToAir(px, y, pz);
                 }
             }
@@ -94,7 +104,7 @@ public abstract class BlockMaidBoard extends Block {
     @Override
     public void dropBlockAsItemWithChance(World world, int x, int y, int z, int meta, float chance, int fortune) {
         if (world.isRemote) return;
-        GomokuPart part = GomokuPart.byOrdinal(meta);
+        GomokuPart part = partFromMetadata(meta);
         dropBlockAsItem(world, x - part.getPosX(), y, z - part.getPosY(), new ItemStack(this));
     }
 }

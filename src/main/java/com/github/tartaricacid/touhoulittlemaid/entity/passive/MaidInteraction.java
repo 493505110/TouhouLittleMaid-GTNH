@@ -14,11 +14,69 @@ import com.github.tartaricacid.touhoulittlemaid.capability.MaidNumCapability;
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.init.MaidAchievements;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemOwnerConversionTool;
+import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
+
+import cpw.mods.fml.common.eventhandler.EventPriority;
+import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 
 /** MIT. PORT: upstream entity/passive/EntityMaid.java — owner checks, taming and 1.7.10 interaction routing. */
-final class MaidInteraction {
+public final class MaidInteraction {
 
-    private MaidInteraction() {}
+    // PORT: HandleBackpackEvent runs before DismountMaidEvent and SwitchSittingEvent.
+    @SubscribeEvent
+    public void backpack(InteractMaidEvent event) {
+        if (!event.getWorld().isRemote && event.getMaid()
+            .interactBackpack(event.getPlayer())) {
+            event.setCanceled(true);
+        }
+    }
+
+    private static boolean sneakAction(InteractMaidEvent event) {
+        ItemStack held = event.getPlayer()
+            .getHeldItem();
+        return event.getPlayer()
+            .isSneaking() && (held == null || held.getItem() != ModItems.KAPPA_COMPASS);
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOW)
+    public void dismount(InteractMaidEvent event) {
+        EntityMaid maid = event.getMaid();
+        if (!sneakAction(event) || (maid.ridingEntity == null && maid.riddenByEntity == null)) return;
+        if (!event.getWorld().isRemote) {
+            if (maid.ridingEntity != null) maid.dismountByOwner();
+            if (maid.riddenByEntity instanceof EntityMaid passenger) {
+                passenger.dismountByOwner();
+            } else if (maid.riddenByEntity != null) {
+                maid.riddenByEntity.mountEntity(null);
+            }
+        }
+        event.setCanceled(true);
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public void switchSitting(InteractMaidEvent event) {
+        if (!sneakAction(event)) return;
+        EntityMaid maid = event.getMaid();
+        if (!event.getWorld().isRemote) {
+            maid.setSitting(!maid.isSitting());
+            if (maid.isSitting()) {
+                maid.getNavigator()
+                    .clearPathEntity();
+                maid.setAttackTarget(null);
+            } else if (maid.hasHome() && maid.isHomeMode() && !maid.isSleeping() && !maid.getLeashed()) {
+                maid.requestScheduleWalk();
+            }
+            maid.playSound(
+                "random.pop",
+                0.2F,
+                ((maid.getRNG()
+                    .nextFloat()
+                    - maid.getRNG()
+                        .nextFloat())
+                    * 0.7F + 1.0F) * 2.0F);
+        }
+        event.setCanceled(true);
+    }
 
     static boolean interact(EntityMaid maid, EntityPlayer player, java.util.function.BooleanSupplier fallback) {
         if (player instanceof net.minecraftforge.common.util.FakePlayer) {
@@ -31,53 +89,17 @@ final class MaidInteraction {
             if (MinecraftForge.EVENT_BUS.post(new InteractMaidEvent(player, maid, player.getHeldItem()))) {
                 return true;
             }
-            if (!maid.worldObj.isRemote && maid.interactBackpack(player)) {
-                return true;
-            }
             ItemStack held = player.getHeldItem();
             if (held != null) {
                 // PORT: upstream EntityMaid#mobInteract runs the held item's entity callback before opening the GUI.
                 // 1.7.10 normally calls it only after this method returns false, so invoke it here and retain the
-                // existing owner GUI / sneak behavior when the item declines the interaction.
+                // owner GUI behavior when the item declines the interaction.
                 // Keep callback NBT changes on the real held stack, as upstream does. EntityPlayer#interactWith
                 // restores creative stack consumption after a handled entity interaction; ItemStack#damageItem
                 // already skips creative players, so copying here would only discard binding/name changes.
                 if (held.interactWithEntity(player, maid)) {
                     return true;
                 }
-            }
-            // PORT: upstream event/maid/DismountMaidEvent and SwitchSittingEvent run after item interactions.
-            if (player.isSneaking()) {
-                if (maid.ridingEntity != null || maid.riddenByEntity != null) {
-                    if (!maid.worldObj.isRemote) {
-                        if (maid.ridingEntity != null) {
-                            maid.dismountByOwner();
-                        }
-                        if (maid.riddenByEntity instanceof EntityMaid passenger) {
-                            passenger.dismountByOwner();
-                        } else if (maid.riddenByEntity != null) {
-                            maid.riddenByEntity.mountEntity(null);
-                        }
-                    }
-                    return true;
-                }
-                if (!maid.worldObj.isRemote) {
-                    maid.setSitting(!maid.isSitting());
-                    if (maid.isSitting()) {
-                        maid.getNavigator()
-                            .clearPathEntity();
-                        maid.setAttackTarget(null);
-                    }
-                    maid.playSound(
-                        "random.pop",
-                        0.2F,
-                        ((maid.getRNG()
-                            .nextFloat()
-                            - maid.getRNG()
-                                .nextFloat())
-                            * 0.7F + 1.0F) * 2.0F);
-                }
-                return true;
             }
             if (!maid.worldObj.isRemote) {
                 maid.openMaidGui(player);
@@ -88,11 +110,12 @@ final class MaidInteraction {
             return fallback.getAsBoolean();
         }
         ItemStack held = player.getHeldItem();
+        // PORT: EntityMaid#tameMaid checks the owner limit before testing either item.
+        if (!MaidNumCapability.checkLimit(player)) {
+            return false;
+        }
         boolean conversion = held != null && held.stackSize > 0 && held.getItem() instanceof ItemOwnerConversionTool;
         if ((!maid.isTamed() && isTamingItem(held)) || conversion) {
-            if (!MaidNumCapability.checkLimit(player)) {
-                return false;
-            }
             maid.setMaidOwner(player);
             if (!player.capabilities.isCreativeMode) {
                 // Keep the original stack for EntityPlayer's native completion and destroy event.

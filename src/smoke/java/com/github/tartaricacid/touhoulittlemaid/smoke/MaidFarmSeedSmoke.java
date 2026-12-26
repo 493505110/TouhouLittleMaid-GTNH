@@ -164,7 +164,7 @@ public final class MaidFarmSeedSmoke {
                 for (int y = Y; y <= Y + 2; y++) this.world.setBlockToAir(x, y, z);
             }
             this.maid = new EntityMaid(this.world);
-            this.maid.setPosition(X + 0.5D, Y, Z + 1.5D);
+            this.maid.setPosition(X + 0.5D, Y, Z + 1.34D);
             this.maid.setTamed(true);
             this.maid.setPickupEnabled(false);
             this.maid.setMaidBackpackId("small_backpack");

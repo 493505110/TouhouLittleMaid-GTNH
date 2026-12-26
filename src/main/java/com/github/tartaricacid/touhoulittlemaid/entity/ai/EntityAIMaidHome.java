@@ -88,14 +88,9 @@ public class EntityAIMaidHome extends EntityAIBase {
         List<TileEntity> candidates = nearbyTiles();
         candidates.sort(
             Comparator.comparingInt(this::preference)
-                .thenComparingDouble(
-                    tile -> maid.getDistanceSq(tile.xCoord + 0.5D, tile.yCoord + 0.5D, tile.zCoord + 0.5D)));
+                .thenComparingDouble(this::candidateDistanceSq));
         for (TileEntity tile : candidates) {
-            if (tile instanceof TileEntityJoy) {
-                if (choose(tile, tile.xCoord, tile.yCoord, tile.zCoord)) {
-                    return true;
-                }
-            } else if (tile instanceof TileEntityMaidBed) {
+            if (isSeat(tile)) {
                 if (choose(tile, tile.xCoord, tile.yCoord, tile.zCoord)) {
                     return true;
                 }
@@ -113,6 +108,21 @@ public class EntityAIMaidHome extends EntityAIBase {
             }
         }
         return schedulePending && chooseSchedule(schedule);
+    }
+
+    // PORT: MaidBedTask and MaidJoyTask rank POIs by block position but act from the exact entity position.
+    private static boolean isSeat(TileEntity tile) {
+        return tile instanceof TileEntityJoy || tile instanceof TileEntityMaidBed;
+    }
+
+    private double candidateDistanceSq(TileEntity tile) {
+        return isSeat(tile) ? maid.homeDistanceSq(tile.xCoord, tile.yCoord, tile.zCoord)
+            : maid.getDistanceSq(tile.xCoord + 0.5D, tile.yCoord + 0.5D, tile.zCoord + 0.5D);
+    }
+
+    private boolean inReach(TileEntity tile, double x, double y, double z, double radiusSq) {
+        double distance = maid.getDistanceSq(x, y, z);
+        return isSeat(tile) ? distance < radiusSq : distance <= radiusSq;
     }
 
     private boolean canMove() {
@@ -157,21 +167,19 @@ public class EntityAIMaidHome extends EntityAIBase {
             return false;
         }
         boolean picnic = tile instanceof TileEntityPicnicMat;
-        boolean joy = tile instanceof TileEntityJoy;
-        boolean bed = tile instanceof TileEntityMaidBed;
-        boolean centerApproach = picnic || joy || bed;
+        boolean centerApproach = picnic || isSeat(tile);
         double goalX = centerApproach ? tile.xCoord + 0.5D : x + 0.5D;
-        double goalY = centerApproach ? tile.yCoord : y;
+        double goalY = isSeat(tile) ? tile.yCoord + 0.5D : picnic ? tile.yCoord : y;
         double goalZ = centerApproach ? tile.zCoord + 0.5D : z + 0.5D;
         double goalReachSq = picnic ? PICNIC_REACH_SQ : centerApproach ? CENTER_REACH_SQ : REACH_SQ;
-        double distance = maid.getDistanceSq(goalX, goalY, goalZ);
+        boolean arrived = inReach(tile, goalX, goalY, goalZ, goalReachSq);
         int pathX = centerApproach ? tile.xCoord : x;
         int pathY = centerApproach ? tile.yCoord : y;
         int pathZ = centerApproach ? tile.zCoord : z;
-        PathEntity trial = distance <= goalReachSq ? null
+        PathEntity trial = arrived ? null
             : maid.getNavigator()
                 .getPathToXYZ(pathX + 0.5D, pathY, pathZ + 0.5D);
-        if (distance > goalReachSq) {
+        if (!arrived) {
             PathPoint end = trial == null ? null : trial.getFinalPathPoint();
             if (end == null || Math.abs(end.xCoord - pathX) > 1
                 || Math.abs(end.yCoord - pathY) > 1
@@ -286,7 +294,7 @@ public class EntityAIMaidHome extends EntityAIBase {
             && activity == maid.getBrain()
                 .getActivity()
             && (target == null || usable(target))
-            && (maid.getDistanceSq(reachX, reachY, reachZ) <= reachSq || !maid.getNavigator()
+            && (inReach(target, reachX, reachY, reachZ, reachSq) || !maid.getNavigator()
                 .noPath());
     }
 
@@ -295,7 +303,7 @@ public class EntityAIMaidHome extends EntityAIBase {
         if (takingMeal) {
             return;
         }
-        if (maid.getDistanceSq(reachX, reachY, reachZ) > reachSq) {
+        if (!inReach(target, reachX, reachY, reachZ, reachSq)) {
             return;
         }
         finished = true;

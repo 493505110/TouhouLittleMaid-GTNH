@@ -90,20 +90,14 @@ public class BlockModelSwitcher extends Block {
             }
             return true;
         }
-        if (player.isSneaking() && held == null) {
-            if (!world.isRemote) {
-                player.openGui(
-                    TouhouLittleMaid.INSTANCE,
-                    com.github.tartaricacid.touhoulittlemaid.gui.MaidGuiHandler.MODEL_SWITCHER,
-                    world,
-                    x,
-                    y,
-                    z);
-            }
-            return true;
-        }
         if (!world.isRemote) {
-            cycleSkin(world, switcher, player);
+            player.openGui(
+                TouhouLittleMaid.INSTANCE,
+                com.github.tartaricacid.touhoulittlemaid.gui.MaidGuiHandler.MODEL_SWITCHER,
+                world,
+                x,
+                y,
+                z);
         }
         return true;
     }
@@ -138,19 +132,6 @@ public class BlockModelSwitcher extends Block {
                 switcher.cyclePreset(leftSignal);
             }
         }
-    }
-
-    private static void cycleSkin(World world, TileEntityModelSwitcher switcher, EntityPlayer player) {
-        UUID uuid = switcher.getUuid();
-        if (uuid == null) {
-            if (player != null) {
-                player.addChatMessage(
-                    new net.minecraft.util.ChatComponentTranslation(
-                        "message.touhou_little_maid.model_switcher.not_bound"));
-            }
-            return;
-        }
-        switcher.applyPreset(true);
     }
 
     @Override

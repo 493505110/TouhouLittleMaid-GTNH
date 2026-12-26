@@ -557,7 +557,8 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
                         MaidAchievements.MAID_100_HEALTHY.award(owner);
                     }
                 }
-                if (level < previousLevel && previousLevel >= 2) {
+                // PORT: MaidDropBaubleEvent also retries locked slots when a level increases.
+                if (level < 3) {
                     this.baubleInventory.dropLockedSlots();
                 }
                 MaidBaubleHelper.onFavorabilityLevelChange(this, previousLevel, level);
@@ -786,11 +787,15 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
         this.dataWatcher.updateObject(DATA_SCHEDULE, (byte) schedule.ordinal());
         if (changed && !this.worldObj.isRemote && isHomeMode()) {
             // Manual switches also request a walk when both schedules share the same activity.
-            updateHomeRestriction();
-            if (hasHome()) {
-                getBrain()
-                    .setMemory(MaidBrain.HOME_SCHEDULE_WALK, schedule.getActivityAt(this.worldObj.getWorldTime()));
-            }
+            requestScheduleWalk();
+        }
+    }
+
+    void requestScheduleWalk() {
+        updateHomeRestriction();
+        if (hasHome()) {
+            getBrain()
+                .setMemory(MaidBrain.HOME_SCHEDULE_WALK, getSchedule().getActivityAt(this.worldObj.getWorldTime()));
         }
     }
 

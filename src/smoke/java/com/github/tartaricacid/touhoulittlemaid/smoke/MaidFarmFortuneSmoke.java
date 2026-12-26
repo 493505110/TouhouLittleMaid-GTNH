@@ -71,7 +71,7 @@ public final class MaidFarmFortuneSmoke {
             require(task instanceof TaskNormalFarm, "registered production normal-farm task");
             this.farm = (TaskNormalFarm) task;
             this.maid = new EntityMaid(this.world);
-            this.maid.setPosition(X + 0.5D, Y, Z + 1.5D);
+            this.maid.setPosition(X + 0.5D, Y, Z + 1.34D);
             this.maid.setMaidBackpackId("small_backpack");
             for (Block crop : new Block[] { Blocks.wheat, Blocks.carrots, Blocks.potatoes }) testCrop(crop);
             testOriginalHandler();

@@ -46,6 +46,7 @@ import com.github.tartaricacid.touhoulittlemaid.network.MaidTaskMessage;
 import com.github.tartaricacid.touhoulittlemaid.task.TaskGrass;
 import com.github.tartaricacid.touhoulittlemaid.task.TaskNormalFarm;
 import com.github.tartaricacid.touhoulittlemaid.task.TaskSnow;
+import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityComputer;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityMaidBeacon;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityMaidBed;
 
@@ -330,13 +331,19 @@ public final class MaidPortBoundarySmoke {
         var choose = EntityAIMaidHome.class
             .getDeclaredMethod("choose", net.minecraft.tileentity.TileEntity.class, int.class, int.class, int.class);
         choose.setAccessible(true);
-        var bed = new TileEntityMaidBed();
-        bed.xCoord = 42;
-        bed.yCoord = 120;
-        bed.zCoord = 40;
-        check((boolean) choose.invoke(home, bed, 42, 120, 40), "two blocks from bed");
-        maid.setPosition(40.49, 120, 40.5);
-        check(!(boolean) choose.invoke(home, bed, 42, 120, 40), "out of reach without support");
+        for (var seat : List.of(new TileEntityMaidBed(), new TileEntityComputer())) {
+            seat.xCoord = 42;
+            seat.yCoord = 120;
+            seat.zCoord = 40;
+            maid.setPosition(40.5, 120, 40.5);
+            check(!(boolean) choose.invoke(home, seat, 42, 120, 40), "two horizontal blocks at floor height");
+            maid.setPosition(40.5, 120.5, 40.5);
+            check(!(boolean) choose.invoke(home, seat, 42, 120, 40), "exactly two blocks from center");
+            maid.setPosition(40.51, 120.5, 40.5);
+            check((boolean) choose.invoke(home, seat, 42, 120, 40), "inside center radius");
+            maid.setPosition(40.51, 120, 40.5);
+            check(!(boolean) choose.invoke(home, seat, 42, 120, 40), "vertical offset counts");
+        }
         var source = DamageSource.causeMobDamage(maid);
         protectedCow = target;
         MinecraftForge.EVENT_BUS.register(this);
@@ -440,16 +447,16 @@ public final class MaidPortBoundarySmoke {
         for (var task : List.of(new TaskNormalFarm(), new TaskGrass(), new TaskSnow())) {
             var goal = new EntityAIMaidFarm(maid, task);
             double radius = task.getCloseEnoughDist();
-            check(radius == 2.5, "legacy reach");
-            for (double dx : new double[] { 1, 2.5, 2.501 }) {
+            check(radius == 1.0, "upstream base center reach");
+            for (double dx : new double[] { 0.999, 1, 1.001, 2.5 }) {
                 maid.setPosition(43.5 + dx, 79.5, 40.5);
                 check((boolean) reach.invoke(goal, 43, 80, 40, radius * radius) == (dx <= radius), "horizontal reach");
             }
-            maid.setPosition(45.5, 81, 40.5);
+            maid.setPosition(43.5, 80.5, 40.5);
             check((boolean) reach.invoke(goal, 43, 80, 40, radius * radius), "vertical boundary");
-            for (int x : new int[] { 45, 46 }) {
+            for (int x : new int[] { 43, 44 }) {
                 var partial = new PathEntity(new PathPoint[] { new PathPoint(x, 80, 40) });
-                check((boolean) path.invoke(goal, partial, 43, 80, 40, radius * radius) == (x == 45), "partial path");
+                check((boolean) path.invoke(goal, partial, 43, 80, 40, radius * radius) == (x == 43), "partial path");
             }
         }
     }

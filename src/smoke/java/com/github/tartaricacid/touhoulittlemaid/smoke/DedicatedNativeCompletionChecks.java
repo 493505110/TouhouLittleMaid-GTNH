@@ -37,6 +37,7 @@ import com.github.tartaricacid.touhoulittlemaid.api.backpack.IMaidBackpack;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidTamedEvent;
 import com.github.tartaricacid.touhoulittlemaid.capability.MaidNumCapability;
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidBrain;
 import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackManager;
 import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackTank;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
@@ -147,6 +148,7 @@ public final class DedicatedNativeCompletionChecks implements AutoCloseable {
             if (mode.equals("all") || mode.startsWith("backpack")) {
                 backpacks();
                 backpackControls();
+                sneakInteractions();
             }
             System.out.println(
                 "MAID_NATIVE_COMPLETION_PASS mode=" + mode
@@ -326,6 +328,7 @@ public final class DedicatedNativeCompletionChecks implements AutoCloseable {
         EntityMaid wrong = maid(null);
         ItemStack stick = tagged(Items.stick, 2);
         player.inventory.setInventorySlotContents(0, stick);
+        int before = player.limitMessages;
         begin(wrong, stick);
         try {
             check(!player.interactWith(wrong), "non-taming item declines native interaction");
@@ -335,6 +338,7 @@ public final class DedicatedNativeCompletionChecks implements AutoCloseable {
         check(
             !wrong.isTamed() && stick.stackSize == 2 && tameEvents == 0 && destroys == 0,
             "wrong item preserves all state");
+        check(player.limitMessages == before + 1, "limit feedback precedes item matching");
         controlCases++;
     }
 
@@ -457,6 +461,47 @@ public final class DedicatedNativeCompletionChecks implements AutoCloseable {
                 && secondBag.stackSize == 1,
             "global player cooldown blocks second-maid equip without material loss");
         controlCases++;
+    }
+
+    private void sneakInteractions() {
+        label = "sneak priority";
+        resetPlayer(false);
+        EntityMaid maid = maid(player);
+        maid.setFavorability(64);
+        var slots = maid.getBaubleInventory();
+        slots.setInventorySlotContents(19, new ItemStack(ModItems.MUTE_BAUBLE));
+        slots.setInventorySlotContents(20, new ItemStack(ModItems.MUTE_BAUBLE));
+        maid.setFavorability(192);
+        check(
+            slots.getStackInSlot(19) != null && slots.getStackInSlot(20) == null,
+            "level two keeps only unlocked slots");
+        maid.setFavorability(64);
+        check(slots.getStackInSlot(19) == null, "level one releases the second row");
+        maid.setHomeMode(true);
+        player.setSneaking(true);
+        player.inventory.setInventorySlotContents(0, new ItemStack(ModItems.CAMERA));
+        check(player.interactWith(maid) && maid.isSitting() && !maid.isDead, "sit before camera");
+        maid.getBrain()
+            .eraseMemory(MaidBrain.HOME_SCHEDULE_WALK);
+        player.inventory.setInventorySlotContents(0, new ItemStack(ModItems.SERVANT_BELL));
+        check(player.interactWith(maid) && !maid.isSitting() && player.guiOpens == 0, "stand before bell");
+        check(
+            maid.getBrain()
+                .getMemory(MaidBrain.HOME_SCHEDULE_WALK)
+                .isPresent(),
+            "standing requests home");
+        EntityMaid mount = maid(player);
+        maid.mountEntity(mount);
+        check(maid.ridingEntity == mount && player.interactWith(maid), "mounted sneak");
+        check(maid.ridingEntity == null && !maid.isSitting() && player.guiOpens == 0, "dismount before bell or sit");
+        player.inventory.setInventorySlotContents(0, new ItemStack(ModItems.KAPPA_COMPASS));
+        maid.setScheduleConfigured(true);
+        check(player.interactWith(maid) && !maid.isScheduleConfigured() && !maid.isSitting(), "compass exception");
+        player.inventory.setInventorySlotContents(0, new ItemStack(ModItems.MAID_BACKPACK_SMALL));
+        check(
+            player.interactWith(maid) && !maid.isSitting() && "small_backpack".equals(maid.getMaidBackpackId()),
+            "backpack before sit");
+        resetPlayer(false);
     }
 
     private void replaceTank(boolean creative) {
@@ -713,6 +758,16 @@ public final class DedicatedNativeCompletionChecks implements AutoCloseable {
     private static final class TrackingPlayer extends EntityPlayerMP {
 
         private int guiOpens;
+        private int limitMessages;
+
+        @Override
+        public void addChatMessage(net.minecraft.util.IChatComponent message) {
+            if (message instanceof net.minecraft.util.ChatComponentTranslation translated
+                && "message.touhou_little_maid.owner_maid_num.can_not_add".equals(translated.getKey())) {
+                limitMessages++;
+            }
+            super.addChatMessage(message);
+        }
 
         private TrackingPlayer(MinecraftServer server, WorldServer world, GameProfile profile,
             ItemInWorldManager manager) {

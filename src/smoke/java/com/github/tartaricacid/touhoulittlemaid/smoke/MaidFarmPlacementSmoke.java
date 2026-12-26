@@ -235,7 +235,7 @@ public final class MaidFarmPlacementSmoke {
             }
             this.world.setBlock(X, Y - 1, Z, allowedBase);
             this.maid = new EntityMaid(this.world);
-            this.maid.setPosition(X + 0.5D, Y, Z + 1.5D);
+            this.maid.setPosition(X + 0.5D, Y, Z + 1.34D);
             this.maid.setTamed(true);
             this.maid.setPickupEnabled(false);
             this.maid.setMaidBackpackId("small_backpack");
@@ -245,7 +245,7 @@ public final class MaidFarmPlacementSmoke {
             this.maid.forceSpawn = true;
             require(this.world.spawnEntityInWorld(this.maid), "spawn actual maid");
             require(
-                this.maid.getDistanceSq(X + 0.5D, Y - 0.5D, Z + 0.5D) < 2.5D * 2.5D,
+                this.maid.getDistanceSq(X + 0.5D, Y - 0.5D, Z + 0.5D) <= 1.0D,
                 "actual original plot within native goal work reach");
             scenario.run();
             record("CASE_PASS " + name);

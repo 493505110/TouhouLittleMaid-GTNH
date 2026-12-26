@@ -245,7 +245,7 @@ public final class MaidFarmSurvivalSmoke {
         selectedWorld.setBlock(px, py - 1, pz, soil, soil == Blocks.farmland ? 7 : 0, 3);
         selectedWorld.setBlockToAir(px, py, pz);
         this.maid = new EntityMaid(selectedWorld);
-        this.maid.setPosition(px + 0.5D, py, pz + 1.5D);
+        this.maid.setPosition(px + 0.5D, py, pz + 1.34D);
         this.maid.setTamed(true);
         this.maid.setPickupEnabled(false);
         this.maid.setMaidBackpackId("small_backpack");
@@ -260,7 +260,7 @@ public final class MaidFarmSurvivalSmoke {
         require(selectedWorld.spawnEntityInWorld(this.maid), "spawn real farm maid");
         require(
             this.maid.hasHome() && this.maid.isHomeMode()
-                && this.maid.getDistanceSq(px + 0.5D, py - 0.5D, pz + 0.5D) < 2.5D * 2.5D,
+                && this.maid.getDistanceSq(px + 0.5D, py - 0.5D, pz + 0.5D) <= 1.0D,
             "actual plot inside home and interaction reach");
     }
 

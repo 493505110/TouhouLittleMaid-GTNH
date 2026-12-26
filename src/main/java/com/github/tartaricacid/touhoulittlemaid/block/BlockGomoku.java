@@ -37,8 +37,8 @@ import cpw.mods.fml.relauncher.SideOnly;
 
 /**
  * PORT: upstream {@code block/BlockGomoku}. The 3x3 board uses metadata for
- * {@link GomokuPart} (0-8). Facing is stored in the center tile entity and
- * applied to both rendering and hit testing.
+ * {@link GomokuPart} (0-8). X-axis corners also encode their axis (9-12)
+ * so their boxes survive a missing center. Existing boards still read the center.
  *
  * <p>
  * Upstream requires a maid sitting next to the board. The client computes the
@@ -97,10 +97,33 @@ public class BlockGomoku extends BlockMaidBoard {
         getShape(world, x, y, z).setBounds(this);
     }
 
+    private static final GomokuPart[] X_CORNERS = { GomokuPart.LEFT_UP, GomokuPart.RIGHT_UP, GomokuPart.LEFT_DOWN,
+        GomokuPart.RIGHT_DOWN };
+
+    @Override
+    protected int partMetadata(GomokuPart part, int facing) {
+        if ((facing & 1) != 0) {
+            for (int i = 0; i < X_CORNERS.length; i++) {
+                if (X_CORNERS[i] == part) return 9 + i;
+            }
+        }
+        return part.ordinal();
+    }
+
+    @Override
+    protected GomokuPart partFromMetadata(int meta) {
+        return isXCorner(meta) ? X_CORNERS[meta - 9] : super.partFromMetadata(meta);
+    }
+
+    private static boolean isXCorner(int meta) {
+        return meta >= 9 && meta < 9 + X_CORNERS.length;
+    }
+
     private BlockCollisionShape getShape(IBlockAccess world, int x, int y, int z) {
-        GomokuPart part = GomokuPart.byOrdinal(world.getBlockMetadata(x, y, z));
+        int meta = world.getBlockMetadata(x, y, z);
+        GomokuPart part = partFromMetadata(meta);
         TileEntity tile = world.getTileEntity(x - part.getPosX(), y, z - part.getPosY());
-        int axis = tile instanceof TileEntityGomoku board ? board.getFacing() & 1 : 0;
+        int axis = tile instanceof TileEntityGomoku board ? board.getFacing() & 1 : isXCorner(meta) ? 1 : 0;
         return SHAPES[axis][part.ordinal()];
     }
 
@@ -128,8 +151,7 @@ public class BlockGomoku extends BlockMaidBoard {
 
     @Override
     public boolean hasTileEntity(int metadata) {
-        return GomokuPart.byOrdinal(metadata)
-            .isCenter();
+        return partFromMetadata(metadata).isCenter();
     }
 
     @Override
@@ -140,7 +162,7 @@ public class BlockGomoku extends BlockMaidBoard {
     @Override
     public boolean onBlockActivated(World world, int x, int y, int z, EntityPlayer player, int side, float hitX,
         float hitY, float hitZ) {
-        GomokuPart part = GomokuPart.byOrdinal(world.getBlockMetadata(x, y, z));
+        GomokuPart part = partFromMetadata(world.getBlockMetadata(x, y, z));
         int centerX = x - part.getPosX();
         int centerZ = z - part.getPosY();
         TileEntity tile = world.getTileEntity(centerX, y, centerZ);

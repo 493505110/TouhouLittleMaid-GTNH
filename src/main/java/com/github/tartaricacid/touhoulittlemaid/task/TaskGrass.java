@@ -98,8 +98,4 @@ public class TaskGrass implements IFarmTask {
     @Override
     public void plant(EntityMaid maid, int x, int y, int z, ItemStack seed) {}
 
-    @Override
-    public double getCloseEnoughDist() {
-        return 2.5D;
-    }
 }

@@ -27,6 +27,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityTombstone;
 import com.github.tartaricacid.touhoulittlemaid.entity.monster.EntityFairy;
 import com.github.tartaricacid.touhoulittlemaid.entity.monster.FairySpawnHandler;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInteraction;
 import com.github.tartaricacid.touhoulittlemaid.entity.projectile.EntityDanmaku;
 import com.github.tartaricacid.touhoulittlemaid.entity.projectile.EntityMaidArrow;
 import com.github.tartaricacid.touhoulittlemaid.entity.projectile.EntityMaidSnowball;
@@ -152,6 +153,7 @@ public class CommonProxy {
         MinecraftForge.EVENT_BUS.register(new UseSubstituteJizoEvent());
         SaddleMaidEvent saddleMaid = new SaddleMaidEvent();
         MinecraftForge.EVENT_BUS.register(saddleMaid);
+        MinecraftForge.EVENT_BUS.register(new MaidInteraction());
         cpw.mods.fml.common.FMLCommonHandler.instance()
             .bus()
             .register(saddleMaid);

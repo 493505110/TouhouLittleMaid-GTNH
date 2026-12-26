@@ -69,6 +69,8 @@ public final class AltarEntitySmoke {
     private boolean done;
     private boolean cancelPig;
     private Entity lastSpawn;
+    private int maidAttempts;
+    private boolean cancelMaid;
     private int pigJoinAttempts;
 
     @Mod.EventHandler
@@ -84,6 +86,10 @@ public final class AltarEntitySmoke {
     public void joining(EntityJoinWorldEvent event) {
         if (event.world.isRemote) return;
         lastSpawn = event.entity;
+        if (event.entity instanceof EntityMaid) {
+            maidAttempts++;
+            if (cancelMaid) event.setCanceled(true);
+        }
         if (event.entity instanceof EntityPig) ++pigJoinAttempts;
         if (cancelPig && event.entity instanceof EntityPig) event.setCanceled(true);
     }
@@ -449,12 +455,28 @@ public final class AltarEntitySmoke {
         require(source.stackSize == 1 && pigJoinAttempts == attempts, "blocked spawn preserves item before Forge join");
         world.setBlockToAir(24, 80, 24);
 
+        int before = maidAttempts;
         source = placeholder("spawn_box");
         require(usePlaceholder(player, source, 1), "builtin summoning-box placeholder");
         require(
             source.stackSize == 0 && lastSpawn instanceof EntityBox,
             "box placeholder creates one box and spends once");
-        lastSpawn.setDead();
+        EntityBox box = (EntityBox) lastSpawn;
+        require(box.riddenByEntity == null && maidAttempts == before, "closed box defers passenger creation");
+        cancelMaid = true;
+        try {
+            box.interactFirst(player);
+            require(box.getStage() == EntityBox.CLOSED && maidAttempts == before + 1, "rejected release stays closed");
+        } finally {
+            cancelMaid = false;
+        }
+        box.interactFirst(player);
+        require(box.getStage() == EntityBox.OPEN && lastSpawn instanceof EntityMaid, "retry releases maid");
+        Entity released = lastSpawn;
+        box.interactFirst(player);
+        require(box.getStage() == EntityBox.COLLAPSED && maidAttempts == before + 2, "no duplicate maid");
+        released.setDead();
+        box.setDead();
         source = placeholder("reborn_maid");
         require(usePlaceholder(player, source, 1), "maid placeholder has no altar ingredient inventory");
         require(source.stackSize == 0 && lastSpawn instanceof EntityMaid, "maid placeholder creates a fresh maid");
@@ -465,6 +487,13 @@ public final class AltarEntitySmoke {
         require(
             !recipe("reborn_maid").spawnOutput(world, 24.5, 80, 24.5, Collections.<ItemStack>emptyList()),
             "actual altar inventory still requires the film to copy");
+        ItemStack film = new ItemStack(ModItems.FILM);
+        before = maidAttempts;
+        require(
+            !recipe("reborn_maid").spawnOutput(world, 24.5, 80, 24.5, Collections.singletonList(film)),
+            "blank film cannot create a free maid");
+        require(maidAttempts == before && !film.hasTagCompound() && film.stackSize == 1, "blank film remains intact");
+        System.out.println("ALTAR_BOX_RETRY_AND_BLANK_FILM_PASS");
         System.out.println(
             "ALTAR_ENTITY_PLACEHOLDER_PASS nativePlayerEntry=true survival=true creative=true cancel=true invalidRecipe=true topFaceOnly=true collision=true box=true maid=true");
     }

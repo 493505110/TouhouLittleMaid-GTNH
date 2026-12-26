@@ -13648,3 +13648,17 @@ python3 scripts/check-maid-sounds.py --output _work/sound-check.json
 - FFmpeg 缺 libvorbis 时，soundNativeVorbis 属性只让 Vorbis 夹具改用内置双声道编码器。临时脚本 316 项，正式脚本复跑 307 项，均通过，计数随播放帧数变化。音频离线检查覆盖 73 事件、1808 次引用和 448 个文件。实际声音消息跨端、音包覆盖、试听入口和流式解码通过，listeningTest=NOT_PERFORMED。未操作系统 IME。
 - 补跑 joy-player-transfer 30 场景 256 项、maid-picnic-placement 20 场景、fox-scroll 服务端 87 项通过。卷轴脚本本地副本仅增加回环地址绑定。未找到 altar-entity 所需 industrialcraft-2-2.2.828-experimental.jar，未跑扩展配方控制器。
 - `./gradlew --offline -I scripts/patchouli-ui-alignment-smoke.gradle runClient` 通过 551 项。中英文均实际打开本地模型包说明及世界生成章节，检查妖精展示，点击到祭坛第四个跨页并检查雷击配方注册和可见像素。按第 179 节保留本地包工作流。
+
+## 489. 交互、距离与选框
+
+基于 ecf41b76，对照 docs/UPSTREAM.md 指定的 8a3ac5e9。macOS，JDK 25。Blowdryer 在离线模式下载格式脚本超时，仓库自带 gtnhShared 使用未缓存的 ktlint 1.7.1。测试时临时使用 GTNewHorizons/ExampleMod1.7.10 标签 0.2.2（71cdb85b）的 gtnhShared，执行 `./gradlew --offline -Pgtnh.settings.blowdryerTag=LOCAL spotlessJavaApply build`，退出后恢复目录。配置缓存保持开启。正式 jar 通过 unzip -tq，Gradle test 无测试源。
+
+精简实例沿用上述离线和 LOCAL 选项，使用 `-I scripts/maid-<名称>-smoke.gradle runServer`。farm 系列、bed-landing、home-meal、board-search、switcher-redstone、home-range、task-page、torch-request 和 no-ai 使用各脚本的 NativeJdk 参数。日志在本地 _work/align-*.log。
+
+- port-boundary 381 项。农作、草、雪在 0.999、1、1.001、2.5 格和竖直边界、部分路径检查。床和电脑检查正好两格、略小于两格和脚部偏移。bed-landing 150 项，home-meal 5225 项，home-range 15 例。保留封闭近床时尝试可达远床。
+- farm-lifecycle 7 例、placement 16 例、survival 16 例、fortune 16 例、seed 12 例、overflow 24 例。操作夹具向目标靠近至水平偏移 0.84 格，垂直差 0.5 格。torch-request 8 例。手动控制位置和 tick，未覆盖自然行走全程。
+- native-completion 398 项。原生玩家交互包含潜行时的相机、铃、乘坐、罗盘、背包、起身返家记忆、无关物品触发上限提示和好感度升降时的锁槽处理。task-page 70 项。no-ai 通过 396 次原生更新，使用 -PnoAiShieldJar 指向 Battlegear 2 1.6.8-backhand，实测被动盾牌持续 8 tick。
+- board-search 15 例，含内置棋谱及四朝向从左上角拆除、四个孤立角块的高度。未测回退旧版读取新元数据。
+- switcher-redstone 358 项，altar-reborn 130 项。altar-entity 使用 -PaltarIc2Jar 指向 IC2 2.2.828 experimental，仅提取 API。脚本本地副本仅将服务端绑定到 127.0.0.1。实际 CraftTweaker 3.4.8 解析、重载、扩展实体、取消生成、碰撞和占位物通过。空胶片不生成女仆，纸箱第一次释放被拒仍关闭，重试成功后再次交互不会重复生成。
+
+客户端使用 runClient。backpack-extension 加 `-PwithAngelica=false -PbackpackMode=ui-switcher -PbackpackSmokeNativeJdk=true`。首次在第 8 阶段等待旧模型短 ID 超时，按 MaidSkins.resolve 修正实体及捕获值预期，保留短 ID 输入。复跑 484 项、7 个包、6 张截图通过。broom-name 55 项通过，含载人碰撞与射线。molang-common-query 加 `-PmolangCommonQueryBackhand=true`，服务端 82 项、客户端 170 项，实际 Backhand 1.8.18 副手可用，罗盘主副手各 152 个图元，异维和清空后不绘制。只计图元，未验证文本与颜色。未执行完整整合包验收、真人听测或系统输入法验收。

@@ -18,7 +18,6 @@ import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.init.Blocks;
 import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.network.play.client.C0BPacketEntityAction;
 import net.minecraft.network.play.server.S35PacketUpdateTileEntity;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.ScreenShotHelper;
@@ -349,7 +348,7 @@ public final class MaidUiSwitcherSmoke {
                         || !maid.getUniqueID()
                             .equals(current.boundUuid)
                         || !maid.getSkinId()
-                            .equals("winefox_blue")
+                            .equals("geckolib:winefox_blue")
                         || !maid.getCustomNameTag()
                             .equals("Captured")
                         || clientTile(mc).findMaid() != maid) return;
@@ -364,7 +363,7 @@ public final class MaidUiSwitcherSmoke {
                         drafts(editor).size() == 3 && field(editor, "name").getText()
                             .equals("Captured")
                             && field(editor, "model").getText()
-                                .equals("winefox_blue"),
+                                .equals("geckolib:winefox_blue"),
                         "capture resolves the actually synchronized maid UUID");
                     field(editor, "name").setText("Applied draft");
                     field(editor, "model").setText("winefox_matured");
@@ -372,7 +371,7 @@ public final class MaidUiSwitcherSmoke {
                     next(9);
                 }
                 case 9 -> {
-                    if (current.presets.size() != 3 || !current.maidSkin.equals("winefox_matured")
+                    if (current.presets.size() != 3 || !current.maidSkin.equals("geckolib:winefox_matured")
                         || !current.maidName.equals("Applied draft")) return;
                     require(
                         current.presets.get(2)
@@ -787,8 +786,7 @@ public final class MaidUiSwitcherSmoke {
         Snapshot current = snapshot;
         mc.thePlayer.inventory.currentItem = 0;
         require(mc.thePlayer.getHeldItem() == null, "block editor entry is empty handed");
-        mc.thePlayer.movementInput.sneak = true;
-        mc.thePlayer.sendQueue.addToSendQueue(new C0BPacketEntityAction(mc.thePlayer, 1));
+        require(!mc.thePlayer.isSneaking(), "ordinary right click opens the editor");
         require(
             mc.playerController.onPlayerRightClick(
                 mc.thePlayer,
@@ -799,9 +797,7 @@ public final class MaidUiSwitcherSmoke {
                 current.z,
                 1,
                 Vec3.createVectorHelper(current.x + 0.5, current.y + 1, current.z + 0.5)),
-            "native sneak block interaction is accepted");
-        mc.thePlayer.movementInput.sneak = false;
-        mc.thePlayer.sendQueue.addToSendQueue(new C0BPacketEntityAction(mc.thePlayer, 2));
+            "native block interaction is accepted");
     }
 
     private TileEntityModelSwitcher clientTile(Minecraft mc) {

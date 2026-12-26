@@ -69,7 +69,7 @@ public final class MaidFarmOverflowSmoke {
             require(SpecialCropManager.getBlockCropHandler(Blocks.carrots) == null, "native carrot default path");
             this.farm = (TaskNormalFarm) task;
             this.maid = new EntityMaid(this.world);
-            this.maid.setPosition(X + 0.5D, Y, Z + 1.5D);
+            this.maid.setPosition(X + 0.5D, Y, Z + 1.34D);
             this.maid.setMaidBackpackId("small_backpack");
             for (boolean destroy : new boolean[] { false, true }) {
                 for (String capacity : new String[] { "room", "partial", "full" }) {

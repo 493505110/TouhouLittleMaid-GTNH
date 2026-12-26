@@ -51,7 +51,7 @@ public interface IFarmTask extends IMaidTask {
 
     /** PORT: upstream {@code IFarmTask#getCloseEnoughDist}. */
     default double getCloseEnoughDist() {
-        return 2.5D;
+        return 1.0D;
     }
 
     /** PORT: upstream {@code IFarmTask#checkCropPosAbove}. */

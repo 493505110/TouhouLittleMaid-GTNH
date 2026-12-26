@@ -90,6 +90,7 @@ public final class MaidBoardSearchSmoke {
         try {
             setup();
             runCase("board_import", this::verifyImports);
+            runCase("corner_without_center", this::cornerWithoutCenter);
             runCase("home_large_radius", () -> positive(ModBlocks.GOMOKU, 0, 20, true));
             runCase("home_offset_center", () -> positive(ModBlocks.GOMOKU, -20, 20, true));
             runCase("follow_inside_seven", () -> positive(ModBlocks.GOMOKU, 0, 7, false));
@@ -108,12 +109,38 @@ public final class MaidBoardSearchSmoke {
                 runCase("seat_" + turn, () -> seatAtEdge(facing));
             }
             record("SUMMARY cases=" + this.cases + " failures=" + this.failures.size());
-            require(this.cases == 14 && this.failures.isEmpty(), "complete board matrix: " + this.failures);
+            require(this.cases == 15 && this.failures.isEmpty(), "complete board matrix: " + this.failures);
             System.out
-                .println("MAID_BOARD_SEARCH_PASS cases=14 registeredTask=true nativePath=true schedulerDriven=false");
+                .println("MAID_BOARD_SEARCH_PASS cases=15 registeredTask=true nativePath=true schedulerDriven=false");
             finish(null);
         } catch (Throwable failure) {
             finish(failure);
+        }
+    }
+
+    private void cornerWithoutCenter() {
+        createMaid(0, true);
+        Block block = ModBlocks.GOMOKU;
+        for (int turn = 0; turn < 4; turn++) {
+            this.maid.rotationYaw = turn * 90;
+            require(this.world.setBlock(5, Y, 0, block, GomokuPart.CENTER.ordinal(), 3), "place center");
+            block.onBlockPlacedBy(this.world, 5, Y, 0, this.maid, new ItemStack(block));
+            int[] metadata = new int[9];
+            for (GomokuPart part : GomokuPart.values()) {
+                metadata[part.ordinal()] = this.world.getBlockMetadata(5 + part.getPosX(), Y, part.getPosY());
+            }
+            this.world.setBlockToAir(4, Y, -1);
+            for (GomokuPart part : GomokuPart.values()) {
+                int x = 5 + part.getPosX();
+                int z = part.getPosY();
+                require(this.world.isAirBlock(x, Y, z), "corner removal clears board " + part);
+                if (x == 5 || z == 0) continue;
+                require(this.world.setBlock(x, Y, z, block, metadata[part.ordinal()], 3), "restore isolated corner");
+                boolean box = (x < 5) == (z < 0) ? turn % 2 == 1 : turn % 2 == 0;
+                double height = block.getCollisionBoundingBoxFromPool(this.world, x, Y, z).maxY - Y;
+                require(height == (box ? 0.25D : 0.125D), "orphan corner height " + part + " turn " + turn);
+                this.world.setBlockToAir(x, Y, z);
+            }
         }
     }
 
