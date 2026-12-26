@@ -151,9 +151,8 @@ public class ItemSmartSlab extends AbstractStoreMaidItem {
                 return denyRelease(player);
             }
             if (!world.isRemote) {
-                // PORT: upstream spawnFromStore replaces the slab after attempting addFreshEntity, regardless of
-                // result.
-                spawnStoredMaid(world, stack, data, x + 0.5, y + 1, z + 0.5);
+                // PORT: retain the only stored copy if the 1.7.10 identity check or Forge rejects release.
+                if (!spawnStoredMaid(world, stack, data, x + 0.5, y + 1, z + 0.5)) return false;
                 replaceWithEmpty(player);
             }
             spawnEffects(world, x + 0.5D, y + 1.0D, z + 0.5D);
@@ -180,14 +179,14 @@ public class ItemSmartSlab extends AbstractStoreMaidItem {
     }
 
     /** PORT: upstream ItemSmartSlab#spawnFromStore loads a base maid, then moveTo(..., 0, 0). */
-    private static void spawnStoredMaid(World world, ItemStack source, NBTTagCompound data, double x, double y,
+    private static boolean spawnStoredMaid(World world, ItemStack source, NBTTagCompound data, double x, double y,
         double z) {
         EntityMaid maid = new EntityMaid(world);
         MinecraftForge.EVENT_BUS.post(new MaidAndItemTransformEvent.ToMaid(maid, source, data));
         maid.readFromNBT(data);
         maid.dimension = world.provider.dimensionId;
         maid.setPositionAndRotation(x, y, z, 0.0F, 0.0F);
-        addMaidToWorld(maid);
+        return addMaidToWorld(maid);
     }
 
     private static void replaceWithEmpty(EntityPlayer player) {

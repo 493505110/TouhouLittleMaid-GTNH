@@ -13662,3 +13662,27 @@ python3 scripts/check-maid-sounds.py --output _work/sound-check.json
 - switcher-redstone 358 项，altar-reborn 130 项。altar-entity 使用 -PaltarIc2Jar 指向 IC2 2.2.828 experimental，仅提取 API。脚本本地副本仅将服务端绑定到 127.0.0.1。实际 CraftTweaker 3.4.8 解析、重载、扩展实体、取消生成、碰撞和占位物通过。空胶片不生成女仆，纸箱第一次释放被拒仍关闭，重试成功后再次交互不会重复生成。
 
 客户端使用 runClient。backpack-extension 加 `-PwithAngelica=false -PbackpackMode=ui-switcher -PbackpackSmokeNativeJdk=true`。首次在第 8 阶段等待旧模型短 ID 超时，按 MaidSkins.resolve 修正实体及捕获值预期，保留短 ID 输入。复跑 484 项、7 个包、6 张截图通过。broom-name 55 项通过，含载人碰撞与射线。molang-common-query 加 `-PmolangCommonQueryBackhand=true`，服务端 82 项、客户端 170 项，实际 Backhand 1.8.18 副手可用，罗盘主副手各 152 个图元，异维和清空后不绘制。只计图元，未验证文本与颜色。未执行完整整合包验收、真人听测或系统输入法验收。
+
+## 490. 调度与跨版本读档
+
+以 f1475f07 加工作区改动对照上游 8a3ac5e9。沿用第 489 节 JDK 25 和本地锁定脚本，执行 `./gradlew --offline -Pgtnh.settings.blowdryerTag=LOCAL spotlessJavaApply build` 通过。以下均为隔离环境，未加载整个 GTNH。
+
+- port-boundary 868 项。固定种子下棋局与灭火各跑 240 tick 原生任务选择器，另测原版与派生苦力怕、无效旧钩、信标容器经 ICrafting 回调模拟有符号短整数同步。board-search 15 场景、extinguish-local 20 场景通过。
+- no-ai 使用 Battlegear 1.6.8 Backhand 铁盾，持斧攻击禁盾通过。WorldServer 原生更新中，第 1 tick 选中八格外的小麦，清路后第 7 tick 重选，第 27 tick 收割并补种，第 28 tick 空扫。切换火把后旧农作目标移除。夜间撤萤石后截止点 263，放置 276、285。时间是一次运行的观测值，重扫存在随机性。
+- home-range 原 15 场景通过。夜班转全天、全天转白班和自然转入空闲均验证原生路径与头部转向，骑船或坐 EntitySit 时不启动返家。已有中心路径时保留路径，清路后验证落脚高度 79、80、81。两名女仆同时选床，水平两格不入床，靠近后只有首位占用，受伤解除占用。手动换班直接调用实体方法。
+- swim 通过末地高度回退和封闭上浮，land-path 通过。task-page 76 项含 8 格提交边界、离开后拒绝与非法音包名。fox-scroll 回环副本 94 项含移动、换维、残留索引阻止释放和清理后重试。
+- bed-render 使用 runClient 和 `-PwithAngelica=false`，1487 项含 28 个视锥用例。祭坛四向检查 GL 矩阵，娱乐方块检查视锥与渲染盒相交，像素断言仅覆盖床。
+
+跨版本重跑用 `-I scripts/maid-save-smoke.gradle -PsaveDir=_work/round-save-03 -PsaveWriterJar=build/libs/touhou_little_maid-3c83754-master+3c83754592-dirty-dev.jar`，分别加 `-PsavePhase=write runServer` 和 `-PsavePhase=read runServer`。新测试应另选空目录。两阶段类加载日志确认 EntityMaid 分别来自 3c83754 和 f1475f0 工作区 dev 包。save-current、save-legacy 两名女仆重启后 UUID、主人、位置、装备、经验和任务等通过。仅覆盖生成的测试世界。
+
+## 491. 区块重载与跨端同步
+
+对照上游 8a3ac5e9。JDK 25 离线构建沿用第 489 节本地格式脚本。专项命令在相同 Gradle 选项下运行。
+
+- `-I scripts/maid-gecko-action-animation-smoke.gradle maidGeckoActionAnimationSmoke`。25 项，含额外渲染不执行指令、调度恢复后按序补执行、同 tick 去重、挥手重播从零开始，以及循环末尾补齐后再执行零帧。使用真实控制器及记录执行次序的 IValue。
+- `-PwithAngelica=false -I scripts/maid-pickup-sync-smoke.gradle runClient`。实际窗口模式 0 Hz、桌面 60 Hz，限速器接受首帧和完整间隔，跳过半间隔。集成客户端与服务端通过跟踪实体和实际消息交换验证。客户端先看到带自定义名称的 3 个苹果，服务端只剩一个可叠加位置，拾取后槽位 63 → 64，原掉落实体在客户端仍为同一 ID，余 2 个且名称保留。ItemResultPost 只触发一次，数量 1，名称相同，回调内语音计数已从 5 降至 4。扫帚双向过期 ID 不开界面，空座打开 GuiInventory，自家女仆登乘后打开 GuiMaid。
+- `-I scripts/maid-world-smoke.gradle -PworldSmokeNativeJdk=true -PworldSmokeDir=<空目录> runServer`。另用不同目录加 `-PvillageJar=<VillageNames-4.5.21-GTNH.jar>`。手动发送 UnWatch 并执行 START 队列，使用真实 PlayerManager、Forge 强制加载票和乘客。重观察、强制加载或载客均阻止救援，解除后转移到主人所在的已观察区块并更新索引。
+- 主世界主人在下界目标加载和卸载后分别使用女仆铃，均得维度 −1 和坐标 (−1026, 80, 40)。卸载后仅定位不加载区块。Hodgepodge 2.7.206 对新地形可保护 600 tick，测试等待真实卸载。重载前等待 Anvil 写盘完成，关闭隐式加载，验证非主人拒绝、主人按 UUID 显式加载和重复查询只有一个实体。等待写盘仅用于测试，不在游戏线程添加等待。
+- 宝箱调用原生生成入口，普通抽取设为 0 以隔离追加奖励。每池满箱 1 次、仅剩单槽 255 次，验证不覆盖已有物品。六个基础池和两个 VillageNames 池均出现额外物品，图书馆与制图师均验证残局数据。固定随机值触发原生奖励箱和下界要塞走廊，检查独立 P 点、背包及 9、4、3 桶熔岩和空结果。发射器每组 512 次，检查 P 点堆叠 1–2。未统计自然世界生成频率。
+
+两组新世界均通过。基础环境和 VillageNames 环境发射器分别为 167/512、173/512。村庄神庙和制图师单槽奖励分别为 101/255、255/255。另复跑 fox-scroll 服务端 94 项，覆盖 12 维度和两种编解码。早期直接在卸载后立即读取时一次出现 indexed reload 失败，另一次成功。最终测试显式等待异步写盘结束，只证明存盘完成后的重载，未确认写盘期间的并发读取。未执行全整合包自然生成验收。

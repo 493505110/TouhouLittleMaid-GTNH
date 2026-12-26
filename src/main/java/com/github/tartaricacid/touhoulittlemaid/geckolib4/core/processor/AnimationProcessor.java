@@ -19,6 +19,7 @@ import org.apache.commons.lang3.tuple.Pair;
 import it.unimi.dsi.fastutil.objects.Object2ReferenceOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ReferenceArrayList;
 import net.minecraft.client.Minecraft;
+import org.lwjgl.opengl.Display;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
 
@@ -37,7 +38,16 @@ public class AnimationProcessor<T extends AnimatableEntity<?>> {
     private final VariableStorage animationStorage = new VariableStorage();
     private final Random random = new Random();
     private final ConcurrentLinkedQueue<Pair<IValue, Consumer<String>>> pendingValues = new ConcurrentLinkedQueue<>();
-    private final RateLimiter rateLimiter = new RateLimiter(20);
+    // PORT: upstream geckolib3/core/processor/AnimationProcessor uses Window#getRefreshRate.
+    // Windowed LWJGL 2 modes may report zero. Headless animation tools have no Display.
+    private static int refreshRate() {
+        if (Minecraft.getMinecraft() == null) return 60;
+        int hz = Display.getDisplayMode().getFrequency();
+        if (hz <= 0) hz = Display.getDesktopDisplayMode().getFrequency();
+        return hz > 0 ? hz : 60;
+    }
+
+    private final RateLimiter rateLimiter = new RateLimiter(refreshRate());
     private final T animatable;
 
     private List<IValue> initializationValues;

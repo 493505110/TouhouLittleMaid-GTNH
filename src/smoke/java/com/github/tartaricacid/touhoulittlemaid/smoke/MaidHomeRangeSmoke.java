@@ -6,6 +6,7 @@ import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 
+import net.minecraft.entity.item.EntityBoat;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
@@ -16,10 +17,13 @@ import net.minecraft.util.ChunkCoordinates;
 import net.minecraft.world.WorldServer;
 
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidTaskEnableEvent;
+import com.github.tartaricacid.touhoulittlemaid.block.BlockMaidBed;
 import com.github.tartaricacid.touhoulittlemaid.block.ModBlocks;
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidHome;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidReturnHome;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidBrain;
+import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidSchedule;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityShrine;
@@ -70,6 +74,8 @@ public final class MaidHomeRangeSmoke {
                 for (int y = 80; y <= 94; y++) world.setBlockToAir(x, y, z);
             }
             verifyBoundaries();
+            verifyReturn();
+            verifySleep();
             scenario("default_8_rejects_10", 8, 10, false, false);
             scenario("extended_20_accepts_16", 20, 16, false, true);
             scenario("reduced_4_rejects_6", 4, 6, false, false);
@@ -95,6 +101,121 @@ public final class MaidHomeRangeSmoke {
         } finally {
             GeneralConfig.maidNonHomeRange = previousRange;
         }
+    }
+
+    private void verifySleep() {
+        world.setWorldTime(18000L);
+        world.setBlock(32, 80, 33, ModBlocks.MAID_BED, 0, 2);
+        world.setBlock(32, 80, 32, ModBlocks.MAID_BED, 8, 2);
+        EntityMaid[] sleepers = { new EntityMaid(world), new EntityMaid(world) };
+        EntityAIMaidHome[] goals = new EntityAIMaidHome[2];
+        for (int i = 0; i < 2; i++) {
+            EntityMaid maid = sleepers[i];
+            maid.setTamed(true);
+            maid.setPosition(34.5, 80, 32.5);
+            maid.onGround = true;
+            maid.setSchedule(MaidSchedule.DAY);
+            maid.getBrain()
+                .tick();
+            goals[i] = new EntityAIMaidHome(maid);
+            require(goals[i].shouldExecute(), "select bed " + i);
+            goals[i].startExecuting();
+            goals[i].updateTask();
+            require(maid.ridingEntity == null, "two horizontal blocks");
+            maid.setPosition(33.5, 80, 32.5);
+        }
+        goals[0].updateTask();
+        goals[1].updateTask();
+        require(
+            sleepers[0].ridingEntity instanceof EntitySit && sleepers[1].ridingEntity == null
+                && BlockMaidBed.isOccupied(world.getBlockMetadata(32, 80, 32)),
+            "bed reserved once");
+        EntitySit seat = (EntitySit) sleepers[0].ridingEntity;
+        seat.onUpdate();
+        require(!seat.isDead, "sleep before injury");
+        sleepers[0].hurtTime = 1;
+        seat.onUpdate();
+        require(
+            seat.isDead && sleepers[0].ridingEntity == null
+                && !BlockMaidBed.isOccupied(world.getBlockMetadata(32, 80, 32)),
+            "injury releases bed");
+        world.setBlockToAir(32, 80, 32);
+        world.setBlockToAir(32, 80, 33);
+        world.setWorldTime(13000L);
+        System.out.println("MAID_SLEEP_RACE_PASS");
+    }
+
+    private void verifyReturn() {
+        EntityMaid maid = new EntityMaid(world);
+        maid.setTamed(true);
+        maid.onGround = true;
+        maid.setPosition(38.5, 80, 32.5);
+        for (String point : new String[] { "work", "idle", "rest" }) maid.setSchedulePoint(point, 32, 80, 32);
+        maid.setScheduleDimension(0);
+        maid.setScheduleConfigured(true);
+        maid.setHomeMode(true);
+        maid.setSchedule(MaidSchedule.NIGHT);
+        maid.getBrain()
+            .tick();
+        EntityAIMaidReturnHome goal = new EntityAIMaidReturnHome(maid);
+        for (int i = 0; i < 3; i++) {
+            world.setWorldTime(i == 1 ? 1000L : 13000L);
+            maid.ticksExisted += 40;
+            maid.getBrain()
+                .eraseMemory(MaidBrain.HOME_SCHEDULE_WALK);
+            if (i < 2) maid.setSchedule(i == 0 ? MaidSchedule.ALL : MaidSchedule.DAY);
+            maid.getBrain()
+                .tick();
+            maid.setHomeArea(32, 80, 32, 12);
+            require(
+                maid.getBrain()
+                    .getMemory(MaidBrain.HOME_SCHEDULE_WALK)
+                    .isPresent(),
+                "phase " + i);
+            maid.mountEntity(new EntityBoat(world));
+            require(!goal.shouldExecute(), "mounted");
+            maid.mountEntity(null);
+            maid.mountEntity(new EntitySit(world));
+            require(!goal.shouldExecute(), "seated");
+            maid.mountEntity(null);
+            maid.setPosition(38.5, 80, 32.5);
+            maid.onGround = true;
+            require(goal.shouldExecute(), "return " + i);
+            goal.startExecuting();
+            require(goal.continueExecuting(), "walk " + i);
+            maid.rotationYawHead = maid.renderYawOffset = 0;
+            goal.updateTask();
+            maid.getLookHelper()
+                .onUpdateLook();
+            require(maid.rotationYawHead > 0, "look west " + i);
+            goal.resetTask();
+        }
+        maid.setPosition(54.5, 80, 32.5);
+        maid.setHomeArea(32, 80, 32, 6);
+        require(
+            maid.getNavigator()
+                .tryMoveToXYZ(32.5, 80, 32.5, 1.4),
+            "center path");
+        require(goal.shouldExecute(), "far");
+        goal.startExecuting();
+        goal.updateTask();
+        require(maid.posX == 54.5, "keep center path");
+        goal.resetTask();
+        maid.getRNG()
+            .setSeed(42L);
+        goal.startExecuting();
+        goal.updateTask();
+        require(maid.isWithinHomeDistanceCurrentPosition() && maid.posY == 80, "safe teleport");
+        for (int floor : new int[] { 80, 78, 79 }) {
+            for (int x = 30; x <= 34; x++) for (int z = 30; z <= 34; z++) {
+                for (int y = 78; y <= 80; y++) world.setBlock(x, y, z, y <= floor ? Blocks.stone : Blocks.air);
+            }
+            maid.setPosition(54.5, 80, 32.5);
+            maid.getRNG()
+                .setSeed(42L);
+            require(maid.teleportToHome() && maid.posY == floor + 1, "landing floor " + floor);
+        }
+        System.out.println("MAID_RETURN_PASS phases=3");
     }
 
     private void verifyBoundaries() {

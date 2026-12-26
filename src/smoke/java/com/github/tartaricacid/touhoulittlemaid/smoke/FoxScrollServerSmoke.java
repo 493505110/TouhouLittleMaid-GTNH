@@ -15,6 +15,8 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.util.FakePlayer;
 
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.item.AbstractStoreMaidItem;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemFoxScroll;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 import com.github.tartaricacid.touhoulittlemaid.network.FoxScrollListMessage;
@@ -142,12 +144,72 @@ public final class FoxScrollServerSmoke {
                     && empty.data.getTagList("Dimensions", 10)
                         .tagCount() == 0,
                 "empty owner sees no other records");
+            if (owner instanceof FakePlayer) verifyMovedTarget(world, owner, index);
             System.out.println("MAID_UI_FOX_SERVER_PASS checks=" + checks + " dimensions=12 maxCards=5 codecs=2");
         } finally {
             index.readFromNBT(original);
             owner.inventory.setInventorySlotContents(0, originalHeld);
             owner.inventory.currentItem = originalSlot;
         }
+    }
+
+    private static void verifyMovedTarget(WorldServer world, EntityPlayerMP owner, MaidWorldData index)
+        throws Exception {
+        world.theChunkProviderServer.loadChunk(2, 2);
+        EntityMaid maid = new EntityMaid(world);
+        maid.setPosition(35.5, 84, 35.5);
+        maid.setMaidOwner(owner);
+        index.track(maid);
+        ItemStack scroll = new ItemStack(ModItems.RED_FOX_SCROLL);
+        owner.inventory.setInventorySlotContents(0, scroll);
+        FoxScrollMessage pending = roundTrip(
+            new FoxScrollMessage(
+                0,
+                maid.getUniqueID()
+                    .toString(),
+                0));
+        maid.setPosition(38.75, 82, 36.25);
+        index.track(maid);
+        handle(pending, owner);
+        require(
+            new ItemFoxScroll.TrackInfo(0, 38, 82, 36).equals(ItemFoxScroll.getTrackInfo(scroll)),
+            "latest position");
+        ItemStack slab = new ItemStack(ModItems.SMART_SLAB_HAS_MAID);
+        AbstractStoreMaidItem.storeMaidData(slab, maid);
+        NBTTagList entries = new NBTTagList();
+        entries.appendTag(
+            new MaidWorldData.Entry(
+                maid.getUniqueID(),
+                owner.getUniqueID()
+                    .toString(),
+                "missing",
+                false,
+                1234567,
+                7,
+                80,
+                9).write());
+        NBTTagCompound data = new NBTTagCompound();
+        data.setTag("Entries", entries);
+        index.readFromNBT(data);
+        scroll.setTagCompound(null);
+        handle(pending, owner);
+        require(ItemFoxScroll.getTrackInfo(scroll) == null, "reject dimension changed during selection");
+        owner.inventory.setInventorySlotContents(0, slab);
+        ItemStack original = slab.copy();
+        require(
+            !slab.getItem()
+                .onItemUse(slab, owner, world, 36, 80, 36, 1, 0, 0, 0),
+            "unknown dimension blocks release");
+        require(owner.getHeldItem() == slab && ItemStack.areItemStacksEqual(original, slab), "keep stored data");
+        index.remove(maid.getUniqueID());
+        require(
+            slab.getItem()
+                .onItemUse(slab, owner, world, 36, 80, 36, 1, 0, 0, 0),
+            "release after stale entry removed");
+        require(
+            owner.getHeldItem()
+                .getItem() == ModItems.SMART_SLAB_EMPTY && index.hasLiveMaid(maid.getUniqueID()),
+            "successful release preserves identity and returns empty slab");
     }
 
     static void populate(WorldServer world, EntityPlayerMP owner) {

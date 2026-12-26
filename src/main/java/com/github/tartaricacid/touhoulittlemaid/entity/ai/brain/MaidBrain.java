@@ -340,8 +340,9 @@ public final class MaidBrain {
             if (this.maid.getDistanceSqToEntity(entity) >= CREEPER_RANGE * CREEPER_RANGE) {
                 break;
             }
-            if (entity instanceof EntityCreeper creeper && this.maid.canEntityBeSeen(creeper)) {
-                setMemory(NEAREST_HOSTILE, creeper);
+            // The upstream sensor is keyed by EntityType.CREEPER, excluding distinct modded types.
+            if (entity.getClass() == EntityCreeper.class && this.maid.canEntityBeSeen(entity)) {
+                setMemory(NEAREST_HOSTILE, (EntityCreeper) entity);
                 return;
             }
         }

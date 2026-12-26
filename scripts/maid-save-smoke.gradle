@@ -18,7 +18,15 @@ gradle.beforeProject { p ->
             p.tasks.named('runServer', JavaExec).configure {
                 dependsOn(p.tasks.named(smoke.classesTaskName))
                 def modernServer = p.tasks.named('runServer25').get()
-                classpath = modernServer.classpath.plus(smoke.output)
+                def writer = p.findProperty('saveWriterJar')
+                def game = modernServer.classpath
+                if (phase == 'write' && writer) {
+                    def oldJar = p.file(writer)
+                    if (!oldJar.isFile()) throw new GradleException("Missing saveWriterJar: $oldJar")
+                    game = p.files(oldJar).plus(game.filter { !it.name.startsWith('touhou_little_maid-') })
+                }
+                classpath = game.plus(smoke.output)
+                if (writer) jvmArgs("-Xlog:class+load=info:file=loaded-${phase}.log")
                 extraJvmArgs.addAll(modernServer.extraJvmArgs)
                 javaLauncher.set(p.javaToolchains.launcherFor {
                     languageVersion = JavaLanguageVersion.of(25)
@@ -31,6 +39,7 @@ gradle.beforeProject { p ->
                     new File(serverDir, "result-${phase}.txt").delete()
                     new File(serverDir, 'eula.txt').text = 'eula=true\n'
                     def settings = new Properties()
+                    settings.setProperty('server-ip', '127.0.0.1')
                     settings.setProperty('server-port', '0')
                     settings.setProperty('online-mode', 'false')
                     settings.setProperty('level-name', 'world')

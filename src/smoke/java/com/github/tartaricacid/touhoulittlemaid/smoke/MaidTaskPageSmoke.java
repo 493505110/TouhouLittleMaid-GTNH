@@ -30,10 +30,13 @@ import com.github.tartaricacid.touhoulittlemaid.gui.MaidContainer;
 import com.github.tartaricacid.touhoulittlemaid.gui.MaidGuiHandler;
 import com.github.tartaricacid.touhoulittlemaid.gui.MaidTaskConfigContainer;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
+import com.github.tartaricacid.touhoulittlemaid.network.MaidSoundPackMessage;
+import com.github.tartaricacid.touhoulittlemaid.network.MaidSoundPackMessageHandler;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidTaskMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidTaskMessageHandler;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidToggleTabMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidToggleTabMessageHandler;
+import com.github.tartaricacid.touhoulittlemaid.network.SendNameTagMessage;
 import com.github.tartaricacid.touhoulittlemaid.task.TaskAttack;
 import com.github.tartaricacid.touhoulittlemaid.task.TaskIdle;
 import com.mojang.authlib.GameProfile;
@@ -149,6 +152,36 @@ public final class MaidTaskPageSmoke {
         check(
             player.openContainer == before && player.opens == 2 && TaskIdle.ID.equals(maid.getTaskId()),
             "out-of-range request rejected");
+        Method voice = MaidSoundPackMessageHandler.class
+            .getDeclaredMethod("apply", MaidSoundPackMessage.class, EntityPlayerMP.class);
+        Method name = SendNameTagMessage.Handler.class
+            .getDeclaredMethod("apply", SendNameTagMessage.class, EntityPlayerMP.class);
+        voice.setAccessible(true);
+        name.setAccessible(true);
+        String initial = maid.getSoundPackId();
+        String valid = new String(new char[64]).replace('\0', 'v');
+        MaidSoundPackMessage pack = new MaidSoundPackMessage(maid.getEntityId(), valid);
+        SendNameTagMessage rename = new SendNameTagMessage(maid.getEntityId(), "Shift", true);
+        ItemStack tag = new ItemStack(Items.name_tag);
+        player.inventory.setInventorySlotContents(player.inventory.currentItem, tag);
+        voice.invoke(null, pack, player);
+        name.invoke(null, rename, player);
+        check(
+            maid.getSoundPackId()
+                .equals(initial) && !maid.hasCustomNameTag()
+                && tag.stackSize == 1,
+            "far edits refused");
+        player.setPosition(maid.posX + 8, maid.posY, maid.posZ);
+        for (String invalid : new String[] { "", "Upper", "bad/path", valid + "x" }) {
+            voice.invoke(null, new MaidSoundPackMessage(maid.getEntityId(), invalid), player);
+            check(
+                maid.getSoundPackId()
+                    .equals(initial),
+                "reject invalid sound id");
+        }
+        voice.invoke(null, pack, player);
+        name.invoke(null, rename, player);
+        check(valid.equals(maid.getSoundPackId()) && "Shift".equals(maid.getCustomNameTag()), "eight block edits");
     }
 
     private void verifyOpenLifecycle(WorldServer world, TrackingPlayer player, EntityMaid maid) throws Exception {

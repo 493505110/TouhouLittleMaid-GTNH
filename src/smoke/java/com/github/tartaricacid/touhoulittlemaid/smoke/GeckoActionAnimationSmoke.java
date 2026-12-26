@@ -2,6 +2,7 @@
 package com.github.tartaricacid.touhoulittlemaid.smoke;
 
 import java.lang.reflect.Field;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -20,7 +21,9 @@ import com.github.tartaricacid.touhoulittlemaid.geckolib4.core.builder.Animation
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.core.builder.ILoopType;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.core.controller.AnimationController;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.core.event.predicate.AnimationEvent;
+import com.github.tartaricacid.touhoulittlemaid.geckolib4.core.keyframe.event.EventKeyFrame;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.core.molang.context.AnimationContext;
+import com.github.tartaricacid.touhoulittlemaid.geckolib4.core.molang.value.IValue;
 import com.github.tartaricacid.touhoulittlemaid.molang.runtime.ExpressionEvaluator;
 
 import it.unimi.dsi.fastutil.objects.ReferenceArrayList;
@@ -35,11 +38,65 @@ public final class GeckoActionAnimationSmoke {
 
     public static void main(String[] args) throws Exception {
         if (args.length == 0 || !"fishing".equals(args[0])) {
+            instructions();
+            loopInstructions();
             repeatedSwing();
             continuousSwing();
         }
         fishingHold();
         System.out.println("GECKO_ACTION_ANIMATION_SMOKE PASS checks=" + checks);
+    }
+
+    private static void loopInstructions() throws Exception {
+        Fixture f = new Fixture(true);
+        f.maid.hookActive = true;
+        List<Integer> seen = new ArrayList<>();
+        for (int tick : new int[] { 0, 3 }) {
+            f.animatable.clips.get("hold_mainhand:fishing").customInstructionKeyframes
+                .add(new EventKeyFrame<>(tick, new IValue[] { context -> {
+                    seen.add(tick);
+                    return 1;
+                } }));
+        }
+        f.tick(0);
+        f.tick(2);
+        f.tick(6);
+        check(seen.equals(List.of(0, 3, 0)), "loop flush and restart " + seen);
+        f.tick(6);
+        check(seen.equals(List.of(0, 3, 0)), "no duplicate on repeated loop tick " + seen);
+    }
+
+    private static void instructions() throws Exception {
+        Fixture f = new Fixture(false);
+        List<Integer> seen = new ArrayList<>();
+        Animation clip = f.animatable.clips.get("swing_hand");
+        for (int tick : new int[] { 0, 1, 2, 3 }) {
+            clip.customInstructionKeyframes.add(new EventKeyFrame<>(tick, new IValue[] { context -> {
+                seen.add(tick);
+                return 1;
+            } }));
+        }
+        f.maid.handleHealthUpdate((byte) 60);
+        f.tick(0);
+        f.maid.swingProgressInt = 1;
+        f.tick(2);
+        check(seen.equals(List.of(0)), "first instruction " + seen);
+        f.controller.process(4, f.event, f.evaluator, List.of(), false, false, false);
+        check(seen.equals(List.of(0)), "unscheduled render skips instructions " + seen);
+        f.tick(4);
+        f.tick(4);
+        check(seen.equals(List.of(0, 1, 2)), "catch up once in order " + seen);
+        f.tick(5);
+        f.tick(6);
+        check(seen.equals(List.of(0, 1, 2, 3)), "last scheduled instruction " + seen);
+        f.maid.isSwingInProgress = false;
+        f.tick(10);
+        f.maid.handleHealthUpdate((byte) 60);
+        f.maid.swingProgressInt = 0;
+        f.tick(20);
+        f.maid.swingProgressInt = 1;
+        f.tick(22);
+        check(seen.equals(List.of(0, 1, 2, 3, 0)), "replay resets cursor " + seen);
     }
 
     private static void repeatedSwing() throws Exception {

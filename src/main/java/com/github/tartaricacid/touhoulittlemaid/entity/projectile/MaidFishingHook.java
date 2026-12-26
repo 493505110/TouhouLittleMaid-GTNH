@@ -76,10 +76,9 @@ public class MaidFishingHook extends Entity {
     public void onUpdate() {
         super.onUpdate();
         EntityMaid maid = getMaidOwner();
-        if (maid != null) {
-            maid.setFishingHook(this);
-        }
+        if (isDead) return;
         if (worldObj.isRemote) {
+            if (maid != null) maid.setFishingHook(this);
             if (dataWatcher.getWatchableObjectByte(DATA_BITING) != 0) {
                 worldObj.spawnParticle("bubble", posX, posY, posZ, 0, 0.05D, 0);
             }
@@ -89,6 +88,8 @@ public class MaidFishingHook extends Entity {
             setDead();
             return;
         }
+        // A hook from a replaced rod must not overwrite the new cast before it dies.
+        maid.setFishingHook(this);
         int x = MathHelper.floor_double(posX);
         int y = MathHelper.floor_double(posY);
         int z = MathHelper.floor_double(posZ);

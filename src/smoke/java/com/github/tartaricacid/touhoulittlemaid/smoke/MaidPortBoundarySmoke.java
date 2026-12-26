@@ -1,15 +1,19 @@
 // MIT. Forge WorldServer boundary checks, run with scripts/maid-port-boundary-smoke.gradle.
 package com.github.tartaricacid.touhoulittlemaid.smoke;
 
+import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Random;
 
 import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.entity.ai.EntityAITasks;
+import net.minecraft.entity.monster.EntityCreeper;
 import net.minecraft.entity.passive.EntityCow;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
+import net.minecraft.inventory.ICrafting;
 import net.minecraft.inventory.InventoryBasic;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
@@ -18,6 +22,7 @@ import net.minecraft.pathfinding.PathPoint;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.tileentity.TileEntityChest;
 import net.minecraft.util.DamageSource;
+import net.minecraft.util.Vec3;
 import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.ChestGenHooks;
 import net.minecraftforge.common.MinecraftForge;
@@ -27,9 +32,12 @@ import com.github.tartaricacid.touhoulittlemaid.api.bauble.IChestType;
 import com.github.tartaricacid.touhoulittlemaid.api.entity.data.TaskDataKey;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidFishedEvent;
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidBoardGame;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidExtinguish;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidFarm;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidFollowOwner;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidHome;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidBrain;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.navigation.MaidNavigate;
 import com.github.tartaricacid.touhoulittlemaid.entity.data.MaidTaskDataMaps;
 import com.github.tartaricacid.touhoulittlemaid.entity.data.TaskDataRegister;
@@ -39,6 +47,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityTombstone;
 import com.github.tartaricacid.touhoulittlemaid.entity.monster.EntityFairy;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.projectile.MaidFishingHook;
+import com.github.tartaricacid.touhoulittlemaid.gui.MaidBeaconContainer;
 import com.github.tartaricacid.touhoulittlemaid.inventory.chest.ChestManager;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemBoardState;
 import com.github.tartaricacid.touhoulittlemaid.loot.MaidChestLoot;
@@ -81,6 +90,7 @@ public final class MaidPortBoundarySmoke {
         try {
             WorldServer world = server.worldServerForDimension(0);
             world.theChunkProviderServer.loadChunk(2, 2);
+            checkIdleScans(world);
             checkExtensions(world);
             checkValues(world);
             checkLoot();
@@ -100,6 +110,50 @@ public final class MaidPortBoundarySmoke {
     private void check(boolean result, String label) {
         if (!result) throw new AssertionError(label);
         checks++;
+    }
+
+    private void checkIdleScans(WorldServer world) throws Exception {
+        EntityMaid maid = new EntityMaid(world);
+        maid.setTamed(true);
+        maid.setPosition(36.5, 110, 36.5);
+        for (int rate : new int[] { 10, 12 }) {
+            var goal = rate == 10 ? new EntityAIMaidBoardGame(maid) : new EntityAIMaidExtinguish(maid);
+            var deadline = goal.getClass()
+                .getDeclaredField("nextScanTick");
+            deadline.setAccessible(true);
+            EntityAITasks selector = new EntityAITasks(world.theProfiler);
+            selector.addTask(1, goal);
+            maid.getRNG()
+                .setSeed(44);
+            Random expected = new Random(44);
+            int next = 0;
+            for (int tick = 0; tick < 240; tick++) {
+                maid.ticksExisted = tick;
+                selector.onUpdateTasks();
+                if (tick % 3 == 0 && tick >= next) next = tick + 1 + rate + expected.nextInt(rate);
+                check(deadline.getInt(goal) == next, "idle scan rate=" + rate + " tick=" + tick);
+            }
+        }
+        var sense = MaidBrain.class.getDeclaredMethod("senseHostile", boolean.class);
+        sense.setAccessible(true);
+        EntityCreeper derived = new EntityCreeper(world) {};
+        EntityCreeper vanilla = new EntityCreeper(world);
+        derived.setPosition(37.5, 110, 36.5);
+        vanilla.setPosition(38.5, 110, 36.5);
+        maid.ticksExisted = Math.floorMod(-maid.getEntityId(), 20);
+        maid.getBrain()
+            .setMemory(MaidBrain.NEARBY_LIVING, List.of(derived, vanilla));
+        sense.invoke(maid.getBrain(), true);
+        check(
+            maid.getBrain()
+                .getNearestHostile() == vanilla,
+            "skip derived creeper");
+        vanilla.setPosition(44.5, 110, 36.5);
+        sense.invoke(maid.getBrain(), true);
+        check(
+            maid.getBrain()
+                .getNearestHostile() == null,
+            "exclude exact eight blocks");
     }
 
     private void checkExtensions(WorldServer world) throws Exception {
@@ -168,6 +222,28 @@ public final class MaidPortBoundarySmoke {
             check(beacon.getStoragePower() == 120, "no deposit past reduced capacity");
             beacon.setStoragePower(110);
             check(beacon.getStoragePower() == 110, "withdrawal preserves excess");
+            var server = new MaidBeaconContainer(beacon);
+            var client = new MaidBeaconContainer(new TileEntityMaidBeacon());
+            ICrafting listener = (ICrafting) Proxy.newProxyInstance(
+                ICrafting.class.getClassLoader(),
+                new Class<?>[] { ICrafting.class },
+                (proxy, method, args) -> {
+                    if (method.getName()
+                        .equals("sendProgressBarUpdate")) {
+                        client.updateProgressBar((int) args[1], (short) (int) args[2]);
+                    }
+                    if (method.getName()
+                        .equals("equals")) return proxy == args[0];
+                    return null;
+                });
+            server.addCraftingToCrafters(listener);
+            beacon.setStoragePower(109.875F);
+            GeneralConfig.shrineLampMaxStorage = 63.75;
+            server.detectAndSendChanges();
+            check(
+                client.power == 109.875F && client.maxStorage == 63.75F
+                    && client.hourlyCost == beacon.getEffectCost() * 900,
+                "beacon signed short sync after capacity reduction");
             beacon.setStoragePower(Float.NaN);
             check(beacon.getStoragePower() == 0, "finite storage");
             beacon.setPotionIndex(10);
@@ -180,6 +256,19 @@ public final class MaidPortBoundarySmoke {
         check(chair.getMountedHeight() == 0, "non-finite seat");
         chair.setMountedHeight(3);
         check(chair.getMountedHeight() == 2.5F, "seat ceiling");
+        EntityMaid angler = new EntityMaid(world);
+        angler.setPosition(39, 110, 39);
+        check(world.spawnEntityInWorld(angler), "angler joins");
+        var water = Vec3.createVectorHelper(39, 110, 40);
+        var stale = new MaidFishingHook(angler, water);
+        var current = new MaidFishingHook(angler, water);
+        angler.setFishingHook(current);
+        check(angler.hasFishingHook(), "current hook");
+        stale.onUpdate();
+        check(stale.isDead && angler.hasFishingHook(), "invalid old hook cannot replace current cast");
+        current.setDead();
+        check(!angler.hasFishingHook(), "dead hook ignored");
+        angler.setDead();
         var fish = new ItemStack(Items.fish);
         var original = List.of(fish);
         var catchEvent = new MaidFishedEvent(original, -1, new MaidFishingHook(world));

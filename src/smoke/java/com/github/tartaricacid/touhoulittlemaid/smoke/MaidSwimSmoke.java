@@ -681,6 +681,39 @@ public final class MaidSwimSmoke {
         testHorizontalAndVerticalRange();
         testSearchBeyondVisitCutoff();
         testSeaLevelFallback();
+        WorldServer original = world;
+        try {
+            world = MinecraftServer.getServer()
+                .worldServerForDimension(1);
+            world.theChunkProviderServer.loadChunk(3, 3);
+            int y = world.provider.getAverageGroundLevel() + 1;
+            require(y != original.provider.getAverageGroundLevel() + 1, "distinct dimension fallback planes");
+            testSeaLevelFallback();
+            testSeaLevelShaft(52, 52, y, y + 25, false);
+            for (int x = 50; x <= 54; x++) for (int z = 50; z <= 54; z++) {
+                world.setBlock(x, y, z, Blocks.stone);
+                world.setBlock(x, y + 1, z, Blocks.stone);
+            }
+            EntityMaid trapped = new EntityMaid(world);
+            trapped.setPosition(52.5, y + 21, 52.5);
+            trapped.setAir(60);
+            require(
+                new MaidSwimPathFinder(trapped).findAir()
+                    .isEmpty(),
+                "sealed shaft has no route");
+            EntityAIMaidBreath breath = new EntityAIMaidBreath(trapped);
+            require(breath.shouldExecute(), "low air starts escape");
+            breath.startExecuting();
+            breath.updateTask();
+            require(
+                trapped.motionY >= 0.18D && !trapped.getBrain()
+                    .getMemory(MaidBrain.GOING_TO_BREATH)
+                    .isPresent(),
+                "no-route upward impulse without stale route memory");
+            System.out.println("SWIM_DIMENSION_NO_ROUTE_PASS y=" + y);
+        } finally {
+            world = original;
+        }
         testTargetPathBeyondStepLimit();
         testSurfaceMalusTieBreak();
         testBoardingTargetBias();

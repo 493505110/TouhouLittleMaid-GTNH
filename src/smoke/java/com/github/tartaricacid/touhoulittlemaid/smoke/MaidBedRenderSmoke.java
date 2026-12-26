@@ -34,6 +34,7 @@ import net.minecraft.world.chunk.Chunk;
 import net.minecraft.world.chunk.EmptyChunk;
 import net.minecraftforge.client.ForgeHooksClient;
 import net.minecraftforge.client.MinecraftForgeClient;
+import net.minecraftforge.common.util.ForgeDirection;
 
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
@@ -41,8 +42,14 @@ import org.lwjgl.opengl.GL13;
 
 import com.github.tartaricacid.touhoulittlemaid.block.ModBlocks;
 import com.github.tartaricacid.touhoulittlemaid.client.model.bedrock.StaticGeoModelLoader;
+import com.github.tartaricacid.touhoulittlemaid.client.renderer.tileentity.TileEntityAltarRenderer;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.tileentity.TileEntityMaidBedRenderer;
+import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityAltar;
+import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityBookshelf;
+import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityComputer;
+import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityKeyboard;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityMaidBed;
+import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityPicnicMat;
 import com.mojang.authlib.GameProfile;
 
 import cpw.mods.fml.common.FMLCommonHandler;
@@ -145,7 +152,35 @@ public final class MaidBedRenderSmoke {
         }
     }
 
+    private void verifyAltarPose() throws Exception {
+        var translate = TileEntityAltarRenderer.class.getDeclaredMethod("translatePose", int.class);
+        translate.setAccessible(true);
+        var renderer = new TileEntityAltarRenderer();
+        int mode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
+        GL11.glMatrixMode(GL11.GL_MODELVIEW);
+        GL11.glPushMatrix();
+        try {
+            for (ForgeDirection facing : List
+                .of(ForgeDirection.NORTH, ForgeDirection.SOUTH, ForgeDirection.WEST, ForgeDirection.EAST)) {
+                GL11.glLoadIdentity();
+                translate.invoke(renderer, facing.ordinal());
+                FloatBuffer matrix = BufferUtils.createFloatBuffer(16);
+                GL11.glGetFloat(GL11.GL_MODELVIEW_MATRIX, matrix);
+                // The model center projects onto the same point for every altar orientation.
+                float x = matrix.get(12) + 0.5F * matrix.get(0) - 3.5F * matrix.get(8);
+                float z = matrix.get(14) + 0.5F * matrix.get(2) - 3.5F * matrix.get(10);
+                require(
+                    Math.abs(x - 0.5F) < 0.001F && Math.abs(z - 0.5F) < 0.001F && matrix.get(13) == -1.5F,
+                    "altar rotation " + facing);
+            }
+        } finally {
+            GL11.glPopMatrix();
+            GL11.glMatrixMode(mode);
+        }
+    }
+
     private void verify(Minecraft mc) throws Exception {
+        verifyAltarPose();
         require("all".equals(MODE) || "appearance".equals(MODE), "supported bed render mode: " + MODE);
         boolean angelica = Loader.isModLoaded("angelica");
         System.out.println(
@@ -353,6 +388,22 @@ public final class MaidBedRenderSmoke {
         require(
             frustum.isBoundingBoxInFrustum(bed.getRenderBoundingBox()),
             "production render box survives the native edge frustum");
+        TileEntityPicnicMat mat = new TileEntityPicnicMat();
+        mat.setCenterPos(bedX, Y, bedZ);
+        for (TileEntity tile : List.of(
+            new TileEntityAltar(),
+            mat,
+            new TileEntityComputer(),
+            new TileEntityKeyboard(),
+            new TileEntityBookshelf())) {
+            tile.xCoord = bedX;
+            tile.yCoord = Y;
+            tile.zCoord = bedZ;
+            require(
+                frustum.isBoundingBoxInFrustum(tile.getRenderBoundingBox()),
+                "edge " + tile.getClass()
+                    .getSimpleName());
+        }
         edgeView(mc, frame, facing);
         mc.entityRenderer.enableLightmap(0);
         TileEntityRendererDispatcher.instance.renderTileEntity(bed, 0);

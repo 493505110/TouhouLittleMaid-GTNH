@@ -16,9 +16,10 @@ import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityBoard;
 // PORT: upstream entity/ai/brain/task/MaidBoardGameTask — walk to a free board before sitting.
 public class EntityAIMaidBoardGame extends EntityAIBase {
 
+    private static final int SCAN_INTERVAL = 10;
     private final EntityMaid maid;
     private TileEntityBoard target;
-    private int cooldown;
+    private int nextScanTick;
     private int targetTicks;
     private boolean finished;
 
@@ -29,10 +30,13 @@ public class EntityAIMaidBoardGame extends EntityAIBase {
 
     @Override
     public boolean shouldExecute() {
-        if (--cooldown > 0 || !maid.isTamed() || maid.ridingEntity != null || maid.isSitting()) {
-            return false;
-        }
-        cooldown = 20;
+        // PORT: MaidCheckRateTask skips N entity ticks, not N polls of the 1.7.10 goal selector.
+        if (maid.ticksExisted - nextScanTick < 0) return false;
+        nextScanTick = maid.ticksExisted + 1
+            + SCAN_INTERVAL
+            + maid.getRNG()
+                .nextInt(SCAN_INTERVAL);
+        if (!maid.isTamed() || maid.ridingEntity != null || maid.isSitting()) return false;
         ChunkCoordinates origin = new ChunkCoordinates(
             MathHelper.floor_double(maid.posX),
             MathHelper.floor_double(maid.posY),
@@ -60,6 +64,9 @@ public class EntityAIMaidBoardGame extends EntityAIBase {
                 target = board;
                 distance = nextDistance;
             }
+        }
+        if (target != null && !target.canReachBoard(maid)) {
+            nextScanTick = maid.ticksExisted + 6;
         }
         finished = false;
         targetTicks = 0;

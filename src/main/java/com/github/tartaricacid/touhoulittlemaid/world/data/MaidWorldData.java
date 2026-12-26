@@ -119,12 +119,18 @@ public class MaidWorldData extends WorldSavedData {
         if (world == null) {
             return null;
         }
-        world.getChunkFromBlockCoords((int) Math.floor(entry.x()), (int) Math.floor(entry.z()));
+        // Explicit lookup must also work when the server disables implicit chunk loading.
+        world.theChunkProviderServer.loadChunk((int) Math.floor(entry.x()) >> 4, (int) Math.floor(entry.z()) >> 4);
         for (Object candidate : world.loadedEntityList) {
             if (candidate instanceof Entity entity && !entity.isDead
                 && entity.getUniqueID()
                     .equals(id)) {
-                if (entity instanceof EntityMaid maid && !tombstone && maid.isEntityAlive() && maid.isOwnedBy(owner)
+                // EntityTameable#getOwner only searches the maid's dimension. Verify the live
+                // owner UUID as well as the index, even when the requester is in another world.
+                if (entity instanceof EntityMaid maid && !tombstone
+                    && maid.isEntityAlive()
+                    && entry.owner()
+                        .equals(maid.func_152113_b())
                     || entity instanceof EntityTombstone tomb && tombstone && tomb.isOwner(owner)) {
                     track(entity);
                     return entity;

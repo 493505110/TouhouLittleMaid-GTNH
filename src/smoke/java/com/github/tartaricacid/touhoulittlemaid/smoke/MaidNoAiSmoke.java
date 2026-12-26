@@ -12,6 +12,7 @@ import net.minecraft.command.ICommandSender;
 import net.minecraft.entity.DataWatcher;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.ai.EntityAIBase;
+import net.minecraft.entity.ai.EntityAITasks;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.passive.EntityCow;
 import net.minecraft.entity.projectile.EntityArrow;
@@ -34,11 +35,15 @@ import net.minecraft.world.WorldServer;
 import com.github.tartaricacid.touhoulittlemaid.api.backpack.IBackpackData;
 import com.github.tartaricacid.touhoulittlemaid.api.backpack.IMaidBackpack;
 import com.github.tartaricacid.touhoulittlemaid.compat.battlegear.BattlegearShieldCompat;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidFarm;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidPlaceTorch;
 import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackManager;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidSchedule;
 import com.github.tartaricacid.touhoulittlemaid.task.TaskAttack;
 import com.github.tartaricacid.touhoulittlemaid.task.TaskNormalFarm;
+import com.github.tartaricacid.touhoulittlemaid.task.TaskTorch;
 
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.Mod;
@@ -107,6 +112,7 @@ public final class MaidNoAiSmoke {
             commandAndLifecycle();
             physicsAndSwimming();
             passiveShield();
+            naturalWork();
             System.out.println(
                 "MAID_NO_AI_PASS command=true permission=true pausedGoals=true pausedBrain=true"
                     + " pausedPickup=true passiveBackpack=true resumedFarm=true persistedNBT=true"
@@ -335,7 +341,98 @@ public final class MaidNoAiSmoke {
             "NoAI disables proactive guarding");
         advance(maid, 5);
         require(!maid.isUsingItem(), "visible combat target does not restart proactive shield use during NoAI");
+        maid.setNoAi(false);
+        maid.rotationYaw = 0;
+        attacker.setCurrentItemOrArmor(0, new ItemStack(Items.iron_axe));
+        require(
+            maid.getShield()
+                .canGuardAgainst(attacker),
+            "shield usable before axe");
+        require(!maid.attackEntityFrom(DamageSource.causeArrowDamage(arrow, attacker), 4.0F), "raise for melee");
+        require(!maid.attackEntityFrom(DamageSource.causeMobDamage(attacker), 4.0F), "block frontal axe strike");
+        require(
+            !maid.isUsingItem() && !maid.getShield()
+                .canGuardAgainst(attacker),
+            "axe disables active shield");
         System.out.println("MAID_NO_AI_PASSIVE_SHIELD_PASS blocked=true duration=8 proactiveGuardStopped=true");
+    }
+
+    private void naturalWork() throws Exception {
+        EntityMaid worker = maid(42.5, 80, 43.5);
+        worker.setSchedule(MaidSchedule.ALL);
+        worker.setHomeMode(true);
+        worker.setPickupEnabled(false);
+        worker.setTask(TaskNormalFarm.ID);
+        world.setBlock(50, 79, 43, Blocks.farmland, 7, 3);
+        world.setBlock(50, 80, 43, Blocks.wheat, 7, 3);
+        advance(worker, 1);
+        EntityAIMaidFarm farm = goal(worker, EntityAIMaidFarm.class);
+        java.lang.reflect.Field deadline = EntityAIMaidFarm.class.getDeclaredField("nextScanTick");
+        deadline.setAccessible(true);
+        for (int i = 0; i < 20 && deadline.getInt(farm) == 0; i++) advance(worker, 1);
+        int selection = deadline.getInt(farm) - 6;
+        require(
+            selection > 0 && !worker.getNavigator()
+                .noPath(),
+            "farm selected distant crop");
+        worker.getNavigator()
+            .clearPathEntity();
+        for (int i = 0; i < 24 && deadline.getInt(farm) == selection + 6; i++) advance(worker, 1);
+        int retry = deadline.getInt(farm) - 6;
+        require(retry >= selection + 6 && retry <= selection + 9, "farm interrupt retry " + selection + "/" + retry);
+        for (int i = 0; i < 160 && world.getBlockMetadata(50, 80, 43) == 7; i++) advance(worker, 1);
+        int harvest = worker.ticksExisted;
+        require(
+            count(worker, Items.wheat) > 0 && harvest > retry + 6,
+            "farm walked and harvested x=" + worker.posX + " tick=" + harvest);
+        for (int i = 0; i < 6 && deadline.getInt(farm) == retry + 6; i++) advance(worker, 1);
+        require(deadline.getInt(farm) > harvest + 120, "empty scan follows harvest");
+        System.out.println(
+            "FARM_TRAVEL_PASS select=" + selection
+                + " retry="
+                + retry
+                + " harvest="
+                + harvest
+                + " rescan="
+                + worker.ticksExisted);
+        world.setWorldTime(18000L);
+        world.skylightSubtracted = world.calculateSkylightSubtracted(1.0F);
+        torchLights(true);
+        worker.setTask(TaskTorch.ID);
+        for (EntityAITasks.EntityAITaskEntry entry : worker.tasks.taskEntries)
+            require(entry.action != farm, "task switch removes farm");
+        worker.getMaidInventory()
+            .setInventorySlotContents(MaidInventory.MAIN_HAND, new ItemStack(Blocks.torch, 4));
+        EntityAIMaidPlaceTorch torch = goal(worker, EntityAIMaidPlaceTorch.class);
+        deadline = EntityAIMaidPlaceTorch.class.getDeclaredField("nextScanTick");
+        deadline.setAccessible(true);
+        for (int i = 0; i < 24 && deadline.getInt(torch) == 0; i++) advance(worker, 1);
+        int darkScan = deadline.getInt(torch);
+        require(darkScan > worker.ticksExisted + 120, "block light delays search");
+        torchLights(false);
+        require(world.getBlockLightValue_do(50, 80, 43, false) < 9, "lights removed");
+        int first = 0;
+        for (int i = 0; i < 500 && count(worker, Item.getItemFromBlock(Blocks.torch)) > 2; i++) {
+            advance(worker, 1);
+            if (first == 0 && count(worker, Item.getItemFromBlock(Blocks.torch)) == 3) first = worker.ticksExisted;
+        }
+        require(
+            first >= darkScan && count(worker, Item.getItemFromBlock(Blocks.torch)) == 2,
+            "two torch placements after darkness deadline=" + darkScan + " first=" + first);
+        System.out
+            .println("TORCH_TRAVEL_PASS deadline=" + darkScan + " first=" + first + " second=" + worker.ticksExisted);
+    }
+
+    private void torchLights(boolean lit) {
+        for (int x = 30; x <= 70; x += 4) for (int z = 26; z <= 58; z += 4) {
+            world.setBlock(x, 82, z, lit ? Blocks.glowstone : Blocks.air);
+        }
+    }
+
+    private static <T> T goal(EntityMaid maid, Class<T> type) {
+        for (EntityAITasks.EntityAITaskEntry entry : maid.tasks.taskEntries)
+            if (type.isInstance(entry.action)) return type.cast(entry.action);
+        throw new AssertionError("missing " + type.getSimpleName());
     }
 
     private EntityMaid maid(double x, double y, double z) {
