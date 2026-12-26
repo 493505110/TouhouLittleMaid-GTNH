@@ -5,6 +5,7 @@ gradle.beforeProject { p ->
         if (p == p.rootProject) {
             def runDir = p.file(p.findProperty('soundAlignmentDir') ?: "_work/maid-sound-alignment-smoke/run-${System.currentTimeMillis()}")
             def ffmpeg = (p.findProperty('soundAlignmentFfmpeg') ?: 'ffmpeg').toString()
+            def nativeVorbis = (p.findProperty('soundNativeVorbis') ?: 'false').toString().toBoolean()
             def prepare = p.tasks.register('prepareMaidSoundAlignmentPack') {
                 doLast {
                     def assets = new File(runDir, 'tlm_custom_pack/sound-alignment/assets/sound_alignment')
@@ -20,8 +21,13 @@ gradle.beforeProject { p ->
                         ['sine=frequency=880:sample_rate=48000:duration=1', 'libopus', ['-b:a', '64k'], overrideOpus]
                     ]
                     fixtures.each { fixture ->
+                        // The built-in FFmpeg Vorbis encoder accepts stereo input only.
+                        if (nativeVorbis && fixture[1] == 'libvorbis') {
+                            fixture[1] = 'vorbis'
+                            fixture[2] = ['-strict', 'experimental'] + fixture[2]
+                        }
                         def command = [ffmpeg, '-y', '-nostdin', '-hide_banner', '-loglevel', 'error', '-f', 'lavfi',
-                            '-i', fixture[0], '-ac', '1', '-c:a', fixture[1]] + fixture[2] + [fixture[3].absolutePath]
+                            '-i', fixture[0], '-ac', fixture[1] == 'vorbis' ? '2' : '1', '-c:a', fixture[1]] + fixture[2] + [fixture[3].absolutePath]
                         def process = new ProcessBuilder(command.collect { it.toString() }).redirectErrorStream(true).start()
                         def output = process.inputStream.getText('UTF-8')
                         if (process.waitFor() != 0) throw new GradleException('FFmpeg sound fixture failed: ' + output)

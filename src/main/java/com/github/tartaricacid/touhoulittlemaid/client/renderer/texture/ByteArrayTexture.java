@@ -7,7 +7,6 @@ import java.io.IOException;
 import javax.imageio.ImageIO;
 
 import net.minecraft.client.renderer.texture.AbstractTexture;
-import net.minecraft.client.renderer.texture.TextureUtil;
 import net.minecraft.client.resources.IResourceManager;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
@@ -34,7 +33,7 @@ public class ByteArrayTexture extends AbstractTexture {
         }
         try {
             // PORT: upstream ZipPackTexture uploads with blur=false and clamp=false.
-            TextureUtil.uploadTextureImageAllocate(getGlTextureId(), image, false, false);
+            FilePackTexture.upload(getGlTextureId(), image);
         } catch (RuntimeException e) {
             TouhouLittleMaid.LOGGER.error("Failed to upload texture {}", this.name, e);
         }

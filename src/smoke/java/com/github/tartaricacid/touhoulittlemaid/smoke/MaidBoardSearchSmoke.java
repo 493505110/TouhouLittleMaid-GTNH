@@ -1,5 +1,7 @@
 package com.github.tartaricacid.touhoulittlemaid.smoke;
 
+import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
@@ -10,6 +12,7 @@ import net.minecraft.block.Block;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.ai.EntityAIBase;
 import net.minecraft.init.Blocks;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.pathfinding.PathEntity;
 import net.minecraft.pathfinding.PathPoint;
@@ -20,16 +23,25 @@ import net.minecraft.util.Vec3;
 import net.minecraft.world.ChunkCoordIntPair;
 import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.ForgeChunkManager;
+import net.minecraftforge.common.util.FakePlayerFactory;
 
+import com.github.tartaricacid.touhoulittlemaid.api.game.gomoku.GomokuCodec;
 import com.github.tartaricacid.touhoulittlemaid.block.ModBlocks;
 import com.github.tartaricacid.touhoulittlemaid.block.properties.GomokuPart;
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidBoardGame;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.item.ItemBoardState;
+import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 import com.github.tartaricacid.touhoulittlemaid.task.MaidTaskManager;
 import com.github.tartaricacid.touhoulittlemaid.task.TaskBoardGames;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityBoard;
+import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityCChess;
+import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityGomoku;
+import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityWChess;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonParser;
 
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.Mod;
@@ -77,6 +89,7 @@ public final class MaidBoardSearchSmoke {
         if (this.done || event.phase != TickEvent.Phase.END || ++this.ticks < 40) return;
         try {
             setup();
+            runCase("board_import", this::verifyImports);
             runCase("home_large_radius", () -> positive(ModBlocks.GOMOKU, 0, 20, true));
             runCase("home_offset_center", () -> positive(ModBlocks.GOMOKU, -20, 20, true));
             runCase("follow_inside_seven", () -> positive(ModBlocks.GOMOKU, 0, 7, false));
@@ -95,13 +108,63 @@ public final class MaidBoardSearchSmoke {
                 runCase("seat_" + turn, () -> seatAtEdge(facing));
             }
             record("SUMMARY cases=" + this.cases + " failures=" + this.failures.size());
-            require(this.cases == 13 && this.failures.isEmpty(), "complete board matrix: " + this.failures);
+            require(this.cases == 14 && this.failures.isEmpty(), "complete board matrix: " + this.failures);
             System.out
-                .println("MAID_BOARD_SEARCH_PASS cases=13 registeredTask=true nativePath=true schedulerDriven=false");
+                .println("MAID_BOARD_SEARCH_PASS cases=14 registeredTask=true nativePath=true schedulerDriven=false");
             finish(null);
         } catch (Throwable failure) {
             finish(failure);
         }
+    }
+
+    private void verifyImports() {
+        createMaid(0, true);
+        TileEntityGomoku gomoku = (TileEntityGomoku) board(ModBlocks.GOMOKU, 5);
+        TileEntityCChess xiangqi = (TileEntityCChess) board(ModBlocks.CCHESS, 10);
+        TileEntityWChess chess = (TileEntityWChess) board(ModBlocks.WCHESS, 15);
+        int total = importStates("gomoku", ModItems.GOMOKU_BOARD_STATE, gomoku)
+            + importStates("xiangqi", ModItems.CCHESS_BOARD_STATE, xiangqi)
+            + importStates("chess", ModItems.WCHESS_BOARD_STATE, chess);
+        require(total == 15, "all built-in states applied");
+        xiangqi.setCheckmate(true);
+        ItemStack bad = new ItemStack(ModItems.CCHESS_BOARD_STATE);
+        ItemBoardState.setState(bad, "99/1P1k5/4b4/3P5/6b2/9/9/9/9/4K4 w - - 0 1", "", "");
+        ItemBoardState.apply(bad, xiangqi, FakePlayerFactory.getMinecraft(this.world));
+        require(xiangqi.isCheckmate(), "overwide rank rejected without changing game");
+    }
+
+    private int importStates(String name, Item item, TileEntityBoard tile) {
+        String path = "/assets/touhou_little_maid/board_states/" + name + ".json";
+        int count = 0;
+        try (InputStream in = getClass().getResourceAsStream(path)) {
+            for (JsonElement row : new JsonParser().parse(new InputStreamReader(in, StandardCharsets.UTF_8))
+                .getAsJsonArray()) {
+                String data = row.getAsJsonObject()
+                    .get("data")
+                    .getAsString();
+                if (tile instanceof TileEntityCChess) ((TileEntityCChess) tile).setCheckmate(true);
+                if (tile instanceof TileEntityWChess) ((TileEntityWChess) tile).setStalemate(true);
+                if (tile instanceof TileEntityGomoku) {
+                    ((TileEntityGomoku) tile).reset();
+                    data = data.replace(",", "　,");
+                }
+                ItemStack stack = new ItemStack(item);
+                ItemBoardState.setState(stack, data, "", "");
+                ItemBoardState.apply(stack, tile, FakePlayerFactory.getMinecraft(this.world));
+                if (tile instanceof TileEntityGomoku) {
+                    require(
+                        ((TileEntityGomoku) tile).getChessCounter() == GomokuCodec.decode(data)
+                            .turnCount(),
+                        "gomoku loaded");
+                } else if (tile instanceof TileEntityCChess) {
+                    require(!((TileEntityCChess) tile).isCheckmate(), "xiangqi clears checkmate");
+                } else require(!((TileEntityWChess) tile).isStalemate(), "chess clears stalemate");
+                count++;
+            }
+        } catch (Exception e) {
+            throw new AssertionError(path, e);
+        }
+        return count;
     }
 
     private void setup() {

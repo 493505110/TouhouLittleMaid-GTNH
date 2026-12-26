@@ -29,7 +29,7 @@ public class EntityAIMaidPlaceTorch extends EntityAIBase {
     private static final double OWNER_RANGE_SQ = 64.0D;
 
     private final EntityMaid maid;
-    private int scanCooldown;
+    private int nextScanTick;
     private int targetX;
     private int targetY;
     private int targetZ;
@@ -43,11 +43,13 @@ public class EntityAIMaidPlaceTorch extends EntityAIBase {
 
     @Override
     public boolean shouldExecute() {
-        if (--this.scanCooldown > 0) {
+        if (this.maid.ticksExisted < this.nextScanTick) {
             return false;
         }
-        this.scanCooldown = MAX_SCAN_INTERVAL + this.maid.getRNG()
-            .nextInt(MAX_SCAN_INTERVAL);
+        this.nextScanTick = this.maid.ticksExisted + 1
+            + MAX_SCAN_INTERVAL
+            + this.maid.getRNG()
+                .nextInt(MAX_SCAN_INTERVAL);
         if (!hasTorch()) {
             return false;
         }
@@ -55,7 +57,7 @@ public class EntityAIMaidPlaceTorch extends EntityAIBase {
             this.lastWorkPosition = null;
             return false;
         }
-        this.scanCooldown = FOUND_SPOT_RETRY;
+        this.nextScanTick = this.maid.ticksExisted + 1 + FOUND_SPOT_RETRY;
         this.lastWorkPosition = new ChunkCoordinates(this.targetX, this.targetY - 1, this.targetZ);
         return true;
     }

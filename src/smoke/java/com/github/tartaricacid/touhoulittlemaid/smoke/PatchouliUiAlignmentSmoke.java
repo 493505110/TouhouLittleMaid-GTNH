@@ -380,6 +380,13 @@ public final class PatchouliUiAlignmentSmoke {
             gui.localize("patchouli.touhou_little_maid.book.entries.overview.vanilla_change.pages.0.text")
                 .contains(language.equals("zh") ? "油库里" : "Yukkuri"),
             "actual yukkuri translation " + language);
+        gui = open(mc, BookRegistry.DEFAULT_BOOK, "overview/download_custom_pack", 0);
+        frame = capture(mc, gui, language + "-local-model-packs");
+        require(
+            gui.entryId()
+                .equals("overview/download_custom_pack")
+                && changedPixels(frame, LEFT_PAGE, PAGE_TOP, PAGE_WIDTH, 140) > 250,
+            "local pack instructions visible " + language);
         gui = open(mc, BookRegistry.DEFAULT_BOOK, "overview/world_spawn", 0);
         frame = capture(mc, gui, language + "-fairy-entity");
         Map<?, ?> entities = (Map<?, ?>) field(field(gui, "pages"), "entities");
@@ -441,6 +448,12 @@ public final class PatchouliUiAlignmentSmoke {
         require(
             changedPixels(frame, LEFT_PAGE, PAGE_TOP, PAGE_WIDTH, 140) > 250,
             "altar recipe ingredients and output visible " + language);
+        click(gui, 266, 178);
+        frame = capture(mc, gui, language + "-lightning-recipe");
+        require(
+            page(gui) == 3 && ((Map<?, ?>) field(renderer, "altarRecipes")).containsKey("spawn_lightning_bolt")
+                && changedPixels(frame, LEFT_PAGE, PAGE_TOP, PAGE_WIDTH, 140) > 250,
+            "lightning recipe visible " + language);
         require(
             ((java.util.Set<?>) field(renderer, "errors")).isEmpty(),
             "built-in page renderer reported no fallback errors " + language);

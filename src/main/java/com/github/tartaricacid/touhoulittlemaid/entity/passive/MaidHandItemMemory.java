@@ -76,7 +76,7 @@ final class MaidHandItemMemory {
         }
     }
 
-    private void dropOrRemember(ItemStack stack) {
+    void dropOrRemember(ItemStack stack) {
         if (!nonempty(stack)) {
             return;
         }

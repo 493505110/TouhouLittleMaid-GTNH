@@ -81,11 +81,12 @@ public class EntityAIMaidPanic extends EntityAIBase {
             return;
         }
         this.repathCooldown = REPATH_INTERVAL;
-        Vec3 awayTarget = RandomPositionGenerator.findRandomTargetBlockAwayFrom(
-            this.maid,
-            fleeRadius(this.maid),
-            FLEE_VERTICAL_RANGE,
-            Vec3.createVectorHelper(this.threat.posX, this.threat.posY, this.threat.posZ));
+        Vec3 danger = Vec3.createVectorHelper(this.threat.posX, this.threat.posY, this.threat.posZ);
+        Vec3 awayTarget = null;
+        for (int attempt = 0; attempt < 10 && awayTarget == null; attempt++) {
+            awayTarget = RandomPositionGenerator
+                .findRandomTargetBlockAwayFrom(this.maid, fleeRadius(this.maid), FLEE_VERTICAL_RANGE, danger);
+        }
         if (awayTarget == null) {
             this.maid.getNavigator()
                 .clearPathEntity();

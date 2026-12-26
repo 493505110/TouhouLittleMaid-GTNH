@@ -35,6 +35,7 @@ gradle.beforeProject { p ->
                     serverDir.mkdirs()
                     new File(serverDir, 'eula.txt').text = 'eula=true\n'
                     def settings = new Properties()
+                    settings.setProperty('server-ip', '127.0.0.1')
                     settings.setProperty('server-port', '0')
                     settings.setProperty('online-mode', 'false')
                     settings.setProperty('level-name', 'world')

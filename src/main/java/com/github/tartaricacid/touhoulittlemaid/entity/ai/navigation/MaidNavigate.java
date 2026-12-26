@@ -244,7 +244,8 @@ public final class MaidNavigate extends PathNavigate {
             int x = door.xCoord;
             int y = door.yCoord;
             int z = door.zCoord;
-            if (!this.world.blockExists(x, y, z) || this.world.getBlock(x, y, z) != block
+            if (this.maid.getDistanceSq(x + 0.5D, y, z + 0.5D) > 64.0D || !this.world.blockExists(x, y, z)
+                || this.world.getBlock(x, y, z) != block
                 || !block.getBlocksMovement(this.world, x, y, z)
                 || this.world.isBlockIndirectlyGettingPowered(x, y, z)
                 || (block instanceof BlockDoor && this.world.isBlockIndirectlyGettingPowered(x, y + 1, z))) {
@@ -296,13 +297,18 @@ public final class MaidNavigate extends PathNavigate {
         }
         // The 1.7.10 navigator may skip door nodes on the route computed while it was open.
         double startX = other.posX;
+        double startY = other.posY;
         double startZ = other.posZ;
         for (int i = index; i < path.getCurrentPathLength(); i++) {
             Vec3 next = path.getVectorFromIndex(other, i);
-            if (segmentIntersectsDoorway(startX, startZ, next.xCoord, next.zCoord, doorway)) {
+            // A matching horizontal projection on another floor must not hold this door open.
+            if (Math.min(startY, next.yCoord) < doorway.maxY
+                && Math.max(startY, next.yCoord) + other.height > doorway.minY
+                && segmentIntersectsDoorway(startX, startZ, next.xCoord, next.zCoord, doorway)) {
                 return true;
             }
             startX = next.xCoord;
+            startY = next.yCoord;
             startZ = next.zCoord;
         }
         return false;

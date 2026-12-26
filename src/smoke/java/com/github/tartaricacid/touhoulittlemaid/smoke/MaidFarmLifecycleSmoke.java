@@ -86,6 +86,7 @@ public final class MaidFarmLifecycleSmoke {
             record(
                 "START java=" + System.getProperty("java.version")
                     + " actualWorldServer=true registeredGoal=true explicitPositionControl=true naturalTravel=false");
+            runCase("scan_deadlines", this::scanDeadlines);
             runCase("inaccessible_plot_is_skipped", this::inaccessiblePlotIsSkipped);
             runCase("missing_seed_retains_target_then_restored", this::missingSeedRetry);
             runCase("vetoed_candidates_retain_target_then_retry", this::vetoRetry);
@@ -93,12 +94,36 @@ public final class MaidFarmLifecycleSmoke {
             runCase("harvest_then_replant_in_same_update", this::harvestThenReplant);
             runCase("harvest_without_seed_still_clears_target", this::harvestWithoutSeed);
             record("SUMMARY cases=" + this.cases + " failures=" + this.failures.size());
-            require(this.cases == 6 && this.failures.isEmpty(), "complete farm lifecycle matrix: " + this.failures);
-            System.out.println("MAID_FARM_LIFECYCLE_PASS cases=6 nativeWorld=true explicitPositionControl=true");
+            require(this.cases == 7 && this.failures.isEmpty(), "complete farm lifecycle matrix: " + this.failures);
+            System.out.println("MAID_FARM_LIFECYCLE_PASS cases=7 nativeWorld=true explicitPositionControl=true");
             finish(null);
         } catch (Throwable failure) {
             finish(failure);
         }
+    }
+
+    private void scanDeadlines() {
+        setup(false);
+        this.goal = this.farm.createTask(this.maid);
+        require(!this.goal.shouldExecute(), "no candidate without seed");
+        source(MaidInventory.MAIN_HAND, 4);
+        int start = this.maid.ticksExisted;
+        do {
+            this.maid.ticksExisted++;
+        } while (!this.goal.shouldExecute() && this.maid.ticksExisted - start < 241);
+        int elapsed = this.maid.ticksExisted - start;
+        require(elapsed >= 121 && elapsed <= 240, "failed scan deadline");
+        this.goal.resetTask();
+        this.maid.ticksExisted += 5;
+        require(!this.goal.shouldExecute(), "skip five eligible ticks");
+        this.maid.ticksExisted++;
+        require(this.goal.shouldExecute(), "selection + six ticks");
+        this.maid.ticksExisted += 40;
+        this.goal.resetTask();
+        require(this.goal.shouldExecute(), "long movement does not restart cooldown");
+        this.goal.startExecuting();
+        this.goal.updateTask();
+        require(this.source.stackSize == 3, "single charge after retry");
     }
 
     private void inaccessiblePlotIsSkipped() {

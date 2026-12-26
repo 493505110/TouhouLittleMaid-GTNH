@@ -559,7 +559,7 @@ public final class MaidSoundAlignmentSmoke {
         done = true;
         try {
             if (originalHandler != null) field(Minecraft.class, "mcSoundHandler").set(mc, originalHandler);
-            mc.loadWorld(null);
+            // Let Minecraft shut the world down after the current client tick finishes.
             Files.writeString(
                 mc.mcDataDir.toPath()
                     .resolve("result.txt"),

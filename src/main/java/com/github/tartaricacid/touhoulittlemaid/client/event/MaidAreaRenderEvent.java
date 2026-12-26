@@ -10,12 +10,17 @@ import net.minecraft.client.renderer.entity.Render;
 import net.minecraft.client.renderer.entity.RenderManager;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.entity.Entity;
+import net.minecraft.item.ItemStack;
 import net.minecraft.util.Vec3;
 import net.minecraftforge.client.event.RenderWorldLastEvent;
 
 import org.lwjgl.opengl.GL11;
 
+import com.github.tartaricacid.touhoulittlemaid.compat.backhand.BackhandCompat;
+import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.item.ItemKappaCompass;
+import com.github.tartaricacid.touhoulittlemaid.item.ItemWirelessIO;
 import com.github.tartaricacid.touhoulittlemaid.network.SyncMaidAreaMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.SyncMaidAreaMessage.Area;
 
@@ -58,7 +63,20 @@ public final class MaidAreaRenderEvent {
                     || mc.theWorld.getEntityByID(maid.getEntityId()) != maid
                     || !maid.isOwnedBy(mc.thePlayer);
             });
-        if (PREVIEWS.isEmpty()) {
+        ItemStack main = mc.thePlayer.getHeldItem();
+        ItemStack off = BackhandCompat.isLoaded()
+            ? mc.thePlayer.inventory.getStackInSlot(BackhandCompat.getOffhandSlot(mc.thePlayer))
+            : null;
+        int dimension = mc.theWorld.provider.dimensionId;
+        int[] binding = ItemWirelessIO.getBindingPos(main);
+        if (binding != null && main.getTagCompound()
+            .hasKey("BindingDimension")
+            && main.getTagCompound()
+                .getInteger("BindingDimension") != dimension)
+            binding = null;
+        boolean showMain = visibleCompass(main, dimension);
+        boolean showOff = visibleCompass(off, dimension);
+        if (PREVIEWS.isEmpty() && !showMain && !showOff && binding == null) {
             return;
         }
 
@@ -77,6 +95,9 @@ public final class MaidAreaRenderEvent {
             GL11.glEnable(GL11.GL_BLEND);
             GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
             GL11.glLineWidth(2.0F);
+            if (binding != null) drawBinding(binding, origin);
+            if (showMain) drawCompass(mc, main, origin);
+            if (showOff) drawCompass(mc, off, origin);
             for (Map.Entry<EntityMaid, Preview> entry : PREVIEWS.entrySet()) {
                 draw(
                     mc,
@@ -89,6 +110,47 @@ public final class MaidAreaRenderEvent {
         } finally {
             GL11.glPopAttrib();
         }
+    }
+
+    private static boolean visibleCompass(ItemStack stack, int dimension) {
+        return stack != null && stack.stackSize > 0
+            && stack.getItem() instanceof ItemKappaCompass
+            && ItemKappaCompass.hasDimension(stack)
+            && ItemKappaCompass.getDimension(stack) == dimension;
+    }
+
+    private static void drawCompass(Minecraft mc, ItemStack stack, Vec3 origin) {
+        Vec3 work = compassCenter(stack, ItemKappaCompass.WORK, origin);
+        Vec3 idle = compassCenter(stack, ItemKappaCompass.IDLE, origin);
+        Vec3 rest = compassCenter(stack, ItemKappaCompass.REST, origin);
+        GL11.glDisable(GL11.GL_TEXTURE_2D);
+        if (work != null) ring(work, GeneralConfig.maidWorkRange + 0.1D, 0xFF1111);
+        if (idle != null) ring(idle, GeneralConfig.maidIdleRange, 0x11FF11);
+        if (rest != null) ring(rest, GeneralConfig.maidSleepRange - 0.1D, 0x1111FF);
+        GL11.glEnable(GL11.GL_TEXTURE_2D);
+        drawLabels(mc, work, idle, rest);
+    }
+
+    private static Vec3 compassCenter(ItemStack stack, String key, Vec3 origin) {
+        int[] pos = ItemKappaCompass.getPoint(key, stack);
+        return pos == null ? null : center(new Area(pos[0], pos[1], pos[2], 0), origin);
+    }
+
+    private static void drawBinding(int[] pos, Vec3 origin) {
+        GL11.glDisable(GL11.GL_TEXTURE_2D);
+        Vec3 base = Vec3.createVectorHelper(
+            pos[0] - origin.xCoord - 0.002D,
+            pos[1] - origin.yCoord - 0.002D,
+            pos[2] - origin.zCoord - 0.002D);
+        double side = 1.004D;
+        for (int corner = 0; corner < 4; corner++) {
+            double a = (corner & 1) * side;
+            double b = (corner >> 1) * side;
+            line(base.addVector(0, a, b), base.addVector(side, a, b), 0xFF1111);
+            line(base.addVector(a, 0, b), base.addVector(a, side, b), 0xFF1111);
+            line(base.addVector(a, b, 0), base.addVector(a, b, side), 0xFF1111);
+        }
+        GL11.glEnable(GL11.GL_TEXTURE_2D);
     }
 
     private static void draw(Minecraft mc, EntityMaid maid, SyncMaidAreaMessage snapshot, Vec3 origin, float frame) {
@@ -124,7 +186,11 @@ public final class MaidAreaRenderEvent {
             }
         }
         GL11.glEnable(GL11.GL_TEXTURE_2D);
-        label(mc.fontRenderer, work, 0, "work_area", 0xFF1111);
+        drawLabels(mc, work, idle, rest);
+    }
+
+    private static void drawLabels(Minecraft mc, Vec3 work, Vec3 idle, Vec3 rest) {
+        if (work != null) label(mc.fontRenderer, work, 0, "work_area", 0xFF1111);
         if (idle != null) {
             label(mc.fontRenderer, idle, sameCenter(work, idle) ? 1 : 0, "idle_area", 0x11FF11);
         }
@@ -149,7 +215,7 @@ public final class MaidAreaRenderEvent {
     }
 
     private static boolean sameCenter(Vec3 a, Vec3 b) {
-        return b != null && a.squareDistanceTo(b) == 0;
+        return a != null && b != null && a.squareDistanceTo(b) == 0;
     }
 
     private static void ring(Vec3 center, double radius, int color) {

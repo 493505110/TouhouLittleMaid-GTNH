@@ -179,14 +179,14 @@ public final class MaidFarmSurvivalSmoke {
             .generateSkylightMap();
         relight(this.overworld, 7, Y, 11, 27, Y + 3, 21);
         relight(this.overworld, 55, Y, 7, 73, Y + 4, 25);
-        // Above the real Nether ceiling. Native height-map sees the sky; provider still has no sky engine.
+        // Clear the roof inside the native 128-block pathfinding height; the provider still has no sky engine.
         for (int bx = X - 2; bx <= X + 9; bx++) for (int bz = Z - 2; bz <= Z + 2; bz++) {
-            this.nether.setBlock(bx, 199, bz, Blocks.stone, 0, 2);
-            for (int by = 200; by < 256; by++) this.nether.setBlockToAir(bx, by, bz);
+            this.nether.setBlock(bx, 119, bz, Blocks.stone, 0, 2);
+            for (int by = 120; by < 256; by++) this.nether.setBlockToAir(bx, by, bz);
         }
         this.nether.getChunkFromChunkCoords(1, 1)
             .generateSkylightMap();
-        relight(this.nether, X - 1, 200, Z - 1, X + 8, 203, Z + 1);
+        relight(this.nether, X - 1, 120, Z - 1, X + 8, 123, Z + 1);
         record(
             "START label=" + System.getProperty("tlm.farm.survival.case", "fixed")
                 + " java="
@@ -289,9 +289,9 @@ public final class MaidFarmSurvivalSmoke {
         require(
             this.maid.getMaidInventory()
                 .getStackInSlot(this.slot) == this.source && this.source.stackSize == (success ? 3 : 4)
-                && this.maid.isSwingInProgress == success,
-            "real source slot count and swing match one action or refusal");
-        if (success) require(
+                && this.maid.isSwingInProgress,
+            "only successful placement consumes a seed, every accepted attempt swings");
+        require(
             this.maid.getSwingingHand()
                 == (this.slot == MaidInventory.OFF_HAND ? MaidInventory.OFF_HAND : MaidInventory.MAIN_HAND),
             "actual source hand swings");
@@ -375,23 +375,23 @@ public final class MaidFarmSurvivalSmoke {
     }
 
     private void netherControl() {
-        plot(this.nether, X, 200, Z, Blocks.farmland);
-        this.nether.setBlockToAir(X + 7, 200, Z);
-        relight(this.nether, X - 1, 200, Z - 1, X + 8, 202, Z + 1);
+        plot(this.nether, X, 120, Z, Blocks.farmland);
+        this.nether.setBlockToAir(X + 7, 120, Z);
+        relight(this.nether, X - 1, 120, Z - 1, X + 8, 122, Z + 1);
         light("nether_dark");
         require(
-            this.nether.provider.hasNoSky && this.nether.canBlockSeeTheSky(X, 200, Z)
-                && this.nether.getFullBlockLightValue(X, 200, Z) == 0,
+            this.nether.provider.hasNoSky && this.nether.canBlockSeeTheSky(X, 120, Z)
+                && this.nether.getFullBlockLightValue(X, 120, Z) == 0,
             "actual Nether raw0 despite legacy heightmap sky visibility");
         source(Items.wheat_seeds, MaidInventory.MAIN_HAND);
         select();
         this.goal.updateTask();
         result(Blocks.wheat, false);
         this.goal = null;
-        this.nether.setBlock(X + 7, 200, Z, Blocks.glowstone, 0, 3);
-        relight(this.nether, X - 1, 200, Z - 1, X + 8, 202, Z + 1);
+        this.nether.setBlock(X + 7, 120, Z, Blocks.glowstone, 0, 3);
+        relight(this.nether, X - 1, 120, Z - 1, X + 8, 122, Z + 1);
         light("nether_lit");
-        require(this.nether.getFullBlockLightValue(X, 200, Z) == 8, "actual Nether source gives boundary raw8");
+        require(this.nether.getFullBlockLightValue(X, 120, Z) == 8, "actual Nether source gives boundary raw8");
         select();
         this.goal.updateTask();
         result(Blocks.wheat, true);

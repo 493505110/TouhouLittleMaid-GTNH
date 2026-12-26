@@ -35,11 +35,7 @@ public class TileEntityShrine extends TileEntity implements IInventory {
     }
 
     public ItemStack extractStorageItem() {
-        ItemStack stack = this.storage;
-        this.storage = null;
-        markDirty();
-        sync();
-        return stack;
+        return decrStackSize(0, 1);
     }
 
     public ItemStack getStorageItem() {
@@ -94,12 +90,21 @@ public class TileEntityShrine extends TileEntity implements IInventory {
 
     @Override
     public ItemStack decrStackSize(int index, int count) {
-        return extractStorageItem();
+        if (index != 0 || count <= 0 || isEmpty()) return null;
+        ItemStack stack = this.storage;
+        if (stack.stackSize <= count) {
+            this.storage = null;
+        } else {
+            stack = this.storage.splitStack(count);
+        }
+        markDirty();
+        sync();
+        return stack;
     }
 
     @Override
     public ItemStack getStackInSlotOnClosing(int index) {
-        return extractStorageItem();
+        return decrStackSize(index, Integer.MAX_VALUE);
     }
 
     @Override

@@ -150,7 +150,7 @@ public class ItemBoardState extends Item {
                 }
             }
             // The upstream Xiangqi parser skips beyond column nine, including the stock "49" empty rank.
-            if (squares != width && (width != 9 || !ranks[rank].matches("[1-9]+") || squares < width)) {
+            if (squares != width && !(width == 9 && "49".equals(ranks[rank]))) {
                 return false;
             }
         }

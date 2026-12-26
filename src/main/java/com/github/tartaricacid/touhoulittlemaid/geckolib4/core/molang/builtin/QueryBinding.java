@@ -30,7 +30,7 @@ public class QueryBinding extends ContextBinding {
         var("head_x_rotation", ctx -> ctx.data().netHeadYaw);
         var("head_y_rotation", ctx -> ctx.data().headPitch);
         var("time_stamp", ctx -> ctx.level() == null ? 0.0D : ctx.level().getWorldTime());
-        var("time_of_day", ctx -> ctx.level() == null ? 0.0D : (ctx.level().getWorldTime() % 24000L) / 24000.0D);
+        var("time_of_day", ctx -> ctx.level() == null ? 0.0D : Math.floorMod(ctx.level().getWorldTime() % 24000L + 6000L, 24000L) / 24000.0D);
         var("actor_count", ctx -> ctx.level() == null ? 0 : ctx.level().loadedEntityList.size());
         var("moon_phase", ctx -> ctx.level() == null ? 0 : ctx.level().getMoonPhase());
 
@@ -45,7 +45,7 @@ public class QueryBinding extends ContextBinding {
         entityVar("has_rider", ctx -> ctx.entity().riddenByEntity != null ? 1.0D : 0.0D);
         entityVar("is_sprinting", ctx -> ctx.entity().isSprinting() ? 1.0D : 0.0D);
         entityVar("is_on_fire", ctx -> ctx.entity().isBurning() ? 1.0D : 0.0D);
-        entityVar("is_sneaking", ctx -> ctx.entity().isSneaking() ? 1.0D : 0.0D);
+        entityVar("is_sneaking", ctx -> ctx.entity().onGround && ctx.entity().isSneaking() ? 1.0D : 0.0D);
         entityVar("is_swimming", ctx -> ctx.entity() instanceof EntityMaid maid && maid.isMaidSwimming());
         entityVar("cardinal_facing_2d", ctx -> cardinalFacing(ctx.entity().rotationYaw));
         entityVar("distance_from_camera", ctx -> ctx.mc().renderViewEntity == null ? 0 : ctx.mc().renderViewEntity.getDistanceToEntity(ctx.entity()));
@@ -140,8 +140,6 @@ public class QueryBinding extends ContextBinding {
     }
 
     private static double getGroundSpeed(net.minecraft.entity.Entity entity) {
-        double dx = (entity.posX - entity.prevPosX) * 20.0D;
-        double dz = (entity.posZ - entity.prevPosZ) * 20.0D;
-        return Math.sqrt(dx * dx + dz * dz);
+        return Math.hypot(entity.motionX, entity.motionZ) * 20.0D;
     }
 }

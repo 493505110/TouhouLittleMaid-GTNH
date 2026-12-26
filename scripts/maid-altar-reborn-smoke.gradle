@@ -39,8 +39,11 @@ gradle.beforeProject { p ->
                 javaLauncher.set(p.javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) })
                 systemProperty('gradlestart.bouncerServer', 'com.gtnewhorizons.retrofuturabootstrap.Main')
                 systemProperty('tlm.altarReborn.case', (p.findProperty('altarRebornCase') ?: 'all').toString())
+                def customDir = p.findProperty('altarRebornDir')
+                def rootDir = p.projectDir
+                def selectedDir = customDir ? p.file(customDir) : null
                 doFirst {
-                    def run = p.file(p.findProperty('altarRebornDir') ?: "_work/maid-altar-reborn-smoke/run-${System.currentTimeMillis()}")
+                    def run = selectedDir ?: new File(rootDir, "_work/maid-altar-reborn-smoke/run-${System.currentTimeMillis()}")
                     if (run.exists()) throw new GradleException('Altar rebirth smoke requires a fresh world: ' + run)
                     run.mkdirs()
                     workingDir(run)

@@ -7,16 +7,22 @@ import java.util.ArrayList;
 import java.util.List;
 
 import net.minecraft.init.Blocks;
+import net.minecraft.init.Items;
+import net.minecraft.item.ItemStack;
 import net.minecraft.pathfinding.PathEntity;
 import net.minecraft.pathfinding.PathPoint;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.ChunkCoordinates;
 import net.minecraft.world.WorldServer;
 
+import com.github.tartaricacid.touhoulittlemaid.api.event.MaidTaskEnableEvent;
 import com.github.tartaricacid.touhoulittlemaid.block.ModBlocks;
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidHome;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidBrain;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidSchedule;
+import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityShrine;
 
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.Mod;
@@ -63,6 +69,7 @@ public final class MaidHomeRangeSmoke {
                 world.setBlock(x, 79, z, Blocks.stone);
                 for (int y = 80; y <= 94; y++) world.setBlockToAir(x, y, z);
             }
+            verifyBoundaries();
             scenario("default_8_rejects_10", 8, 10, false, false);
             scenario("extended_20_accepts_16", 20, 16, false, true);
             scenario("reduced_4_rejects_6", 4, 6, false, false);
@@ -88,6 +95,51 @@ public final class MaidHomeRangeSmoke {
         } finally {
             GeneralConfig.maidNonHomeRange = previousRange;
         }
+    }
+
+    private void verifyBoundaries() {
+        EntityMaid maid = new EntityMaid(world);
+        maid.setSchedulePoint("work", 0, 80, 0);
+        maid.setScheduleDimension(0);
+        maid.setScheduleConfigured(true);
+        maid.setPosition(32.25D, 80, 0);
+        if (maid.getHomeModeError() != null) throw new AssertionError("positive 32 block boundary");
+        maid.setPosition(-31.75D, 80, 1);
+        if (maid.getHomeModeError() == null) throw new AssertionError("negative block floor");
+        maid.setPosition(5, 80, 0);
+        maid.setHomeMode(true);
+        maid.setSchedule(MaidSchedule.NIGHT);
+        maid.getBrain()
+            .eraseMemory(MaidBrain.HOME_SCHEDULE_WALK);
+        maid.setSchedule(MaidSchedule.ALL);
+        if (!maid.getBrain()
+            .getMemory(MaidBrain.HOME_SCHEDULE_WALK)
+            .isPresent()) throw new AssertionError("night to all");
+        world.setWorldTime(1000L);
+        maid.getBrain()
+            .eraseMemory(MaidBrain.HOME_SCHEDULE_WALK);
+        maid.setSchedule(MaidSchedule.DAY);
+        if (!maid.getBrain()
+            .getMemory(MaidBrain.HOME_SCHEDULE_WALK)
+            .isPresent()) throw new AssertionError("all to day");
+        world.setWorldTime(13000L);
+        MaidTaskEnableEvent event = new MaidTaskEnableEvent(maid.getTask(), maid);
+        event.addEnableConditionDesc("home", false);
+        event.addEnableConditionDesc("home", m -> !m.isHomeMode());
+        maid.setHomeMode(false);
+        event.resolveConditions();
+        if (event.getEnableConditions()
+            .get(0)
+            .met()
+            || !event.getEnableConditions()
+                .get(1)
+                .met())
+            throw new AssertionError("predicate timing and duplicate keys");
+        TileEntityShrine shrine = new TileEntityShrine();
+        shrine.insertStorageItem(new ItemStack(Items.paper, 4));
+        if (shrine.decrStackSize(0, 0) != null || shrine.extractStorageItem().stackSize != 1
+            || shrine.decrStackSize(0, 2).stackSize != 2
+            || shrine.getStorageItem().stackSize != 1) throw new AssertionError("shrine extraction");
     }
 
     private void scenario(String label, int radius, int distance, boolean home, boolean expected) {

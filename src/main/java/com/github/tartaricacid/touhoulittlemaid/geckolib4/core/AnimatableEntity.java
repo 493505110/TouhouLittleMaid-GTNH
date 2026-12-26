@@ -64,7 +64,7 @@ public abstract class AnimatableEntity<E extends Entity> {
             this.manager.startTick = currentTick;
         }
 
-        if (this.manager.shouldPlayWhilePaused || true) {
+        if (this.manager.shouldPlayWhilePaused || !mc.isGamePaused()) {
             this.manager.tick = Math.max(this.manager.tick, currentTick);
             double gameTick = manager.tick;
             double deltaTicks = gameTick - this.lastGameTickTime;

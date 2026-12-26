@@ -20,7 +20,14 @@ public enum FormatVersion {
         }
         String trimmed = value.trim();
         // 1.10.0 is the legacy format; 1.12.0+ uses the new parser.
-        return trimmed.startsWith("1.10") || trimmed.equals("1.8.0") ? LEGACY : NEW;
+        String[] parts = trimmed.split("\\.", 3);
+        try {
+            int major = Integer.parseInt(parts[0]);
+            int minor = parts.length > 1 ? Integer.parseInt(parts[1]) : 0;
+            return major > 1 || major == 1 && minor >= 12 ? NEW : LEGACY;
+        } catch (NumberFormatException ignored) {
+            return LEGACY;
+        }
     }
 
     public String toValue() {

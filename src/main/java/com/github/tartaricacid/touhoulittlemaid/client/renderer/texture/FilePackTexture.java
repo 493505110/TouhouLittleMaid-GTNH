@@ -25,6 +25,22 @@ public class FilePackTexture extends AbstractTexture {
         this.file = file;
     }
 
+    // Keep each transfer below the legacy 4,194,304-pixel staging buffer, including 2048-square skins.
+    static void upload(int id, BufferedImage image) {
+        int width = image.getWidth();
+        int height = image.getHeight();
+        int rows = Math.max(1, 1048576 / width);
+        if (height <= rows) {
+            TextureUtil.uploadTextureImageAllocate(id, image, false, false);
+            return;
+        }
+        TextureUtil.allocateTexture(id, width, height);
+        for (int y = 0; y < height; y += rows) {
+            BufferedImage section = image.getSubimage(0, y, width, Math.min(rows, height - y));
+            TextureUtil.uploadTextureImageSub(id, section, 0, y, false, false);
+        }
+    }
+
     @Override
     public void loadTexture(IResourceManager resourceManager) throws IOException {
         BufferedImage image = ImageIO.read(this.file);
@@ -33,7 +49,7 @@ public class FilePackTexture extends AbstractTexture {
         }
         try {
             // PORT: upstream FilePackTexture uploads with blur=false and clamp=false.
-            TextureUtil.uploadTextureImageAllocate(getGlTextureId(), image, false, false);
+            upload(getGlTextureId(), image);
         } catch (RuntimeException e) {
             TouhouLittleMaid.LOGGER.error("Failed to upload texture {}", this.file, e);
         }

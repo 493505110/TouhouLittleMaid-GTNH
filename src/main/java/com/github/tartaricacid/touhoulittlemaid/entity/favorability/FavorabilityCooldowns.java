@@ -17,8 +17,8 @@ public final class FavorabilityCooldowns {
     private final Map<String, Integer> counters = new HashMap<>();
 
     public boolean isReady(String type, int duration) {
-        int remaining = counters.getOrDefault(type, 0);
-        return remaining <= 0 || remaining > duration;
+        // A saved countdown may outlast the current duration after a configuration change.
+        return counters.getOrDefault(type, 0) <= 0;
     }
 
     public void start(String type, int duration) {

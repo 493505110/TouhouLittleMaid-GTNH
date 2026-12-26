@@ -67,6 +67,13 @@ final class MaidHomeMeal {
         int sourceSlot = candidates.get(
             maid.getRNG()
                 .nextInt(candidates.size()));
+        // Reject stack-size-dependent rules before moving either the food or the original hand.
+        ItemStack candidate = inventory.getStackInSlot(sourceSlot);
+        if (candidate == null || candidate.stackSize <= 0) return false;
+        ItemStack sample = candidate.copy();
+        sample.stackSize = 1;
+        IMaidMeal rule = MaidMealManager.findMeal(MaidMealType.HOME_MEAL, maid, sample, chosenHand);
+        if (rule == null) return false;
         ItemStack portion = inventory.decrStackSize(sourceSlot, 1);
         if (portion == null || portion.stackSize <= 0) {
             return false;
@@ -76,7 +83,7 @@ final class MaidHomeMeal {
         maid.getMaidInventory()
             .setInventorySlotContents(hand, borrowed);
         maid.memoryHandItemStack(remembered);
-        maid.startMeal(hand, MaidMealType.HOME_MEAL);
+        maid.startMeal(rule, borrowed, hand);
         boolean started = isActive();
         boolean consumed = borrowed.stackSize <= 0 || maid.getItemInHand(hand) != borrowed;
         // Preserve the port's immediate custom-meal contract, while normal timed completion is centralized.
@@ -84,6 +91,9 @@ final class MaidHomeMeal {
             maid.recordHomeMeal();
         }
         if (!started) {
+            if (!maid.isUsingItem() && hand == MaidInventory.OFF_HAND) {
+                maid.finishUsingHandItems();
+            }
             reset();
         }
         return started || consumed;

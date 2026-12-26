@@ -276,19 +276,23 @@ public final class MaidFarmPlacementSmoke {
     }
 
     private void work() {
+        selectPlot();
+        this.goal.updateTask();
+    }
+
+    private void selectPlot() {
         this.goal = this.farm.createTask(this.maid);
         require(this.goal instanceof EntityAIMaidFarm, "registered task creates actual farm goal");
         require(this.goal.shouldExecute(), "production goal selects validated plot before native placement");
         this.goal.startExecuting();
         require(this.goal.continueExecuting(), "production target remains valid before native placement");
-        this.goal.updateTask();
     }
 
     private void remaining(int slot, int count, boolean swung) {
         ItemStack actual = this.maid.getMaidInventory()
             .getStackInSlot(slot);
         require(actual == PROBE.source && actual.stackSize == count, "real original source slot retains exact count");
-        require(this.maid.isSwingInProgress == swung, "work swing follows successful placement cost");
+        require(this.maid.isSwingInProgress == swung, "work swing follows accepted planting attempt");
         if (swung) require(
             this.maid.getSwingingHand()
                 == (slot == MaidInventory.OFF_HAND ? MaidInventory.OFF_HAND : MaidInventory.MAIN_HAND),
@@ -322,7 +326,7 @@ public final class MaidFarmPlacementSmoke {
         require(
             this.world.isAirBlock(X, Y, Z) && PROBE.gateCalls > 0 && PROBE.trace.isEmpty(),
             "native canReplace veto prevents world placement and placement callbacks");
-        remaining(MaidInventory.MAIN_HAND, 4, false);
+        remaining(MaidInventory.MAIN_HAND, 4, true);
     }
 
     private void nativeHooks() {
@@ -360,7 +364,7 @@ public final class MaidFarmPlacementSmoke {
                 this.world.isAirBlock(X, Y, Z) && PROBE.trace.toString()
                     .equals("[meta, item]") && PROBE.byCalls == 0 && PROBE.postCalls == 0,
                 "dynamic false causes no default placement or post hooks");
-            remaining(MaidInventory.MAIN_HAND, 4, false);
+            remaining(MaidInventory.MAIN_HAND, 4, true);
         }
     }
 
@@ -386,7 +390,7 @@ public final class MaidFarmPlacementSmoke {
             require(
                 this.world.isAirBlock(X, Y, Z) && PROBE.trace.isEmpty(),
                 "native entity collision refuses after goal selects plot");
-            remaining(MaidInventory.MAIN_HAND, 4, false);
+            remaining(MaidInventory.MAIN_HAND, 4, true);
         } else {
             require(this.world.getBlock(X, Y, Z) == crop, "nonoverlapping actual entity permits native placement");
             hooks("[meta, by, post]");
@@ -395,6 +399,9 @@ public final class MaidFarmPlacementSmoke {
     }
 
     private void redirectUp() {
+        // Initially occupied plots fail BFS. Change the target after selection to exercise native redirection.
+        supply(plainSeed, MaidInventory.OFF_HAND);
+        selectPlot();
         this.world.setBlock(X, Y, Z, Blocks.stone);
         PROBE.finalY = Y + 1;
         PROBE.hitY = 0.0F;
@@ -403,8 +410,7 @@ public final class MaidFarmPlacementSmoke {
             plainSeed.getPlant(this.world, X, Y, Z) == Blocks.air
                 && plainSeed.getPlant(this.world, X, Y + 1, Z) == crop,
             "coordinate-sensitive seed is valid at redirected cell and recognition origin");
-        supply(plainSeed, MaidInventory.OFF_HAND);
-        work();
+        this.goal.updateTask();
         require(
             this.world.getBlock(X, Y, Z) == Blocks.stone && this.world.getBlock(X, Y + 1, Z) == crop
                 && this.world.getBlockMetadata(X, Y + 1, Z) == 5,
@@ -415,6 +421,9 @@ public final class MaidFarmPlacementSmoke {
     }
 
     private void redirectBlocked() {
+        // Initially occupied plots fail BFS. Change the target after selection to exercise native redirection.
+        supply(plainSeed, MaidInventory.MAIN_HAND);
+        selectPlot();
         this.world.setBlock(X, Y, Z, Blocks.stone);
         this.world.setBlock(X, Y + 1, Z, obstruction);
         require(
@@ -423,13 +432,12 @@ public final class MaidFarmPlacementSmoke {
             "upper obstruction is nonreplaceable but passes goal's block-collision prefilter");
         PROBE.finalY = Y + 1;
         PROBE.hitY = 0.0F;
-        supply(plainSeed, MaidInventory.MAIN_HAND);
-        work();
+        this.goal.updateTask();
         require(
             this.world.getBlock(X, Y, Z) == Blocks.stone && this.world.getBlock(X, Y + 1, Z) == obstruction
                 && PROBE.trace.isEmpty(),
             "blocked redirected target preserves both existing cells");
-        remaining(MaidInventory.MAIN_HAND, 4, false);
+        remaining(MaidInventory.MAIN_HAND, 4, true);
     }
 
     private void noBaseOccupied() {

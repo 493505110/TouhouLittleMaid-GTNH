@@ -233,13 +233,17 @@ public final class MaidBaseCropRouteSmoke {
         EntityAIBase goal = goal();
         require(goal.shouldExecute(), "initial support permits production target");
         this.world.setBlock(X, Y - 1, Z, baseVeto);
-        require(!goal.continueExecuting(), "changed support gate rechecked before work");
+        require(goal.continueExecuting(), "a temporarily vetoed plot stays available for retry");
         goal.updateTask();
         require(
             this.world.isAirBlock(X, Y, Z) && this.maid.getHeldItem().stackSize == 4
                 && !this.maid.isSwingInProgress
                 && this.allowSeedGate.plantCalls == 0,
             "changed support prevents placement, cost and swing");
+        require(this.vetoBaseGate.calls > 0, "changed support gate rechecked at work");
+        this.world.setBlock(X, Y - 1, Z, baseAllow);
+        goal.updateTask();
+        require(this.allowSeedGate.plantCalls == 1, "restored support permits exactly one retry");
         goal.resetTask();
     }
 

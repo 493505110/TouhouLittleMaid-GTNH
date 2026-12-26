@@ -36,10 +36,14 @@ public class MaidTaskMessageHandler implements IMessageHandler<MaidTaskMessage, 
             return;
         }
         IMaidTask task = MaidTaskManager.get(message.taskId);
+        if (task == null) {
+            task = MaidTaskManager.getIdleTask();
+            if (TaskIdle.ID.equals(maid.getTaskId())) return;
+        }
         if (task != null && task.isAvailable()
             && MaidTaskManager.evaluateEnable(task, maid)
                 .enabled()
-            && maid.setTask(message.taskId)) {
+            && maid.setTask(task.getId())) {
             if (!TaskIdle.ID.equals(task.getId())) {
                 MaidAchievements.SWITCH_TASK.award(player);
             }

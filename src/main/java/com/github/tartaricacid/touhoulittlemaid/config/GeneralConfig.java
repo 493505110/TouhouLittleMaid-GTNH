@@ -26,7 +26,7 @@ public final class GeneralConfig {
     private static final String CATEGORY_GENERAL = "general";
     private static final String TWILIGHT_FOREST_DIMENSION = "twilightforest:twilight_forest";
     public static final List<String> DEFAULT_MEAL_BLACKLIST = List
-        .of("minecraft:poisonous_potato", "minecraft:rotten_flesh", "minecraft:spider_eye");
+        .of("minecraft:poisonous_potato", "minecraft:rotten_flesh", "minecraft:spider_eye", "minecraft:fish:3");
     public static final List<String> DEFAULT_MAID_ATTACK_IGNORE = List.of("mekanism:robit");
     // PORT: upstream TagEntity.MAID_FAIRY_ATTACK_GOAL; vanilla iron golems use this legacy entity ID.
     public static final List<String> DEFAULT_FAIRY_ATTACK_TARGETS = List.of(
@@ -288,9 +288,11 @@ public final class GeneralConfig {
             .getBoolean("GiveSoulSpell", CATEGORY_GENERAL, true, "Give an owner-bound soul spell once per player");
         givePatchouliBook = configuration
             .getBoolean("GivePatchouliBook", CATEGORY_GENERAL, true, "Give Memorizable Gensokyo once per player");
-        maidFairyPowerPoint = configuration
-            .get(CATEGORY_GENERAL, "MaidFairyPowerPoint", 0.16D, "Power dropped by an adult maid fairy", 0, 5)
-            .getDouble();
+        maidFairyPowerPoint = readNonnegativeDouble(
+            "MaidFairyPowerPoint",
+            0.16D,
+            5,
+            "Power dropped by an adult maid fairy");
         normalizeNumericProperty("PlayerDeathLossPowerPoint", null, Property.Type.DOUBLE);
         playerDeathLossPowerPoint = (float) readNonnegativeDouble(
             "PlayerDeathLossPowerPoint",
@@ -439,7 +441,7 @@ public final class GeneralConfig {
             return true;
         }
         String itemId = Item.itemRegistry.getNameForObject(stack.getItem());
-        if (itemId == null || itemIds.contains(itemId)) {
+        if (itemId == null || itemIds.contains(itemId) || itemIds.contains(itemId + ":" + stack.getItemDamage())) {
             return true;
         }
         for (Pattern pattern : patterns) {

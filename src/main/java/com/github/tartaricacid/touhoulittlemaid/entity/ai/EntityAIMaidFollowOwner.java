@@ -51,8 +51,9 @@ public class EntityAIMaidFollowOwner extends EntityAIBase {
             return false;
         }
         // A three-block activity radius must not restart movement inside the fixed stop range.
-        double startDistance = Math.max(STOP_DISTANCE, GeneralConfig.maidNonHomeRange - 2.0D);
-        if (maid.getDistanceSqToEntity(candidate) <= startDistance * startDistance) {
+        double startDistance = GeneralConfig.maidNonHomeRange - 2.0D;
+        double distanceSq = maid.getDistanceSqToEntity(candidate);
+        if (distanceSq <= STOP_DISTANCE * STOP_DISTANCE || distanceSq < startDistance * startDistance) {
             return false;
         }
         this.owner = candidate;
@@ -94,7 +95,10 @@ public class EntityAIMaidFollowOwner extends EntityAIBase {
             return;
         }
         double distanceSq = maid.getDistanceSqToEntity(this.owner);
-        if (distanceSq > teleportDistanceSq() && maid.teleportToOwner(this.owner)) {
+        if (distanceSq >= teleportDistanceSq()) {
+            maid.teleportToOwner(this.owner);
+            maid.getNavigator()
+                .clearPathEntity();
             this.hasPathTarget = false;
             this.repathCooldown = REPATH_INTERVAL;
             return;

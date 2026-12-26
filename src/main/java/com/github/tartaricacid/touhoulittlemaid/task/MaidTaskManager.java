@@ -66,7 +66,9 @@ public final class MaidTaskManager {
             return new TaskEnableStatus(true, conditions);
         }
         MaidTaskEnableEvent event = new MaidTaskEnableEvent(task, maid, conditions);
-        if (MinecraftForge.EVENT_BUS.post(event)) {
+        boolean canceled = MinecraftForge.EVENT_BUS.post(event);
+        event.resolveConditions();
+        if (canceled) {
             return new TaskEnableStatus(false, conditions);
         }
         boolean enabled = task.isEnable(maid);

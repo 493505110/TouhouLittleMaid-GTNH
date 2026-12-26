@@ -141,11 +141,23 @@ public final class MaidSwitcherRedstoneSmoke {
                 1),
             "install three real presets");
 
+        maid.setPosition(35.25D, Y + 0.75D, 36.25D);
         verifyConnections(facing);
         source(LEFT[facing], Blocks.redstone_block, 3);
         assertIndex(2, "left input advances");
         require(switcher.isPowered(), "left input records powered state");
         assertMaid("Two", 180.0F, "left input applies actual preset");
+        require(
+            maid.posX == 35.5D && maid.posY == Y && maid.posZ == 36.5D && maid.getAlwaysRenderNameTag(),
+            "centered and named");
+        net.minecraft.nbt.NBTTagCompound saved = new net.minecraft.nbt.NBTTagCompound();
+        switcher.writeToNBT(saved);
+        switcher.readFromNBT(saved);
+        require(!switcher.isPowered(), "load clears the transient edge state");
+        world.notifyBlockOfNeighborChange(X, Y, Z, Blocks.redstone_block);
+        assertIndex(0, "first high notification after reload triggers once");
+        switcher.setIndex(2);
+        switcher.applyPreset(false);
         for (int i = 0; i < 4; i++) {
             world.notifyBlockOfNeighborChange(X, Y, Z, Blocks.redstone_block);
             assertIndex(2, "holding left power does not repeat");
@@ -207,6 +219,26 @@ public final class MaidSwitcherRedstoneSmoke {
         sourceOff(RIGHT[facing]);
         assertMaid("Two", 180.0F, "unloaded target does not mutate another maid");
         switcher.setUuid(original);
+        switcher.setOwner(
+            UUID.randomUUID()
+                .toString());
+        switcher.cyclePreset(true);
+        assertMaid("Two", 180.0F, "replacement owner may not modify another player's maid");
+        switcher.setOwner(
+            owner.getUniqueID()
+                .toString());
+        require(
+            switcher.replacePresets(Arrays.asList(new Preset("touhou_little_maid:hakurei_reimu", "  ", 0)), 0),
+            "blank preset");
+        switcher.applyPreset(false);
+        require(
+            maid.getCustomNameTag()
+                .isEmpty() && !maid.getAlwaysRenderNameTag(),
+            "cleared name and visibility");
+        require(switcher.replacePresets(java.util.Collections.emptyList(), 0), "empty list");
+        source(RIGHT[facing], Blocks.redstone_block, 3);
+        assertIndex(0, "empty right input retains safe index");
+        sourceOff(RIGHT[facing]);
     }
 
     private void verifyConnections(int facing) {

@@ -68,11 +68,13 @@ public class EntityAIMaidFarm extends EntityAIBase {
         }
         if (!findTarget()) {
             this.lastWorkBase = null;
-            this.nextScanTick = this.maid.ticksExisted + MAX_SCAN_INTERVAL
+            this.nextScanTick = this.maid.ticksExisted + 1
+                + MAX_SCAN_INTERVAL
                 + this.maid.getRNG()
                     .nextInt(MAX_SCAN_INTERVAL);
             return false;
         }
+        this.nextScanTick = this.maid.ticksExisted + 1 + FOUND_PLOT_RETRY;
         this.lastWorkBase = new ChunkCoordinates(this.targetX, this.targetY - 1, this.targetZ);
         return true;
     }
@@ -133,9 +135,6 @@ public class EntityAIMaidFarm extends EntityAIBase {
 
     @Override
     public void resetTask() {
-        if (this.hasTarget) {
-            this.nextScanTick = this.maid.ticksExisted + FOUND_PLOT_RETRY;
-        }
         this.hasTarget = false;
         this.targetPath = null;
         this.targetTicks = 0;

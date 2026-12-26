@@ -200,10 +200,11 @@ public class EntityFairy extends EntityMob {
     @Override
     public IEntityLivingData onSpawnWithEgg(IEntityLivingData data) {
         setFairyType(this.rand.nextInt(FAIRY_TYPE_COUNT));
-        setBabyFairy(this.rand.nextInt(10) == 0);
         if (this.rand.nextInt(20) == 0) {
             setCustomNameTag("rick");
+            setAlwaysRenderNameTag(true);
         }
+        setBabyFairy(this.rand.nextInt(10) == 0);
         return super.onSpawnWithEgg(data);
     }
 
@@ -219,7 +220,7 @@ public class EntityFairy extends EntityMob {
             double dy = target.posY + target.getEyeHeight() - (this.posY + this.height * 0.5D);
             double dz = target.posZ - this.posZ;
             double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
-            if (distance < 40.0D && (getDistanceSqToEntity(target) >= 36.0D || !canEntityBeSeen(target))) {
+            if (distance < 40.0D && getDistanceSqToEntity(target) >= 36.0D && canEntityBeSeen(target)) {
                 // PORT: upstream setBaby adds 0.2 MULTIPLY_BASE to FLYING_SPEED, absent in 1.7.10.
                 // Scale the steering acceleration so the legacy flyer's terminal speed also grows by 20%.
                 double acceleration = 0.06D * (isBabyFairy() ? 1.2D : 1.0D);

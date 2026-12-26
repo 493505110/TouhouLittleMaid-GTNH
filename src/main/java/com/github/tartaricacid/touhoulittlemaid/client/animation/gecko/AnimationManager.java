@@ -3,6 +3,7 @@ package com.github.tartaricacid.touhoulittlemaid.client.animation.gecko;
 import java.util.ArrayList;
 import java.util.List;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.ResourceLocation;
 
@@ -93,7 +94,7 @@ public final class AnimationManager {
         if (maid == null) {
             return PlayState.STOP;
         }
-        if (maid.isSwingInProgress) {
+        if (!maid.isSleeping() && maid.isSwingInProgress) {
             // PORT: native hand-swing statuses start at -1, then advance to 0 on the next living tick.
             if (maid.swingProgressInt <= 0) {
                 event.getController()
@@ -269,7 +270,8 @@ public final class AnimationManager {
     }
 
     public PlayState predicateParallel(AnimationEvent<MaidAnimatable> event, String animationName) {
-        if (hasAnimation(event, animationName)) {
+        if (!Minecraft.getMinecraft()
+            .isGamePaused() && hasAnimation(event, animationName)) {
             return play(event, animationName, ILoopType.EDefaultLoopTypes.LOOP);
         }
         return PlayState.STOP;
@@ -325,6 +327,7 @@ public final class AnimationManager {
         if (previous == null || current == null) {
             return false;
         }
+        if (previous.isItemDamaged()) return previous.getItem() == current.getItem();
         return ItemStack.areItemStacksEqual(previous, current);
     }
 

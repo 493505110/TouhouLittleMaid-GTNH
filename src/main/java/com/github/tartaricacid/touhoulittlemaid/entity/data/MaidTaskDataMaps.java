@@ -21,12 +21,9 @@ public final class MaidTaskDataMaps {
     }
 
     public <T> T getOrCreateData(TaskDataKey<T> key, T defaultValue) {
-        Objects.requireNonNull(defaultValue, "defaultValue");
         T value = getData(key);
-        if (value != null || values.containsKey(key)) {
-            return value;
-        }
-        values.put(key, defaultValue);
+        if (value != null) return value;
+        values.put(key, Objects.requireNonNull(defaultValue, "defaultValue"));
         return defaultValue;
     }
 

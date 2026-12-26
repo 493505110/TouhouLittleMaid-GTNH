@@ -223,6 +223,21 @@ public final class MaidTorchRequestSmoke {
         require(
             this.requests == 1 && this.world.isAirBlock(X, Y, Z) && !this.maid.isSwingInProgress,
             "cooldown does not repeatedly request or place");
+        this.externalTorches = 4;
+        int elapsed = 0;
+        do {
+            this.maid.ticksExisted++;
+            elapsed++;
+        } while (!this.goal.shouldExecute() && elapsed < 241);
+        require(elapsed >= 121 && elapsed <= 240, "resupply scan deadline");
+        place(3, MaidInventory.EQUIPMENT_SLOTS);
+        this.goal.resetTask();
+        this.world.setBlockToAir(X, Y, Z);
+        this.maid.ticksExisted += 5;
+        require(!this.goal.shouldExecute(), "skip five ticks after selection");
+        this.maid.ticksExisted++;
+        require(this.goal.shouldExecute(), "rescan on sixth tick");
+        place(2, MaidInventory.EQUIPMENT_SLOTS);
     }
 
     private void existingSupply() {

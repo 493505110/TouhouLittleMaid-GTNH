@@ -134,7 +134,13 @@ public class EntityAIMaidReturnHome extends EntityAIBase {
         }
         repath = REPATH_INTERVAL;
         double threshold = maid.func_110174_bM() + 4;
-        if (maid.getDistanceSq(center.posX, center.posY, center.posZ) > threshold * threshold
+        PathEntity path = maid.getNavigator()
+            .getPath();
+        PathPoint end = path == null || path.isFinished() ? null : path.getFinalPathPoint();
+        if (end != null && end.xCoord == center.posX && end.yCoord == center.posY && end.zCoord == center.posZ) {
+            return;
+        }
+        if (maid.homeDistanceSq(center.posX, center.posY, center.posZ) > threshold * threshold
             && maid.teleportToHome()) {
             return;
         }

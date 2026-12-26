@@ -133,12 +133,12 @@ public class TileEntityStatue extends TileEntity {
     @Override
     public AxisAlignedBB getRenderBoundingBox() {
         return AxisAlignedBB.getBoundingBox(
-            this.xCoord - 3,
+            this.xCoord - 5,
             this.yCoord - 1,
-            this.zCoord - 3,
-            this.xCoord + 4,
-            this.yCoord + 8,
-            this.zCoord + 4);
+            this.zCoord - 5,
+            this.xCoord + 5,
+            this.yCoord + 10,
+            this.zCoord + 5);
     }
 
     public enum Size {

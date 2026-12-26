@@ -152,9 +152,10 @@ final class MaidUseItemState {
                 .updateObject(watcher, (bounded << 2) | (state & (NEW_ITEM_USE | 3)));
         } else {
             IMaidMeal meal = this.mealInUse;
+            int before = stack.stackSize;
             boolean completed = meal != null
                 && (meal.onMaidFinishEating(maid, stack, hand) || maid.getItemInHand(hand) != stack
-                    || stack.stackSize <= 0);
+                    || stack.stackSize < before);
             if (!completed) {
                 if (stack.getItem() instanceof ItemFood food) {
                     finishFood(hand, food);
@@ -257,7 +258,7 @@ final class MaidUseItemState {
             ItemStack excess = maid.getMaidInventory()
                 .addItemStackToInventory(remainder);
             if (excess != null) {
-                maid.entityDropItem(excess, 0.0F);
+                maid.dropUseRemainder(excess);
             }
         }
     }

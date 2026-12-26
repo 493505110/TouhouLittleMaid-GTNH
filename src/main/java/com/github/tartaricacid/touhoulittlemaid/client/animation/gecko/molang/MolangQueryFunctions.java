@@ -1,6 +1,8 @@
 package com.github.tartaricacid.touhoulittlemaid.client.animation.gecko.molang;
 
+import java.util.HashSet;
 import java.util.Locale;
+import java.util.Set;
 
 import net.minecraft.block.Block;
 import net.minecraft.enchantment.Enchantment;
@@ -8,9 +10,13 @@ import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.potion.Potion;
 import net.minecraft.potion.PotionEffect;
+import net.minecraft.util.MathHelper;
+import net.minecraftforge.common.BiomeDictionary;
+import net.minecraftforge.oredict.OreDictionary;
 
 import com.github.tartaricacid.touhoulittlemaid.compat.backhand.BackhandCompat;
 import com.github.tartaricacid.touhoulittlemaid.compat.etfuturum.EtFuturumMendingCompat;
@@ -40,6 +46,12 @@ public final class MolangQueryFunctions {
     }
 
     public static void registerQuery(ContextBinding binding) {
+        binding.function("biome_has_all_tags", new TagQuery(TagSource.BIOME, true));
+        binding.function("biome_has_any_tag", new TagQuery(TagSource.BIOME, false));
+        binding.function("relative_block_has_all_tags", new TagQuery(TagSource.BLOCK, true));
+        binding.function("relative_block_has_any_tag", new TagQuery(TagSource.BLOCK, false));
+        binding.function("equipped_item_all_tags", new TagQuery(TagSource.EQUIPMENT, true));
+        binding.function("equipped_item_any_tag", new TagQuery(TagSource.EQUIPMENT, false));
         binding.function("max_durability", new EquipmentValue(EquipmentValue.MAXIMUM));
         binding.function("remaining_durability", new EquipmentValue(EquipmentValue.REMAINING));
     }
@@ -219,6 +231,97 @@ public final class MolangQueryFunctions {
         @Override
         public boolean validateArgumentSize(int size) {
             return size == (this.type == ENCHANTMENT ? 2 : 1);
+        }
+    }
+
+    // PORT: 1.7.10 exposes biome types and ore names instead of data-pack tag registries.
+    private enum TagSource {
+
+        BIOME(0),
+        BLOCK(3),
+        EQUIPMENT(1);
+
+        final int firstTag;
+
+        TagSource(int firstTag) {
+            this.firstTag = firstTag;
+        }
+    }
+
+    private static final class TagQuery extends ContextFunction<Entity> {
+
+        private final TagSource source;
+        private final boolean all;
+
+        TagQuery(TagSource source, boolean all) {
+            this.source = source;
+            this.all = all;
+        }
+
+        @Override
+        protected boolean validateContext(IContext<?> context) {
+            return context.entity() instanceof Entity;
+        }
+
+        @Override
+        public boolean validateArgumentSize(int size) {
+            return size > source.firstTag;
+        }
+
+        @Override
+        protected Object eval(ExecutionContext<IContext<Entity>> context, ArgumentCollection arguments) {
+            Entity entity = context.entity()
+                .entity();
+            if (entity.worldObj == null) return false;
+            Set<String> tags = new HashSet<>();
+            int x = MathHelper.floor_double(entity.posX);
+            int z = MathHelper.floor_double(entity.posZ);
+            if (source == TagSource.BIOME) {
+                if (!entity.worldObj.blockExists(x, 0, z)) return false;
+                for (BiomeDictionary.Type type : BiomeDictionary
+                    .getTypesForBiome(entity.worldObj.getBiomeGenForCoords(x, z))) {
+                    String name = type.name()
+                        .toLowerCase(Locale.ROOT);
+                    tags.add(name);
+                    tags.add("forge:" + name);
+                    tags.add("minecraft:is_" + name);
+                }
+            } else {
+                ItemStack stack;
+                if (source == TagSource.EQUIPMENT) {
+                    if (!(entity instanceof EntityLivingBase living)) return false;
+                    stack = equipment(living, arguments.getAsString(context, 0));
+                } else {
+                    int dx = arguments.getAsInt(context, 0);
+                    int dy = arguments.getAsInt(context, 1);
+                    int dz = arguments.getAsInt(context, 2);
+                    if (Math.abs((long) dx) > 8 || Math.abs((long) dy) > 8 || Math.abs((long) dz) > 8) return false;
+                    x += dx;
+                    z += dz;
+                    int y = MathHelper.floor_double(entity.posY) + dy;
+                    if (!entity.worldObj.blockExists(x, y, z)) return false;
+                    Block block = entity.worldObj.getBlock(x, y, z);
+                    if (Item.getItemFromBlock(block) == null) return false;
+                    stack = new ItemStack(block, 1, entity.worldObj.getBlockMetadata(x, y, z));
+                }
+                if (stack == null) return false;
+                for (int id : OreDictionary.getOreIDs(stack)) {
+                    String ore = OreDictionary.getOreName(id);
+                    tags.add(ore);
+                    tags.add("ore:" + ore);
+                    switch (ore) {
+                        case "logWood" -> tags.add("minecraft:logs");
+                        case "plankWood" -> tags.add("minecraft:planks");
+                        case "treeLeaves" -> tags.add("minecraft:leaves");
+                        case "treeSapling" -> tags.add("minecraft:saplings");
+                        default -> {}
+                    }
+                }
+            }
+            for (int i = source.firstTag; i < arguments.size(); i++) {
+                if (tags.contains(arguments.getAsString(context, i)) != all) return !all;
+            }
+            return all;
         }
     }
 

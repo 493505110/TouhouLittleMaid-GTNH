@@ -782,7 +782,16 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
     }
 
     public void setSchedule(MaidSchedule schedule) {
+        boolean changed = schedule != getSchedule();
         this.dataWatcher.updateObject(DATA_SCHEDULE, (byte) schedule.ordinal());
+        if (changed && !this.worldObj.isRemote && isHomeMode()) {
+            // Manual switches also request a walk when both schedules share the same activity.
+            updateHomeRestriction();
+            if (hasHome()) {
+                getBrain()
+                    .setMemory(MaidBrain.HOME_SCHEDULE_WALK, schedule.getActivityAt(this.worldObj.getWorldTime()));
+            }
+        }
     }
 
     public int getSubConfig() {
@@ -994,7 +1003,10 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
     }
 
     public void setFlags(byte flags) {
-        setHomeMode((flags & FLAG_HOME) != 0);
+        boolean home = (flags & FLAG_HOME) != 0;
+        if (home != isHomeMode()) {
+            setHomeMode(home);
+        }
         int current = this.dataWatcher.getWatchableObjectInt(DATA_FLAGS);
         int toggles = FLAG_PICKUP | FLAG_RIDEABLE;
         this.dataWatcher.updateObject(DATA_FLAGS, (flags & toggles) | (current & ~toggles));
@@ -1034,10 +1046,18 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
         double nearest = Double.MAX_VALUE;
         for (int[] point : new int[][] { scheduleWorkPos, scheduleIdlePos, scheduleRestPos }) {
             if (point != null) {
-                nearest = Math.min(nearest, getDistanceSq(point[0], point[1], point[2]));
+                nearest = Math.min(nearest, homeDistanceSq(point[0], point[1], point[2]));
             }
         }
         return nearest > 32 * 32 ? "message.touhou_little_maid.check_schedule_pos.too_far" : null;
+    }
+
+    /** PORT: SchedulePos uses the block occupied by the maid, including at negative coordinates. */
+    public double homeDistanceSq(int x, int y, int z) {
+        double dx = (double) MathHelper.floor_double(posX) - x;
+        double dy = (double) MathHelper.floor_double(posY) - y;
+        double dz = (double) MathHelper.floor_double(posZ) - z;
+        return dx * dx + dy * dy + dz * dz;
     }
 
     private void resetHomePoints() {
@@ -1114,7 +1134,9 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
                 .isEmpty() || worldObj.isAnyLiquid(box)) {
                 continue;
             }
+            worldObj.playSoundEffect(posX, posY, posZ, "mob.endermen.portal", 1.0F, 1.0F);
             setLocationAndAngles(x + 0.5D, y, z + 0.5D, rotationYaw, rotationPitch);
+            playSound("mob.endermen.portal", 1.0F, 1.0F);
             getNavigator().clearPathEntity();
             return true;
         }
@@ -1174,8 +1196,8 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
         }
         ItemStack pickedUpStack = original.copy();
         pickedUpStack.stackSize = pickedUp;
-        MinecraftForge.EVENT_BUS.post(new MaidPickupEvent.ItemResultPost(this, pickedUpStack));
         tryPlayMaidPickupSound();
+        MinecraftForge.EVENT_BUS.post(new MaidPickupEvent.ItemResultPost(this, pickedUpStack));
         return true;
     }
 
@@ -1451,8 +1473,12 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
         this.handItemMemory.remember(stack);
     }
 
-    void finishUsingHandItems() {
+    public void finishUsingHandItems() {
         this.handItemMemory.finishUsingItem();
+    }
+
+    void dropUseRemainder(ItemStack stack) {
+        this.handItemMemory.dropOrRemember(stack);
     }
 
     void collectRememberedHandItems(java.util.function.Consumer<ItemStack> collect) {
@@ -3169,11 +3195,15 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
         if (Math.abs(x - owner.posX) < 2.0D && Math.abs(z - owner.posZ) < 2.0D) {
             return false;
         }
-        if (!canTeleportTo(x, y, z)) {
+        if (!worldObj.blockExists(x, y, z) || !canTeleportTo(x, y, z)) {
             return false;
         }
+        var destination = boundingBox.getOffsetBoundingBox(x + 0.5D - posX, y - posY, z + 0.5D - posZ);
+        if (!worldObj.getCollidingBoundingBoxes(this, destination)
+            .isEmpty()) return false;
         setLocationAndAngles(x + 0.5D, (double) y, z + 0.5D, this.rotationYaw, this.rotationPitch);
         getNavigator().clearPathEntity();
+        setAttackTarget(null);
         return true;
     }
 

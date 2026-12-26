@@ -13623,3 +13623,28 @@ JDK 25，默认配置缓存。首次扩充测试时，Java 8 的 `--release` 无
 客户端 `MAID_ITEM_TOOLTIPS_PASS` 覆盖坐垫普通提示第三行翻译、无标签流体背包、
 2500 mB 水的用量显示及罗盘四行颜色和分隔行。未模拟高级提示下按住 Shift。
 visual 通过，Gradle 构建成功并以 0 退出。日志末尾再次出现无堆栈的 Client Shutdown Thread 异常。
+
+## 488. 移植边界回归
+
+本轮基于 3c837545 工作区，JDK 25，使用隔离的 Forge 开发世界。没有启动完整 GTNH。原清单 44 项逐条备注在 [移植待办](PORTING_TODO.md) 顶部和原整包、听测、输入法条目。测试控制器位于 src/smoke，未打进正式包。
+
+```sh
+./gradlew --offline spotlessJavaApply build
+./gradlew --offline -I scripts/maid-port-boundary-smoke.gradle runServer
+./gradlew --offline -I scripts/maid-native-completion-smoke.gradle runServer
+./gradlew --offline -I scripts/maid-altar-reborn-smoke.gradle runServer
+./gradlew --offline -I scripts/maid-molang-common-query-smoke.gradle runClient
+./gradlew --offline -I scripts/maid-model-parity-smoke.gradle -PclientParityNativeJdk=true runClient
+./gradlew --offline -I scripts/maid-garage-kit-render-smoke.gradle -PclientParityNativeJdk=true runClient
+./gradlew --offline -I scripts/maid-sound-alignment-smoke.gradle -PsoundNativeVorbis=true runClient
+python3 scripts/check-maid-sounds.py --output _work/sound-check.json
+```
+
+- 构建成功，正式 jar 通过 unzip -tq。Gradle test 无测试源。port-boundary 最终 372 项，包含 100 组随机序列、100 轮单槽与满箱、箱型注册、任务数据两次快照、260 槽墓碑及旧槽号、扫帚重载后双候选、拒绝死亡与击杀回读。门闸和床直接调用导航、候选方法，跟随目标用受控实体，农务通过路径终点及距离方法验证。没有模拟整段自然行走。
+- native-completion 386 项，altar-reborn 130 项。初次执行上方两个 runServer 命令在配置缓存写入时报告 `Task :runServer ... cannot serialize object of type 'org.gradle.api.internal.project.DefaultProject', a subtype of 'org.gradle.api.Project', as these are not supported with the configuration cache.` 仅这两条命令追加过 `--no-configuration-cache` 排查。将目录解析移到配置阶段，并让 native-completion 从独立控制器 jar 加载，解决散装 class 路径触发的 `native checks loaded with standalone controller` 断言。两个脚本均已恢复默认配置缓存并通过。
+- 其他服务端日志按脚本名保存在本地 _work 下。protection-response 147 项，arrow-protection 15 例，arrow-pickup 101 项，climb-fall 955 项，passive-healing 111 项，fairy-combat 216 项，switcher-redstone 358 项，rideable-config 103 项，task-page 70 项，board-search 14 例。hand-lifecycle 58 例 3815 项，home-meal 5225 项。farm-lifecycle、farm-placement、farm-survival 分别 7、16、16 例，torch-request 8 例。农务沿用已接受放置尝试的挥手语义，地狱用例降至有效世界高度内。火把、农务等脚本遇到 Java 8 无法读取 java.lang.Record 时使用脚本自带 NativeJdk 属性。
+- 模型索引 254 个，model-parity 108 项，garage-kit-render 3891 项，含 NEI 508 帧。Winefox Matured 的 2048×2048 贴图原先读回零像素，文件和内存贴图分行上传后原断言通过。statue-transform 253 项，含四向像素对比。
+- overlay.log 中 MoLang 服务端 82 项、客户端 165 项，实际 OpenGL 查询主手三圈和标签共 152 个图元，无线 IO 同维绘制、异维及清空后零图元。offhand=false，未加载 Backhand。图元计数不验证文字内容或颜色。
+- FFmpeg 缺 libvorbis 时，soundNativeVorbis 属性只让 Vorbis 夹具改用内置双声道编码器。临时脚本 316 项，正式脚本复跑 307 项，均通过，计数随播放帧数变化。音频离线检查覆盖 73 事件、1808 次引用和 448 个文件。实际声音消息跨端、音包覆盖、试听入口和流式解码通过，listeningTest=NOT_PERFORMED。未操作系统 IME。
+- 补跑 joy-player-transfer 30 场景 256 项、maid-picnic-placement 20 场景、fox-scroll 服务端 87 项通过。卷轴脚本本地副本仅增加回环地址绑定。未找到 altar-entity 所需 industrialcraft-2-2.2.828-experimental.jar，未跑扩展配方控制器。
+- `./gradlew --offline -I scripts/patchouli-ui-alignment-smoke.gradle runClient` 通过 551 项。中英文均实际打开本地模型包说明及世界生成章节，检查妖精展示，点击到祭坛第四个跨页并检查雷击配方注册和可见像素。按第 179 节保留本地包工作流。

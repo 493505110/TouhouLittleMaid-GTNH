@@ -66,8 +66,8 @@ public final class GomokuCodec {
 
     public static StateData decode(String dataStr) {
         // 去掉空白方便解析
-        String clean = dataStr.replaceAll("\\s", "");
-        String[] parts = clean.split(",");
+        String clean = dataStr.replaceAll("\\p{javaWhitespace}", "");
+        String[] parts = clean.split(",", -1);
         if (parts.length != 3) {
             throw new IllegalArgumentException("Data must be in format <base64>, turnCount, x_y");
         }
@@ -111,7 +111,7 @@ public final class GomokuCodec {
         }
 
         int turnCount = Integer.parseInt(parts[1]);
-        String[] pointParts = parts[2].split("_");
+        String[] pointParts = parts[2].split("_", -1);
         if (pointParts.length != 2) {
             throw new IllegalArgumentException("Latest point must be in format x_y");
         }

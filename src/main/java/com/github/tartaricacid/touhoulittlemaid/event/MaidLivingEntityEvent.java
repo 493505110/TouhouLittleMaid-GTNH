@@ -31,11 +31,8 @@ public final class MaidLivingEntityEvent {
     public void onLivingHurt(LivingHurtEvent event) {
         if (event.entityLiving instanceof EntityMaid maid && !maid.worldObj.isRemote) {
             MaidHurtEvent hurt = new MaidHurtEvent(maid, event.source, event.ammount);
-            if (MinecraftForge.EVENT_BUS.post(hurt)) {
-                event.setCanceled(true);
-            } else {
-                event.ammount = hurt.getAmount();
-            }
+            // Keep the outer event visible to ordinary downstream listeners.
+            event.ammount = MinecraftForge.EVENT_BUS.post(hurt) ? 0.0F : hurt.getAmount();
         }
     }
 }

@@ -151,11 +151,14 @@ public class TileEntityModelSwitcher extends TileEntity {
         }
         Preset preset = presets.get(Math.floorMod(index, presets.size()));
         maid.setSkinId(preset.model());
-        maid.setCustomNameTag(preset.name());
+        boolean named = !preset.name()
+            .isBlank();
+        maid.setCustomNameTag(named ? preset.name() : "");
+        maid.setAlwaysRenderNameTag(named);
         maid.rotationYaw = preset.facing() * 90.0F;
         maid.rotationYawHead = maid.rotationYaw;
         maid.renderYawOffset = maid.rotationYaw;
-        maid.setPositionAndUpdate(maid.posX, maid.posY, maid.posZ);
+        maid.setPositionAndUpdate(Math.floor(maid.posX) + 0.5D, Math.floor(maid.posY), Math.floor(maid.posZ) + 0.5D);
         refresh();
     }
 
@@ -253,20 +256,22 @@ public class TileEntityModelSwitcher extends TileEntity {
     public void writeToNBT(NBTTagCompound compound) {
         super.writeToNBT(compound);
         writeSettings(compound);
-        compound.setBoolean(POWERED_TAG, this.powered);
+
     }
 
     @Override
     public void readFromNBT(NBTTagCompound compound) {
         super.readFromNBT(compound);
         readSettings(compound);
-        this.powered = compound.getBoolean(POWERED_TAG);
+        // A chunk load starts a new edge detector. Only live client packets carry power.
+        this.powered = false;
     }
 
     @Override
     public Packet getDescriptionPacket() {
         NBTTagCompound compound = new NBTTagCompound();
         writeToNBT(compound);
+        compound.setBoolean(POWERED_TAG, this.powered);
         compound.setString(EDIT_SESSION_TAG, editSessionId.toString());
         compound.setLong(EDIT_REVISION_TAG, editRevision);
         return new S35PacketUpdateTileEntity(this.xCoord, this.yCoord, this.zCoord, 1, compound);
@@ -276,6 +281,7 @@ public class TileEntityModelSwitcher extends TileEntity {
     public void onDataPacket(NetworkManager net, S35PacketUpdateTileEntity packet) {
         NBTTagCompound compound = packet.func_148857_g();
         readFromNBT(compound);
+        this.powered = compound.getBoolean(POWERED_TAG);
         editRevision = compound.getLong(EDIT_REVISION_TAG);
         try {
             remoteEditSessionId = UUID.fromString(compound.getString(EDIT_SESSION_TAG));

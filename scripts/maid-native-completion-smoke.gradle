@@ -33,13 +33,16 @@ gradle.beforeProject { p ->
             p.tasks.named('runServer', JavaExec).configure {
                 dependsOn(p.tasks.named(smoke.classesTaskName))
                 def modern = p.tasks.named('runServer25').get()
-                classpath = modern.classpath.plus(smoke.output)
+                classpath = modern.classpath.plus(p.files(devJar))
                 extraJvmArgs.addAll(modern.extraJvmArgs)
                 javaLauncher.set(p.javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) })
                 systemProperty('gradlestart.bouncerServer', 'com.gtnewhorizons.retrofuturabootstrap.Main')
                 systemProperty('tlm.nativeCompletion.mode', (p.findProperty('nativeCompletionMode') ?: 'all').toString())
+                def customDir = p.findProperty('nativeCompletionDir')
+                def rootDir = p.projectDir
+                def selectedDir = customDir ? p.file(customDir) : null
                 doFirst {
-                    def run = p.file(p.findProperty('nativeCompletionDir') ?: "_work/maid-native-completion-smoke/run-${System.currentTimeMillis()}")
+                    def run = selectedDir ?: new File(rootDir, "_work/maid-native-completion-smoke/run-${System.currentTimeMillis()}")
                     if (run.exists()) throw new GradleException('Native completion requires a fresh world: ' + run)
                     run.mkdirs()
                     workingDir(run)

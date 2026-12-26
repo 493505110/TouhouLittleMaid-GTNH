@@ -24,7 +24,13 @@ import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldSettings;
 import net.minecraft.world.WorldType;
+import net.minecraftforge.client.event.RenderWorldLastEvent;
 
+import org.lwjgl.opengl.GL15;
+import org.lwjgl.opengl.GL30;
+
+import com.github.tartaricacid.touhoulittlemaid.client.event.MaidAreaRenderEvent;
+import com.github.tartaricacid.touhoulittlemaid.compat.backhand.BackhandCompat;
 import com.github.tartaricacid.touhoulittlemaid.compat.etfuturum.EtFuturumMendingCompat;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
@@ -34,6 +40,9 @@ import com.github.tartaricacid.touhoulittlemaid.geckolib4.core.molang.context.An
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.core.molang.value.IValue;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.model.provider.data.EntityModelData;
 import com.github.tartaricacid.touhoulittlemaid.geckolib4.resource.GeckoLibCache;
+import com.github.tartaricacid.touhoulittlemaid.item.ItemKappaCompass;
+import com.github.tartaricacid.touhoulittlemaid.item.ItemWirelessIO;
+import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 import com.github.tartaricacid.touhoulittlemaid.item.enchantment.ModEnchantments;
 import com.github.tartaricacid.touhoulittlemaid.molang.runtime.ExpressionEvaluator;
 import com.github.tartaricacid.touhoulittlemaid.molang.runtime.binding.ValueConversions;
@@ -107,6 +116,7 @@ public final class MaidMolangCommonQuerySmoke {
             verifyEntity(new EntityMaid(mc.theWorld), true);
             verifyPlayer(mc.thePlayer);
             verifyWorld(mc);
+            verifyOverlay(mc);
             verifyDefaults();
             System.out.println(
                 "MAID_MOLANG_COMMON_QUERY_PASS serverChecks=" + this.serverChecks
@@ -331,6 +341,63 @@ public final class MaidMolangCommonQuerySmoke {
         player.inventory.armorInventory[3] = previous;
     }
 
+    private void verifyOverlay(Minecraft mc) {
+        var inventory = mc.thePlayer.inventory;
+        int main = inventory.currentItem;
+        int off = BackhandCompat.isLoaded() ? BackhandCompat.getOffhandSlot(mc.thePlayer) : -1;
+        ItemStack previous = inventory.getStackInSlot(main);
+        ItemStack secondary = off < 0 ? null : inventory.getStackInSlot(off);
+        int dimension = mc.theWorld.provider.dimensionId;
+        int query = GL15.glGenQueries();
+        try {
+            if (off >= 0) inventory.setInventorySlotContents(off, null);
+            var compass = new ItemStack(ModItems.KAPPA_COMPASS);
+            inventory.setInventorySlotContents(main, compass);
+            ItemKappaCompass.addDimension(dimension, compass);
+            int x = 0;
+            for (String key : List.of(ItemKappaCompass.WORK, ItemKappaCompass.IDLE, ItemKappaCompass.REST)) {
+                ItemKappaCompass.addPoint(key, ++x, 70, 0, compass);
+            }
+            int count = primitives(mc, query);
+            require(count >= 48, true, "three rings");
+            ItemKappaCompass.addDimension(dimension + 1, compass);
+            require(primitives(mc, query) == 0, true, "other dimension");
+            inventory.setInventorySlotContents(main, null);
+            if (off >= 0) {
+                ItemKappaCompass.addDimension(dimension, compass);
+                inventory.setInventorySlotContents(off, compass);
+                require(primitives(mc, query) == count, true, "offhand rings");
+                inventory.setInventorySlotContents(off, null);
+            }
+            var io = new ItemStack(ModItems.WIRELESS_IO);
+            inventory.setInventorySlotContents(main, io);
+            ItemWirelessIO.setBindingPos(io, 1, 70, 0);
+            io.getTagCompound()
+                .setInteger("BindingDimension", dimension);
+            require(primitives(mc, query) > 0, true, "binding outline");
+            io.getTagCompound()
+                .setInteger("BindingDimension", dimension + 1);
+            require(primitives(mc, query) == 0, true, "hidden binding");
+            io.setTagCompound(null);
+            require(primitives(mc, query) == 0, true, "cleared binding");
+            System.out.println("MAID_OVERLAY_PASS primitives=" + count + " offhand=" + (off >= 0));
+        } finally {
+            inventory.setInventorySlotContents(main, previous);
+            if (off >= 0) inventory.setInventorySlotContents(off, secondary);
+            GL15.glDeleteQueries(query);
+        }
+    }
+
+    private int primitives(Minecraft mc, int query) {
+        GL15.glBeginQuery(GL30.GL_PRIMITIVES_GENERATED, query);
+        try {
+            new MaidAreaRenderEvent().render(new RenderWorldLastEvent(mc.renderGlobal, 0));
+        } finally {
+            GL15.glEndQuery(GL30.GL_PRIMITIVES_GENERATED);
+        }
+        return GL15.glGetQueryObjecti(query, GL15.GL_QUERY_RESULT);
+    }
+
     private void verifyWorld(Minecraft mc) throws Exception {
         EntityMaid maid = new EntityMaid(mc.theWorld);
         World world = mc.theWorld;
@@ -371,6 +438,12 @@ public final class MaidMolangCommonQuerySmoke {
         number(maid, "100 + ysm.weather + query.actor_count", 102 + world.loadedEntityList.size(), true);
         world.setRainStrength(rain);
         world.setThunderStrength(thunder);
+        world.setWorldTime(0);
+        number(maid, "query.time_of_day", 0.25, true);
+        world.setWorldTime(6000L);
+        number(maid, "q.time_of_day", 0.5, true);
+        world.setWorldTime(18000L);
+        number(maid, "query.time_of_day", 0, true);
         world.setWorldTime(24000L * 3);
         number(maid, "query.moon_phase", world.getMoonPhase(), true);
         world.setWorldTime(24000L * 6);
@@ -378,6 +451,19 @@ public final class MaidMolangCommonQuerySmoke {
         world.setWorldTime(originalTime);
 
         maid.setPosition(-20.5, 20, -20.5);
+        require(world.setBlock(-21, 20, -21, Blocks.log), true, "tag query uses floored position");
+        number(maid, "query.relative_block_has_any_tag(0,0,0,'unknown','logWood')", 1, true);
+        number(maid, "q.relative_block_has_all_tags(0,0,0,'unknown','logWood')", 0, true);
+        number(maid, "q.relative_block_has_any_tag(9,0,0,'logWood')", 0, true);
+        number(maid, "query.biome_has_any_tag('unknown')", 0, true);
+        number(maid, "query.biome_has_all_tags('unknown')", 0, true);
+        ItemStack saved = maid.getHeldItem();
+        maid.getMaidInventory()
+            .setInventorySlotContents(MaidInventory.MAIN_HAND, new ItemStack(Blocks.log));
+        number(maid, "query.equipped_item_all_tags('mainhand','minecraft:logs','logWood')", 1, true);
+        number(maid, "query.equipped_item_any_tag('mainhand','unknown','logWood')", 1, true);
+        maid.getMaidInventory()
+            .setInventorySlotContents(MaidInventory.MAIN_HAND, saved);
         require(world.setBlock(-20, 20, -20, Blocks.stone), true, "place relative block stone");
         string(maid, "ysm.relative_block_name(0, 0, 0)", "minecraft:stone");
         require(world.setBlock(-20, 20, -20, Blocks.dirt), true, "replace relative block with dirt");

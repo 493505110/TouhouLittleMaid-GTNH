@@ -145,7 +145,8 @@ public final class MaidHomeMealSmoke {
 
             @Override
             public boolean canMaidEat(EntityMaid maid, ItemStack stack, int hand) {
-                return stack.getItem() == Items.paper || stack.getItem() == Items.book;
+                return stack.getItem() == Items.paper || stack.getItem() == Items.book
+                    || (stack.getItem() == Items.feather && stack.stackSize > 1);
             }
 
             @Override
@@ -922,6 +923,23 @@ public final class MaidHomeMealSmoke {
                 && books.getStackInSlot(0).stackSize == 1
                 && !instant.canTakeHomeMeal(),
             "immediate meal conserves items and starts home cooldown");
+        EntityMaid occupied = maid();
+        MaidInventory inv = occupied.getMaidInventory();
+        inv.setInventorySlotContents(MaidInventory.MAIN_HAND, new ItemStack(Items.iron_sword));
+        inv.setInventorySlotContents(MaidInventory.OFF_HAND, tagged(Items.stick, 4));
+        InventoryBasic feathers = food(Items.feather, 2);
+        MaidHomeMeal other = new MaidHomeMeal(occupied);
+        require(
+            !other.start(feathers, 0) && feathers.getStackInSlot(0).stackSize == 2
+                && occupied.getHideInv()
+                    .getStackInSlot(0) == null,
+            "reject a single portion before displacement");
+        require(
+            other.start(books, 0) && books.getStackInSlot(0) == null
+                && occupied.getItemInHand(MaidInventory.OFF_HAND).stackSize == 4
+                && occupied.getHideInv()
+                    .getStackInSlot(0) == null,
+            "immediate meal restores occupied offhand");
     }
 
     private void randomSelection() {

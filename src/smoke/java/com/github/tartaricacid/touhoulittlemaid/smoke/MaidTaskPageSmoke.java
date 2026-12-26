@@ -114,6 +114,9 @@ public final class MaidTaskPageSmoke {
         apply(player, maid, TaskAttack.ID);
         check(TaskAttack.ID.equals(maid.getTaskId()), "main-page task applied");
         check(player.openContainer == main && player.opens == 0, "main page retained");
+        apply(player, maid, "touhou_little_maid:missing_task");
+        check(TaskIdle.ID.equals(maid.getTaskId()), "unknown task falls back to idle");
+        apply(player, maid, TaskAttack.ID);
 
         Container settings = new MaidConfigContainer(player.inventory, maid);
         player.openContainer = settings;

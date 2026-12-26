@@ -127,6 +127,8 @@ public class BlockShrine extends Block {
                 if (!world.isRemote) {
                     ItemStack storage = shrine.extractStorageItem();
                     if (!PlayerItemReturn.giveOrDrop(player, storage)) {
+                        ItemStack remaining = shrine.getStorageItem();
+                        if (remaining != null) storage.stackSize += remaining.stackSize;
                         shrine.insertStorageItem(storage);
                         return true;
                     }
@@ -169,7 +171,7 @@ public class BlockShrine extends Block {
                 ItemFilm.filmToMaid(film, world, x, y + 1, z, player);
                 // Upstream's ItemStackHandler reports a consumed stack as empty. 1.7.10 keeps a zero-sized stack
                 // reference, so clear only a film that was actually consumed; malformed data remains stored.
-                if (film.stackSize <= 0) shrine.extractStorageItem();
+                shrine.setInventorySlotContents(0, film.stackSize <= 0 ? null : film);
                 MaidAchievements.SHRINE_REBORN_MAID.award(player);
             }
             return true;

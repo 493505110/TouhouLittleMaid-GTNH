@@ -19,7 +19,7 @@ import net.minecraft.network.NetHandlerPlayServer;
 import net.minecraft.network.NetworkManager;
 import net.minecraft.network.Packet;
 import net.minecraft.network.PacketBuffer;
-import net.minecraft.network.play.server.S2APacketParticles;
+import net.minecraft.network.play.server.S19PacketEntityStatus;
 import net.minecraft.potion.Potion;
 import net.minecraft.potion.PotionEffect;
 import net.minecraft.server.MinecraftServer;
@@ -154,15 +154,16 @@ public final class MaidProtectionResponseSmoke {
 
             @Override
             public void sendPacket(Packet packet) {
-                if (packet instanceof S2APacketParticles) {
+                if (packet instanceof S19PacketEntityStatus) {
                     PacketBuffer buffer = new PacketBuffer(Unpooled.buffer());
                     try {
                         packet.writePacketData(buffer);
-                        String name = buffer.readStringFromBuffer(64);
-                        for (int value = 0; value < 7; value++) buffer.readFloat();
-                        particles.add(name + ":" + buffer.readInt());
+                        buffer.readInt();
+                        byte status = buffer.readByte();
+                        if (status == EntityMaid.STATUS_BAUBLE_CLOUD) particles.add("cloud");
+                        if (status == EntityMaid.STATUS_BAUBLE_BUBBLE) particles.add("bubble");
                     } catch (Exception failure) {
-                        throw new IllegalStateException("read actual native particle packet", failure);
+                        throw new IllegalStateException("read actual entity status packet", failure);
                     } finally {
                         buffer.release();
                     }
@@ -170,6 +171,9 @@ public final class MaidProtectionResponseSmoke {
             }
         };
         spawn(this.owner);
+        this.world.getPlayerManager()
+            .addPlayer(this.owner);
+        this.owner.loadedChunks.clear();
     }
 
     private void loadChunks() {
@@ -188,7 +192,15 @@ public final class MaidProtectionResponseSmoke {
         maid.setLocationAndAngles(x, Y, z, 0.0F, 0.0F);
         if (item != null) maid.getBaubleInventory()
             .setInventorySlotContents(0, new ItemStack(item));
-        return spawn(maid);
+        spawn(maid);
+        this.world.getEntityTracker()
+            .func_85172_a(this.owner, this.world.getChunkFromChunkCoords(maid.chunkCoordX, maid.chunkCoordZ));
+        check(
+            this.world.getEntityTracker()
+                .getTrackingPlayers(maid)
+                .contains(this.owner),
+            "owner tracks status source");
+        return maid;
     }
 
     private EntityMaid direct(Item item) {
@@ -213,6 +225,10 @@ public final class MaidProtectionResponseSmoke {
                 "cancellation at " + stage + " consumes no bauble or response");
             check(agentCount() == 0, "cancellation at " + stage + " spawns no extinguisher");
             check(this.particles.isEmpty(), "cancelled injury emits no response particles");
+            if ("hurt".equals(stage)) {
+                check(this.trace.contains("forge_hurt"), "ordinary listener receives zeroed outer event");
+                check(this.trace.contains("receive_zero"), "receiveCanceled listener receives uncanceled zero");
+            }
             maid.setDead();
         }
         EntityMaid immune = direct(ModItems.FIRE_PROTECT_BAUBLE);
@@ -345,8 +361,8 @@ public final class MaidProtectionResponseSmoke {
                 simple.getHealth() == simple.getMaxHealth() && damage(simple, 0) == 1,
                 "existing protection family still cancels accepted damage " + i);
             check(
-                i == 1 ? this.particles.isEmpty() : this.particles.equals(Arrays.asList("cloud:20")),
-                "accepted protection sends the expected native particle packet " + i);
+                i == 1 ? this.particles.isEmpty() : this.particles.equals(Arrays.asList("cloud")),
+                "accepted protection sends the expected entity status packet " + i);
             simple.setDead();
         }
         this.traceSubject = null;
@@ -406,8 +422,8 @@ public final class MaidProtectionResponseSmoke {
                     .isEmpty(),
                 "natural poison clears harmful and beneficial effects without iterator failure");
             check(
-                this.particles.contains("bubble:8") && this.particles.contains("cloud:20"),
-                "natural drowning and magic responses send their native particle counts");
+                this.particles.contains("bubble") && this.particles.contains("cloud"),
+                "natural drowning and magic responses send their entity status codes");
             check(
                 this.fire.getHealth() == 20.0F && this.drown.getHealth() == 20.0F && this.magic.getHealth() == 20.0F,
                 "all three natural protection responses retain health");
@@ -477,9 +493,19 @@ public final class MaidProtectionResponseSmoke {
     @SubscribeEvent
     public void forgeHurt(LivingHurtEvent event) {
         if (event.entityLiving == this.traceSubject) {
+            if ("hurt".equals(this.cancelStage)) {
+                check(event.ammount == 0.0F && !event.isCanceled(), "child cancellation leaves zero outer damage");
+            }
             this.trace.add("forge_hurt");
             if ("forge_hurt".equals(this.cancelStage)) event.setCanceled(true);
         }
+    }
+
+    @SubscribeEvent(receiveCanceled = true)
+    public void observeHurt(LivingHurtEvent event) {
+        if (event.entityLiving == this.traceSubject && "hurt".equals(this.cancelStage)
+            && event.ammount == 0.0F
+            && !event.isCanceled()) this.trace.add("receive_zero");
     }
 
     @SubscribeEvent
