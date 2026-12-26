@@ -7,6 +7,7 @@ import java.util.Map;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockDoor;
 import net.minecraft.block.BlockFenceGate;
+import net.minecraft.block.BlockSlab;
 import net.minecraft.block.material.Material;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
@@ -153,6 +154,29 @@ public final class MaidNavigate extends PathNavigate {
         closePassedDoors();
         if (noPath() || !this.maid.isActiveClimbing() || !climb(getPath())) {
             super.onUpdateNavigation();
+            adjustSlabStep();
+        }
+    }
+
+    // EntityMoveHelper compares integer node heights. A lower slab within stepHeight
+    // should use the ordinary collision step instead of requesting a jump.
+    private void adjustSlabStep() {
+        if (noPath() || !maid.onGround || maid.isInWater()) return;
+        PathEntity path = getPath();
+        PathPoint point = path.getPathPointFromIndex(path.getCurrentPathIndex());
+        double feet = maid.boundingBox.minY;
+        double rise = point.yCoord - 0.5D - feet;
+        if (rise <= 0 || rise > maid.stepHeight) return;
+        int x = point.xCoord;
+        int y = point.yCoord - 1;
+        int z = point.zCoord;
+        if (!world.blockExists(x, y, z) || !(world.getBlock(x, y, z) instanceof BlockSlab slab)) return;
+        slab.setBlockBoundsBasedOnState(world, x, y, z);
+        AxisAlignedBB box = slab.getCollisionBoundingBoxFromPool(world, x, y, z);
+        if (box != null && box.maxY == y + 0.5D) {
+            Vec3 target = path.getPosition(maid);
+            maid.getMoveHelper()
+                .setMoveTo(target.xCoord, feet, target.zCoord, requestedSpeed);
         }
     }
 
@@ -401,24 +425,36 @@ public final class MaidNavigate extends PathNavigate {
             return false;
         }
         double rise = point.yCoord - feet;
-        if (Math.abs(rise) < 0.05D && index + 1 < path.getCurrentPathLength()) {
+        if (index + 1 < path.getCurrentPathLength()) {
             PathPoint next = path.getPathPointFromIndex(index + 1);
             if (point.xCoord == next.xCoord && point.zCoord == next.zCoord && point.yCoord != next.yCoord) {
-                path.incrementPathIndex();
-                point = next;
+                if (Math.abs(rise) < 0.05D) {
+                    path.incrementPathIndex();
+                    point = next;
+                    rise = point.yCoord - feet;
+                }
             } else if (index > 0) {
                 PathPoint previous = path.getPathPointFromIndex(index - 1);
                 if (previous.xCoord == point.xCoord && previous.zCoord == point.zCoord
                     && previous.yCoord != point.yCoord) {
-                    path.incrementPathIndex();
-                    if (previous.yCoord < point.yCoord) {
-                        this.maid.motionY = 0.18D;
+                    // A* may combine the final rise and the first horizontal step. Vanilla air
+                    // steering cannot clear that ledge if we leave the ladder one block early.
+                    boolean ascending = previous.yCoord < point.yCoord;
+                    if (ascending && next.yCoord == point.yCoord + 1) {
+                        rise = next.yCoord - feet;
                     }
-                    return false;
+                    if (Math.abs(rise) < 0.05D) {
+                        path.incrementPathIndex();
+                        if (ascending) {
+                            this.maid.motionY = 0.18D;
+                            this.maid.motionX = (next.xCoord - point.xCoord) * 0.15D;
+                            this.maid.motionZ = (next.zCoord - point.zCoord) * 0.15D;
+                        }
+                        return false;
+                    }
                 }
             }
         }
-        rise = point.yCoord - feet;
         int lowerY = Math.min(point.yCoord, MathHelper.floor_double(feet));
         if (Math.abs(rise) < 0.001D || !this.world.getBlock(point.xCoord, lowerY, point.zCoord)
             .isLadder(this.world, point.xCoord, lowerY, point.zCoord, this.maid)) {

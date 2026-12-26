@@ -98,6 +98,7 @@ public final class JoyPlayerTransferSmoke {
             for (BlockJoy block : blocks) for (boolean creative : new boolean[] { false, true }) {
                 for (boolean broom : new boolean[] { false, true }) transfer(block, creative, broom);
             }
+            verifyJoyAward(blocks);
             require(scenarios == 30, "all ordinary transfer cases and rejection controls completed");
             System.out.println(
                 "JOY_PLAYER_TRANSFER_PASS scenarios=" + scenarios
@@ -225,6 +226,50 @@ public final class JoyPlayerTransferSmoke {
             interactions == 1 && seatJoins == 1 && player.ridingEntity == newSeat && newSeat.riddenByEntity == player,
             "on-foot use creates one reciprocal seat");
         scenario("on-foot " + block.getUnlocalizedName());
+    }
+
+    private void verifyJoyAward(BlockJoy[] blocks) {
+        net.minecraft.stats.Achievement award = (net.minecraft.stats.Achievement) net.minecraft.stats.StatList
+            .func_151177_a("achievement.touhou_little_maid.maid_sit_joy");
+        require(
+            award != null && !player.func_147099_x()
+                .hasAchievementUnlocked(award),
+            "fresh joy achievement");
+        require(world.spawnEntityInWorld(player), "owner joins world");
+        int before = player.experienceTotal;
+        for (BlockJoy block : blocks) {
+            reset(block, false, false);
+            EntityMaid maid = new EntityMaid(world);
+            maid.setMaidOwner(player);
+            maid.setPosition(X + .5, Y + 1, Z + .5);
+            spawn(maid);
+            require(maid.getOwner() == player, "live achievement owner");
+            EntityPig other = new EntityPig(world);
+            other.setPosition(X + .5, Y + 1, Z + .5);
+            spawn(other);
+            active = true;
+            try {
+                require(block.trySit(world, X, Y, Z, other), "reserve seat");
+                int previous = player.experienceTotal;
+                boolean unlocked = player.func_147099_x()
+                    .hasAchievementUnlocked(award);
+                require(!block.trySit(world, X, Y, Z, maid) && maid.ridingEntity == null, "occupied seat rejected");
+                require(
+                    player.experienceTotal == previous && player.func_147099_x()
+                        .hasAchievementUnlocked(award) == unlocked,
+                    "no reward for rejected boarding");
+                other.mountEntity(null);
+                newSeat.setDead();
+                require(block.trySit(world, X, Y, Z, maid) && maid.ridingEntity == newSeat, "maid boards freed seat");
+                require(
+                    player.func_147099_x()
+                        .hasAchievementUnlocked(award) && player.experienceTotal == before + 50,
+                    "award owner exactly once across joy blocks");
+            } finally {
+                active = false;
+            }
+        }
+        System.out.println("MAID_JOY_AWARD_PASS");
     }
 
     private void maidControls(BlockJoy block) {

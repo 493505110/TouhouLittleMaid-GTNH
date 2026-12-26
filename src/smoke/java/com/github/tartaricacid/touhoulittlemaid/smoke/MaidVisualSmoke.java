@@ -154,6 +154,7 @@ public final class MaidVisualSmoke {
             check(painting.getWidthPixels() == 32 && painting.getHeightPixels() == 48, "2 by 3 painting");
             NBTTagCompound tag = new NBTTagCompound();
             check(painting.writeToNBTOptional(tag), "vanilla painting writes entity NBT");
+            check("tlm_wine_fox".equals(tag.getString("Motive")), "stable legacy wine fox title");
             EntityPainting restored = (EntityPainting) EntityList.createEntityFromNBT(tag, world);
             check(
                 restored.art == InitPainting.WINE_FOX && restored.hangingDirection == direction
@@ -162,7 +163,9 @@ public final class MaidVisualSmoke {
             PacketBuffer buffer = new PacketBuffer(Unpooled.buffer());
             try {
                 new S10PacketSpawnPainting(painting).writePacketData(buffer);
-                new S10PacketSpawnPainting().readPacketData(buffer);
+                S10PacketSpawnPainting decoded = new S10PacketSpawnPainting();
+                decoded.readPacketData(buffer);
+                check("tlm_wine_fox".equals(decoded.func_148961_h()), "spawn title matches saved motive");
                 check(buffer.readableBytes() == 0, "spawn packet within vanilla motive length limit");
             } finally {
                 buffer.release();

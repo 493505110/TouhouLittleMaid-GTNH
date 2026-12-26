@@ -18,6 +18,7 @@ import net.minecraft.util.DamageSource;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.entity.living.LivingEvent.LivingJumpEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
@@ -38,7 +39,14 @@ public final class MaidClimbFallSmoke {
     private static final int Y = 80;
     private static final int Z = 24;
     private static final String[] CASES = { "ACTIVE_PROTECTED", "ACTIVE_EXPIRED", "CLIMB_DISABLED", "HORIZONTAL_PATH",
-        "NO_PATH", "ZERO_RISE_PAUSE" };
+        "NO_PATH", "ZERO_RISE_PAUSE", "LADDER_TURN", "LOWER_SLAB", "UPPER_SLAB", "FENCE", "SLAB_FENCE" };
+    private int jumps;
+
+    @SubscribeEvent
+    public void jump(LivingJumpEvent event) {
+        if (event.entityLiving == maid) jumps++;
+    }
+
     private final List<String> observations = new ArrayList<String>();
     private WorldServer world;
     private EntityMaid maid;
@@ -92,7 +100,8 @@ public final class MaidClimbFallSmoke {
                 "real entity tick advances exactly once per server tick");
             require(this.maid.isEntityAlive(), "test maid remains alive");
             require(this.ticks - this.startTick < 220, "scenario completes before timeout");
-            if (this.phase == 0) approach();
+            if (scenario >= 6) checkExit();
+            else if (this.phase == 0) approach();
             else if (this.phase == 1) awaitExpiration();
             else if (this.phase == 3) awaitPausedRefresh();
             else awaitLanding();
@@ -118,7 +127,7 @@ public final class MaidClimbFallSmoke {
 
     private void loadNeighborhood() {
         // Native World.updateEntity requires the 32-block neighborhood even when no players are logged in.
-        for (int x = -1; x <= 7; ++x) for (int z = -1; z <= 4; ++z) this.world.theChunkProviderServer.loadChunk(x, z);
+        for (int x = -1; x <= 11; ++x) for (int z = -1; z <= 4; ++z) this.world.theChunkProviderServer.loadChunk(x, z);
     }
 
     private int x() {
@@ -130,7 +139,7 @@ public final class MaidClimbFallSmoke {
         if (++this.scenario == CASES.length) {
             System.out.println(
                 "MAID_CLIMB_FALL_PASS checks=" + this.checks
-                    + " cases=6 naturalClimb=true protectedExit=true exactCountdown=30 expirationDamage=true"
+                    + " cases=11 naturalClimb=true protectedExit=true exactCountdown=30 expirationDamage=true"
                     + " disabled/horizontal/noPath=true zeroRisePause=true runtimeOnly=true noBaubles=true");
             finish("PASS");
             return;
@@ -138,7 +147,18 @@ public final class MaidClimbFallSmoke {
         for (int x = x() - 3; x <= x() + 4; ++x)
             for (int z = Z - 3; z <= Z + 4; ++z) for (int y = Y - 1; y <= Y + 12; ++y)
                 this.world.setBlock(x, y, z, y == Y - 1 ? Blocks.stone : Blocks.air, 0, 2);
-        for (int y = Y; y <= Y + 9; ++y) {
+        if (scenario == 6) {
+            for (int z = Z + 1; z <= Z + 4; z++) world.setBlock(x(), Y + 7, z, Blocks.stone);
+        } else if (scenario > 6) {
+            for (int z = Z - 2; z <= Z + 4; z++) for (int y = Y; y <= Y + 3; y++) {
+                world.setBlock(x() - 1, y, z, Blocks.stone);
+                world.setBlock(x() + 1, y, z, Blocks.stone);
+                if (z == Z - 2 || z == Z + 4) world.setBlock(x(), y, z, Blocks.stone);
+            }
+            if (scenario != 9) world.setBlock(x(), Y, Z + 1, Blocks.stone_slab, scenario == 8 ? 8 : 0, 2);
+            if (scenario >= 9) world.setBlock(x(), Y, Z + 2, Blocks.fence);
+        }
+        if (scenario <= 6) for (int y = Y; y <= Y + 9; ++y) {
             this.world.setBlock(x() + 1, y, Z, Blocks.stone, 0, 2);
             this.world.setBlock(x(), y, Z, Blocks.ladder, 4, 2);
         }
@@ -156,13 +176,20 @@ public final class MaidClimbFallSmoke {
                 this.maid.getBaubleInventory()
                     .getStackInSlot(slot) == null,
                 "ordinary maid has no fall bauble");
-        boolean active = this.scenario < 2;
+        boolean active = this.scenario < 2 || scenario >= 6;
         double feet = active ? Y : Y + 5.15D;
         this.maid.setPosition(x() + 0.5D, feet, Z + 0.5D);
         this.maid.onGround = active;
         if (!active) for (int z = Z; z <= Z + 3; ++z) this.world.setBlock(x(), Y + 4, z, Blocks.stone, 0, 2);
         PathEntity path = null;
-        if (active || this.scenario == 2) path = this.maid.getNavigator()
+        jumps = 0;
+        if (scenario >= 6) {
+            path = maid.getNavigator()
+                .getPathToXYZ(x() + 0.5D, scenario == 6 ? Y + 8 : Y, Z + 3.5D);
+            boolean reached = path != null && path.getFinalPathPoint().zCoord == Z + 3;
+            require(reached == (scenario != 9), "route endpoint " + CASES[scenario] + " path=" + path);
+            if (scenario == 6) require(vertical(path), "turn route uses ladder");
+        } else if (active || this.scenario == 2) path = this.maid.getNavigator()
             .getPathToXYZ(x() + 0.5D, Y + 8, Z + 0.5D);
         if (this.scenario == 3) {
             path = this.maid.getNavigator()
@@ -170,7 +197,7 @@ public final class MaidClimbFallSmoke {
             require(path != null && path.getCurrentPathLength() >= 2, "real horizontal path exists beside ladder");
             require(!vertical(path), "horizontal route has no same-column vertical segment");
         }
-        if (active) {
+        if (active && scenario < 6) {
             require(path != null && vertical(path), "real production navigation finds a vertical ladder path");
             require(path.getFinalPathPoint().yCoord == Y + 8, "ladder path reaches the requested height");
         }
@@ -189,6 +216,26 @@ public final class MaidClimbFallSmoke {
         this.fallDamage = 0;
         this.peakY = feet;
         record("START " + CASES[this.scenario] + " actualEntity=true hasPath=" + (path != null));
+    }
+
+    private void checkExit() throws Exception {
+        peakY = Math.max(peakY, maid.boundingBox.minY);
+        int elapsed = ticks - startTick;
+        if (elapsed % 30 == 0) record(
+            CASES[scenario] + " y=" + maid.boundingBox.minY + " z=" + maid.posZ + " jumps=" + jumps + " peak=" + peakY);
+        if (scenario == 9) {
+            require(maid.posZ < Z + 2.5D, "fence not crossed");
+            if (elapsed < 60) return;
+            require(peakY == Y && jumps == 0, "no jump over fence");
+        } else {
+            if (maid.posZ < Z + 3 || !maid.onGround) return;
+            if (scenario == 6) require(maid.boundingBox.minY == Y + 8 && fallHits == 0, "safe turn onto ledge");
+            if (scenario == 7) require(peakY == Y + 0.5D && jumps == 0, "step onto lower slab");
+            if (scenario == 8) require(peakY >= Y + 1 && jumps > 0, "jump onto upper slab");
+            if (scenario == 10) require(peakY >= Y + 1.5D && jumps > 0, "jump from slab over fence");
+        }
+        record("PASS " + CASES[scenario] + " jumps=" + jumps + " peak=" + peakY + " z=" + maid.posZ);
+        nextScenario();
     }
 
     private void approach() throws Exception {

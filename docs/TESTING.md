@@ -13686,3 +13686,30 @@ python3 scripts/check-maid-sounds.py --output _work/sound-check.json
 - 宝箱调用原生生成入口，普通抽取设为 0 以隔离追加奖励。每池满箱 1 次、仅剩单槽 255 次，验证不覆盖已有物品。六个基础池和两个 VillageNames 池均出现额外物品，图书馆与制图师均验证残局数据。固定随机值触发原生奖励箱和下界要塞走廊，检查独立 P 点、背包及 9、4、3 桶熔岩和空结果。发射器每组 512 次，检查 P 点堆叠 1–2。未统计自然世界生成频率。
 
 两组新世界均通过。基础环境和 VillageNames 环境发射器分别为 167/512、173/512。村庄神庙和制图师单槽奖励分别为 101/255、255/255。另复跑 fox-scroll 服务端 94 项，覆盖 12 维度和两种编解码。早期直接在卸载后立即读取时一次出现 indexed reload 失败，另一次成功。最终测试显式等待异步写盘结束，只证明存盘完成后的重载，未确认写盘期间的并发读取。未执行全整合包自然生成验收。
+
+## 492. 异步写盘与家园行为
+
+沿用第 489 节本地格式脚本，JDK 25 执行 `./gradlew --offline -Pgtnh.settings.blowdryerTag=LOCAL spotlessJavaApply build` 通过。以下专项沿用相同离线参数。
+
+- `-I scripts/maid-world-smoke.gradle -PworldSmokeNativeJdk=true -PworldSmokeDir=<空目录> runServer` 通过。第 491 节的真实卸载改为逐 tick 检查目标区块写入状态，取消全局 waitForFinish。另建下界区块 (−200, 2)，在测试中持有对应 RegionFile 的锁，调用原生 Anvil 保存含女仆的区块。确认写线程已出队但尚未提交时，查询不加载旧区块，hasLiveMaid 仍阻止释放，另一只已加载女仆仍可定位。放锁后重新查询成功，返回从磁盘恢复的实体，重复解析得到同一实例。标记 MAID_CONCURRENT_WRITE_PASS 和 MAID_BELL_RELOAD_PASS。未模拟磁盘写入失败或替换 Anvil 的第三方加载器。
+- 本地 fox-scroll 服务端脚本 `-I _work/fox.gradle -PfoxSmokeNativeJdk=true runServer` 通过 94 项，覆盖 12 维度和两种编解码。
+- `-I scripts/maid-home-range-smoke.gradle -PhomeRangeSmokeNativeJdk=true runServer` 通过原有 15 个范围场景及新增断言。用原生寻路选择开放远床，再将女仆移至床边验证占用。受击后进入恐慌，无敌情目标时不启动逃跑。无敌帧拒绝等量伤害时不刷新，更高伤害刷新，100 次大脑更新后退出。三个楼层分别通过 WorldManager 记录传送起点、终点的声音名称、顺序、坐标、音量和音高，仅验证事件。
+
+## 493. 导航、成就与拾取边界
+
+沿用第 489 节的 JDK 25 和本地格式脚本，使用 `./gradlew --offline -Pgtnh.settings.blowdryerTag=LOCAL`，每次专项使用隔离目录。
+
+- `-I scripts/maid-mending-smoke.gradle -PmaidMendingSmokeNativeJdk=true runServer` 分别不加可选依赖和加 `-PmaidMendingEtfJar=<etfuturum-2.6.65-GTNH.jar>` 通过。实际附魔物品通过 Forge 事件设置倍率，5 点经验乘 1.5 修复 7 耐久并留下 2 点经验，20 P 点折算 5 经验乘 3 修复 15 耐久，不扣已有经验。零倍率不修，负数、NaN 和正无穷保留默认倍率。无 Et Futurum 时走原有回退。
+- 同一 Et Futurum 环境下，分别装备不死图腾、绀珠之药。调用 canPreventDeath 和 onDeath，空伤害源、虚空及带创造伤害标志的自定义源均不生效且保留物品和生命。仅带绕甲和绝对伤害标志的自定义源触发复活。图腾消耗且生命变为 1，药恢复满血。该用例验证回调，不覆盖所有模组的伤害实现。
+- `-I scripts/joy-player-transfer-smoke.gradle runServer` 通过 30 个既有交互场景和新增奖励断言，共 294 项检查。键盘、书架、电脑分别由其他实体占座再让座。抢座失败不发奖，主人在三次成功登座后合计只获得一次成就和 50 经验。
+- `-PwithAngelica=false -I scripts/maid-client-smoke.gradle -PclientSmokeNativeJdk=true -PclientMode=alignment runClient` 通过。四向原版随机放置的画作均为 32×48，NBT 的 Motive 与 S10PacketSpawnPainting 解码标题均为 tlm_wine_fox。客户端收到四幅画，贴图重载、原版画作对照和生存掉落通过。另跑 visual 模式通过，画作断言仅在 alignment 模式执行。
+- `spotlessJavaApply build` 和 `-I scripts/maid-climb-fall-smoke.gradle -PclimbFallSmokeNativeJdk=true runServer` 通过。11 个场景共 1737 项检查，使用真实世界、导航路径、实体更新与 LivingJumpEvent。修复前梯口最高到 Y=87.26 后滑回梯底，修复后从 Y=80 爬至 Y=88，沿 Z 方向移动 3 格并安全落地。旧版对脚底 Y 加 0.5 后取整，曾把下半砖和后方栅栏顶视作同高，实体卡在 Z=26.075。修正移动节点高度后，以下四个封闭走廊场景通过。
+
+| 地形 | 跳跃事件 | 脚底最高 Y | 结果 |
+| --- | ---: | ---: | --- |
+| 下半砖 | 0 | 80.50 | 直接迈过 |
+| 上半砖 | 1 | 81.25 | 跳过 |
+| 平地栅栏 | 0 | 80.00 | 无完整路径，观察 60 tick 未越过 |
+| 下半砖接栅栏 | 1 | 81.75 | 从半砖跳过栅栏，在另一侧落地 |
+
+修复后复跑 `-I scripts/maid-land-path-smoke.gradle -PmaidLandPathSmokeNativeJdk=true runServer` 和 `-I scripts/maid-swim-smoke.gradle -PswimSmokeNativeJdk=true runServer` 均通过。陆地 43 项 PASS，游泳 seed=0 在 75 tick 内完成，最低空气值 6，最终生命值 20。

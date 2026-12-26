@@ -14,6 +14,8 @@ import net.minecraft.pathfinding.PathEntity;
 import net.minecraft.pathfinding.PathPoint;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.ChunkCoordinates;
+import net.minecraft.util.DamageSource;
+import net.minecraft.world.WorldManager;
 import net.minecraft.world.WorldServer;
 
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidTaskEnableEvent;
@@ -21,7 +23,9 @@ import com.github.tartaricacid.touhoulittlemaid.block.BlockMaidBed;
 import com.github.tartaricacid.touhoulittlemaid.block.ModBlocks;
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidHome;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidPanic;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidReturnHome;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidActivity;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidBrain;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
@@ -75,6 +79,7 @@ public final class MaidHomeRangeSmoke {
             }
             verifyBoundaries();
             verifyReturn();
+            verifyHurt();
             verifySleep();
             scenario("default_8_rejects_10", 8, 10, false, false);
             scenario("extended_20_accepts_16", 20, 16, false, true);
@@ -103,10 +108,70 @@ public final class MaidHomeRangeSmoke {
         }
     }
 
+    private void verifyHurt() {
+        EntityMaid maid = new EntityMaid(world);
+        maid.setTamed(true);
+        maid.setPosition(38.5, 80, 32.5);
+        require(maid.attackEntityFrom(DamageSource.generic, 1), "first hit");
+        require(maid.getPanicTicks() == 100, "start hurt window");
+        MaidBrain brain = maid.getBrain();
+        brain.tick();
+        require(
+            brain.getActivity() == MaidActivity.PANIC && !new EntityAIMaidPanic(maid).shouldExecute(),
+            "hurt without a flee target");
+        require(
+            !maid.attackEntityFrom(DamageSource.generic, 1) && maid.getPanicTicks() == 99,
+            "rejected hit does not refresh");
+        require(
+            maid.attackEntityFrom(DamageSource.generic, 2) && maid.getPanicTicks() == 100,
+            "stronger hit refreshes");
+        for (int i = 0; i < 99; i++) brain.tick();
+        require(maid.getPanicTicks() == 1 && brain.getActivity() == MaidActivity.PANIC, "last hurt tick");
+        brain.tick();
+        require(!maid.isPanicActive() && brain.getActivity() != MaidActivity.PANIC, "hurt expires");
+        System.out.println("MAID_HURT_MEMORY_PASS");
+    }
+
+    private void verifyBedChoice() {
+        world.setBlock(40, 80, 33, ModBlocks.MAID_BED, 0, 2);
+        world.setBlock(40, 80, 32, ModBlocks.MAID_BED, 8, 2);
+        for (int x = 31; x <= 33; x++) for (int z = 31; z <= 34; z++) {
+            if (x == 32 && (z == 32 || z == 33)) continue;
+            for (int y = 80; y <= 82; y++) world.setBlock(x, y, z, Blocks.stone);
+        }
+        EntityMaid maid = new EntityMaid(world);
+        maid.setTamed(true);
+        maid.setPosition(35.5, 80, 32.5);
+        maid.onGround = true;
+        maid.setSchedule(MaidSchedule.DAY);
+        maid.getBrain()
+            .tick();
+        EntityAIMaidHome goal = new EntityAIMaidHome(maid);
+        require(goal.shouldExecute(), "reachable far bed");
+        goal.startExecuting();
+        maid.setPosition(39.5, 80, 32.5);
+        goal.updateTask();
+        require(
+            maid.ridingEntity instanceof EntitySit && BlockMaidBed.isOccupied(world.getBlockMetadata(40, 80, 32))
+                && !BlockMaidBed.isOccupied(world.getBlockMetadata(32, 80, 32)),
+            "skip sealed nearer bed");
+        EntitySit seat = (EntitySit) maid.ridingEntity;
+        maid.hurtTime = 1;
+        seat.onUpdate();
+        for (int x = 31; x <= 33; x++) for (int z = 31; z <= 34; z++) {
+            if (x == 32 && (z == 32 || z == 33)) continue;
+            for (int y = 80; y <= 82; y++) world.setBlockToAir(x, y, z);
+        }
+        world.setBlockToAir(40, 80, 32);
+        world.setBlockToAir(40, 80, 33);
+        System.out.println("MAID_BED_CHOICE_PASS");
+    }
+
     private void verifySleep() {
         world.setWorldTime(18000L);
         world.setBlock(32, 80, 33, ModBlocks.MAID_BED, 0, 2);
         world.setBlock(32, 80, 32, ModBlocks.MAID_BED, 8, 2);
+        verifyBedChoice();
         EntityMaid[] sleepers = { new EntityMaid(world), new EntityMaid(world) };
         EntityAIMaidHome[] goals = new EntityAIMaidHome[2];
         for (int i = 0; i < 2; i++) {
@@ -213,7 +278,26 @@ public final class MaidHomeRangeSmoke {
             maid.setPosition(54.5, 80, 32.5);
             maid.getRNG()
                 .setSeed(42L);
-            require(maid.teleportToHome() && maid.posY == floor + 1, "landing floor " + floor);
+            List<List<Double>> sounds = new ArrayList<>();
+            WorldManager listener = new WorldManager(MinecraftServer.getServer(), world) {
+
+                @Override
+                public void playSound(String name, double x, double y, double z, float volume, float pitch) {
+                    if ("mob.endermen.portal".equals(name)) {
+                        require(volume == 1 && pitch == 1, "portal volume and pitch");
+                        sounds.add(List.of(x, y, z));
+                    }
+                }
+            };
+            world.addWorldAccess(listener);
+            try {
+                require(maid.teleportToHome() && maid.posY == floor + 1, "landing floor " + floor);
+            } finally {
+                world.removeWorldAccess(listener);
+            }
+            require(
+                sounds.equals(List.of(List.of(54.5, 80.0, 32.5), List.of(maid.posX, maid.posY, maid.posZ))),
+                "ordered portal sounds " + sounds);
         }
         System.out.println("MAID_RETURN_PASS phases=3");
     }

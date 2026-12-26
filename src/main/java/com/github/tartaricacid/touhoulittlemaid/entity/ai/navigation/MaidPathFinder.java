@@ -76,10 +76,10 @@ final class MaidPathFinder {
         return point.distanceTo(this.goal);
     }
 
-    private static PathEntity toPath(Node last) {
+    private PathEntity toPath(Node last) {
         List<PathPoint> points = new ArrayList<>();
         for (Node node = last; node != null; node = node.previous) {
-            points.add(node.point);
+            points.add(this.evaluator.movementPoint(node.point));
         }
         Collections.reverse(points);
         return new PathEntity(points.toArray(new PathPoint[0]));

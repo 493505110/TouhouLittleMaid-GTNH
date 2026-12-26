@@ -10,6 +10,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
+import net.minecraft.world.ChunkCoordIntPair;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldSavedData;
 import net.minecraft.world.WorldServer;
@@ -100,6 +101,19 @@ public class MaidWorldData extends WorldSavedData {
         return result;
     }
 
+    // A miss during an unload write cannot invalidate the index or authorize a duplicate release.
+    private static boolean loadIndexedChunk(WorldServer world, Entry entry) {
+        int x = (int) Math.floor(entry.x()) >> 4;
+        int z = (int) Math.floor(entry.z()) >> 4;
+        var provider = world.theChunkProviderServer;
+        if (!provider.chunkExists(x, z) && provider.currentChunkLoader instanceof ChunkWriteStatus status
+            && status.tlmWriteState(new ChunkCoordIntPair(x, z)) != ChunkWriteStatus.State.IDLE) {
+            return false;
+        }
+        provider.loadChunk(x, z);
+        return provider.chunkExists(x, z);
+    }
+
     public Entity resolve(EntityPlayer owner, UUID id, boolean tombstone) {
         Entry entry = entries.get(id);
         if (entry == null || entry.tombstone() != tombstone
@@ -120,7 +134,7 @@ public class MaidWorldData extends WorldSavedData {
             return null;
         }
         // Explicit lookup must also work when the server disables implicit chunk loading.
-        world.theChunkProviderServer.loadChunk((int) Math.floor(entry.x()) >> 4, (int) Math.floor(entry.z()) >> 4);
+        if (!loadIndexedChunk(world, entry)) return null;
         for (Object candidate : world.loadedEntityList) {
             if (candidate instanceof Entity entity && !entity.isDead
                 && entity.getUniqueID()
@@ -159,7 +173,7 @@ public class MaidWorldData extends WorldSavedData {
             // A temporarily unavailable dimension does not prove that the original maid is gone.
             return true;
         }
-        world.theChunkProviderServer.loadChunk((int) Math.floor(entry.x()) >> 4, (int) Math.floor(entry.z()) >> 4);
+        if (!loadIndexedChunk(world, entry)) return true;
         for (Object candidate : world.loadedEntityList) {
             if (candidate instanceof EntityMaid maid && !maid.isDead
                 && maid.getUniqueID()

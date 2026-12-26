@@ -68,6 +68,7 @@ import com.github.tartaricacid.touhoulittlemaid.api.event.MaidDamageEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidDeathEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidFavorabilityLevelChangeEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidHurtTarget;
+import com.github.tartaricacid.touhoulittlemaid.api.event.MaidMendingEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidPickupEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidPlaySoundEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidTickEvent;
@@ -1324,12 +1325,15 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
         }
 
         ItemStack item = candidates.get(this.rand.nextInt(candidates.size()));
+        MaidMendingEvent event = new MaidMendingEvent(this, item);
+        MinecraftForge.EVENT_BUS.post(event);
         int damage = item.getItemDamage();
-        int repair = (int) Math.min((long) experience * 2L, damage);
+        int repair = Math.min((int) (experience * event.getRatio()), damage);
+        if (repair <= 0) return experience;
         item.setItemDamage(damage - repair);
         this.maidInventory.markDirty();
         this.baubleInventory.markDirty();
-        return experience - repair / 2;
+        return Math.max(0, experience - repair / 2);
     }
 
     private static void addMendingCandidate(List<ItemStack> candidates, ItemStack item, int mendingId) {

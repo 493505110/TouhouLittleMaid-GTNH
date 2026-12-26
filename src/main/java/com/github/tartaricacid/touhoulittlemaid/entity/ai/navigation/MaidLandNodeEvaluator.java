@@ -366,6 +366,17 @@ final class MaidLandNodeEvaluator {
         return Double.isFinite(rise) && rise <= Math.max(1.125D, this.maid.stepHeight) + 1.0E-7D;
     }
 
+    // PathNavigate rounds standing Y before advancing a node. A tall support (e.g. a
+    // fence approached from a slab) can put that Y one above the graph's air cell.
+    PathPoint movementPoint(PathPoint point) {
+        if (type(point) != MaidPathTerrain.Terrain.WALKABLE) return point;
+        double top = floorLevel(point);
+        if (top >= point.yCoord + 0.5D && top < point.yCoord + 1.0D) {
+            return new PathPoint(point.xCoord, point.yCoord + 1, point.zCoord);
+        }
+        return point;
+    }
+
     private double floorLevel(PathPoint point) {
         return this.floorLevels.computeIfAbsent(point, cell -> {
             if (this.terrain.typeAt(cell.xCoord, cell.yCoord, cell.zCoord) == MaidPathTerrain.Terrain.WATER) {

@@ -17,6 +17,9 @@ import net.minecraft.tileentity.TileEntityDispenser;
 import net.minecraft.util.WeightedRandomChestContent;
 import net.minecraft.world.ChunkCoordIntPair;
 import net.minecraft.world.WorldServer;
+import net.minecraft.world.chunk.Chunk;
+import net.minecraft.world.chunk.storage.AnvilChunkLoader;
+import net.minecraft.world.chunk.storage.RegionFileCache;
 import net.minecraft.world.gen.feature.WorldGeneratorBonusChest;
 import net.minecraft.world.gen.structure.StructureBoundingBox;
 import net.minecraft.world.gen.structure.StructureNetherBridgePieces;
@@ -36,6 +39,7 @@ import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 import com.github.tartaricacid.touhoulittlemaid.item.TrackingPosition;
 import com.github.tartaricacid.touhoulittlemaid.network.ServerTasks;
 import com.github.tartaricacid.touhoulittlemaid.util.MaidWorldHelper;
+import com.github.tartaricacid.touhoulittlemaid.world.data.ChunkWriteStatus;
 import com.github.tartaricacid.touhoulittlemaid.world.data.MaidWorldData;
 import com.mojang.authlib.GameProfile;
 
@@ -131,8 +135,10 @@ public final class MaidWorldSmoke {
             check(!remote.theChunkProviderServer.chunkExists(-65, 2), "bell does not load chunk");
             EntityPlayerMP stranger = new FakePlayer(world, new GameProfile(UUID.randomUUID(), "Other"));
             check(MaidWorldHelper.findById(stranger, id) == null, "foreign owner");
-            // Finish the asynchronous Anvil write before testing disk-backed lookup.
-            net.minecraft.world.storage.ThreadedFileIOBase.threadedIOInstance.waitForFinish();
+            if (writes().tlmWriteState(new ChunkCoordIntPair(-65, 2)) != ChunkWriteStatus.State.IDLE) {
+                check(ticks < 765, "unload write timeout");
+                return;
+            }
             boolean implicit = remote.theChunkProviderServer.loadChunkOnProvideRequest;
             EntityMaid restored;
             try {
@@ -156,6 +162,7 @@ public final class MaidWorldSmoke {
                     .filter(m -> id.equals(m.getUniqueID()))
                     .count() == 1,
                 "unique reload");
+            verifyConcurrentWrite();
             System.out.println("MAID_BELL_RELOAD_PASS");
             Files.writeString(Path.of("result.txt"), "PASS");
             done = true;
@@ -165,6 +172,46 @@ public final class MaidWorldSmoke {
         } finally {
             if (done) server.initiateShutdown();
         }
+    }
+
+    private ChunkWriteStatus writes() {
+        return (ChunkWriteStatus) remote.theChunkProviderServer.currentChunkLoader;
+    }
+
+    private void verifyConcurrentWrite() throws Exception {
+        AnvilChunkLoader loader = (AnvilChunkLoader) remote.theChunkProviderServer.currentChunkLoader;
+        Chunk chunk = new Chunk(remote, -200, 2);
+        ChunkCoordIntPair pos = chunk.getChunkCoordIntPair();
+        EntityMaid probe = new EntityMaid(remote);
+        probe.setPosition(-3199.5, 80, 40.5);
+        probe.setMaidOwner(owner);
+        probe.setNoAi(true);
+        chunk.addEntity(probe);
+        MaidWorldData index = MaidWorldData.get(world);
+        index.track(probe);
+        UUID key = probe.getUniqueID();
+        check(!remote.theChunkProviderServer.chunkExists(-200, 2), "probe unloaded");
+        // Hold only the test region so Anvil dequeues the save but cannot commit it.
+        synchronized (RegionFileCache.createOrLoadRegionFile(loader.chunkSaveLocation, -200, 2)) {
+            loader.saveChunk(remote, chunk);
+            long start = System.nanoTime();
+            while (writes().tlmWriteState(pos) != ChunkWriteStatus.State.WRITING) {
+                check(System.nanoTime() - start < 5_000_000_000L, "write did not start");
+                Thread.sleep(1);
+            }
+            check(index.resolve(owner, key, false) == null, "defer lookup");
+            check(index.hasLiveMaid(key), "block duplicate release");
+            check(!remote.theChunkProviderServer.chunkExists(-200, 2), "no stale disk read");
+            check(index.resolve(owner, id, false) != null, "unrelated maid still available");
+        }
+        long start = System.nanoTime();
+        while (writes().tlmWriteState(pos) != ChunkWriteStatus.State.IDLE) {
+            check(System.nanoTime() - start < 5_000_000_000L, "write did not finish");
+            Thread.sleep(1);
+        }
+        EntityMaid result = MaidWorldHelper.findById(owner, key);
+        check(result != null && result != probe && index.resolve(owner, key, false) == result, "retry after write");
+        System.out.println("MAID_CONCURRENT_WRITE_PASS");
     }
 
     private void ring() {

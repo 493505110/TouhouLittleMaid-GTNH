@@ -13,9 +13,11 @@ import net.minecraft.init.Items;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.util.DamageSource;
 import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.MinecraftForge;
 
+import com.github.tartaricacid.touhoulittlemaid.api.event.MaidMendingEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidPickupEvent;
 import com.github.tartaricacid.touhoulittlemaid.compat.etfuturum.EtFuturumMendingCompat;
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
@@ -24,6 +26,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.PickType;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
+import com.github.tartaricacid.touhoulittlemaid.util.MaidBaubleHelper;
 
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.Loader;
@@ -95,6 +98,74 @@ public final class MaidMendingSmoke {
         }
     }
 
+    private ItemStack ratioTarget;
+    private float ratio;
+
+    @SubscribeEvent
+    public void ratio(MaidMendingEvent event) {
+        if (event.getStack() == ratioTarget) event.setRatio(ratio);
+    }
+
+    private void testRatios(EntityMaid maid, Enchantment mending) {
+        clearMaidItems(maid);
+        ratioTarget = enchanted(Items.iron_sword, mending, 50);
+        maid.getMaidInventory()
+            .setInventorySlotContents(MaidInventory.MAIN_HAND, ratioTarget);
+        maid.setExperience(0);
+        ratio = 1.5F;
+        require(maid.pickupExperience(spawnOrb(maid, 5)), "fractional orb");
+        require(ratioTarget.getItemDamage() == 43 && maid.getExperience() == 2, "truncate repair and XP independently");
+        ratio = 3;
+        maid.pickupPowerPoint(spawnPowerPoint(maid, 20));
+        require(ratioTarget.getItemDamage() == 28 && maid.getExperience() == 2, "high ratio never debits stored XP");
+        ratio = 0;
+        maid.pickupExperience(spawnOrb(maid, 5));
+        require(ratioTarget.getItemDamage() == 28 && maid.getExperience() == 7, "zero ratio");
+        for (float invalid : new float[] { -1, Float.NaN, Float.POSITIVE_INFINITY }) {
+            ratio = invalid;
+            maid.pickupExperience(spawnOrb(maid, 1));
+        }
+        require(ratioTarget.getItemDamage() == 22 && maid.getExperience() == 7, "invalid ratios retain default");
+        ratioTarget = null;
+        System.out.println("MAID_RATIO_PASS");
+    }
+
+    private void testDeathProtection(WorldServer world) {
+        Item totem = cpw.mods.fml.common.registry.GameRegistry.findItem("etfuturum", "totem_of_undying");
+        require(totem != null, "Et Futurum totem registered");
+        for (Item item : new Item[] { totem, ModItems.ULTRAMARINE_ORB_ELIXIR }) {
+            EntityMaid probe = new EntityMaid(world);
+            probe.setTamed(true);
+            probe.setHealth(2);
+            ItemStack stack = new ItemStack(item);
+            probe.getBaubleInventory()
+                .setInventorySlotContents(0, stack);
+            DamageSource bypass = new DamageSource("mod.bypass").setDamageAllowedInCreativeMode();
+            DamageSource absolute = new DamageSource("mod.absolute").setDamageBypassesArmor()
+                .setDamageIsAbsolute();
+            for (DamageSource source : new DamageSource[] { null, DamageSource.outOfWorld, bypass }) {
+                require(
+                    !MaidBaubleHelper.canPreventDeath(probe, source) && !MaidBaubleHelper.onDeath(probe, source),
+                    "bypass rejected");
+                require(
+                    probe.getBaubleInventory()
+                        .getStackInSlot(0) == stack && stack.stackSize == 1
+                        && stack.getItemDamage() == 0
+                        && probe.getHealth() == 2,
+                    "bypass preserves bauble and health");
+            }
+            require(
+                MaidBaubleHelper.canPreventDeath(probe, absolute) && MaidBaubleHelper.onDeath(probe, absolute),
+                "absolute damage alone does not bypass");
+            require(probe.getHealth() == (item == totem ? 1 : probe.getMaxHealth()), "revival health");
+            if (item == totem) require(
+                probe.getBaubleInventory()
+                    .getStackInSlot(0) == null,
+                "consume totem");
+        }
+        System.out.println("MAID_DEATH_SOURCE_PASS");
+    }
+
     private void testPickupRepair() {
         WorldServer world = MinecraftServer.getServer()
             .worldServerForDimension(0);
@@ -124,6 +195,8 @@ public final class MaidMendingSmoke {
         if (hasEtFuturum) {
             require(mending != null, "Et Futurum Mending is enabled and registered");
             testExperienceOrbRepair(maid, mending);
+            testRatios(maid, mending);
+            testDeathProtection(world);
             testPowerPointBackpackRepair(maid, mending);
             testExperienceOrbDoesNotRepairStorage(maid, mending);
             testBaubleRepair(maid, mending);
