@@ -95,9 +95,11 @@ public final class FoxScrollServerSmoke {
                 new FoxScrollListMessage(owner, false, 0, 99999).data.getInteger("Dimension") == 0,
                 "unknown dimension falls back without loading a world");
             FoxScrollListMessage reply = (FoxScrollListMessage) handle(
-                roundTrip(new FoxScrollMessage(1, "", 0)),
+                roundTrip(new FoxScrollMessage(1, "", 0, 73)),
                 owner);
             checkPage(reply, 0, 2);
+            require(reply.data.getInteger("RequestId") == 73, "page reply echoes the client request");
+            require(!new FoxScrollListMessage(owner, false, 0).data.hasKey("RequestId"), "initial open has no request");
             require(reply.data.getInteger("Page") == 1, "request codec preserves dimension and page");
             checkPage((FoxScrollListMessage) handle(roundTrip(new FoxScrollMessage(0, "")), owner), 0, 5);
             require(

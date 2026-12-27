@@ -32,9 +32,9 @@ public final class ScrollRenderEvent {
         if (target == null || target.dimension() != player.dimension) {
             return;
         }
-        double x = target.x() + 0.5D - RenderManager.renderPosX;
-        double y = target.y() + 0.5D - RenderManager.renderPosY;
-        double z = target.z() + 0.5D - RenderManager.renderPosZ;
+        double x = target.x() - player.posX;
+        double y = target.y() - player.posY;
+        double z = target.z() - player.posZ;
         double distance = Math.sqrt(x * x + y * y + z * z);
         if (distance < 5.0D) {
             return;
@@ -49,13 +49,17 @@ public final class ScrollRenderEvent {
             GL11.glDisable(GL11.GL_LIGHTING);
             GL11.glDisable(GL11.GL_FOG);
             GL11.glDepthMask(false);
-            GL11.glTranslated(x * factor, y * factor, z * factor);
+            GL11.glTranslated(
+                player.posX + x * factor - RenderManager.renderPosX,
+                player.posY + y * factor - RenderManager.renderPosY,
+                player.posZ + z * factor - RenderManager.renderPosZ);
             GL11.glRotatef(-RenderManager.instance.playerViewY, 0, 1, 0);
             GL11.glRotatef(RenderManager.instance.playerViewX, 1, 0, 0);
             GL11.glScalef(-scale, -scale, scale);
             FontRenderer font = mc.fontRenderer;
             String label = Math.round(distance) + " m";
             font.drawStringWithShadow(label, -font.getStringWidth(label) / 2, -17, 0xFF8800);
+            GL11.glScalef(1.2F, 1.2F, 1.2F);
             font.drawStringWithShadow("▼", -font.getStringWidth("▼") / 2, -5, 0xFF0000);
         } finally {
             GL11.glPopMatrix();

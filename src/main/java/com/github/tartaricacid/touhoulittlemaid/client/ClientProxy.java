@@ -38,6 +38,7 @@ import com.github.tartaricacid.touhoulittlemaid.client.event.MaidCarryHint;
 import com.github.tartaricacid.touhoulittlemaid.client.event.MaidSoundFreqEvent;
 import com.github.tartaricacid.touhoulittlemaid.client.event.ScrollRenderEvent;
 import com.github.tartaricacid.touhoulittlemaid.client.event.ShowPowerEvent;
+import com.github.tartaricacid.touhoulittlemaid.client.gui.GuiFoxScroll;
 import com.github.tartaricacid.touhoulittlemaid.client.gui.entity.cache.MaidThumbnailCache;
 import com.github.tartaricacid.touhoulittlemaid.client.gui.item.NameTagGui;
 import com.github.tartaricacid.touhoulittlemaid.client.model.bedrock.StaticGeoModelLoader;
@@ -194,10 +195,14 @@ public class ClientProxy extends CommonProxy {
 
     @Override
     public void showFoxScroll(com.github.tartaricacid.touhoulittlemaid.network.FoxScrollListMessage message) {
-        Minecraft.getMinecraft()
-            .func_152344_a(
-                () -> Minecraft.getMinecraft()
-                    .displayGuiScreen(new com.github.tartaricacid.touhoulittlemaid.client.gui.GuiFoxScroll(message)));
+        Minecraft mc = Minecraft.getMinecraft();
+        mc.func_152344_a(() -> {
+            if (message.data.hasKey("RequestId") && (!(mc.currentScreen instanceof GuiFoxScroll scroll)
+                || !scroll.acceptsPage(message.data.getInteger("RequestId"), message.data.getBoolean("Tombstones")))) {
+                return;
+            }
+            mc.displayGuiScreen(new GuiFoxScroll(message));
+        });
     }
 
     @Override

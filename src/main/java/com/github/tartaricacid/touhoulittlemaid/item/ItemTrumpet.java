@@ -57,11 +57,13 @@ public class ItemTrumpet extends Item {
 
     @Override
     public void onPlayerStoppedUsing(ItemStack stack, World world, EntityPlayer player, int timeLeft) {
-        if (timeLeft < MIN_USE_DURATION || world.isRemote
-            || world.getTotalWorldTime() < player.getEntityData()
-                .getLong("TlmTrumpetReady")) {
+        if (timeLeft < MIN_USE_DURATION || world.getTotalWorldTime() < player.getEntityData()
+            .getLong("TlmTrumpetReady")) {
             return;
         }
+        player.getEntityData()
+            .setLong("TlmTrumpetReady", world.getTotalWorldTime() + 200);
+        if (world.isRemote) return;
         List<EntityMaid> maids = MaidWorldHelper.findAll(player);
         MaidWorldData index = MaidWorldData.get(world);
         Set<UUID> loadedMaidIds = new HashSet<>();
@@ -81,8 +83,6 @@ public class ItemTrumpet extends Item {
                 teleportToOwner(maid, player);
             }
         }
-        player.getEntityData()
-            .setLong("TlmTrumpetReady", world.getTotalWorldTime() + 200);
         if (remaining > 0) {
             ChatComponentTranslation message = new ChatComponentTranslation(
                 "message.touhou_little_maid.trumpet.unloaded_maid",

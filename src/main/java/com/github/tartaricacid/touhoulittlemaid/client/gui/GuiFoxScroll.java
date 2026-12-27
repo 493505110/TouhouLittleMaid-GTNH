@@ -31,6 +31,9 @@ public class GuiFoxScroll extends GuiScreen {
     private final NBTTagCompound data;
     private final NBTTagList entries;
     private final NBTTagList dimensions;
+    // Zero is reserved for opening the scroll. A new screen must never accept an older screen's reply.
+    private static int nextRequestId;
+    private int pendingRequestId;
     private int dimensionPage;
     private int left;
     private int top;
@@ -126,7 +129,13 @@ public class GuiFoxScroll extends GuiScreen {
     }
 
     private void request(int page, Integer dimension) {
-        CommonProxy.NETWORK.sendToServer(new FoxScrollMessage(page, "", dimension));
+        if (++nextRequestId == 0) nextRequestId++;
+        pendingRequestId = nextRequestId;
+        CommonProxy.NETWORK.sendToServer(new FoxScrollMessage(page, "", dimension, pendingRequestId));
+    }
+
+    public boolean acceptsPage(int requestId, boolean tombstones) {
+        return requestId != 0 && pendingRequestId == requestId && data.getBoolean("Tombstones") == tombstones;
     }
 
     @Override

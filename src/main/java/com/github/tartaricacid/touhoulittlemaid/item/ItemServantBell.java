@@ -26,8 +26,8 @@ import com.github.tartaricacid.touhoulittlemaid.util.MaidWorldHelper;
 import com.github.tartaricacid.touhoulittlemaid.world.data.MaidWorldData;
 
 /**
- * PORT: upstream {@code item/ItemServantBell.java}. The server stores the temporary
- * cooldown and records last known positions on the bell.
+ * PORT: upstream {@code item/ItemServantBell.java}. Both sides track the temporary
+ * cooldown. Only the server records last known positions on the bell.
  */
 public class ItemServantBell extends Item {
 
@@ -36,6 +36,7 @@ public class ItemServantBell extends Item {
     private static final String SHOW_TAG = "ServantBellShow";
     private static final int USE_DURATION = 100;
     private static final int MIN_REMAINING_USE_TICKS = 20;
+    private static final String CLIENT_READY = "TlmServantBellReady";
     private static final int COOLDOWN_TICKS = 20;
 
     private final Map<EntityPlayer, Long> readyAt = new WeakHashMap<>();
@@ -98,7 +99,7 @@ public class ItemServantBell extends Item {
     @Override
     public ItemStack onItemRightClick(ItemStack stack, World world, EntityPlayer player) {
         if (getMaidUuid(stack) != null) {
-            if (world.isRemote || canRing(world, player)) {
+            if (canRing(world, player)) {
                 player.setItemInUse(stack, getMaxItemUseDuration(stack));
             }
             return stack;
@@ -112,10 +113,15 @@ public class ItemServantBell extends Item {
 
     @Override
     public void onPlayerStoppedUsing(ItemStack stack, World world, EntityPlayer player, int timeLeft) {
-        if (world.isRemote || timeLeft < MIN_REMAINING_USE_TICKS || !canRing(world, player)) {
+        if (timeLeft < MIN_REMAINING_USE_TICKS || !canRing(world, player)) {
             return;
         }
         UUID uuid = getMaidUuid(stack);
+        if (world.isRemote) {
+            if (uuid != null) player.getEntityData()
+                .setLong(CLIENT_READY, world.getTotalWorldTime() + COOLDOWN_TICKS);
+            return;
+        }
         if (uuid == null) {
             player
                 .addChatMessage(new ChatComponentTranslation("message.touhou_little_maid.servant_bell.data_is_empty"));
@@ -128,7 +134,10 @@ public class ItemServantBell extends Item {
     }
 
     private boolean canRing(World world, EntityPlayer player) {
-        return world.getTotalWorldTime() >= readyAt.getOrDefault(player, 0L);
+        // Integrated client and server share the item singleton, but their clocks are independent.
+        long ready = world.isRemote ? player.getEntityData()
+            .getLong(CLIENT_READY) : readyAt.getOrDefault(player, 0L);
+        return world.getTotalWorldTime() >= ready;
     }
 
     private static void recallOrLocate(ItemStack bell, World world, EntityPlayer player, UUID uuid) {

@@ -89,6 +89,7 @@ public class ItemSmartSlab extends AbstractStoreMaidItem {
             return;
         }
         if (world.isRemote) {
+            startCooldown(player, FILLED_SLAB_READY);
             spawnMaidReleaseParticles(world, maid.posX, maid.posY, maid.posZ);
             return;
         }
@@ -113,6 +114,7 @@ public class ItemSmartSlab extends AbstractStoreMaidItem {
         if (player == null) {
             return false;
         }
+        if (type == Type.HAS_MAID && isOnCooldown(player, FILLED_SLAB_READY)) return false;
         if (side != 1 || PlaceHelper.notSuitableForPlaceMaid(world, x, y, z)) {
             if (world.isRemote) {
                 player.addChatMessage(
@@ -137,14 +139,13 @@ public class ItemSmartSlab extends AbstractStoreMaidItem {
                 MaidNumCapability.recordAcquisition(player);
                 addMaidToWorld(maid);
                 replaceWithEmpty(player);
+            } else {
+                startCooldown(player, EMPTY_SLAB_READY);
             }
             spawnEffects(world, x + 0.5D, y + 1.0D, z + 0.5D);
             return true;
         }
         if (type == Type.HAS_MAID && hasMaidData(stack)) {
-            if (!world.isRemote && isOnCooldown(player, FILLED_SLAB_READY)) {
-                return false;
-            }
             NBTTagCompound data = getMaidData(stack);
             String owner = data.getString("OwnerUUID");
             if (!isOwner(player, owner)) {
@@ -154,6 +155,8 @@ public class ItemSmartSlab extends AbstractStoreMaidItem {
                 // PORT: retain the only stored copy if the 1.7.10 identity check or Forge rejects release.
                 if (!spawnStoredMaid(world, stack, data, x + 0.5, y + 1, z + 0.5)) return false;
                 replaceWithEmpty(player);
+            } else {
+                startCooldown(player, EMPTY_SLAB_READY);
             }
             spawnEffects(world, x + 0.5D, y + 1.0D, z + 0.5D);
             return true;

@@ -13713,3 +13713,16 @@ python3 scripts/check-maid-sounds.py --output _work/sound-check.json
 | 下半砖接栅栏 | 1 | 81.75 | 从半砖跳过栅栏，在另一侧落地 |
 
 修复后复跑 `-I scripts/maid-land-path-smoke.gradle -PmaidLandPathSmokeNativeJdk=true runServer` 和 `-I scripts/maid-swim-smoke.gradle -PswimSmokeNativeJdk=true runServer` 均通过。陆地 43 项 PASS，游泳 seed=0 在 75 tick 内完成，最低空气值 6，最终生命值 20。
+
+## 494. 卷轴追踪与物品冷却
+
+基于 82cee2c8，使用 JDK 25。以下两条命令通过，均保留配置缓存。
+
+```sh
+./gradlew --offline spotlessJavaApply build
+./gradlew --offline -PwithAngelica=false -I scripts/maid-fox-scroll-smoke.gradle -PfoxSmokeNativeJdk=true runServer runClient
+```
+
+- 专用服 96 项检查通过，覆盖请求编号往返、首次打开不带编号、主人校验和分页。集成服 89 项检查通过。
+- 客户端 316 项检查通过，生成 5 张卷轴截图。通过实际网络请求翻页、切换维度和追踪，在空列表点击刷新后立即关闭并等待 20 tick，界面保持关闭。另在客户端世界直接调用物品方法，检查已绑定仆人铃和号角松手后不能立即再次起手，平板收起后冷却截止时间为当前时间加 20 tick，立即释放返回 false。未模拟高延迟下的两端时钟偏差。
+- 本地临时 Java 夹具提取 ScrollRenderEvent 的距离和位移表达式，目标 (0, 64, 0)，渲染原点 (1.25, 63, -2)，视距 3 区块。沿 X 正负两侧各测 4.999、5、5.5、48、100 格，10 例通过。仅 4.999 格隐藏，100 格时标签仍为 100 m，绘制位置距玩家 48 格。箭头缩放按源码核对，未做像素比对。

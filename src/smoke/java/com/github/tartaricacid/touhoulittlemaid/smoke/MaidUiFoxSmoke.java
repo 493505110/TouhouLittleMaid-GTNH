@@ -20,7 +20,10 @@ import net.minecraft.world.WorldSettings;
 import net.minecraft.world.WorldType;
 
 import com.github.tartaricacid.touhoulittlemaid.client.gui.GuiFoxScroll;
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemFoxScroll;
+import com.github.tartaricacid.touhoulittlemaid.item.ItemServantBell;
+import com.github.tartaricacid.touhoulittlemaid.item.ItemSmartSlab;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
 import com.github.tartaricacid.touhoulittlemaid.network.FoxScrollListMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.FoxScrollMessage;
@@ -237,8 +240,15 @@ public final class MaidUiFoxSmoke {
                     next(11);
                 }
                 case 11 -> {
+                    click(mc, -5);
                     click(mc, -6);
                     require(mc.currentScreen == null, "native close button");
+                    next(12);
+                }
+                case 12 -> {
+                    if (ticks - phaseTick < 20) return;
+                    require(mc.currentScreen == null, "late refresh cannot reopen a closed scroll");
+                    checkClientCooldowns(mc);
                     done = true;
                     System.out.println(
                         "MAID_UI_FOX_NATIVE_PASS checks=" + checks + " screenshots=5 nativeOpen=true nativeTrack=true");
@@ -266,6 +276,46 @@ public final class MaidUiFoxSmoke {
     private static boolean page(Minecraft mc, int dimension, int page) throws Exception {
         return mc.currentScreen instanceof GuiFoxScroll && data(mc.currentScreen).getInteger("Dimension") == dimension
             && data(mc.currentScreen).getInteger("Page") == page;
+    }
+
+    private void checkClientCooldowns(Minecraft mc) {
+        var player = mc.thePlayer;
+        var world = mc.theWorld;
+        EntityMaid maid = new EntityMaid(world);
+        maid.setMaidOwner(player);
+        ItemStack bell = new ItemStack(ModItems.SERVANT_BELL);
+        ItemServantBell.recordMaidInfo(bell, maid, "test");
+        for (ItemStack stack : List.of(bell, new ItemStack(ModItems.TRUMPET))) {
+            stack.getItem()
+                .onItemRightClick(stack, world, player);
+            require(player.getItemInUse() == stack, "client starts bound bell or trumpet");
+            player.stopUsingItem();
+            stack.getItem()
+                .onItemRightClick(stack, world, player);
+            require(player.getItemInUse() == null, "client rejects immediate reuse");
+        }
+        int slot = player.inventory.currentItem;
+        ItemStack original = player.getHeldItem();
+        try {
+            player.inventory.setInventorySlotContents(slot, new ItemStack(ModItems.SMART_SLAB_EMPTY));
+            ItemSmartSlab.captureMaid(player, maid);
+            ItemStack filled = new ItemStack(ModItems.SMART_SLAB_HAS_MAID);
+            NBTTagCompound data = new NBTTagCompound();
+            data.setString(
+                "OwnerUUID",
+                player.getUniqueID()
+                    .toString());
+            filled.setTagInfo("MaidInfo", data);
+            require(
+                !ModItems.SMART_SLAB_HAS_MAID.onItemUse(filled, player, world, 0, 200, 0, 1, 0, 0, 0),
+                "client suppresses release immediately after capture");
+            require(
+                player.getEntityData()
+                    .getLong("TlmFilledSlabReady") == world.getTotalWorldTime() + 20,
+                "capture sets the client cooldown for twenty ticks");
+        } finally {
+            player.inventory.setInventorySlotContents(slot, original);
+        }
     }
 
     private void checkNarrow(Minecraft mc, NBTTagCompound data) throws Exception {

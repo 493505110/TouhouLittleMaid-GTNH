@@ -21,6 +21,7 @@ import io.netty.buffer.ByteBuf;
 public class FoxScrollMessage implements IMessage {
 
     private int page;
+    private int requestId;
     private String selected = "";
     private Integer dimension;
 
@@ -31,6 +32,11 @@ public class FoxScrollMessage implements IMessage {
     }
 
     public FoxScrollMessage(int page, String selected, Integer dimension) {
+        this(page, selected, dimension, 0);
+    }
+
+    public FoxScrollMessage(int page, String selected, Integer dimension, int requestId) {
+        this.requestId = requestId;
         this.page = page;
         this.selected = selected == null ? "" : selected;
         this.dimension = dimension;
@@ -41,6 +47,7 @@ public class FoxScrollMessage implements IMessage {
         page = buf.readInt();
         selected = ByteBufUtils.readUTF8String(buf);
         dimension = buf.readBoolean() ? buf.readInt() : null;
+        requestId = buf.isReadable() ? buf.readInt() : 0;
     }
 
     @Override
@@ -49,6 +56,7 @@ public class FoxScrollMessage implements IMessage {
         ByteBufUtils.writeUTF8String(buf, selected);
         buf.writeBoolean(dimension != null);
         if (dimension != null) buf.writeInt(dimension);
+        if (requestId != 0) buf.writeInt(requestId);
     }
 
     public static class Handler implements IMessageHandler<FoxScrollMessage, IMessage> {
@@ -97,7 +105,13 @@ public class FoxScrollMessage implements IMessage {
                 player.addChatMessage(new ChatComponentTranslation("message.touhou_little_maid.fox_scroll.no_result"));
                 return null;
             }
-            return new FoxScrollListMessage(player, !scroll.isRed(), message.page, message.dimension);
+            FoxScrollListMessage reply = new FoxScrollListMessage(
+                player,
+                !scroll.isRed(),
+                message.page,
+                message.dimension);
+            reply.data.setInteger("RequestId", message.requestId);
+            return reply;
         }
     }
 }
