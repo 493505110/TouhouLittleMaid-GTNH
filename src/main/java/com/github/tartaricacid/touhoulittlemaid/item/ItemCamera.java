@@ -1,8 +1,6 @@
 package com.github.tartaricacid.touhoulittlemaid.item;
 
 import java.util.List;
-import java.util.Map;
-import java.util.WeakHashMap;
 
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityList;
@@ -36,8 +34,6 @@ public class ItemCamera extends Item {
     private static final double SEARCH_DISTANCE = 8.0D;
     private static final int COOLDOWN_TICKS = 20;
     private static final String[] HOME_POINT_TYPES = { "work", "idle", "rest" };
-
-    private final Map<EntityPlayer, Long> readyAt = new WeakHashMap<>();
 
     public ItemCamera() {
         setCreativeTab(ModItems.TAB);
@@ -74,15 +70,13 @@ public class ItemCamera extends Item {
     }
 
     private void takePhoto(ItemStack camera, World world, EntityPlayer player, EntityMaid maid) {
+        if (PlayerItemCooldowns.active(player, this)) return;
         if (world.isRemote) {
             // PORT: upstream gives the selected client-side target its cloud burst before the server capture gate.
             AbstractStoreMaidItem.spawnMaidReleaseParticles(world, maid.posX, maid.posY, maid.posZ);
             return;
         }
-        if (world instanceof WorldServer && camera.stackSize > 0
-            && world.getTotalWorldTime() >= readyAt.getOrDefault(player, 0L)
-            && maid.isEntityAlive()
-            && maid.isOwnedBy(player)) {
+        if (world instanceof WorldServer && camera.stackSize > 0 && maid.isEntityAlive() && maid.isOwnedBy(player)) {
             // Selecting a sleeping maid still triggers the shutter, without starting a capture.
             world.playSoundEffect(player.posX, player.posY, player.posZ, InitSounds.CAMERA_USE, 1.0F, 1.0F);
             if (maid.isSleeping()) {
@@ -119,7 +113,7 @@ public class ItemCamera extends Item {
                 maid.setScheduleConfigured(previousScheduleConfigured);
                 return;
             }
-            readyAt.put(player, world.getTotalWorldTime() + COOLDOWN_TICKS);
+            PlayerItemCooldowns.start(player, this, COOLDOWN_TICKS);
             if (maid.ridingEntity != null) {
                 maid.mountEntity(null);
             }

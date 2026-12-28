@@ -21,7 +21,7 @@ import com.github.tartaricacid.touhoulittlemaid.util.MaidWorldHelper;
 import com.github.tartaricacid.touhoulittlemaid.world.data.MaidWorldData;
 
 /**
- * PORT: upstream {@code ItemTrumpet}. The player NBT stores the cooldown and
+ * PORT: upstream {@code ItemTrumpet}. The player cooldown is temporary and
  * the shared maid index counts maids outside the current world's loaded set.
  */
 public class ItemTrumpet extends Item {
@@ -38,8 +38,7 @@ public class ItemTrumpet extends Item {
 
     @Override
     public ItemStack onItemRightClick(ItemStack stack, World world, EntityPlayer player) {
-        if (world.getTotalWorldTime() >= player.getEntityData()
-            .getLong("TlmTrumpetReady")) {
+        if (!PlayerItemCooldowns.active(player, this)) {
             player.setItemInUse(stack, getMaxItemUseDuration(stack));
         }
         return stack;
@@ -57,12 +56,10 @@ public class ItemTrumpet extends Item {
 
     @Override
     public void onPlayerStoppedUsing(ItemStack stack, World world, EntityPlayer player, int timeLeft) {
-        if (timeLeft < MIN_USE_DURATION || world.getTotalWorldTime() < player.getEntityData()
-            .getLong("TlmTrumpetReady")) {
+        if (timeLeft < MIN_USE_DURATION || PlayerItemCooldowns.active(player, this)) {
             return;
         }
-        player.getEntityData()
-            .setLong("TlmTrumpetReady", world.getTotalWorldTime() + 200);
+        PlayerItemCooldowns.start(player, this, 200);
         if (world.isRemote) return;
         List<EntityMaid> maids = MaidWorldHelper.findAll(player);
         MaidWorldData index = MaidWorldData.get(world);

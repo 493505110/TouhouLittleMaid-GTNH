@@ -11,6 +11,8 @@ public final class MaidNumCapability {
 
     private static final String COUNT_TAG = "MaidOwnedCount";
 
+    private static final String CLIENT_LIMIT = "TlmMaidLimit";
+
     private MaidNumCapability() {}
 
     public static int get(EntityPlayer player) {
@@ -36,8 +38,20 @@ public final class MaidNumCapability {
         set(player, Math.max(0, get(player) - Math.max(0, count)));
     }
 
+    public static void applyClientSnapshot(EntityPlayer player, int count, int limit) {
+        if (!player.worldObj.isRemote) return;
+        NBTTagCompound data = player.getEntityData();
+        data.setInteger(CLIENT_LIMIT, limit);
+        NBTTagCompound persisted = data.getCompoundTag(EntityPlayer.PERSISTED_NBT_TAG);
+        persisted.setInteger(COUNT_TAG, count);
+        data.setTag(EntityPlayer.PERSISTED_NBT_TAG, persisted);
+    }
+
     public static boolean canAdd(EntityPlayer player) {
-        return player.capabilities.isCreativeMode || get(player) < GeneralConfig.ownerMaxMaidNum;
+        if (player.capabilities.isCreativeMode) return true;
+        int limit = player.worldObj.isRemote ? player.getEntityData()
+            .getInteger(CLIENT_LIMIT) : GeneralConfig.ownerMaxMaidNum;
+        return get(player) < limit;
     }
 
     public static boolean checkLimit(EntityPlayer player) {

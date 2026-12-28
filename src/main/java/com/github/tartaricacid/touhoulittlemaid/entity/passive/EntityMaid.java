@@ -238,6 +238,7 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
     private static final int FLAG_SWIMMING = 256;
     private static final int FLAG_INVULNERABLE = 512;
     private static final int FLAG_NO_AI = 1024;
+    private static final int FLAG_BELL_HIGHLIGHT = 2048;
     private final ItemStack snowballForRender = new ItemStack(Items.snowball);
     private static final String TASK_NBT = "MaidTask";
     private static final String FLAGS_NBT = "MaidFlags";
@@ -315,6 +316,7 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
     /** Set only while {@link #attackEntityFrom} runs, so {@code getHurtSound} can see it. */
     private DamageSource lastDamageSource;
     private int playerHurtSoundCooldown;
+    private int bellHighlightTicks;
     /** PORT: upstream EntityMaid#onClimbable/baseTick; deliberately not persisted. */
     private int climbFallDelayTicks;
     private int pickupsUntilVoice = 5;
@@ -985,6 +987,16 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
     public void setPickupType(PickType type) {
         int config = getSubConfig() & ~(0x3 << CONFIG_PICK_TYPE_SHIFT);
         setSubConfig(config | (type.ordinal() << CONFIG_PICK_TYPE_SHIFT));
+    }
+
+    // PORT: upstream ItemServantBell applies GLOWING for 200 ticks, independent of AI and held item.
+    public void highlightFromBell() {
+        bellHighlightTicks = 200;
+        setMaidFlag(FLAG_BELL_HIGHLIGHT, true);
+    }
+
+    public boolean isBellHighlighted() {
+        return hasFlag(FLAG_BELL_HIGHLIGHT);
     }
 
     private boolean hasFlag(int flag) {
@@ -2774,6 +2786,9 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
     @Override
     public void onEntityUpdate() {
         super.onEntityUpdate();
+        if (!worldObj.isRemote && bellHighlightTicks > 0 && --bellHighlightTicks == 0) {
+            setMaidFlag(FLAG_BELL_HIGHLIGHT, false);
+        }
         if (this.climbFallDelayTicks > 0) {
             --this.climbFallDelayTicks;
             this.fallDistance = 0.0F;

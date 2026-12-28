@@ -38,8 +38,6 @@ public class ItemSmartSlab extends AbstractStoreMaidItem {
 
     private static final String NIL_UUID = new UUID(0L, 0L).toString();
     private static final String INIT_MAID_OWNER = "InitMaidOwner";
-    private static final String EMPTY_SLAB_READY = "TlmEmptySlabReady";
-    private static final String FILLED_SLAB_READY = "TlmFilledSlabReady";
     private static final int SLAB_COOLDOWN = 20;
 
     private final Type type;
@@ -81,7 +79,7 @@ public class ItemSmartSlab extends AbstractStoreMaidItem {
         World world = maid.worldObj;
         if (player.worldObj != world || !maid.isEntityAlive()
             || !maid.isOwnedBy(player)
-            || isOnCooldown(player, EMPTY_SLAB_READY)) {
+            || PlayerItemCooldowns.active(player, ModItems.SMART_SLAB_EMPTY)) {
             return;
         }
         ItemStack held = player.getHeldItem();
@@ -89,7 +87,7 @@ public class ItemSmartSlab extends AbstractStoreMaidItem {
             return;
         }
         if (world.isRemote) {
-            startCooldown(player, FILLED_SLAB_READY);
+            PlayerItemCooldowns.start(player, ModItems.SMART_SLAB_HAS_MAID, SLAB_COOLDOWN);
             spawnMaidReleaseParticles(world, maid.posX, maid.posY, maid.posZ);
             return;
         }
@@ -104,7 +102,7 @@ public class ItemSmartSlab extends AbstractStoreMaidItem {
         double z = maid.posZ;
         world.removeEntity(maid);
         player.inventory.setInventorySlotContents(player.inventory.currentItem, stored);
-        startCooldown(player, FILLED_SLAB_READY);
+        PlayerItemCooldowns.start(player, ModItems.SMART_SLAB_HAS_MAID, SLAB_COOLDOWN);
         spawnEffects(world, x, y, z);
     }
 
@@ -114,7 +112,7 @@ public class ItemSmartSlab extends AbstractStoreMaidItem {
         if (player == null) {
             return false;
         }
-        if (type == Type.HAS_MAID && isOnCooldown(player, FILLED_SLAB_READY)) return false;
+        if (type == Type.HAS_MAID && PlayerItemCooldowns.active(player, ModItems.SMART_SLAB_HAS_MAID)) return false;
         if (side != 1 || PlaceHelper.notSuitableForPlaceMaid(world, x, y, z)) {
             if (world.isRemote) {
                 player.addChatMessage(
@@ -127,10 +125,8 @@ public class ItemSmartSlab extends AbstractStoreMaidItem {
             if (!initOwner.isEmpty() && !NIL_UUID.equals(initOwner) && !isOwner(player, initOwner)) {
                 return denyRelease(player);
             }
+            if (!MaidNumCapability.checkLimit(player)) return false;
             if (!world.isRemote) {
-                if (!MaidNumCapability.checkLimit(player)) {
-                    return false;
-                }
                 EntityMaid maid = new EntityMaid(world);
                 maid.initializeSpawnModel();
                 maid.setMaidOwner(player);
@@ -140,7 +136,7 @@ public class ItemSmartSlab extends AbstractStoreMaidItem {
                 addMaidToWorld(maid);
                 replaceWithEmpty(player);
             } else {
-                startCooldown(player, EMPTY_SLAB_READY);
+                PlayerItemCooldowns.start(player, ModItems.SMART_SLAB_EMPTY, SLAB_COOLDOWN);
             }
             spawnEffects(world, x + 0.5D, y + 1.0D, z + 0.5D);
             return true;
@@ -156,7 +152,7 @@ public class ItemSmartSlab extends AbstractStoreMaidItem {
                 if (!spawnStoredMaid(world, stack, data, x + 0.5, y + 1, z + 0.5)) return false;
                 replaceWithEmpty(player);
             } else {
-                startCooldown(player, EMPTY_SLAB_READY);
+                PlayerItemCooldowns.start(player, ModItems.SMART_SLAB_EMPTY, SLAB_COOLDOWN);
             }
             spawnEffects(world, x + 0.5D, y + 1.0D, z + 0.5D);
             return true;
@@ -195,17 +191,7 @@ public class ItemSmartSlab extends AbstractStoreMaidItem {
     private static void replaceWithEmpty(EntityPlayer player) {
         player.inventory
             .setInventorySlotContents(player.inventory.currentItem, new ItemStack(ModItems.SMART_SLAB_EMPTY));
-        startCooldown(player, EMPTY_SLAB_READY);
-    }
-
-    private static boolean isOnCooldown(EntityPlayer player, String tag) {
-        return player.worldObj.getTotalWorldTime() < player.getEntityData()
-            .getLong(tag);
-    }
-
-    private static void startCooldown(EntityPlayer player, String tag) {
-        player.getEntityData()
-            .setLong(tag, player.worldObj.getTotalWorldTime() + SLAB_COOLDOWN);
+        PlayerItemCooldowns.start(player, ModItems.SMART_SLAB_EMPTY, SLAB_COOLDOWN);
     }
 
     private static void spawnEffects(World world, double x, double y, double z) {

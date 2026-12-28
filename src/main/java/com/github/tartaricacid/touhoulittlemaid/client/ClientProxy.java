@@ -25,14 +25,17 @@ import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.block.BlockMaidBeacon;
 import com.github.tartaricacid.touhoulittlemaid.block.BlockScarecrow;
 import com.github.tartaricacid.touhoulittlemaid.block.ModBlocks;
+import com.github.tartaricacid.touhoulittlemaid.capability.MaidNumCapability;
 import com.github.tartaricacid.touhoulittlemaid.capability.PowerCapability;
 import com.github.tartaricacid.touhoulittlemaid.client.animation.gecko.AnimationManager;
 import com.github.tartaricacid.touhoulittlemaid.client.animation.gecko.AnimationRegister;
 import com.github.tartaricacid.touhoulittlemaid.client.animation.gecko.condition.ConditionManager;
+import com.github.tartaricacid.touhoulittlemaid.client.event.BellHighlight;
 import com.github.tartaricacid.touhoulittlemaid.client.event.BoardStateTooltip;
 import com.github.tartaricacid.touhoulittlemaid.client.event.BroomDismountKey;
 import com.github.tartaricacid.touhoulittlemaid.client.event.BroomInventoryKey;
 import com.github.tartaricacid.touhoulittlemaid.client.event.CarryMaidHideArmEvent;
+import com.github.tartaricacid.touhoulittlemaid.client.event.ItemCooldownOverlay;
 import com.github.tartaricacid.touhoulittlemaid.client.event.MaidAreaRenderEvent;
 import com.github.tartaricacid.touhoulittlemaid.client.event.MaidCarryHint;
 import com.github.tartaricacid.touhoulittlemaid.client.event.MaidSoundFreqEvent;
@@ -106,6 +109,7 @@ import com.github.tartaricacid.touhoulittlemaid.gui.GuiServantBellSet;
 import com.github.tartaricacid.touhoulittlemaid.item.AbstractStoreMaidItem;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemChair;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
+import com.github.tartaricacid.touhoulittlemaid.item.PlayerItemCooldowns;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidAttackListMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidBaubleMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidEquipmentMessage;
@@ -347,6 +351,22 @@ public class ClientProxy extends CommonProxy {
     }
 
     @Override
+    public void applyItemCooldown(int itemId, int ticks) {
+        Minecraft mc = Minecraft.getMinecraft();
+        mc.func_152344_a(() -> {
+            Item item = Item.getItemById(itemId);
+            if (mc.thePlayer != null && item != null) PlayerItemCooldowns.start(mc.thePlayer, item, ticks);
+        });
+    }
+
+    @Override
+    public void applyMaidCount(int count, int limit) {
+        Minecraft mc = Minecraft.getMinecraft();
+        mc.func_152344_a(
+            () -> { if (mc.thePlayer != null) MaidNumCapability.applyClientSnapshot(mc.thePlayer, count, limit); });
+    }
+
+    @Override
     public void applyPlayerPower(float power) {
         Minecraft mc = Minecraft.getMinecraft();
         mc.func_152344_a(() -> {
@@ -379,6 +399,7 @@ public class ClientProxy extends CommonProxy {
         super.init(event);
         MinecraftForge.EVENT_BUS.register(new MaidSoundFreqEvent());
         MinecraftForge.EVENT_BUS.register(new ShowPowerEvent());
+        MinecraftForge.EVENT_BUS.register(new ItemCooldownOverlay());
         this.maidTips = new MaidTipsOverlay();
         MinecraftForge.EVENT_BUS.register(this.maidTips);
         MinecraftForge.EVENT_BUS.register(new BroomTipsOverlay());
@@ -388,6 +409,7 @@ public class ClientProxy extends CommonProxy {
         com.github.tartaricacid.touhoulittlemaid.patchouli.client.handler.BookToastHandler.register();
         MinecraftForge.EVENT_BUS.register(new CarryMaidHideArmEvent());
         MinecraftForge.EVENT_BUS.register(new ScrollRenderEvent());
+        MinecraftForge.EVENT_BUS.register(new BellHighlight());
         MinecraftForge.EVENT_BUS.register(new BoardStateTooltip());
         MinecraftForge.EVENT_BUS.register(new ClientItemContainerTooltip());
         MinecraftForge.EVENT_BUS.register(new ClientStoredMaidTooltip());

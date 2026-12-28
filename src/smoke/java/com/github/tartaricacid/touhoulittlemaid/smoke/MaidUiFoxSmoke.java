@@ -10,6 +10,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.init.Blocks;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.server.MinecraftServer;
@@ -19,12 +20,15 @@ import net.minecraft.world.WorldServer;
 import net.minecraft.world.WorldSettings;
 import net.minecraft.world.WorldType;
 
+import com.github.tartaricacid.touhoulittlemaid.capability.MaidNumCapability;
 import com.github.tartaricacid.touhoulittlemaid.client.gui.GuiFoxScroll;
+import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemFoxScroll;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemServantBell;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemSmartSlab;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
+import com.github.tartaricacid.touhoulittlemaid.item.PlayerItemCooldowns;
 import com.github.tartaricacid.touhoulittlemaid.network.FoxScrollListMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.FoxScrollMessage;
 import com.github.tartaricacid.touhoulittlemaid.proxy.CommonProxy;
@@ -41,6 +45,10 @@ import cpw.mods.fml.relauncher.SideOnly;
 public final class MaidUiFoxSmoke {
 
     private volatile boolean prepared;
+    private volatile boolean summon;
+    private volatile int recalledId = -1;
+    private EntityMaid recalled;
+    private int recallAge;
     private volatile boolean done;
     private volatile boolean clearIndex;
     private volatile boolean cleared;
@@ -78,16 +86,44 @@ public final class MaidUiFoxSmoke {
                 world.setWorldTime(1000);
                 FoxScrollServerSmoke.verify(world, owner);
                 FoxScrollServerSmoke.populate(world, owner);
+                PlayerItemCooldowns.start(owner, ModItems.CAMERA, 200);
+                MaidNumCapability.set(owner, GeneralConfig.ownerMaxMaidNum - 1);
                 owner.inventory.currentItem = 0;
                 owner.inventory.setInventorySlotContents(0, new ItemStack(ModItems.RED_FOX_SCROLL));
                 owner.inventoryContainer.detectAndSendChanges();
                 prepared = true;
             }
             if (clearIndex && !cleared) {
+                PlayerItemCooldowns.start(owner, ModItems.CAMERA, 0);
+                MaidNumCapability.recordAcquisition(owner);
                 MaidWorldData.get(world)
                     .readFromNBT(new NBTTagCompound());
                 CommonProxy.NETWORK.sendTo(new FoxScrollListMessage(owner, false, 0), owner);
                 cleared = true;
+            }
+            if (summon && recalled == null) {
+                recalled = new EntityMaid(world);
+                recalled.setNoAi(true);
+                recalled.setMaidOwner(owner);
+                recalled.setPosition(owner.posX, owner.posY, owner.posZ + 5);
+                if (!world.spawnEntityInWorld(recalled)) throw new AssertionError("spawn bell target");
+                ItemStack bell = new ItemStack(ModItems.SERVANT_BELL);
+                ItemServantBell.recordMaidInfo(bell, recalled, "test");
+                ModItems.SERVANT_BELL.onPlayerStoppedUsing(bell, world, owner, 80);
+                if (!recalled.isBellHighlighted()) throw new AssertionError("recall sets highlight");
+                int x = (int) Math.floor(owner.posX);
+                int y = (int) Math.floor(owner.posY);
+                int z = (int) Math.floor(owner.posZ);
+                for (int dx = -1; dx <= 1; dx++) {
+                    for (int dy = 0; dy < 3; dy++) world.setBlock(x + dx, y + dy, z + 2, Blocks.stone);
+                }
+                recalled.setPositionAndUpdate(owner.posX, owner.posY, owner.posZ + 5);
+                owner.inventory.setInventorySlotContents(0, new ItemStack(ModItems.TRUMPET));
+                PlayerItemCooldowns.start(owner, ModItems.TRUMPET, 200);
+                recalledId = recalled.getEntityId();
+            } else if (recalled != null) {
+                if (recalled.isBellHighlighted() != (++recallAge < 200))
+                    throw new AssertionError("highlight age " + recallAge);
             }
             tracked = ItemFoxScroll.getTrackInfo(owner.getHeldItem());
         } catch (Throwable failure) {
@@ -122,7 +158,7 @@ public final class MaidUiFoxSmoke {
                 return;
             }
             require(ticks - phaseTick < 600, "UI fox phase timeout " + phase);
-            if (screenshotScreen != null) return;
+            if (screenshotName != null) return;
             switch (phase) {
                 case 1 -> {
                     if (!page(mc, 0, 0)) return;
@@ -218,6 +254,11 @@ public final class MaidUiFoxSmoke {
                     if (ticks - phaseTick < 15) return;
                     require(expectedTrack.equals(tracked), "actual FML request cannot track a foreign UUID");
                     require(mc.currentScreen == trackedScreen, "rejected tracking leaves native screen usable");
+                    require(
+                        MaidNumCapability.get(mc.thePlayer) == GeneralConfig.ownerMaxMaidNum - 1
+                            && MaidNumCapability.canAdd(mc.thePlayer),
+                        "survival client sees one remaining acquisition");
+                    require(PlayerItemCooldowns.active(mc.thePlayer, ModItems.CAMERA), "server starts client cooldown");
                     clearIndex = true;
                     next(10);
                 }
@@ -248,10 +289,30 @@ public final class MaidUiFoxSmoke {
                 case 12 -> {
                     if (ticks - phaseTick < 20) return;
                     require(mc.currentScreen == null, "late refresh cannot reopen a closed scroll");
+                    require(
+                        !PlayerItemCooldowns.active(mc.thePlayer, ModItems.CAMERA),
+                        "server clears client cooldown");
                     checkClientCooldowns(mc);
+                    mc.thePlayer.rotationYaw = 0;
+                    mc.thePlayer.rotationPitch = 8;
+                    summon = true;
+                    next(13);
+                }
+                case 13 -> {
+                    if (ticks - phaseTick < 12 || !(mc.theWorld.getEntityByID(recalledId) instanceof EntityMaid maid)
+                        || !maid.isBellHighlighted()) return;
+                    require(!mc.thePlayer.canEntityBeSeen(maid), "stone occludes highlighted maid");
+                    require(PlayerItemCooldowns.active(mc.thePlayer, ModItems.TRUMPET), "hotbar cooldown active");
+                    screenshot(mc, "ui-bell-occluded.png");
+                    next(14);
+                }
+                case 14 -> {
+                    if (!(mc.theWorld.getEntityByID(recalledId) instanceof EntityMaid maid) || maid.isBellHighlighted()
+                        || PlayerItemCooldowns.active(mc.thePlayer, ModItems.TRUMPET)) return;
+                    require(!PlayerItemCooldowns.active(mc.thePlayer, ModItems.SERVANT_BELL), "bell cooldown expired");
                     done = true;
                     System.out.println(
-                        "MAID_UI_FOX_NATIVE_PASS checks=" + checks + " screenshots=5 nativeOpen=true nativeTrack=true");
+                        "MAID_UI_FOX_NATIVE_PASS checks=" + checks + " screenshots=6 nativeOpen=true nativeTrack=true");
                     Files.write(
                         mc.mcDataDir.toPath()
                             .resolve("result.txt"),
@@ -294,6 +355,23 @@ public final class MaidUiFoxSmoke {
                 .onItemRightClick(stack, world, player);
             require(player.getItemInUse() == null, "client rejects immediate reuse");
         }
+        boolean creative = player.capabilities.isCreativeMode;
+        try {
+            player.capabilities.isCreativeMode = false;
+            require(MaidNumCapability.get(player) == GeneralConfig.ownerMaxMaidNum, "server count reaches client");
+            ItemStack init = new ItemStack(ModItems.SMART_SLAB_INIT);
+            require(
+                !ModItems.SMART_SLAB_INIT.onItemUse(init, player, world, 0, 200, 0, 1, 0, 0, 0),
+                "survival client rejects initial slab at limit");
+            require(!PlayerItemCooldowns.active(player, ModItems.SMART_SLAB_EMPTY), "denial skips predicted cooldown");
+            player.capabilities.isCreativeMode = true;
+            require(
+                ModItems.SMART_SLAB_INIT.onItemUse(init, player, world, 0, 200, 0, 1, 0, 0, 0),
+                "creative bypasses limit");
+        } finally {
+            player.capabilities.isCreativeMode = creative;
+            PlayerItemCooldowns.start(player, ModItems.SMART_SLAB_EMPTY, 0);
+        }
         int slot = player.inventory.currentItem;
         ItemStack original = player.getHeldItem();
         try {
@@ -310,9 +388,8 @@ public final class MaidUiFoxSmoke {
                 !ModItems.SMART_SLAB_HAS_MAID.onItemUse(filled, player, world, 0, 200, 0, 1, 0, 0, 0),
                 "client suppresses release immediately after capture");
             require(
-                player.getEntityData()
-                    .getLong("TlmFilledSlabReady") == world.getTotalWorldTime() + 20,
-                "capture sets the client cooldown for twenty ticks");
+                PlayerItemCooldowns.fraction(player, ModItems.SMART_SLAB_HAS_MAID) == 1.0F,
+                "capture starts a full client cooldown");
         } finally {
             player.inventory.setInventorySlotContents(slot, original);
         }
@@ -376,13 +453,14 @@ public final class MaidUiFoxSmoke {
 
     @SubscribeEvent
     public void render(TickEvent.RenderTickEvent event) {
-        if (done || event.phase != TickEvent.Phase.END || screenshotScreen == null) return;
+        if (done || event.phase != TickEvent.Phase.END || screenshotName == null) return;
         Minecraft mc = Minecraft.getMinecraft();
         if (mc.currentScreen != screenshotScreen || ++screenshotFrames < 2) return;
         ScreenShotHelper
             .saveScreenshot(mc.mcDataDir, screenshotName, mc.displayWidth, mc.displayHeight, mc.getFramebuffer());
         System.out.println("MAID_UI_FOX_SCREENSHOT_PASS " + screenshotName);
         screenshotScreen = null;
+        screenshotName = null;
     }
 
     private void require(boolean condition, String message) {

@@ -70,6 +70,7 @@ import com.github.tartaricacid.touhoulittlemaid.network.EditMaidAttackListMessag
 import com.github.tartaricacid.touhoulittlemaid.network.GomokuRankUpMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.HomeModeWarningMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.ItemBreakMessage;
+import com.github.tartaricacid.touhoulittlemaid.network.ItemCooldownMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidAttackListMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidBaubleMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidConfigMessage;
@@ -93,6 +94,7 @@ import com.github.tartaricacid.touhoulittlemaid.network.PlayMaidSoundMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.SendNameTagMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.ServantBellSetMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.SyncMaidAreaMessage;
+import com.github.tartaricacid.touhoulittlemaid.network.SyncMaidCountMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.SyncPowerMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.WirelessIOModeMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.WirelessIOModeMessageHandler;
@@ -201,6 +203,8 @@ public class CommonProxy {
             com.github.tartaricacid.touhoulittlemaid.network.ModelSwitcherMessage.class,
             10,
             Side.SERVER);
+        NETWORK.registerMessage(ItemCooldownMessage.Handler.class, ItemCooldownMessage.class, 34, Side.CLIENT);
+        NETWORK.registerMessage(SyncMaidCountMessage.Handler.class, SyncMaidCountMessage.class, 33, Side.CLIENT);
         NETWORK.registerMessage(SyncPowerMessage.Handler.class, SyncPowerMessage.class, 11, Side.CLIENT);
         NETWORK.registerMessage(MaidStatusMessage.Handler.class, MaidStatusMessage.class, 12, Side.CLIENT);
         NETWORK.registerMessage(BoardGameAiRequestHandler.class, BoardGameAiRequestMessage.class, 13, Side.CLIENT);
@@ -364,6 +368,10 @@ public class CommonProxy {
     public void openMaidNameTag(EntityMaid maid) {}
 
     public void applyMaidAttackList(MaidAttackListMessage message) {}
+
+    public void applyItemCooldown(int itemId, int ticks) {}
+
+    public void applyMaidCount(int count, int limit) {}
 
     public void applyPlayerPower(float power) {}
 
