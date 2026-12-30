@@ -7,6 +7,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Random;
 
+import net.minecraft.block.Block;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.ai.EntityAITasks;
 import net.minecraft.entity.monster.EntityCreeper;
@@ -31,6 +32,7 @@ import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.bauble.IChestType;
 import com.github.tartaricacid.touhoulittlemaid.api.entity.data.TaskDataKey;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidFishedEvent;
+import com.github.tartaricacid.touhoulittlemaid.block.ModBlocks;
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidBoardGame;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidExtinguish;
@@ -213,6 +215,23 @@ public final class MaidPortBoundarySmoke {
     }
 
     private void checkValues(WorldServer world) {
+        class FairySounds extends EntityFairy {
+
+            FairySounds(WorldServer level) {
+                super(level);
+            }
+
+            void verify() {
+                check("mob.bat.loop".equals(getLivingSound()), "ambient substitute");
+                check("mob.bat.hurt".equals(getHurtSound()), "hurt substitute");
+                check("mob.bat.death".equals(getDeathSound()), "death substitute");
+            }
+        }
+        new FairySounds(world).verify();
+        check(
+            ModBlocks.STATUE.stepSound == Block.soundTypeGravel
+                && ModBlocks.GARAGE_KIT.stepSound == Block.soundTypeGravel,
+            "legacy mud substitute");
         double previous = GeneralConfig.shrineLampMaxStorage;
         try {
             GeneralConfig.shrineLampMaxStorage = 100;

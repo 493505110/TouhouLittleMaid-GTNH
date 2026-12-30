@@ -50,6 +50,7 @@ import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityComputer;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityKeyboard;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityMaidBed;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityPicnicMat;
+import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityStatue;
 import com.mojang.authlib.GameProfile;
 
 import cpw.mods.fml.common.FMLCommonHandler;
@@ -392,6 +393,7 @@ public final class MaidBedRenderSmoke {
         mat.setCenterPos(bedX, Y, bedZ);
         for (TileEntity tile : List.of(
             new TileEntityAltar(),
+            new TileEntityStatue(),
             mat,
             new TileEntityComputer(),
             new TileEntityKeyboard(),

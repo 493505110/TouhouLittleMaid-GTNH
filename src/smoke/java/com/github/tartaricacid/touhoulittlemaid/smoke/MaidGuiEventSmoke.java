@@ -29,11 +29,15 @@ import org.lwjgl.input.Keyboard;
 
 import com.github.tartaricacid.touhoulittlemaid.api.event.client.MaidContainerGuiEvent;
 import com.github.tartaricacid.touhoulittlemaid.clothconfig2.gui.ClothConfigScreen;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidActivity;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidBrain;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidSchedule;
 import com.github.tartaricacid.touhoulittlemaid.gui.AbstractMaidContainerGui;
 import com.github.tartaricacid.touhoulittlemaid.gui.GuiMaid;
 import com.github.tartaricacid.touhoulittlemaid.gui.GuiMaidAttackConfig;
 import com.github.tartaricacid.touhoulittlemaid.gui.widget.MaidSideTabButton;
+import com.github.tartaricacid.touhoulittlemaid.gui.widget.ScheduleButton;
 import com.github.tartaricacid.touhoulittlemaid.patchouli.client.book.gui.GuiBook;
 
 import cpw.mods.fml.common.FMLCommonHandler;
@@ -80,7 +84,9 @@ public final class MaidGuiEventSmoke {
     private boolean done;
     private boolean additionTooltipRendered;
     private EntityMaid serverMaid;
-    private int entityId = -1;
+    private volatile int entityId = -1;
+    private volatile int scheduleAck;
+    private int scheduleClicks;
     private GuiMaid gui;
     private GuiMaidAttackConfig attackConfigGui;
     private GuiButton injectedButton;
@@ -100,13 +106,28 @@ public final class MaidGuiEventSmoke {
         try {
             WorldServer world = MinecraftServer.getServer()
                 .worldServerForDimension(0);
-            if (world.playerEntities.isEmpty() || this.serverMaid != null) return;
+            if (world.playerEntities.isEmpty()) return;
+            if (serverMaid != null) {
+                if (scheduleAck < 2
+                    && serverMaid.getSchedule() == (scheduleAck == 0 ? MaidSchedule.ALL : MaidSchedule.DAY)) {
+                    require(
+                        serverMaid.getBrain()
+                            .getMemory(MaidBrain.HOME_SCHEDULE_WALK)
+                            .orElse(null) == MaidActivity.WORK,
+                        "same activity GUI switch requests walk " + scheduleAck);
+                    serverMaid.getBrain()
+                        .eraseMemory(MaidBrain.HOME_SCHEDULE_WALK);
+                    world.setWorldTime(1000);
+                    scheduleAck++;
+                }
+                return;
+            }
             EntityPlayer player = (EntityPlayer) world.playerEntities.get(0);
             world.getGameRules()
                 .setOrCreateGameRule("doMobSpawning", "false");
             world.getGameRules()
                 .setOrCreateGameRule("doDaylightCycle", "false");
-            world.setWorldTime(1000);
+            world.setWorldTime(13000);
             int x = (int) Math.floor(player.posX);
             int y = (int) Math.floor(player.posY);
             int z = (int) Math.floor(player.posZ);
@@ -118,6 +139,10 @@ public final class MaidGuiEventSmoke {
             this.serverMaid.setMaidOwner(player);
             this.serverMaid.setSitting(true);
             this.serverMaid.setPickupEnabled(false);
+            serverMaid.setSchedule(MaidSchedule.NIGHT);
+            serverMaid.setHomeMode(true);
+            serverMaid.getBrain()
+                .eraseMemory(MaidBrain.HOME_SCHEDULE_WALK);
             require(world.spawnEntityInWorld(this.serverMaid), "spawn GUI event maid");
             this.entityId = this.serverMaid.getEntityId();
         } catch (Throwable failure) {
@@ -193,6 +218,7 @@ public final class MaidGuiEventSmoke {
                 return;
             }
             if (this.gui == null) {
+                if (maid.getSchedule() != MaidSchedule.NIGHT || !maid.isHomeMode()) return;
                 this.gui = createGui(mc, maid);
                 mc.displayGuiScreen(this.gui);
                 require(mc.currentScreen == this.gui, "open native maid GUI");
@@ -201,6 +227,20 @@ public final class MaidGuiEventSmoke {
             require(mc.currentScreen == this.gui, "GUI event screen remains open");
             if (this.stage == CLICK_EXTENSION_BUTTON) {
                 if (this.renderEvents < 4 || this.tooltipEvents < 4) return;
+                if (scheduleAck < 2) {
+                    if (scheduleClicks == scheduleAck) {
+                        for (GuiButton button : buttonList(gui)) {
+                            if (button instanceof ScheduleButton) {
+                                clickButton(gui, button, mc.displayWidth);
+                                scheduleClicks++;
+                                return;
+                            }
+                        }
+                        throw new AssertionError("missing schedule button");
+                    }
+                    return;
+                }
+                require(maid.getSchedule() == MaidSchedule.DAY && scheduleClicks == 2, "GUI schedule cycle");
                 require(this.initEvents == 1, "one Init event per first GUI open");
                 require(this.eventOrder == 3, "Init, Render and Tooltip order");
                 require(this.firstInitLeft >= 0, "Init left coordinate");

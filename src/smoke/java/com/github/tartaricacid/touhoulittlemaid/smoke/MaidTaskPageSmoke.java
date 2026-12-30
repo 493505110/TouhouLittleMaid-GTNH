@@ -21,6 +21,8 @@ import net.minecraft.server.management.ItemInWorldManager;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
 
+import com.github.tartaricacid.touhoulittlemaid.block.ModBlocks;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.edible.CakeEdible;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
@@ -30,6 +32,8 @@ import com.github.tartaricacid.touhoulittlemaid.gui.MaidContainer;
 import com.github.tartaricacid.touhoulittlemaid.gui.MaidGuiHandler;
 import com.github.tartaricacid.touhoulittlemaid.gui.MaidTaskConfigContainer;
 import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
+import com.github.tartaricacid.touhoulittlemaid.network.MaidConfigMessage;
+import com.github.tartaricacid.touhoulittlemaid.network.MaidConfigMessageHandler;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidSoundPackMessage;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidSoundPackMessageHandler;
 import com.github.tartaricacid.touhoulittlemaid.network.MaidTaskMessage;
@@ -111,12 +115,59 @@ public final class MaidTaskPageSmoke {
         check(world.spawnEntityInWorld(maid), "spawn maid");
 
         verifyOpenLifecycle(world, player, maid);
+        Method flags = MaidConfigMessageHandler.class
+            .getDeclaredMethod("apply", MaidConfigMessage.class, EntityPlayerMP.class);
+        flags.setAccessible(true);
+        PathEntity path = setPath(maid);
+        for (int bit : new int[] { 2, 4, 2, 4 }) {
+            byte next = (byte) (maid.getFlags() ^ bit);
+            flags.invoke(new MaidConfigMessageHandler(), MaidConfigMessage.flags(maid.getEntityId(), next), player);
+            check(
+                maid.getFlags() == next && maid.getNavigator()
+                    .getPath() == path,
+                "toggle retains path " + bit);
+        }
+        maid.getNavigator()
+            .clearPathEntity();
+        CakeEdible cake = new CakeEdible();
+        ItemStack stack = new ItemStack(Items.cake);
+        int slot = MaidInventory.EQUIPMENT_SLOTS;
+        maid.getMaidInventory()
+            .setInventorySlotContents(slot, stack);
+        world.setBlock(36, 79, 33, ModBlocks.SNACK_CABINET);
+        world.getGameRules()
+            .setOrCreateGameRule("mobGriefing", "true");
+        check(cake.canPlaceAsFood(maid, stack, slot), "cake candidate");
+        world.getGameRules()
+            .setOrCreateGameRule("mobGriefing", "false");
+        check(
+            !cake.canPlaceAsFood(maid, stack, slot) && !cake.placeAsFood(maid, 36, 80, 33, stack, slot)
+                && stack.stackSize == 1
+                && world.isAirBlock(36, 80, 33),
+            "rule changed before placement");
+        world.getGameRules()
+            .setOrCreateGameRule("mobGriefing", "true");
+        check(
+            cake.placeAsFood(maid, 36, 80, 33, stack, slot) && maid.getMaidInventory()
+                .getStackInSlot(slot) == null,
+            "cake placed once");
 
         Container main = new MaidContainer(player.inventory, maid);
         player.openContainer = main;
         apply(player, maid, TaskAttack.ID);
         check(TaskAttack.ID.equals(maid.getTaskId()), "main-page task applied");
         check(player.openContainer == main && player.opens == 0, "main page retained");
+        java.lang.reflect.Field goals = EntityMaid.class.getDeclaredField("workGoals");
+        goals.setAccessible(true);
+        Object work = goals.get(maid);
+        Object brain = maid.getBrain();
+        MaidTaskConfigContainer config = new MaidTaskConfigContainer(player.inventory, maid);
+        config.onContainerClosed(player);
+        check(goals.get(maid) == work, "stale close leaves goals intact");
+        player.openContainer = config;
+        player.closeContainer();
+        check(goals.get(maid) != work && maid.getBrain() == brain, "active close rebuilds work only");
+        player.openContainer = main;
         apply(player, maid, "touhou_little_maid:missing_task");
         check(TaskIdle.ID.equals(maid.getTaskId()), "unknown task falls back to idle");
         apply(player, maid, TaskAttack.ID);

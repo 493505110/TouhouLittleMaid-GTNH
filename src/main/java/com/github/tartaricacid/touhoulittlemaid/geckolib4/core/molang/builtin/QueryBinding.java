@@ -1,5 +1,6 @@
 package com.github.tartaricacid.touhoulittlemaid.geckolib4.core.molang.builtin;
 
+import net.minecraft.client.renderer.ActiveRenderInfo;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.EnumAction;
@@ -48,7 +49,17 @@ public class QueryBinding extends ContextBinding {
         entityVar("is_sneaking", ctx -> ctx.entity().onGround && ctx.entity().isSneaking() ? 1.0D : 0.0D);
         entityVar("is_swimming", ctx -> ctx.entity() instanceof EntityMaid maid && maid.isMaidSwimming());
         entityVar("cardinal_facing_2d", ctx -> cardinalFacing(ctx.entity().rotationYaw));
-        entityVar("distance_from_camera", ctx -> ctx.mc().renderViewEntity == null ? 0 : ctx.mc().renderViewEntity.getDistanceToEntity(ctx.entity()));
+        entityVar("distance_from_camera", ctx -> {
+            EntityLivingBase view = ctx.mc().renderViewEntity;
+            if (view == null) return 0.0D;
+            // PORT: upstream QueryBinding uses the main camera. ActiveRenderInfo unprojects
+            // the near-plane center relative to the render origin, including third-person zoom.
+            double t = ctx.animationEvent() == null ? 1 : ctx.animationEvent().getPartialTick();
+            double x = view.lastTickPosX + (view.posX - view.lastTickPosX) * t + ActiveRenderInfo.objectX;
+            double y = view.lastTickPosY + (view.posY - view.lastTickPosY) * t + ActiveRenderInfo.objectY;
+            double z = view.lastTickPosZ + (view.posZ - view.lastTickPosZ) * t + ActiveRenderInfo.objectZ;
+            return Math.sqrt(ctx.entity().getDistanceSq(x, y, z));
+        });
         entityVar("eye_target_x_rotation", ctx -> ctx.entity().prevRotationPitch + (ctx.animationEvent() == null ? 0 : ctx.animationEvent().getPartialTick()) * (ctx.entity().rotationPitch - ctx.entity().prevRotationPitch));
         entityVar("eye_target_y_rotation", ctx -> ctx.entity().prevRotationYaw + (ctx.animationEvent() == null ? 0 : ctx.animationEvent().getPartialTick()) * (ctx.entity().rotationYaw - ctx.entity().prevRotationYaw));
         entityVar("walk_distance", ctx -> ctx.entity().distanceWalkedOnStepModified);

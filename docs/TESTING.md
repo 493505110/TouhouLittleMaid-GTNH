@@ -13740,3 +13740,33 @@ MaidUiFoxSmoke 在集成服将累计数量设为上限减一，客户端收到�
 - 集成服直接启动和提前清除相机冷却，客户端验证两次状态。该测试使用 200 tick 以留出界面操作时间，正常拍照为 20 tick。另测号角与铃客户端预判、平板收起后立即释放、初始平板数量限制。第 494、495 节引用的旧冷却 NBT 断言已换成临时计时状态检查。
 - 集成服创建关闭 AI 的自有女仆，调用仆人铃松手逻辑，召回后移到玩家前方 5 格处并在中间放置石墙。服务端逐 tick 验证前 199 tick 高亮，第 200 tick 关闭。客户端验证视线受阻且高亮同步，随后等待高亮和号角冷却消失。人工查看 `ui-bell-occluded.png`，墙面可见金色四角标记，快捷栏第一格可见号角冷却遮罩。
 - 未覆盖高延迟多人环境、Angelica、替换快捷栏的模组或跨维度切换时的冷却显示。
+
+## 497. 界面换班与渲染边界
+
+基于 1d5b1512，macOS、JDK 25，以下精简环境专项均构建通过。日志在本地 `_work/eight/` 的 gui.log、query.log 和 bed.log。
+
+```sh
+./gradlew --offline -I scripts/maid-task-page-smoke.gradle -PtaskPageSmokeNativeJdk=true -I scripts/maid-gui-event-smoke.gradle -PwithAngelica=false spotlessJavaApply build runServer runClient
+./gradlew --offline -I scripts/maid-port-boundary-smoke.gradle -I scripts/maid-molang-common-query-smoke.gradle -PwithAngelica=false spotlessJavaApply build runServer runClient
+./gradlew --offline -I scripts/maid-bed-render-smoke.gradle -PwithAngelica=false build runClient
+```
+
+- task-page 87 项。服务端保留同一条未走完的路径，分别开关拾取和骑乘。关闭旧容器不刷新，关闭当前任务配置容器重建工作目标并保留大脑对象。蛋糕选点后禁用 mobGriefing，拒绝放置且不扣物，恢复规则后放置并扣一件。
+- gui-event 在客户端实际点击两次日程按钮。家园模式下女仆保持坐姿，集成服先在 13000 tick 接收夜班转全天，清掉返家记忆并调至 1000 tick，再接收全天转白班。两次均检查 WORK 返家请求。此处用客户端创建的界面验证发包，行走和注视由 home-range 独立验证。该专项使用 `-PhomeRangeSmokeNativeJdk=true` 通过 15 例，默认 release 8 无法读取 Record。gui-pause 42 项，rideable-config 103 项，chair-pets 145 项，extinguish-local 20 例通过。
+- port-boundary 872 项，含信标降容同步、座高、钓钩替换、负损耗和消息往返。另确认妖精环境、受伤、死亡使用旧版蝙蝠声音，雕像和手办用砂砾声音替代泥巴。只核对声音标识和方块属性。
+- MoLang 生产解析器服务端 82 项、客户端 168 项。distance_from_camera 按渲染原点插值并加 ActiveRenderInfo 的反投影偏移。测试临时设置三组偏移并恢复，未模拟实际镜头碰撞。旧版取近裁剪面中心，与现代相机光心存在小偏差。
+- bed-render 1523 项。28 个原生视锥场景检查雕像、祭坛、野餐垫、电脑、键盘和书架的渲染盒相交。床另有遮挡和像素断言。祭坛四向矩阵见第 490 节。
+
+## 498. GTNH 整包跨版本存档与载具
+
+macOS、JDK 25、本地 GTNH 2.9.0 客户端副本，FML 报告加载 326 个模组，含测试控制器。只在隔离实例中使用新建的平坦世界 BoundaryClean。测试控制器会修改玩家背包和周围方块。
+
+1. 用 `./gradlew --offline -I scripts/maid-pack-boundary-smoke.gradle spotlessJavaApply build packageMaidPackBoundarySmoke` 编译并重混淆控制器。把 `_work/pack-boundary/tlm-check.jar` 和旧版正式包放入空白测试实例的 mods，启动参数加 `-Dtlm.phase=write`。
+2. 等待日志出现 `PACK_BOUNDARY_PASS write` 和集成服保存退出。保留一份原始测试世界，每次读取使用它的新副本。保持玩家身份不变，替换为当前正式包，改用 `-Dtlm.phase=read`。必须检查日志里的阶段 PASS 和正常退出，单凭退出码无法判断断言是否通过。
+3. 旧包 43dcf475 工作区 SHA-256 为 `1535002a11fd0ffa95552b79679715a0ba65be5e89378d4b043f98a0319240bf`，当前 1d5b1512 工作区为 `b6358f9855c5a26ded02509ce93053f9f55d379df10221e1d370f10f62a3b493`。本地日志在 `_work/eight/`。
+
+首次启动误用 Guava 15，改用实例清单的 17。首次写入时声音观察器重复跟踪实体，退出保存异常，弃用该世界。观察器改为空实现实体跟踪回调，客户端先断开并等待集成服停止，再关窗口。write2.log 通过生成高度、40 tick 后高度、无重力坐垫及两次 dig.cloth 事件检查。
+
+read.log 与 read2.log 分别在空手冲刺和空手回收时失败。检查整包 battlegear2-1.6.8-backhand 的 BattlemodeHookContainerClass.attackEntity，生存空手距离上限为 4.5 − 2.2 格，测试载具距离为 3 格。改为持铁剑，保留距离和原有速度断言。read2.log 确认坐垫和扫帚受击后冲刺结束、三轴速度仍为零。直接调用雷击回调，隔离火方块影响。另通过坐垫回收、最后一发灭火剂、近战和弹幕御币破损、原生寻路和辅助座位跨端同步。该轮在回收扫帚前已用尽手中御币。
+
+修复测试控制器的收尾顺序后，以 `old-world` 新副本执行 `read6.log`。客户端实际瞄准测试黏土并发送 1.7.10 方块使用包，服务器确认黏土转为雕像、最后一点凿子耐久耗尽且手持栈清空，日志出现 `PACK_CHISEL_PASS`；随后座位同步、扫帚回收掉落、相机最后一点耐久依次通过，最终出现 `PACK_BOUNDARY_PASS read` 并正常退出。此前 `read5.log` 没有凿子 marker，不能作为该用例通过证据。启动日志另有 AE2 CSV Export 后台线程 NPE，整包客户端继续启动且上述服务端断言完整通过。

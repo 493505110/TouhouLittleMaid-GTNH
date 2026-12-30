@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.ActiveRenderInfo;
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.SharedMonsterAttributes;
@@ -502,7 +503,23 @@ public final class MaidMolangCommonQuerySmoke {
         maid.rotationYaw = 60;
         number(maid, "query.eye_target_x_rotation", 20, true);
         number(maid, "query.eye_target_y_rotation", 40, true);
-        number(maid, "query.distance_from_camera", mc.renderViewEntity.getDistanceToEntity(maid), true);
+        EntityLivingBase view = mc.renderViewEntity;
+        float ox = ActiveRenderInfo.objectX, oy = ActiveRenderInfo.objectY, oz = ActiveRenderInfo.objectZ;
+        try {
+            for (float offset : new float[] { 0, -4, 2.5F }) {
+                ActiveRenderInfo.objectX = offset;
+                ActiveRenderInfo.objectY = -offset / 2;
+                ActiveRenderInfo.objectZ = offset / 4;
+                double x = (view.lastTickPosX + view.posX) / 2 + offset;
+                double y = (view.lastTickPosY + view.posY) / 2 - offset / 2;
+                double z = (view.lastTickPosZ + view.posZ) / 2 + offset / 4;
+                number(maid, "query.distance_from_camera", maid.getDistance(x, y, z), true);
+            }
+        } finally {
+            ActiveRenderInfo.objectX = ox;
+            ActiveRenderInfo.objectY = oy;
+            ActiveRenderInfo.objectZ = oz;
+        }
         number(maid, "query.is_first_person", mc.gameSettings.thirdPersonView == 0 ? 1 : 0, true);
         number(maid, "query.is_spectator", 0, true);
         number(

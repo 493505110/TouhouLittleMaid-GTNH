@@ -4,6 +4,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 import net.minecraft.entity.item.EntityBoat;
@@ -285,7 +286,7 @@ public final class MaidHomeRangeSmoke {
                 public void playSound(String name, double x, double y, double z, float volume, float pitch) {
                     if ("mob.endermen.portal".equals(name)) {
                         require(volume == 1 && pitch == 1, "portal volume and pitch");
-                        sounds.add(List.of(x, y, z));
+                        sounds.add(Arrays.asList(x, y, z));
                     }
                 }
             };
@@ -296,7 +297,8 @@ public final class MaidHomeRangeSmoke {
                 world.removeWorldAccess(listener);
             }
             require(
-                sounds.equals(List.of(List.of(54.5, 80.0, 32.5), List.of(maid.posX, maid.posY, maid.posZ))),
+                sounds.equals(
+                    Arrays.asList(Arrays.asList(54.5, 80.0, 32.5), Arrays.asList(maid.posX, maid.posY, maid.posZ))),
                 "ordered portal sounds " + sounds);
         }
         System.out.println("MAID_RETURN_PASS phases=3");
