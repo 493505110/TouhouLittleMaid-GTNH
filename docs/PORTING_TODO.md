@@ -11,6 +11,27 @@
       随附资源未使用的现代动态标签仍不承诺完整数据包标签语义。生产解析器的六种查询、
       `query` / `q` 别名、女仆 / 玩家 / 牛回退已通过 `TESTING.md` 第 321 节和第 497 节。
 
+### P3/P6 四项 1.7.10 运行时能力边界复查
+
+- [x] 玩家食物 Hook：女仆自用食物、金苹果、药水和扩展餐食均经
+      `IMaidMeal` / `MaidFoodEffects` / `MaidAfterEatEvent` 入口处理，并保留容器返还和
+      饰品回调。1.7.10 的 `ItemFood#onEaten` 与 `Item#onUsingTick` 强制要求
+      `EntityPlayer`，因此不能把任意模组的玩家食用 Hook 直接套到 `EntityMaid`；没有
+      专用适配器的自定义副作用继续不承诺通用执行。见 `TESTING.md` 第 11、149 节。
+- [x] 现代流体容器：背包水箱使用 `FluidContainerRegistry` 与 `IFluidContainerItem`，
+      已覆盖注册式容器、可变容量容器、双向转移、库存满时回滚和 NBT 守恒。1.7.10
+      没有现代流体 Capability，任意仅实现现代 Capability 的容器不会自动接入。见
+      `TESTING.md` 第 356 节。
+- [x] 现代库存 Capability：女仆库存使用 `MaidInventory` 与
+      `WirelessMaidInventory` 映射可用储物格和双手，并排除护甲、锁定格及黑名单格。
+      1.7.10 没有 Forge `IItemHandler` Capability，第三方只暴露该 Capability 的库存
+      不会被当作女仆可用库存；出现具体 GTNH 容器时按其 1.7.10 `IInventory` / 旧接口
+      单列适配。
+- [x] 第三方路径类型：寻路已使用 1.7.10 方块属性、碰撞盒和本端危险分类，覆盖原版
+      路径类型及已验证的特殊地板。1.7.10 没有现代 `getBlockPathType`、水浸、粉雪或
+      蜂蜜状态 Hook，因此未知模组路径类型和自定义碰撞回调不宣称通用等价。只有在
+      指定模组方块、版本和复现步骤后，才新增针对性的兼容任务。
+
 ### P2/P4 物品冷却同步与仆人铃高亮（基于 43dcf475）
 
 - [x] 1.7.10 缺少原版 ItemCooldowns。号角、仆人铃、相机、空平板和存有女仆的平板按玩家与物品分别计时，服务端向本人发送开始和结束消息。普通玩家使用各端玩家 tick，未正常更新的 Forge 假玩家沿用世界时间。相机由服务端成功拍摄后开始冷却，其余保留客户端预判。冷却不写入存档，快捷栏显示白色半透明遮罩。本次未覆盖背包、剪刀和容器内物品图标。

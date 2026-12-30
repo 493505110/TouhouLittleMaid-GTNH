@@ -822,6 +822,12 @@ AUD-29–33 已全部修复、逐片通过完整构建及各自原生专项，�
   将棋、弩 / 三叉戟 / 采蜜、自定义弹幕脚本及缺失现代模组集成。它们不计入上述九项新增缺陷。
 - 平台适配：现代 Brain / 网络 / 状态 / 字体 / 进度、Curios / JEI 等分别由本端实现、
   BaublesExpanded / NEI / Waila 等接管；原有钓鱼、JS 沙箱、食用钩子及第三方路径语义边界保留。
+- 四项容易误判为缺失的能力已单独复查：玩家食物只经本端 `IMaidMeal` 专用入口执行，
+  不通用调用要求 `EntityPlayer` 的任意模组 Hook；流体容器使用 1.7.10 的
+  `FluidContainerRegistry` / `IFluidContainerItem`；女仆库存使用本端
+  `MaidInventory` / `WirelessMaidInventory`，不伪造现代 `IItemHandler` Capability；
+  第三方路径类型依赖 1.7.10 方块属性和碰撞适配，未知现代 Hook 仍按具体方块单列。
+  这些是运行时契约边界，不是待补的现代 API 移植项。
 - 仍需验证 / 优化：大量活动女仆同屏的 FPS / tick、
   系统 IME 操作、带真实输出设备的听测。历史性能数据没有上游同场景对照，不能量化相对退化。
 - 初审发现 README 重载描述过时，现已纠正为启动或 F3+T 后加载，与第 304 节及生产重载流程一致。
