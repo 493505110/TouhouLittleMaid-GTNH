@@ -2,6 +2,8 @@
   "name": "patchouli.touhou_little_maid.book.name",
   "landing_text": "patchouli.touhou_little_maid.book.landing_text",
   "version": 5,
+  "i18n": true,
+  "show_progress": false,
   "categories": [
     "maid",
     "other",

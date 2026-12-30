@@ -457,9 +457,12 @@ public abstract class AbstractMaidContainerGui extends GuiContainer {
     }
 
     private void openGuideBook() {
-        MinecraftForge.EVENT_BUS.post(new OpenPatchouliBookEvent(this.maid, this.maid.getTask()));
-        if (Minecraft.getMinecraft().currentScreen == this) {
-            GuiBook.open(true);
+        IMaidTask task = this.maid.getTask();
+        MinecraftForge.EVENT_BUS.post(new OpenPatchouliBookEvent(this.maid, task));
+        // PORT: upstream compat/patchouli/OpenDefaultBook — leave other namespaces to their task providers.
+        if (Minecraft.getMinecraft().currentScreen == this && task.getId()
+            .startsWith(TouhouLittleMaid.MOD_ID + ":")) {
+            GuiBook.open(false);
         }
     }
 

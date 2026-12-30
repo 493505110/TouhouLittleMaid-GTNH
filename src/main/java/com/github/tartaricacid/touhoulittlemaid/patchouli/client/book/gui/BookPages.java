@@ -952,8 +952,16 @@ public final class BookPages {
                 }
             }
             ItemStack stack = switch (id) {
-                case "minecraft:red_wool", "minecraft:red_banner" -> new ItemStack(Blocks.wool, count, 14);
-                case "minecraft:totem_of_undying" -> new ItemStack(Items.book, count);
+                case "minecraft:red_wool" -> new ItemStack(Blocks.wool, count, 14);
+                case "minecraft:red_banner" -> {
+                    var banner = GameRegistry.findItem("etfuturum", "banner");
+                    // Et Futurum uses dye damage for banners, the reverse of wool metadata.
+                    yield banner == null ? new ItemStack(Blocks.wool, count, 14) : new ItemStack(banner, count, 1);
+                }
+                case "minecraft:totem_of_undying" -> {
+                    var totem = GameRegistry.findItem("etfuturum", "totem_of_undying");
+                    yield new ItemStack(totem == null ? Items.book : totem, count);
+                }
                 default -> {
                     ResourceLocation key = new ResourceLocation(id);
                     var registered = GameRegistry.findItem(key.getResourceDomain(), key.getResourcePath());
