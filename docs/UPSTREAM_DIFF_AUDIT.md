@@ -323,7 +323,12 @@
 
 ### MoLang 查询
 
-对照 QueryBinding 构造器及本端 MolangQueryFunctions.registerQuery。上游显式注册 57 个不同名称，本端 51 个。缺少 biome_has_all_tags、biome_has_any_tag、relative_block_has_all_tags、relative_block_has_any_tag、equipped_item_all_tags、equipped_item_any_tag。扫描本端资源目录下 629 个 JSON、JS、YML 或 molang 文件，直接出现的 query. 或 q. 名称共 17 个，均有对应注册。未覆盖动态表达式和外部模型包。
+对照 QueryBinding 构造器及本端 MolangQueryFunctions.registerQuery。历史静态清点曾记录上游 57 个、本端 51 个，
+并将 6 个标签查询列为缺口。当前本端已注册 `biome_has_all_tags`、`biome_has_any_tag`、
+`relative_block_has_all_tags`、`relative_block_has_any_tag`、`equipped_item_all_tags` 和
+`equipped_item_any_tag`，生产解析器专项已覆盖六种查询、`query` / `q` 别名及普通实体回退，
+见 `TESTING.md` 第 321 节和第 497 节。1.7.10 实现使用 BiomeDictionary、OreDictionary 和装备槽映射，
+不等同于现代数据包标签注册。动态表达式和外部模型包仍未逐项覆盖。
 
 ## 配置和渲染复查 93fd691b
 

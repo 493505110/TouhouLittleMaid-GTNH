@@ -3,6 +3,14 @@
 规则：任何发现的 API 降级、依赖缺失、行为差异都记录在这里，并标注阶段。
 完成的条目不删除，改为 `[x]` 并备注验证方式。
 
+### P4 MoLang 标签查询复查
+
+- [x] 补齐 `biome_has_all_tags`、`biome_has_any_tag`、`relative_block_has_all_tags`、
+      `relative_block_has_any_tag`、`equipped_item_all_tags` 和 `equipped_item_any_tag`。
+      1.7.10 端以 BiomeDictionary、OreDictionary 和本端装备槽映射提供等价查询；
+      随附资源未使用的现代动态标签仍不承诺完整数据包标签语义。生产解析器的六种查询、
+      `query` / `q` 别名、女仆 / 玩家 / 牛回退已通过 `TESTING.md` 第 321 节和第 497 节。
+
 ### P2/P4 物品冷却同步与仆人铃高亮（基于 43dcf475）
 
 - [x] 1.7.10 缺少原版 ItemCooldowns。号角、仆人铃、相机、空平板和存有女仆的平板按玩家与物品分别计时，服务端向本人发送开始和结束消息。普通玩家使用各端玩家 tick，未正常更新的 Forge 假玩家沿用世界时间。相机由服务端成功拍摄后开始冷却，其余保留客户端预判。冷却不写入存档，快捷栏显示白色半透明遮罩。本次未覆盖背包、剪刀和容器内物品图标。
