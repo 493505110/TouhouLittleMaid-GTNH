@@ -17,6 +17,7 @@ import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
 
 import com.github.tartaricacid.touhoulittlemaid.api.task.IFarmTask;
+import com.github.tartaricacid.touhoulittlemaid.compat.tconstruct.TConstructHarvestCompat;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.navigation.MaidPathFindingBFS;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
@@ -120,7 +121,7 @@ public class EntityAIMaidFarm extends EntityAIBase {
         }
         boolean harvested = canHarvest(this.targetX, this.targetY, this.targetZ);
         if (harvested) {
-            this.task.harvest(this.maid, this.targetX, this.targetY, this.targetZ);
+            harvest(this.maid, this.task, this.targetX, this.targetY, this.targetZ);
             this.maid.swingItem();
             MaidAchievements.MAID_FARM.award(this.maid.getOwner());
         }
@@ -130,6 +131,22 @@ public class EntityAIMaidFarm extends EntityAIBase {
         }
         if (harvested || plantAttempted) {
             resetTask();
+        }
+    }
+
+    /** Count only a completed harvest, before planting can change the same position again. */
+    public static void harvest(EntityMaid maid, IFarmTask task, int x, int y, int z) {
+        World world = maid.worldObj;
+        ItemStack tool = maid.getHeldItem();
+        if (!TConstructHarvestCompat.isTool(tool)) {
+            task.harvest(maid, x, y, z);
+            return;
+        }
+        Block block = world.getBlock(x, y, z);
+        int meta = world.getBlockMetadata(x, y, z);
+        task.harvest(maid, x, y, z);
+        if (world.getBlock(x, y, z) != block || world.getBlockMetadata(x, y, z) != meta) {
+            TConstructHarvestCompat.afterHarvest(maid, tool, block, meta, x, y, z);
         }
     }
 

@@ -13784,3 +13784,36 @@ macOS、JDK 25、精简独立服务端。脚本仅在隔离世界写入测试配
   错误元数据不匹配、NaN 跳过、独立 NBT 副本、原生效果、进食中断及容器返还。
 
 两项回归均未连接真人客户端，未运行完整 GTNH 整合包。正式包与 API 包均已核对新规则类。
+
+## 500. 匠魂近战可选兼容
+
+使用 JDK 25，将 GTNH 2.9.0 的 Mantle 和 TConstruct 两个发布包放在本地 `_work/`。
+脚本仅为本次测试服反混淆并加载这两个包。先跑原版武器，再跑匠魂武器。
+
+```powershell
+.\gradlew.bat -I scripts/maid-melee-smoke.gradle runServer
+.\gradlew.bat -I scripts/maid-melee-smoke.gradle -PmeleeTConstruct=true '-PcompatJars=_work/Mantle-0.5.4.jar;_work/TConstruct-1.14.123-GTNH.jar' runServer
+```
+
+匠魂用例通过 ToolBuilder 组装铁制阔剑、长剑、西洋剑和劈刀。对无甲牛的单次伤害
+分别为 7、7、4 和 12。测试将铁制部件自带的 `Unbreaking` 设为 0，排除随机免耗后
+验证命中消耗 1 耐久，无敌帧内被拒绝的攻击不扣耐久。
+另检查损坏标记开关和阔剑的 Fiery 强化。两组均让女仆运行 650 tick 的近战 AI，
+分别用原版铁剑和匠魂阔剑攻击固定僵尸。未覆盖完整整合包、真人联机及玩家专用招式。
+
+### Iguana Tweaks 工具升级
+
+在上述测试服中额外加载 GTNH 2.9.0 的 IguanaTweaksTConstruct，使用隔离目录生成的默认配置。
+
+```powershell
+.\gradlew.bat -I scripts/maid-melee-smoke.gradle -PmeleeIguana=true -PmeleeTConstruct=true '-PcompatJars=_work/Mantle-0.5.4.jar;_work/TConstruct-1.14.123-GTNH.jar;_work/IguanaTweaksTConstruct-2.7.15.jar' spotlessApply runServer
+```
+
+`MAID_IGUANA_PASS` 验证无主人不加经验、击杀剩余 4 点生命的牛获得 2 点工具经验、
+距下一级 1 点经验时攻击僵尸触发原生升级、目标拒绝伤害不加经验、女仆 NBT 重载后武器一致。
+测试用 Forge FakePlayer 代替主人，攻击者仍是女仆。升级可能提高下一击伤害，
+所以拒绝伤害的用例使用显式返回 false 的目标。
+
+调用农务 AI 的收获入口验证手斧收南瓜、鹤嘴锄收小麦各加 1 点，空收获不加经验，
+铲雪消耗 1 耐久且经验不变。直接传入原木、铁矿石测试预留接口，分别加 1、2 点。
+未新增采矿或伐木任务。650 tick 阔剑 AI 测试命中 45 次。

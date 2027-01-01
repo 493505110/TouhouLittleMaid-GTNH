@@ -80,6 +80,7 @@ import com.github.tartaricacid.touhoulittlemaid.api.task.meal.IMaidMeal;
 import com.github.tartaricacid.touhoulittlemaid.api.task.meal.MaidMealType;
 import com.github.tartaricacid.touhoulittlemaid.client.animation.MaidAnimatable;
 import com.github.tartaricacid.touhoulittlemaid.compat.etfuturum.EtFuturumMendingCompat;
+import com.github.tartaricacid.touhoulittlemaid.compat.tconstruct.TConstructMeleeCompat;
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidAmbient;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidBeg;
@@ -2040,6 +2041,19 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
         // PORT: EntityMob does this for mobs; the maid is not a mob, so the
         // arm swing (and therefore the swing animation state) needs it here.
         swingItem();
+        ItemStack held = getHeldItem();
+        boolean hit = TConstructMeleeCompat.isWeapon(held) ? TConstructMeleeCompat.attack(held, this, target)
+            : attackWithVanillaDamage(target);
+        if (!worldObj.isRemote) {
+            MinecraftForge.EVENT_BUS.post(new MaidHurtTarget.Post(this, target, hit));
+        }
+        if (getTask() instanceof IAttackTask attackTask && attackTask.hasExtraAttack(this, target)) {
+            return attackTask.doExtraAttack(this, target) && hit;
+        }
+        return hit;
+    }
+
+    private boolean attackWithVanillaDamage(Entity target) {
         float damage = (float) getEntityAttribute(SharedMonsterAttributes.attackDamage).getAttributeValue();
         int knockback = 0;
         if (target instanceof EntityLivingBase living) {
@@ -2077,10 +2091,6 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
                     this.maidInventory.setInventorySlotContents(MaidInventory.MAIN_HAND, null);
                 }
             }
-            MinecraftForge.EVENT_BUS.post(new MaidHurtTarget.Post(this, target, hit));
-        }
-        if (getTask() instanceof IAttackTask attackTask && attackTask.hasExtraAttack(this, target)) {
-            return attackTask.doExtraAttack(this, target) && hit;
         }
         return hit;
     }
@@ -2141,7 +2151,7 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
             return 4.0D;
         }
         Item item = held.getItem();
-        if (item instanceof ItemSword) {
+        if (item instanceof ItemSword || TConstructMeleeCompat.isWeapon(held)) {
             return 1.6D;
         }
         if (item instanceof ItemAxe) {

@@ -7,6 +7,12 @@ gradle.beforeProject { p ->
             def ignoreFixture = (p.findProperty('meleeIgnoreFixture') ?: 'false').toString().toBoolean()
             def serverDir = p.file("_work/maid-melee-smoke/seed-${seed}-${System.currentTimeMillis()}")
             def smoke = p.sourceSets.create('maidMeleeRegression')
+            def compatRuntime = p.configurations.create('maidMeleeCompatRuntime')
+            (p.findProperty('compatJars') ?: '').toString().split(';').findAll { !it.isBlank() }.each { path ->
+                def jar = p.file(path)
+                if (!jar.isFile()) throw new GradleException("Compatibility JAR not found: ${jar}")
+                p.dependencies.add(compatRuntime.name, p.modUtils.deobfuscate(p.files(jar)))
+            }
             smoke.java.srcDir(p.file('src/smoke/java'))
             smoke.java.include('**/MaidMeleeSmoke.java')
             smoke.compileClasspath += p.sourceSets.main.output + p.sourceSets.main.compileClasspath
@@ -26,7 +32,9 @@ gradle.beforeProject { p ->
             p.tasks.named('runServer', JavaExec).configure {
                 dependsOn(p.tasks.named(smoke.classesTaskName))
                 def modernServer = p.tasks.named('runServer25').get()
-                classpath = modernServer.classpath.plus(smoke.output)
+                classpath = modernServer.classpath.plus(smoke.output).plus(compatRuntime)
+                systemProperty('tlm.melee.tconstruct', (p.findProperty('meleeTConstruct') ?: 'false').toString())
+                systemProperty('tlm.melee.iguana', (p.findProperty('meleeIguana') ?: 'false').toString())
                 extraJvmArgs.addAll(modernServer.extraJvmArgs)
                 javaLauncher.set(p.javaToolchains.launcherFor {
                     languageVersion = JavaLanguageVersion.of(25)

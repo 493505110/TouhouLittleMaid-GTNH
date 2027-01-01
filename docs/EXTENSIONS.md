@@ -71,6 +71,17 @@
 夹具经 `mods/` 扫描与 `@LittleMaidExtension` 注册，覆盖专用服存档 / 穿脱 / 死亡、客户端模型及原生 GUI
 字段同步；这不表示任意已发布第三方附属或完整 GTNH 整包已验收。
 
+## 匠魂工具作业
+
+在服务端直接移除方块的采矿、伐木等任务可以复用
+`compat.tconstruct.TConstructHarvestCompat`。用 `canUse(stack, block, meta)` 判断工具是否适用。
+任务自身仍须检查工作范围、方块保护、采掘等级和掉落资格。保存原主手物品引用、方块和
+元数据，成功移除后调用一次 `afterHarvest(maid, stack, block, meta, x, y, z)`。
+此方法处理匠魂耐久和可选的 Iguana Tweaks 经验。调用者不要另扣耐久或添加经验。
+
+通过玩家破坏流程处理的方块不要再调用此接口。使用 `EntityAIMaidFarm` 的收获回调由
+农务 AI 在收获后、补种前统一处理，作物处理器也无需重复调用。
+
 ## 女仆任务数据
 
 扩展在 `registerTaskData` 中注册带命名空间的 `TaskDataKey`。键通过 `writeSaveData` / `readSaveData`

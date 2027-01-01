@@ -14,6 +14,7 @@ import net.minecraft.util.Direction;
 import net.minecraft.world.World;
 
 import com.github.tartaricacid.touhoulittlemaid.api.task.IFarmTask;
+import com.github.tartaricacid.touhoulittlemaid.compat.tconstruct.TConstructHarvestCompat;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidFarm;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
@@ -84,12 +85,16 @@ public class TaskMelon implements IFarmTask {
         World world = maid.worldObj;
         Block block = world.getBlock(x, y, z);
         ItemStack tool = maid.getHeldItem();
+        boolean tinkers = TConstructHarvestCompat.isTool(tool);
         if (block == Blocks.melon_block
+            && (!tinkers || TConstructHarvestCompat.canUse(tool, block, world.getBlockMetadata(x, y, z)))
             && EnchantmentHelper.getEnchantmentLevel(Enchantment.silkTouch.effectId, tool) > 0) {
             int metadata = world.getBlockMetadata(x, y, z);
             if (world.setBlockToAir(x, y, z)) {
                 world.playAuxSFX(2001, x, y, z, Block.getIdFromBlock(block) | (metadata << 12));
-                ToolDurability.hurtAndBreak(tool, 1, maid);
+                if (!tinkers) {
+                    ToolDurability.hurtAndBreak(tool, 1, maid);
+                }
                 MaidInventory inventory = maid.getMaidInventory();
                 if (tool.stackSize <= 0 && maid.getHeldItem() == tool) {
                     inventory.setInventorySlotContents(MaidInventory.MAIN_HAND, null);

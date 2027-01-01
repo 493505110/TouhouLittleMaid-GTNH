@@ -9,6 +9,7 @@ import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
 
 import com.github.tartaricacid.touhoulittlemaid.api.task.IAttackTask;
+import com.github.tartaricacid.touhoulittlemaid.compat.tconstruct.TConstructMeleeCompat;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidAttack;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityExtinguishingAgent;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
@@ -56,6 +57,9 @@ public class TaskAttack implements IAttackTask {
     }
 
     private static boolean isAssaultWeapon(ItemStack stack) {
+        if (TConstructMeleeCompat.isWeapon(stack)) {
+            return TConstructMeleeCompat.isUsable(stack);
+        }
         return stack != null && stack.stackSize > 0
             && stack.getAttributeModifiers()
                 .containsKey(SharedMonsterAttributes.attackDamage.getAttributeUnlocalizedName());

@@ -6,6 +6,7 @@ import net.minecraft.item.ItemSpade;
 import net.minecraft.item.ItemStack;
 
 import com.github.tartaricacid.touhoulittlemaid.api.task.IFarmTask;
+import com.github.tartaricacid.touhoulittlemaid.compat.tconstruct.TConstructHarvestCompat;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidFarm;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
@@ -47,7 +48,9 @@ public class TaskSnow implements IFarmTask {
         }
         ItemStack tool = maid.getHeldItem();
         boolean hasShovel = tool != null && tool.stackSize > 0 && tool.getItem() instanceof ItemSpade;
-        if (EntityAIMaidFarm.removeBlock(maid, x, y, z, hasShovel) && hasShovel) {
+        boolean collect = hasShovel || TConstructHarvestCompat
+            .canUse(tool, maid.worldObj.getBlock(x, y, z), maid.worldObj.getBlockMetadata(x, y, z));
+        if (EntityAIMaidFarm.removeBlock(maid, x, y, z, collect) && hasShovel) {
             ToolDurability.hurtAndBreak(tool, 1, maid);
             if (tool.stackSize <= 0 && maid.getHeldItem() == tool) {
                 maid.getMaidInventory()

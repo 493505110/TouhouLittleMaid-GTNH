@@ -15,6 +15,7 @@ import net.minecraft.entity.passive.EntityCow;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.server.MinecraftServer;
@@ -28,12 +29,17 @@ import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.common.util.FakePlayerFactory;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 
+import com.github.tartaricacid.touhoulittlemaid.compat.tconstruct.TConstructHarvestCompat;
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.EntityAIMaidFarm;
 import com.github.tartaricacid.touhoulittlemaid.entity.monster.EntityFairy;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidSchedule;
 import com.github.tartaricacid.touhoulittlemaid.task.TaskAttack;
+import com.github.tartaricacid.touhoulittlemaid.task.TaskMelon;
+import com.github.tartaricacid.touhoulittlemaid.task.TaskNormalFarm;
+import com.github.tartaricacid.touhoulittlemaid.task.TaskSnow;
 
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.Mod;
@@ -56,6 +62,7 @@ public class MaidMeleeSmoke {
     private EntityPlayer owner;
     private ForgeChunkManager.Ticket chunkTicket;
     private int aiHits;
+    private ItemStack tinkersSword;
     private int tick;
     private boolean done;
 
@@ -432,15 +439,164 @@ public class MaidMeleeSmoke {
         close(baby ? 0.85625D : 1.275D, fairy.getEyeHeight(), label + " scaled eye height");
     }
 
+    private ItemStack ironPart(String name) throws Exception {
+        Item part = (Item) Class.forName("tconstruct.tools.TinkerTools")
+            .getField(name)
+            .get(null);
+        return new ItemStack(part, 1, 2);
+    }
+
+    private void checkTConstruct() throws Exception {
+        Class<?> builder = Class.forName("tconstruct.library.crafting.ToolBuilder");
+        for (String guard : new String[] { "wideGuard", "handGuard", "crossbar", "largePlate" }) {
+            boolean cleaver = guard.equals("largePlate");
+            ItemStack sword = (ItemStack) builder
+                .getMethod(
+                    "buildTool",
+                    ItemStack.class,
+                    ItemStack.class,
+                    ItemStack.class,
+                    ItemStack.class,
+                    String.class)
+                .invoke(
+                    builder.getField("instance")
+                        .get(null),
+                    ironPart(cleaver ? "largeSwordBlade" : "swordBlade"),
+                    ironPart(cleaver ? "toughRod" : "toolRod"),
+                    ironPart(guard),
+                    cleaver ? ironPart("toughRod") : null,
+                    "");
+            require(sword != null, "build TiC weapon " + guard);
+            equip(sword);
+            require(TaskAttack.hasAssaultWeapon(maid), "TiC weapon recognized " + guard);
+            require(maid.getMeleeAttackCooldownTicks() == 12, "TiC sword cooldown");
+            NBTTagCompound tool = sword.getTagCompound()
+                .getCompoundTag("InfiTool");
+            // Iron's Reinforced I randomly skips wear. Isolate the cost of one successful hit.
+            tool.setInteger("Unbreaking", 0);
+            EntityCow cow = new EntityCow(world);
+            cow.getEntityAttribute(SharedMonsterAttributes.maxHealth)
+                .setBaseValue(100);
+            cow.setHealth(100);
+            require(maid.attackEntityAsMob(cow), "TiC hit " + guard);
+            require(cow.getHealth() < 100, "TiC damage");
+            require(tool.getInteger("Damage") == 1, "TiC single durability cost " + tool);
+            require(!maid.attackEntityAsMob(cow), "TiC rejected hit");
+            require(tool.getInteger("Damage") == 1, "no durability cost on rejected hit");
+            if (guard.equals("wideGuard")) {
+                tinkersSword = sword.copy();
+                tool.setInteger("Fiery", 5);
+                EntityCow fresh = new EntityCow(world);
+                require(maid.attackEntityAsMob(fresh) && fresh.isBurning(), "TiC Fiery modifier");
+            }
+            tool.setBoolean("Broken", true);
+            require(!TaskAttack.hasAssaultWeapon(maid), "broken TiC weapon");
+            require(!maid.attackEntityAsMob(new EntityCow(world)), "broken TiC attack");
+            tool.setBoolean("Broken", false);
+            require(TaskAttack.hasAssaultWeapon(maid), "repaired TiC weapon");
+            System.out.println(
+                "MAID_TIC_PASS " + sword.getItem()
+                    .getClass()
+                    .getSimpleName() + " damage=" + (100 - cow.getHealth()));
+        }
+    }
+
     @SubscribeEvent
     public void hurt(LivingHurtEvent event) {
         if (event.entityLiving == target && event.source.getEntity() == maid) {
-            close(8, event.ammount, "AI raw damage at tick " + tick);
+            if (tinkersSword == null) {
+                close(8, event.ammount, "AI raw damage at tick " + tick);
+            } else {
+                require(event.ammount > 2, "TiC AI weapon damage");
+            }
             aiHits++;
         }
     }
 
-    private void startAiScenario() {
+    private NBTTagCompound toolData(ItemStack stack) {
+        return stack.getTagCompound()
+            .getCompoundTag("InfiTool");
+    }
+
+    private ItemStack harvestTool(String head, String accessory) throws Exception {
+        Class<?> builder = Class.forName("tconstruct.library.crafting.ToolBuilder");
+        ItemStack stack = (ItemStack) builder
+            .getMethod("buildTool", ItemStack.class, ItemStack.class, ItemStack.class, String.class)
+            .invoke(
+                builder.getField("instance")
+                    .get(null),
+                ironPart(head),
+                ironPart("toolRod"),
+                accessory == null ? null : ironPart(accessory),
+                "");
+        require(stack != null, "build " + head);
+        toolData(stack).setInteger("Unbreaking", 0);
+        equip(stack);
+        return stack;
+    }
+
+    private void checkToolExperience() throws Exception {
+        ItemStack sword = tinkersSword.copy();
+        equip(sword);
+        NBTTagCompound data = toolData(sword);
+        require(data.hasKey("ToolEXP") && data.getLong("ToolEXP") == 0, "no XP without owner " + data);
+        EntityCow cow = new EntityCow(world);
+        cow.setHealth(4);
+        require(maid.attackEntityAsMob(cow), "XP attack");
+        require(data.getLong("ToolEXP") == 2, "animal XP capped by health " + data);
+        int level = data.getInteger("ToolLevel");
+        int needed = (int) Class.forName("iguanaman.iguanatweakstconstruct.leveling.LevelingLogic")
+            .getMethod("getRequiredXp", ItemStack.class, NBTTagCompound.class)
+            .invoke(null, sword, data);
+        data.setLong("ToolEXP", needed - 1);
+        EntityZombie mob = new EntityZombie(world);
+        require(maid.attackEntityAsMob(mob), "level up attack");
+        require(toolData(sword).getInteger("ToolLevel") == level + 1, "native level up " + toolData(sword));
+        long xp = toolData(sword).getLong("ToolEXP");
+        // A random level-up bonus can increase damage enough to bypass the previous hurt window.
+        EntityCow immune = new EntityCow(world) {
+
+            @Override
+            public boolean attackEntityFrom(DamageSource source, float amount) {
+                return false;
+            }
+        };
+        require(!maid.attackEntityAsMob(immune) && toolData(sword).getLong("ToolEXP") == xp, "rejected hit XP");
+        NBTTagCompound saved = new NBTTagCompound();
+        maid.writeToNBT(saved);
+        EntityMaid restored = new EntityMaid(world);
+        restored.readFromNBT(saved);
+        require(ItemStack.areItemStacksEqual(sword, restored.getHeldItem()), "leveled weapon reload");
+
+        ItemStack axe = harvestTool("hatchetHead", null);
+        world.setBlock(32, 80, 32, Blocks.pumpkin);
+        EntityAIMaidFarm.harvest(maid, new TaskMelon(), 32, 80, 32);
+        require(
+            toolData(axe).getLong("ToolEXP") == 1 && toolData(axe).getInteger("Damage") == 1,
+            "pumpkin XP and wear " + toolData(axe));
+        EntityAIMaidFarm.harvest(maid, new TaskMelon(), 32, 80, 32);
+        require(toolData(axe).getLong("ToolEXP") == 1, "empty harvest");
+        TConstructHarvestCompat.afterHarvest(maid, axe, Blocks.log, 0, 32, 80, 32);
+        require(toolData(axe).getLong("ToolEXP") == 2, "logging hook");
+        ItemStack pick = harvestTool("pickaxeHead", "binding");
+        TConstructHarvestCompat.afterHarvest(maid, pick, Blocks.iron_ore, 0, 32, 80, 32);
+        require(toolData(pick).getLong("ToolEXP") == 2, "ore hook " + toolData(pick));
+        ItemStack mattock = harvestTool("hatchetHead", "shovelHead");
+        world.setBlock(32, 79, 32, Blocks.farmland);
+        world.setBlock(32, 80, 32, Blocks.wheat, 7, 3);
+        EntityAIMaidFarm.harvest(maid, new TaskNormalFarm(), 32, 80, 32);
+        require(toolData(mattock).getLong("ToolEXP") == 1, "mattock XP " + toolData(mattock));
+        world.setBlock(32, 79, 32, Blocks.stone);
+        ItemStack shovel = harvestTool("shovelHead", null);
+        world.setBlock(32, 80, 32, Blocks.snow_layer);
+        EntityAIMaidFarm.harvest(maid, new TaskSnow(), 32, 80, 32);
+        require(
+            toolData(shovel).getLong("ToolEXP") == 0 && toolData(shovel).getInteger("Damage") == 1,
+            "snow blacklist and wear " + toolData(shovel));
+        System.out.println("MAID_IGUANA_PASS melee level reload pumpkin wheat snow logging ore");
+    }
+
+    private void startAiScenario() throws Exception {
         maid.setDead();
         owner = FakePlayerFactory.getMinecraft(world);
         owner.setPosition(32.5, 80, 35.5);
@@ -456,7 +612,10 @@ public class MaidMeleeSmoke {
         maid.setMaidOwner(owner);
         maid.setPosition(32.5, 80, 32.5);
         maid.setSchedule(MaidSchedule.ALL);
-        equip(new ItemStack(Items.iron_sword));
+        if (Boolean.getBoolean("tlm.melee.iguana")) {
+            checkToolExperience();
+        }
+        equip(tinkersSword == null ? new ItemStack(Items.iron_sword) : tinkersSword);
         require(maid.setTask(TaskAttack.ID), "set melee task");
         require(world.spawnEntityInWorld(maid), "spawn melee maid");
         target = new StationaryZombie(world);
@@ -540,16 +699,19 @@ public class MaidMeleeSmoke {
                     checkEnchantmentBehavior();
                     checkFairyFlightSpeed();
                     checkFairyGeometryAndArmor();
+                    if (Boolean.getBoolean("tlm.melee.tconstruct")) {
+                        checkTConstruct();
+                    }
                     startAiScenario();
                     break;
                 case 650:
                     require(!maid.isDead, "server must retain the AI maid");
                     require(maid.ticksExisted >= 535, "AI maid must receive world ticks count=" + maid.ticksExisted);
                     close(
-                        8,
+                        tinkersSword == null ? 8 : 2,
                         maid.getEntityAttribute(SharedMonsterAttributes.attackDamage)
                             .getAttributeValue(),
-                        "AI iron sword attribute");
+                        "AI melee attribute");
                     require(
                         aiHits > 0,
                         "AI must attack by tick 650 target=" + maid.getAttackTarget()
