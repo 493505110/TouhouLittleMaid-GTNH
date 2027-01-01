@@ -6,6 +6,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.potion.Potion;
 import net.minecraft.potion.PotionEffect;
 
+import com.github.tartaricacid.touhoulittlemaid.api.task.meal.MaidFoodRules;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 
 import cpw.mods.fml.common.ObfuscationReflectionHelper;
@@ -48,6 +49,7 @@ public final class MaidFoodEffects {
         } else if (stack.getItem() instanceof ItemFood food) {
             apply(maid, food);
         }
+        MaidFoodRules.apply(maid, stack);
     }
 
     public static void apply(EntityMaid maid, ItemFood food) {

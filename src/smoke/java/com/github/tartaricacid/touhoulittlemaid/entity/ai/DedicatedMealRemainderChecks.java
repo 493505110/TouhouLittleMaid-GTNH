@@ -17,6 +17,7 @@ import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.MinecraftForge;
 
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidAfterEatEvent;
+import com.github.tartaricacid.touhoulittlemaid.api.task.meal.MaidFoodRules;
 import com.github.tartaricacid.touhoulittlemaid.api.task.meal.MaidMealType;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
@@ -45,6 +46,18 @@ public final class DedicatedMealRemainderChecks {
     private boolean started;
 
     public static void registerItems() {
+        if (Boolean.getBoolean("tlm.mealRemainder.rules")) {
+            MaidFoodRules.register((ItemFood) Items.bread, (maid, portion) -> {
+                require(
+                    portion.stackSize == 1 && "original".equals(
+                        portion.getTagCompound()
+                            .getString("meal_payload")),
+                    "effect receives isolated tagged portion");
+                portion.getTagCompound()
+                    .setString("meal_payload", "changed");
+                portion.stackSize = 0;
+            });
+        }
         CONTAINER_FOOD.setContainerItem(Items.glass_bottle);
         GameRegistry.registerItem(WATER_FOOD, "meal_event_water_food");
         GameRegistry.registerItem(CONTAINER_FOOD, "meal_event_container_food");
@@ -113,6 +126,22 @@ public final class DedicatedMealRemainderChecks {
             if (food.getItem() == WATER_FOOD || food.getItem() == CONTAINER_FOOD) {
                 check(probe.maid.isPotionActive(Potion.waterBreathing), probe.label + ": food effects precede event");
             }
+            if (Boolean.getBoolean("tlm.mealRemainder.rules")) {
+                if (food.getItem() == Items.bread) {
+                    check(
+                        probe.maid.isPotionActive(Potion.moveSpeed)
+                            && probe.maid.getActivePotionEffect(Potion.moveSpeed)
+                                .getAmplifier() == 1
+                            && probe.maid.isPotionActive(Potion.fireResistance),
+                        "multiple effects before event");
+                    check(
+                        !probe.maid.isPotionActive(Potion.poison) && !probe.maid.isPotionActive(Potion.moveSlowdown),
+                        "invalid, zero chance, wrong metadata and cleared effects absent");
+                }
+                if (food.getItem() == CONTAINER_FOOD) {
+                    check(probe.maid.isPotionActive(Potion.moveSpeed), "extra and native effects coexist");
+                }
+            }
             if (probe.mutation == 1) {
                 food.stackSize += 2;
                 food.getTagCompound()
@@ -162,7 +191,13 @@ public final class DedicatedMealRemainderChecks {
         this.active = new Probe(maid, food, hand, amount - 1, mutation, true, label);
         maid.startMeal(hand, type);
         check(maid.isUsingItem(food), label + ": production meal starts with exact hand stack");
+        float beforeCompletion = maid.getHealth();
         finish(this.active);
+        if (soup && Boolean.getBoolean("tlm.mealRemainder.rules")) {
+            check(
+                maid.getHealth() == Math.min(maid.getMaxHealth(), beforeCompletion + 4.0F),
+                label + ": instant healing applied exactly once");
+        }
         ItemStack current = maid.getItemInHand(hand);
         ItemStack completed = hand == MaidInventory.MAIN_HAND ? current
             : firstStorage(maid.getMaidInventory(), mutation == 2 ? Items.stick : item);
@@ -229,6 +264,7 @@ public final class DedicatedMealRemainderChecks {
             count(maid.getMaidInventory(), Items.glass_bottle) == 0,
             label + ": interruption returns no unearned container");
         check(!maid.isPotionActive(Potion.waterBreathing), label + ": interruption applies no food effect");
+        check(!maid.isPotionActive(Potion.moveSpeed), label + ": interruption applies no configured effect");
         finishCase(maid);
     }
 

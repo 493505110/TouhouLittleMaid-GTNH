@@ -36,6 +36,18 @@ gradle.beforeProject { p ->
                     workingDir(serverDir)
                     serverDir.mkdirs()
                     new File(serverDir, 'eula.txt').text = 'eula=true\n'
+                    def config = new File(serverDir, 'config')
+                    config.mkdirs()
+                    new File(config, 'touhou_little_maid.cfg').text = '''general {
+    S:maidPathRules <
+        minecraft:wool * SLOW
+        minecraft:wool 16 AVOID
+        minecraft:wool 1 AVOID
+        minecraft:wool 2 STICKY
+        minecraft:wool 3 HOT
+    >
+}
+'''
                     def settings = new Properties()
                     settings.setProperty('server-ip', '127.0.0.1')
                     settings.setProperty('server-port', '0')

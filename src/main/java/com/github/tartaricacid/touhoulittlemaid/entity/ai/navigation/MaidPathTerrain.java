@@ -21,6 +21,8 @@ import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
 
+import com.github.tartaricacid.touhoulittlemaid.api.block.MaidPathRules;
+import com.github.tartaricacid.touhoulittlemaid.api.block.MaidPathRules.Risk;
 import com.github.tartaricacid.touhoulittlemaid.block.ModBlocks;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 
@@ -112,6 +114,9 @@ final class MaidPathTerrain {
     /** Classifies one logical node cell, then applies support, nearby hazards and rail context. */
     Terrain typeAt(int x, int y, int z) {
         Terrain type = rawTypeAt(x, y, z);
+        Risk floor = null;
+        Risk contact = riskAt(x, y, z);
+        if (contact == Risk.AVOID) return Terrain.DAMAGE_OTHER;
         if (!this.land && type == Terrain.WATER) {
             for (int[] direction : DIRECTIONS) {
                 if (isRawBlocked(x + direction[0], y + direction[1], z + direction[2])) {
@@ -125,11 +130,15 @@ final class MaidPathTerrain {
             type = below != Terrain.WALKABLE && below != Terrain.OPEN && below != Terrain.WATER && below != Terrain.LAVA
                 ? Terrain.WALKABLE
                 : Terrain.OPEN;
-            if (below == Terrain.DAMAGE_FIRE || below == Terrain.DAMAGE_OTHER) {
-                type = below;
-            }
+            floor = riskAt(x, y - 1, z);
+            if (floor == Risk.AVOID || below == Terrain.DAMAGE_OTHER) return Terrain.DAMAGE_OTHER;
+            if (below == Terrain.DAMAGE_FIRE) return Terrain.DAMAGE_FIRE;
         }
+        // Additional costs must never turn a fall, liquid or collision into a standing node.
         if (type == Terrain.WALKABLE) {
+            if (contact == Risk.HOT || floor == Risk.HOT) return Terrain.DAMAGE_FIRE;
+            if (contact == Risk.STICKY || floor == Risk.STICKY) return Terrain.STICKY_HONEY;
+            if (contact == Risk.SLOW || floor == Risk.SLOW) return Terrain.SLOW;
             type = nearbyTypeAt(x, y, z);
         }
         if (this.land && type == Terrain.DOOR_WOOD_CLOSED) {
@@ -287,6 +296,11 @@ final class MaidPathTerrain {
         return rawTypeAt(x, y, z) == Terrain.BLOCKED;
     }
 
+    private Risk riskAt(int x, int y, int z) {
+        if (MaidPathRules.isEmpty() || !this.world.blockExists(x, y, z)) return null;
+        return MaidPathRules.at(this.world, this.world.getBlock(x, y, z), x, y, z);
+    }
+
     private Terrain nearbyTypeAt(int x, int y, int z) {
         // WalkNodeEvaluator scans 24 cells in x/y/z order; the first match, including water, wins.
         for (int dx = -1; dx <= 1; dx++) {
@@ -296,10 +310,11 @@ final class MaidPathTerrain {
                         continue;
                     }
                     Block block = this.world.getBlock(x + dx, y + dy, z + dz);
-                    if (block == Blocks.cactus) {
+                    Risk risk = MaidPathRules.at(this.world, block, x + dx, y + dy, z + dz);
+                    if (risk == Risk.AVOID || block == Blocks.cactus) {
                         return Terrain.DANGER_OTHER;
                     }
-                    if (isBurning(block, x + dx, y + dy, z + dz)) {
+                    if (risk == Risk.HOT || isBurning(block, x + dx, y + dy, z + dz)) {
                         return Terrain.DANGER_FIRE;
                     }
                     if (block.getMaterial() == Material.water) {
@@ -334,6 +349,8 @@ final class MaidPathTerrain {
         WATER_BORDER(4),
         RAIL(0),
         UNPASSABLE_RAIL(-1),
+        SLOW(8),
+        STICKY_HONEY(8),
         DANGER_FIRE(8),
         DAMAGE_FIRE(16),
         DANGER_OTHER(8),

@@ -194,8 +194,9 @@ public final class ExampleExtension implements ILittleMaid {
   取出部分物品仍发布 `TakeOff`。Shift 取出每次成功转移只发布一次，载荷数量为实际移出的数量，
   保留物品 NBT。装备槽、玩家末影箱、背包专用功能槽及直接库存操作不属于该事件。
   父事件在本端保留为可实例化类，以兼容 Forge 1.7.10 注册父类型监听器时的反射实例化。
-- `MaidAfterEatEvent` 在服务端应用食物效果后发布，不可取消。`getFoodAfterEat()` 返回一件已吃食物的
-  独立副本，覆盖定时进食、居家即时餐及主人喂金苹果；修改该副本不会改写玩家或女仆的剩余库存。
+- `MaidAfterEatEvent` 在服务端应用食物效果并扣减数量后发布，不可取消。定时进食、居家餐、
+  主人喂金苹果的 `getFoodAfterEat()` 都返回扣减后的原栈，数量可能为零。监听器修改它可能改变库存。
+  若要读取独立的一份食物，请使用下文的 `MaidFoodRules`。
 - `MaidTickEvent` 在客户端和服务端的女仆 `onUpdate` 入口发布，可取消。
   取消后跳过原生实体更新、Brain、物品使用及饰品 tick；取消解除后继续更新。
   1.7.10 的 `World` 在调用实体前递增 `ticksExisted`，这个世界级年龄计数仍会增长。
@@ -213,3 +214,34 @@ public final class ExampleExtension implements ILittleMaid {
 的库存包装、侧面权限、绑定许可、打开人数、容器槽引用、取消事件和物品守恒；同次验证包含真实 IronChest 6.1.13。
 通用完整 GTNH 包与双客户端已有历史验收；新增扩展契约的独立附属、整包及联机场景仍按 `PORTING_TODO.md` 的补充验收逐项记录。
 聊天 AI、TTS、STT 和缺失现代模组的集成回调继续遵守 `PLAN.md` 的范围排除。
+
+## 通用寻路与食物规则
+
+在服务端或单人游戏的 `config/touhou_little_maid.cfg` 中编辑已有的 `general` 分类，重启生效。
+两项列表默认空白。以下示例把橙色羊毛设为禁行，其他羊毛设为减速。女仆每次吃面包
+都会获得 10 秒速度 I，另有 25% 概率解除中毒。示例只演示语法，不随模组启用。
+
+```text
+general {
+    S:maidPathRules <
+        minecraft:wool * SLOW
+        minecraft:wool 1 AVOID
+    >
+    S:maidFoodEffects <
+        minecraft:bread * 1 200 0 1
+        minecraft:bread * 19 0 0 0.25
+    >
+}
+```
+
+- 路径每行依次写方块注册名、元数据（0–15 或 `*`）、风险。后写的规则覆盖相同状态。
+  `AVOID` 禁行，`HOT` 代价 16，`SLOW` 代价 8，`STICKY` 代价 8 且限制从该处向上跨步。
+  高温和禁行方块还会影响邻近路线。这些规则只影响寻路判断，不改变方块碰撞箱、移动速度或实际伤害。
+- 食物每行依次写 `ItemFood` 注册名、物品损伤值（非负整数或 `*`）、当前实例药水 ID、
+  持续 tick、增幅（0–127，0 为 I 级）、概率（0–1）。持续时间 0 表示清除，正数对瞬时效果执行一次。
+  每行独立判定，按顺序应用，同种药水沿用游戏合并规则。无效行记录警告后跳过。
+- 附属可在初始化时调用 `api.block.MaidPathRules.register(block, meta, risk)`（-1 匹配全部状态），
+  或 `api.task.meal.MaidFoodRules.register(food, (maid, portion) -> { ... })`。
+  食物回调在默认效果之后、扣减和事件之前执行，每个回调获得单份含 NBT 的独立副本。
+  回调只负责附加效果，消耗与容器返还仍由原流程处理。完全接管进食的 `IMaidMeal` 自行决定完成逻辑。
+  上述规则不改变选餐顺序和黑名单，也不会调用要求 `EntityPlayer` 的第三方进食方法。

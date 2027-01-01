@@ -13770,3 +13770,17 @@ macOS、JDK 25、本地 GTNH 2.9.0 客户端副本，FML 报告加载 326 个模
 read.log 与 read2.log 分别在空手冲刺和空手回收时失败。检查整包 battlegear2-1.6.8-backhand 的 BattlemodeHookContainerClass.attackEntity，生存空手距离上限为 4.5 − 2.2 格，测试载具距离为 3 格。改为持铁剑，保留距离和原有速度断言。read2.log 确认坐垫和扫帚受击后冲刺结束、三轴速度仍为零。直接调用雷击回调，隔离火方块影响。另通过坐垫回收、最后一发灭火剂、近战和弹幕御币破损、原生寻路和辅助座位跨端同步。该轮在回收扫帚前已用尽手中御币。
 
 修复测试控制器的收尾顺序后，以 `old-world` 新副本执行 `read6.log`。客户端实际瞄准测试黏土并发送 1.7.10 方块使用包，服务器确认黏土转为雕像、最后一点凿子耐久耗尽且手持栈清空，日志出现 `PACK_CHISEL_PASS`；随后座位同步、扫帚回收掉落、相机最后一点耐久依次通过，最终出现 `PACK_BOUNDARY_PASS read` 并正常退出。此前 `read5.log` 没有凿子 marker，不能作为该用例通过证据。启动日志另有 AE2 CSV Export 后台线程 NPE，整包客户端继续启动且上述服务端断言完整通过。
+
+## 499. 通用寻路与食物规则
+
+macOS、JDK 25、精简独立服务端。脚本仅在隔离世界写入测试配置。两条命令均通过完整构建和服务端断言。
+
+- `./gradlew --offline -I scripts/maid-land-path-smoke.gradle -PmaidLandPathSmokeNativeJdk=true spotlessApply build runServer`
+  共 47 项 PASS。以羊毛元数据测试通配与覆盖、禁行、减速、高温、黏性地面跨步限制、
+  食物 BFS 和路径平滑。非法元数据 16 被跳过，后续规则生效。
+- `./gradlew --offline -I scripts/maid-meal-remainder-smoke.gradle -PmealRemainderDir=_work/maid-meal-remainder-smoke/rules-final-01 spotlessApply build runServer`
+  共 80 例、3444 项检查、2560 次实体更新。复跑请换一个未使用的目录。
+  用面包、蘑菇煲和测试模组食物验证多效果、瞬时治疗、移除效果、概率 0 与 1、
+  错误元数据不匹配、NaN 跳过、独立 NBT 副本、原生效果、进食中断及容器返还。
+
+两项回归均未连接真人客户端，未运行完整 GTNH 整合包。正式包与 API 包均已核对新规则类。

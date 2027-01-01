@@ -40,11 +40,28 @@ gradle.beforeProject { p ->
                 javaLauncher.set(p.javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) })
                 systemProperty('gradlestart.bouncerServer', 'com.gtnewhorizons.retrofuturabootstrap.Main')
                 systemProperty('tlm.mealRemainder.mode', mode)
+                systemProperty('tlm.mealRemainder.rules', 'true')
                 doFirst {
                     if (run.exists()) throw new GradleException('Meal remainder smoke requires a fresh world: ' + run)
                     run.mkdirs()
                     workingDir(run)
                     new File(run, 'eula.txt').text = 'eula=true\n'
+                    def config = new File(run, 'config')
+                    config.mkdirs()
+                    new File(config, 'touhou_little_maid.cfg').text = '''general {
+    S:maidFoodEffects <
+        minecraft:mushroom_stew * 6 1 0 1
+        minecraft:bread * 1 200 1 1
+        minecraft:bread 0 12 80 0 1
+        minecraft:bread * 19 80 0 NaN
+        minecraft:bread * 19 80 0 0
+        minecraft:bread 1 19 80 0 1
+        minecraft:bread * 2 80 0 1
+        minecraft:bread * 2 0 0 1
+        tlm_meal_remainder_smoke:meal_event_container_food * 1 200 0 1
+    >
+}
+'''
                     def settings = new Properties()
                     ['server-ip':'127.0.0.1', 'server-port':'0', 'online-mode':'false', 'level-name':'world',
                      'level-type':'FLAT', 'level-seed':'0', 'generate-structures':'false', 'spawn-animals':'true',

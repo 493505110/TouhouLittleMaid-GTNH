@@ -108,6 +108,10 @@ public final class MaidLandPathSmoke {
             probe("ONE_SIDE_BLOCKED", this::oneSideBlocked);
             probe("CORNER_CUT_BLOCKED", this::blockedCorner);
             probe("DIAGONAL_OPENABLE_DOOR", this::doorCorner);
+            probe("RULE_AVOID_FLOOR", () -> ruleFloor(1, false));
+            probe("RULE_SLOW_FLOOR", () -> ruleFloor(0, true));
+            probe("RULE_HOT_FLOOR", () -> ruleFloor(3, true));
+            probe("RULE_STICKY_STEP", this::stickyStep);
             probe("CLEAR_LAND_SHORTCUT", this::clearShortcut);
             probe("FIRE_ONLY_CORRIDOR_POSITIVE_COST", () -> hazardCorridor(Blocks.fire, true));
             probe("FIRE_SAFE_ROUTE", () -> safeRoute(Blocks.fire));
@@ -227,6 +231,25 @@ public final class MaidLandPathSmoke {
             new MaidPathFindingBFS(maid).canPathReach(HAZARD_X, Y, Z - 1),
             "food BFS accepts positive-cost hazard neighbors");
         return xyz;
+    }
+
+    private void ruleFloor(int meta, boolean passable) {
+        world.setBlock(HAZARD_X, Y - 1, Z, Blocks.wool, meta, 2);
+        checkRoutes(TARGET_X, Y, Z, passable);
+        fill(X - 1, Y, Z - 1, TARGET_X + 1, Y + 1, Z + 1, Blocks.air);
+        require(
+            !directShortcut(maid, X + 0.5D, Y + 0.5D, Z + 0.5D, TARGET_X + 0.5D, Y + 0.5D, Z + 0.5D),
+            "configured risk prevents shortcut");
+    }
+
+    private void stickyStep() {
+        fill(X, Y, Z, X + 1, Y + 3, Z, Blocks.air);
+        world.setBlock(X + 1, Y, Z, Blocks.stone, 0, 2);
+        PathPoint from = new PathPoint(X, Y, Z);
+        PathPoint to = new PathPoint(X + 1, Y + 1, Z);
+        require(MaidLandNodeEvaluatorProbe.hasNeighbor(maid, from, to), "ordinary step");
+        world.setBlock(X, Y - 1, Z, Blocks.wool, 2, 2);
+        require(!MaidLandNodeEvaluatorProbe.hasNeighbor(maid, from, to), "sticky floor prevents step");
     }
 
     private void clearShortcut() {

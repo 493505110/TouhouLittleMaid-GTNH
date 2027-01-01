@@ -152,7 +152,7 @@ final class MaidLandNodeEvaluator {
         if (terrainCost(new PathPoint(from.xCoord, from.yCoord + 1, from.zCoord)) < 0) {
             return 0;
         }
-        // Modern STICKY_HONEY disables stepping; 1.7.10 has no honey block/state. Water does not disable it.
+        if (type(from) == MaidPathTerrain.Terrain.STICKY_HONEY) return 0;
         return MathHelper.floor_float(Math.max(1.0F, this.maid.stepHeight));
     }
 

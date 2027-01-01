@@ -23,6 +23,8 @@ import net.minecraftforge.common.config.Property;
  */
 public final class GeneralConfig {
 
+    private static String[] pathRules = new String[0];
+    private static String[] foodRules = new String[0];
     private static final String CATEGORY_GENERAL = "general";
     private static final String TWILIGHT_FOREST_DIMENSION = "twilightforest:twilight_forest";
     public static final List<String> DEFAULT_MEAL_BLACKLIST = List
@@ -116,6 +118,11 @@ public final class GeneralConfig {
 
     public static Configuration getConfiguration() {
         return configuration;
+    }
+
+    public static void registerCompatibilityRules() {
+        MaidCompatibilityRules.paths(pathRules);
+        MaidCompatibilityRules.foods(foodRules);
     }
 
     public static void load(File file) {
@@ -222,6 +229,16 @@ public final class GeneralConfig {
             "fairyAttackTargets",
             "Entity IDs attacked by maid fairies after players (1.7.10 equivalent of the upstream entity type tag)",
             DEFAULT_FAIRY_ATTACK_TARGETS);
+        pathRules = configuration.getStringList(
+            "maidPathRules",
+            CATEGORY_GENERAL,
+            new String[0],
+            "One per line: mod:block metadata|* AVOID|HOT|SLOW|STICKY. Later lines override. Restart required.");
+        foodRules = configuration.getStringList(
+            "maidFoodEffects",
+            CATEGORY_GENERAL,
+            new String[0],
+            "One per line: mod:item metadata|* potionId ticks amplifier probability(0..1). Use 0 ticks to remove. Effects stack in order. Restart required.");
         maidWorkMealsBlockList = readList(
             "maidWorkMealsBlockList",
             "Item registry names skipped when the maid takes a work meal",

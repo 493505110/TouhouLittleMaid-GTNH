@@ -343,6 +343,7 @@ public class CommonProxy {
         MaidChestLoot.registerVillageLoot();
         UndyingTotemBauble.register();
         MaidExtensions.init();
+        GeneralConfig.registerCompatibilityRules();
         FairySpawnHandler.register();
         com.github.tartaricacid.touhoulittlemaid.compat.waila.WailaCompat.register();
     }
