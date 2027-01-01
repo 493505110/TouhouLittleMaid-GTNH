@@ -1,0 +1,20 @@
+// Add any additional repositories for your dependencies here.
+
+repositories {
+    // These legacy coordinates have JARs on Forge Maven but no POMs.
+    // Reuse RetroFuturaGradle's artifact-aware repository to avoid mirror timeouts in CI.
+    exclusiveContent {
+        forRepositories(getByName("forge"))
+        filter {
+            includeVersion("org.scala-lang", "scala-parser-combinators_2.11", "1.0.1")
+            includeVersion("org.scala-lang", "scala-swing_2.11", "1.0.1")
+            includeVersion("org.scala-lang", "scala-xml_2.11", "1.0.2")
+        }
+    }
+
+    // Molang / mclib used by the vendored Geckolib runtime.
+    maven {
+        name = "GeckoLib Cloudsmith"
+        url = uri("https://dl.cloudsmith.io/public/geckolib3/geckolib/maven/")
+    }
+}
