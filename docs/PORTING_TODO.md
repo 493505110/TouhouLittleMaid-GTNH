@@ -4072,3 +4072,8 @@ P5 / P6 真人听测统一追踪于上方「P5 — 声音播放与上游对齐�
 - [x] P2 / P5 / AUD-98：相机使用普通 Item 属性与客户端 20 cloud 反馈；拍摄前关闭本体 home，保留照片掉落取消保护并恢复原 home / 三类日程点 / 维度 / configured 状态。DF38 的取消回滚专项在 Java 17 / 25 专服均通过；同 SHA 的完整 visual 实际输出 `MAID_CAMERA_CLOUD_PASS clouds=20 clientPrediction=true`，不将客户端预测当作网络收包，见第 426 节。
 - [x] P4 / AUD-100：`/tlm backup get <player>` 目标解析成功后的备份列表、文件列表与交付结果发给目标玩家。DF38 的 Java 17 / 25 专服 read 均通过 `DEDICATED_BACKUP_QUERY_RECIPIENT_PASS targetPlayer=true commandSender=false`，见第 426 节。
 - [x] P2 / P4 / AUD-99：外部扩展 / 转换事件指定的照片按实体注册类型恢复真实女仆子类，先发布 ToMaid 再加载完整 NBT，保留原 UUID / 主人 / 子类字段；子类死亡胶片按上游写基础女仆 ID。相机 live / backup 两个生成入口也按上游写基础 ID；backup 先按注册类型构造 / 加载实际子类，保存专属字段，使 ToItem 观察真实子类实例。独立 addon 八场景专项及两种相机生成入口的真实子类转换 / 基础 ID 断言已随 DF38 的 Java 17 / 25 专服双阶段通过，见第 426 节。
+
+### P3 / P5 — GTNH 2.9.0 农场与主人提示
+
+- Natura 2.8.24 的 N Crops 继承 BlockBush，大麦和棉花分别在 metadata 3 / 8 成熟。普通采棉按原模组右键行为回到 6 并收一份棉花，持锄沿用破坏模式。共用种子按物品损伤值 0 / 1 播种到 0 / 4，避免棉花变成大麦。
+- Wawla 1.3.4-GTNH 通过 Forge UsernameCache 查主人，联机客户端可能缺缓存。女仆 Waila 提示仅在当前世界能按 UUID 找到主人时替换已有的未知玩家行，保留原有归属和工作范围检查。

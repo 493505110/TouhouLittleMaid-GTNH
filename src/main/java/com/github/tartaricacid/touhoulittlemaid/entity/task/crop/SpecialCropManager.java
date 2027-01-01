@@ -11,6 +11,8 @@ import net.minecraft.item.Item;
 
 import com.github.tartaricacid.touhoulittlemaid.api.task.ISpecialCropHandler;
 
+import cpw.mods.fml.common.registry.GameRegistry;
+
 /** Registry for normal-farm seed and crop overrides. */
 public final class SpecialCropManager {
 
@@ -30,6 +32,17 @@ public final class SpecialCropManager {
         ITEM_SEED_HANDLERS.putIfAbsent(Items.nether_wart, handler);
         BLOCK_CROP_HANDLERS.putIfAbsent(Blocks.nether_wart, handler);
         initialized = true;
+    }
+
+    public static synchronized void registerNatura() {
+        Block crops = GameRegistry.findBlock("Natura", "N Crops");
+        Item seeds = GameRegistry.findItem("Natura", "barley.seed");
+        Item produce = GameRegistry.findItem("Natura", "barleyFood");
+        if (crops != null && crops != Blocks.air && seeds != null && produce != null) {
+            NaturaCropHandler handler = new NaturaCropHandler(produce);
+            ITEM_SEED_HANDLERS.putIfAbsent(seeds, handler);
+            BLOCK_CROP_HANDLERS.putIfAbsent(crops, handler);
+        }
     }
 
     public static synchronized void add(Item seed, Block crop, ISpecialCropHandler handler) {

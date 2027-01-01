@@ -69,6 +69,11 @@ public final class MaidBlockPlacement {
 
     /** Places a farm seed with native hooks; the farm AI applies the returned one-seed cost. */
     public static int plant(World world, int x, int y, int z, ItemStack source) {
+        return plant(world, x, y, z, source, -1);
+    }
+
+    /** Some ItemSeeds encode the crop variant on the stack, outside IPlantable's world-only lookup. */
+    public static int plant(World world, int x, int y, int z, ItemStack source, int seedMetadata) {
         if (!(world instanceof WorldServer server) || world.isRemote
             || source == null
             || source.stackSize <= 0
@@ -93,8 +98,8 @@ public final class MaidBlockPlacement {
             || !world.canPlaceEntityOnSide(block, x, y, z, false, 1, null, source)) {
             return 0;
         }
-        int initialMetadata = itemBlock == null ? plantable.getPlantMetadata(world, x, y, z)
-            : itemBlock.getMetadata(source.getItemDamage());
+        int initialMetadata = itemBlock != null ? itemBlock.getMetadata(source.getItemDamage())
+            : seedMetadata >= 0 ? seedMetadata : plantable.getPlantMetadata(world, x, y, z);
         float hitY = clickedY + 1 - y;
         int metadata = block.onBlockPlaced(world, x, y, z, 1, 0.5F, hitY, 0.5F, initialMetadata);
         FakePlayer actor = createActor(server, x, clickedY, z, source);

@@ -346,6 +346,7 @@ public class CommonProxy {
         MaidModelSpawnCatalog.reload();
         MaidChestLoot.registerVillageLoot();
         UndyingTotemBauble.register();
+        com.github.tartaricacid.touhoulittlemaid.entity.task.crop.SpecialCropManager.registerNatura();
         MaidExtensions.init();
         GeneralConfig.registerCompatibilityRules();
         FairySpawnHandler.register();

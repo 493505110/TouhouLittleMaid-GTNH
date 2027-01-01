@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.util.StatCollector;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
@@ -77,6 +78,20 @@ public final class WailaCompat {
     private static void appendMaidInfo(List<String> tip, EntityMaid maid) {
         if (!maid.isTamed()) {
             return;
+        }
+        // Wawla uses the local Forge UsernameCache, which can be empty on a dedicated server connection.
+        if (maid.getOwner() instanceof EntityPlayer owner) {
+            String label = StatCollector.translateToLocal("tooltip.wawla.owner") + ":";
+            String unknown = StatCollector.translateToLocal("tooltip.wawla.unknownplayer");
+            for (int i = 0; i < tip.size(); i++) {
+                String line = tip.get(i);
+                if (line.startsWith(label) && line.substring(label.length())
+                    .trim()
+                    .equals(unknown)) {
+                    tip.set(i, label + " " + owner.getCommandSenderName());
+                    break;
+                }
+            }
         }
         tip.add(
             infoLine(
