@@ -3094,11 +3094,6 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
         tasks.addTask(2, new EntityAIMaidPanic(this));
         tasks.addTask(3, new EntityAIMaidReturnHome(this));
         tasks.addTask(3, new EntityAIMaidFollowOwnerVehicle(this));
-        // PORT: upstream registers MaidFollowOwnerTask in Activity.CORE, where
-        // it runs alongside the task activity and is only suppressed by home
-        // mode / sitting. Keep it always on instead of modelling follow as a
-        // selectable task.
-        tasks.addTask(4, new EntityAIMaidFollowOwner(this));
         tasks.addTask(4, new EntityAIMaidBeg(this));
         tasks.addTask(5, new EntityAIMaidHome(this));
         tasks.addTask(6, this.edibleBlockAI);
@@ -3106,6 +3101,9 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
         // PORT: upstream MaidBrain#registerCoreGoals keeps pickup active in every task/activity.
         tasks.addTask(6, new EntityAIMaidBeg(this, true));
         tasks.addTask(6, new EntityAIMaidPickupItems(this));
+        // PORT: upstream MaidFollowOwnerTask runs in CORE beside the active task.
+        // Run after work goals and leave their scheduler state active while following.
+        tasks.addTask(7, new EntityAIMaidFollowOwner(this));
         tasks.addTask(7, new EntityAIMaidAmbient(this, false));
         tasks.addTask(7, new EntityAIMaidAmbient(this, true));
     }

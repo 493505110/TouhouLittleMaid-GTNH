@@ -19,15 +19,14 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
  *
  * <p>
  * PORT: 1.7.10 has no Brain runtime, so this is an {@code EntityAIBase}. The
- * path is recomputed every {@link #REPATH_INTERVAL} ticks and immediately
- * whenever the navigator reports no path — a single failed path used to leave
- * the maid idle until the next interval.
+ * target sink is approximated by periodically refreshing the owner target and
+ * retrying completed or failed paths while the follow goal remains active.
  * </p>
  */
 public class EntityAIMaidFollowOwner extends EntityAIBase {
 
     private static final double STOP_DISTANCE = 2.0D;
-    private static final int REPATH_INTERVAL = 5;
+    private static final int REPATH_INTERVAL = 10;
     /** Recompute when the owner wandered this far from the current path end. */
     private static final double TARGET_MOVE_SQ = 4.0D;
 
@@ -41,7 +40,9 @@ public class EntityAIMaidFollowOwner extends EntityAIBase {
 
     public EntityAIMaidFollowOwner(EntityMaid maid) {
         this.maid = maid;
-        setMutexBits(3);
+        // The Brain's movement sink runs beside work behaviors. Keep those goals
+        // active and let this later-scheduled goal own the final navigation update.
+        setMutexBits(0);
     }
 
     @Override
