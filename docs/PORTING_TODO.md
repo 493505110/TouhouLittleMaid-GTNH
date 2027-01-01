@@ -1812,6 +1812,10 @@ P5 / P6 真人听测统一追踪于上方「P5 — 声音播放与上游对齐�
       覆盖直接设置、部分取出和关闭取出，背包格排除；NBT 恢复静默加载。
       已验证原版钓鱼附魔查询、六槽同步消息编解码、带附魔物品 NBT 往返及完整 Brain 回归，
       见 `TESTING.md` 第 151 节。
+- [x] P3 / P6：对齐上游 `EntityMaid#getTypeName`。1.7.10 的 `getCommandSenderName()` 在自定义名和
+      `MaidTypeNameEvent` 均未指定名称时读取当前模型名，缺失时沿用原版实体名，不写入 `CustomName`。
+      客户端沿用模型选择器语言；服务端返回纯文本，使用模型包英文翻译或 `StatCollector`。
+      内置名称不额外增加随机生成候选。用 `scripts/maid-model-spawn-smoke.gradle` 验证换模、命名和重载。
 - [x] P3 / P6：移植 `MaidTypeNameEvent` 和客户端 `RenderMaidEvent` 的取消 / 名称语义。
       前者参与无自定义名称时的 `getCommandSenderName` 解析；后者取消时跳过本端模型、名称标签和气泡绘制。
       客户端事件路径及服务端名称覆盖专项见 `TESTING.md` 第 152 节。

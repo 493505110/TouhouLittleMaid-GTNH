@@ -166,6 +166,11 @@ public class ClientProxy extends CommonProxy {
     }
 
     @Override
+    public String clientMaidModelName(String modelId) {
+        return MaidModelPacks.exists(modelId) ? MaidModelPacks.getDisplayName(modelId) : null;
+    }
+
+    @Override
     public String garageKitModelName(String modelId) {
         if (!MaidModelPacks.exists(modelId)) {
             return super.garageKitModelName(modelId);

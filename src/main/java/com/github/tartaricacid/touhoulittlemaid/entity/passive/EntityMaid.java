@@ -487,9 +487,14 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
         try {
             MaidTypeNameEvent event = new MaidTypeNameEvent(this);
             MinecraftForge.EVENT_BUS.post(event);
-            return event.getTypeName() == null ? super.getCommandSenderName()
-                : event.getTypeName()
+            if (event.getTypeName() != null) {
+                return event.getTypeName()
                     .getUnformattedText();
+            }
+            // PORT: upstream EntityMaid#getTypeName resolves the current model without setting CustomName.
+            String name = this.worldObj.isRemote ? TouhouLittleMaid.PROXY.clientMaidModelName(getModelId())
+                : MaidModelSpawnCatalog.displayName(getModelId());
+            return name == null || name.isBlank() ? super.getCommandSenderName() : name;
         } finally {
             this.resolvingTypeName = false;
         }

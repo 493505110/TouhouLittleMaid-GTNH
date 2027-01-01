@@ -72,7 +72,7 @@ public final class MaidModelSpawnSmoke {
     private void inspectModelPacks(Path root) throws Exception {
         Path folder = Files.createDirectories(root.resolve("folder-pack/assets/folder"));
         String folderJson = "{\"pack_name\":\"folder\",\"model_list\":["
-            + "{\"model_id\":\"folder:maid\",\"extra_textures\":[\"folder:textures/alt.png\"]},"
+            + "{\"model_id\":\"folder:maid\",\"name\":\"Alice\",\"extra_textures\":[\"folder:textures/alt.png\"]},"
             + "{\"model_id\":\"folder:easter\",\"easter_egg\":{}}]}";
         Files.write(folder.resolve("maid_model.json"), folderJson.getBytes(StandardCharsets.UTF_8));
 
@@ -98,6 +98,7 @@ public final class MaidModelSpawnSmoke {
         String variant = "folder:maid_" + Hashing.md5()
             .hashString("textures/alt.png", StandardCharsets.UTF_8);
         Set<String> expected = Set.of("folder:maid", variant, "zipmod:maid");
+        require("Alice".equals(MaidModelSpawnCatalog.displayName(variant)), "texture variant shares base name");
         require(
             new HashSet<>(MaidModelSpawnCatalog.modelIds()).equals(expected),
             "folder and zip metadata yield only selectable base and texture variant IDs");
@@ -132,6 +133,7 @@ public final class MaidModelSpawnSmoke {
             "random selection is drawn from the available server IDs");
 
         EntityMaid spawned = new EntityMaid(world);
+        require("Reimu Hakurei".equals(spawned.getCommandSenderName()), "bundled model has a server name");
         require(MaidSkins.DEFAULT.equals(spawned.getSkinId()), "fresh maid starts with the native default model");
         spawned.onSpawnWithEgg(null);
         require(
@@ -147,12 +149,22 @@ public final class MaidModelSpawnSmoke {
             restored.getSkinId()
                 .equals(spawned.getSkinId()),
             "selected DATA_SKIN value survives entity NBT roundtrip");
+        spawned.setSkinId("folder:maid");
+        require("Alice".equals(spawned.getCommandSenderName()), "literal model name");
+        spawned.setSkinId("zipmod:maid");
+        require("Bob".equals(spawned.getCommandSenderName()), "model change resolves ZIP translation");
+        spawned.setCustomNameTag("Carol");
+        spawned.setSkinId("folder:maid");
+        require("Carol".equals(spawned.getCommandSenderName()), "custom name survives model change");
+        spawned.setCustomNameTag("");
+        require("Alice".equals(spawned.getCommandSenderName()), "clearing name restores current model name");
         spawned.setDead();
         restored.setDead();
         scenario("onSpawnWithEgg updates synchronized model data and persistence");
 
         Path empty = Files.createDirectories(Paths.get("maid-model-spawn-empty"));
         MaidModelSpawnCatalog.reload(empty);
+        require(MaidModelSpawnCatalog.displayName("folder:maid") == null, "reload drops removed names");
         require(
             MaidModelSpawnCatalog.modelIds()
                 .isEmpty(),
@@ -170,6 +182,7 @@ public final class MaidModelSpawnSmoke {
         try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(path))) {
             writeZipEntry(zip, "assets/zipmod/", null);
             writeZipEntry(zip, "assets/zipmod/maid_model.json", contents);
+            writeZipEntry(zip, "assets/zipmod/lang/en_us.json", "{\"model.zipmod.maid.name\":\"Bob\"}");
             writeZipEntry(zip, "assets/Invalid-domain/", null);
             writeZipEntry(zip, "assets/Invalid-domain/maid_model.json", contents.replace("zipmod:maid", "upper:maid"));
             writeZipEntry(zip, "assets/nodir/maid_model.json", contents.replace("zipmod:maid", "missingdir:maid"));

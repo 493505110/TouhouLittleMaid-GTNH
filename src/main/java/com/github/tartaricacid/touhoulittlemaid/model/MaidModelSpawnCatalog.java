@@ -12,8 +12,11 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.Enumeration;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import java.util.regex.Matcher;
@@ -22,6 +25,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
 import net.minecraft.util.ResourceLocation;
+import net.minecraft.util.StatCollector;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.google.common.hash.Hashing;
@@ -31,7 +35,7 @@ import com.google.gson.JsonParser;
 
 /**
  * PORT: upstream {@code entity/info/ServerCustomPackLoader} and
- * {@code ServerMaidModels}; the server only needs model IDs to initialize new maids.
+ * {@code ServerMaidModels}; load names and spawn IDs without client assets.
  */
 public final class MaidModelSpawnCatalog {
 
@@ -40,7 +44,23 @@ public final class MaidModelSpawnCatalog {
     // Upstream ServerCustomPackLoader only visits ZIP directory entries matching assets/<domain>/.
     private static final Pattern ZIP_DOMAIN = Pattern.compile("^assets/([\\w.]+)/$");
     private static final Pattern MODEL_ID = Pattern.compile("[a-z0-9_.-]+:[a-z0-9/._-]+");
-    private static volatile List<String> modelIds = List.of();
+    private static volatile Catalog catalog = new Catalog(List.of(), Map.of(), Map.of());
+
+    private record Catalog(List<String> ids, Map<String, String> names, Map<String, String> english) {}
+
+    public static String displayName(String id) {
+        Catalog snapshot = catalog;
+        String name = snapshot.names()
+            .get(id);
+        if (name == null || !name.startsWith("{") || !name.endsWith("}")) {
+            return name;
+        }
+        String key = name.substring(1, name.length() - 1);
+        String translated = snapshot.english()
+            .get(key);
+        return translated != null ? translated
+            : StatCollector.canTranslate(key) ? StatCollector.translateToLocal(key) : null;
+    }
 
     private MaidModelSpawnCatalog() {}
 
@@ -50,7 +70,8 @@ public final class MaidModelSpawnCatalog {
     }
 
     static synchronized void reload(Path directory) {
-        Set<String> discovered = new LinkedHashSet<>();
+        Map<String, String> discovered = new LinkedHashMap<>();
+        Map<String, String> english = new HashMap<>();
         try {
             Files.createDirectories(directory);
             File[] packs = directory.toFile()
@@ -59,32 +80,35 @@ public final class MaidModelSpawnCatalog {
                 Arrays.sort(packs, Comparator.comparing(File::getName));
                 for (File pack : packs) {
                     if (pack.isDirectory()) {
-                        readFolderPack(pack, discovered);
+                        readFolderPack(pack, discovered, english);
                     } else if (pack.isFile() && pack.getName()
                         .endsWith(".zip")) {
-                            readZipPack(pack, discovered);
+                            readZipPack(pack, discovered, english);
                         }
                 }
             }
         } catch (IOException | SecurityException e) {
             TouhouLittleMaid.LOGGER.warn("Failed to scan server maid model packs in {}", directory, e);
         }
-        modelIds = List.copyOf(discovered);
+        List<String> modelIds = List.copyOf(discovered.keySet());
+        // Dedicated servers do not install the bundled client pack. Keep it out of the spawn pool.
+        loadBundledNames(discovered, english);
+        catalog = new Catalog(modelIds, Map.copyOf(discovered), Map.copyOf(english));
         TouhouLittleMaid.LOGGER
             .info("Loaded {} server-selectable maid model IDs from {}", modelIds.size(), directory.toAbsolutePath());
     }
 
     /** Returns {@code null} when the server has no selectable custom-pack models. */
     public static String randomModelId(Random random) {
-        List<String> snapshot = modelIds;
+        List<String> snapshot = catalog.ids();
         return snapshot.isEmpty() ? null : snapshot.get(random.nextInt(snapshot.size()));
     }
 
     static List<String> modelIds() {
-        return modelIds;
+        return catalog.ids();
     }
 
-    private static void readFolderPack(File pack, Set<String> discovered) {
+    private static void readFolderPack(File pack, Map<String, String> discovered, Map<String, String> english) {
         File assets = new File(pack, "assets");
         File[] domains = assets.listFiles(File::isDirectory);
         if (domains == null) {
@@ -92,6 +116,14 @@ public final class MaidModelSpawnCatalog {
         }
         Arrays.sort(domains, Comparator.comparing(File::getName));
         for (File domain : domains) {
+            File[] languages = new File(domain, "lang").listFiles();
+            if (languages != null) {
+                for (File file : languages) {
+                    if (file.isFile() && isEnglish(file.getName())) {
+                        loadEnglish(file.getName(), () -> Files.newInputStream(file.toPath()), english);
+                    }
+                }
+            }
             File manifest = new File(domain, MANIFEST);
             if (manifest.isFile()) {
                 try (InputStream stream = Files.newInputStream(manifest.toPath())) {
@@ -103,7 +135,7 @@ public final class MaidModelSpawnCatalog {
         }
     }
 
-    private static void readZipPack(File pack, Set<String> discovered) {
+    private static void readZipPack(File pack, Map<String, String> discovered, Map<String, String> english) {
         try (ZipFile zip = new ZipFile(pack)) {
             List<ZipEntry> entries = new ArrayList<>();
             Enumeration<? extends ZipEntry> enumeration = zip.entries();
@@ -113,6 +145,11 @@ public final class MaidModelSpawnCatalog {
             entries.sort(Comparator.comparing(ZipEntry::getName));
             Set<String> domains = new LinkedHashSet<>();
             for (ZipEntry entry : entries) {
+                String[] parts = entry.getName()
+                    .split("/");
+                if (parts.length == 4 && parts[0].equals("assets") && parts[2].equals("lang") && isEnglish(parts[3])) {
+                    loadEnglish(parts[3], () -> zip.getInputStream(entry), english);
+                }
                 Matcher path = ZIP_DOMAIN.matcher(entry.getName());
                 if (entry.isDirectory() && path.matches()) {
                     domains.add(path.group(1));
@@ -135,7 +172,49 @@ public final class MaidModelSpawnCatalog {
         }
     }
 
-    private static void readManifest(InputStream stream, String source, Set<String> discovered) throws IOException {
+    private static boolean isEnglish(String file) {
+        return file.equalsIgnoreCase("en_us.json") || file.equalsIgnoreCase("en_us.lang");
+    }
+
+    private interface LanguageSource {
+
+        InputStream open() throws IOException;
+    }
+
+    private static void loadEnglish(String file, LanguageSource source, Map<String, String> english) {
+        try (InputStream input = source.open()) {
+            english.putAll(PackLanguageReader.read(input, file.equalsIgnoreCase("en_us.json")));
+        } catch (IOException | RuntimeException e) {
+            TouhouLittleMaid.LOGGER.warn("Cannot read model translations {}", file, e);
+        }
+    }
+
+    private static void loadBundledNames(Map<String, String> names, Map<String, String> english) {
+        for (String domain : List.of(
+            "touhou_little_maid",
+            "touhou_little_maid_old",
+            "touhou_little_maid_seihou",
+            "authors_and_credits",
+            "geckolib",
+            "minecraft_15th")) {
+            String base = "/assets/touhou_little_maid/tlm_custom_pack/touhou_little_maid-1.0.0/assets/" + domain + "/";
+            try (InputStream manifest = MaidModelSpawnCatalog.class.getResourceAsStream(base + MANIFEST);
+                InputStream lang = MaidModelSpawnCatalog.class.getResourceAsStream(base + "lang/en_us.json")) {
+                if (manifest != null) {
+                    readManifest(manifest, base, names);
+                }
+                if (lang != null) {
+                    PackLanguageReader.read(lang, true)
+                        .forEach(english::putIfAbsent);
+                }
+            } catch (IOException | RuntimeException e) {
+                TouhouLittleMaid.LOGGER.warn("Cannot load bundled model names for {}", domain, e);
+            }
+        }
+    }
+
+    private static void readManifest(InputStream stream, String source, Map<String, String> discovered)
+        throws IOException {
         JsonElement rootElement = new JsonParser().parse(new InputStreamReader(stream, StandardCharsets.UTF_8));
         if (rootElement == null || !rootElement.isJsonObject()) {
             TouhouLittleMaid.LOGGER.warn("Ignoring invalid maid model manifest {}", source);
@@ -190,19 +269,22 @@ public final class MaidModelSpawnCatalog {
                     extraTexturePaths.add(new ResourceLocation(texture.getAsString()).getResourcePath());
                 }
             }
-            models.add(new ModelMetadata(modelId, extraTexturePaths, hasEasterEgg));
+            JsonElement label = descriptor.get("name");
+            String name = label != null && label.isJsonPrimitive() ? label.getAsString()
+                : "{model." + modelId.replace(':', '.') + ".name}";
+            models.add(new ModelMetadata(modelId, name, extraTexturePaths, hasEasterEgg));
         }
 
         for (ModelMetadata model : models) {
             if (model.easterEgg()) {
                 continue;
             }
-            discovered.add(model.id());
+            discovered.putIfAbsent(model.id(), model.name());
             for (String texturePath : model.extraTexturePaths()) {
                 String variant = model.id() + "_"
                     + Hashing.md5()
                         .hashString(texturePath, StandardCharsets.UTF_8);
-                discovered.add(normalizeModelId(variant));
+                discovered.putIfAbsent(normalizeModelId(variant), model.name());
             }
         }
     }
@@ -217,5 +299,5 @@ public final class MaidModelSpawnCatalog {
         return normalized;
     }
 
-    private record ModelMetadata(String id, List<String> extraTexturePaths, boolean easterEgg) {}
+    private record ModelMetadata(String id, String name, List<String> extraTexturePaths, boolean easterEgg) {}
 }

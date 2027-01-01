@@ -264,6 +264,10 @@ public class CommonProxy {
 
     public void reloadClientMaidModelPacks() {}
 
+    public String clientMaidModelName(String modelId) {
+        return null;
+    }
+
     public void playMaidSound(int entityId, String soundName) {}
 
     public void openServantBellSetGui(EntityMaid maid) {}
