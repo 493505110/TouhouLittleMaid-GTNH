@@ -203,8 +203,13 @@ public class RenderMaid extends RendererLivingEntity {
                 bindTexture(entry.texture());
             }
             BoneMatrixStack matrices = new BoneMatrixStack();
-            for (AnimatedGeoBone bone : model.topLevelBones()) {
-                renderBone(bone, maid, entry, matrices, bodyAlpha);
+            BodyOverlay overlay = new BodyOverlay();
+            try {
+                for (AnimatedGeoBone bone : model.topLevelBones()) {
+                    renderBone(bone, maid, entry, matrices, bodyAlpha, overlay);
+                }
+            } finally {
+                overlay.end();
             }
             if (entry.showBackpack() && model.backpackBones()
                 .isEmpty()) {
@@ -237,7 +242,7 @@ public class RenderMaid extends RendererLivingEntity {
     }
 
     private void renderBone(AnimatedGeoBone bone, EntityMaid maid, MaidModelEntry entry, BoneMatrixStack matrices,
-        float bodyAlpha) {
+        float bodyAlpha, BodyOverlay overlay) {
         if (bone.isHidden()) {
             return;
         }
@@ -259,18 +264,22 @@ public class RenderMaid extends RendererLivingEntity {
             GL11.glRotatef((float) Math.toDegrees(bone.getRotationY()), 0.0F, 1.0F, 0.0F);
             GL11.glRotatef((float) Math.toDegrees(bone.getRotationX()), 1.0F, 0.0F, 0.0F);
             GL11.glTranslatef(-px, -py, -pz);
-            if (bodyAlpha == 1.0F) {
-                renderMesh(geo.cubes(), maid, bodyAlpha);
-            } else if (bodyAlpha > 0.0F) {
-                renderTranslucentMesh(geo.cubes(), maid, bodyAlpha);
+            GeoMesh mesh = geo.cubes();
+            if (bodyAlpha > 0.0F && mesh != null && mesh.cubeCount() > 0) {
+                overlay.beginIfNeeded(maid);
+                if (bodyAlpha == 1.0F) {
+                    renderMesh(mesh, bodyAlpha);
+                } else {
+                    renderTranslucentMesh(mesh, bodyAlpha);
+                }
             }
             for (AnimatedGeoBone child : bone.children()) {
-                renderBone(child, maid, entry, matrices, bodyAlpha);
+                renderBone(child, maid, entry, matrices, bodyAlpha, overlay);
             }
             // Layer pass: the bone matrix is still in scope, so held items and
             // armor can be drawn in the model's own space. Drawing after the
             // children keeps the model texture bound for them.
-            renderBoneLayers(bone, maid, entry);
+            renderBoneLayers(bone, maid, entry, overlay);
         } finally {
             matrices.pop();
         }
@@ -287,7 +296,7 @@ public class RenderMaid extends RendererLivingEntity {
      * conditional clips (for example {@code head:default}).
      * </p>
      */
-    private void renderBoneLayers(AnimatedGeoBone bone, EntityMaid maid, MaidModelEntry entry) {
+    private void renderBoneLayers(AnimatedGeoBone bone, EntityMaid maid, MaidModelEntry entry, BodyOverlay overlay) {
         if (Math.abs(bone.getScaleX()) < 1.0E-4F || Math.abs(bone.getScaleY()) < 1.0E-4F
             || Math.abs(bone.getScaleZ()) < 1.0E-4F) {
             return;
@@ -300,6 +309,7 @@ public class RenderMaid extends RendererLivingEntity {
             && !"BackpackLocator".equals(name)) {
             return;
         }
+        overlay.end();
         // The bone matrix keeps its origin at the parent-space origin; mesh
         // vertices already carry the pivot. An external model (ItemRenderer /
         // ModelBiped) has to be moved onto the pivot first.
@@ -585,7 +595,7 @@ public class RenderMaid extends RendererLivingEntity {
         }
     }
 
-    private void renderTranslucentMesh(GeoMesh mesh, EntityMaid maid, float alpha) {
+    private void renderTranslucentMesh(GeoMesh mesh, float alpha) {
         GL11.glPushAttrib(
             GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT | GL11.GL_CURRENT_BIT);
         try {
@@ -593,30 +603,39 @@ public class RenderMaid extends RendererLivingEntity {
             GL11.glEnable(GL11.GL_BLEND);
             GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
             GL11.glAlphaFunc(GL11.GL_GREATER, 0.003921569F);
-            renderMesh(mesh, maid, alpha);
+            renderMesh(mesh, alpha);
         } finally {
             GL11.glPopAttrib();
         }
     }
 
-    private void renderMesh(GeoMesh mesh, EntityMaid maid, float alpha) {
-        if (mesh == null || mesh.cubeCount() == 0) {
-            return;
+    // Share the texture combiner across adjacent body meshes. Layers must see the original texture state.
+    private static final class BodyOverlay {
+
+        private int activeTexture = -1;
+
+        void beginIfNeeded(EntityMaid maid) {
+            if (this.activeTexture < 0) {
+                this.activeTexture = MaidHurtOverlay.begin(maid);
+            }
         }
-        int overlay = MaidHurtOverlay.begin(maid);
+
+        void end() {
+            if (this.activeTexture >= 0) {
+                MaidHurtOverlay.end(this.activeTexture);
+                this.activeTexture = -1;
+            }
+        }
+    }
+
+    private void renderMesh(GeoMesh mesh, float alpha) {
+        Tessellator tessellator = Tessellator.instance;
+        tessellator.startDrawingQuads();
         try {
-            Tessellator tessellator = Tessellator.instance;
-            tessellator.startDrawingQuads();
-            try {
-                MaidMeshVertices.get(mesh)
-                    .appendTo(tessellator, alpha);
-            } finally {
-                tessellator.draw();
-            }
+            MaidMeshVertices.get(mesh)
+                .appendTo(tessellator, alpha);
         } finally {
-            if (overlay >= 0) {
-                MaidHurtOverlay.end(overlay);
-            }
+            tessellator.draw();
         }
     }
 
