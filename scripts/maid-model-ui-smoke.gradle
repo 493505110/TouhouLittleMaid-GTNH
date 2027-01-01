@@ -1,0 +1,86 @@
+// MIT. Full native UI-06 fixture; test classes/assets never enter the production source set or JAR.
+import groovy.json.JsonOutput
+
+gradle.beforeProject { p ->
+    p.afterEvaluate {
+        if (p == p.rootProject) {
+            def runDir = p.file(p.findProperty('modelUiDir') ?: "_work/model-ui-smoke/run-${System.currentTimeMillis()}")
+            def packRoot = p.file(p.findProperty('modelUiPack') ?: '_work/full-pack-smoke/upstream-model-pack-fixture')
+            if (!packRoot.isDirectory() && !p.hasProperty('modelUiPack')) packRoot = p.file('ref/upstream-1.20/src/main/resources/assets/touhou_little_maid/tlm_custom_pack/touhou_little_maid-1.0.0')
+            def smoke = p.sourceSets.create('maidModelUiRegression')
+            smoke.java.srcDir(p.file('src/smoke-model-ui/java'))
+            smoke.compileClasspath += p.sourceSets.main.output + p.sourceSets.main.compileClasspath
+            p.tasks.named(smoke.compileJavaTaskName, JavaCompile).configure {
+                dependsOn(p.tasks.named('classes'))
+                if ((p.findProperty('modelUiNativeJdk') ?: 'false').toString().toBoolean()) {
+                    options.release.unset()
+                    sourceCompatibility = '17'
+                    targetCompatibility = '17'
+                } else options.release.set(17)
+            }
+            def prepare = p.tasks.register('prepareMaidModelUiPacks') {
+                doLast {
+                    if (!new File(packRoot, 'assets/touhou_little_maid/maid_model.json').isFile()) throw new GradleException('Supply -PmodelUiPack=<unmodified bundled pack folder>')
+                    def root = new File(runDir, 'tlm_custom_pack')
+                    def destinationRoot = new File(root, 'touhou_little_maid-1.0.0').toPath()
+                    java.nio.file.Files.walk(packRoot.toPath()).withCloseable { paths ->
+                        paths.forEach { source ->
+                            def target = destinationRoot.resolve(packRoot.toPath().relativize(source))
+                            if (java.nio.file.Files.isDirectory(source)) java.nio.file.Files.createDirectories(target)
+                            else java.nio.file.Files.copy(source, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+                        }
+                    }
+                    (0..<8).each { index ->
+                        def ns = 'ui06_pack_' + index
+                        def target = new File(root, 'ui06-layout-' + index)
+                        def assets = new File(target, 'assets/' + ns)
+                        ['models/entity', 'textures/entity'].each { folder ->
+                            def directory = new File(assets, folder)
+                            directory.mkdirs()
+                            def extension = folder.startsWith('models') ? 'json' : 'png'
+                            java.nio.file.Files.copy(new File(packRoot, 'assets/geckolib/' + folder + '/winefox.' + extension).toPath(),
+                                new File(directory, 'winefox.' + extension).toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+                            java.nio.file.Files.copy(new File(packRoot, 'assets/touhou_little_maid/' + folder + '/cushion.' + extension).toPath(),
+                                new File(directory, 'cushion.' + extension).toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+                        }
+                        def metadata = [pack_name: 'UI06 LONG PACK ' + index + ' / Long metadata and seven-tabs pagination',
+                            author: ['Local layout fixture author label one', 'Local layout fixture author label two', 'Local layout fixture author label three'],
+                            description: ['Unmodified upstream models are copied only into this isolated local test instance.', 'Long metadata 中文说明 tests wrapping at GUI scales one and two without changing distribution assets.'],
+                            version: '1.0.0-ui06-long-version', date: '2026-12-01']
+                        def maid = new LinkedHashMap(metadata)
+                        maid.model_list = [[model_id: ns + ':winefox', name: 'UI06 model ' + index, is_gecko: true, render_entity_scale: 0.65,
+                            use_sound_pack_id: 'littlemaid_peco', description: ['UI06 positive search and sound-pack tooltip fixture']]]
+                        new File(assets, 'maid_model.json').text = JsonOutput.prettyPrint(JsonOutput.toJson(maid))
+                        def chair = new LinkedHashMap(metadata)
+                        chair.model_list = (0..<(index == 0 ? 80 : 1)).collect { seat ->
+                            [model_id: ns + ':seat_' + seat,
+                                name: index == 0 && seat == 0 ? 'UI06 chair 😀 / ' + seat : 'UI06 chair ' + index + ' / ' + seat,
+                                model: ns + ':models/entity/cushion.json', texture: ns + ':textures/entity/cushion.png', mounted_height: 3]
+                        }
+                        new File(assets, 'maid_chair.json').text = JsonOutput.prettyPrint(JsonOutput.toJson(chair))
+                        new File(target, 'UI06_FIXTURE_NOTICE.txt').text = 'Local-only layout catalogue. Geometry and textures are unchanged Touhou Little Maid1.5.3 / 8a3ac5e9 assets under CC BY-NC-SA4.0; see source pack and project NOTICE. Model IDs are test aliases, not new distributed models.\n'
+                    }
+                    new File(runDir, 'fixture-source.txt').text = packRoot.absolutePath + '\nUnmodified real maid pack (>55 models) plus generated on-disk metadata/catalogue aliases.\n'
+                }
+            }
+            p.tasks.named('runClient', JavaExec).configure {
+                dependsOn(p.tasks.named(smoke.classesTaskName), prepare)
+                classpath(smoke.output)
+                workingDir(runDir)
+                args('--width', '854', '--height', '480')
+                doFirst {
+                    runDir.mkdirs()
+                    new File(runDir, 'result.txt').delete()
+                    def config = new File(runDir, 'config/angelica-options.json')
+                    config.parentFile.mkdirs()
+                    config.text = '{"advanced":{"multi_draw_mode":"DIRECT"}}\n'
+                    logger.lifecycle('MAID_MODEL_UI_DIRECTORY ' + runDir)
+                }
+                doLast {
+                    def result = new File(runDir, 'result.txt')
+                    if (!result.isFile() || result.text.trim() != 'PASS') throw new GradleException('UI06 smoke did not report PASS: ' + runDir)
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,64 @@
+// MIT. Native client regression for potion poses, model scale and garage-kit names.
+// All generated model fixtures remain in the isolated run directory.
+import groovy.json.JsonOutput
+
+gradle.beforeProject { p ->
+    p.afterEvaluate {
+        if (p == p.rootProject) {
+            def runDir = p.file(p.findProperty('clientParityDir') ?: "_work/maid-client-parity-smoke/run-${System.currentTimeMillis()}")
+            def fixtureSource = p.file('src/main/resources/assets/touhou_little_maid/tlm_custom_pack/touhou_little_maid-1.0.0/assets/geckolib')
+            def smoke = p.sourceSets.create('maidClientParityRegression')
+            smoke.java.srcDir(p.file('src/smoke/java'))
+            smoke.java.include('**/MaidClientParitySmoke.java')
+            smoke.compileClasspath += p.sourceSets.main.output + p.sourceSets.main.compileClasspath
+            p.tasks.named(smoke.compileJavaTaskName, JavaCompile).configure {
+                dependsOn(p.tasks.named('classes'))
+                if ((p.findProperty('clientParityNativeJdk') ?: 'false').toString().toBoolean()) {
+                    options.release.unset()
+                    sourceCompatibility = '17'
+                    targetCompatibility = '17'
+                } else options.release.set(17)
+            }
+            def prepare = p.tasks.register('prepareMaidClientParityPack') {
+                doLast {
+                    def assets = new File(runDir, 'tlm_custom_pack/client-parity/assets/client_parity')
+                    ['models/entity/winefox.json', 'textures/entity/winefox.png'].each { name ->
+                        def target = new File(assets, name)
+                        target.parentFile.mkdirs()
+                        java.nio.file.Files.copy(new File(fixtureSource, name).toPath(), target.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+                    }
+                    def scales = [negative: -1, zero: 0, small: 0.1, large: 10, normal: 0.65]
+                    def models = scales.collect { id, scale ->
+                        [model_id: 'client_parity:' + id, name: id == 'normal' ? 'Parity literal' : '{model.client_parity.name}',
+                            is_gecko: true, model: 'client_parity:models/entity/winefox.json',
+                            texture: 'client_parity:textures/entity/winefox.png', render_entity_scale: scale, render_item_scale: 10]
+                    }
+                    new File(assets, 'maid_model.json').text = JsonOutput.prettyPrint(JsonOutput.toJson([pack_name: 'Client parity fixture', model_list: models]))
+                    def lang = new File(assets, 'lang')
+                    lang.mkdirs()
+                    new File(lang, 'en_us.json').text = JsonOutput.toJson(['model.client_parity.name': 'Parity localized maid'])
+                    new File(lang, 'zh_cn.json').text = JsonOutput.toJson(['model.client_parity.name': '\u540c\u6b65\u6d4b\u8bd5\u5973\u4ec6'])
+                    new File(assets.parentFile.parentFile, 'FIXTURE_NOTICE.txt').text = 'Local-only fixture: unchanged upstream winefox model/texture, Touhou Little Maid1.5.3 / 8a3ac5e9, CC BY-NC-SA4.0; see project NOTICE. Metadata aliases only.\n'
+                }
+            }
+            p.tasks.named('runClient', JavaExec).configure {
+                dependsOn(p.tasks.named(smoke.classesTaskName), prepare)
+                classpath(smoke.output)
+                workingDir(runDir)
+                args('--width', '854', '--height', '480')
+                doFirst {
+                    runDir.mkdirs()
+                    new File(runDir, 'result.txt').delete()
+                    def config = new File(runDir, 'config/angelica-options.json')
+                    config.parentFile.mkdirs()
+                    config.text = '{"advanced":{"multi_draw_mode":"DIRECT"}}\n'
+                    logger.lifecycle('MAID_CLIENT_PARITY_DIRECTORY ' + runDir)
+                }
+                doLast {
+                    def result = new File(runDir, 'result.txt')
+                    if (!result.isFile() || result.text.trim() != 'PASS') throw new GradleException('Client parity smoke did not report PASS: ' + runDir)
+                }
+            }
+        }
+    }
+}

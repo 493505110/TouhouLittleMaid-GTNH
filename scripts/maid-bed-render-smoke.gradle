@@ -1,0 +1,44 @@
+// MIT. Native framebuffer and RenderGlobal frustum regression for all seven bed appearances.
+// .\gradlew.bat -I scripts/maid-bed-render-smoke.gradle -PwithAngelica=false runClient
+// Angelica appearance: add -PbedRenderMode=appearance and keep withAngelica=true (the default).
+
+gradle.beforeProject { p ->
+    p.afterEvaluate {
+        if (p == p.rootProject) {
+            def mode = (p.findProperty('bedRenderMode') ?: 'all').toString()
+            if (!(mode in ['all', 'appearance'])) {
+                throw new GradleException('bedRenderMode must be all or appearance: ' + mode)
+            }
+            def runDir = p.file(p.findProperty('bedRenderDir') ?: "_work/maid-bed-render-smoke/run-${System.currentTimeMillis()}")
+            def smoke = p.sourceSets.create('maidBedRenderRegression')
+            smoke.java.srcDir(p.file('src/smoke/java'))
+            smoke.java.include('**/MaidBedRenderSmoke.java')
+            smoke.compileClasspath += p.sourceSets.main.output + p.sourceSets.main.compileClasspath
+            p.tasks.named(smoke.compileJavaTaskName, JavaCompile).configure {
+                dependsOn(p.tasks.named('classes'))
+                options.release.set(17)
+            }
+            p.tasks.named('runClient', JavaExec).configure {
+                dependsOn(p.tasks.named(smoke.classesTaskName))
+                classpath(smoke.output)
+                workingDir(runDir)
+                systemProperty('tlm.bed.render.mode', mode)
+                args('--width', '854', '--height', '480')
+                doFirst {
+                    runDir.mkdirs()
+                    new File(runDir, 'result.txt').delete()
+                    def config = new File(runDir, 'config/angelica-options.json')
+                    config.parentFile.mkdirs()
+                    config.text = '{"advanced":{"multi_draw_mode":"DIRECT"}}\n'
+                    logger.lifecycle('MAID_BED_RENDER_DIRECTORY mode=' + mode + ' directory=' + runDir)
+                }
+                doLast {
+                    def result = new File(runDir, 'result.txt')
+                    if (!result.isFile() || result.text.trim() != 'PASS') {
+                        throw new GradleException('Maid bed render smoke did not report PASS: ' + runDir)
+                    }
+                }
+            }
+        }
+    }
+}

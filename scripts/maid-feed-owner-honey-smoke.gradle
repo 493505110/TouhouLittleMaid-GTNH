@@ -1,0 +1,82 @@
+// MIT. Optional real Et Futurum honey bottle through registered owner-feeding goal and native onEaten.
+// baseline/fixed is only a run label; every label executes the identical honey/milk/food acceptance matrix.
+
+gradle.beforeProject { p ->
+    p.afterEvaluate {
+        if (p == p.rootProject) {
+            def runCase = (p.findProperty('feedOwnerHoneyCase') ?: 'fixed').toString()
+            if (!(runCase in ['baseline', 'fixed'])) {
+                throw new GradleException('feedOwnerHoneyCase must be baseline or fixed')
+            }
+            def seed = Long.parseLong((p.findProperty('feedOwnerHoneySeed') ?: '0').toString())
+            def runRoot = p.file('_work/maid-feed-owner-honey-smoke')
+            def smoke = p.sourceSets.create('maidFeedOwnerHoneyRegression')
+            smoke.java.srcDir(p.file('src/smoke/java'))
+            smoke.java.include('**/MaidFeedOwnerHoneySmoke.java')
+            smoke.compileClasspath += p.sourceSets.main.output + p.sourceSets.main.compileClasspath
+            def compatRuntime = p.configurations.create('maidFeedOwnerHoneyCompatRuntime')
+            def etfPath = p.findProperty('feedOwnerHoneyEtfJar')
+            if (etfPath) {
+                def etfJar = p.file(etfPath.toString())
+                if (!etfJar.isFile()) throw new GradleException("Et Futurum JAR not found: ${etfJar}")
+                p.dependencies.add(compatRuntime.name, p.modUtils.deobfuscate(p.files(etfJar)))
+            }
+            p.tasks.named(smoke.compileJavaTaskName, JavaCompile).configure {
+                dependsOn(p.tasks.named('classes'))
+                if ((p.findProperty('feedOwnerHoneySmokeNativeJdk') ?: 'false').toString().toBoolean()) {
+                    // Explicit local ct.sym workaround; source/target8 is not Java17 execution evidence.
+                    options.release.unset()
+                    sourceCompatibility = '1.8'
+                    targetCompatibility = '1.8'
+                } else {
+                    options.release.set(8)
+                }
+                options.compilerArgs.add('-Xlint:-options')
+            }
+            p.tasks.named('runServer', JavaExec).configure {
+                dependsOn(p.tasks.named(smoke.classesTaskName))
+                def modernServer = p.tasks.named('runServer25').get()
+                classpath = modernServer.classpath.plus(compatRuntime).plus(smoke.output)
+                extraJvmArgs.addAll(modernServer.extraJvmArgs)
+                javaLauncher.set(p.javaToolchains.launcherFor {
+                    languageVersion = JavaLanguageVersion.of(25)
+                })
+                systemProperty('gradlestart.bouncerServer', 'com.gtnewhorizons.retrofuturabootstrap.Main')
+                systemProperty('tlm.feed.honey.case', runCase)
+                systemProperty('tlm.feed.honey.seed', seed.toString())
+                systemProperty('tlm.feed.honey.expectedEtF', (etfPath != null).toString())
+                doFirst {
+                    // Resolve at execution time so a reused configuration cache cannot reuse a stale result.
+                    def serverDir = new File(runRoot, "${runCase}-seed-${seed}-${System.currentTimeMillis()}")
+                    workingDir(serverDir)
+                    serverDir.mkdirs()
+                    new File(serverDir, 'eula.txt').text = 'eula=true\n'
+                    def settings = new Properties()
+                    settings.setProperty('server-ip', '127.0.0.1')
+                    settings.setProperty('server-port', '0')
+                    settings.setProperty('online-mode', 'false')
+                    settings.setProperty('level-name', 'world')
+                    settings.setProperty('level-type', 'FLAT')
+                    settings.setProperty('level-seed', seed.toString())
+                    settings.setProperty('generate-structures', 'false')
+                    settings.setProperty('spawn-animals', 'true')
+                    settings.setProperty('spawn-monsters', 'false')
+                    settings.setProperty('spawn-npcs', 'false')
+                    settings.setProperty('difficulty', '1')
+                    settings.setProperty('view-distance', '3')
+                    settings.setProperty('snooper-enabled', 'false')
+                    new File(serverDir, 'server.properties').withOutputStream { stream ->
+                        settings.store(stream, 'Isolated maid owner honey contract regression')
+                    }
+                    logger.lifecycle("Maid owner honey smoke: case=${runCase}, seed=${seed}, directory=${serverDir}")
+                }
+                doLast {
+                    def result = new File(workingDir, 'result.txt')
+                    if (!result.isFile() || result.text.trim() != 'PASS') {
+                        throw new GradleException("Maid owner honey smoke did not report PASS; inspect ${workingDir}/logs and observations.txt")
+                    }
+                }
+            }
+        }
+    }
+}

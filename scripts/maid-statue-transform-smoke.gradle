@@ -1,0 +1,40 @@
+// MIT. Native chisel creation and registered TESR framebuffer checks.
+gradle.beforeProject { p ->
+    p.afterEvaluate {
+        if (p == p.rootProject) {
+            def runDir = p.file(p.findProperty('statueTransformDir') ?: "_work/statue-transform/run-${System.currentTimeMillis()}")
+            def smoke = p.sourceSets.create('maidStatueTransformRegression')
+            smoke.java.srcDir(p.file('src/smoke/java'))
+            smoke.java.include('**/MaidStatueTransformSmoke.java')
+            smoke.compileClasspath += p.sourceSets.main.output + p.sourceSets.main.compileClasspath
+            def backhand = p.configurations.create('statueTransformBackhandRuntime')
+            if ((p.findProperty('statueTransformBackhand') ?: 'false').toString().toBoolean()) {
+                p.dependencies.add(backhand.name, 'com.github.GTNewHorizons:Backhand:1.8.18:dev') { transitive = false }
+            }
+            p.tasks.named(smoke.compileJavaTaskName, JavaCompile).configure {
+                dependsOn(p.tasks.named('classes'))
+                options.release.set(17)
+            }
+            p.tasks.named('runClient', JavaExec).configure {
+                dependsOn(p.tasks.named(smoke.classesTaskName))
+                classpath(smoke.output, backhand)
+                workingDir(runDir)
+                args('--width', '854', '--height', '480')
+                doFirst {
+                    runDir.mkdirs()
+                    new File(runDir, 'result.txt').delete()
+                    def config = new File(runDir, 'config/angelica-options.json')
+                    config.parentFile.mkdirs()
+                    config.text = '{"advanced":{"multi_draw_mode":"DIRECT"}}\n'
+                    logger.lifecycle('MAID_STATUE_TRANSFORM_DIRECTORY ' + runDir)
+                }
+                doLast {
+                    def result = new File(runDir, 'result.txt')
+                    if (!result.isFile() || result.text.trim() != 'PASS') {
+                        throw new GradleException('Statue transform smoke did not report PASS: ' + runDir)
+                    }
+                }
+            }
+        }
+    }
+}

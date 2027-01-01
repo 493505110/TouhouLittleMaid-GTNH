@@ -1,0 +1,39 @@
+// MIT. Real Patchouli reader input, framebuffer and upstream layout acceptance.
+// Usage: .\gradlew.bat -I scripts/patchouli-ui-alignment-smoke.gradle -PwithAngelica=false runClient
+gradle.beforeProject { p ->
+    p.afterEvaluate {
+        if (p == p.rootProject) {
+            def runDir = p.file(p.findProperty('patchouliUiDir') ?: "_work/patchouli-ui-alignment-smoke/run-${System.currentTimeMillis()}")
+            def smoke = p.sourceSets.create('patchouliUiAlignmentRegression')
+            smoke.java.srcDir(p.file('src/smoke/java'))
+            smoke.java.include('**/PatchouliUiAlignmentSmoke.java')
+            smoke.compileClasspath += p.sourceSets.main.output + p.sourceSets.main.compileClasspath
+            p.tasks.named(smoke.compileJavaTaskName, JavaCompile).configure {
+                dependsOn(p.tasks.named('classes'))
+                options.release.set(17)
+            }
+            p.tasks.named('runClient', JavaExec).configure {
+                dependsOn(p.tasks.named(smoke.classesTaskName))
+                // JAR downgrade/reobfuscation also writes build artifacts; never launch against a changing archive.
+                mustRunAfter(p.tasks.named('build'))
+                classpath(smoke.output)
+                workingDir(runDir)
+                args('--width', '1100', '--height', '700')
+                doFirst {
+                    runDir.mkdirs()
+                    new File(runDir, 'result.txt').delete()
+                    def config = new File(runDir, 'config/angelica-options.json')
+                    config.parentFile.mkdirs()
+                    config.text = '{"advanced":{"multi_draw_mode":"DIRECT"}}\n'
+                    logger.lifecycle('PATCHOULI_UI_ALIGNMENT_DIRECTORY ' + runDir)
+                }
+                doLast {
+                    def result = new File(runDir, 'result.txt')
+                    if (!result.isFile() || result.text.trim() != 'PASS') {
+                        throw new GradleException('Patchouli UI alignment smoke did not report PASS: ' + runDir)
+                    }
+                }
+            }
+        }
+    }
+}

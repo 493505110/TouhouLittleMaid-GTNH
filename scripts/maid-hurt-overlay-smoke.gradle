@@ -1,0 +1,37 @@
+// MIT. Native framebuffer regression for maid hurt/death overlay and texture transparency.
+// .\gradlew.bat -I scripts/maid-hurt-overlay-smoke.gradle runClient
+gradle.beforeProject { p ->
+    p.afterEvaluate {
+        if (p == p.rootProject) {
+            def runDir = p.file(p.findProperty('hurtOverlayDir') ?: "_work/maid-hurt-overlay-smoke/run-${System.currentTimeMillis()}")
+            def smoke = p.sourceSets.create('maidHurtOverlayRegression')
+            smoke.java.srcDir(p.file('src/smoke/java'))
+            smoke.java.include('**/MaidHurtOverlaySmoke.java')
+            smoke.compileClasspath += p.sourceSets.main.output + p.sourceSets.main.compileClasspath
+            p.tasks.named(smoke.compileJavaTaskName, JavaCompile).configure {
+                dependsOn(p.tasks.named('classes'))
+                options.release.set(17)
+            }
+            p.tasks.named('runClient', JavaExec).configure {
+                dependsOn(p.tasks.named(smoke.classesTaskName))
+                classpath(smoke.output)
+                workingDir(runDir)
+                args('--width', '854', '--height', '480')
+                doFirst {
+                    runDir.mkdirs()
+                    new File(runDir, 'result.txt').delete()
+                    def config = new File(runDir, 'config/angelica-options.json')
+                    config.parentFile.mkdirs()
+                    config.text = '{"advanced":{"multi_draw_mode":"DIRECT"}}\n'
+                    logger.lifecycle('MAID_HURT_OVERLAY_DIRECTORY ' + runDir)
+                }
+                doLast {
+                    def result = new File(runDir, 'result.txt')
+                    if (!result.isFile() || result.text.trim() != 'PASS') {
+                        throw new GradleException('Maid hurt overlay smoke did not report PASS: ' + runDir)
+                    }
+                }
+            }
+        }
+    }
+}

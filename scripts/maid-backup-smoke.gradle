@@ -1,0 +1,86 @@
+// MIT. Run write then read with the same fresh -PbackupDir and this init script.
+// Smoke classes stay outside the production source set and distribution JAR.
+gradle.beforeProject { p ->
+    p.afterEvaluate {
+        if (p == p.rootProject) {
+            def phase = (p.findProperty('backupPhase') ?: 'write').toString()
+            def clientMode = phase == 'client'
+            def serverDir = p.file(p.findProperty('backupDir') ?: (clientMode ? "_work/maid-backup-smoke/client-${System.currentTimeMillis()}" : '_work/maid-backup-smoke/current'))
+            def smoke = p.sourceSets.create('maidBackupRegression')
+            smoke.java.srcDir(p.file('src/smoke/java'))
+            smoke.java.include(clientMode ? '**/MaidBackupClientSmoke*.java' : '**/MaidBackupSmoke.java')
+            smoke.compileClasspath += p.sourceSets.main.output + p.sourceSets.main.compileClasspath
+            p.tasks.named(smoke.compileJavaTaskName, JavaCompile).configure {
+                dependsOn(p.tasks.named('classes'))
+                if (clientMode && (p.findProperty('backupSmokeNativeJdk') ?: 'false').toString().toBoolean()) {
+                    // Restricted hosts may deny ct.sym access; only this opt-in client fixture uses native JDK APIs.
+                    options.release.unset()
+                    sourceCompatibility = '17'
+                    targetCompatibility = '17'
+                } else {
+                    options.release.set(clientMode ? 17 : 8)
+                }
+                options.compilerArgs.add('-Xlint:-options')
+            }
+            p.tasks.named('runServer', JavaExec).configure {
+                dependsOn(p.tasks.named(smoke.classesTaskName))
+                def modernServer = p.tasks.named('runServer25').get()
+                classpath = modernServer.classpath.plus(smoke.output)
+                extraJvmArgs.addAll(modernServer.extraJvmArgs)
+                javaLauncher.set(p.javaToolchains.launcherFor {
+                    languageVersion = JavaLanguageVersion.of(25)
+                })
+                systemProperty('gradlestart.bouncerServer', 'com.gtnewhorizons.retrofuturabootstrap.Main')
+                systemProperty('tlm.backup.phase', phase)
+                workingDir(serverDir)
+                doFirst {
+                    serverDir.mkdirs()
+                    new File(serverDir, "result-${phase}.txt").delete()
+                    new File(serverDir, 'eula.txt').text = 'eula=true\n'
+                    def settings = new Properties()
+                    settings.setProperty('server-port', '0')
+                    settings.setProperty('online-mode', 'false')
+                    settings.setProperty('level-name', 'world')
+                    settings.setProperty('level-type', 'FLAT')
+                    settings.setProperty('level-seed', '0')
+                    settings.setProperty('generate-structures', 'false')
+                    settings.setProperty('spawn-animals', 'true')
+                    settings.setProperty('spawn-monsters', 'false')
+                    settings.setProperty('difficulty', '1')
+                    settings.setProperty('spawn-npcs', 'false')
+                    settings.setProperty('view-distance', '3')
+                    settings.setProperty('snooper-enabled', 'false')
+                    new File(serverDir, 'server.properties').withOutputStream { stream ->
+                        settings.store(stream, 'Isolated maid backup smoke world')
+                    }
+                    logger.lifecycle("Maid backup smoke: phase=${phase}, directory=${serverDir}")
+                }
+                doLast {
+                    def result = new File(serverDir, "result-${phase}.txt")
+                    if (!result.isFile() || result.text.trim() != 'PASS') {
+                        throw new GradleException("Maid backup smoke did not report PASS; inspect ${serverDir}/logs")
+                    }
+                }
+            }
+            if (clientMode) {
+                p.tasks.named('runClient', JavaExec).configure {
+                    dependsOn(p.tasks.named(smoke.classesTaskName))
+                    classpath(smoke.output)
+                    workingDir(serverDir)
+                    args('--width', '854', '--height', '480')
+                    doFirst {
+                        serverDir.mkdirs()
+                        java.nio.file.Files.deleteIfExists(new File(serverDir, 'result-client.txt').toPath())
+                        logger.lifecycle("Maid backup client smoke: ${serverDir}")
+                    }
+                    doLast {
+                        def result = new File(serverDir, 'result-client.txt')
+                        if (!result.isFile() || result.text.trim() != 'PASS') {
+                            throw new GradleException("Maid backup client smoke did not report PASS; inspect ${serverDir}/logs")
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

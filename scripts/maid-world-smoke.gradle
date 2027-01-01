@@ -1,0 +1,49 @@
+// MIT. Isolated chunk, bell and chest regression.
+gradle.beforeProject { p ->
+    p.afterEvaluate {
+        if (p == p.rootProject) {
+            def village = p.findProperty('villageJar')
+            if (village) {
+                def jar = p.file(village)
+                if (!jar.isFile()) throw new GradleException("Missing VillageNames: $jar")
+                p.dependencies.add('runtimeOnlyNonPublishable', p.modUtils.deobfuscate(p.files(jar)))
+            }
+            def smoke = p.sourceSets.create('maidWorldRegression')
+            smoke.java.srcDir(p.file('src/smoke/java'))
+            smoke.java.include('**/MaidWorldSmoke.java')
+            smoke.compileClasspath += p.sourceSets.main.output + p.sourceSets.main.compileClasspath
+            p.tasks.named(smoke.compileJavaTaskName, JavaCompile).configure {
+                dependsOn(p.tasks.named('classes'))
+                if ((p.findProperty('worldSmokeNativeJdk') ?: 'false').toString().toBoolean()) {
+                    options.release.unset()
+                    sourceCompatibility = '17'
+                    targetCompatibility = '17'
+                } else {
+                    options.release.set(17)
+                }
+            }
+            p.tasks.named('runServer', JavaExec).configure {
+                dependsOn(p.tasks.named(smoke.classesTaskName))
+                systemProperty('requireVillage', !!village)
+                def modern = p.tasks.named('runServer25').get()
+                classpath = modern.classpath.plus(smoke.output)
+                extraJvmArgs.addAll(modern.extraJvmArgs)
+                javaLauncher.set(p.javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) })
+                systemProperty('gradlestart.bouncerServer', 'com.gtnewhorizons.retrofuturabootstrap.Main')
+                def runDir = p.file(p.findProperty('worldSmokeDir') ?: "_work/maid-world-smoke/server-${System.currentTimeMillis()}")
+                workingDir(runDir)
+                doFirst {
+                    runDir.mkdirs()
+                    new File(runDir, 'result.txt').delete()
+                    new File(runDir, 'eula.txt').text = 'eula=true\n'
+                    new File(runDir, 'server.properties').text = 'server-ip=127.0.0.1\nserver-port=0\nonline-mode=false\nlevel-name=world\nlevel-type=FLAT\nspawn-animals=true\nspawn-monsters=false\nspawn-npcs=false\nview-distance=3\nsnooper-enabled=false\n'
+                    logger.lifecycle("Maid world server smoke: ${runDir}")
+                }
+                doLast {
+                    def result = new File(runDir, 'result.txt')
+                    if (!result.isFile() || result.text.trim() != 'PASS') throw new GradleException("Maid world server smoke missing PASS: ${runDir}")
+                }
+            }
+        }
+    }
+}

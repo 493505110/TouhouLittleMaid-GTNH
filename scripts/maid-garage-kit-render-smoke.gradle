@@ -1,0 +1,38 @@
+// MIT. Real GPU first/repeated garage-kit item rendering and creative inventory regression.
+// .\gradlew.bat -I scripts/maid-garage-kit-render-smoke.gradle runClient
+gradle.beforeProject { p ->
+    p.afterEvaluate {
+        if (p == p.rootProject) {
+            def runDir = p.file(p.findProperty('garageKitRenderDir') ?: "_work/maid-garage-kit-render-smoke/run-${System.currentTimeMillis()}")
+            def smoke = p.sourceSets.create('maidGarageKitRenderRegression')
+            smoke.java.srcDir(p.file('src/smoke/java'))
+            smoke.java.include('**/MaidGarageKitRenderSmoke.java')
+            smoke.compileClasspath += p.sourceSets.main.output + p.sourceSets.main.compileClasspath
+            p.tasks.named(smoke.compileJavaTaskName, JavaCompile).configure {
+                dependsOn(p.tasks.named('classes'))
+                options.release.set(17)
+                options.compilerArgs.add('-Xlint:-options')
+            }
+            p.tasks.named('runClient', JavaExec).configure {
+                dependsOn(p.tasks.named(smoke.classesTaskName))
+                classpath(smoke.output)
+                workingDir(runDir)
+                args('--width', '854', '--height', '480')
+                doFirst {
+                    runDir.mkdirs()
+                    new File(runDir, 'result.txt').delete()
+                    def config = new File(runDir, 'config/angelica-options.json')
+                    config.parentFile.mkdirs()
+                    config.text = '{"advanced":{"multi_draw_mode":"DIRECT"}}\n'
+                    logger.lifecycle('MAID_GARAGE_KIT_RENDER_DIRECTORY ' + runDir)
+                }
+                doLast {
+                    def result = new File(runDir, 'result.txt')
+                    if (!result.isFile() || result.text.trim() != 'PASS') {
+                        throw new GradleException('Garage-kit render smoke did not report PASS: ' + runDir)
+                    }
+                }
+            }
+        }
+    }
+}

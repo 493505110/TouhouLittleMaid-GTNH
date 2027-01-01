@@ -1,0 +1,65 @@
+// MIT. Independent AUD-111 fixture, Java17 controller; production build uses JDK25.
+gradle.beforeProject { p ->
+    p.afterEvaluate {
+        if (p == p.rootProject) {
+            def mode = (p.findProperty('handLifecycleMode') ?: 'all').toString()
+            def run = p.file(p.findProperty('handLifecycleDir') ?: "_work/maid-hand-lifecycle-smoke/${mode}-${System.currentTimeMillis()}")
+            def smoke = p.sourceSets.create('maidHandLifecycleRegression')
+            smoke.java.srcDir(p.file('src/smoke/java'))
+            smoke.java.include('**/MaidHandLifecycleChecks.java', '**/MaidHandLifecycleSmoke.java')
+            smoke.compileClasspath += p.sourceSets.main.output + p.sourceSets.main.compileClasspath
+            p.tasks.named(smoke.compileJavaTaskName, JavaCompile).configure {
+                dependsOn(p.tasks.named('classes'))
+                options.release.set(17)
+            }
+            def directory = p.layout.projectDirectory.dir('_work/maid-hand-lifecycle-smoke/package')
+            def devJar = p.tasks.register('maidHandLifecycleDevJar', Jar) {
+                dependsOn(p.tasks.named(smoke.classesTaskName))
+                from(smoke.output)
+                destinationDirectory.set(directory)
+                archiveFileName.set('tlm-hand-lifecycle-smoke-dev.jar')
+            }
+            def release = p.tasks.named('reobfJar').get()
+            p.tasks.register('packageMaidHandLifecycleSmoke', release.class.superclass) {
+                setInputJarFromTask(devJar)
+                mcVersion.set(release.mcVersion)
+                srg.set(release.srg)
+                fieldCsv.set(release.fieldCsv)
+                methodCsv.set(release.methodCsv)
+                exceptorCfg.set(release.exceptorCfg)
+                recompMcJar.set(release.recompMcJar)
+                referenceClasspath.from(release.referenceClasspath, smoke.compileClasspath)
+                destinationDirectory.set(directory)
+                archiveFileName.set('tlm-hand-lifecycle-smoke.jar')
+            }
+            p.tasks.named('runServer', JavaExec).configure {
+                dependsOn(p.tasks.named(smoke.classesTaskName))
+                def modern = p.tasks.named('runServer25').get()
+                classpath = modern.classpath.plus(smoke.output)
+                extraJvmArgs.addAll(modern.extraJvmArgs)
+                javaLauncher.set(p.javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) })
+                systemProperty('gradlestart.bouncerServer', 'com.gtnewhorizons.retrofuturabootstrap.Main')
+                systemProperty('tlm.handLifecycle.mode', mode)
+                doFirst {
+                    if (run.exists()) throw new GradleException('Lifecycle smoke requires a fresh world: ' + run)
+                    run.mkdirs()
+                    workingDir(run)
+                    new File(run, 'eula.txt').text = 'eula=true\n'
+                    def settings = new Properties()
+                    ['server-ip':'127.0.0.1', 'server-port':'0', 'online-mode':'false', 'level-name':'world',
+                     'level-type':'FLAT', 'level-seed':'0', 'generate-structures':'false', 'spawn-animals':'true',
+                     'spawn-monsters':'false', 'spawn-npcs':'false', 'difficulty':'1', 'view-distance':'3',
+                     'snooper-enabled':'false'].each { key, value -> settings.setProperty(key, value) }
+                    new File(run, 'server.properties').withOutputStream { settings.store(it, 'Hand lifecycle regression') }
+                    logger.lifecycle('Hand lifecycle smoke directory: ' + run)
+                }
+                doLast {
+                    def result = new File(workingDir, 'hand-lifecycle-result.txt')
+                    if (!result.isFile() || result.text.trim() != 'PASS') {
+                        throw new GradleException('Hand lifecycle smoke did not report PASS: ' + workingDir)
+                    }
+                }
+            }
+        }
+    }
+}

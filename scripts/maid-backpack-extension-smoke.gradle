@@ -1,0 +1,87 @@
+// MIT. Third-party backpack server/client contract: -I this-file runServer or runClient.
+gradle.beforeProject { p ->
+    p.afterEvaluate {
+        if (p == p.rootProject) {
+            def smoke = p.sourceSets.create('maidBackpackExtensionRegression')
+            smoke.java.srcDir(p.file('src/smoke/java'))
+            smoke.java.include('**/BackpackExtensionSmoke.java', '**/BackpackExtensionFixture.java', '**/BackpackExtensionProvider.java', '**/BackpackExtensionClientSmoke.java', '**/MaidUiEntrySmoke.java', '**/MaidUiInputSmoke.java', '**/MaidUiSwitcherSmoke.java', '**/MaidUiFilterSmoke.java', '**/MaidGomokuSyncSmoke.java')
+            smoke.compileClasspath += p.sourceSets.main.output + p.sourceSets.main.compileClasspath
+            p.tasks.named(smoke.compileJavaTaskName, JavaCompile).configure {
+                dependsOn(p.tasks.named('classes'))
+                if ((p.findProperty('backpackSmokeNativeJdk') ?: 'false').toString().toBoolean()) {
+                    // Restricted Windows hosts can deny ct.sym path resolution used by --release.
+                    // This opt-in fixture uses the running JDK's APIs; distribution settings are unchanged.
+                    options.release.unset()
+                    sourceCompatibility = '17'
+                    targetCompatibility = '17'
+                } else {
+                    options.release.set(17)
+                }
+            }
+            def addonMode = (p.findProperty('backpackSmokeAddonJar') ?: 'false').toString().toBoolean()
+            def addonFile = p.file('_work/backpack-extension-smoke/package/tlm-backpack-extension-smoke-dev.jar')
+            def addonJar = p.tasks.register('maidBackpackExtensionAddonJar', Jar) {
+                dependsOn(p.tasks.named(smoke.classesTaskName))
+                from(smoke.output)
+                destinationDirectory.set(addonFile.parentFile)
+                archiveFileName.set(addonFile.name)
+                preserveFileTimestamps = false
+                reproducibleFileOrder = true
+            }
+            p.tasks.named('runServer', JavaExec).configure {
+                dependsOn(addonMode ? addonJar : p.tasks.named(smoke.classesTaskName))
+                def modern = p.tasks.named('runServer25').get()
+                classpath = addonMode ? modern.classpath : modern.classpath.plus(smoke.output)
+                systemProperty('tlm.backpack.addonJar', addonMode.toString())
+                extraJvmArgs.addAll(modern.extraJvmArgs)
+                javaLauncher.set(p.javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) })
+                systemProperty('gradlestart.bouncerServer', 'com.gtnewhorizons.retrofuturabootstrap.Main')
+                def runDir = p.file("_work/backpack-extension-smoke/server-${System.currentTimeMillis()}")
+                workingDir(runDir)
+                doFirst {
+                    runDir.mkdirs()
+                    java.nio.file.Files.deleteIfExists(new File(runDir, 'result.txt').toPath())
+                    if (addonMode) {
+                        def mods = new File(runDir, 'mods')
+                        mods.mkdirs()
+                        java.nio.file.Files.copy(addonFile.toPath(), new File(mods, addonFile.name).toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+                    }
+                    new File(runDir, 'eula.txt').text = 'eula=true\n'
+                    new File(runDir, 'server.properties').text = 'server-port=0\nonline-mode=false\nlevel-name=world\nlevel-type=FLAT\nspawn-animals=true\nspawn-monsters=false\nspawn-npcs=false\nview-distance=3\nsnooper-enabled=false\n'
+                    logger.lifecycle("Backpack extension server smoke: ${runDir}")
+                }
+                doLast {
+                    def result = new File(runDir, 'result.txt')
+                    if (!result.isFile() || result.text.trim() != 'PASS') throw new GradleException("Backpack extension smoke missing PASS: ${runDir}")
+                }
+            }
+            p.tasks.named('runClient', JavaExec).configure {
+                dependsOn(addonMode ? addonJar : p.tasks.named(smoke.classesTaskName))
+                if (!addonMode) classpath(smoke.output)
+                systemProperty('tlm.backpack.addonJar', addonMode.toString())
+                def mode = p.findProperty('backpackMode') ?: 'extension'
+                systemProperty('tlm.backpack.mode', mode.toString())
+                def runDir = p.file("_work/backpack-extension-smoke/${mode}-client-${System.currentTimeMillis()}")
+                workingDir(runDir)
+                args('--width', '854', '--height', '480')
+                doFirst {
+                    runDir.mkdirs()
+                    java.nio.file.Files.deleteIfExists(new File(runDir, 'result.txt').toPath())
+                    if (addonMode) {
+                        def mods = new File(runDir, 'mods')
+                        mods.mkdirs()
+                        java.nio.file.Files.copy(addonFile.toPath(), new File(mods, addonFile.name).toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+                    }
+                    def config = new File(runDir, 'config/angelica-options.json')
+                    config.parentFile.mkdirs()
+                    config.text = '{"advanced":{"multi_draw_mode":"DIRECT"}}\n'
+                    logger.lifecycle("Backpack extension client smoke: ${runDir}")
+                }
+                doLast {
+                    def result = new File(runDir, 'result.txt')
+                    if (!result.isFile() || result.text.trim() != 'PASS') throw new GradleException("Backpack extension client smoke missing PASS: ${runDir}")
+                }
+            }
+        }
+    }
+}

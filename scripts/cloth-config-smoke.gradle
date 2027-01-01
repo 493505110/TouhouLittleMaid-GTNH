@@ -1,0 +1,37 @@
+// MIT. Headless regressions for Cloth Config persistence, GUI failure handling and AutoConfig containers.
+// gradlew.bat -I scripts/cloth-config-smoke.gradle clothConfigSmoke
+
+gradle.beforeProject { p ->
+    p.afterEvaluate {
+        if (p == p.rootProject) {
+            def smoke = p.sourceSets.create('clothConfigRegression')
+            smoke.java.srcDir(p.file('src/smoke/java'))
+            smoke.java.include('**/ForgeConfigSaverSmoke.java', '**/ClothSaveGuiSmoke.java', '**/ClothAutoConfigListSmoke.java', '**/ClothYamlSmoke.java')
+            smoke.compileClasspath += p.sourceSets.main.output + p.sourceSets.main.compileClasspath
+            smoke.runtimeClasspath += p.sourceSets.main.output + p.sourceSets.main.runtimeClasspath + p.sourceSets.main.compileClasspath
+            p.tasks.named(smoke.compileJavaTaskName, JavaCompile).configure {
+                dependsOn(p.tasks.named('classes'))
+                javaCompiler.set(p.javaToolchains.compilerFor {
+                    languageVersion = JavaLanguageVersion.of(25)
+                })
+                options.release.set(25)
+            }
+            def checks = ['ForgeConfigSaverSmoke', 'ClothSaveGuiSmoke', 'ClothAutoConfigListSmoke', 'ClothYamlSmoke'].collect { entryPoint ->
+                p.tasks.register(entryPoint.uncapitalize(), JavaExec) {
+                    dependsOn(p.tasks.named(smoke.classesTaskName))
+                    classpath = smoke.runtimeClasspath
+                    mainClass.set("com.github.tartaricacid.touhoulittlemaid.smoke.${entryPoint}")
+                    javaLauncher.set(p.javaToolchains.launcherFor {
+                        languageVersion = JavaLanguageVersion.of(25)
+                    })
+                    jvmArgs('--sun-misc-unsafe-memory-access=allow')
+                    systemProperty('java.awt.headless', 'true')
+                    workingDir(p.rootDir)
+                }
+            }
+            p.tasks.register('clothConfigSmoke') {
+                dependsOn(checks)
+            }
+        }
+    }
+}

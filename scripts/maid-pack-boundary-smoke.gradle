@@ -1,0 +1,38 @@
+// MIT. Reobfuscated integrated client controller for isolated GTNH copies.
+gradle.beforeProject { p ->
+    p.afterEvaluate {
+        if (p == p.rootProject) {
+            def smoke = p.sourceSets.create('maidPackBoundaryRegression')
+            smoke.java.srcDir(p.file('src/smoke/java'))
+            smoke.java.include('**/MaidPackBoundarySmoke.java')
+            smoke.compileClasspath += p.sourceSets.main.output + p.sourceSets.main.compileClasspath
+            p.tasks.named(smoke.compileJavaTaskName, JavaCompile).configure {
+                dependsOn(p.tasks.named('classes'))
+                if ((p.findProperty('packBoundaryNativeJdk') ?: 'false').toString().toBoolean()) {
+                    options.release.unset()
+                    sourceCompatibility = '17'
+                    targetCompatibility = '17'
+                } else options.release.set(17)
+            }
+            def smokeDevJar = p.tasks.register('maidPackBoundarySmokeDevJar', Jar) {
+                dependsOn(p.tasks.named(smoke.classesTaskName))
+                from(smoke.output)
+                destinationDirectory.set(p.layout.projectDirectory.dir('_work/pack-boundary'))
+                archiveFileName.set('tlm-check-dev.jar')
+            }
+            def release = p.tasks.named('reobfJar').get()
+            p.tasks.register('packageMaidPackBoundarySmoke', release.class.superclass) {
+                setInputJarFromTask(smokeDevJar)
+                mcVersion.set(release.mcVersion)
+                srg.set(release.srg)
+                fieldCsv.set(release.fieldCsv)
+                methodCsv.set(release.methodCsv)
+                exceptorCfg.set(release.exceptorCfg)
+                recompMcJar.set(release.recompMcJar)
+                referenceClasspath.from(release.referenceClasspath, smoke.compileClasspath)
+                destinationDirectory.set(p.layout.projectDirectory.dir('_work/pack-boundary'))
+                archiveFileName.set('tlm-check.jar')
+            }
+        }
+    }
+}

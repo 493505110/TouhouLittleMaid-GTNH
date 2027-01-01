@@ -1,0 +1,71 @@
+// MIT. Native voice playback, networking and stale bundled-pack regression.
+// .\gradlew.bat -I scripts/maid-sound-alignment-smoke.gradle build runClient
+gradle.beforeProject { p ->
+    p.afterEvaluate {
+        if (p == p.rootProject) {
+            def runDir = p.file(p.findProperty('soundAlignmentDir') ?: "_work/maid-sound-alignment-smoke/run-${System.currentTimeMillis()}")
+            def ffmpeg = (p.findProperty('soundAlignmentFfmpeg') ?: 'ffmpeg').toString()
+            def nativeVorbis = (p.findProperty('soundNativeVorbis') ?: 'false').toString().toBoolean()
+            def prepare = p.tasks.register('prepareMaidSoundAlignmentPack') {
+                doLast {
+                    def assets = new File(runDir, 'tlm_custom_pack/sound-alignment/assets/sound_alignment')
+                    def sounds = new File(assets, 'sounds/maid/mode')
+                    def overrideOpus = new File(runDir, 'sound-fixtures/override-opus.ogg')
+                    sounds.mkdirs()
+                    overrideOpus.parentFile.mkdirs()
+                    new File(assets, 'maid_sound.json').text = '{"pack_name":"Generated sound alignment fixture"}\n'
+                    def fixtures = [
+                        ['sine=frequency=440:sample_rate=48000:duration=1', 'libopus', ['-b:a', '64k'], new File(sounds, 'idle1.ogg')],
+                        ['sine=frequency=660:sample_rate=44100:duration=1', 'libvorbis', ['-q:a', '3'], new File(sounds, 'idle2.ogg')],
+                        ['anoisesrc=duration=8:sample_rate=48000:seed=1', 'libvorbis', ['-q:a', '8'], new File(sounds, 'idle3.ogg')],
+                        ['sine=frequency=880:sample_rate=48000:duration=1', 'libopus', ['-b:a', '64k'], overrideOpus]
+                    ]
+                    fixtures.each { fixture ->
+                        // The built-in FFmpeg Vorbis encoder accepts stereo input only.
+                        if (nativeVorbis && fixture[1] == 'libvorbis') {
+                            fixture[1] = 'vorbis'
+                            fixture[2] = ['-strict', 'experimental'] + fixture[2]
+                        }
+                        def command = [ffmpeg, '-y', '-nostdin', '-hide_banner', '-loglevel', 'error', '-f', 'lavfi',
+                            '-i', fixture[0], '-ac', fixture[1] == 'vorbis' ? '2' : '1', '-c:a', fixture[1]] + fixture[2] + [fixture[3].absolutePath]
+                        def process = new ProcessBuilder(command.collect { it.toString() }).redirectErrorStream(true).start()
+                        def output = process.inputStream.getText('UTF-8')
+                        if (process.waitFor() != 0) throw new GradleException('FFmpeg sound fixture failed: ' + output)
+                    }
+                    if (new File(sounds, 'idle3.ogg').length() <= 65536) {
+                        throw new GradleException('Long Vorbis fixture did not cross the streaming threshold')
+                    }
+                }
+            }
+            def smoke = p.sourceSets.create('maidSoundAlignmentRegression')
+            smoke.java.srcDir(p.file('src/smoke/java'))
+            smoke.java.include('**/MaidSoundAlignmentSmoke.java')
+            smoke.compileClasspath += p.sourceSets.main.output + p.sourceSets.main.compileClasspath
+            p.tasks.named(smoke.compileJavaTaskName, JavaCompile).configure {
+                dependsOn(p.tasks.named('classes'))
+                options.release.set(17)
+                options.compilerArgs.add('-Xlint:-options')
+            }
+            p.tasks.named('runClient', JavaExec).configure {
+                dependsOn(p.tasks.named(smoke.classesTaskName), prepare)
+                classpath(smoke.output)
+                workingDir(runDir)
+                args('--width', '854', '--height', '480')
+                doFirst {
+                    runDir.mkdirs()
+                    new File(runDir, 'result.txt').delete()
+                    def config = new File(runDir, 'config/angelica-options.json')
+                    config.parentFile.mkdirs()
+                    config.text = '{"advanced":{"multi_draw_mode":"DIRECT"}}\n'
+                    logger.lifecycle('MAID_SOUND_ALIGNMENT_DIRECTORY ' + runDir)
+                }
+                doLast {
+                    def result = new File(runDir, 'result.txt')
+                    if (!result.isFile() || result.text.trim() != 'PASS') {
+                        throw new GradleException('Sound alignment smoke did not report PASS: ' + runDir)
+                    }
+                }
+            }
+        }
+    }
+}

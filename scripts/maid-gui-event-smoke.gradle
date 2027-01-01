@@ -1,0 +1,46 @@
+// MIT. Native GUI extension event acceptance; the smoke class is test-only.
+gradle.beforeProject { p ->
+    p.afterEvaluate {
+        if (p == p.rootProject) {
+            def runDir = p.file(p.findProperty('maidGuiEventDir') ?: "_work/maid-gui-event-smoke/run-${System.currentTimeMillis()}")
+            def smoke = p.sourceSets.create('maidGuiEventRegression')
+            smoke.java.srcDir(p.file('src/smoke/java'))
+            smoke.java.include('**/MaidGuiEventSmoke.java')
+            smoke.compileClasspath += p.sourceSets.main.output + p.sourceSets.main.compileClasspath
+            p.tasks.named(smoke.compileJavaTaskName, JavaCompile).configure {
+                dependsOn(p.tasks.named('classes'))
+                if ((p.findProperty('maidGuiEventNativeJdk') ?: 'false').toString().toBoolean()) {
+                    options.release.unset()
+                    sourceCompatibility = '17'
+                    targetCompatibility = '17'
+                } else {
+                    options.release.set(17)
+                }
+                options.compilerArgs.add('-Xlint:-options')
+            }
+            p.tasks.named('runClient', JavaExec).configure {
+                dependsOn(p.tasks.named(smoke.classesTaskName))
+                classpath(smoke.output)
+                systemProperty('tlm.client.mode', 'maid-gui-events')
+                workingDir(runDir)
+                args(
+                    '--width', (p.findProperty('maidGuiEventWidth') ?: '854').toString(),
+                    '--height', (p.findProperty('maidGuiEventHeight') ?: '480').toString())
+                doFirst {
+                    runDir.mkdirs()
+                    new File(runDir, 'result.txt').delete()
+                    def config = new File(runDir, 'config/angelica-options.json')
+                    config.parentFile.mkdirs()
+                    config.text = '{"advanced":{"multi_draw_mode":"DIRECT"}}\n'
+                    logger.lifecycle('MAID_GUI_EVENT_DIRECTORY ' + runDir)
+                }
+                doLast {
+                    def result = new File(runDir, 'result.txt')
+                    if (!result.isFile() || result.text.trim() != 'PASS') {
+                        throw new GradleException('Maid GUI event smoke did not report PASS: ' + runDir)
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,61 @@
+// MIT. UI-08 owner/dimension protocol and native GUI regression; no fixture enters the production source set.
+gradle.beforeProject { p ->
+    p.afterEvaluate {
+        if (p == p.rootProject) {
+            def smoke = p.sourceSets.create('maidFoxScrollRegression')
+            smoke.java.srcDir(p.file('src/smoke/java'))
+            smoke.java.include('**/FoxScrollSmoke.java', '**/FoxScrollServerSmoke.java', '**/MaidUiFoxSmoke.java')
+            smoke.compileClasspath += p.sourceSets.main.output + p.sourceSets.main.compileClasspath
+            p.tasks.named(smoke.compileJavaTaskName, JavaCompile).configure {
+                dependsOn(p.tasks.named('classes'))
+                if ((p.findProperty('foxSmokeNativeJdk') ?: 'false').toString().toBoolean()) {
+                    options.release.unset()
+                    sourceCompatibility = '17'
+                    targetCompatibility = '17'
+                } else {
+                    options.release.set(17)
+                }
+            }
+            p.tasks.named('runServer', JavaExec).configure {
+                dependsOn(p.tasks.named(smoke.classesTaskName))
+                def modern = p.tasks.named('runServer25').get()
+                classpath = modern.classpath.plus(smoke.output)
+                extraJvmArgs.addAll(modern.extraJvmArgs)
+                javaLauncher.set(p.javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) })
+                systemProperty('gradlestart.bouncerServer', 'com.gtnewhorizons.retrofuturabootstrap.Main')
+                def runDir = p.file("_work/fox-scroll-smoke/server-${System.currentTimeMillis()}")
+                workingDir(runDir)
+                doFirst {
+                    runDir.mkdirs()
+                    new File(runDir, 'result.txt').delete()
+                    new File(runDir, 'eula.txt').text = 'eula=true\n'
+                    new File(runDir, 'server.properties').text = 'server-port=0\nonline-mode=false\nlevel-name=world\nlevel-type=FLAT\nspawn-animals=true\nspawn-monsters=false\nspawn-npcs=false\nview-distance=3\nsnooper-enabled=false\n'
+                    logger.lifecycle("Fox scroll server smoke: ${runDir}")
+                }
+                doLast {
+                    def result = new File(runDir, 'result.txt')
+                    if (!result.isFile() || result.text.trim() != 'PASS') throw new GradleException("Fox scroll server smoke missing PASS: ${runDir}")
+                }
+            }
+            p.tasks.named('runClient', JavaExec).configure {
+                dependsOn(p.tasks.named(smoke.classesTaskName))
+                classpath(smoke.output)
+                def runDir = p.file("_work/fox-scroll-smoke/client-${System.currentTimeMillis()}")
+                workingDir(runDir)
+                args('--width', '854', '--height', '480')
+                doFirst {
+                    runDir.mkdirs()
+                    new File(runDir, 'result.txt').delete()
+                    def config = new File(runDir, 'config/angelica-options.json')
+                    config.parentFile.mkdirs()
+                    config.text = '{"advanced":{"multi_draw_mode":"DIRECT"}}\n'
+                    logger.lifecycle("Fox scroll client smoke: ${runDir}")
+                }
+                doLast {
+                    def result = new File(runDir, 'result.txt')
+                    if (!result.isFile() || result.text.trim() != 'PASS') throw new GradleException("Fox scroll client smoke missing PASS: ${runDir}")
+                }
+            }
+        }
+    }
+}

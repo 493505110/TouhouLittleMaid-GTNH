@@ -1,0 +1,67 @@
+// MIT. gradlew.bat -I scripts/maid-swim-range-smoke.gradle -PmaidSwimRangeSeed=0 runServer
+gradle.beforeProject { p ->
+    p.afterEvaluate {
+        if (p == p.rootProject) {
+            def seed = Long.parseLong((p.findProperty('maidSwimRangeSeed') ?: '0').toString())
+            def runRoot = p.file('_work/maid-swim-range-smoke')
+            def smoke = p.sourceSets.create('maidSwimRangeRegression')
+            smoke.java.srcDir(p.file('src/smoke/java'))
+            smoke.java.include('**/MaidSwimRangeSmoke.java')
+            smoke.compileClasspath += p.sourceSets.main.output + p.sourceSets.main.compileClasspath
+            p.tasks.named(smoke.compileJavaTaskName, JavaCompile).configure {
+                dependsOn(p.tasks.named('classes'))
+                if ((p.findProperty('maidSwimRangeSmokeNativeJdk') ?: 'false').toString().toBoolean()) {
+                    // Preserve Java 8 bytecode; this opt-in is not independent Java 8 API or Java 17 validation.
+                    options.release.unset()
+                    sourceCompatibility = '1.8'
+                    targetCompatibility = '1.8'
+                } else {
+                    options.release.set(8)
+                }
+                options.compilerArgs.add('-Xlint:-options')
+            }
+            p.tasks.named('runServer', JavaExec).configure {
+                dependsOn(p.tasks.named(smoke.classesTaskName))
+                def modernServer = p.tasks.named('runServer25').get()
+                classpath = modernServer.classpath.plus(smoke.output)
+                extraJvmArgs.addAll(modernServer.extraJvmArgs)
+                javaLauncher.set(p.javaToolchains.launcherFor {
+                    languageVersion = JavaLanguageVersion.of(25)
+                })
+                systemProperty('gradlestart.bouncerServer', 'com.gtnewhorizons.retrofuturabootstrap.Main')
+                systemProperty('tlm.swim.range.seed', seed.toString())
+                doFirst {
+                    // Pick a fresh result directory even when the configuration cache is reused.
+                    def serverDir = new File(runRoot, "seed-${seed}-${System.currentTimeMillis()}")
+                    workingDir(serverDir)
+                    serverDir.mkdirs()
+                    new File(serverDir, 'eula.txt').text = 'eula=true\n'
+                    def settings = new Properties()
+                    settings.setProperty('server-ip', '127.0.0.1')
+                    settings.setProperty('server-port', '0')
+                    settings.setProperty('online-mode', 'false')
+                    settings.setProperty('level-name', 'world')
+                    settings.setProperty('level-type', 'FLAT')
+                    settings.setProperty('level-seed', seed.toString())
+                    settings.setProperty('generate-structures', 'false')
+                    settings.setProperty('spawn-animals', 'true')
+                    settings.setProperty('spawn-monsters', 'false')
+                    settings.setProperty('difficulty', '1')
+                    settings.setProperty('view-distance', '3')
+                    settings.setProperty('snooper-enabled', 'false')
+                    new File(serverDir, 'server.properties').withOutputStream { stream ->
+                        settings.store(stream, 'Isolated maid underwater path range regression')
+                    }
+                    logger.lifecycle("Maid swim range smoke: seed=${seed}, directory=${serverDir}")
+                }
+                doLast {
+                    def serverDir = workingDir
+                    def result = new File(serverDir, 'result.txt')
+                    if (!result.isFile() || result.text.trim() != 'PASS') {
+                        throw new GradleException("Maid swim range smoke did not report PASS; inspect ${serverDir}/logs and observations.txt")
+                    }
+                }
+            }
+        }
+    }
+}

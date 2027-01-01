@@ -1,0 +1,67 @@
+// MIT. Run with: gradlew.bat -I scripts/maid-brain-smoke.gradle -PbrainSmokeNativeJdk=true -PbrainSeed=0 runServer
+// Keep smoke classes out of the production source set and distribution JAR.
+gradle.beforeProject { p ->
+    p.afterEvaluate {
+        if (p == p.rootProject) {
+            def seed = Long.parseLong((p.findProperty('brainSeed') ?: '0').toString())
+            def serverDir = p.file("_work/maid-brain-smoke/seed-${seed}-${System.currentTimeMillis()}")
+            def smoke = p.sourceSets.create('maidBrainRegression')
+            smoke.java.srcDir(p.file('src/smoke/java'))
+            smoke.java.include('**/MaidBrainSmoke.java')
+            smoke.compileClasspath += p.sourceSets.main.output + p.sourceSets.main.compileClasspath
+            p.tasks.named(smoke.compileJavaTaskName, JavaCompile).configure {
+                dependsOn(p.tasks.named('classes'))
+                if ((p.findProperty('brainSmokeNativeJdk') ?: 'false').toString().toBoolean()) {
+                    // JDK 25 in this environment reports a compiler resource-close error with --release.
+                    // Compile this Java 8 API-compatible fixture with equivalent source/target bytecode settings.
+                    options.release.unset()
+                    sourceCompatibility = '1.8'
+                    targetCompatibility = '1.8'
+                } else {
+                    options.release.set(8)
+                }
+                options.compilerArgs.add('-Xlint:-options')
+            }
+            p.tasks.named('runServer', JavaExec).configure {
+                dependsOn(p.tasks.named(smoke.classesTaskName))
+                def modernServer = p.tasks.named('runServer25').get()
+                classpath = modernServer.classpath.plus(smoke.output)
+                extraJvmArgs.addAll(modernServer.extraJvmArgs)
+                javaLauncher.set(p.javaToolchains.launcherFor {
+                    languageVersion = JavaLanguageVersion.of(25)
+                })
+                systemProperty('gradlestart.bouncerServer', 'com.gtnewhorizons.retrofuturabootstrap.Main')
+                systemProperty('tlm.brain.seed', seed.toString())
+                workingDir(serverDir)
+                doFirst {
+                    serverDir.mkdirs()
+                    new File(serverDir, 'eula.txt').text = 'eula=true\n'
+                    def settings = new Properties()
+                    settings.setProperty('server-port', '0')
+                    settings.setProperty('online-mode', 'false')
+                    settings.setProperty('level-name', 'world')
+                    settings.setProperty('level-type', 'FLAT')
+                    settings.setProperty('level-seed', seed.toString())
+                    settings.setProperty('generate-structures', 'false')
+                    // WorldServer removes even explicitly spawned maids when this is false.
+                    settings.setProperty('spawn-animals', 'true')
+                    settings.setProperty('spawn-monsters', 'false')
+                    settings.setProperty('difficulty', '1')
+                    settings.setProperty('spawn-npcs', 'false')
+                    settings.setProperty('view-distance', '3')
+                    settings.setProperty('snooper-enabled', 'false')
+                    new File(serverDir, 'server.properties').withOutputStream { stream ->
+                        settings.store(stream, 'Isolated maid Brain smoke world')
+                    }
+                    logger.lifecycle("Maid Brain smoke: seed=${seed}, directory=${serverDir}")
+                }
+                doLast {
+                    def result = new File(serverDir, 'result.txt')
+                    if (!result.isFile() || result.text.trim() != 'PASS') {
+                        throw new GradleException("Maid Brain smoke did not report PASS; inspect ${serverDir}/logs")
+                    }
+                }
+            }
+        }
+    }
+}

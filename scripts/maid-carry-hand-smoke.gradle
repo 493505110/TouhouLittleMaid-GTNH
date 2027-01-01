@@ -1,0 +1,46 @@
+// MIT. Actual Forge hand-render events plus native integrated-client saddle packets and framebuffer captures.
+// baseline/fixed changes only the run label; both execute the identical assertions.
+gradle.beforeProject { p ->
+    p.afterEvaluate {
+        if (p == p.rootProject) {
+            def runCase = (p.findProperty('carryHandCase') ?: 'fixed').toString()
+            if (!(runCase in ['baseline', 'fixed'])) throw new GradleException('carryHandCase must be baseline or fixed')
+            def runRoot = p.file('_work/maid-carry-hand-smoke')
+            def smoke = p.sourceSets.create('maidCarryHandRegression')
+            smoke.java.srcDir(p.file('src/smoke/java'))
+            smoke.java.include('**/MaidCarryHandSmoke.java')
+            smoke.compileClasspath += p.sourceSets.main.output + p.sourceSets.main.compileClasspath
+            p.tasks.named(smoke.compileJavaTaskName, JavaCompile).configure {
+                dependsOn(p.tasks.named('classes'))
+                if ((p.findProperty('carryHandSmokeNativeJdk') ?: 'false').toString().toBoolean()) {
+                    // Explicit local ct.sym workaround; bytecode target is not actual Java17 execution evidence.
+                    options.release.unset()
+                    sourceCompatibility = '17'
+                    targetCompatibility = '17'
+                } else options.release.set(17)
+                options.compilerArgs.add('-Xlint:-options')
+            }
+            p.tasks.named('runClient', JavaExec).configure {
+                dependsOn(p.tasks.named(smoke.classesTaskName))
+                classpath(smoke.output)
+                systemProperty('tlm.carry.hand.case', runCase)
+                args('--width', '854', '--height', '480')
+                doFirst {
+                    def runDir = new File(runRoot, "${runCase}-${System.currentTimeMillis()}")
+                    workingDir(runDir)
+                    runDir.mkdirs()
+                    def config = new File(runDir, 'config/angelica-options.json')
+                    config.parentFile.mkdirs()
+                    config.text = '{"advanced":{"multi_draw_mode":"DIRECT"}}\n'
+                    logger.lifecycle("Maid carry-hand smoke: case=${runCase}, directory=${runDir}")
+                }
+                doLast {
+                    def result = new File(workingDir, 'result.txt')
+                    if (!result.isFile() || result.text.trim() != 'PASS') {
+                        throw new GradleException("Maid carry-hand smoke did not report PASS; inspect ${workingDir}/observations.txt")
+                    }
+                }
+            }
+        }
+    }
+}

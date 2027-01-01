@@ -1,0 +1,35 @@
+// MIT. Separate Java17-compatible pickup parity controller and no production source output.
+gradle.beforeProject { p ->
+    p.afterEvaluate {
+        if (p == p.rootProject) {
+            def smoke = p.sourceSets.create('maidPickupApiRegression')
+            smoke.java.srcDir(p.file('src/smoke/java'))
+            smoke.java.include('**/DedicatedPickupApiChecks.java', '**/MaidPickupApiSmoke.java')
+            smoke.compileClasspath += p.sourceSets.main.output + p.sourceSets.main.compileClasspath
+            p.tasks.named(smoke.compileJavaTaskName, JavaCompile).configure {
+                dependsOn(p.tasks.named('classes'))
+                options.release.set(17)
+            }
+            def directory = p.layout.projectDirectory.dir('_work/maid-pickup-api-smoke/package')
+            def devJar = p.tasks.register('maidPickupApiDevJar', Jar) {
+                dependsOn(p.tasks.named(smoke.classesTaskName))
+                from(smoke.output)
+                destinationDirectory.set(directory)
+                archiveFileName.set('tlm-pickup-api-smoke-dev.jar')
+            }
+            def production = p.tasks.named('reobfJar').get()
+            p.tasks.register('packageMaidPickupApiSmoke', production.class.superclass) {
+                setInputJarFromTask(devJar)
+                mcVersion.set(production.mcVersion)
+                srg.set(production.srg)
+                fieldCsv.set(production.fieldCsv)
+                methodCsv.set(production.methodCsv)
+                exceptorCfg.set(production.exceptorCfg)
+                recompMcJar.set(production.recompMcJar)
+                referenceClasspath.from(production.referenceClasspath, smoke.compileClasspath)
+                destinationDirectory.set(directory)
+                archiveFileName.set('tlm-pickup-api-smoke.jar')
+            }
+        }
+    }
+}

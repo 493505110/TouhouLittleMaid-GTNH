@@ -1,0 +1,44 @@
+// MIT. Export runtime commands for scripts/run-maid-sync-smoke.ps1; no tests enter the release JAR.
+import groovy.json.JsonOutput
+
+gradle.beforeProject { p ->
+    p.afterEvaluate {
+        if (p == p.rootProject) {
+            def smoke = p.sourceSets.create('maidSyncRegression')
+            smoke.java.srcDir(p.file('src/smoke/java'))
+            smoke.java.include('**/MaidSyncSmoke.java', '**/MaidSyncClient.java')
+            smoke.compileClasspath += p.sourceSets.main.output + p.sourceSets.main.compileClasspath
+            p.tasks.named(smoke.compileJavaTaskName, JavaCompile).configure {
+                dependsOn(p.tasks.named('classes'))
+                options.release.set(8)
+                options.compilerArgs.add('-Xlint:-options')
+            }
+            def server = p.tasks.named('runServer').get()
+            def modern = p.tasks.named('runServer25').get()
+            server.classpath = modern.classpath.plus(smoke.output)
+            server.extraJvmArgs.addAll(modern.extraJvmArgs)
+            server.javaLauncher.set(p.javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) })
+            server.systemProperty('gradlestart.bouncerServer', 'com.gtnewhorizons.retrofuturabootstrap.Main')
+            ['client': 'runClient', 'server': 'runServer'].each { role, taskName ->
+                def run = p.tasks.named(taskName).get()
+                run.dependsOn(p.tasks.named(smoke.classesTaskName))
+                run.classpath(smoke.output)
+                // Keep the convention plugin's doFirst preparation, replacing only JavaExec's launch action.
+                run.actions = run.actions.findAll { !it.class.name.contains('StandardTaskAction') }
+                run.doLast {
+                    def output = p.file(p.property('syncDir'))
+                    output.mkdirs()
+                    def spec = [java: run.javaLauncher.get().executablePath.asFile.absolutePath,
+                        main: role == 'server' ? 'GradleStartServer' : 'GradleStart',
+                        jvm: run.allJvmArgs,
+                        args: run.args,
+                        classpath: run.classpath.asPath]
+                    new File(output, "${role}-runtime.json").text = JsonOutput.prettyPrint(JsonOutput.toJson(spec))
+                }
+            }
+            p.tasks.register('exportMaidSyncRuntime') {
+                dependsOn(p.tasks.named('runClient'), p.tasks.named('runServer'))
+            }
+        }
+    }
+}

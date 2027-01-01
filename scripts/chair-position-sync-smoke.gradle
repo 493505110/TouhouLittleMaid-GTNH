@@ -1,0 +1,37 @@
+// MIT. Real integrated server and native client entity-tracking regression.
+// .\gradlew.bat -I scripts/chair-position-sync-smoke.gradle spotlessApply build runClient
+gradle.beforeProject { p ->
+    p.afterEvaluate {
+        if (p == p.rootProject) {
+            def runDir = p.file("_work/chair-position-sync-smoke/run-${System.currentTimeMillis()}")
+            def smoke = p.sourceSets.create('chairPositionSyncRegression')
+            smoke.java.srcDir(p.file('src/smoke/java'))
+            smoke.java.include('**/ChairPositionSyncSmoke.java')
+            smoke.compileClasspath += p.sourceSets.main.output + p.sourceSets.main.compileClasspath
+            p.tasks.named(smoke.compileJavaTaskName, JavaCompile).configure {
+                dependsOn(p.tasks.named('classes'))
+                options.release.set(17)
+            }
+            p.tasks.named('runClient', JavaExec).configure {
+                dependsOn(p.tasks.named(smoke.classesTaskName))
+                classpath(smoke.output)
+                workingDir(runDir)
+                args('--width', '854', '--height', '480')
+                doFirst {
+                    runDir.mkdirs()
+                    new File(runDir, 'result.txt').delete()
+                    def config = new File(runDir, 'config/angelica-options.json')
+                    config.parentFile.mkdirs()
+                    config.text = '{"advanced":{"multi_draw_mode":"DIRECT"}}\n'
+                    logger.lifecycle('CHAIR_POSITION_SYNC_DIRECTORY ' + runDir)
+                }
+                doLast {
+                    def result = new File(runDir, 'result.txt')
+                    if (!result.isFile() || result.text.trim() != 'PASS') {
+                        throw new GradleException('Chair position sync smoke did not report PASS: ' + runDir)
+                    }
+                }
+            }
+        }
+    }
+}
