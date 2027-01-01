@@ -315,7 +315,9 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
     private int panicTicks;
     /** Set only while {@link #attackEntityFrom} runs, so {@code getHurtSound} can see it. */
     private DamageSource lastDamageSource;
-    private int playerHurtSoundCooldown;
+    private static final int PLAYER_HURT_SOUND_INTERVAL = 120;
+    private int playerHurtSoundCooldown = PLAYER_HURT_SOUND_INTERVAL;
+    private boolean skipHurtSound;
     private int bellHighlightTicks;
     /** PORT: upstream EntityMaid#onClimbable/baseTick; deliberately not persisted. */
     private int climbFallDelayTicks;
@@ -2642,6 +2644,11 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
      */
     @Override
     protected String getHurtSound() {
+        if (this.worldObj.isRemote || this.skipHurtSound) {
+            return null;
+        }
+        // PORT: 1.20 Mob#playHurtSound resets ambient timing even if the maid returns no voice.
+        this.livingSoundTime = -getTalkInterval();
         if (suppressMaidVoice()) {
             return null;
         }
@@ -2652,7 +2659,7 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
             }
             if (source.getEntity() instanceof EntityPlayer) {
                 if (this.playerHurtSoundCooldown <= 0) {
-                    this.playerHurtSoundCooldown = 120;
+                    this.playerHurtSoundCooldown = PLAYER_HURT_SOUND_INTERVAL;
                     return maidSound("ai", "hurt_player");
                 }
                 return null;
@@ -2674,12 +2681,16 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
             }
         }
         DamageSource previousSource = this.lastDamageSource;
+        boolean previousSkipHurtSound = this.skipHurtSound;
         this.lastDamageSource = source;
+        // 1.7.10 calls getHurtSound even when its damage immunity check skips playback.
+        this.skipHurtSound = this.hurtResistantTime > this.maxHurtResistantTime / 2.0F;
         boolean hurt;
         try {
             hurt = super.attackEntityFrom(source, amount);
         } finally {
             this.lastDamageSource = previousSource;
+            this.skipHurtSound = previousSkipHurtSound;
         }
         if (hurt && !this.worldObj.isRemote) {
             this.brain.startPanic();
@@ -2791,6 +2802,9 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
     @Override
     public void onEntityUpdate() {
         super.onEntityUpdate();
+        if (this.playerHurtSoundCooldown > 0) {
+            --this.playerHurtSoundCooldown;
+        }
         if (!worldObj.isRemote && bellHighlightTicks > 0 && --bellHighlightTicks == 0) {
             setMaidFlag(FLAG_BELL_HIGHLIGHT, false);
         }
@@ -2826,9 +2840,6 @@ public class EntityMaid extends EntityTameable implements IMaid, IEntityAddition
             this.brain.finishAiTime();
         }
         this.itemUseState.tick();
-        if (this.playerHurtSoundCooldown > 0) {
-            --this.playerHurtSoundCooldown;
-        }
         if (!this.worldObj.isRemote) {
             this.backpackInteraction.tick();
             IBackpackData customBackpack = getBackpackData();

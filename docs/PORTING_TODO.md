@@ -1076,6 +1076,10 @@ P 编号表示移植阶段；严重度单独列在报告中。既定范围排除
       与后续 source 加载 / 播放错误。替换为 22050 Hz、单声道、0.1 秒的 Vorbis 静音，
       保留原资源路径、事件注册、缺失样本计数及用户资源包覆盖语义。
       `MaidSilentSoundSmoke` 使用目标端真实解码器检查非空且全零的 PCM，以及整段 / 分块读取一致。
+- [x] P3 女仆语音计时。两版动物闲聊都在 120 tick 冷却后随机触发。
+      按 1.20.1 `Mob#playHurtSound` 在受伤语音判定前重置闲聊计时。
+      1.7.10 在受伤无敌期内追加伤害时仍会查询声音，跳过该次查询以免误重置计时或消耗冷却。
+      按上游 `EntityMaid#baseTick` 每刻递减玩家攻击专属语音冷却，初始值和触发后均为 120 tick。
 - [x] 对照上游 `EntityMaid#playSound`、`PlayMaidSoundMessage`、`MaidSoundInstance`
       和 `MaidSoundFreqEvent`，改为 16 格内发送实体 ID 与包含语音包 ID 的事件名。
       客户端使用原生 `MovingSound` 跟随女仆，实体移除后停止；死亡过程不以血量为零提前截断。
