@@ -10,6 +10,7 @@ import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.init.Blocks;
+import net.minecraft.init.Items;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
@@ -82,6 +83,18 @@ public final class MaidItemInteractionSmoke {
 
         TrackingPlayer owner = player(world, "ItemInteractionOwner");
         EntityMaid maid = maid(world, owner, 33.5D, 33.5D);
+
+        ItemStack bread = new ItemStack(Items.bread, 2);
+        owner.inventory.setInventorySlotContents(0, bread);
+        world.isRemote = true;
+        try {
+            // Minecraft only sends the follow-up use-item packet when interactWith returns false.
+            require(owner.interactWith(maid), "client must consume owner interaction before bread use");
+            require(owner.guiOpens == 0, "only the server opens the maid GUI");
+            require(owner.getHeldItem() == bread && bread.stackSize == 2, "client leaves bread untouched");
+        } finally {
+            world.isRemote = false;
+        }
 
         ItemInteractionProbe handled = new ItemInteractionProbe(true, false);
         owner.inventory.setInventorySlotContents(0, new ItemStack(handled));

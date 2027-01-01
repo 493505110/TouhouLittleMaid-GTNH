@@ -103,8 +103,9 @@ public final class MaidInteraction {
             }
             if (!maid.worldObj.isRemote) {
                 maid.openMaidGui(player);
-                return true;
             }
+            // Match upstream openMaidGui on both sides. Returning false lets the client use the held item too.
+            return true;
         }
         if (maid.worldObj.isRemote) {
             return fallback.getAsBoolean();
