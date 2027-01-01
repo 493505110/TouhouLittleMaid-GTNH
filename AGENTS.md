@@ -21,6 +21,9 @@ regressions and user reports, then remaining gameplay differences.
 
 Follow [the project plan](docs/PLAN.md) for scope, exclusions, and deferred work.
 Start new features, reopen excluded work, or launch broad audits only on request.
+The user explicitly dropped online pack browsing, downloads, and management,
+including server-provided URLs. Keep local folder and ZIP loading from
+`tlm_custom_pack/`. Restore online features only on explicit request.
 
 ## Runtime and dependencies
 
@@ -66,6 +69,10 @@ Start new features, reopen excluded work, or launch broad audits only on request
 
 - Use the revision pinned in [UPSTREAM.md](docs/UPSTREAM.md). Check the
   relevant implementation on both sides before changing behavior.
+  If the reference checkout is missing, run
+  `powershell -ExecutionPolicy Bypass -File scripts/fetch-upstream.ps1`
+  from the repository root. The script skips an existing checkout, so verify
+  its revision against the pin before using it.
 - Compare observable behavior. Preserve intentional platform adaptations
   and user decisions. A structural difference alone does not justify a rewrite.
 - Check existing systems and extension points before adding a replacement.
@@ -95,8 +102,10 @@ Start new features, reopen excluded work, or launch broad audits only on request
    explicitly requests them.
 2. **Keep changes focused.** Address one independent issue at a time. Avoid
    unrelated refactors. Split large mechanical changes into independently
-   buildable commits and keep `main` buildable.
+   buildable commits and keep `master` buildable.
 3. **Do not commit `_work/` or `ref/`.** They are local only.
+4. Keep HTTP and HTTPS proxy settings local, for example in `GRADLE_OPTS`.
+   Never commit local proxy settings or credentials.
 
 ## Layout conventions
 
@@ -153,8 +162,12 @@ remains unverified, especially dedicated server and real multiplayer behavior.
 
 ## Documentation
 
+The user maintains [README.md](README.md). Edit it only on explicit request.
 Update the relevant record without duplicating routine bug fixes across logs.
 
+- [BACKUP.md](docs/BACKUP.md), [CRAFTTWEAKER.md](docs/CRAFTTWEAKER.md), and
+  [CUSTOM_PACKS.md](docs/CUSTOM_PACKS.md) cover backup recovery, altar scripts,
+  and local resource packs. Keep examples in sync with changes to these features.
 - [PORTING_TODO.md](docs/PORTING_TODO.md) tracks API downgrades, removed
   dependencies, and behavioral divergences by phase. Mark resolved entries
   with `[x]` and verification details. Preserve their history.

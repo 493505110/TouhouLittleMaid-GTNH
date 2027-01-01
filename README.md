@@ -56,81 +56,11 @@ DataWatcher 同步，NBT 保存主人/坐姿/任务/背包。路线与验收标�
 $env:GRADLE_OPTS = "-Dhttp.proxyHost=127.0.0.1 -Dhttp.proxyPort=10808 -Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=10808"
 ```
 
-## 女仆自动备份与恢复
+## 使用指南
 
-服务端会为已归属玩家且已加载的女仆自动保存完整 NBT 快照，默认每 180 秒一次、每名女仆保留 3 份。
-间隔按服务端游戏 tick 计算，卸载区块中的女仆不会新增快照。配置文件 `backup` 分类中的
-`MaidBackupIntervalSeconds`（最少 5 秒）和 `MaidBackupMaxCount`（1–64）控制间隔及份数。
-文件保存在世界目录的 `data/maid_backups/<主人UUID>/<女仆UUID>/`，随世界一起备份。
-
-管理员（权限等级 2）可为在线目标玩家查询备份、选择时间点并交付恢复照片：
-
-```text
-/tlm backup get <玩家>
-/tlm backup get <玩家> <女仆UUID>
-/tlm backup get <玩家> <女仆UUID> <备份文件名>
-```
-
-玩家聊天中的列表可以点击。恢复照片保留主人、UUID、装备、背包与任务，关闭家园模式，按照片放置位置释放女仆。
-背包满时在目标玩家附近掉落照片。原女仆仍存在时拒绝放置，并保留照片；检查会加载持久索引记录的原区块，
-避免因原女仆暂时卸载而复制库存。恢复是管理员灾难恢复工具，不能替代世界级备份。
-
-## CraftTweaker 祭坛配方
-
-安装 CraftTweaker 3.4.8 后，在整合包的 `scripts/` 目录放入 `.zs` 文件。
-每个祭坛柱顶消耗一件物品，原料顺序不限。P 点消耗范围为 0–5。
-
-```zenscript
-import mods.touhoulittlemaid.Altar;
-
-Altar.addRecipe("pack:gold_wool", <minecraft:golden_apple>, 0.5, [<minecraft:wool:14>, <ore:ingotGold>]);
-Altar.addEntityRecipe("pack:saddled_pig", "Pig", {Saddle: true}, 0.5, [<minecraft:carrot>, <minecraft:saddle>]);
-// 最后两参数为复制来源原料与其NBT子标签；空字符串表示复制整个根标签。
-Altar.addEntityRecipe("pack:tagged_pig", "Pig", {}, 0.5, [<minecraft:carrot>], <minecraft:carrot>, "EntityData");
-Altar.removeRecipe("spawn_lightning_bolt");
-```
-
-用同一个 ID 调用 `addRecipe` 会替换原配方。内置 ID 见
-[`AltarRecipes`](src/main/java/com/github/tartaricacid/touhoulittlemaid/crafting/AltarRecipes.java)。
-运行 `/mt reload` 时，CraftTweaker 先撤销旧脚本的编辑，再应用新脚本。
-
-`addEntityRecipe` 接受精确的 **1.7.10 `EntityList` 注册名**（例如 `Pig`、`Item`、
-`touhou_little_maid.maid`），不把 1.20 实体名或存档格式当作兼容输入。
-附加 NBT 先合并到新实体默认数据，再复制所选原料标签；不修改输入 NBT。
-新实体 UUID、祭坛位置与维度受到保护，不从原料复制骑乘链。
-碰撞、无效 NBT 或 Forge 取消生成时不扣祭坛材料和 P 点。具体适配边界见 `docs/PORTING_TODO.md`。
-自定义实体不通用执行刷怪蛋 / 自然生成的随机初始化，所需变种、装备等通过 NBT 明确指定。
-挂画、物品框和绳结按产出位置的支持方块锚点及原版表面规则放置；没有有效表面时失败。
-
-## 外部语音包
-
-支持上游文件夹和 ZIP 语音包格式。文件夹放在游戏目录的 `tlm_custom_pack/` 中：
-
-```text
-tlm_custom_pack/my_voice_pack/
-  assets/my_voice/maid_sound.json
-  assets/my_voice/sounds/maid/mode/idle0.ogg
-  assets/my_voice/sounds/maid/ai/hurt0.ogg
-  assets/my_voice/sounds/maid/environment/morning0.ogg
-```
-
-`maid_sound.json` 至少包含包名，例如：
-
-```json
-{
-  "pack_name": "我的语音包",
-  "author": ["资源包作者"],
-  "description": "语音包说明"
-}
-```
-
-`my_voice` 是语音包 ID，使用 1–64 个小写英文字母、数字、下划线、连字符或点。
-声音文件名使用上游事件名，可不带编号或追加数字，如 `idle.ogg`、`idle0.ogg`、`idle1.ogg`。
-工作语音等缺省声音沿用上游的复用规则。ZIP 的根目录直接放置 `assets/`。
-
-启动游戏或按 `F3+T` 重载资源后，在女仆语音页浏览和试听，再点击「应用语音包」保存选择。
-页面显示包信息、动态图标和全部声音的分页试听，资源重载后会更新已打开的页面。语音包由每个客户端安装，
-专用服务端保存并同步所选 ID；没有安装对应包的客户端保持静音。
+- [女仆自动备份与恢复](docs/BACKUP.md)
+- [CraftTweaker 祭坛配方](docs/CRAFTTWEAKER.md)
+- [本地资源包与外部语音包](docs/CUSTOM_PACKS.md)
 
 附属模组的注解发现、注册回调及 Brain 适配接口见 [扩展入口文档](docs/EXTENSIONS.md)。
 
