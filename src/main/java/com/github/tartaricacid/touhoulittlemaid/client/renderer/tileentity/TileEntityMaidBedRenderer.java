@@ -19,6 +19,7 @@ public class TileEntityMaidBedRenderer extends TileEntitySpecialRenderer {
 
     private static final String[] COLOR_NAMES = { "white", null, null, null, "yellow", null, "pink", null, null, null,
         "purple", "blue", null, "green", null, "black" };
+    private static final int[] ROTATION_BY_FACING = { 180, 0, -90, 90 };
 
     @Override
     public void renderTileEntityAt(TileEntity tile, double x, double y, double z, float partialTicks) {
@@ -37,9 +38,9 @@ public class TileEntityMaidBedRenderer extends TileEntitySpecialRenderer {
         GL11.glPushMatrix();
         try {
             GL11.glTranslated(x, y, z);
-            // rotateAround(Y -rotation * 90, 0.5, 0, 0.5)
+            // Rotate around the head center. Metadata orders facings north, south, west, east.
             GL11.glTranslatef(0.5F, 0.0F, 0.5F);
-            GL11.glRotatef(-rotation * 90.0F, 0.0F, 1.0F, 0.0F);
+            GL11.glRotatef(ROTATION_BY_FACING[rotation], 0.0F, 1.0F, 0.0F);
             GL11.glTranslatef(-0.5F, 0.0F, -0.5F);
             GL11.glTranslatef(0.5F, 1.5F, -0.5F);
             GL11.glScalef(-1.0F, -1.0F, 1.0F);
