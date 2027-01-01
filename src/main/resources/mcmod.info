@@ -9,7 +9,7 @@
     "updateUrl": "",
     "authorList": ["TartaricAcid and upstream contributors", "GTNH port contributors"],
     "credits": "Verclene, ZUN; assets by Succinum, Pajinyi, ZeniCrow, Tian_mi, Paulzzh, YurisCat",
-    "logoFile": "",
+    "logoFile": "logo.png",
     "screenshots": [],
     "parent": "",
     "requiredMods": ["gtnhlib"],

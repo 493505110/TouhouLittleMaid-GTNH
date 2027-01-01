@@ -5,6 +5,9 @@
 
 ### P0 模组列表信息
 
+- [x] 补齐上游 `META-INF/mods.toml` 指定的模组横幅。将原图 `logo.png` 放在 JAR 根目录，
+      由 Forge 1.7.10 的 `mcmod.info` 引用。原图保留 CC BY-NC-SA 4.0 许可，署名见 [NOTICE.md](../NOTICE.md)。
+
 - [x] 修复 Forge 1.7.10 模组列表显示 `No mod information found` 的问题。
       `mcmod.info` 顶层数组直接存放模组条目，依赖和加载顺序沿用 `@Mod` 的 `required-after:gtnhlib`。
       用 FML 的 `MetadataCollection.from` 读取主包，按 `touhou_little_maid` 查询时应返回
