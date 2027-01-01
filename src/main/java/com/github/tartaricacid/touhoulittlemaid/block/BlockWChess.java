@@ -1,0 +1,242 @@
+package com.github.tartaricacid.touhoulittlemaid.block;
+
+import net.minecraft.block.Block;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.item.ItemStack;
+import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.AxisAlignedBB;
+import net.minecraft.util.ChatComponentTranslation;
+import net.minecraft.world.IBlockAccess;
+import net.minecraft.world.World;
+
+import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
+import com.github.tartaricacid.touhoulittlemaid.api.game.chess.Position;
+import com.github.tartaricacid.touhoulittlemaid.block.properties.GomokuPart;
+import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.init.MaidAchievements;
+import com.github.tartaricacid.touhoulittlemaid.item.ItemBoardState;
+import com.github.tartaricacid.touhoulittlemaid.item.ModItems;
+import com.github.tartaricacid.touhoulittlemaid.network.BoardGameAiResponseMessage;
+import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityWChess;
+import com.github.tartaricacid.touhoulittlemaid.util.WChessUtil;
+
+/**
+ * PORT: upstream {@code block/BlockWChess}. Same 3x3 board pattern as the
+ * gomoku/xiangqi boards; the client computes maid moves asynchronously and
+ * the server validates each move against the board's FEN.
+ */
+public class BlockWChess extends BlockMaidBoard {
+
+    public BlockWChess() {
+        setHardness(2.0F);
+        setResistance(ModBlocks.legacyResistance(3.0F));
+        setStepSound(Block.soundTypeWood);
+        setCreativeTab(ModItems.TAB);
+        setLightOpacity(0);
+        setBlockName("touhou_little_maid.wchess");
+        setBlockTextureName(TouhouLittleMaid.MOD_ID + ":wchess");
+    }
+
+    @Override
+    public int getRenderType() {
+        return -1;
+    }
+
+    @Override
+    public boolean isOpaqueCube() {
+        return false;
+    }
+
+    @Override
+    public boolean renderAsNormalBlock() {
+        return false;
+    }
+
+    @Override
+    public void setBlockBoundsBasedOnState(IBlockAccess world, int x, int y, int z) {
+        setBlockBounds(0.0F, 0.0F, 0.0F, 1.0F, 2.0F / 16.0F, 1.0F);
+    }
+
+    @Override
+    public AxisAlignedBB getCollisionBoundingBoxFromPool(World world, int x, int y, int z) {
+        // PORT: upstream BlockWChess#getShape — independent of the last render or selection query.
+        return AxisAlignedBB.getBoundingBox(x, y, z, x + 1, y + 2.0D / 16.0D, z + 1);
+    }
+
+    @Override
+    public boolean hasTileEntity(int metadata) {
+        return GomokuPart.byOrdinal(metadata)
+            .isCenter();
+    }
+
+    @Override
+    public TileEntity createTileEntity(World world, int metadata) {
+        return new TileEntityWChess();
+    }
+
+    @Override
+    public boolean onBlockActivated(World world, int x, int y, int z, EntityPlayer player, int side, float hitX,
+        float hitY, float hitZ) {
+        if (world.isRemote) {
+            return true;
+        }
+        GomokuPart part = GomokuPart.byOrdinal(world.getBlockMetadata(x, y, z));
+        int centerX = x - part.getPosX();
+        int centerZ = z - part.getPosY();
+        TileEntity tile = world.getTileEntity(centerX, y, centerZ);
+        if (!(tile instanceof TileEntityWChess)) {
+            return false;
+        }
+        TileEntityWChess chess = (TileEntityWChess) tile;
+        ItemStack held = player.getHeldItem();
+        net.minecraft.util.Vec3 local = chess.localHit(hitX + part.getPosX() - 0.5D, hitZ + part.getPosY() - 0.5D);
+        if (held != null && held.getItem() == ModItems.WCHESS_BOARD_STATE) {
+            if (!chess.isPlayerTurn() && !chess.isCheckmate() && !chess.isStalemate()) return false;
+            return ItemBoardState.apply(held, chess, player, x, z);
+        }
+
+        if (held != null) {
+            return false;
+        }
+
+        double localX = local.xCoord;
+        double localZ = local.zCoord;
+
+        if (WChessUtil.isClickResetArea(localX, localZ)) {
+            chess.reset();
+            EntitySit seat = EntitySit.findSeat(world, centerX, y, centerZ, EntitySit.BOARD_GAME);
+            if (seat != null && seat.riddenByEntity instanceof EntityMaid maid) {
+                maid.resetGameStatue();
+            }
+            chess.playResetSound();
+            chess.syncToClients();
+            return true;
+        }
+
+        if (!chess.canPlay(player)) {
+            return false;
+        }
+        if (chess.isCheckmate() || chess.isStalemate() || chess.isMoveNumberLimit() || chess.isRepeat()) {
+            return false;
+        }
+        if (!chess.isPlayerTurn()) {
+            return chess.requestMove(
+                player,
+                (byte) 2,
+                0,
+                chess.getChessData()
+                    .toFen(),
+                true);
+        }
+
+        int nowClick = WChessUtil.getClickPosition(localX, localZ);
+        if (nowClick < 0 || !Position.IN_BOARD(nowClick)) {
+            return false;
+        }
+        Position chessData = chess.getChessData();
+        byte[] squares = chessData.squares;
+        int preClick = chess.getSelectChessPoint();
+        if (preClick < 0 || preClick >= squares.length) {
+            preClick = 0;
+        }
+        byte prePiece = squares[preClick];
+        byte nowPiece = squares[nowClick];
+
+        if (prePiece <= 0 || WChessUtil.isBlack(prePiece)) {
+            if (WChessUtil.isWhite(nowPiece)) {
+                chess.setSelectChessPoint(nowClick);
+                chess.syncToClients();
+                chess.playMoveSound(x, z);
+            }
+            return true;
+        }
+        if (WChessUtil.isWhite(prePiece) && WChessUtil.isWhite(nowPiece)) {
+            chess.setSelectChessPoint(nowClick);
+            chess.syncToClients();
+            chess.playMoveSound(x, z);
+            return true;
+        }
+
+        int move = Position.MOVE(preClick, nowClick);
+        if (!chessData.legalMove(move)) {
+            return false;
+        }
+        if (!makeBoardMove(chessData, move)) {
+            player.addChatComponentMessage(new ChatComponentTranslation("message.touhou_little_maid.cchess.check"));
+            playCheckBell(world, x, y, z);
+            return false;
+        }
+        chess.addChessCounter();
+        chess.setSelectChessPoint(nowClick);
+        chess.playMoveSound(x, z);
+
+        String position = chessData.toFen();
+        chess.syncToClients();
+        return chess.requestMove(player, (byte) 2, 0, position, false);
+    }
+
+    private static boolean makeBoardMove(Position position, int move) {
+        // makeMove clears the source square, including on promotion.
+        int piece = position.squares[Position.SRC(move)];
+        if (!position.makeMove(move)) return false;
+        if (position.captured() || Position.PIECE_TYPE(piece) == Position.PIECE_PAWN) position.setIrrev();
+        return true;
+    }
+
+    public static void applyAiMove(TileEntityWChess chess, EntityPlayer player, BoardGameAiResponseMessage message) {
+        if (chess.isInvalid() || chess.isPlayerTurn()
+            || chess.isCheckmate()
+            || chess.isStalemate()
+            || chess.isMoveNumberLimit()
+            || chess.isRepeat()
+            || !chess.getChessData()
+                .toFen()
+                .equals(message.position)
+            || !chess.canPlay(player)) {
+            return;
+        }
+        Position position = chess.getChessData();
+        if (message.maidLost) {
+            if (!WChessUtil.isMaid(position) || !position.isMate()) {
+                return;
+            }
+            if (position.inCheck()) {
+                chess.setCheckmate(true);
+                player.addChatComponentMessage(new ChatComponentTranslation("message.touhou_little_maid.cchess.win"));
+                EntitySit seat = EntitySit
+                    .findSeat(chess.getWorldObj(), chess.xCoord, chess.yCoord, chess.zCoord, EntitySit.BOARD_GAME);
+                if (seat != null && seat.riddenByEntity instanceof EntityMaid maid && maid.isOwnedBy(player)) {
+                    maid.applyGameWinFavorability("CChessWin", 4, 18000);
+                    maid.markGameStatue(false);
+                    MaidAchievements.WIN_WCHESS.award(player);
+                }
+            } else {
+                chess.setStalemate(true);
+                player.addChatComponentMessage(new ChatComponentTranslation("message.touhou_little_maid.cchess.draw"));
+            }
+        } else {
+            if (message.move == 0 || !position.legalMove(message.move) || !makeBoardMove(position, message.move)) {
+                return;
+            }
+            chess.setSelectChessPoint(Position.DST(message.move));
+            if (position.isMate()) {
+                if (position.inCheck() && WChessUtil.isPlayer(position)) {
+                    chess.setCheckmate(true);
+                    player.addChatComponentMessage(
+                        new ChatComponentTranslation("message.touhou_little_maid.cchess.lose"));
+                } else {
+                    chess.setStalemate(true);
+                    player.addChatComponentMessage(
+                        new ChatComponentTranslation("message.touhou_little_maid.cchess.draw"));
+                }
+            } else if (WChessUtil.reachMoveLimit(position) || WChessUtil.isRepeat(position)) {
+                chess.setMoveNumberLimit(WChessUtil.reachMoveLimit(position));
+                chess.setRepeat(!chess.isMoveNumberLimit());
+                player.addChatComponentMessage(new ChatComponentTranslation("message.touhou_little_maid.cchess.draw"));
+            }
+            chess.onMaidMove(chess.isCheckmate());
+        }
+        chess.syncToClients();
+    }
+}

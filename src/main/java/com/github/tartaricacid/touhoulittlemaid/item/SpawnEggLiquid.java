@@ -1,0 +1,46 @@
+package com.github.tartaricacid.touhoulittlemaid.item;
+
+import net.minecraft.block.BlockLiquid;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.item.ItemStack;
+import net.minecraft.util.MovingObjectPosition;
+import net.minecraft.world.World;
+
+import com.github.tartaricacid.touhoulittlemaid.entity.monster.EntityFairy;
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+
+// PORT: upstream SpawnEggItem#use — use the native 1.7.10 source-liquid ray and permission checks.
+final class SpawnEggLiquid {
+
+    private SpawnEggLiquid() {}
+
+    static ItemStack use(ItemStack stack, World world, EntityPlayer player, MovingObjectPosition hit) {
+        if (world.isRemote || stack.stackSize <= 0
+            || hit == null
+            || hit.typeOfHit != MovingObjectPosition.MovingObjectType.BLOCK) {
+            return stack;
+        }
+        int x = hit.blockX;
+        int y = hit.blockY;
+        int z = hit.blockZ;
+        if (!(world.getBlock(x, y, z) instanceof BlockLiquid) || !world.canMineBlock(player, x, y, z)
+            || !player.canPlayerEdit(x, y, z, hit.sideHit, stack)) {
+            return stack;
+        }
+        Entity entity = SpawnEggEntityData
+            .create(stack, world, stack.getItem() == ModItems.FAIRY_SPAWN_EGG ? EntityFairy.class : EntityMaid.class);
+        if (entity == null) {
+            return stack;
+        }
+        SpawnEggEntityData.position(entity, world, x, y, z, false, false);
+        SpawnEggEntityData.initialize(entity);
+        SpawnEggEntityData.configure(entity, stack, player);
+        world.spawnEntityInWorld(entity);
+        // EntityType#spawn returns the created entity even when Forge cancels its world insertion.
+        if (!player.capabilities.isCreativeMode) {
+            --stack.stackSize;
+        }
+        return stack;
+    }
+}

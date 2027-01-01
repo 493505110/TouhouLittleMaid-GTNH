@@ -1,0 +1,30 @@
+{
+  "required": true,
+  "minVersion": "0.8.5-GTNH",
+  "package": "com.github.tartaricacid.touhoulittlemaid.mixin",
+  "refmap": "mixins.touhou_little_maid.refmap.json",
+  "target": "@env(DEFAULT)",
+  "compatibilityLevel": "JAVA_8",
+  "mixins": [
+    "AnvilChunkLoaderMixin",
+    "ArrowImpactMixin",
+    "BlockReedMixin",
+    "BonusChestMixin",
+    "FishHookLootMixin",
+    "MaidBedItemBounceMixin",
+    "MaidBedLandingMixin",
+    "MaidPotionContainerMixin",
+    "PathNavigateMixin",
+    "StructureChestMixin",
+    "WeightedChestLootMixin",
+    "WitherSkullImpactMixin",
+    "accessor.ArrowAccessor",
+    "accessor.EntityAITemptAccessor"
+  ],
+  "client": [
+    "client.HumanoidModelMixin",
+    "client.PaintingRendererMixin",
+    "client.PatchouliStatisticsMixin"
+  ],
+  "server": []
+}
