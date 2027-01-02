@@ -45,6 +45,7 @@ import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.geckolaye
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.item.HeldModelItemRenderer;
 import com.github.tartaricacid.touhoulittlemaid.client.resource.MaidModelEntry;
 import com.github.tartaricacid.touhoulittlemaid.client.resource.MaidModelPacks;
+import com.github.tartaricacid.touhoulittlemaid.compat.immersivemelodies.client.ImmersiveMelodiesCompat;
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.chatbubble.ChatBubbleRegister;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
@@ -387,6 +388,11 @@ public class RenderMaid extends RendererLivingEntity {
                 .getItemRenderer(stack, IItemRenderer.ItemRenderType.EQUIPPED);
             if (customRenderer instanceof HeldModelItemRenderer heldModel) {
                 heldModel.renderInMaidHand(stack, leftHand);
+                return;
+            }
+            if (customRenderer != null && ImmersiveMelodiesCompat.isInstrument(stack)) {
+                ImmersiveMelodiesCompat.prepareMaidHand(leftHand);
+                renderEquippedItem(maid, stack);
                 return;
             }
             // PORT: upstream GeckoLayerMaidHeld uses third-person item display transforms.
