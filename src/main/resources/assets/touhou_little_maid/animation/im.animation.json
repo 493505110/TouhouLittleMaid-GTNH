@@ -482,7 +482,7 @@
 					]
 				},
 				"UpperBody": {
-					"rotation": ["-30+40*ysm.second_order('pitch',ctrl.im_pitch,1.5,1,1)", 0, "math.sin(-120+q.anim_time*120)*2"]
+					"rotation": ["-7+14*math.clamp(ysm.second_order('pitch',ctrl.im_pitch,1.5,1,1),0,1)", 0, "math.sin(-120+q.anim_time*120)*2"]
 				},
 				"Head": {
 					"rotation": ["ysm.head_pitch", "ysm.head_yaw", 0]
@@ -492,7 +492,7 @@
 					"position": [-0.09241, 1.81602, 1.0975]
 				},
 				"UpBody": {
-					"rotation": ["(ctrl.im_time>0)?(-20+20*ysm.second_order('pitch',ctrl.im_pitch,1.5,1,1)):25", 0, "math.sin(-90+q.anim_time*120)*2"]
+					"rotation": ["-3+6*math.clamp(ysm.second_order('pitch',ctrl.im_pitch,1.5,1,1),0,1)", 0, "math.sin(-90+q.anim_time*120)*2"]
 				},
 				"AllHead": {
 					"rotation": [0, 0, "math.sin(-160+q.anim_time*120)*2"]
@@ -513,7 +513,7 @@
 					]
 				},
 				"UpperBody": {
-					"rotation": ["-30+40*ysm.second_order('pitch',ctrl.im_pitch,1.5,1,1)", 0, "-(math.sin(-120+q.anim_time*120)*2)"]
+					"rotation": ["-7+14*math.clamp(ysm.second_order('pitch',ctrl.im_pitch,1.5,1,1),0,1)", 0, "-(math.sin(-120+q.anim_time*120)*2)"]
 				},
 				"Head": {
 					"rotation": ["ysm.head_pitch", "ysm.head_yaw", 0]
@@ -535,7 +535,7 @@
 					"rotation": [-125, 0, 0]
 				},
 				"UpBody": {
-					"rotation": ["(ctrl.im_time>0)?(-20+20*ysm.second_order('pitch',ctrl.im_pitch,1.5,1,1)):25", 0, "-(math.sin(-90+q.anim_time*120)*2)"]
+					"rotation": ["-3+6*math.clamp(ysm.second_order('pitch',ctrl.im_pitch,1.5,1,1),0,1)", 0, "-(math.sin(-90+q.anim_time*120)*2)"]
 				},
 				"AllHead": {
 					"rotation": [0, 0, "-(math.sin(-160+q.anim_time*120)*2)"]
