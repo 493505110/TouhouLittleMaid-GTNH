@@ -25,19 +25,23 @@
 				},
 				"LeftArm": {
 					"rotation": [
-						"-40.4003+math.sin(q.anim_time*120)*0.5-ysm.second_order('delta',0.1*math.min(100,ctrl.im_delta),1.5,1,1)",
-						"35.5449+math.sin(q.anim_time*120)*2-ysm.second_order('delta',0.1*math.min(100,ctrl.im_delta),1.5,1,1)",
-						"-23.6422+math.sin(q.anim_time*120)*2-ysm.second_order('delta',0.1*math.min(100,ctrl.im_delta),1.5,1,1)"
+						"-60.5+math.sin(q.anim_time*120)*0.5-0.4*ysm.second_order('delta',0.1*math.min(100,ctrl.im_delta),1.5,1,1)",
+						"22.5+math.sin(q.anim_time*120)*2-0.5*ysm.second_order('delta',0.1*math.min(100,ctrl.im_delta),1.5,1,1)",
+						"-35.5+math.sin(q.anim_time*120)*2-0.9*ysm.second_order('delta',0.1*math.min(100,ctrl.im_delta),1.5,1,1)"
 					]
 				},
 				"LeftForeArm": {
-					"rotation": ["-80*ysm.second_order('pitch',ctrl.im_pitch,1.5,1,1)", 0, 0]
+					"rotation": ["-7-57*ysm.second_order('pitch',ctrl.im_pitch,1.5,1,1)", 0, 0]
 				},
 				"RightArm": {
 					"rotation": ["-22.309+math.sin(q.anim_time*120)*1", "-1.3163+math.sin(q.anim_time*120)*1", "8.9478+math.sin(q.anim_time*120)*0.5"]
 				},
 				"RightForeArm": {
 					"rotation": [-47.5, 0, 0]
+				},
+				"RightHandLocator": {
+					"rotation": [5.5, 3, -32],
+					"position": [3.25, -1, 0]
 				}
 			}
 		},
@@ -69,15 +73,19 @@
 				"LeftForeArm": {
 					"rotation": [-47.5, 0, 0]
 				},
+				"LeftHandLocator": {
+					"rotation": [5.5, -3, 32],
+					"position": [-3.25, -1, 0]
+				},
 				"RightArm": {
 					"rotation": [
-						"-40.4003+math.sin(q.anim_time*120)*0.5-ysm.second_order('delta',0.1*math.min(100,ctrl.im_delta),1.5,1,1)",
-						"-35.5449-math.sin(q.anim_time*120)*2+ysm.second_order('delta',0.1*math.min(100,ctrl.im_delta),1.5,1,1)",
-						"23.6422-math.sin(q.anim_time*120)*2+ysm.second_order('delta',0.1*math.min(100,ctrl.im_delta),1.5,1,1)"
+						"-60.5+math.sin(q.anim_time*120)*0.5-0.4*ysm.second_order('delta',0.1*math.min(100,ctrl.im_delta),1.5,1,1)",
+						"-22.5-math.sin(q.anim_time*120)*2+0.5*ysm.second_order('delta',0.1*math.min(100,ctrl.im_delta),1.5,1,1)",
+						"35.5-math.sin(q.anim_time*120)*2+0.9*ysm.second_order('delta',0.1*math.min(100,ctrl.im_delta),1.5,1,1)"
 					]
 				},
 				"RightForeArm": {
-					"rotation": ["-80*ysm.second_order('pitch',ctrl.im_pitch,1.5,1,1)", 0, 0]
+					"rotation": ["-7-57*ysm.second_order('pitch',ctrl.im_pitch,1.5,1,1)", 0, 0]
 				}
 			}
 		},
