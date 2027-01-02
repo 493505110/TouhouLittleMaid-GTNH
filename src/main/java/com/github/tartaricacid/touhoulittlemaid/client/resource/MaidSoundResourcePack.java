@@ -520,6 +520,11 @@ public final class MaidSoundResourcePack implements IResourcePack {
         }
         events.get("ai.hurt_fire")
             .addAll(events.get("ai.hurt"));
+        // PORT: Keep dedicated player-hit voices exclusive, but let packs such as PECO use normal hurt sounds.
+        List<String> playerHurt = events.get("ai.hurt_player");
+        if (playerHurt.isEmpty()) {
+            playerHurt.addAll(events.get("ai.hurt"));
+        }
         Map<String, Integer> amounts = new LinkedHashMap<>();
         for (String event : EVENTS) {
             amounts.put(

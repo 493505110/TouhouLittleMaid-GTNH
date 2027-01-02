@@ -1302,7 +1302,19 @@
   "maid.littlemaid_peco.ai.hurt_player": {
     "category": "neutral",
     "sounds": [
-      "touhou_little_maid:maid/empty"
+      "touhou_little_maid:maid/littlemaid_peco/ai/hurt1",
+      "touhou_little_maid:maid/littlemaid_peco/ai/hurt10",
+      "touhou_little_maid:maid/littlemaid_peco/ai/hurt11",
+      "touhou_little_maid:maid/littlemaid_peco/ai/hurt12",
+      "touhou_little_maid:maid/littlemaid_peco/ai/hurt13",
+      "touhou_little_maid:maid/littlemaid_peco/ai/hurt2",
+      "touhou_little_maid:maid/littlemaid_peco/ai/hurt3",
+      "touhou_little_maid:maid/littlemaid_peco/ai/hurt4",
+      "touhou_little_maid:maid/littlemaid_peco/ai/hurt5",
+      "touhou_little_maid:maid/littlemaid_peco/ai/hurt6",
+      "touhou_little_maid:maid/littlemaid_peco/ai/hurt7",
+      "touhou_little_maid:maid/littlemaid_peco/ai/hurt8",
+      "touhou_little_maid:maid/littlemaid_peco/ai/hurt9"
     ]
   },
   "maid.littlemaid_peco.ai.tamed": {

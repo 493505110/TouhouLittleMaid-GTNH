@@ -113,9 +113,14 @@ public final class MaidSoundAlignmentSmoke {
             source.set(maid, DamageSource.causePlayerDamage(player));
             Method hurt = EntityMaid.class.getDeclaredMethod("getHurtSound");
             hurt.setAccessible(true);
+            Field cooldown = field(EntityMaid.class, "playerHurtSoundCooldown");
+            if (cooldown.getInt(maid) != 120 || hurt.invoke(maid) != null) {
+                throw new AssertionError("new maid starts with a silent player hurt cooldown");
+            }
+            cooldown.setInt(maid, 0);
             if (!MaidSoundPacks.soundName(MaidSoundPacks.TOUHOU, "ai", "hurt_player")
                 .equals(hurt.invoke(maid))) throw new AssertionError("first player hurt voice");
-            if (field(EntityMaid.class, "playerHurtSoundCooldown").getInt(maid) != 120) {
+            if (cooldown.getInt(maid) != 120) {
                 throw new AssertionError("player hurt cooldown is 120 ticks");
             }
             if (hurt.invoke(maid) != null) throw new AssertionError("player hurt cooldown remains silent");
@@ -191,6 +196,15 @@ public final class MaidSoundAlignmentSmoke {
     private void verifyResources(Minecraft mc) throws Exception {
         mc.refreshResources();
         Map<String, Integer> counts = new LinkedHashMap<>();
+        require(
+            MaidSoundResourcePack.soundCount(MaidSoundPacks.PECO, "ai.hurt_player") == 13,
+            "PECO uses ordinary hurt voices for player hits");
+        require(
+            MaidSoundResourcePack.soundCount(MaidSoundPacks.TOUHOU, "ai.hurt_player") == 7,
+            "dedicated player hurt voices remain exclusive");
+        require(
+            MaidSoundResourcePack.soundCount("sound_alignment", "ai.hurt_player") == 0,
+            "packs without either hurt voice stay silent");
         for (String pack : new String[] { MaidSoundPacks.PECO, MaidSoundPacks.TOUHOU }) {
             require(
                 MaidSoundResourcePack.soundCount(pack, "mode.idle") > 0,

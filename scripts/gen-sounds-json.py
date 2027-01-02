@@ -38,6 +38,10 @@ SHARED_SOUNDS = {
             "touhou_little_maid:block/altar_craft_2",
         ],
     },
+    "block.chess_check": {
+        "category": "block",
+        "sounds": ["touhou_little_maid:block/chess_check"],
+    },
     "block.gomoku": {
         "category": "block",
         "sounds": ["touhou_little_maid:block/piece"],
@@ -61,6 +65,14 @@ SHARED_SOUNDS = {
     "ui.recording_end": {
         "category": "master",
         "sounds": ["touhou_little_maid:ui/recording_end"],
+    },
+    "patchouli.book_open": {
+        "category": "master",
+        "sounds": ["touhou_little_maid:patchouli/book_open"],
+    },
+    "patchouli.book_flip": {
+        "category": "master",
+        "sounds": ["touhou_little_maid:patchouli/book_flip"],
     },
 }
 
@@ -155,6 +167,10 @@ def apply_fallbacks(result: dict[tuple[str, str], list[Path]]) -> None:
         for ogg in source:
             if ogg not in target:
                 target.append(ogg)
+
+    if not result.get(("ai", "hurt_player")):
+        result[("ai", "hurt_player")] = result.get(("ai", "hurt"), []).copy()
+
 
 def sound_entry(files: list[Path]) -> dict:
     sounds = []
