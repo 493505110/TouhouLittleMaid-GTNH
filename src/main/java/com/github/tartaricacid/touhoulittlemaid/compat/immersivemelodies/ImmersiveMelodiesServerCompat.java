@@ -19,23 +19,22 @@ public final class ImmersiveMelodiesServerCompat {
     public static void register() {
         if (!Loader.isModLoaded("immersive_melodies")) return;
         // Resolve the optional API once. Playback ticks call the typed selector directly.
-        BiFunction<EntityMaid, Predicate<ItemStack>, ItemStack> selector = ImmersiveMelodiesServerCompat::select;
+        BiFunction<EntityMaid, Predicate<ItemStack>, ItemStack> main = (maid,
+            test) -> selectHand(maid, test, MaidInventory.MAIN_HAND);
+        BiFunction<EntityMaid, Predicate<ItemStack>, ItemStack> off = (maid,
+            test) -> selectHand(maid, test, MaidInventory.OFF_HAND);
         try {
             Class.forName("net.conczin.immersivemelodies.item.MobInstrumentRegistry")
-                .getMethod("register", Class.class, BiFunction.class)
-                .invoke(null, EntityMaid.class, selector);
-        } catch (ClassNotFoundException | NoSuchMethodException e) {
-            TouhouLittleMaid.LOGGER.info("Using legacy Immersive Melodies equipment handling");
+                .getMethod("register", Class.class, BiFunction.class, BiFunction.class)
+                .invoke(null, EntityMaid.class, main, off);
         } catch (ReflectiveOperationException | LinkageError e) {
             TouhouLittleMaid.LOGGER.warn("Failed to register maid instrument selection", e);
         }
     }
 
-    public static ItemStack select(EntityMaid maid, Predicate<ItemStack> instrument) {
+    private static ItemStack selectHand(EntityMaid maid, Predicate<ItemStack> instrument, int hand) {
         if (maid.isSleeping()) return null;
-        ItemStack main = maid.getItemInHand(MaidInventory.MAIN_HAND);
-        if (instrument.test(main)) return main;
-        ItemStack off = maid.getItemInHand(MaidInventory.OFF_HAND);
-        return instrument.test(off) ? off : null;
+        ItemStack stack = maid.getItemInHand(hand);
+        return instrument.test(stack) ? stack : null;
     }
 }

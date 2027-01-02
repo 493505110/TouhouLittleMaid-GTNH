@@ -8,7 +8,6 @@ import net.minecraft.item.ItemStack;
 
 import org.lwjgl.opengl.GL11;
 
-import com.github.tartaricacid.touhoulittlemaid.compat.immersivemelodies.ImmersiveMelodiesServerCompat;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 
 import cpw.mods.fml.common.Loader;
@@ -18,7 +17,6 @@ public final class ImmersiveMelodiesCompat {
 
     private static final String INSTRUMENT = "net.conczin.immersivemelodies.item.ItemMelodyInstrument";
     private static final String PLAYBACK = "net.conczin.immersivemelodies.client.playback.MelodyPlayback";
-    private static Method getProfile;
     private static Method voice;
     private static Method pitch;
     private static Method volume;
@@ -35,15 +33,10 @@ public final class ImmersiveMelodiesCompat {
         initialized = true;
         if (!Loader.isModLoaded("immersive_melodies")) return;
         try {
-            Class<?> instrument = Class.forName(INSTRUMENT);
-            getProfile = instrument.getMethod("getProfile");
             Class<?> playbackClass = Class.forName(PLAYBACK);
             Field instance = playbackClass.getField("INSTANCE");
             playback = instance.get(null);
-            voice = playbackClass.getMethod(
-                "voice",
-                Entity.class,
-                Class.forName("net.conczin.immersivemelodies.item.InstrumentProfile"));
+            voice = playbackClass.getMethod("voice", Entity.class);
             Class<?> voiceClass = voice.getReturnType();
             pitch = voiceClass.getMethod("currentPitch");
             volume = voiceClass.getMethod("volume");
@@ -80,11 +73,9 @@ public final class ImmersiveMelodiesCompat {
 
     private static Object findVoice(EntityMaid maid) {
         initialize();
-        if (playback == null) return null;
-        ItemStack stack = ImmersiveMelodiesServerCompat.select(maid, ImmersiveMelodiesCompat::isInstrument);
-        if (stack == null) return null;
+        if (playback == null || maid.isSleeping()) return null;
         try {
-            return voice.invoke(playback, maid, getProfile.invoke(stack.getItem()));
+            return voice.invoke(playback, maid);
         } catch (ReflectiveOperationException | RuntimeException ignored) {
             return null;
         }
