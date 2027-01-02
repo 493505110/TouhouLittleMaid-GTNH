@@ -19,7 +19,7 @@
 | extracontainer | 9 | 不带入上游 Curios/第三方背包绑定层；本端背包和 `IChestType` 保留自己的扩展注册。 |
 | farmersdelight | 2 | 不移植：模组物品与食物 API 不属于目标依赖。 |
 | gun | 19 | 不移植：TaCZ / Superb Warfare 枪械运行时不属于目标整包；动画资源中的可选条件不引入硬依赖。 |
-| immersivemelodies | 6 | 不移植：可选音乐模组兼容，目标整包无对应依赖。 |
+| immersivemelodies | 6 | 可选兼容 ImmersiveMelodies-GTNH。TLM 向 MobInstrumentRegistry 注册女仆规则，主手乐器优先，其次副手，睡眠时停奏。客户端从 Voice 读取五个 MoLang 变量。 |
 | invtweaks | 1 | 不移植：Inventory Tweaks 新版 GUI API 不存在于目标运行时。 |
 | ipn | 1 | 不移植：Inventory Profiles Next 不属于目标运行时。 |
 | ironchest | 1 | 已改写：新增可选反射适配，见下文。 |
@@ -69,7 +69,7 @@ EnderStorage 1.8.9 共享频率库存适配，均通过实际 JAR 的隔离专�
 | `ConduitBlockEntityMixin` | 删除：目标导管方块实体不存在于 1.7.10。 |
 | `EntityMixin` | 改写到 `EntityBroom`、乘客座位和女仆骑乘定位 / 碰撞逻辑。 |
 | `FishingHookPredicateMixin` | 删除：对应 1.20 进度谓词；1.7.10 无该谓词系统，鱼钩行为由本端钓鱼任务实现。 |
-| `MobInteractMixin` | 删除：只解决 Immersive Melodies 的交互冲突；目标包无该模组，女仆交互由 `EntityMaid.interact` 处理。 |
+| `MobInteractMixin` | 删除。ImmersiveMelodies-GTNH 的取回乐器交互只处理指定原版生物，女仆交互由 `EntityMaid.interact` 处理。 |
 | `NavigationMixin` | 不移植 1.20 `PathNavigation` mixin 接口；核心寻路使用 1.7.10 导航实现，任务扩展走本端 API。 |
 | `PersistentEntitySectionManagerMixin` | 改写为 Forge `ChunkWatchEvent.UnWatch` 路径 `MaidFollowChunkEvent`，并有区块卸载专项。 |
 | `PlayerMixin` | 改写为扫帚控制、专用下车键和 1.7.10 骑乘事件；不保留对 1.20 `Player` 的注入。 |

@@ -8,8 +8,8 @@ import net.minecraft.item.ItemStack;
 
 import org.lwjgl.opengl.GL11;
 
+import com.github.tartaricacid.touhoulittlemaid.compat.immersivemelodies.ImmersiveMelodiesServerCompat;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
-import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidInventory;
 
 import cpw.mods.fml.common.Loader;
 
@@ -79,22 +79,15 @@ public final class ImmersiveMelodiesCompat {
     }
 
     private static Object findVoice(EntityMaid maid) {
-        if (maid.isSleeping()) return null;
         initialize();
         if (playback == null) return null;
+        ItemStack stack = ImmersiveMelodiesServerCompat.select(maid, ImmersiveMelodiesCompat::isInstrument);
+        if (stack == null) return null;
         try {
-            for (int slot : new int[] { MaidInventory.MAIN_HAND, MaidInventory.OFF_HAND }) {
-                ItemStack stack = maid.getMaidInventory()
-                    .getStackInSlot(slot);
-                if (!isInstrument(stack)) continue;
-                Object profile = getProfile.invoke(stack.getItem());
-                Object result = voice.invoke(playback, maid, profile);
-                if (result != null) return result;
-            }
+            return voice.invoke(playback, maid, getProfile.invoke(stack.getItem()));
         } catch (ReflectiveOperationException | RuntimeException ignored) {
             return null;
         }
-        return null;
     }
 
     public static float pitch(EntityMaid maid) {

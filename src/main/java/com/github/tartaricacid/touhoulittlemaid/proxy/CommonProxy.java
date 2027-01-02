@@ -12,6 +12,7 @@ import com.github.tartaricacid.touhoulittlemaid.block.ModBlocks;
 import com.github.tartaricacid.touhoulittlemaid.block.multiblock.MultiBlockManager;
 import com.github.tartaricacid.touhoulittlemaid.command.CommandTLM;
 import com.github.tartaricacid.touhoulittlemaid.compat.crafttweaker.AltarTweaker;
+import com.github.tartaricacid.touhoulittlemaid.compat.immersivemelodies.ImmersiveMelodiesServerCompat;
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.crafting.AltarRecipes;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidShield;
@@ -340,7 +341,9 @@ public class CommonProxy {
             .registerModEntity(EntityChairMount.class, "chair_mount", 15, TouhouLittleMaid.INSTANCE, 160, 3, false);
     }
 
-    public void init(FMLInitializationEvent event) {}
+    public void init(FMLInitializationEvent event) {
+        ImmersiveMelodiesServerCompat.register();
+    }
 
     public void postInit(FMLPostInitializationEvent event) {
         MaidModelSpawnCatalog.reload();

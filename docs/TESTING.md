@@ -13817,3 +13817,23 @@ macOS、JDK 25、精简独立服务端。脚本仅在隔离世界写入测试配
 调用农务 AI 的收获入口验证手斧收南瓜、鹤嘴锄收小麦各加 1 点，空收获不加经验，
 铲雪消耗 1 耐久且经验不变。直接传入原木、铁矿石测试预留接口，分别加 1、2 点。
 未新增采矿或伐木任务。650 tick 阔剑 AI 测试命中 45 次。
+
+## 501. Immersive Melodies 可选联动
+
+2027-01-02 在 JDK 25 上分别构建两端。以下测试使用本地临时脚本，脚本及运行目录均不随仓库分发。
+
+- 单独安装 IM 时，专用服确认未加载 TLM，僵尸主手持钢琴开始演奏，换铁剑后停止。
+  日志位于 `_work/im-alone/run-1798874908531/`。单独安装 TLM 时，原有 `maid-attack-speed-smoke.gradle` 通过。
+- 两端同时安装时，专用服通过六项换装检查及主、副手各一次入睡与唤醒检查。
+  睡眠期间连续调用 40 次生物更新，自动演奏和显式播放均未启动，醒来使用原物品和原曲目。
+- 双客户端使用 `scripts/run-maid-sync-smoke.ps1` 的本地变体，监听回环地址。
+  首次同时登录时 Forge 的 `HandshakeCompletionHandler` 报 `dispatcher` 为空，旁观者断开。
+  错开登录后 `_work/maid-sync-smoke/20270102-153348/` 中服务端和两个客户端均写入 PASS 并正常退出。
+  两端用同一实体 ID 验证主手铁剑搭配副手钢琴、主手长笛优先、清空双手停止播放。
+  旁观者断开后重新装备副手钢琴，重连时读取到 3450 ms 的播放进度。
+  检查覆盖客户端 Voice 和动画查询数据，未人工听音或检查模型姿势。
+
+临时脚本 `_work/im-check/duo.gradle` 首次运行
+`gradlew.bat -I _work/im-check/duo.gradle -PsyncDir=<运行目录> exportMaidSyncRuntime --offline --no-problems-report`
+时，`runClient` 和 `runServer` 的 `doLast` 捕获了无法序列化的 `DefaultProject`。
+将输出目录解析移至配置阶段后，保持配置缓存启用并通过。
