@@ -16,6 +16,7 @@ import com.github.tartaricacid.touhoulittlemaid.client.animation.gecko.condition
 import com.github.tartaricacid.touhoulittlemaid.client.animation.gecko.condition.ConditionalSwing;
 import com.github.tartaricacid.touhoulittlemaid.client.animation.gecko.condition.ConditionalUse;
 import com.github.tartaricacid.touhoulittlemaid.client.animation.gecko.condition.ConditionalVehicle;
+import com.github.tartaricacid.touhoulittlemaid.compat.immersivemelodies.client.ImmersiveMelodiesCompat;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityChair;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
@@ -313,6 +314,8 @@ public final class AnimationManager {
     }
 
     private static boolean isHandBusy(EntityMaid maid, int hand) {
+        // Instrument hold clips animate even without a voice and would override the bed pose.
+        if (maid.isSleeping() && ImmersiveMelodiesCompat.isInstrument(maid.getItemInHand(hand))) return true;
         return (maid.isSwingInProgress && maid.getSwingingHand() == hand)
             || (maid.isUsingItem() && maid.getUsedItemHand() == hand)
             || maid.isPickingUpSnowball();
