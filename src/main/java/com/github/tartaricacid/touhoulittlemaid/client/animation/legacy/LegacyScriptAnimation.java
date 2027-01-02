@@ -211,7 +211,7 @@ public final class LegacyScriptAnimation implements LegacyAnimation {
             () -> maid.getUniqueID()
                 .getLeastSignificantBits());
         value(data, "isSitting", maid::isSitting);
-        value(data, "isRiding", () -> maid.ridingEntity != null);
+        value(data, "isRiding", () -> maid.ridingEntity != null && !maid.isSleeping());
         value(data, "isRidingPlayer", () -> maid.ridingEntity instanceof EntityPlayer);
         value(
             data,

@@ -116,7 +116,9 @@ public class RenderMaid extends RendererLivingEntity {
         EntityPlayer carrier = maid.ridingEntity instanceof EntityPlayer player ? player : null;
 
         EntityModelData data = new EntityModelData();
-        data.isSitting = maid.isSitting() || maid.ridingEntity != null && maid.ridingEntity.shouldRiderSit();
+        boolean sleeping = maid.isSleeping();
+        data.isSitting = !sleeping
+            && (maid.isSitting() || maid.ridingEntity != null && maid.ridingEntity.shouldRiderSit());
         data.isChild = maid.isChild();
         // PORT: 1.7.10's renderYawOffset drifts toward the movement direction
         // and is not synced, which made a standing maid turn its whole body to
@@ -133,8 +135,9 @@ public class RenderMaid extends RendererLivingEntity {
         // carries the negated, clamped, wrapped head rotation; the bone
         // transform in this 1.7.10 renderer uses the same handedness as the
         // 1.20 PoseStack path, so updateHead adds it back unchanged.
-        data.netHeadYaw = -clamp(wrapDegrees(netHeadYaw), -85.0F, 85.0F);
-        data.headPitch = -interpolateRotation(maid.prevRotationPitch, maid.rotationPitch, partialTicks);
+        data.netHeadYaw = sleeping ? 0.0F : -clamp(wrapDegrees(netHeadYaw), -85.0F, 85.0F);
+        data.headPitch = sleeping ? 0.0F
+            : -interpolateRotation(maid.prevRotationPitch, maid.rotationPitch, partialTicks);
 
         AnimationEvent<MaidAnimatable> event = new AnimationEvent<>(
             animatable,
@@ -168,8 +171,17 @@ public class RenderMaid extends RendererLivingEntity {
         GL11.glPushMatrix();
         try {
             GL11.glTranslated(x, y, z);
-            // PORT: upstream EntityMaidRenderer and GeoReplacedEntityRenderer call the native base rotations.
-            rotateCorpse(maid, maid.ticksExisted + partialTicks, bodyYaw, partialTicks);
+            if (sleeping && maid.deathTime == 0) {
+                // PORT: GeoReplacedEntityRenderer#render and LivingEntityRenderer#setupRotations.
+                // The seat anchors the pillow. Move the model origin toward the foot before laying it flat.
+                GL11.glRotatef(-maid.ridingEntity.rotationYaw, 0.0F, 1.0F, 0.0F);
+                // Use upstream's standing height (1.5), independent of the port's 1.8-block hitbox.
+                float eyeOffset = 1.5F * 0.85F - 0.1F;
+                GL11.glTranslatef(0.0F, 0.125F, -eyeOffset);
+                GL11.glRotatef(90.0F, 1.0F, 0.0F, 0.0F);
+            } else {
+                rotateCorpse(maid, maid.ticksExisted + partialTicks, bodyYaw, partialTicks);
+            }
             // PORT: upstream EntityMaidRenderer#setupRotations, applied to legacy models including JSON-only packs.
             if (entry.legacyModel() && carrier != null) {
                 GL11.glTranslatef(-0.375F, 0.8325F, 0.375F);
@@ -178,7 +190,7 @@ public class RenderMaid extends RendererLivingEntity {
             }
             // PORT: upstream SwimAnimation, with the pose and pitch supplied by the maid's navigation.
             float swimAmount = maid.getSwimAmount(partialTicks);
-            if (swimAmount > 0.0F) {
+            if (!sleeping && swimAmount > 0.0F) {
                 float swimPitch = maid.isInWater() ? -data.headPitch : 0.0F;
                 GL11.glRotatef(-(90.0F + swimPitch) * swimAmount, 1.0F, 0.0F, 0.0F);
                 GL11.glTranslatef(0.0F, -swimAmount, 0.3F * swimAmount);
@@ -249,14 +261,15 @@ public class RenderMaid extends RendererLivingEntity {
         GeoBone geo = bone.geoBone();
         Vector3f pivot = geo.pivot();
         // The 4.x GeoBone pivot and animation position are still in Bedrock
-        // pixels; GeoMesh vertices are already in blocks.
+        // pixels; GeoMesh vertices are already in blocks. Match RenderUtils.translateMatrixToBone:
+        // Bedrock X offsets point opposite the model X axis, including the lateral shift in sleep clips.
         float px = pivot.x * 0.0625F;
         float py = pivot.y * 0.0625F;
         float pz = pivot.z * 0.0625F;
         matrices.push();
         try {
             GL11.glTranslatef(
-                px + bone.getPositionX() * 0.0625F,
+                px - bone.getPositionX() * 0.0625F,
                 py + bone.getPositionY() * 0.0625F,
                 pz + bone.getPositionZ() * 0.0625F);
             GL11.glScalef(bone.getScaleX(), bone.getScaleY(), bone.getScaleZ());

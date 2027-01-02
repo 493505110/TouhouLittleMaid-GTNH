@@ -188,16 +188,16 @@ public enum LegacyMaidAnimation implements LegacyAnimation {
                 setHidden(model, "wingRight", maid.isSleeping());
             }
             case SKIRT_HIDDEN -> {
-                boolean sitting = maid.isSitting() || maid.ridingEntity != null;
+                boolean sitting = maid.isSitting() || maid.ridingEntity != null && !maid.isSleeping();
                 setHidden(model, "sittingHiddenSkirt", sitting);
                 setHidden(model, "_sittingHiddenSkirt", !sitting);
             }
             case SKIRT_ROTATION -> poseSkirt(
                 model,
                 "sittingRotationSkirt",
-                maid.isSitting() || maid.ridingEntity != null);
+                maid.isSitting() || maid.ridingEntity != null && !maid.isSleeping());
             case SKIRT_SWING -> {
-                boolean sitting = maid.isSitting() || maid.ridingEntity != null;
+                boolean sitting = maid.isSitting() || maid.ridingEntity != null && !maid.isSleeping();
                 poseSkirt(model, "sittingRotationSwingSkirt", sitting);
                 rotateFromRest(
                     model,

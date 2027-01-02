@@ -63,7 +63,7 @@ public final class AnimationRegister {
             "boat",
             Priority.HIGH,
             (maid, event) -> maid.ridingEntity instanceof net.minecraft.entity.item.EntityBoat);
-        register("chair", Priority.HIGH, (maid, event) -> maid.ridingEntity != null);
+        register("chair", Priority.HIGH, (maid, event) -> maid.ridingEntity != null && !maid.isSleeping());
         register("sit", Priority.HIGH, (maid, event) -> maid.isSitting());
 
         register("swim_stand", Priority.NORMAL, (maid, event) -> maid.isInWater());

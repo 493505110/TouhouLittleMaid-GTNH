@@ -39,11 +39,15 @@ import net.minecraftforge.common.util.ForgeDirection;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL13;
+import org.lwjgl.opengl.GL30;
 
+import com.github.tartaricacid.touhoulittlemaid.block.BlockMaidBed;
 import com.github.tartaricacid.touhoulittlemaid.block.ModBlocks;
 import com.github.tartaricacid.touhoulittlemaid.client.model.bedrock.StaticGeoModelLoader;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.tileentity.TileEntityAltarRenderer;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.tileentity.TileEntityMaidBedRenderer;
+import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityAltar;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityBookshelf;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityComputer;
@@ -198,6 +202,8 @@ public final class MaidBedRenderSmoke {
             "all mode requires -PwithAngelica=false for the native RenderGlobal tile list; use appearance for Angelica");
         require(OpenGlHelper.isFramebufferEnabled(), "native framebuffer supported");
         int mode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
+        int oldFramebuffer = GL11.glGetInteger(GL30.GL_FRAMEBUFFER_BINDING);
+        int oldDrawBuffer = GL11.glGetInteger(GL11.GL_DRAW_BUFFER);
         GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
         GL11.glMatrixMode(GL11.GL_PROJECTION);
         GL11.glPushMatrix();
@@ -263,6 +269,10 @@ public final class MaidBedRenderSmoke {
                     }
                     if (COLOR_IDS[color] == 6 && facing == 0) image(mc, "pink-cutout.png", black);
                     if ("all".equals(MODE)) edge(mc, frame, bed, facing, camera, COLOR_IDS[color] == 11 && facing < 2);
+                    if (COLOR_IDS[color] == 6) {
+                        sleep(mc, frame, bed, facing, "geckolib:winefox");
+                        sleep(mc, frame, bed, facing, "touhou_little_maid:hakurei_reimu");
+                    }
                     ++this.appearances;
                 }
             }
@@ -275,8 +285,9 @@ public final class MaidBedRenderSmoke {
             ForgeHooksClient.setRenderPass(oldPass);
             clearBed(mc);
             frame.deleteFramebuffer();
-            mc.getFramebuffer()
-                .bindFramebuffer(true);
+            // glPopAttrib restores draw/read buffers, but not the FBO they belong to.
+            // At client tick end GL_BACK belongs to the window, not Minecraft's color attachment.
+            OpenGlHelper.func_153171_g(OpenGlHelper.field_153198_e, oldFramebuffer);
             GL11.glMatrixMode(GL11.GL_MODELVIEW);
             GL11.glPopMatrix();
             GL11.glMatrixMode(GL11.GL_PROJECTION);
@@ -284,6 +295,9 @@ public final class MaidBedRenderSmoke {
             GL11.glMatrixMode(mode);
             GL11.glPopAttrib();
         }
+        require(GL11.glGetError() == GL11.GL_NO_ERROR, "no GL error restoring bed test attributes");
+        require(GL11.glGetInteger(GL30.GL_FRAMEBUFFER_BINDING) == oldFramebuffer, "original framebuffer restored");
+        require(GL11.glGetInteger(GL11.GL_DRAW_BUFFER) == oldDrawBuffer, "original draw buffer restored");
     }
 
     private TileEntityMaidBed place(Minecraft mc, int color, int facing) {
@@ -309,6 +323,60 @@ public final class MaidBedRenderSmoke {
         bed.setColor(color);
         require(bed.getBlockMetadata() == (facing | 8) && bed.getColor() == color, "actual color and facing active");
         return bed;
+    }
+
+    // Derive the camera from block coordinates independently of the sleeping and bed renderers.
+    private static float viewYaw(int facing) {
+        return (float) Math.toDegrees(Math.atan2(-DX[facing], DZ[facing]));
+    }
+
+    private void sleep(Minecraft mc, Framebuffer frame, TileEntityMaidBed bed, int facing, String skin)
+        throws Exception {
+        EntitySit seat = new EntitySit(
+            mc.theWorld,
+            bedX + 0.5,
+            Y + 0.82,
+            bedZ + 0.5,
+            EntitySit.MAID_BED,
+            bedX,
+            Y,
+            bedZ);
+        seat.rotationYaw = BlockMaidBed.sleepYaw(facing);
+        EntityMaid maid = new EntityMaid(mc.theWorld);
+        maid.setSkinId(skin);
+        maid.mountEntity(seat);
+        seat.updateRiderPosition();
+        require(maid.isSleeping() && skin.equals(maid.getModelId()), "mounted sleeper " + skin);
+        // Advance through the transition so the captured frame includes the model's sleep clip.
+        var renderer = RenderManager.instance.getEntityRenderObject(maid);
+        for (maid.ticksExisted = 100; maid.ticksExisted < 120; ++maid.ticksExisted) {
+            renderer.doRender(maid, 0, maid.posY - Y, 0, 0, 0);
+        }
+        begin(mc, frame, false);
+        GL11.glMatrixMode(GL11.GL_PROJECTION);
+        GL11.glLoadIdentity();
+        GL11.glOrtho(-0.8, 1.8, facing == 0 ? -1.3 : -0.6, facing == 0 ? 1.3 : 2, -10, 10);
+        GL11.glMatrixMode(GL11.GL_MODELVIEW);
+        GL11.glLoadIdentity();
+        GL11.glRotatef(facing == 0 ? 85 : 25, 1, 0, 0);
+        GL11.glRotatef(viewYaw(facing) - 90, 0, 1, 0);
+        TileEntityRendererDispatcher.instance.renderTileEntityAt(bed, -0.5, 0, -0.5, 0);
+        byte[] empty = pixels();
+        renderer.doRender(maid, 0, maid.posY - Y, 0, 0, 0);
+        byte[] occupied = pixels();
+        require(GL11.glGetError() == GL11.GL_NO_ERROR, "no GL errors rendering " + skin);
+        image(mc, "sleep-" + skin.split(":")[1] + "-" + facing + ".png", occupied);
+        // In this view the pillow is on the left. A seated maid leaves the foot half empty.
+        int head = 0;
+        int foot = 0;
+        for (int at = 0; at < occupied.length; at += 4) {
+            if (empty[at] == occupied[at] && empty[at + 1] == occupied[at + 1] && empty[at + 2] == occupied[at + 2])
+                continue;
+            int x = at / 4 % SIZE;
+            if (x < SIZE * 2 / 5) ++head;
+            if (x > SIZE * 3 / 5) ++foot;
+        }
+        require(head > 500 && foot > 500, skin + " sleeping facing=" + facing + " head=" + head + " foot=" + foot);
     }
 
     private void clearBed(Minecraft mc) {
@@ -458,7 +526,7 @@ public final class MaidBedRenderSmoke {
         GL11.glRotatef(90, 0, 1, 0);
         // Undo the bed's facing while retaining the same actual world-space head tile.
         GL11.glTranslatef(0.5F, 0, 0.5F);
-        GL11.glRotatef(facing * 90, 0, 1, 0);
+        GL11.glRotatef(viewYaw(facing), 0, 1, 0);
         GL11.glTranslatef(-0.5F, 0, -0.5F);
         Frustrum frustum = new Frustrum();
         frustum.setPosition(this.bedX, Y, this.bedZ);

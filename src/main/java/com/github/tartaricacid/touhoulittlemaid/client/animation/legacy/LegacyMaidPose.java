@@ -141,7 +141,7 @@ public enum LegacyMaidPose implements LegacyAnimation {
                 poseArm(maid, model.rightArm(), MaidInventory.MAIN_HAND, -limb * 0.7F, -roll, swing, false);
             }
             case PLAYER_SIT -> {
-                if (maid.ridingEntity == null) {
+                if (maid.ridingEntity == null || maid.isSleeping()) {
                     sit(maid, model, transform, true);
                 } else {
                     rotateXY(
@@ -242,7 +242,7 @@ public enum LegacyMaidPose implements LegacyAnimation {
             model.head()
                 .setPositionY(0.0F);
         }
-        if (maid.ridingEntity == null && !maid.isSitting()) {
+        if (maid.isSleeping() || maid.ridingEntity == null && !maid.isSitting()) {
             return;
         }
         if (maid.ridingEntity == null) {
